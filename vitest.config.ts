@@ -1,0 +1,19 @@
+import { fileURLToPath } from 'node:url';
+import { defineConfig } from 'vitest/config';
+
+const src = (name: string): string =>
+  fileURLToPath(new URL(`./packages/${name}/src/index.ts`, import.meta.url));
+
+export default defineConfig({
+  resolve: {
+    alias: {
+      '@vession/protocol': src('protocol'),
+      '@vession/codec': src('codec'),
+      '@vession/test-fixtures': src('test-fixtures'),
+    },
+  },
+  test: {
+    include: ['packages/**/test/**/*.test.ts'],
+    environment: 'node',
+  },
+});

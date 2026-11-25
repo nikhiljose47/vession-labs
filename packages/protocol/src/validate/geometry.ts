@@ -1,0 +1,183 @@
+import type { CborValue } from '../cbor.js';
+import { LIMITS } from '../limits.js';
+import { AssetKind, ObjectType as T, Region, VIEWPORT_REGIONS } from '../objects.js';
+import { checkExpr } from './expr.js';
+import { COORD_LIMIT, type Ctx, isArr, isCoord, isDim, isInt } from './context.js';
+
+/** Path command op -> total array length including the op (spec 02 section 4). */
+const PATH_CMD_LENGTH: Readonly<Record<number, number>> = { 0: 3, 1: 3, 2: 5, 3: 7, 4: 1 };
+
+/** Geometry array length per object type (spec 02 section 4, object kinds table). */
+export const GEOM_LENGTH: Readonly<Record<number, number>> = {
+  [T.CIRCLE]: 3, [T.LINE]: 4, [T.RECT]: 5, [T.ELLIPSE]: 4, [T.PATH]: 1, [T.POLYGON]: 2,
+  [T.DIAGRAM_TEXT]: 4, [T.REFLOW_TEXT]: 3, [T.FORMULA]: 3, [T.IMAGE]: 6, [T.GROUP]: 7,
+  [T.ARC]: 6, [T.ARROW]: 5, [T.GRAPH]: 11, [T.PRIMITIVE_3D]: 6, [T.NUMERIC_LABEL]: 6,
+};
+
+const MAX_GRAPH_SERIES = 8;
+const MAX_SAMPLED_POINTS = 1024;
+const MAX_ATOMS = 256;
+const MAX_BONDS = 1024;
+
+/** Validate a typed geometry array for `type`, reporting every independent problem. */
+export function checkGeom(ctx: Ctx, type: number, g: CborValue, p: string): void {
+  if (!isArr(g)) return ctx.err('SCHEMA_INVALID', p, 'geometry must be an array');
+  const expected = GEOM_LENGTH[type];
+  if (expected === undefined) return ctx.err('SCHEMA_INVALID', p, `unknown object type ${type}`);
+  if (g.length !== expected) return ctx.err('SCHEMA_INVALID', p, `type ${type} geometry needs ${expected} values`);
+
+  const at = (i: number) => `${p}/${i}`;
+  const coord = (...idx: number[]) => idx.forEach((i) => {
+    if (!isCoord(g[i])) ctx.err('SCHEMA_INVALID', at(i), `coordinate must be integer within +/-${COORD_LIMIT}`);
+  });
+  const dim = (...idx: number[]) => idx.forEach((i) => {
+    if (!isDim(g[i])) ctx.err('SCHEMA_INVALID', at(i), 'size must be a positive integer');
+  });
+  const range = (i: number, lo: number, hi: number, what: string) => {
+    const v = g[i];
+    if (!isInt(v) || v < lo || v > hi) ctx.err('SCHEMA_INVALID', at(i), `${what} must be ${lo}..${hi}`);
+  };
+  const int = (...idx: number[]) => idx.forEach((i) => {
+    if (!isInt(g[i])) ctx.err('SCHEMA_INVALID', at(i), 'integer expected');
+  });
+  const bool = (i: number, what: string) => {
+    if (typeof g[i] !== 'boolean') ctx.err('SCHEMA_INVALID', at(i), `${what} must be boolean`);
+  };
+
+  switch (type) {
+    case T.CIRCLE: coord(0, 1); dim(2); break;
+    case T.LINE: coord(0, 1, 2, 3); break;
+    case T.RECT: coord(0, 1); dim(2, 3); range(4, 0, 2 * COORD_LIMIT, 'cornerRadius'); break;
+    case T.ELLIPSE: coord(0, 1); dim(2, 3); break;
+    case T.PATH: checkPath(ctx, g[0]!, at(0)); break;
+    case T.POLYGON: checkPoints(ctx, g[0]!, at(0)); bool(1, 'closed flag'); break;
+    case T.DIAGRAM_TEXT: coord(0, 1); ctx.strRef(g[2], at(2)); range(3, 0, 2, 'anchor'); break;
+    case T.REFLOW_TEXT:
+    case T.FORMULA:
+      range(0, Region.TITLE, Region.COMPARE_RIGHT, 'region'); range(1, 0, 0xffffffff, 'order'); ctx.strRef(g[2], at(2));
+      break;
+    case T.IMAGE: {
+      const a = ctx.asset(g[0]);
+      if (!a || a.kind !== AssetKind.IMAGE) ctx.err('REFERENCE_INVALID', at(0), 'image asset not found');
+      coord(1, 2); dim(3, 4); range(5, 0, 0, 'fit');
+      break;
+    }
+    case T.GROUP:
+      coord(0, 1); dim(2, 3);
+      if (!VIEWPORT_REGIONS.includes(g[4] as number)) ctx.err('SCHEMA_INVALID', at(4), 'group region must be 0, 5 or 6');
+      range(5, 1, 8192, 'viewW'); range(6, 1, 8192, 'viewH');
+      break;
+    case T.ARC: coord(0, 1); dim(2); int(3, 4); bool(5, 'sector flag'); break;
+    case T.ARROW: coord(0, 1, 2, 3); dim(4); break;
+    case T.GRAPH:
+      coord(0, 1); dim(2, 3); int(4, 5, 6, 7);
+      if (isInt(g[4]) && isInt(g[5]) && isInt(g[6]) && isInt(g[7]) && (g[4] >= g[5] || g[6] >= g[7])) {
+        ctx.err('SCHEMA_INVALID', p, 'graph ranges must be ordered');
+      }
+      for (const i of [8, 9]) if (!isInt(g[i]) || (g[i] as number) <= 0) ctx.err('SCHEMA_INVALID', at(i), 'graph step must be positive');
+      checkSeries(ctx, g[10]!, at(10));
+      break;
+    case T.PRIMITIVE_3D: coord(0, 1); dim(2, 3); checkShape3d(ctx, g[4]!, g[5]!, p); break;
+    case T.NUMERIC_LABEL: coord(0, 1); int(2); range(3, 0, 6, 'decimals'); ctx.strRef(g[4], at(4)); ctx.strRef(g[5], at(5)); break;
+  }
+}
+
+function checkPath(ctx: Ctx, cmds: CborValue, p: string): void {
+  if (!isArr(cmds) || cmds.length === 0) return ctx.err('SCHEMA_INVALID', p, 'path needs commands');
+  if (cmds.length > LIMITS.maxPathCommands) return ctx.err('LIMIT_EXCEEDED', p, 'too many path commands');
+  cmds.forEach((c, i) => {
+    const cp = `${p}/${i}`;
+    if (!isArr(c) || !isInt(c[0]) || PATH_CMD_LENGTH[c[0]] === undefined) return ctx.err('SCHEMA_INVALID', cp, 'invalid path command');
+    if (c.length !== PATH_CMD_LENGTH[c[0]]) return ctx.err('SCHEMA_INVALID', cp, 'wrong path command length');
+    // Count points, not commands: a cubic carries three coordinate pairs, close carries none.
+    ctx.totalPoints += (c.length - 1) / 2;
+    if (i === 0 && c[0] !== 0) ctx.err('SCHEMA_INVALID', `${p}/0`, 'first path command must be move');
+    for (let k = 1; k < c.length; k++) if (!isCoord(c[k])) ctx.err('SCHEMA_INVALID', `${cp}/${k}`, 'coordinate out of range');
+  });
+}
+
+function checkPoints(ctx: Ctx, pts: CborValue, p: string): void {
+  if (!isArr(pts) || pts.length < 2) return ctx.err('SCHEMA_INVALID', p, 'needs at least 2 points');
+  if (pts.length > LIMITS.maxPathCommands) return ctx.err('LIMIT_EXCEEDED', p, 'too many points');
+  ctx.totalPoints += pts.length;
+  pts.forEach((pt, k) => {
+    if (!isArr(pt) || pt.length !== 2 || !isCoord(pt[0]) || !isCoord(pt[1])) ctx.err('SCHEMA_INVALID', `${p}/${k}`, 'point must be [x,y]');
+  });
+}
+
+function checkSeries(ctx: Ctx, s: CborValue, p: string): void {
+  if (!isArr(s) || s.length > MAX_GRAPH_SERIES) return ctx.err('SCHEMA_INVALID', p, `series must be an array of at most ${MAX_GRAPH_SERIES}`);
+  s.forEach((it, i) => {
+    const ip = `${p}/${i}`;
+    if (!isArr(it) || it.length !== 2) return ctx.err('SCHEMA_INVALID', ip, 'series item must be [kind,data]');
+    if (it[0] === 1) {
+      const d = it[1];
+      if (!isArr(d) || d.length > MAX_SAMPLED_POINTS) return ctx.err('SCHEMA_INVALID', ip, `sampled series needs <=${MAX_SAMPLED_POINTS} points`);
+      ctx.totalPoints += d.length;
+      d.forEach((pt, k) => {
+        if (!isArr(pt) || pt.length !== 2 || !isInt(pt[0]) || !isInt(pt[1])) ctx.err('SCHEMA_INVALID', `${ip}/1/${k}`, 'point must be [xMilli,yMilli]');
+      });
+    } else if (it[0] === 2) {
+      // Graph function ASTs may reference only variable 0, the x coordinate.
+      checkExpr(ctx, it[1]!, new Set([0]), `${ip}/1`);
+    } else {
+      ctx.err('SCHEMA_INVALID', ip, 'unknown series kind');
+    }
+  });
+}
+
+function checkShape3d(ctx: Ctx, shape: CborValue, params: CborValue, p: string): void {
+  const pp = `${p}/5`;
+  if (!isInt(shape) || shape < 1 || shape > 6) return ctx.err('SCHEMA_INVALID', `${p}/4`, 'shape must be 1..6');
+  if (!isArr(params)) return ctx.err('SCHEMA_INVALID', pp, 'params must be an array');
+  const positive = (i: number) => { if (!isDim(params[i])) ctx.err('SCHEMA_INVALID', `${pp}/${i}`, 'must be positive'); };
+
+  switch (shape) {
+    case 1: case 2: // cube [edge], sphere [radius]
+      if (params.length !== 1) ctx.err('SCHEMA_INVALID', pp, 'needs 1 param'); else positive(0);
+      break;
+    case 3: case 4: // cylinder, cone [radius,height]
+      if (params.length !== 2) ctx.err('SCHEMA_INVALID', pp, 'needs 2 params'); else { positive(0); positive(1); }
+      break;
+    case 5: { // molecule [atoms,bonds]
+      const [atoms, bonds] = params;
+      if (params.length !== 2 || !isArr(atoms) || !isArr(bonds)) return ctx.err('SCHEMA_INVALID', pp, 'molecule needs [atoms,bonds]');
+      if (atoms.length === 0 || atoms.length > MAX_ATOMS || bonds.length > MAX_BONDS) return ctx.err('LIMIT_EXCEEDED', pp, 'molecule too large');
+      atoms.forEach((a, i) => {
+        const ok = isArr(a) && a.length === 5 && a.slice(0, 3).every(isCoord) && isDim(a[3]) && isInt(a[4]) && a[4] >= 0 && a[4] <= 7;
+        if (!ok) ctx.err('SCHEMA_INVALID', `${pp}/0/${i}`, 'atom must be [x,y,z,radius,palette]');
+      });
+      bonds.forEach((b, i) => {
+        const ok = isArr(b) && b.length === 2 && isInt(b[0]) && isInt(b[1]) && b[0] >= 0 && b[1] >= 0
+          && b[0] < atoms.length && b[1] < atoms.length && b[0] !== b[1];
+        if (!ok) ctx.err('REFERENCE_INVALID', `${pp}/1/${i}`, 'bond must reference two distinct atoms');
+      });
+      break;
+    }
+    case 6: { // approved model asset [assetId]
+      const a = params.length === 1 ? ctx.asset(params[0]) : undefined;
+      if (!a || a.kind !== AssetKind.MODEL) ctx.err('REFERENCE_INVALID', pp, 'model asset not found');
+      break;
+    }
+  }
+}
+
+/**
+ * A topology signature: two geometries of the same type can `MORPH` only if their signatures
+ * match (same path command kinds, same point count and closure, same arc sector flag).
+ */
+export function topology(type: number, g: CborValue): string {
+  if (!isArr(g)) return '?';
+  if (type === T.PATH && isArr(g[0])) return g[0].map((c) => (isArr(c) ? String(c[0]) : '?')).join(',');
+  if (type === T.POLYGON && isArr(g[0])) return `${g[0].length}:${String(g[1])}`;
+  if (type === T.ARC) return String(g[5]);
+  return '';
+}
+
+/** The layout region a root object occupies, which decides what each `CLEAR` scope removes. */
+export function rootRegion(type: number, g: CborValue): number {
+  if (!isArr(g)) return Region.DIAGRAM;
+  if ((type === T.REFLOW_TEXT || type === T.FORMULA) && isInt(g[0])) return g[0];
+  if (type === T.GROUP && isInt(g[4])) return g[4];
+  return Region.DIAGRAM;
+}

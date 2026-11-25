@@ -1,0 +1,41 @@
+/**
+ * Hard safety caps from spec 02 section 7. These are rejection thresholds, not performance
+ * promises. Byte sizes use decimal units, as the specification does ("100 KB = 100,000
+ * transmitted bytes", docs/spec/README.md section 5): 5 MB = 5,000,000 bytes.
+ */
+export const LIMITS = {
+  maxRawLessonBytes: 2_000_000,
+  maxCompressedBytes: 2_000_000,
+  maxAssets: 128,
+  maxImageBytes: 5_000_000,
+  maxAudioBytes: 10_000_000,
+  maxModelBytes: 5_000_000,
+  maxTotalAssetBytes: 30_000_000,
+  maxImagePixels: 16_000_000,
+  maxMainTicks: 9000,
+  maxBranchTicks: 1800,
+  maxScenes: 100,
+  maxTotalEvents: 50_000,
+  maxObjectsPerScene: 2000,
+  maxPathCommands: 4096,
+  maxTotalPoints: 100_000,
+  maxNestingDepth: 16,
+  maxStrings: 10_000,
+  maxStringBytes: 16_384,
+  maxQuestions: 200,
+  maxSimulations: 50,
+  maxSimVariables: 32,
+  maxSimBindings: 128,
+  maxExprDepth: 16,
+  maxExprNodes: 128,
+  maxCborNesting: 32,
+  maxSections: 32,
+  /**
+   * Not stated directly in spec 02 section 7, but implied by it: every cue needs its own
+   * NARRATE event (no duplicates), so cues can never outnumber events. See ADR 0004.
+   */
+  maxNarrationCues: 50_000,
+} as const;
+
+/** One tick is 100 ms (spec 02 section 2). */
+export const TICK_MS = 100;

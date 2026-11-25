@@ -1,0 +1,124 @@
+{
+  "metadata": {
+    "lessonId": "minimal",
+    "revision": 1,
+    "title": "Minimal",
+    "locale": "en-IN",
+    "classLevel": 9,
+    "subject": "Mathematics",
+    "chapter": "Circles",
+    "division": "A",
+    "durationTicks": 60,
+    "main": [
+      1
+    ],
+    "requiredCapabilities": [
+      "core2d",
+      "responsive"
+    ],
+    "objectives": [
+      "Identify a chord"
+    ],
+    "layout": 0,
+    "sourceRefs": [
+      "Original Vession reference example"
+    ]
+  },
+  "strings": [
+    "A circle",
+    "A chord joins any two points on the circle."
+  ],
+  "scenes": [
+    {
+      "id": 1,
+      "durationTicks": 60,
+      "events": [
+        {
+          "tick": 0,
+          "opcode": 1,
+          "fields": [
+            0,
+            0,
+            1000,
+            750
+          ]
+        },
+        {
+          "tick": 0,
+          "opcode": 2,
+          "styleFlags": 0,
+          "fields": [
+            1,
+            1,
+            0,
+            0,
+            [
+              500,
+              350,
+              200
+            ],
+            []
+          ]
+        },
+        {
+          "tick": 0,
+          "opcode": 12,
+          "fields": [
+            1,
+            10,
+            0
+          ]
+        },
+        {
+          "tick": 20,
+          "opcode": 2,
+          "styleFlags": 5,
+          "fields": [
+            2,
+            2,
+            0,
+            0,
+            [
+              340,
+              230,
+              660,
+              230
+            ],
+            [
+              4,
+              4
+            ]
+          ]
+        },
+        {
+          "tick": 20,
+          "opcode": 2,
+          "styleFlags": 0,
+          "fields": [
+            3,
+            8,
+            0,
+            0,
+            [
+              2,
+              0,
+              1
+            ],
+            []
+          ]
+        },
+        {
+          "tick": 50,
+          "opcode": 7,
+          "fields": [
+            0
+          ]
+        }
+      ]
+    }
+  ],
+  "questions": [],
+  "assets": [],
+  "simulations": [],
+  "narration": []
+}

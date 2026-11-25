@@ -1,0 +1,12 @@
+{
+  "name": "@vession/test-fixtures",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Development-only golden fixtures, lesson builders and deterministic test helpers. Never shipped.",
+  "type": "module",
+  "main": "src/index.ts",
+  "dependencies": {
+    "@vession/codec": "0.1.0",
+    "@vession/protocol": "0.1.0"
+  }
+}

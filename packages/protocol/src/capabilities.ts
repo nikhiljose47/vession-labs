@@ -1,0 +1,16 @@
+/** Capability identifiers (spec 02 section 8). */
+export const CAPABILITIES = [
+  'core2d', 'math', 'responsive', 'audio-recorded', 'audio-tts', 'images',
+  'simulations', 'graph', 'primitive3d', 'model3d', 'branches', 'assessment',
+  'focus', 'morph',
+] as const;
+
+export type Capability = (typeof CAPABILITIES)[number];
+
+/** Every v1 lesson requires these; a lesson without them never plays silently. */
+export const MANDATORY_CAPABILITIES: readonly Capability[] = ['core2d', 'responsive'];
+
+/** Optional voice alternatives are declared by the manifest/player, not derived from use. */
+export const OPTIONAL_CAPABILITIES: readonly Capability[] = ['audio-tts'];
+
+export const isCapability = (s: string): s is Capability => (CAPABILITIES as readonly string[]).includes(s);

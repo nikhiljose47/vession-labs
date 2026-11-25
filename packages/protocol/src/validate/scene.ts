@@ -1,0 +1,632 @@
+import type { CborValue } from '../cbor.js';
+import type { IrEvent, IrNarration, IrScene } from '../ir.js';
+import { LIMITS } from '../limits.js';
+import {
+  AnchorKind, AnchorTarget, AnimProperty, BINDING_TARGET_TYPES, CLEAR_SCOPE_REGIONS, LINE_TYPES,
+  MORPHABLE_TYPES, ObjectType as T, Region, REFLOW_TYPES, TEXT_TYPES, VIEWPORT_REGIONS,
+} from '../objects.js';
+import { Op, OP_ARITY } from '../opcodes.js';
+import { ExtendedStyle, isWireColor, styleFromWire } from '../style.js';
+import { COORD_LIMIT, type Ctx, isArr, isCoord, isInt, onGrid } from './context.js';
+import { checkGeom, GEOM_LENGTH, rootRegion, topology } from './geometry.js';
+
+const U32_MAX = 0xffffffff;
+const MAX_LAYER = 1000;
+
+interface Obj {
+  type: number;
+  /** 0 means root. */
+  parent: number;
+  /** Current semantic geometry, used for MORPH topology checks. */
+  geom: CborValue;
+  /** Layout region; meaningful for root objects, and decides what each CLEAR scope removes. */
+  region: number;
+}
+
+/** What a BRANCH needs to know about its target, computed once per lesson rather than per event. */
+interface BranchTargetInfo { hasBranch: boolean; hasBlockingQuestion: boolean }
+
+/** Validate scene ordering and limits, then dry-run every scene's event stream. */
+export function checkScenes(ctx: Ctx): void {
+  const { scenes, metadata } = ctx.lesson;
+  if (scenes.length > LIMITS.maxScenes) ctx.err('LIMIT_EXCEEDED', '/scenes', 'too many scenes');
+  const main = new Set(metadata.main);
+  const branchTargets = new Map<number, BranchTargetInfo>(scenes.map((s) => [s.id, {
+    hasBranch: s.events.some((e) => e.opcode === Op.BRANCH),
+    hasBlockingQuestion: s.events.some((e) => e.opcode === Op.QUESTION_SHOW && e.fields[1] === 1),
+  }]));
+
+  let prevId = 0;
+  scenes.forEach((s, i) => {
+    const sp = `/scenes/${i}`;
+    if (!isInt(s.id) || s.id < 1 || s.id > U32_MAX) ctx.err('SCHEMA_INVALID', `${sp}/id`, 'scene id must be >=1');
+    if (s.id <= prevId) ctx.err('SCHEMA_INVALID', `${sp}/id`, 'scenes must be sorted by unique id');
+    prevId = s.id;
+    if (!isInt(s.durationTicks) || s.durationTicks < 1) ctx.err('SCHEMA_INVALID', `${sp}/durationTicks`, 'duration must be positive');
+    if (!main.has(s.id) && s.durationTicks > LIMITS.maxBranchTicks) {
+      ctx.err('LIMIT_EXCEEDED', `${sp}/durationTicks`, `branch scene exceeds ${LIMITS.maxBranchTicks} ticks`);
+    }
+    new SceneChecker(ctx, s, sp, main, branchTargets).run();
+  });
+
+  if (ctx.totalEvents > LIMITS.maxTotalEvents) ctx.err('LIMIT_EXCEEDED', '/scenes', 'total events exceed limit');
+  if (ctx.totalPoints > LIMITS.maxTotalPoints) ctx.err('LIMIT_EXCEEDED', '/scenes', 'total points exceed limit');
+
+  const referenced = new Set<number>();
+  for (const s of scenes) {
+    for (const e of s.events) if (e.opcode === Op.BRANCH && isInt(e.fields[1])) referenced.add(e.fields[1]);
+  }
+  scenes.forEach((s, i) => {
+    if (!main.has(s.id) && !referenced.has(s.id)) ctx.warn('SEMANTIC_INVALID', `/scenes/${i}`, 'scene is neither in main nor a branch target');
+  });
+}
+
+/**
+ * Semantic dry run of one scene: replays events in stream order against a minimal object
+ * model, checking every reference at the exact tick it is used (spec 03 section 2 step 3).
+ *
+ * Cost: bookkeeping is indexed so ordinary events are O(1) and removals are paid for by the
+ * ADD that created them. The two inherently super-linear checks (anchor-cycle search and
+ * subtree height on REPARENT) draw on the lesson-wide work budget in `Ctx.spend`.
+ */
+class SceneChecker {
+  private readonly objs = new Map<number, Obj>();
+  private readonly children = new Map<number, Set<number>>();
+  private readonly rootsByRegion = new Map<number, Set<number>>();
+  private readonly retired = new Set<number>();
+  /** object -> track channel -> end tick of the running transition */
+  private readonly tracks = new Map<number, Map<string, number>>();
+  /** anchored object -> target property -> source object */
+  private readonly anchors = new Map<number, Map<number, number>>();
+  /** source object -> objects anchored to it */
+  private readonly anchoredBy = new Map<number, Set<number>>();
+  private readonly activeSims = new Set<number>();
+  /** Simulations started at least once in this scene; a restart is not a second activation. */
+  private readonly startedSims = new Set<number>();
+  private readonly cuesById = new Map<number, IrNarration>();
+  private readonly narrated = new Set<number>();
+  private activeCue: IrNarration | null = null;
+  private objectCapReported = false;
+
+  // The event under inspection.
+  private e: IrEvent = { tick: 0, opcode: 0, fields: [] };
+  private ei = 0;
+  private p = '';
+
+  constructor(
+    private readonly ctx: Ctx,
+    private readonly scene: IrScene,
+    private readonly sp: string,
+    private readonly main: ReadonlySet<number>,
+    private readonly branchTargets: ReadonlyMap<number, BranchTargetInfo>,
+  ) {
+    for (const cue of ctx.lesson.narration) if (cue.sceneId === scene.id) this.cuesById.set(cue.cueId, cue);
+  }
+
+  private readonly handlers: Readonly<Record<number, () => void>> = {
+    [Op.SCENE_INIT]: () => this.sceneInit(),
+    [Op.ADD]: () => this.add(),
+    [Op.SET_GEOM]: () => this.setGeom(),
+    [Op.PATCH_STYLE]: () => { this.obj(0); this.checkStyle(1, true); },
+    [Op.SET_VISIBLE]: () => { this.obj(0); this.bool(1); },
+    [Op.DELETE]: () => { if (this.obj(0)) this.remove(this.fld(0) as number); },
+    [Op.CLEAR]: () => this.clear(),
+    [Op.SET_LAYER]: () => { this.obj(0); this.intIn(1, -MAX_LAYER, MAX_LAYER, 'layer'); },
+    [Op.ANCHOR]: () => this.anchor(),
+    [Op.REPARENT]: () => this.reparent(),
+    [Op.ANIMATE]: () => this.animate(),
+    [Op.REVEAL]: () => this.reveal(),
+    [Op.MORPH]: () => this.morph(),
+    [Op.FOCUS]: () => this.focus(),
+    [Op.CAMERA]: () => this.camera(),
+    [Op.HIGHLIGHT]: () => this.highlight(),
+    [Op.LAYOUT]: () => { this.intIn(0, 0, 3, 'mode'); },
+    [Op.SIM_START]: () => this.simStart(),
+    [Op.SIM_END]: () => this.simEnd(),
+    [Op.QUESTION_SHOW]: () => this.questionShow(),
+    [Op.BRANCH]: () => this.branch(),
+    [Op.NARRATE]: () => this.narrate(),
+    [Op.STOP_NARRATION]: () => this.stopNarration(),
+    [Op.CHECKPOINT]: () => this.ctx.strRef(this.fld(0), this.at(0)),
+    [Op.EXPLAIN]: () => { this.obj(0); this.ctx.strRef(this.fld(1), this.at(1)); },
+    [Op.SET_VAR]: () => this.setVar(),
+    [Op.RESET_CAMERA]: () => this.viewportRegion(0, 'camera region'),
+    [Op.SET_TEXT]: () => this.setText(),
+    [Op.END]: () => undefined,
+  };
+
+  run(): void {
+    const { events, durationTicks } = this.scene;
+    this.ctx.totalEvents += events.length;
+    if (events.length === 0) return this.ctx.err('SEMANTIC_INVALID', `${this.sp}/events`, 'scene needs SCENE_INIT');
+
+    let maxTick = 0;
+    events.forEach((e, ei) => {
+      this.e = e;
+      this.ei = ei;
+      this.p = `${this.sp}/events/${ei}`;
+      const err = (msg: string, path = this.p) => this.ctx.err('SEMANTIC_INVALID', path, msg);
+
+      if (!isInt(e.tick) || e.tick < 0 || e.tick >= durationTicks) {
+        this.ctx.err('SCHEMA_INVALID', `${this.p}/tick`, `tick ${e.tick} outside scene duration ${durationTicks}`);
+      }
+      if (e.tick < maxTick) this.ctx.err('SCHEMA_INVALID', `${this.p}/tick`, 'events must be ordered by tick');
+      maxTick = Math.max(maxTick, e.tick);
+
+      if (ei === 0 && (e.opcode !== Op.SCENE_INIT || e.tick !== 0)) err('first event must be SCENE_INIT at tick 0');
+      if (ei > 0 && e.opcode === Op.SCENE_INIT) err('SCENE_INIT may appear only once');
+      if (e.opcode === Op.END && ei !== events.length - 1) err('END must be the last event');
+      if (e.styleFlags !== undefined && e.opcode !== Op.ADD && e.opcode !== Op.PATCH_STYLE) {
+        this.ctx.err('SCHEMA_INVALID', this.p, 'only ADD and PATCH_STYLE carry style flags');
+      }
+
+      const handler = this.handlers[e.opcode];
+      const arity = OP_ARITY[e.opcode];
+      if (!handler || arity === undefined) return err(`unknown opcode ${e.opcode}`, `${this.p}/opcode`);
+      if (e.fields.length !== arity) return this.ctx.err('SCHEMA_INVALID', `${this.p}/fields`, `opcode ${e.opcode} needs ${arity} fields`);
+      handler();
+    });
+
+    for (const id of this.cuesById.keys()) {
+      if (!this.narrated.has(id)) this.ctx.err('REFERENCE_INVALID', this.sp, `cue ${id} has no NARRATE event`);
+    }
+  }
+
+  /* -------------------------------------------------------------- helpers */
+
+  private at(i: number): string { return `${this.p}/fields/${i}`; }
+
+  /** Field i of the current event. Arity is verified before any handler runs. */
+  private fld(i: number): CborValue { return this.e.fields[i]!; }
+
+  private obj(i: number): Obj | undefined {
+    const id = this.fld(i);
+    const o = isInt(id) ? this.objs.get(id) : undefined;
+    if (!o) {
+      const why = isInt(id) && this.retired.has(id) ? `object ${id} was deleted` : `unknown object ${String(id)}`;
+      this.ctx.err('REFERENCE_INVALID', this.at(i), why);
+    }
+    return o;
+  }
+
+  private intIn(i: number, lo: number, hi: number, what: string): boolean {
+    const v = this.fld(i);
+    if (isInt(v) && v >= lo && v <= hi) return true;
+    this.ctx.err('SCHEMA_INVALID', this.at(i), `${what} must be ${lo}..${hi}`);
+    return false;
+  }
+
+  private bool(i: number): void {
+    if (typeof this.fld(i) !== 'boolean') this.ctx.err('SCHEMA_INVALID', this.at(i), 'boolean expected');
+  }
+
+  private viewportRegion(i: number, what: string): void {
+    if (!VIEWPORT_REGIONS.includes(this.fld(i) as number)) this.ctx.err('SCHEMA_INVALID', this.at(i), `${what} must be 0, 5 or 6`);
+  }
+
+  /** Validate a style value array; an extended alt-text id is a string reference like any other. */
+  private checkStyle(i: number, allowNull: boolean): void {
+    const values = this.fld(i);
+    if (!isArr(values)) return this.ctx.err('SCHEMA_INVALID', this.at(i), 'styleValues must be an array');
+    try {
+      const style = styleFromWire(this.e.styleFlags ?? 0, values, allowNull);
+      const alt = style.extended?.get(ExtendedStyle.ALT_STRING_ID);
+      if (alt !== undefined) this.ctx.strRef(alt, this.at(i));
+    } catch (x) {
+      this.ctx.err('SCHEMA_INVALID', this.at(i), (x as Error).message);
+    }
+  }
+
+  /** A transition must finish within the scene (spec 02 section 2). Field i is an int already. */
+  private transitionEnd(i: number): number {
+    const d = this.fld(i) as number;
+    if (this.e.tick + d > this.scene.durationTicks) {
+      this.ctx.err('SEMANTIC_INVALID', this.at(i), 'transition extends beyond scene end');
+    }
+    return d;
+  }
+
+  /** Overlapping transitions on the same object property are not allowed. */
+  private track(id: number, channel: string, duration: number): void {
+    let t = this.tracks.get(id);
+    if (!t) this.tracks.set(id, (t = new Map()));
+    const end = t.get(channel);
+    if (end !== undefined && this.e.tick < end) this.ctx.err('SEMANTIC_INVALID', this.p, 'overlapping animation on the same property');
+    t.set(channel, this.e.tick + duration);
+  }
+
+  private setOf<K, V>(map: Map<K, Set<V>>, key: K): Set<V> {
+    let s = map.get(key);
+    if (!s) map.set(key, (s = new Set()));
+    return s;
+  }
+
+  /** Depth of an object below the root (a root object has depth 0). Bounded by the nesting cap. */
+  private depth(id: number): number {
+    let d = 0;
+    for (let o = this.objs.get(id); o && o.parent !== 0 && d <= LIMITS.maxNestingDepth; o = this.objs.get(o.parent)) d++;
+    return d;
+  }
+
+  /** Height of the subtree under `id`. Charges the work budget per node visited. */
+  private subtreeHeight(id: number): number {
+    let height = 0;
+    const stack: [number, number][] = [[id, 0]];
+    while (stack.length > 0) {
+      const [cur, h] = stack.pop()!;
+      if (!this.ctx.spend(1, this.p)) return height;
+      height = Math.max(height, h);
+      for (const c of this.children.get(cur) ?? []) stack.push([c, h + 1]);
+    }
+    return height;
+  }
+
+  private isAncestor(ancestor: number, of: number): boolean {
+    let d = 0;
+    for (let o = this.objs.get(of); o && o.parent !== 0 && d++ <= LIMITS.maxNestingDepth; o = this.objs.get(o.parent)) {
+      if (o.parent === ancestor) return true;
+    }
+    return false;
+  }
+
+  private attach(id: number, o: Obj): void {
+    this.setOf(this.children, o.parent).add(id);
+    if (o.parent === 0) this.setOf(this.rootsByRegion, o.region).add(id);
+  }
+
+  private detach(id: number, o: Obj): void {
+    this.children.get(o.parent)?.delete(id);
+    if (o.parent === 0) this.rootsByRegion.get(o.region)?.delete(id);
+  }
+
+  /** Remove an object and all descendants; cancel their tracks and every anchor touching them. */
+  private remove(rootId: number): void {
+    const root = this.objs.get(rootId);
+    if (root) this.detach(rootId, root);
+    const stack = [rootId];
+    while (stack.length > 0) {
+      const id = stack.pop()!;
+      if (!this.objs.has(id)) continue;
+      for (const c of this.children.get(id) ?? []) stack.push(c);
+      this.children.delete(id);
+      this.objs.delete(id);
+      this.retired.add(id);
+      this.tracks.delete(id);
+      this.cancelAnchors(id);
+    }
+  }
+
+  private cancelAnchors(id: number): void {
+    const own = this.anchors.get(id);
+    if (own) {
+      for (const src of own.values()) this.anchoredBy.get(src)?.delete(id);
+      this.anchors.delete(id);
+    }
+    for (const dependent of this.anchoredBy.get(id) ?? []) {
+      const m = this.anchors.get(dependent);
+      if (m) for (const [prop, src] of m) if (src === id) m.delete(prop);
+    }
+    this.anchoredBy.delete(id);
+  }
+
+  private unanchor(target: number, prop: number): void {
+    const m = this.anchors.get(target);
+    const src = m?.get(prop);
+    if (m === undefined || src === undefined) return;
+    m.delete(prop);
+    if (![...m.values()].includes(src)) this.anchoredBy.get(src)?.delete(target);
+  }
+
+  /** True if following anchor sources from `from` reaches `to`. Charges the work budget per node. */
+  private anchorReaches(from: number, to: number): boolean {
+    const seen = new Set<number>();
+    const stack = [from];
+    while (stack.length > 0) {
+      const cur = stack.pop()!;
+      if (cur === to) return true;
+      if (seen.has(cur)) continue;
+      // Out of budget: stop searching. Ctx.spend has already recorded a blocking error.
+      if (!this.ctx.spend(1, this.p)) return false;
+      seen.add(cur);
+      for (const src of this.anchors.get(cur)?.values() ?? []) stack.push(src);
+    }
+    return false;
+  }
+
+  /* -------------------------------------------------------------- handlers */
+
+  private sceneInit(): void {
+    this.ctx.strRef(this.fld(0), this.at(0));
+    this.intIn(1, 0, 0, 'layoutProfile');
+    this.intIn(2, 1, 8192, 'viewW');
+    this.intIn(3, 1, 8192, 'viewH');
+  }
+
+  private add(): void {
+    const [id, type, parent, layer, geom] = this.e.fields;
+    if (!isInt(id) || id < 1 || id > U32_MAX) return this.ctx.err('SCHEMA_INVALID', this.at(0), 'object id must be >=1');
+    if (this.objs.has(id) || this.retired.has(id)) this.ctx.err('SEMANTIC_INVALID', this.at(0), `object id ${id} already used in this scene`);
+    if (!isInt(type) || GEOM_LENGTH[type] === undefined) return this.ctx.err('SCHEMA_INVALID', this.at(1), 'object type must be 1..16');
+
+    let parentId = 0;
+    if (!isInt(parent) || parent < 0) {
+      this.ctx.err('SCHEMA_INVALID', this.at(2), 'invalid parent');
+    } else if (parent !== 0) {
+      const po = this.objs.get(parent);
+      if (!po || po.type !== T.GROUP) this.ctx.err('REFERENCE_INVALID', this.at(2), 'parent must be an existing group');
+      else if (REFLOW_TYPES.includes(type)) this.ctx.err('SEMANTIC_INVALID', this.at(2), 'reflow text/formula must be a root object');
+      else if (this.depth(parent) + 1 >= LIMITS.maxNestingDepth) this.ctx.err('LIMIT_EXCEEDED', this.at(2), 'group nesting too deep');
+      else parentId = parent;
+    }
+
+    if (!isInt(layer) || Math.abs(layer) > MAX_LAYER) this.ctx.err('SCHEMA_INVALID', this.at(3), 'layer must be a small integer');
+    checkGeom(this.ctx, type, geom!, this.at(4));
+    this.checkStyle(5, false);
+
+    if (this.objs.has(id)) return; // keep the original on a duplicate id
+    const o: Obj = { type, parent: parentId, geom: geom!, region: parentId === 0 ? rootRegion(type, geom!) : Region.DIAGRAM };
+    this.objs.set(id, o);
+    this.attach(id, o);
+    if (this.objs.size > LIMITS.maxObjectsPerScene && !this.objectCapReported) {
+      this.objectCapReported = true;
+      this.ctx.err('LIMIT_EXCEEDED', this.p, 'too many active objects');
+    }
+  }
+
+  private setGeom(): void {
+    const o = this.obj(0);
+    if (!o) return;
+    const id = this.fld(0) as number;
+    checkGeom(this.ctx, o.type, this.fld(1), this.at(1));
+    this.detach(id, o);
+    o.geom = this.fld(1);
+    if (o.parent === 0) o.region = rootRegion(o.type, o.geom);
+    this.attach(id, o);
+  }
+
+  private clear(): void {
+    if (!this.intIn(0, 0, 3, 'scope')) return;
+    const regions = CLEAR_SCOPE_REGIONS[this.fld(0) as number]!;
+    // Only roots that are actually removed are visited, so CLEAR costs O(removed), not O(board).
+    const sets = regions === 'all' ? [this.children.get(0)] : regions.map((r) => this.rootsByRegion.get(r));
+    for (const set of sets) for (const id of [...(set ?? [])]) this.remove(id);
+  }
+
+  private anchor(): void {
+    const o = this.obj(0);
+    if (!this.intIn(1, 1, 3, 'target property')) return;
+    const target = this.fld(0) as number;
+    const prop = this.fld(1) as number;
+    if (o && REFLOW_TYPES.includes(o.type)) this.ctx.err('SEMANTIC_INVALID', this.at(0), 'reflow text/formula cannot be anchored');
+    if (o && prop !== AnchorTarget.POSITION && !LINE_TYPES.includes(o.type)) {
+      this.ctx.err('SEMANTIC_INVALID', this.at(1), 'line start/end anchors apply to lines and arrows only');
+    }
+
+    const d = this.fld(2);
+    if (d === null) return this.unanchor(target, prop);
+    const shapeOk = isArr(d) && d.length === 5 && d.every(isInt) && (d[1] as number) >= 1 && (d[1] as number) <= 5;
+    if (!shapeOk) return this.ctx.err('SCHEMA_INVALID', this.at(2), 'anchor must be [source,kind,param,offX,offY] or null');
+    const [srcId, kind, , offX, offY] = d as number[];
+    if (!isCoord(offX) || !isCoord(offY)) {
+      this.ctx.err('SCHEMA_INVALID', `${this.at(2)}/3`, `anchor offset must be a coordinate within +/-${COORD_LIMIT}`);
+    }
+
+    const src = this.objs.get(srcId!);
+    if (!src) return this.ctx.err('REFERENCE_INVALID', `${this.at(2)}/0`, 'anchor source not found');
+    if (o && src.parent !== o.parent) this.ctx.err('SEMANTIC_INVALID', `${this.at(2)}/0`, 'anchor source and target must share a parent');
+    if (kind === AnchorKind.CIRCLE_EDGE && src.type !== T.CIRCLE) {
+      this.ctx.err('SEMANTIC_INVALID', `${this.at(2)}/1`, 'circle-edge anchor needs a circle source');
+    }
+    if ((kind === AnchorKind.START || kind === AnchorKind.END || kind === AnchorKind.MIDPOINT) && !LINE_TYPES.includes(src.type)) {
+      this.ctx.err('SEMANTIC_INVALID', `${this.at(2)}/1`, 'start/end/midpoint anchors need a line or arrow source');
+    }
+    if (!o) return;
+    // Re-asserting an existing edge cannot create a cycle; skip the search.
+    if (this.anchors.get(target)?.get(prop) === srcId) return;
+    // A cycle needs a path of anchors from the source back to the target, which can only
+    // exist if something already depends on the target. New objects and chain ends have no
+    // dependents, so the common cases cost O(1) and only genuinely tangled graphs search.
+    const targetHasDependents = (this.anchoredBy.get(target)?.size ?? 0) > 0;
+    if (srcId === target || (targetHasDependents && this.anchorReaches(srcId!, target))) {
+      return this.ctx.err('SEMANTIC_INVALID', this.p, 'anchor cycle');
+    }
+
+    this.unanchor(target, prop);
+    let m = this.anchors.get(target);
+    if (!m) this.anchors.set(target, (m = new Map()));
+    m.set(prop, srcId!);
+    this.setOf(this.anchoredBy, srcId!).add(target);
+  }
+
+  private reparent(): void {
+    const o = this.obj(0);
+    this.intIn(2, -MAX_LAYER, MAX_LAYER, 'layer');
+    const np = this.fld(1);
+    if (!isInt(np) || np < 0) return this.ctx.err('SCHEMA_INVALID', this.at(1), 'invalid parent');
+    if (!o) return;
+    const id = this.fld(0) as number;
+
+    if (np !== 0) {
+      const po = this.objs.get(np);
+      if (!po || po.type !== T.GROUP) return this.ctx.err('REFERENCE_INVALID', this.at(1), 'parent must be an existing group');
+      if (REFLOW_TYPES.includes(o.type)) return this.ctx.err('SEMANTIC_INVALID', this.p, 'reflow text/formula must stay at root');
+      if (np === id || this.isAncestor(id, np)) return this.ctx.err('SEMANTIC_INVALID', this.p, 'reparent would create a cycle');
+      if (this.depth(np) + 1 + this.subtreeHeight(id) >= LIMITS.maxNestingDepth) {
+        return this.ctx.err('LIMIT_EXCEEDED', this.at(1), 'group nesting too deep');
+      }
+    }
+
+    this.detach(id, o);
+    o.parent = np;
+    o.region = np === 0 ? rootRegion(o.type, o.geom) : Region.DIAGRAM;
+    this.attach(id, o);
+
+    // Anchors require a shared parent in v1; moving one end breaks the link.
+    const linked = [...(this.anchors.get(id)?.values() ?? []), ...(this.anchoredBy.get(id) ?? [])];
+    if (linked.some((other) => this.objs.get(other)?.parent !== np)) {
+      this.ctx.err('SEMANTIC_INVALID', this.p, 'reparent separates anchored objects onto different parents');
+    }
+  }
+
+  private animate(): void {
+    const o = this.obj(0);
+    // Duration 0 is an instant change; only HIGHLIGHT requires a positive duration (spec 02 section 6).
+    if (!this.intIn(1, 1, 5, 'property') || !this.intIn(4, 0, 3, 'easing') || !this.intIn(3, 0, U32_MAX, 'duration')) return;
+    const prop = this.fld(1) as number;
+    const to = this.fld(2);
+    const pair = isArr(to) && to.length === 2 && to.every(isInt);
+    const valid =
+      prop === AnimProperty.TRANSLATION ? pair && to.every(isCoord)
+        : prop === AnimProperty.ORIENTATION_3D ? pair
+          : prop === AnimProperty.ROTATION ? isInt(to)
+            : prop === AnimProperty.SCALE ? isInt(to) && to > 0
+              : isInt(to) && to >= 0 && to <= 1000; // OPACITY
+    if (!valid) this.ctx.err('SCHEMA_INVALID', this.at(2), 'invalid animation target for property');
+    if (prop === AnimProperty.ORIENTATION_3D && o && o.type !== T.PRIMITIVE_3D) {
+      this.ctx.err('SEMANTIC_INVALID', this.p, '3D orientation applies to 3D primitives only');
+    }
+    const duration = this.transitionEnd(3);
+    if (o) this.track(this.fld(0) as number, `animate:${prop}`, duration);
+  }
+
+  private reveal(): void {
+    const o = this.obj(0);
+    this.intIn(2, 0, 2, 'mode');
+    if (!this.intIn(1, 0, U32_MAX, 'duration')) return;
+    const duration = this.transitionEnd(1);
+    if (o) this.track(this.fld(0) as number, 'reveal', duration);
+  }
+
+  private morph(): void {
+    const o = this.obj(0);
+    this.intIn(3, 0, 3, 'easing');
+    if (!this.intIn(2, 0, U32_MAX, 'duration')) return;
+    const duration = this.transitionEnd(2);
+    if (!o) return;
+    if (!MORPHABLE_TYPES.includes(o.type)) return this.ctx.err('SEMANTIC_INVALID', this.p, 'object type cannot morph');
+    const target = this.fld(1);
+    checkGeom(this.ctx, o.type, target, this.at(1));
+    if (topology(o.type, o.geom) !== topology(o.type, target)) {
+      this.ctx.err('SEMANTIC_INVALID', this.at(1), 'MORPH target must keep the same topology (path commands, point count, closure, sector flag)');
+    }
+    this.track(this.fld(0) as number, 'morph', duration);
+    o.geom = target;
+  }
+
+  private focus(): void {
+    if (!this.intIn(1, 0, U32_MAX, 'duration') || !this.intIn(2, 0, 1000, 'dim')) return;
+    if (this.fld(1) === 0) {
+      if (this.fld(0) !== 0) this.ctx.err('SCHEMA_INVALID', this.at(0), 'reset requires id 0');
+      return;
+    }
+    this.obj(0);
+    this.transitionEnd(1);
+  }
+
+  private camera(): void {
+    this.viewportRegion(0, 'camera region');
+    if (!isCoord(this.fld(1)) || !isCoord(this.fld(2))) {
+      this.ctx.err('SCHEMA_INVALID', this.p, `camera centre must be coordinates within +/-${COORD_LIMIT}`);
+    }
+    this.intIn(3, 1000, 8000, 'zoom');
+    this.intIn(5, 0, 3, 'easing');
+    if (this.intIn(4, 0, U32_MAX, 'duration')) this.transitionEnd(4);
+  }
+
+  private highlight(): void {
+    this.obj(0);
+    if (!isWireColor(this.fld(1))) this.ctx.err('SCHEMA_INVALID', this.at(1), 'invalid colour');
+    const w = this.fld(2);
+    if (!isInt(w) || w <= 0) this.ctx.err('SCHEMA_INVALID', this.at(2), 'width must be positive');
+    if (this.intIn(3, 1, U32_MAX, 'duration')) this.transitionEnd(3);
+  }
+
+  private simStart(): void {
+    this.intIn(1, 0, 2, 'policy');
+    const sim = this.ctx.lesson.simulations.find((s) => s.id === this.fld(0));
+    if (!sim) return this.ctx.err('REFERENCE_INVALID', this.at(0), 'unknown simulation');
+    // "Activated in exactly one scene" counts scenes, so a restart in the same scene is fine.
+    if (!this.startedSims.has(sim.id)) {
+      this.startedSims.add(sim.id);
+      this.ctx.simActivations.set(sim.id, (this.ctx.simActivations.get(sim.id) ?? 0) + 1);
+    }
+    if (this.activeSims.has(sim.id)) this.ctx.err('SEMANTIC_INVALID', this.p, 'simulation already active');
+    this.activeSims.add(sim.id);
+
+    sim.bindings.forEach((b, i) => {
+      const o = this.objs.get(b.objectId);
+      if (!o) {
+        this.ctx.err('REFERENCE_INVALID', `${this.p}/bindings/${i}`, `binding target ${b.objectId} not present at SIM_START`);
+      } else if (!(BINDING_TARGET_TYPES[b.propertyId] ?? []).includes(o.type)) {
+        this.ctx.err('SEMANTIC_INVALID', `${this.p}/bindings/${i}`, `property ${b.propertyId} cannot bind to object type ${o.type}`);
+      }
+    });
+  }
+
+  private simEnd(): void {
+    const id = this.fld(0) as number;
+    if (!this.activeSims.has(id)) this.ctx.err('REFERENCE_INVALID', this.at(0), 'simulation is not active in this scene');
+    else this.activeSims.delete(id);
+    this.bool(1);
+  }
+
+  private setVar(): void {
+    const sim = this.ctx.lesson.simulations.find((s) => s.id === this.fld(0));
+    if (!sim || !this.activeSims.has(sim.id)) return this.ctx.err('REFERENCE_INVALID', this.at(0), 'simulation is not active');
+    const v = sim.variables.find((x) => x.varId === this.fld(1));
+    if (!v) return this.ctx.err('REFERENCE_INVALID', this.at(1), 'unknown variable');
+    const val = this.fld(2);
+    const inRange = isInt(val) && val >= v.minMilli && val <= v.maxMilli;
+    if (!inRange || !isInt(v.minMilli) || !isInt(v.stepMilli) || v.stepMilli <= 0 || !onGrid(val, v.minMilli, v.stepMilli)) {
+      this.ctx.err('SEMANTIC_INVALID', this.at(2), 'value outside range or off the step grid');
+    }
+  }
+
+  private questionShow(): void {
+    if (!this.ctx.lesson.questions.some((q) => q.id === this.fld(0))) this.ctx.err('REFERENCE_INVALID', this.at(0), 'unknown question');
+    this.intIn(1, 0, 1, 'policy');
+  }
+
+  private branch(): void {
+    const [questionId, wrongScene, maxVisits] = this.e.fields;
+    if (!this.main.has(this.scene.id)) this.ctx.err('SEMANTIC_INVALID', this.p, 'branch scenes cannot branch recursively');
+    const prev = this.scene.events[this.ei - 1];
+    const follows = prev !== undefined && prev.opcode === Op.QUESTION_SHOW && prev.tick === this.e.tick
+      && prev.fields[0] === questionId && prev.fields[1] === 1;
+    if (!follows) {
+      this.ctx.err('SEMANTIC_INVALID', this.p, 'BRANCH must immediately follow a blocking QUESTION_SHOW for the same question at the same tick');
+    }
+    if (!isInt(maxVisits) || maxVisits < 1 || maxVisits > 3) this.ctx.err('SCHEMA_INVALID', this.at(2), 'maxVisits must be 1..3');
+
+    const target = isInt(wrongScene) ? this.branchTargets.get(wrongScene) : undefined;
+    if (!target) return this.ctx.err('REFERENCE_INVALID', this.at(1), 'branch scene not found');
+    if (this.main.has(wrongScene as number)) this.ctx.err('SEMANTIC_INVALID', this.at(1), 'branch scene must not be in the main playlist');
+    if (target.hasBranch) this.ctx.err('SEMANTIC_INVALID', this.at(1), 'branch scene contains a BRANCH');
+    if (target.hasBlockingQuestion) this.ctx.err('SEMANTIC_INVALID', this.at(1), 'branch scene contains a blocking question');
+  }
+
+  private narrate(): void {
+    const cue = isInt(this.fld(0)) ? this.cuesById.get(this.fld(0) as number) : undefined;
+    if (!cue) return this.ctx.err('REFERENCE_INVALID', this.at(0), 'cue not found for this scene');
+    if (cue.startTick !== this.e.tick) this.ctx.err('SEMANTIC_INVALID', this.p, 'NARRATE tick must equal cue startTick');
+    if (this.narrated.has(cue.cueId)) this.ctx.err('SEMANTIC_INVALID', this.p, 'duplicate NARRATE for cue');
+    this.narrated.add(cue.cueId);
+    this.activeCue = cue; // cues cannot overlap, so any earlier cue has already ended
+  }
+
+  /** Stops the active cue. A second STOP, or a STOP after the cue's window, has nothing to stop. */
+  private stopNarration(): void {
+    const cue = this.activeCue;
+    if (!cue || this.e.tick >= cue.startTick + cue.durationTicks) {
+      this.ctx.err('SEMANTIC_INVALID', this.p, 'STOP_NARRATION with no active cue');
+      return;
+    }
+    this.activeCue = null;
+  }
+
+  private setText(): void {
+    const o = this.obj(0);
+    this.ctx.strRef(this.fld(1), this.at(1));
+    if (o && !TEXT_TYPES.includes(o.type)) this.ctx.err('SEMANTIC_INVALID', this.p, 'SET_TEXT needs a text object');
+  }
+}

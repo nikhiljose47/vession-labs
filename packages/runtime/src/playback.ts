@@ -1,0 +1,371 @@
+import { Op, VessionError, type IrLesson, type IrScene } from '@vession/protocol';
+import { advance, findScene } from './replay.js';
+import { createSceneState } from './reducer.js';
+import { VisualClock, type PlaybackRate } from './clock.js';
+import { PlayerStateMachine, PlayerStatus, type PlayerStatus as Status } from './player-state.js';
+import type { SceneState } from './state.js';
+import { MainTimelineIndex } from './timeline.js';
+import { SeekEngine } from './seek.js';
+import { resetSimulation, setSimulationValues } from './simulation.js';
+
+export interface PlaybackFrame {
+  status: Status;
+  /** Fractional ticks from the start of the main playlist. */
+  globalTick: number;
+  totalTicks: number;
+  sceneId: number;
+  sceneIndex: number;
+  /** Fractional ticks from the start of the active scene. */
+  sceneTick: number;
+  state: SceneState;
+  /** True while this frame belongs to a remediation branch. */
+  branch: boolean;
+}
+
+/**
+ * Headless B04 playback core. A host calls `frame(performance.now())` from its render loop;
+ * this class never schedules timers or touches DOM/audio APIs.
+ */
+export class PlaybackController {
+  readonly clock = new VisualClock();
+  readonly machine = new PlayerStateMachine();
+  readonly totalTicks: number;
+  readonly timeline: MainTimelineIndex;
+  readonly seeker: SeekEngine;
+  private activeIndex = 0;
+  private activeState: SceneState;
+  private seekRequest = 0;
+  private seekResumeStatus: typeof PlayerStatus.READY | typeof PlayerStatus.PAUSED | typeof PlayerStatus.PLAYING = PlayerStatus.READY;
+  private seekOriginTick = 0;
+  private frozenMainFrame: PlaybackFrame | null = null;
+  private branchScene: IrScene | null = null;
+  private branchState: SceneState | null = null;
+  private branchClock: VisualClock | null = null;
+  private branchQuestionId: number | null = null;
+  private readonly branchVisits = new Map<string, number>();
+  private readonly blockingKeys = new Set<string>();
+  private readonly handledSimulationInteractions = new Set<string>();
+  private branchReturnStatus: typeof PlayerStatus.PAUSED | typeof PlayerStatus.READY = PlayerStatus.PAUSED;
+  private branchCompleted = false;
+
+  constructor(readonly lesson: IrLesson) {
+    this.machine.transition(PlayerStatus.LOADING);
+    this.timeline = new MainTimelineIndex(lesson);
+    this.seeker = new SeekEngine(lesson);
+    this.totalTicks = this.timeline.totalTicks;
+    const first = this.timeline.entries[0]!;
+    this.activeState = this.seeker.sceneStartState(first.scene.id);
+    this.machine.transition(PlayerStatus.READY);
+  }
+
+  get status(): Status { return this.machine.status; }
+  get rate(): PlaybackRate { return this.clock.rate; }
+  get activeBranchQuestionId(): number | null { return this.branchQuestionId; }
+
+  /** Update one live simulation input in the current main or remediation scene. */
+  setSimulationVariable(simId: number, varId: number, valueMilli: number, nowMs: number): boolean {
+    return this.setSimulationValues(simId, new Map([[varId, valueMilli]]), nowMs);
+  }
+
+  setSimulationValues(simId: number, values: ReadonlyMap<number, number>, nowMs: number): boolean {
+    const state = this.branchState ?? this.activeState;
+    const simulation = state.simulations.get(simId);
+    if (!simulation || simulation.policy === 0) return false;
+    const key = `${simId}:${simulation.startTick}`;
+    const shouldPause = (this.status === PlayerStatus.PLAYING || this.status === PlayerStatus.BRANCH_PLAYING) && simulation?.policy === 2
+      && !this.handledSimulationInteractions.has(key);
+    const changed = setSimulationValues(state, this.lesson, simId, values);
+    if (changed && shouldPause) {
+      this.handledSimulationInteractions.add(key);
+      if (this.status === PlayerStatus.BRANCH_PLAYING) this.branchClock?.pause(nowMs);
+      else this.clock.pause(nowMs);
+      this.machine.transition(PlayerStatus.INTERACTION_PAUSED);
+    }
+    return changed;
+  }
+
+  resetSimulation(simId: number): boolean {
+    return resetSimulation(this.branchState ?? this.activeState, this.lesson, simId);
+  }
+
+  play(nowMs: number): void {
+    if (this.status === PlayerStatus.PLAYING) return;
+    if (this.status !== PlayerStatus.READY && this.status !== PlayerStatus.PAUSED) {
+      throw new VessionError('SEMANTIC_INVALID', '', `cannot play while player is ${this.status}`);
+    }
+    this.clock.start(nowMs);
+    this.machine.transition(PlayerStatus.PLAYING);
+  }
+
+  setBuffering(active: boolean, nowMs: number): void {
+    if (active && (this.status === PlayerStatus.PLAYING || this.status === PlayerStatus.BRANCH_PLAYING)) {
+      (this.branchClock ?? this.clock).pause(nowMs);
+      this.machine.transition(PlayerStatus.BUFFERING);
+    } else if (!active && this.status === PlayerStatus.BUFFERING) {
+      (this.branchClock ?? this.clock).start(nowMs);
+      this.machine.transition(this.branchClock ? PlayerStatus.BRANCH_PLAYING : PlayerStatus.PLAYING);
+    }
+  }
+
+  pause(nowMs: number): void {
+    if (this.status === PlayerStatus.BUFFERING || this.status === PlayerStatus.BRANCH_PLAYING) {
+      (this.branchClock ?? this.clock).pause(nowMs);
+      this.machine.transition(this.branchClock ? PlayerStatus.INTERACTION_PAUSED : PlayerStatus.PAUSED);
+      return;
+    }
+    if (this.status === PlayerStatus.PAUSED) return;
+    if (this.status !== PlayerStatus.PLAYING) {
+      throw new VessionError('SEMANTIC_INVALID', '', `cannot pause while player is ${this.status}`);
+    }
+    this.clock.pause(nowMs);
+    this.machine.transition(PlayerStatus.PAUSED);
+  }
+
+  /** Begin the validated wrong-answer remediation scene and freeze the main frame. */
+  startWrongBranch(questionId: number, nowMs: number): boolean {
+    if (this.status !== PlayerStatus.INTERACTION_PAUSED || this.branchScene) return false;
+    const mainFrame = this.frozenMainFrame ?? this.frame(nowMs);
+    const point = [...mainFrame.state.branchPoints].reverse().find((item) => item.questionId === questionId);
+    if (!point) return false;
+    const key = `${mainFrame.sceneId}:${questionId}:${point.wrongSceneId}`;
+    const visits = this.branchVisits.get(key) ?? 0;
+    if (visits >= point.maxVisits) return false;
+    const scene = findScene(this.lesson, point.wrongSceneId);
+    this.branchVisits.set(key, visits + 1);
+    this.frozenMainFrame = { ...mainFrame, state: structuredClone(mainFrame.state) };
+    this.branchScene = scene;
+    this.branchState = createSceneState(scene);
+    this.branchQuestionId = questionId;
+    this.branchClock = new VisualClock();
+    this.branchClock.setRate(this.clock.rate, nowMs);
+    this.branchClock.start(nowMs);
+    this.branchReturnStatus = PlayerStatus.PAUSED;
+    this.branchCompleted = false;
+    this.machine.transition(PlayerStatus.BRANCH_PLAYING);
+    return true;
+  }
+
+  /** Leave a branch, discard its local state, and restore the unchanged main frame. */
+  exitBranch(nowMs: number): PlaybackFrame {
+    if (!this.frozenMainFrame || !this.branchClock || !this.branchScene || !this.branchState) {
+      throw new VessionError('SEMANTIC_INVALID', '', 'no remediation branch is active');
+    }
+    if (this.branchClock.running) this.branchClock.pause(nowMs);
+    const restored = { ...this.frozenMainFrame, status: this.branchReturnStatus, state: structuredClone(this.frozenMainFrame.state) };
+    this.branchScene = null; this.branchState = null; this.branchClock = null;
+    this.branchQuestionId = null; this.frozenMainFrame = null;
+    this.branchCompleted = false;
+    this.machine.transition(this.branchReturnStatus);
+    return restored;
+  }
+
+  /** Resume main playback after the blocking question or branch. */
+  continueMain(nowMs: number): void {
+    if (this.status === PlayerStatus.INTERACTION_PAUSED && this.branchScene && this.branchState && this.branchClock && !this.branchCompleted) {
+      this.branchClock.start(nowMs);
+      this.machine.transition(PlayerStatus.BRANCH_PLAYING);
+      return;
+    }
+    if (this.status === PlayerStatus.INTERACTION_PAUSED) {
+      if (this.frozenMainFrame) this.frozenMainFrame = null;
+      this.machine.transition(PlayerStatus.PAUSED);
+    } else if (this.status !== PlayerStatus.PAUSED) return;
+    this.clock.start(nowMs);
+    this.machine.transition(PlayerStatus.PLAYING);
+  }
+
+  setRate(rate: number, nowMs: number): void {
+    if (this.status === PlayerStatus.DESTROYED || this.status === PlayerStatus.ERROR) {
+      throw new VessionError('SEMANTIC_INVALID', '', `cannot change speed while player is ${this.status}`);
+    }
+    this.clock.setRate(rate, nowMs);
+    this.branchClock?.setRate(rate, nowMs);
+  }
+
+  /** Restart playback at tick zero, preserving the controller and lesson instance. */
+  restart(nowMs: number): void {
+    if (this.status === PlayerStatus.DESTROYED || this.status === PlayerStatus.ERROR) {
+      throw new VessionError('SEMANTIC_INVALID', '', `cannot restart while player is ${this.status}`);
+    }
+    if (this.status === PlayerStatus.PLAYING) this.pause(nowMs);
+    if (this.branchClock?.running) this.branchClock.pause(nowMs);
+    this.branchScene = null; this.branchState = null; this.branchClock = null;
+    this.branchQuestionId = null; this.frozenMainFrame = null;
+    this.blockingKeys.clear(); this.branchVisits.clear();
+    this.handledSimulationInteractions.clear();
+    this.seeker.cancel();
+    this.seekRequest++;
+    if (this.status !== PlayerStatus.READY) this.machine.transition(PlayerStatus.SEEKING);
+    this.clock.reset(nowMs);
+    this.activeIndex = 0;
+    const first = this.timeline.entries[0]!;
+    this.activeState = this.seeker.sceneStartState(first.scene.id);
+    if (this.status === PlayerStatus.SEEKING) this.machine.transition(PlayerStatus.READY);
+  }
+
+  /** Seek to a main-playlist tick, canceling any earlier pending seek. */
+  async seek(globalTick: number, now: () => number, signal?: AbortSignal): Promise<PlaybackFrame> {
+    if (this.branchScene) this.exitBranch(now());
+    if (this.status === PlayerStatus.DESTROYED || this.status === PlayerStatus.ERROR || this.status === PlayerStatus.LOADING) {
+      throw new VessionError('SEMANTIC_INVALID', '', `cannot seek while player is ${this.status}`);
+    }
+    const requestNow = now();
+    const request = ++this.seekRequest;
+    if (this.status !== PlayerStatus.SEEKING) {
+      const previous = this.status;
+      this.seekResumeStatus = previous === PlayerStatus.PLAYING ? PlayerStatus.PLAYING
+        : previous === PlayerStatus.READY ? PlayerStatus.READY : PlayerStatus.PAUSED;
+      this.seekOriginTick = Math.max(0, Math.min(this.totalTicks, this.clock.elapsedTicks(requestNow)));
+      const origin = this.timeline.locate(this.seekOriginTick);
+      if (origin.entry.index !== this.activeIndex) {
+        this.activeIndex = origin.entry.index;
+        this.activeState = this.seeker.sceneStartState(origin.entry.scene.id);
+      }
+      advance(this.activeState, origin.entry.scene, origin.sceneTick, { lesson: this.lesson });
+      if (previous === PlayerStatus.PLAYING) this.clock.pause(requestNow);
+      this.machine.transition(PlayerStatus.SEEKING);
+    }
+    try {
+      const result = await this.seeker.seek(globalTick, signal);
+      if (request !== this.seekRequest) throw abortError();
+      const settledNow = now();
+      this.activeIndex = result.entry.index;
+      this.activeState = result.state;
+      this.handledSimulationInteractions.clear();
+      this.clock.seek(result.globalTick, settledNow);
+      if (result.globalTick >= this.totalTicks) {
+        this.machine.transition(PlayerStatus.ENDED);
+      } else if (this.seekResumeStatus === PlayerStatus.PLAYING) {
+        this.clock.start(settledNow);
+        this.machine.transition(PlayerStatus.PLAYING);
+      } else {
+        this.machine.transition(this.seekResumeStatus);
+      }
+      return {
+        status: this.status, globalTick: result.globalTick, totalTicks: this.totalTicks,
+        sceneId: result.entry.scene.id, sceneIndex: result.entry.index,
+        sceneTick: result.sceneTick, state: result.state, branch: false,
+      };
+    } catch (error) {
+      if (request === this.seekRequest && this.status === PlayerStatus.SEEKING) {
+        const settledNow = now();
+        this.clock.seek(this.seekOriginTick, settledNow);
+        if (this.seekResumeStatus === PlayerStatus.PLAYING) this.clock.start(settledNow);
+        this.machine.transition(this.seekResumeStatus);
+      }
+      throw error;
+    }
+  }
+
+  /**
+   * Sample the current timeline position and apply all due events. At a scene boundary the
+   * following scene is selected at local tick zero; at total duration the player ends.
+   */
+  frame(nowMs: number): PlaybackFrame {
+    if (this.status === PlayerStatus.DESTROYED) throw new VessionError('SEMANTIC_INVALID', '', 'player is destroyed');
+    if ((this.status === PlayerStatus.BRANCH_PLAYING || this.status === PlayerStatus.BUFFERING) && this.branchScene && this.branchState && this.branchClock) {
+      const sceneTick = Math.min(this.branchScene.durationTicks, this.branchClock.elapsedTicks(nowMs));
+      advance(this.branchState, this.branchScene, sceneTick, { lesson: this.lesson });
+      const toPause = this.status === PlayerStatus.BRANCH_PLAYING && [...this.branchState.simulations.entries()].find(([id, simulation]) => simulation.policy === 1
+        && !this.handledSimulationInteractions.has(`${id}:${simulation.startTick}`));
+      if (toPause) {
+        this.handledSimulationInteractions.add(`${toPause[0]}:${toPause[1].startTick}`);
+        this.branchClock.pause(nowMs);
+        this.machine.transition(PlayerStatus.INTERACTION_PAUSED);
+      }
+      if (sceneTick >= this.branchScene.durationTicks && this.status === PlayerStatus.BRANCH_PLAYING) {
+        this.branchClock.pause(nowMs);
+        this.branchCompleted = true;
+        this.machine.transition(PlayerStatus.INTERACTION_PAUSED);
+      }
+      return {
+        status: this.status, globalTick: this.frozenMainFrame!.globalTick, totalTicks: this.totalTicks,
+        sceneId: this.branchScene.id, sceneIndex: -1, sceneTick, state: this.branchState, branch: true,
+      };
+    }
+    if (this.status === PlayerStatus.INTERACTION_PAUSED && this.branchScene && this.branchState && this.branchClock && !this.branchCompleted) {
+      return { status: this.status, globalTick: this.frozenMainFrame!.globalTick, totalTicks: this.totalTicks,
+        sceneId: this.branchScene.id, sceneIndex: -1, sceneTick: this.branchClock.elapsedTicks(nowMs), state: this.branchState, branch: true };
+    }
+    if (this.status === PlayerStatus.INTERACTION_PAUSED && this.frozenMainFrame) {
+      if (this.branchScene && this.branchState && this.branchCompleted) {
+        return { status: this.status, globalTick: this.frozenMainFrame.globalTick, totalTicks: this.totalTicks,
+          sceneId: this.branchScene.id, sceneIndex: -1, sceneTick: this.branchScene.durationTicks,
+          state: this.branchState, branch: true };
+      }
+      return { ...this.frozenMainFrame, status: this.status, state: structuredClone(this.frozenMainFrame.state), branch: false };
+    }
+    if (this.status === PlayerStatus.SEEKING) {
+      const position = this.timeline.locate(this.seekOriginTick);
+      return {
+        status: this.status, globalTick: position.globalTick, totalTicks: this.totalTicks,
+        sceneId: position.entry.scene.id, sceneIndex: position.entry.index,
+        sceneTick: position.sceneTick, state: this.activeState, branch: false,
+      };
+    }
+    const globalTick = Math.min(this.totalTicks, this.clock.elapsedTicks(nowMs));
+    const position = this.timeline.locate(globalTick);
+    const entry = position.entry;
+    if (entry.index !== this.activeIndex) {
+      this.activeIndex = entry.index;
+      this.activeState = this.seeker.sceneStartState(entry.scene.id);
+    }
+    advance(this.activeState, entry.scene, position.sceneTick, { lesson: this.lesson });
+    const activeSimulationKeys = new Set([...this.activeState.simulations.entries()].map(([id, simulation]) => `${id}:${simulation.startTick}`));
+    for (const key of this.handledSimulationInteractions) if (!activeSimulationKeys.has(key)) this.handledSimulationInteractions.delete(key);
+    if (this.status === PlayerStatus.PLAYING) {
+      const toPause = [...this.activeState.simulations.entries()].find(([id, simulation]) => simulation.policy === 1
+        && !this.handledSimulationInteractions.has(`${id}:${simulation.startTick}`));
+      if (toPause) {
+        this.handledSimulationInteractions.add(`${toPause[0]}:${toPause[1].startTick}`);
+        this.clock.seek(globalTick, nowMs);
+        this.clock.pause(nowMs);
+        this.machine.transition(PlayerStatus.INTERACTION_PAUSED);
+      }
+    }
+    if (this.status === PlayerStatus.PLAYING) {
+      const blocking = [...entry.scene.events].reverse().find((event) => event.opcode === Op.QUESTION_SHOW
+        && event.fields[1] === 1 && event.tick <= position.sceneTick);
+      const eventKey = blocking ? `${entry.scene.id}:${blocking.tick}:${blocking.fields[0]}` : null;
+      if (eventKey && !this.blockingKeys.has(eventKey)) {
+        this.blockingKeys.add(eventKey);
+        const frozen: PlaybackFrame = {
+          status: PlayerStatus.INTERACTION_PAUSED, globalTick, totalTicks: this.totalTicks,
+          sceneId: entry.scene.id, sceneIndex: entry.index, sceneTick: position.sceneTick,
+          state: structuredClone(this.activeState), branch: false,
+        };
+        this.clock.seek(globalTick, nowMs);
+        this.clock.pause(nowMs);
+        this.frozenMainFrame = frozen;
+        this.machine.transition(PlayerStatus.INTERACTION_PAUSED);
+        return frozen;
+      }
+    }
+    this.seeker.recordProgress(this.activeState);
+    if (globalTick >= this.totalTicks && this.status !== PlayerStatus.ENDED) {
+      if (this.clock.running) this.clock.pause(nowMs);
+      this.machine.transition(PlayerStatus.ENDED);
+    }
+    return {
+      status: this.status, globalTick, totalTicks: this.totalTicks,
+      sceneId: entry.scene.id, sceneIndex: entry.index, sceneTick: position.sceneTick, state: this.activeState,
+      branch: false,
+    };
+  }
+
+  destroy(nowMs: number): void {
+    if (this.status === PlayerStatus.DESTROYED) return;
+    this.seeker.cancel();
+    this.seekRequest++;
+    if (this.clock.running) this.clock.pause(nowMs);
+    if (this.branchClock?.running) this.branchClock.pause(nowMs);
+    this.machine.transition(PlayerStatus.DESTROYED);
+  }
+
+}
+
+function abortError(): Error {
+  const error = new Error('seek was cancelled');
+  error.name = 'AbortError';
+  return error;
+}

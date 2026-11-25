@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width,initial-scale=1">
+    <title>Vession player demo</title>
+    <style>
+      body{margin:0;padding:24px;background:#fff;color:#000;font:16px/1.5 system-ui,sans-serif}
+      main{max-width:1100px;margin:0 auto}h1{font-size:1.5rem}#message{min-height:1.5em}
+      @media(max-width:600px){body{padding:10px}}
+    </style>
+    <script type="importmap">
+      {
+        "imports": {
+          "@vession/codec": "../../packages/codec/dist/index.js",
+          "@vession/player": "../../packages/player/dist/index.js",
+          "@vession/runtime": "../../packages/runtime/dist/index.js",
+          "@vession/protocol": "../../packages/protocol/dist/index.js"
+        }
+      }
+    </script>
+  </head>
+  <body>
+    <main>
+      <h1>Vession player demo</h1>
+      <p id="message" role="status">Loading the validated circle fixture…</p>
+      <div id="player"></div>
+    </main>
+    <script type="module">
+      import { decodeLessonStrict } from '@vession/codec';
+      import { mountPlayer } from '@vession/player';
+
+      const message = document.getElementById('message');
+      const host = document.getElementById('player');
+      let player;
+      try {
+        const geometry = new URLSearchParams(location.search).get('lesson') === 'geometry';
+        const graph = new URLSearchParams(location.search).get('lesson') === 'graph';
+        const response = await fetch(graph ? '/local/graph-classification.ves' : geometry ? '/local/geometry-explorers.ves' : '/packages/test-fixtures/golden/v1/minimal.ves');
+        if (!response.ok) throw new Error(`Could not load lesson fixture (${response.status})`);
+        const lesson = decodeLessonStrict(new Uint8Array(await response.arrayBuffer()));
+        if (new URLSearchParams(location.search).has('component')) {
+          await import('../../packages/player/dist/register.js');
+          player = document.createElement('vession-player');
+          player.configure({ reducedMotion: true });
+          host.append(player);
+          await player.load(lesson);
+        } else {
+          player = mountPlayer(host, lesson);
+        }
+        message.textContent = 'Ready. Start playback with the Play button. This demo loads no external assets.';
+        host.addEventListener('error', (event) => {
+          const detail = event.detail;
+          message.textContent = detail && typeof detail.message === 'string' ? detail.message : 'Player error';
+        });
+        window.addEventListener('pagehide', () => player?.destroy(), { once: true });
+      } catch (error) {
+        message.textContent = error instanceof Error ? error.message : 'Could not load the demo lesson';
+      }
+    </script>
+  </body>
+</html>

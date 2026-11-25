@@ -5,6 +5,7 @@ import {
 } from '@vession/protocol';
 import { ease, lerp, progress } from './easing.js';
 import type { Camera, CameraView, SceneObject, SceneState } from './state.js';
+import { startSimulation, setSimulationValues } from './simulation.js';
 
 /** What the reducer may read besides the event itself. It never fetches or runs code. */
 export interface ReducerContext {
@@ -28,7 +29,8 @@ export function createSceneState(scene: IrScene): SceneState {
     titleStringId: null, layoutProfile: 0, view: [1000, 750], layoutMode: 0,
     objects: new Map(), rootIds: [], retired: new Set(), nextOrder: 0,
     anchors: new Map(), tracks: [], highlights: [], focus: null, cameras: new Map(),
-    simulations: new Map(), endedSimulations: new Map(), shownQuestions: [], branchPoints: [],
+    simulations: new Map(), simulationBindings: new Map(), simulationBaselines: new Map(), simulationError: null,
+    endedSimulations: new Map(), shownQuestions: [], branchPoints: [],
     explanations: new Map(), narration: null, checkpoints: [], ended: false,
   };
 }
@@ -78,6 +80,10 @@ function removeObjects(state: SceneState, roots: readonly number[]): void {
   state.tracks = state.tracks.filter((t) => !gone.has(t.objectId));
   state.highlights = state.highlights.filter((h) => !gone.has(h.objectId));
   if (state.focus && gone.has(state.focus.objectId)) state.focus = null;
+  for (const [simId, bindings] of state.simulationBindings) {
+    state.simulationBindings.set(simId, bindings.filter((binding) => !gone.has(binding.objectId)));
+  }
+  for (const id of gone) state.simulationBaselines.delete(id);
 }
 
 /** Drop tracks and highlights that have finished by `tick`; their end values are already applied. */
@@ -292,10 +298,7 @@ export function applyEvent(state: SceneState, e: IrEvent, ctx: ReducerContext): 
     case Op.SIM_START: {
       const sim = ctx.lesson.simulations.find((s) => s.id === f[0]);
       if (!sim) fail(`simulation ${String(f[0])} does not exist`);
-      state.simulations.set(sim.id, {
-        policy: f[1] as number, startTick: e.tick,
-        values: new Map(sim.variables.map((v) => [v.varId, v.initialMilli])),
-      });
+      startSimulation(state, ctx.lesson, sim, f[1] as number, e.tick);
       state.endedSimulations.delete(sim.id);
       return;
     }
@@ -306,16 +309,24 @@ export function applyEvent(state: SceneState, e: IrEvent, ctx: ReducerContext): 
       if (!running) fail(`simulation ${id} is not running`);
       const sim = ctx.lesson.simulations.find((s) => s.id === id)!;
       // Reset restores authored initial values; otherwise the last authored values freeze (spec 05 section 4).
+      if (f[1] === true) setSimulationValues(state, ctx.lesson, sim.id,
+        new Map(sim.variables.map((v) => [v.varId, v.initialMilli])));
       const frozen = f[1] === true ? new Map(sim.variables.map((v) => [v.varId, v.initialMilli])) : new Map(running.values);
+      const endedBindings = state.simulationBindings.get(id) ?? [];
       state.endedSimulations.set(id, frozen);
       state.simulations.delete(id);
+      state.simulationBindings.delete(id);
+      for (const binding of endedBindings) {
+        const stillBound = [...state.simulationBindings.values()].some((bindings) => bindings.some((item) => item.objectId === binding.objectId));
+        if (!stillBound) state.simulationBaselines.delete(binding.objectId);
+      }
       return;
     }
 
     case Op.SET_VAR: {
       const running = state.simulations.get(f[0] as number);
       if (!running) fail(`simulation ${String(f[0])} is not running`);
-      running.values.set(f[1] as number, f[2] as number);
+      setSimulationValues(state, ctx.lesson, f[0] as number, new Map([[f[1] as number, f[2] as number]]));
       return;
     }
 

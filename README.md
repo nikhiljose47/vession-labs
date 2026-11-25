@@ -5,12 +5,16 @@ produces compact validated binary (`.ves`), and a student device renders it with
 installed decoder/player. No production generative AI, no executable code in lesson data.
 
 The full build specification lives in [`docs/spec/`](docs/spec/). Start with
-[`docs/spec/README.md`](docs/spec/README.md), then `01`–`03`. Agents: read [`AGENTS.md`](AGENTS.md).
+[`docs/spec/README.md`](docs/spec/README.md), then `01`–`03`. Agents: read [`AGENTS.md`](AGENTS.md). Resuming mid-build? Read [`docs/HANDOFF.md`](docs/HANDOFF.md) first.
 
 ## Status
 
 **Under construction.** The roadmap is [`docs/spec/10-build-roadmap.md`](docs/spec/10-build-roadmap.md).
 **Phase A (foundations and codec) is complete** and its gate is met: the starter round-trips, corrupted and oversized input is rejected, and the compression benchmark compares JSON with binary. Phase B (runtime and player) is in progress; phases C–F have not started. Nothing here is a complete-system claim.
+
+The Phase B implementation is being built ahead of its comprehensive verification gate at the
+owner's request. B07/B08 code below is partial and is **not verified yet**; no phase-wide gate is
+claimed.
 
 | Task | State | Notes |
 |---|---|---|
@@ -22,11 +26,23 @@ The full build specification lives in [`docs/spec/`](docs/spec/). Start with
 | A06 binary encoder/decoder + inspect CLI | done | envelope and all seven sections, goldens, stable SHA-256; `vession validate/compile/inspect/stats` |
 | B01 scene reducer | done | pure, DOM-free state for all 29 opcodes; cloneable snapshots; agrees with an independent implementation ([ADR 0007](docs/decisions/0007-scene-reducer.md)) |
 | B02 layout, anchors, SVG | done | uniform fit and camera transforms, responsive regions, anchor solver, pure render plan + thin SVG applier ([ADR 0008](docs/decisions/0008-layout-anchors-and-svg.md)) |
-| B03–B08 motion, clock, seek, player UI, assets/math, questions | not started | |
+| B03 motion | core implementation | fractional sampling and render integration; screenshot verification deferred to the Phase B gate |
+| B04 time | implementation present | clock, playback state machine and scene timeline; verification deferred to the Phase B gate |
+| B05 seek | implementation present | bounded snapshots, indexed seek and cancellation; branch/attempt integration and verification remain |
+| B06 player UI | implementation present | native controls, captions/transcript, keyboard support, lifecycle cleanup and local demo; verification deferred to the Phase B gate |
+| B07 assets/math | partial implementation | bounded sampled graphs, readable safe math fallback, host-injected digest/MIME/pixel-verified raster assets; approved typesetter remains |
+| B08 questions | partial implementation | accessible MCQ/multi-select/numeric cards, local attempts, feedback, checkpoint milestones and branch-local playback; consolidated verification remains |
+| C01 simulations | implementation present | bounded fixed-point AST evaluator, atomic variable bindings, native slider controls and AST graph sampling; comprehensive verification remains |
+| C02 geometry templates | implementation present | circle/chord and triangle previews, pointer drag, keyboard and numeric controls; browser and numerical test suite deferred |
+| C03 graph/classification | implementation present | linear graph controls, intercepts and sample values; authored classification with keyboard selection and feedback; browser verification deferred |
+| C04 3D | implementation present | projected primitives, yaw/pitch sliders, pointer rotation, reset and verified bounded static mesh loader; browser/device verification deferred |
+| C05 audio | implementation present | verified recordings, duration/signature checks, buffering freezes main/branch clocks, cue seek/rate/mute/volume, local TTS and text fallback; browser/device sync verification deferred |
+| C06 accessibility | implementation present | reduced-motion camera/object sampling, keyboard controls, reflowing board reading view, target/focus improvements and five-size browser overflow check; screen-reader/real-device review remains |
+| D01 distribution API | implementation present | server-safe registration, typed Web Component, Shadow DOM, lazy player/audio/model loading and package subpath exports; clean consumer verification follows in D03 |
 | A07 optimizer, compression, manifest | done | exact self-verifying optimizer, gzip/Brotli adapters with streaming caps, `.vespack`, manifests, benchmark ([ADR 0006](docs/decisions/0006-optimizer-compression-and-manifest.md)) |
 
 Root commands from `docs/spec/README.md` §4 that need packages which do not exist yet —
-`test:e2e`, `demo`, `caretaker`, `pack:runtime` — are **deliberately absent**
+`test:e2e`, `caretaker`, `pack:runtime` - are **deliberately absent**
 rather than stubbed, so they fail loudly instead of reporting a false pass.
 
 ## Prerequisites
@@ -120,6 +136,7 @@ npm run vession -- compress starter.ves --codec br   # -> starter.vespack
 npm run vession -- unpack   starter.vespack --out check.ves
 npm run vession -- verify-manifest manifest.json --lesson starter.ves
 npm run bench                                        # writes reports/bench-<time>/compression.{json,md}
+npm run demo                                         # build, then serve the local browser demo
 ```
 
 | Command | Does |
@@ -132,6 +149,7 @@ npm run bench                                        # writes reports/bench-<tim
 | `unpack <file.vespack>` | decompresses with the output capped at the declared length, then checks length, hash and validity |
 | `verify-manifest <m.json> --lesson <f.ves>` | checks manifest structure and URL policy, then matches it against the lesson |
 | `bench <source.json>...` | compression and timing report (median and p95 over `--reps`, default 5) |
+| `demo` | builds and serves the validated circle fixture at a local URL; stop with Ctrl+C |
 
 Exit status: `0` success, `1` invalid lesson or content, `2` usage or file error. Every
 command accepts `--json`.

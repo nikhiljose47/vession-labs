@@ -4,3 +4,9 @@ local/
 reports/
 *.tsbuildinfo
 .env
+
+# Compiled output belongs in dist/, never beside sources.
+packages/*/src/**/*.js
+packages/*/src/**/*.d.ts
+packages/*/src/**/*.js.map
+packages/*/src/**/*.d.ts.map

@@ -1,0 +1,1084 @@
+import { QuestionKind, Region, SimTemplate, type IrLesson, type IrQuestion } from '@vession/protocol';
+import { createGraphPreview } from './graph-preview.js';
+import { buildRenderPlan, PlaybackController, PlayerStatus, SvgRenderer, type Camera, type CameraView, type PlaybackFrame } from '@vession/runtime';
+import { createGeometryPreview } from './geometry-preview.js';
+import type { AudioResolver, VoiceMode } from './narration.js';
+import { LazyNarration } from './lazy-narration.js';
+import { ThreeControls } from './three-controls.js';
+import { sampleObject } from '@vession/runtime';
+import { ObjectType, AssetKind, type CborValue } from '@vession/protocol';
+
+let nextPlayerId = 0;
+
+export interface PlayerEnvironment {
+  now(): number;
+  requestFrame(callback: FrameRequestCallback): number;
+  cancelFrame(handle: number): void;
+}
+
+export interface PlayerOptions {
+  resolveModelAsset?: (assetId: number) => Promise<Uint8Array | null>;
+  /** Overrides the operating system motion preference when specified. */
+  reducedMotion?: boolean;
+  resolveAudioAsset?: AudioResolver;
+  /** Optional scheduler makes the UI easy to host in apps with their own frame lifecycle. */
+  environment?: PlayerEnvironment;
+  /** Start with the transcript disclosure expanded. */
+  transcriptOpen?: boolean;
+  /** Host-owned asset bytes keyed by validated protocol asset id; never receives lesson URLs. */
+  resolveImageAsset?: (assetId: number) => Promise<Uint8Array | ArrayBuffer | Blob | null>;
+}
+
+export interface PlayerTimeEvent {
+  lessonId: string;
+  revision: number;
+  currentTick: number;
+  totalTicks: number;
+}
+
+export interface VerifiedImageBytes { bytes: Uint8Array; mime: string; width: number; height: number }
+
+/** Verify bytes against the protocol descriptor before creating a browser object URL. */
+export async function verifyImageBytes(asset: IrLesson['assets'][number], strings: readonly string[], bytes: Uint8Array, digest: (bytes: Uint8Array) => Promise<Uint8Array>): Promise<VerifiedImageBytes> {
+  const mime = strings[asset.mimeStringId] ?? '';
+  if (asset.kind !== 1 || bytes.byteLength !== asset.sizeBytes || bytes.byteLength > 5_000_000) throw new Error('Image byte size or asset kind is invalid');
+  if (!['image/png', 'image/jpeg', 'image/webp', 'image/gif'].includes(mime) || !matchesImageSignature(bytes, mime)) throw new Error('Image MIME does not match supported image bytes');
+  if (!equalBytes(await digest(bytes), asset.sha256)) throw new Error('Image SHA-256 does not match its descriptor');
+  if (!Number.isSafeInteger(asset.width) || !Number.isSafeInteger(asset.height) || asset.width <= 0 || asset.height <= 0 || asset.width * asset.height > 16_000_000) throw new Error('Image pixel dimensions exceed limits');
+  return { bytes, mime, width: asset.width, height: asset.height };
+}
+
+export interface PlayerSceneEvent { sceneId: number; sceneIndex: number }
+
+/** Native, framework-independent UI for one already-decoded lesson. */
+export class VessionPlayer {
+  private readonly instanceId = ++nextPlayerId;
+  private readonly readingText: HTMLElement;
+  private readingSignature = '';
+  private readonly three: ThreeControls;
+  private readonly models = new Map<number, CborValue>();
+  private readonly pendingModels = new Set<number>();
+  private readonly modelResolver: PlayerOptions['resolveModelAsset'];
+  private readonly motionPreference: MediaQueryList | null;
+  private readonly reducedMotionOverride: boolean | undefined;
+  private readonly narration: LazyNarration;
+  readonly controller: PlaybackController;
+  private readonly window: Window;
+  private readonly root: HTMLElement;
+  private readonly stage: HTMLElement;
+  private readonly renderer: SvgRenderer;
+  private readonly environment: PlayerEnvironment;
+  private readonly playButton: HTMLButtonElement;
+  private readonly seekBar: HTMLInputElement;
+  private readonly rateSelect: HTMLSelectElement;
+  private readonly captionsToggle: HTMLInputElement;
+  private readonly timeLabel: HTMLElement;
+  private readonly statusLabel: HTMLElement;
+  private readonly caption: HTMLElement;
+  private readonly transcript: HTMLDetailsElement;
+  private readonly assessment: HTMLElement;
+  private readonly simulationPanel: HTMLElement;
+  private readonly simulationInputs = new Map<string, HTMLInputElement>();
+  private readonly simulationNumberInputs = new Map<string, HTMLInputElement>();
+  private readonly geometryPreviews = new Map<number, NonNullable<ReturnType<typeof createGeometryPreview>>>();
+  private readonly graphPreviews = new Map<number, NonNullable<ReturnType<typeof createGraphPreview>>>();
+  private assessmentSignature = '';
+  private readonly answerSelections = new Map<number, number[]>();
+  private simulationSignature = '';
+  private readonly attempts = new Map<number, { attempts: number; correct: boolean; lastAnswer: string }>();
+  private readonly checkpointLog = new Set<string>();
+  private readonly objectUrls = new Set<string>();
+  private readonly pendingImageUrls = new Set<string>();
+  private readonly imageResolver: PlayerOptions['resolveImageAsset'];
+  private readonly resolvedImages = new Map<number, string>();
+  private readonly resizeObserver: ResizeObserver | null;
+  private frameHandle: number | null = null;
+  private destroyed = false;
+  private seekingControl = false;
+  private lastTimeUpdate = -Infinity;
+  private lastSceneId: number | null = null;
+  private lastCaptionKey: string | null = null;
+  private completionSent = false;
+  private readonly cameraOverrides = new Map<number, CameraView | null>();
+  private readonly cameraResetRefs = new Map<number, Camera | undefined>();
+
+  constructor(private readonly host: HTMLElement, private readonly lesson: IrLesson, options: PlayerOptions = {}) {
+    const win = host.ownerDocument.defaultView;
+    if (!win) throw new Error('VessionPlayer needs a live browser document');
+    this.window = win;
+    this.reducedMotionOverride = options.reducedMotion;
+    this.motionPreference = typeof win.matchMedia === 'function' ? win.matchMedia('(prefers-reduced-motion: reduce)') : null;
+    this.motionPreference?.addEventListener('change', this.onMotionPreferenceChange);
+    this.environment = options.environment ?? {
+      now: () => win.performance.now(),
+      requestFrame: (callback) => win.requestAnimationFrame(callback),
+      cancelFrame: (handle) => win.cancelAnimationFrame(handle),
+    };
+    this.controller = new PlaybackController(lesson);
+    this.modelResolver = options.resolveModelAsset;
+    this.three = new ThreeControls(host.ownerDocument, () => {
+      this.draw(this.controller.frame(this.environment.now()));
+    });
+    this.narration = new LazyNarration(host.ownerDocument, lesson, options.resolveAudioAsset, (message) => {
+      narrationStatus.textContent = message;
+      this.dispatch('narrationstatus', { message });
+    }, (active) => {
+      if (this.destroyed) return;
+      this.controller.setBuffering(active, this.environment.now());
+      this.updateControls();
+      if (active) this.cancelFrame();
+      else this.scheduleFrame();
+    });
+    this.imageResolver = options.resolveImageAsset;
+
+    this.root = host.ownerDocument.createElement('section');
+    this.root.className = 'vession-player';
+    this.root.tabIndex = 0;
+    this.root.setAttribute('role', 'region');
+    this.root.setAttribute('aria-label', lesson.metadata.title || 'Lesson player');
+    this.root.append(this.createStyles());
+
+    const heading = host.ownerDocument.createElement('h2');
+    heading.className = 'vp-title';
+    heading.textContent = lesson.metadata.title;
+    this.root.append(heading);
+
+    this.stage = host.ownerDocument.createElement('div');
+    this.stage.className = 'vp-stage';
+    this.stage.setAttribute('role', 'group');
+    this.stage.setAttribute('aria-label', 'Lesson board');
+    this.root.append(this.stage);
+    const reading = host.ownerDocument.createElement('details');
+    reading.className = 'vp-reading';
+    const readingSummary = host.ownerDocument.createElement('summary');
+    readingSummary.textContent = 'Read board text';
+    this.readingText = host.ownerDocument.createElement('div');
+    reading.append(readingSummary, this.readingText);
+    this.root.append(reading);
+    this.root.append(this.three.node);
+    this.renderer = new SvgRenderer(this.stage, host.ownerDocument);
+
+    this.simulationPanel = host.ownerDocument.createElement('section');
+    this.simulationPanel.className = 'vp-simulations';
+    this.simulationPanel.setAttribute('aria-label', 'Interactive simulations');
+    this.simulationPanel.hidden = true;
+    this.root.append(this.simulationPanel);
+
+    this.assessment = host.ownerDocument.createElement('section');
+    this.assessment.className = 'vp-assessment';
+    this.assessment.setAttribute('aria-label', 'Lesson questions');
+    this.root.append(this.assessment);
+
+    this.caption = host.ownerDocument.createElement('p');
+    this.caption.className = 'vp-caption';
+    this.caption.setAttribute('aria-live', 'polite');
+    this.caption.setAttribute('aria-atomic', 'true');
+    this.caption.textContent = '';
+    this.root.append(this.caption);
+
+    const captionLabel = host.ownerDocument.createElement('label');
+    captionLabel.className = 'vp-caption-toggle';
+    this.captionsToggle = host.ownerDocument.createElement('input');
+    this.captionsToggle.type = 'checkbox';
+    this.captionsToggle.checked = true;
+    captionLabel.append(this.captionsToggle, host.ownerDocument.createTextNode(' Captions'));
+    this.root.append(captionLabel);
+
+    this.transcript = this.createTranscript(options.transcriptOpen ?? false);
+    this.root.append(this.transcript);
+
+    const controls = host.ownerDocument.createElement('div');
+    controls.className = 'vp-controls';
+    controls.setAttribute('role', 'group');
+    controls.setAttribute('aria-label', 'Playback controls');
+
+    this.playButton = this.button('Play', 'Play or pause lesson');
+    const restart = this.button('Restart', 'Restart lesson');
+    const previous = this.button('Previous scene', 'Go to previous scene');
+    const back = this.button('−10 sec', 'Go back ten seconds');
+    const forward = this.button('+10 sec', 'Go forward ten seconds');
+    const next = this.button('Next scene', 'Go to next scene');
+    const resetCamera = this.button('Reset view', 'Reset camera view');
+    const fullscreen = this.button('Full screen', 'Toggle full screen');
+
+    this.timeLabel = host.ownerDocument.createElement('output');
+    this.timeLabel.className = 'vp-time';
+    this.timeLabel.setAttribute('aria-live', 'off');
+    this.seekBar = host.ownerDocument.createElement('input');
+    this.seekBar.className = 'vp-seek';
+    this.seekBar.type = 'range';
+    this.seekBar.min = '0';
+    this.seekBar.max = String(this.controller.totalTicks);
+    this.seekBar.step = '0.1';
+    this.seekBar.value = '0';
+    this.seekBar.setAttribute('aria-label', 'Lesson position');
+
+    const rateLabel = host.ownerDocument.createElement('label');
+    rateLabel.className = 'vp-rate-label';
+    rateLabel.append(host.ownerDocument.createTextNode('Speed '));
+    this.rateSelect = host.ownerDocument.createElement('select');
+    this.rateSelect.setAttribute('aria-label', 'Playback speed');
+    for (const rate of [0.5, 0.75, 1, 1.25, 1.5, 2]) {
+      const option = host.ownerDocument.createElement('option');
+      option.value = String(rate);
+      option.textContent = `${rate}×`;
+      if (rate === 1) option.selected = true;
+      this.rateSelect.append(option);
+    }
+    rateLabel.append(this.rateSelect);
+
+    this.statusLabel = host.ownerDocument.createElement('span');
+    this.statusLabel.className = 'vp-status';
+    this.statusLabel.setAttribute('role', 'status');
+    this.statusLabel.textContent = 'Ready';
+    const voiceLabel = host.ownerDocument.createElement('label');
+    voiceLabel.textContent = 'Narration ';
+    const voice = host.ownerDocument.createElement('select');
+    for (const [value, text] of [['none', 'Text only'], ['recorded', 'Recorded voice'], ['tts', 'Local voice']]) {
+      const option = host.ownerDocument.createElement('option');
+      option.value = value!;
+      option.textContent = text!;
+      voice.append(option);
+    }
+    voice.addEventListener('change', () => {
+      this.narration.setMode(voice.value as VoiceMode);
+      this.controller.setBuffering(false, this.environment.now());
+      this.scheduleFrame();
+      narrationStatus.textContent = voice.value === 'none' ? 'Text-only mode.' : '';
+      this.drawCurrent();
+    });
+    voiceLabel.append(voice);
+    const mute = this.button('Mute', 'Mute narration');
+    let muted = false;
+    mute.addEventListener('click', () => {
+      muted = !muted;
+      this.narration.setMuted(muted);
+      mute.textContent = muted ? 'Unmute' : 'Mute';
+      mute.setAttribute('aria-pressed', String(muted));
+    });
+    const volume = host.ownerDocument.createElement('input');
+    volume.type = 'range';
+    volume.min = '0'; volume.max = '1'; volume.step = '.05'; volume.value = '1';
+    volume.setAttribute('aria-label', 'Narration volume');
+    volume.addEventListener('input', () => this.narration.setVolume(Number(volume.value)));
+    const narrationStatus = host.ownerDocument.createElement('p');
+    narrationStatus.setAttribute('role', 'status');
+    controls.append(previous, back, this.playButton, restart, forward, next, resetCamera, this.seekBar, this.timeLabel, rateLabel, fullscreen, voiceLabel, mute, volume);
+    this.root.append(narrationStatus);
+    this.root.append(controls, this.statusLabel);
+    this.root.insertBefore(controls, this.stage);
+    host.append(this.root);
+
+    this.playButton.addEventListener('click', this.onPlayClick);
+    restart.addEventListener('click', this.onRestart);
+    previous.addEventListener('click', () => this.seekScene(-1));
+    next.addEventListener('click', () => this.seekScene(1));
+    back.addEventListener('click', () => this.seekRelative(-100));
+    forward.addEventListener('click', () => this.seekRelative(100));
+    fullscreen.addEventListener('click', this.onFullscreen);
+    resetCamera.addEventListener('click', this.onCameraReset);
+    this.captionsToggle.addEventListener('change', this.onCaptionsToggle);
+    this.rateSelect.addEventListener('change', this.onRateChange);
+    this.seekBar.addEventListener('pointerdown', this.onSeekStart);
+    this.seekBar.addEventListener('pointerup', this.onSeekEnd);
+    this.seekBar.addEventListener('input', this.onSeekInput);
+    this.root.addEventListener('keydown', this.onKeyDown);
+    this.transcript.addEventListener('click', this.onTranscriptClick);
+    host.ownerDocument.addEventListener('visibilitychange', this.onVisibilityChange);
+
+    this.resizeObserver = typeof win.ResizeObserver === 'function'
+      ? new win.ResizeObserver(() => this.drawCurrent()) : null;
+    this.resizeObserver?.observe(this.stage);
+    if (!this.resizeObserver) win.addEventListener('resize', this.drawCurrent);
+
+    this.draw(this.controller.frame(this.environment.now()));
+    this.dispatch('ready', { lessonId: lesson.metadata.lessonId, revision: lesson.metadata.revision });
+  }
+
+  play(): void {
+    this.ensureAlive();
+    if (this.controller.status === PlayerStatus.ENDED) this.controller.restart(this.environment.now());
+    this.controller.play(this.environment.now());
+    this.updateControls();
+    this.dispatch('play', { lessonId: this.lesson.metadata.lessonId });
+    this.scheduleFrame();
+  }
+
+  pause(): void {
+    this.ensureAlive();
+    if (![PlayerStatus.PLAYING, PlayerStatus.BRANCH_PLAYING, PlayerStatus.BUFFERING].some(status => status === this.controller.status)) return;
+    const now = this.environment.now();
+    this.controller.pause(now);
+    this.cancelFrame();
+    this.draw(this.controller.frame(now));
+    this.updateControls();
+    this.dispatch('pause', { lessonId: this.lesson.metadata.lessonId });
+  }
+
+  /** Imperative host API uses seconds, while the runtime clock uses 100 ms ticks. */
+  async seek(seconds: number): Promise<void> {
+    this.ensureAlive();
+    if (!Number.isFinite(seconds)) throw new RangeError('Seek seconds must be finite');
+    await this.seekTo(seconds * 10);
+  }
+
+  setRate(rate: number): void {
+    this.ensureAlive();
+    this.controller.setRate(rate, this.environment.now());
+    this.narration.stop();
+    this.controller.setBuffering(false, this.environment.now());
+    this.draw(this.controller.frame(this.environment.now()));
+    this.updateControls();
+    this.scheduleFrame();
+  }
+
+  /** Dispose the player and every listener/frame/observer it owns. */
+  destroy(): void {
+    if (this.destroyed) return;
+    this.destroyed = true;
+    this.three.clear();
+    this.models.clear();
+    this.motionPreference?.removeEventListener('change', this.onMotionPreferenceChange);
+    this.narration.destroy();
+    this.cancelFrame();
+    this.resizeObserver?.disconnect();
+    if (!this.resizeObserver) this.window.removeEventListener('resize', this.drawCurrent);
+    this.root.removeEventListener('keydown', this.onKeyDown);
+    this.host.ownerDocument.removeEventListener('visibilitychange', this.onVisibilityChange);
+    this.playButton.removeEventListener('click', this.onPlayClick);
+    this.seekBar.removeEventListener('pointerdown', this.onSeekStart);
+    this.seekBar.removeEventListener('pointerup', this.onSeekEnd);
+    this.seekBar.removeEventListener('input', this.onSeekInput);
+    this.transcript.removeEventListener('click', this.onTranscriptClick);
+    this.captionsToggle.removeEventListener('change', this.onCaptionsToggle);
+    this.renderer.destroy();
+    const URLApi = this.host.ownerDocument.defaultView?.URL;
+    for (const url of this.objectUrls) URLApi?.revokeObjectURL(url);
+    for (const url of this.pendingImageUrls) URLApi?.revokeObjectURL(url);
+    this.objectUrls.clear();
+    this.pendingImageUrls.clear();
+    this.controller.destroy(this.environment.now());
+    this.root.remove();
+  }
+
+  private readonly onPlayClick = (): void => {
+    if ([PlayerStatus.PLAYING, PlayerStatus.BRANCH_PLAYING, PlayerStatus.BUFFERING].some(status => status === this.controller.status)) this.pause();
+    else if (this.controller.status === PlayerStatus.INTERACTION_PAUSED && this.controller.activeBranchQuestionId !== null) {
+      this.controller.continueMain(this.environment.now());
+      this.scheduleFrame();
+    }
+    else this.play();
+  };
+
+  private readonly onRestart = (): void => {
+    this.three.clear();
+    this.controller.restart(this.environment.now());
+    this.completionSent = false;
+    this.cancelFrame();
+    this.draw(this.controller.frame(this.environment.now()));
+    this.updateControls();
+  };
+
+  private readonly onRateChange = (event: Event): void => {
+    const select = event.currentTarget as HTMLSelectElement;
+    try {
+      this.controller.setRate(Number(select.value), this.environment.now());
+      if (this.controller.status === PlayerStatus.BUFFERING) {
+        this.narration.stop();
+        this.controller.setBuffering(false, this.environment.now());
+        this.scheduleFrame();
+      }
+      this.draw(this.controller.frame(this.environment.now()));
+    } catch (error) { this.reportError(error); }
+  };
+
+  private readonly onSeekStart = (): void => { this.seekingControl = true; };
+  private readonly onSeekEnd = (): void => { this.seekingControl = false; };
+  private readonly onSeekInput = (): void => { void this.seekTo(Number(this.seekBar.value)); };
+
+  private readonly onKeyDown = (event: KeyboardEvent): void => {
+    const target = event.target;
+    const ElementConstructor = this.host.ownerDocument.defaultView?.Element;
+    if (ElementConstructor && target instanceof ElementConstructor
+      && target.closest('button,input,select,textarea,[contenteditable="true"]')) return;
+    if (event.key === ' ' || event.key === 'k') {
+      event.preventDefault();
+      this.onPlayClick();
+    } else if (event.key === 'ArrowLeft') {
+      event.preventDefault();
+      this.seekRelative(-100);
+    } else if (event.key === 'ArrowRight') {
+      event.preventDefault();
+      this.seekRelative(100);
+    }
+  };
+
+  private readonly onFullscreen = (): void => {
+    const doc = this.host.ownerDocument;
+    if (doc.fullscreenElement === this.root) {
+      void doc.exitFullscreen().catch((error: unknown) => this.reportError(error));
+    } else if (this.root.requestFullscreen) {
+      void this.root.requestFullscreen().catch((error: unknown) => this.reportError(error));
+    }
+  };
+
+  private readonly onTranscriptClick = (event: MouseEvent): void => {
+    const target = event.target;
+    const ElementConstructor = this.host.ownerDocument.defaultView?.Element;
+    if (!ElementConstructor || !(target instanceof ElementConstructor)) return;
+    const button = target.closest<HTMLButtonElement>('button[data-tick]');
+    if (button) void this.seekTo(Number(button.dataset.tick));
+  };
+
+  private readonly onCaptionsToggle = (): void => { this.caption.hidden = !this.captionsToggle.checked; };
+
+  private readonly onCameraReset = (): void => {
+    if (this.destroyed || this.controller.status === PlayerStatus.SEEKING) return;
+    const frame = this.controller.frame(this.environment.now());
+    for (const region of [Region.DIAGRAM, Region.COMPARE_LEFT, Region.COMPARE_RIGHT]) {
+      this.cameraResetRefs.set(region, frame.state.cameras.get(region));
+      this.cameraOverrides.set(region, null);
+    }
+    this.draw(frame);
+    this.updateControls();
+  };
+
+  private readonly onVisibilityChange = (): void => {
+    if (this.host.ownerDocument.hidden) this.narration.stop();
+    if (this.host.ownerDocument.hidden) this.pause();
+  };
+
+  private readonly onMotionPreferenceChange = (): void => {
+    if (!this.destroyed) this.draw(this.controller.frame(this.environment.now()));
+  };
+
+  private async seekTo(tick: number): Promise<void> {
+    if (this.destroyed || !Number.isFinite(tick)) return;
+    this.narration.stop();
+    this.three.clear();
+    const request = this.controller.seek(tick, this.environment.now.bind(this.environment));
+    this.cancelFrame();
+    this.updateControls();
+    try {
+      const frame = await request;
+      if (this.destroyed) return;
+      this.cameraResetRefs.clear();
+      this.cameraOverrides.clear();
+      this.draw(frame);
+      this.updateControls();
+      if (this.controller.status === PlayerStatus.PLAYING || this.controller.status === PlayerStatus.BRANCH_PLAYING) this.scheduleFrame();
+    } catch (error) {
+      if (!(error instanceof Error && error.name === 'AbortError')) this.reportError(error);
+    }
+  }
+
+  private seekRelative(delta: number): void {
+    const tick = Number(this.seekBar.value) + delta;
+    void this.seekTo(Math.max(0, Math.min(this.controller.totalTicks, tick)));
+  }
+
+  private seekScene(delta: -1 | 1): void {
+    const current = this.controller.timeline.locate(Number(this.seekBar.value));
+    const targetIndex = Math.max(0, Math.min(this.controller.timeline.entries.length - 1, current.entry.index + delta));
+    void this.seekTo(this.controller.timeline.entries[targetIndex]!.startTick);
+  }
+
+  private scheduleFrame(): void {
+    if (this.frameHandle !== null || this.destroyed) return;
+    this.frameHandle = this.environment.requestFrame(this.onFrame);
+  }
+
+  private cancelFrame(): void {
+    if (this.frameHandle === null) return;
+    this.environment.cancelFrame(this.frameHandle);
+    this.frameHandle = null;
+  }
+
+  private readonly onFrame: FrameRequestCallback = (timestamp): void => {
+    this.frameHandle = null;
+    if (this.destroyed) return;
+    try {
+      const frame = this.controller.frame(timestamp);
+      this.draw(frame);
+      this.updateControls();
+      if (frame.status === PlayerStatus.PLAYING || frame.status === PlayerStatus.BRANCH_PLAYING) this.scheduleFrame();
+    } catch (error) { this.reportError(error); }
+  };
+
+  private drawCurrent(): void {
+    if (this.destroyed || this.controller.status === PlayerStatus.SEEKING || this.controller.status === PlayerStatus.BRANCH_PLAYING) return;
+    try {
+      this.draw(this.controller.frame(this.environment.now()));
+      this.updateControls();
+    }
+    catch (error) { this.reportError(error); }
+  }
+
+  private draw(frame: PlaybackFrame): void {
+    this.three.update(frame);
+    void this.loadModels(frame);
+    this.narration.update(frame, this.controller.rate);
+    const width = Math.max(1, this.stage.clientWidth);
+    const height = Math.max(1, this.stage.clientHeight);
+    for (const [region, camera] of this.cameraResetRefs) {
+      if (frame.state.cameras.get(region) !== camera) {
+        this.cameraResetRefs.delete(region);
+        this.cameraOverrides.delete(region);
+      }
+    }
+    const finalPlan = buildRenderPlan(frame.state, {
+      orientationOverrides: this.three.orientations,
+      geometryOf: object => {
+        const geom = sampleObject(frame.state, object, frame.sceneTick, this.lesson.strings,
+          this.reducedMotionOverride ?? this.motionPreference?.matches ?? false).geom;
+        if (object.type !== ObjectType.PRIMITIVE_3D || !Array.isArray(geom) || geom[4] !== 6 || !Array.isArray(geom[5])) return geom;
+        const edges = this.models.get(Number(geom[5][0]));
+        return edges ? [...geom.slice(0, 5), [edges]] : geom;
+      },
+      reducedMotion: this.reducedMotionOverride ?? this.motionPreference?.matches ?? false,
+      width, height, strings: this.lesson.strings, cameraOverrides: this.cameraOverrides,
+      imageUrls: this.imageUrlsForState(frame),
+    });
+    const readingContent = finalPlan.text.filter(block => block.visible).map(block => block.content);
+    const readingSignature = JSON.stringify(readingContent);
+    if (readingSignature !== this.readingSignature) {
+      this.readingSignature = readingSignature;
+      this.readingText.replaceChildren(...readingContent.map(content => {
+        const paragraph = this.host.ownerDocument.createElement('p');
+        paragraph.textContent = content;
+        return paragraph;
+      }));
+    }
+    this.renderer.render(finalPlan);
+    void this.updateImages(frame);
+    this.updateSimulations(frame);
+    this.updateAssessment(frame);
+    if (!this.seekingControl) this.seekBar.value = String(frame.globalTick);
+    this.seekBar.setAttribute('aria-valuetext', `${formatTime(frame.globalTick)} of ${formatTime(frame.totalTicks)}`);
+    this.timeLabel.textContent = `${formatTime(frame.globalTick)} / ${formatTime(frame.totalTicks)}`;
+    this.updateCaption(frame);
+
+    if (this.lastSceneId !== null && this.lastSceneId !== frame.sceneId) {
+      this.dispatch('scenechange', { sceneId: frame.sceneId, sceneIndex: frame.sceneIndex });
+    }
+    this.lastSceneId = frame.sceneId;
+
+    const now = this.environment.now();
+    if (now - this.lastTimeUpdate >= 250 || frame.status === PlayerStatus.ENDED) {
+      this.lastTimeUpdate = now;
+      const detail: PlayerTimeEvent = {
+        lessonId: this.lesson.metadata.lessonId,
+        revision: this.lesson.metadata.revision,
+        currentTick: frame.globalTick,
+        totalTicks: frame.totalTicks,
+      };
+      this.dispatch('timeupdate', detail);
+      this.dispatch('progress', detail);
+    }
+    if (frame.status === PlayerStatus.ENDED && !this.completionSent) {
+      this.completionSent = true;
+      this.dispatch('complete', { lessonId: this.lesson.metadata.lessonId, revision: this.lesson.metadata.revision });
+    }
+  }
+
+  private updateSimulations(frame: PlaybackFrame): void {
+    const active = [...frame.state.simulations.entries()];
+    const signature = active.map(([id]) => {
+      const sim = this.lesson.simulations.find((item) => item.id === id);
+      return sim ? `${id}:${sim.variables.map((v) => v.varId).join(',')}` : String(id);
+    }).join('|') || 'empty';
+    this.simulationPanel.hidden = active.length === 0 && frame.state.simulationError === null;
+    if (signature !== this.simulationSignature) {
+      this.simulationSignature = signature;
+      this.simulationInputs.clear();
+      this.simulationNumberInputs.clear();
+      this.geometryPreviews.clear();
+      this.graphPreviews.clear();
+      const doc = this.host.ownerDocument;
+      const sections: HTMLElement[] = [];
+      for (const [simId] of active) {
+        const sim = this.lesson.simulations.find((item) => item.id === simId);
+        if (!sim) continue;
+        const card = doc.createElement('fieldset');
+        card.className = 'vp-simulation';
+        const legend = doc.createElement('legend');
+        legend.textContent = this.lesson.strings[sim.descriptionStringId] ?? 'Explore';
+        card.append(legend);
+        const graph = createGraphPreview(doc, sim);
+        if (graph) {
+          this.graphPreviews.set(simId, graph);
+          card.append(graph.node);
+        }
+        const preview = createGeometryPreview(doc, sim, (values) => {
+          const now = this.environment.now();
+          const changed = this.controller.setSimulationValues(simId, values, now);
+          const current = this.controller.frame(now);
+          this.draw(current);
+          this.updateControls();
+          if (changed && current.status === PlayerStatus.INTERACTION_PAUSED) this.cancelFrame();
+        });
+        if (preview) {
+          this.geometryPreviews.set(simId, preview);
+          card.append(preview.node);
+        }
+        for (const variable of sim.variables) {
+          const label = doc.createElement('div');
+          label.className = 'vp-simulation-variable';
+          const name = doc.createElement('span');
+          name.textContent = this.lesson.strings[variable.nameStringId] ?? `Value ${variable.varId}`;
+          label.append(name);
+          const input = doc.createElement('input');
+          input.type = 'range';
+          input.min = String(variable.minMilli / 1000);
+          input.max = String(variable.maxMilli / 1000);
+          input.step = String(variable.stepMilli / 1000);
+          input.setAttribute('aria-label', this.lesson.strings[variable.nameStringId] ?? `Simulation value ${variable.varId}`);
+          input.addEventListener('input', () => {
+            const ok = this.controller.setSimulationVariable(simId, variable.varId, Math.round(Number(input.value) * 1000), this.environment.now());
+            const current = this.controller.frame(this.environment.now());
+            this.draw(current);
+            this.updateControls();
+            if (ok && current.status === PlayerStatus.INTERACTION_PAUSED) this.cancelFrame();
+          });
+          const value = doc.createElement('input');
+          value.type = 'number';
+          value.min = input.min;
+          value.max = input.max;
+          value.step = input.step;
+          value.setAttribute('aria-label', `${this.lesson.strings[variable.nameStringId] ?? `Simulation value ${variable.varId}`} numeric value`);
+          value.addEventListener('change', () => {
+            if (value.value.trim() === '' || !Number.isFinite(value.valueAsNumber)) {
+              value.value = input.value;
+              return;
+            }
+            const ok = this.controller.setSimulationVariable(simId, variable.varId, Math.round(value.valueAsNumber * 1000), this.environment.now());
+            const current = this.controller.frame(this.environment.now());
+            this.draw(current);
+            const currentValue = current.state.simulations.get(simId)?.values.get(variable.varId);
+            if (currentValue !== undefined) value.value = String(currentValue / 1000);
+            this.updateControls();
+            if (ok && current.status === PlayerStatus.INTERACTION_PAUSED) this.cancelFrame();
+          });
+          label.append(input, value);
+          card.append(label);
+          this.simulationInputs.set(`${simId}:${variable.varId}`, input);
+          this.simulationNumberInputs.set(`${simId}:${variable.varId}`, value);
+        }
+        const reset = this.button('Reset values', `Reset simulation ${simId} to its initial values`);
+        reset.addEventListener('click', () => {
+          this.controller.resetSimulation(simId);
+          this.draw(this.controller.frame(this.environment.now()));
+        });
+        reset.dataset.simulationReset = String(simId);
+        card.append(reset);
+        sections.push(card);
+      }
+      const error = doc.createElement('p');
+      error.className = 'vp-simulation-error';
+      error.setAttribute('role', 'status');
+      error.dataset.simulationError = 'true';
+      sections.push(error);
+      const continueButton = this.button('Continue lesson', 'Continue the lesson after exploring the simulation');
+      continueButton.dataset.simulationContinue = 'true';
+      continueButton.addEventListener('click', () => {
+        this.controller.continueMain(this.environment.now());
+        this.draw(this.controller.frame(this.environment.now()));
+        this.updateControls();
+        this.scheduleFrame();
+      });
+      sections.push(continueButton);
+      this.simulationPanel.replaceChildren(...sections);
+    }
+    for (const [simId, run] of active) {
+      const reset = this.simulationPanel.querySelector<HTMLButtonElement>(`[data-simulation-reset="${simId}"]`);
+      if (reset) reset.disabled = run.policy === 0;
+      const sim = this.lesson.simulations.find((item) => item.id === simId);
+      if (!sim) continue;
+      for (const variable of sim.variables) {
+        const input = this.simulationInputs.get(`${simId}:${variable.varId}`);
+        if (!input) continue;
+        input.disabled = run.policy === 0;
+        const value = run.values.get(variable.varId) ?? variable.initialMilli;
+        input.value = String(value / 1000);
+        const numeric = this.simulationNumberInputs.get(`${simId}:${variable.varId}`);
+        if (numeric) {
+          numeric.disabled = run.policy === 0;
+          if (this.host.ownerDocument.activeElement !== numeric) numeric.value = String(value / 1000);
+        }
+      }
+      this.geometryPreviews.get(simId)?.draw(run.values, run.policy !== 0);
+      this.graphPreviews.get(simId)?.draw(run.values);
+    }
+    const error = this.simulationPanel.querySelector<HTMLElement>('[data-simulation-error]');
+    if (error) error.textContent = frame.state.simulationError ?? '';
+    const continueButton = this.simulationPanel.querySelector<HTMLButtonElement>('[data-simulation-continue]');
+    if (continueButton) continueButton.hidden = this.controller.status !== PlayerStatus.INTERACTION_PAUSED;
+  }
+
+  private updateAssessment(frame: PlaybackFrame): void {
+    const doc = this.host.ownerDocument;
+    const visible = new Map<number, number>();
+    for (const shown of frame.state.shownQuestions) visible.set(shown.questionId, shown.policy);
+    const classification = [...frame.state.simulations.keys()].some(id =>
+      this.lesson.simulations.find(sim => sim.id === id)?.templateId === SimTemplate.NUMBER_CLASSIFICATION);
+    const signature = JSON.stringify([frame.sceneId, [...visible], frame.status, frame.branch,
+      classification, [...this.attempts], frame.state.branchPoints]);
+    if (signature === this.assessmentSignature) return;
+    this.assessmentSignature = signature;
+    const cards: HTMLElement[] = [];
+    for (const [questionId, policy] of visible) {
+      const q = this.lesson.questions.find((item) => item.id === questionId);
+      if (!q) continue;
+      const card = doc.createElement('fieldset');
+      card.className = 'vp-question';
+      const legend = doc.createElement('legend');
+      legend.textContent = this.lesson.strings[q.promptStringId] ?? 'Question';
+      card.append(legend);
+      const prior = this.attempts.get(q.id);
+      const answered = prior?.correct === true;
+      const sorting = classification && this.lesson.strings[q.conceptStringId] === 'number-classification' && q.kind === QuestionKind.MCQ;
+      if (sorting) {
+        const select = doc.createElement('select');
+        select.setAttribute('aria-label', `Classify ${legend.textContent ?? 'this expression'}`);
+        select.dataset.classification = 'true';
+        select.disabled = answered;
+        const empty = doc.createElement('option');
+        empty.value = '';
+        empty.textContent = 'Choose a number set';
+        select.append(empty);
+        q.optionStringIds.forEach((id, index) => {
+          const option = doc.createElement('option');
+          option.value = String(index);
+          option.textContent = this.lesson.strings[id] ?? '';
+          select.append(option);
+        });
+        select.value = String(this.answerSelections.get(q.id)?.[0] ?? '');
+        select.addEventListener('change', () => this.answerSelections.set(q.id, select.value === '' ? [] : [Number(select.value)]));
+        card.append(select);
+      } else if (q.kind === QuestionKind.MCQ || q.kind === QuestionKind.MULTI_SELECT) {
+        q.optionStringIds.forEach((stringId, index) => {
+          const label = doc.createElement('label');
+          const input = doc.createElement('input');
+          input.type = q.kind === QuestionKind.MCQ ? 'radio' : 'checkbox';
+          input.name = `vp-${this.instanceId}-q-${q.id}`;
+          input.value = String(index);
+          input.disabled = answered;
+          input.checked = this.answerSelections.get(q.id)?.includes(index) ?? false;
+          input.addEventListener('change', () => {
+            this.answerSelections.set(q.id, Array.from(card.querySelectorAll<HTMLInputElement>('input:checked')).map(item => Number(item.value)));
+          });
+          label.append(input, doc.createTextNode(` ${this.lesson.strings[stringId] ?? ''}`));
+          card.append(label, doc.createElement('br'));
+        });
+      } else {
+        const input = doc.createElement('input');
+        input.type = 'number'; input.step = 'any'; input.setAttribute('aria-label', 'Your numeric answer');
+        input.dataset.numeric = 'true'; input.disabled = answered;
+        card.append(input);
+      }
+      const feedback = doc.createElement('p');
+      feedback.setAttribute('role', 'status');
+      card.append(feedback);
+      if (prior) {
+        feedback.textContent = `${prior.correct ? 'Correct.' : 'Not yet.'} ${this.lesson.strings[q.explanationStringId] ?? ''}`;
+        card.append(feedback);
+      }
+      const submit = this.button(answered ? 'Answered' : 'Check answer', `Submit answer for question: ${legend.textContent ?? ''}`);
+      submit.disabled = answered;
+      submit.addEventListener('click', () => this.submitAnswer(q, card, feedback, policy));
+      card.append(submit);
+      if (policy === 1) {
+        const branchAvailable = frame.state.branchPoints.some((point) => point.questionId === q.id);
+        if (prior && !prior.correct && branchAvailable) {
+          const remediation = this.button('Review explanation', `Start remediation for question ${q.id}`);
+          remediation.disabled = this.controller.activeBranchQuestionId !== null;
+          remediation.addEventListener('click', () => {
+            if (this.controller.startWrongBranch(q.id, this.environment.now())) {
+              this.draw(this.controller.frame(this.environment.now()));
+              this.updateControls();
+              this.scheduleFrame();
+            } else {
+              feedback.textContent = 'No remediation attempts remain. Review the explanation and continue.';
+            }
+          });
+          card.append(remediation);
+        }
+        const continueButton = this.button(frame.branch ? 'Return to question' : 'Continue', 'Continue lesson after this question');
+        continueButton.disabled = this.controller.status !== PlayerStatus.INTERACTION_PAUSED;
+        continueButton.addEventListener('click', () => {
+          if (this.controller.status === PlayerStatus.INTERACTION_PAUSED) {
+            if (frame.branch) {
+              const restored = this.controller.exitBranch(this.environment.now());
+              this.draw(restored);
+            } else {
+              this.controller.continueMain(this.environment.now());
+              this.draw(this.controller.frame(this.environment.now()));
+              this.scheduleFrame();
+            }
+            this.updateControls();
+          }
+        });
+        card.append(continueButton);
+      }
+      cards.push(card);
+      if (answered) this.checkpointLog.add(String(q.conceptStringId));
+    }
+    if (frame.branch) {
+      const returnButton = this.button('Return to question', 'Stop remediation and return to the question');
+      returnButton.addEventListener('click', () => {
+        const restored = this.controller.exitBranch(this.environment.now());
+        this.draw(restored); this.updateControls();
+      });
+      cards.push(returnButton);
+    }
+    this.assessment.replaceChildren(...cards);
+  }
+
+  private submitAnswer(q: IrQuestion, card: HTMLElement, feedback: HTMLElement, policy: number): void {
+    const selected = Array.from(card.querySelectorAll<HTMLInputElement>('input:checked')).map((input) => Number(input.value)).sort((a, b) => a - b);
+    const category = card.querySelector<HTMLSelectElement>('select[data-classification]');
+    if (category) {
+      if (category.value === '') { feedback.textContent = 'Choose a number set first.'; return; }
+      selected.push(Number(category.value));
+    }
+    const numeric = card.querySelector<HTMLInputElement>('input[data-numeric="true"]');
+    if (numeric && numeric.value.trim() === '') { feedback.textContent = 'Enter a number before checking your answer.'; return; }
+    const submitted = numeric ? Number(numeric.value) * 1000 : selected;
+    const correct = isAnswerCorrect(q, submitted);
+    const previous = this.attempts.get(q.id);
+    this.attempts.set(q.id, { attempts: (previous?.attempts ?? 0) + 1, correct, lastAnswer: String(submitted) });
+    feedback.textContent = `${correct ? 'Correct.' : 'Not yet.'} ${this.lesson.strings[q.explanationStringId] ?? ''}`;
+    if (correct) this.checkpointLog.add(String(q.conceptStringId));
+    let frame = this.controller.frame(this.environment.now());
+    if (policy === 1 && correct && this.controller.activeBranchQuestionId === q.id) frame = this.controller.exitBranch(this.environment.now());
+    if (policy === 1 && correct && frame.status === PlayerStatus.INTERACTION_PAUSED && !frame.branch) {
+      this.controller.continueMain(this.environment.now());
+      frame = this.controller.frame(this.environment.now());
+      this.scheduleFrame();
+    }
+    this.draw(frame);
+    this.updateControls();
+  }
+
+  private async updateImages(frame: PlaybackFrame): Promise<void> {
+    const win = this.host.ownerDocument.defaultView;
+    if (!this.imageResolver || !win?.URL?.createObjectURL || !win.crypto?.subtle) return;
+    for (const object of frame.state.objects.values()) {
+      if (object.type !== 10 || this.resolvedImages.has(Number((object.geom as unknown[])[0]))) continue;
+      const assetId = Number((object.geom as unknown[])[0]);
+      const asset = this.lesson.assets.find((candidate) => candidate.id === assetId && candidate.kind === 1);
+      if (!asset) continue;
+      try {
+        const resolved = await this.imageResolver(assetId);
+        if (!resolved || this.destroyed) continue;
+        const blob: Blob = resolved instanceof Blob ? resolved
+          : resolved instanceof ArrayBuffer ? new Blob([resolved])
+            : new Blob([resolved.slice().buffer]);
+        const bytes = new Uint8Array(await blob.arrayBuffer());
+        const verified = await verifyImageBytes(asset, this.lesson.strings, bytes,
+          async (input) => new Uint8Array(await win.crypto.subtle.digest('SHA-256', input.slice().buffer as ArrayBuffer)));
+        if (blob.type && blob.type !== verified.mime) throw new Error('Image Blob MIME does not match its descriptor');
+        const url = win.URL.createObjectURL(new Blob([verified.bytes.slice().buffer as ArrayBuffer], { type: verified.mime }));
+        this.pendingImageUrls.add(url);
+        const image = this.host.ownerDocument.createElement('img');
+        image.onload = () => {
+          if (this.destroyed || image.naturalWidth !== verified.width || image.naturalHeight !== verified.height
+            || image.naturalWidth * image.naturalHeight > 16_000_000) {
+            this.pendingImageUrls.delete(url); win.URL.revokeObjectURL(url); this.objectUrls.delete(url); return;
+          }
+          this.pendingImageUrls.delete(url);
+          this.objectUrls.add(url); this.resolvedImages.set(assetId, url);
+          this.dispatch('assetready', { assetId });
+          if (!this.destroyed) this.draw(this.controller.frame(this.environment.now()));
+        };
+        image.onerror = () => { this.pendingImageUrls.delete(url); win.URL.revokeObjectURL(url); };
+        image.src = url;
+      } catch (error) { this.dispatch('asseterror', { assetId, message: error instanceof Error ? error.message : 'Image validation failed' }); }
+    }
+  }
+
+  private async loadModels(frame: PlaybackFrame): Promise<void> {
+    if (!this.modelResolver) return;
+    for (const object of frame.state.objects.values()) {
+      if (object.type !== ObjectType.PRIMITIVE_3D || !Array.isArray(object.geom) ||
+        object.geom[4] !== 6 || !Array.isArray(object.geom[5])) continue;
+      const id = Number(object.geom[5][0]);
+      if (this.pendingModels.has(id) || this.models.has(id)) continue;
+      this.pendingModels.add(id);
+      try {
+        const asset = this.lesson.assets.find(item => item.id === id && item.kind === AssetKind.MODEL);
+        if (!asset || asset.sizeBytes > 5_000_000 ||
+          this.lesson.strings[asset.mimeStringId] !== 'application/vnd.vession.mesh+json') throw new Error('Unsupported model descriptor');
+        const bytes = await this.modelResolver(id);
+        if (this.destroyed) return;
+        if (!bytes || bytes.byteLength !== asset.sizeBytes) throw new Error('Model byte size mismatch');
+        const hash = new Uint8Array(await this.window.crypto.subtle.digest('SHA-256', bytes.slice().buffer));
+        if (this.destroyed) return;
+        if (hash.length !== asset.sha256.length || hash.some((value, index) => value !== asset.sha256[index])) throw new Error('Model hash mismatch');
+        const { parseModel } = await import('./model.js');
+        const edges = parseModel(bytes);
+        if (this.destroyed) return;
+        this.models.set(id, edges);
+        this.draw(this.controller.frame(this.environment.now()));
+      } catch (error) {
+        if (!this.destroyed) this.dispatch('asseterror', { assetId: id, message: error instanceof Error ? error.message : 'Model unavailable' });
+      }
+    }
+  }
+
+  private imageUrlsForState(frame: PlaybackFrame): ReadonlyMap<number, string> {
+    const urls = new Map<number, string>();
+    for (const object of frame.state.objects.values()) {
+      if (object.type === 10) {
+        const url = this.resolvedImages.get(Number((object.geom as unknown[])[0]));
+        if (url) urls.set(object.id, url);
+      }
+    }
+    return urls;
+  }
+
+  private updateCaption(frame: PlaybackFrame): void {
+    const cue = this.lesson.narration.find((item) => item.sceneId === frame.sceneId
+      && item.startTick <= frame.sceneTick && frame.sceneTick < item.startTick + item.durationTicks);
+    const key = cue ? `${cue.sceneId}:${cue.cueId}` : null;
+    if (key === this.lastCaptionKey) return;
+    this.lastCaptionKey = key;
+    this.caption.textContent = cue ? (this.lesson.strings[cue.textStringId] ?? '') : '';
+    this.caption.hidden = !this.captionsToggle.checked;
+  }
+
+  private updateControls(): void {
+    const playing = this.controller.status === PlayerStatus.PLAYING || this.controller.status === PlayerStatus.BRANCH_PLAYING || this.controller.status === PlayerStatus.BUFFERING;
+    this.playButton.disabled = this.controller.status === PlayerStatus.SEEKING;
+    this.rateSelect.value = String(this.controller.rate);
+    this.playButton.textContent = playing ? 'Pause' : 'Play';
+    this.playButton.setAttribute('aria-label', playing ? 'Pause lesson' : 'Play lesson');
+    this.statusLabel.textContent = statusText(this.controller.status);
+  }
+
+  private createTranscript(open: boolean): HTMLDetailsElement {
+    const doc = this.host.ownerDocument;
+    const details = doc.createElement('details');
+    details.className = 'vp-transcript';
+    details.open = open;
+    const summary = doc.createElement('summary');
+    summary.textContent = 'Transcript';
+    details.append(summary);
+    const list = doc.createElement('ol');
+    list.className = 'vp-transcript-list';
+    for (const entry of this.controller.timeline.entries) {
+      const cues = this.lesson.narration.filter((cue) => cue.sceneId === entry.scene.id)
+        .sort((a, b) => a.startTick - b.startTick || a.cueId - b.cueId);
+      for (const cue of cues) {
+        const item = doc.createElement('li');
+        const button = this.button(this.lesson.strings[cue.textStringId] ?? '', `Jump to ${formatTime(entry.startTick + cue.startTick)}: ${this.lesson.strings[cue.textStringId] ?? 'caption'}`);
+        button.dataset.tick = String(entry.startTick + cue.startTick);
+        item.append(button);
+        list.append(item);
+      }
+    }
+    details.append(list);
+    return details;
+  }
+
+  private button(label: string, accessibleName: string): HTMLButtonElement {
+    const button = this.host.ownerDocument.createElement('button');
+    button.type = 'button';
+    button.textContent = label;
+    button.setAttribute('aria-label', accessibleName);
+    return button;
+  }
+
+  private createStyles(): HTMLStyleElement {
+    const style = this.host.ownerDocument.createElement('style');
+    style.textContent = `
+      .vession-player{box-sizing:border-box;background:#fff;color:#000;border:1px solid #222;padding:16px;font:16px/1.5 system-ui,sans-serif;max-width:100%;}
+      .vession-player *{box-sizing:border-box}.vp-title{margin:0 0 12px;font-size:1.25rem}.vp-stage{height:clamp(320px,58vh,720px);min-width:0;position:relative;overflow:hidden;border:1px solid #777;background:#fff}
+      .vp-caption{min-height:1.5em;margin:8px 0}.vp-controls{display:flex;flex-wrap:wrap;align-items:center;gap:8px}.vp-controls button,.vp-rate-label select{min-height:40px;padding:6px 10px;background:#fff;color:#000;border:1px solid #222;border-radius:4px;font:inherit}
+      .vp-assessment{display:grid;gap:12px;margin-top:16px}.vp-question{min-width:0;border:1px solid #555;padding:12px}.vp-question label{display:inline-block;margin:4px 0}.vp-question input[type=number]{min-height:40px;font:inherit}.vp-question button{min-height:40px;padding:6px 10px;margin:4px;border:1px solid #222;background:#fff;color:#000;font:inherit}
+      .vp-simulations{display:grid;gap:12px;margin-top:16px}.vp-simulation{border:1px solid #555;padding:12px}.vp-simulation-variable{display:grid;grid-template-columns:minmax(8rem,1fr) minmax(8rem,2fr) 4rem;align-items:center;gap:10px;margin:8px 0}.vp-simulation input[type=range]{width:100%;accent-color:#000}.vp-simulation button,.vp-simulations>button{min-height:40px;padding:6px 10px;margin:4px;border:1px solid #222;background:#fff;color:#000;font:inherit}.vp-simulation-error{color:#8b0000;margin:0}
+      .vp-simulations[hidden]{display:none}.vp-simulation{min-width:0}.vp-simulation input[type=number]{width:100%;font:inherit}.vp-geometry svg{display:block;width:100%;height:200px}.vp-geometry p{margin:4px 0 12px}.vp-geometry-handle.is-editable{cursor:grab;touch-action:none}.vp-geometry-handle.is-editable:active{cursor:grabbing}
+      .vp-controls{margin-bottom:12px}.vp-question select,.vp-controls select{font:inherit;max-width:100%;min-height:44px}.vp-question,.vp-simulation,.vp-caption{overflow-wrap:anywhere}.vp-controls input[type=range]{min-height:44px;max-width:100%}.vp-question label{padding:6px 0}.vp-question input[type=radio],.vp-question input[type=checkbox]{width:20px;height:20px;vertical-align:middle;accent-color:#000}
+      @media(max-width:480px){.vp-simulation-variable{grid-template-columns:minmax(0,1fr) 5rem}.vp-simulation-variable span{grid-column:1/-1}}
+      .vp-seek{flex:1 1 180px;min-width:140px;accent-color:#000}.vp-time{white-space:nowrap;font-variant-numeric:tabular-nums}.vp-status{display:block;margin-top:6px;min-height:1.5em}.vp-transcript{margin-top:8px}.vp-transcript-list{max-height:14rem;overflow:auto}.vp-transcript-list button{text-align:left;background:transparent;border:0;color:#000;text-decoration:underline;padding:4px}
+      .vession-player :focus-visible{outline:3px solid #0057b8;outline-offset:2px}@media(max-width:600px){.vession-player{padding:10px}.vp-stage{height:50vh;min-height:280px}.vp-controls button{flex:1 1 auto}}
+      .vession-player{min-width:0}.vession-player button,.vession-player select,.vession-player input[type=number],.vession-player summary{min-height:44px;font:inherit}
+      .vession-player button,.vession-player select,.vession-player input[type=number]{background:#fff;color:#000;border:1px solid #222;max-width:100%}
+      .vession-player fieldset{min-width:0;max-width:100%}.vession-player legend,.vp-reading{overflow-wrap:anywhere}
+      .vp-reading{color:#000;background:#fff}.vp-reading summary,.vp-transcript summary{padding:8px 0;cursor:pointer}
+      .vession-player [aria-label="3D orientation controls"] label{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+      .vession-player [aria-label="3D orientation controls"] input{flex:1;min-width:80px;max-width:100%;min-height:44px;accent-color:#000}
+      .vp-controls>*{min-width:0;max-width:100%}.vp-controls label{display:flex;flex-wrap:wrap;gap:4px}.vp-controls .vp-seek{min-width:80px}
+      @media(forced-colors:active){.vession-player :focus-visible{outline-color:Highlight}.vp-geometry svg{color:CanvasText}}
+    `;
+    return style;
+  }
+
+  private dispatch(type: string, detail: unknown): void {
+    const CustomEventConstructor = this.host.ownerDocument.defaultView?.CustomEvent;
+    if (CustomEventConstructor) this.host.dispatchEvent(new CustomEventConstructor(type, { detail, bubbles: true, composed: true }));
+  }
+
+  private reportError(error: unknown): void {
+    const detail = { message: error instanceof Error ? error.message : 'Player operation failed' };
+    this.dispatch('error', detail);
+    this.statusLabel.textContent = detail.message;
+  }
+
+  private ensureAlive(): void {
+    if (this.destroyed) throw new Error('VessionPlayer has been destroyed');
+  }
+}
+
+export function mountPlayer(host: HTMLElement, lesson: IrLesson, options?: PlayerOptions): VessionPlayer {
+  return new VessionPlayer(host, lesson, options);
+}
+
+function formatTime(tick: number): string {
+  const totalSeconds = Math.floor(Math.max(0, tick) / 10);
+  const minutes = Math.floor(totalSeconds / 60);
+  const seconds = totalSeconds % 60;
+  return `${minutes}:${String(seconds).padStart(2, '0')}`;
+}
+
+function statusText(status: string): string {
+  switch (status) {
+    case PlayerStatus.PLAYING: return 'Playing';
+    case PlayerStatus.PAUSED: return 'Paused';
+    case PlayerStatus.SEEKING: return 'Seeking';
+    case PlayerStatus.ENDED: return 'Lesson complete';
+    case PlayerStatus.BUFFERING: return 'Buffering';
+    case PlayerStatus.INTERACTION_PAUSED: return 'Paused for interaction';
+    case PlayerStatus.BRANCH_PLAYING: return 'Playing explanation';
+    case PlayerStatus.ERROR: return 'Player error';
+    default: return 'Ready';
+  }
+}
+
+function isAnswerCorrect(question: IrQuestion, answer: number | number[]): boolean {
+  if (question.kind === QuestionKind.MCQ) return Array.isArray(answer) && answer.length === 1 && answer[0] === question.correct;
+  if (question.kind === QuestionKind.MULTI_SELECT) {
+    const correct = question.correct;
+    if (!Array.isArray(answer) || !Array.isArray(correct)) return false;
+    return answer.length === correct.length && answer.every((value, i) => value === correct[i]);
+  }
+  if (typeof answer !== 'number' || !Array.isArray(question.correct) || question.correct.length !== 2) return false;
+  const [expected, tolerance] = question.correct;
+  return Number.isFinite(answer) && typeof expected === 'number' && typeof tolerance === 'number'
+    && Math.abs(Math.round(answer) - expected) <= tolerance;
+}
+
+function equalBytes(a: Uint8Array, b: Uint8Array): boolean {
+  if (a.length !== b.length) return false;
+  let different = 0;
+  for (let i = 0; i < a.length; i++) different |= a[i]! ^ b[i]!;
+  return different === 0;
+}
+
+function matchesImageSignature(bytes: Uint8Array, mime: string): boolean {
+  if (mime === 'image/png') return bytes.length >= 8 && [137, 80, 78, 71, 13, 10, 26, 10].every((v, i) => bytes[i] === v);
+  if (mime === 'image/jpeg') return bytes.length >= 3 && bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff;
+  if (mime === 'image/webp') return bytes.length >= 12 && String.fromCharCode(...bytes.slice(0, 4)) === 'RIFF' && String.fromCharCode(...bytes.slice(8, 12)) === 'WEBP';
+  if (mime === 'image/gif') return bytes.length >= 6 && ['GIF87a', 'GIF89a'].includes(String.fromCharCode(...bytes.slice(0, 6)));
+  return false;
+}

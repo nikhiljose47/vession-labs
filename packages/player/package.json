@@ -1,0 +1,38 @@
+{
+  "name": "@vession/player",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Accessible native UI for playing Vession lessons.",
+  "type": "module",
+  "sideEffects": ["./dist/register.js"],
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    "./register": {
+      "types": "./dist/register.d.ts",
+      "import": "./dist/register.js"
+    },
+    "./element": {
+      "types": "./dist/element.d.ts",
+      "import": "./dist/element.js"
+    },
+    "./narration": {
+      "types": "./dist/narration.d.ts",
+      "import": "./dist/narration.js"
+    },
+    "./model": {
+      "types": "./dist/model.d.ts",
+      "import": "./dist/model.js"
+    },
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "files": ["dist"],
+  "scripts": { "build": "tsc -b" },
+  "dependencies": {
+    "@vession/protocol": "0.1.0",
+    "@vession/runtime": "0.1.0"
+  }
+}

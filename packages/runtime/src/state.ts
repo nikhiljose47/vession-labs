@@ -1,4 +1,4 @@
-import type { CborValue, Color, ResolvedStyle } from '@vession/protocol';
+import type { CborValue, Color, IrSimulation, ResolvedStyle } from '@vession/protocol';
 
 /** Values changed by ANIMATE (spec 02 section 6), kept apart from the authored base geometry and style. */
 export interface Motion {
@@ -90,6 +90,8 @@ export interface SimulationState {
   values: Map<number, number>;
 }
 
+export interface SimulationBaseline { geom: CborValue; rotation: number }
+
 /**
  * Everything one scene needs at a tick (spec 04 section 1), as plain cloneable data: no DOM,
  * no functions. A seek snapshot is `cloneSceneState` of this.
@@ -123,6 +125,12 @@ export interface SceneState {
   cameras: Map<number, Camera>;
 
   simulations: Map<number, SimulationState>;
+  /** Active binding lists; DELETE/CLEAR detach bindings to removed objects. */
+  simulationBindings: Map<number, IrSimulation['bindings']>;
+  /** Snapshot of bound geometry/style when each simulation was first activated. */
+  simulationBaselines: Map<number, SimulationBaseline>;
+  /** Most recent accessible simulation calculation error, if a change was rejected. */
+  simulationError: string | null;
   /** Values frozen by SIM_END: initial values when reset, else the last values. */
   endedSimulations: Map<number, Map<number, number>>;
   shownQuestions: { questionId: number; policy: number; tick: number }[];

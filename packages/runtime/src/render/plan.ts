@@ -4,8 +4,10 @@ import { layoutRegions, LayoutMode } from '../layout/regions.js';
 import { reflowFontSizePx, colorToCss, fontFamily } from '../layout/style-css.js';
 import { cameraTransform, compose, fitViewBox, type Rect, type Transform } from '../layout/viewport.js';
 import { drawOrder } from '../replay.js';
-import type { SceneObject, SceneState } from '../state.js';
+import type { CameraView, SceneObject, SceneState } from '../state.js';
+import { sampleObject, revealedText, type SampledObject } from '../motion.js';
 import { elementFor, type ElementSpec } from './elements.js';
+import { cameraAt } from '../reducer.js';
 
 /** One drawable object, in the coordinates of its own viewport or group. */
 export interface DiagramNode {
@@ -16,6 +18,10 @@ export interface DiagramNode {
   element: ElementSpec | null;
   /** Groups only: the transform from the group's own viewBox into its parent's coordinates. */
   localTransform?: Transform;
+  /** Per-object translation and scale, sampled at the plan's exact fractional tick. */
+  motionTransform?: Transform;
+  highlight?: { color: string; width: number } | null;
+  revealProgress?: number | null;
   children: DiagramNode[];
 }
 
@@ -58,6 +64,8 @@ export interface RenderPlan {
 }
 
 export interface PlanOptions {
+  orientationOverrides?: ReadonlyMap<number, readonly [number, number]>;
+  reducedMotion?: boolean;
   /** Container size in CSS pixels. */
   width: number;
   height: number;
@@ -68,6 +76,10 @@ export interface PlanOptions {
    * and morphing feed into anchors, which are applied afterwards (spec 04 section 3).
    */
   geometryOf?: (object: SceneObject) => CborValue;
+  /** Player-owned view overrides are kept outside semantic seek snapshots. */
+  cameraOverrides?: ReadonlyMap<number, CameraView | null>;
+  /** Object-id to verified, host-created image URL. Lesson data never supplies these URLs. */
+  imageUrls?: ReadonlyMap<number, string>;
 }
 
 /** Regions that hold a fitted diagram viewport (spec 04 section 2). */
@@ -84,21 +96,49 @@ function occupiedRegions(state: SceneState): Set<number> {
 }
 
 /** Build one object's node, recursing into groups. */
+function centerOf(object: SceneObject, geom: CborValue): { x: number; y: number } {
+  const g = Array.isArray(geom) ? geom : [];
+  const at = (i: number) => typeof g[i] === 'number' ? g[i] as number : 0;
+  switch (object.type) {
+    case T.CIRCLE: case T.ELLIPSE: case T.ARC: case T.DIAGRAM_TEXT: case T.NUMERIC_LABEL: return { x: at(0), y: at(1) };
+    default: return { x: at(0) + at(2) / 2, y: at(1) + at(3) / 2 };
+  }
+}
+
 function buildNode(
   state: SceneState,
   object: SceneObject,
   geometry: (o: SceneObject) => CborValue,
   strings: readonly string[],
+  imageUrls: ReadonlyMap<number, string>,
+  samplesFor: (o: SceneObject) => SampledObject,
 ): DiagramNode {
   const geom = geometry(object);
-  const node: DiagramNode = { id: object.id, type: object.type, visible: object.visible, element: null, children: [] };
+  const samples = samplesFor(object);
+  const node: DiagramNode = { id: object.id, type: object.type, visible: object.visible, element: null, children: [], highlight: samples.highlight ? { color: colorToCss(samples.highlight.color), width: samples.highlight.width } : null, revealProgress: samples.revealProgress };
+  const scale = samples.motion.scale / 1000;
+  const centre = centerOf(object, geom);
+  if (scale !== 1 || samples.motion.translate[0] !== 0 || samples.motion.translate[1] !== 0) {
+    node.motionTransform = { scale, x: samples.motion.translate[0] + centre.x * (1 - scale), y: samples.motion.translate[1] + centre.y * (1 - scale) };
+  }
   if (object.type === T.GROUP) {
     const [x, y, width, height, , viewW, viewH] = (Array.isArray(geom) ? geom : []) as number[];
     node.localTransform = fitViewBox(viewW ?? 1000, viewH ?? 750, { x: x ?? 0, y: y ?? 0, width: width ?? 0, height: height ?? 0 });
-    node.children = drawOrder(state, object.id).map((child) => buildNode(state, child, geometry, strings));
+    node.children = drawOrder(state, object.id).map((child) => buildNode(state, child, geometry, strings, imageUrls, samplesFor));
     return node;
   }
-  node.element = elementFor(object.type, geom, object.style, strings);
+  const style = { ...object.style, opacity: Math.round(samples.opacity * 1000), rotation: samples.motion.rotation ?? object.style.rotation };
+  const element = elementFor(object.type, geom, style, strings, imageUrls.get(object.id), samples.motion.orientation);
+  if (element && samples.revealProgress !== null && samples.revealProgress !== undefined) {
+    element.attrs.pathLength = 1;
+    element.attrs['stroke-dasharray'] = '1 1';
+    element.attrs['stroke-dashoffset'] = 1 - samples.revealProgress;
+    if ('fill' in element.attrs) element.attrs.fill = 'none';
+  }
+  if (element?.text !== undefined && samples.textRevealProgress !== null) {
+    element.text = revealedText(element.text, samples.textRevealProgress);
+  }
+  node.element = element;
   return node;
 }
 
@@ -129,7 +169,13 @@ function textBlock(object: SceneObject, geom: CborValue, strings: readonly strin
  */
 export function buildRenderPlan(state: SceneState, options: PlanOptions): RenderPlan {
   const { width, height, strings } = options;
-  const base = options.geometryOf ?? ((o: SceneObject) => o.geom);
+  const samplesFor = (o: SceneObject) => {
+    const result = sampleObject(state, o, state.tick, strings, options.reducedMotion);
+    const orientation = options.orientationOverrides?.get(o.id);
+    if (orientation) result.motion.orientation = [...orientation];
+    return result;
+  };
+  const base = options.geometryOf ?? ((o: SceneObject) => samplesFor(o).geom);
   const anchored = solveAnchors(state, base);
   const geometry = (o: SceneObject): CborValue => anchored.get(o.id) ?? base(o);
 
@@ -144,17 +190,29 @@ export function buildRenderPlan(state: SceneState, options: PlanOptions): Render
     if (!rect) continue;
     const members = roots.filter((o) => !REFLOW_TYPES.includes(o.type) && rootRegion(o.type, geometry(o)) === region);
     if (members.length === 0 && region !== Region.DIAGRAM) continue;
-    const camera = state.cameras.get(region);
+    const authoredCamera = state.cameras.get(region);
+    let camera: CameraView | null = options.reducedMotion && authoredCamera
+      ? { cx: authoredCamera.cx, cy: authoredCamera.cy, zoomPermille: authoredCamera.zoomPermille }
+      : cameraAt(state, region, state.tick);
+    const cameraOverride = options.cameraOverrides?.get(region);
+    if (options.cameraOverrides?.has(region)) camera = cameraOverride
+      ? cameraOverride : null;
     viewports.push({
       region,
       rect,
       transform: cameraTransform(state.view[0], state.view[1], rect, camera ? { cx: camera.cx, cy: camera.cy, zoomPermille: camera.zoomPermille } : null),
-      nodes: members.map((o) => buildNode(state, o, geometry, strings)),
+      nodes: members.map((o) => buildNode(state, o, geometry, strings, options.imageUrls ?? new Map(), samplesFor)),
     });
   }
 
   for (const o of roots) {
-    if (REFLOW_TYPES.includes(o.type)) text.push(textBlock(o, geometry(o), strings));
+    if (REFLOW_TYPES.includes(o.type)) {
+      const block = textBlock(o, geometry(o), strings);
+      const sampled = samplesFor(o);
+      if (sampled.textRevealProgress !== null) block.content = revealedText(block.content, sampled.textRevealProgress);
+      block.style.opacity = sampled.opacity;
+      text.push(block);
+    }
   }
   // Within a region: authored order first, then insertion order (spec 04 section 2).
   text.sort((a, b) => a.region - b.region || a.order - b.order || a.id - b.id);

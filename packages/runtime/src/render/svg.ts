@@ -48,24 +48,38 @@ export class SvgRenderer {
 
   private renderNodes(nodes: readonly DiagramNode[], parent: Element, live: Set<string>, transform: Transform): void {
     for (const node of nodes) {
+      let target = parent;
+      if (node.motionTransform) {
+        target = this.element(`motion:${node.id}`, 'g', parent, live);
+        target.setAttribute('transform', matrix(node.motionTransform));
+      }
       if (node.localTransform) {
-        const group = this.element(`object:${node.id}`, 'g', parent, live);
+        const group = this.element(`object:${node.id}`, 'g', target, live);
         group.setAttribute('transform', matrix(node.localTransform));
         setDisplay(group, node.visible);
         this.renderNodes(node.children, group, live, compose(transform, node.localTransform));
         continue;
       }
       if (!node.element) continue; // a type a later task draws
-      const element = this.element(`object:${node.id}`, node.element.tag, parent, live);
+      const element = this.element(`object:${node.id}`, node.element.tag, target, live);
       applySpec(this.doc, element, node.element);
       setDisplay(element, node.visible);
+      if (node.highlight) {
+        const overlay = this.element(`highlight:${node.id}`, node.element.tag, target, live);
+        applySpec(this.doc, overlay, withHighlight(node.element, node.highlight.color, node.highlight.width));
+        overlay.setAttribute('aria-hidden', 'true');
+        overlay.setAttribute('pointer-events', 'none');
+      }
     }
   }
 
   private renderText(block: TextBlock, plan: RenderPlan, live: Set<string>): void {
     const rect = plan.regions.get(block.region);
-    const element = this.element(`text:${block.id}`, 'div', this.textLayer, live) as HTMLElement;
-    element.textContent = block.content; // authored text is text, never markup
+    const isMath = block.kind === 'formula';
+    const element = this.element(`text:${block.id}`, isMath ? 'div' : 'div', this.textLayer, live) as HTMLElement;
+    // Until an approved TeX engine is selected, expose a readable, non-executable fallback.
+    // No authored content is ever parsed as HTML or inserted as markup.
+    element.textContent = isMath ? readableMath(block.content) : block.content;
     const s = element.style;
     s.position = 'absolute';
     s.left = `${rect?.x ?? 0}px`;
@@ -76,6 +90,15 @@ export class SvgRenderer {
     s.opacity = String(block.style.opacity);
     s.minWidth = '0';
     s.overflowWrap = 'anywhere'; // long tokens wrap rather than overflow (spec 04 section 2)
+    if (isMath) {
+      s.fontFamily = 'serif';
+      s.whiteSpace = 'pre-wrap';
+      element.setAttribute('role', 'math');
+      element.setAttribute('aria-label', `Math expression: ${readableMath(block.content)}`);
+    } else {
+      element.removeAttribute('role');
+      element.removeAttribute('aria-label');
+    }
     setDisplay(element, block.visible);
   }
 
@@ -101,6 +124,22 @@ export class SvgRenderer {
     this.svg.remove();
     this.textLayer.remove();
   }
+}
+
+/** Small safe fallback: remove TeX control syntax and retain its readable operands. */
+export function readableMath(source: string): string {
+  return source.slice(0, 16_384)
+    .replace(/\\(cdot|times)\b/g, ' · ')
+    .replace(/\\pi\b/g, 'π').replace(/\\theta\b/g, 'θ')
+    .replace(/\\alpha\b/g, 'α').replace(/\\beta\b/g, 'β')
+    .replace(/\\(?:frac|sqrt|mathrm|text)\b/g, '')
+    .replace(/[{}]/g, '').replace(/\\([%$#&_])/g, '$1').trim();
+}
+
+function withHighlight(spec: ElementSpec, color: string, width: number): ElementSpec {
+  const attrs = { ...spec.attrs, stroke: color, 'stroke-width': width, fill: 'none', opacity: 1 };
+  const children = spec.children?.map((child) => withHighlight(child, color, width));
+  return { ...spec, attrs, children };
 }
 
 const setDisplay = (element: Element, visible: boolean): void => {

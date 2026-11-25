@@ -1,0 +1,29 @@
+{
+  "schemaVersion": 1,
+  "metadata": {
+    "lessonId": "geometry-explorers", "revision": 1, "title": "Geometry explorers",
+    "locale": "en-IN", "classLevel": 9, "subject": "Mathematics", "chapter": "Geometry",
+    "division": "A", "objectives": ["Explore chord length and triangle angles"],
+    "sourceRefs": ["Original Vession example"], "layout": 0
+  },
+  "main": ["circle-chord", "triangle-angles"],
+  "scenes": [
+    {"id":"circle-chord","durationTicks":40,"title":"Circle and chord","view":[1000,750],"events":[
+      {"tick":0,"op":"ADD","id":"prompt","kind":"reflowText","geom":[2,0,"Move the chord away from the centre. What happens to its length?"]},
+      {"tick":0,"op":"SIM_START","sim":"chord","policy":1}
+    ]},
+    {"id":"triangle-angles","durationTicks":40,"title":"Triangle angles","view":[1000,750],"events":[
+      {"tick":0,"op":"ADD","id":"prompt","kind":"reflowText","geom":[2,0,"Move vertex C. Which angles change, and what happens to their sum?"]},
+      {"tick":0,"op":"SIM_START","sim":"angles","policy":1}
+    ]}
+  ],
+  "questions": [],
+  "assets": [],
+  "simulations": [
+    {"id":"chord","templateId":1,"description":"Circle and chord",
+      "variables":[[0,"Radius",10000,80000,1000,39000],[1,"Chord offset fraction",-1000,1000,10,500]],"bindings":[]},
+    {"id":"angles","templateId":4,"description":"Triangle angles",
+      "variables":[[0,"Angle A",1000,178000,1000,45000],[1,"Angle B",1000,178000,1000,60000]],"bindings":[]}
+  ],
+  "narration": []
+}

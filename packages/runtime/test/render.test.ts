@@ -3,7 +3,7 @@ import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { compile } from '@vession/authoring';
 import { ObjectType as T, Op, Region, STYLE_DEFAULTS, styleFromWire, resolveStyle } from '@vession/protocol';
-import { apply, arcData, arrowHead, buildRenderPlan, elementFor, formatMilli, matrix, pathData, stateAtTick } from '@vession/runtime';
+import { apply, arcData, arrowHead, buildRenderPlan, elementFor, formatMilli, matrix, pathData, stateAtTick, readableMath } from '@vession/runtime';
 import { circle, ev, group, oneScene, reflow } from '@vession/test-fixtures';
 
 const style = (flags = 0, values: unknown[] = []) => resolveStyle(STYLE_DEFAULTS, styleFromWire(flags, values as never, false));
@@ -73,10 +73,10 @@ describe('geometry to SVG attributes', () => {
     expect(formatMilli(39000, 3)).toBe('39.000');
   });
 
-  it('closes a polygon only when asked, and leaves later types to their own tasks', () => {
+  it('closes a polygon only when asked, renders B07 graphs, and leaves group containers to the plan', () => {
     expect(element(T.POLYGON, [[[0, 0], [10, 0], [5, 9]], true])).toMatchObject({ tag: 'polygon', attrs: expect.objectContaining({ points: '0,0 10,0 5,9' }) });
     expect(element(T.POLYGON, [[[0, 0], [10, 0]], false])!.tag).toBe('polyline');
-    expect(element(T.GRAPH, [0, 0, 10, 10, 0, 1, 0, 1, 1, 1, []])).toBeNull();
+    expect(element(T.GRAPH, [0, 0, 10, 10, 0, 1000, 0, 1000, 100, 100, []])?.tag).toBe('g');
     expect(element(T.GROUP, [0, 0, 10, 10, 0, 100, 100])).toBeNull();
   });
 });
@@ -135,6 +135,25 @@ describe('render plan', () => {
     lesson.strings[1] = 'L = 2\\sqrt{r^2-d^2}';
     const p = buildRenderPlan(stateAtTick(lesson, 1, 0), { width: 1280, height: 800, strings: lesson.strings });
     expect(p.text[0]).toMatchObject({ kind: 'formula', content: 'L = 2\\sqrt{r^2-d^2}' });
+  });
+
+  it('bounds and maps sampled graph series and provides an accessible image placeholder', () => {
+    const graph = element(T.GRAPH, [0, 0, 100, 100, -1000, 1000, -1000, 1000, 100, 100, [[1, [[-1000, -1000], [0, 0], [1000, 1000]]]]])!;
+    expect(graph.tag).toBe('g');
+    expect(graph.children?.some((child) => child.tag === 'polyline' && child.attrs.points === '0,100 50,50 100,0')).toBe(true);
+    const placeholder = element(T.IMAGE, [4, 10, 20, 100, 50, 0])!;
+    expect(placeholder.attrs.role).toBe('img');
+    expect(placeholder.attrs['aria-label']).toContain('unavailable');
+  });
+
+  it('samples a bounded expression graph from its x step', () => {
+    const graph = element(T.GRAPH, [0, 0, 100, 100, 0, 1000, 0, 1000, 500, 100, [[2, [1, 0]]]])!;
+    expect(graph.children?.some((child) => child.tag === 'polyline' && child.attrs.points === '0,100 50,50 100,0')).toBe(true);
+  });
+
+  it('keeps formula fallback readable and strips TeX commands without interpreting markup', () => {
+    expect(readableMath('L=2\\sqrt{r^2-d^2} + \\pi')).toBe('L=2r^2-d^2 + π');
+    expect(readableMath('<script>alert(1)</script>')).toBe('<script>alert(1)</script>');
   });
 
   it('applies a camera to its region only', () => {

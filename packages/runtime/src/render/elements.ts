@@ -1,6 +1,8 @@
 import { ObjectType as T, type CborValue, type ResolvedStyle } from '@vession/protocol';
 import { diagramFontSize, fontFamily, paintOf } from '../layout/style-css.js';
 import type { Point } from '../layout/viewport.js';
+import { evaluateExpression } from '../expr.js';
+import { primitive3d } from './primitive3d.js';
 
 /**
  * A declarative description of one SVG element: tag, attributes and optional text or
@@ -98,20 +100,81 @@ export function numericLabelText(geom: CborValue, strings: readonly string[]): s
   return `${prefix}${formatMilli(n(geom, 2), n(geom, 3))}${suffix}`;
 }
 
-/** Object types that B02 draws. Images, graphs and 3D arrive with B07 and C04. */
+/** Object types currently mapped to SVG. */
 export const DRAWN_TYPES: readonly number[] = [
   T.CIRCLE, T.LINE, T.RECT, T.ELLIPSE, T.PATH, T.POLYGON, T.DIAGRAM_TEXT, T.ARC, T.ARROW, T.NUMERIC_LABEL,
+  T.GRAPH, T.IMAGE,
 ];
+
+function graphElement(geom: CborValue, style: ResolvedStyle): ElementSpec {
+  const g = Array.isArray(geom) ? geom : [];
+  const num = (i: number) => typeof g[i] === 'number' ? g[i] as number : 0;
+  const x = num(0), y = num(1), w = num(2), h = num(3);
+  const xMin = num(4) / 1000, xMax = num(5) / 1000, yMin = num(6) / 1000, yMax = num(7) / 1000;
+  const children: ElementSpec[] = [
+    { tag: 'rect', attrs: { x, y, width: w, height: h, fill: '#fff', stroke: '#000', 'stroke-width': 1 } },
+  ];
+  const mapX = (v: number) => x + (v - xMin) / (xMax - xMin) * w;
+  const mapY = (v: number) => y + h - (v - yMin) / (yMax - yMin) * h;
+  if (xMin <= 0 && xMax >= 0) children.push({ tag: 'line', attrs: { x1: mapX(0), y1: y, x2: mapX(0), y2: y + h, stroke: '#444', 'stroke-width': 1 } });
+  if (yMin <= 0 && yMax >= 0) children.push({ tag: 'line', attrs: { x1: x, y1: mapY(0), x2: x + w, y2: mapY(0), stroke: '#444', 'stroke-width': 1 } });
+  const series = Array.isArray(g[10]) ? g[10] : [];
+  for (const entry of series.slice(0, 8)) {
+    if (!Array.isArray(entry) || (entry[0] !== 1 && entry[0] !== 2)) continue;
+    let segment: string[] = [];
+    const flush = () => { if (segment.length > 1) children.push({ tag: 'polyline', attrs: { points: segment.join(' '), fill: 'none', stroke: '#000', 'stroke-width': Math.max(1, style.width) } }); segment = []; };
+    const drawPoint = (xMilli: number, yMilli: number) => {
+      const px = xMilli / 1000, py = yMilli / 1000;
+      if (!Number.isFinite(px) || !Number.isFinite(py) || px < xMin || px > xMax || py < yMin || py > yMax) { flush(); return; }
+      segment.push(`${round(mapX(px))},${round(mapY(py))}`);
+    };
+    if (entry[0] === 1 && Array.isArray(entry[1])) {
+      const points = (entry[1] as CborValue[]).slice(0, 1024).filter(Array.isArray).map((p) => p as CborValue[]);
+      for (const point of points) drawPoint(Number(point[0]), Number(point[1]));
+    } else if (entry[0] === 2 && Number.isSafeInteger(num(8)) && num(8) > 0 && Array.isArray(entry[1])) {
+      const expr = entry[1];
+      const step = num(8);
+      const rawCount = Math.floor((num(5) - num(4)) / step) + 1;
+      if (rawCount > 0 && rawCount <= 1_000_000) {
+        const stride = Math.max(1, Math.ceil((rawCount - 1) / 1023));
+        for (let i = 0; i < rawCount; i += stride) {
+          const xMilli = num(4) + i * step;
+          try { drawPoint(xMilli, evaluateExpression(expr, new Map([[0, xMilli]]))); }
+          catch { flush(); }
+        }
+        if ((rawCount - 1) % stride !== 0) {
+          const xMilli = num(5);
+          try { drawPoint(xMilli, evaluateExpression(expr, new Map([[0, xMilli]]))); }
+          catch { flush(); }
+        }
+      }
+    }
+    flush();
+  }
+  return { tag: 'g', attrs: { role: 'img', 'aria-label': 'Graph. Bounded sampled series are displayed; use the accompanying lesson description for details.' }, children };
+}
 
 /**
  * The SVG element for one diagram object, in its own local coordinates. Returns null for a
  * type this task does not draw yet, and for groups, whose container `plan.ts` builds.
  */
-export function elementFor(type: number, geom: CborValue, style: ResolvedStyle, strings: readonly string[]): ElementSpec | null {
+export function elementFor(type: number, geom: CborValue, style: ResolvedStyle, strings: readonly string[], verifiedImageUrl?: string, orientation: readonly number[] = [0, 0]): ElementSpec | null {
   const centre = { x: 0, y: 0 };
   const paint = (c?: Point) => paintOf(style, c ?? null) as unknown as Record<string, string | number>;
 
   switch (type) {
+    case T.PRIMITIVE_3D:
+      return primitive3d(geom, orientation);
+    case T.GRAPH:
+      return graphElement(geom, style);
+    case T.IMAGE: {
+      const x = n(geom, 1), y = n(geom, 2), width = n(geom, 3), height = n(geom, 4);
+      if (verifiedImageUrl) return { tag: 'image', attrs: { href: verifiedImageUrl, x, y, width, height, preserveAspectRatio: 'xMidYMid meet', role: 'img', 'aria-label': 'Verified lesson image' } };
+      return { tag: 'g', attrs: { role: 'img', 'aria-label': `Image asset ${n(geom, 0)} unavailable: verified asset resolver not configured` }, children: [
+        { tag: 'rect', attrs: { x, y, width, height, fill: '#fff', stroke: '#555', 'stroke-dasharray': '4 3' } },
+        { tag: 'text', attrs: { x: x + width / 2, y: y + height / 2, 'text-anchor': 'middle', fill: '#000', 'font-size': 20 }, text: 'Image unavailable' },
+      ] };
+    }
     case T.CIRCLE:
       return { tag: 'circle', attrs: { cx: n(geom, 0), cy: n(geom, 1), r: n(geom, 2), ...paint({ x: n(geom, 0), y: n(geom, 1) }) } };
 

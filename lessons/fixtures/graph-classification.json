@@ -1,0 +1,169 @@
+{
+  "schemaVersion": 1,
+  "metadata": {
+    "lessonId": "graph-classification",
+    "revision": 1,
+    "title": "Graphs and number sets",
+    "locale": "en-IN",
+    "classLevel": 9,
+    "subject": "Mathematics",
+    "chapter": "Geometry",
+    "division": "A",
+    "objectives": [
+      "Explore slope and intercept",
+      "Classify numbers using exact expressions"
+    ],
+    "sourceRefs": [
+      "Original Vession example"
+    ],
+    "layout": 0
+  },
+  "main": [
+    "graph",
+    "numbers"
+  ],
+  "scenes": [
+    {
+      "id": "graph",
+      "durationTicks": 40,
+      "title": "Linear graph",
+      "view": [
+        1000,
+        750
+      ],
+      "events": [
+        {
+          "tick": 0,
+          "op": "SIM_START",
+          "sim": "line",
+          "policy": 1
+        }
+      ]
+    },
+    {
+      "id": "numbers",
+      "durationTicks": 40,
+      "title": "Number sets",
+      "view": [
+        1000,
+        750
+      ],
+      "events": [
+        {
+          "tick": 0,
+          "op": "ADD",
+          "id": "sets",
+          "kind": "reflowText",
+          "geom": [
+            2,
+            0,
+            "Whole numbers are contained in integers, and integers in rational numbers. Choose the smallest listed set containing each expression. Irrational numbers are outside the rational numbers."
+          ]
+        },
+        {
+          "tick": 0,
+          "op": "SIM_START",
+          "sim": "sort",
+          "policy": 1
+        },
+        {
+          "tick": 0,
+          "op": "QUESTION_SHOW",
+          "question": "zero",
+          "policy": 0
+        },
+        {
+          "tick": 0,
+          "op": "QUESTION_SHOW",
+          "question": "fraction",
+          "policy": 0
+        },
+        {
+          "tick": 0,
+          "op": "QUESTION_SHOW",
+          "question": "root",
+          "policy": 0
+        }
+      ]
+    }
+  ],
+  "questions": [
+    {
+      "id": "zero",
+      "prompt": "0",
+      "correct": 0,
+      "explanation": "Zero is a whole number, hence also an integer and a rational number.",
+      "kind": 1,
+      "options": [
+        "Whole",
+        "Integer",
+        "Rational",
+        "Irrational"
+      ],
+      "concept": "number-classification"
+    },
+    {
+      "id": "fraction",
+      "prompt": "1/3",
+      "correct": 2,
+      "explanation": "One third is rational because it is a ratio of integers with a nonzero denominator. It is not an integer.",
+      "kind": 1,
+      "options": [
+        "Whole",
+        "Integer",
+        "Rational",
+        "Irrational"
+      ],
+      "concept": "number-classification"
+    },
+    {
+      "id": "root",
+      "prompt": "√2",
+      "correct": 3,
+      "explanation": "The square root of 2 is irrational. It cannot be expressed as a ratio of integers.",
+      "kind": 1,
+      "options": [
+        "Whole",
+        "Integer",
+        "Rational",
+        "Irrational"
+      ],
+      "concept": "number-classification"
+    }
+  ],
+  "assets": [],
+  "simulations": [
+    {
+      "id": "line",
+      "templateId": 2,
+      "description": "Slope and intercept",
+      "variables": [
+        [
+          0,
+          "Slope",
+          -5000,
+          5000,
+          100,
+          1000
+        ],
+        [
+          1,
+          "Intercept",
+          -10000,
+          10000,
+          500,
+          0
+        ]
+      ],
+      "bindings": []
+    },
+    {
+      "id": "sort",
+      "templateId": 3,
+      "description": "Number classification",
+      "variables": [],
+      "bindings": []
+    }
+  ],
+  "narration": []
+}

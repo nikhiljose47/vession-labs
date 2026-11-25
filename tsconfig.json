@@ -6,6 +6,7 @@
     { "path": "packages/codec" },
     { "path": "packages/authoring" },
     { "path": "packages/runtime" },
+    { "path": "packages/player" },
     { "path": "tools/build" }
   ]
 }

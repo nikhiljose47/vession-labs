@@ -64,7 +64,12 @@ const starter = compile(readFileSync(fileURLToPath(new URL('../../../lessons/fix
 
 describe('runtime reducer agrees with the independent authoring verifier', () => {
   it.each([['features golden', featuresLesson()], ['compiled circle starter', starter]])('on the %s', (_name, lesson) => {
-    expect(reducerRows(lesson)).toEqual(verifierRows(lesson));
+    // The verifier knows nothing of simulations (ADR 0010), so geometry of simulation-bound
+    // objects is simulated by the runtime and not comparable; everything else must match.
+    const bound = new Set(lesson.simulations.flatMap((sim) => sim.bindings.map((b) => b.objectId)));
+    const mask = (batches: Row[][]): Row[][] => batches.map((rows) =>
+      rows.map(([id, o]): Row => (bound.has(id) ? [id, { ...o, geom: null }] : [id, o])));
+    expect(mask(reducerRows(lesson))).toEqual(mask(verifierRows(lesson)));
   });
 
   it('on groups, reparenting, layers and text replacement', () => {

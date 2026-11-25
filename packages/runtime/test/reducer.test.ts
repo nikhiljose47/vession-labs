@@ -236,6 +236,46 @@ describe('exact ticks', () => {
   });
 });
 
+describe('C01 simulations and atomic bindings', () => {
+  const validSimulation = {
+    id: 1, templateId: 1, descriptionStringId: 0,
+    variables: [{ varId: 1, nameStringId: 1, minMilli: 0, maxMilli: 5000, stepMilli: 1000, initialMilli: 2000 }],
+    bindings: [{ objectId: 1, propertyId: 3, expr: [2, [0, 1000], [1, 1]] as never }],
+  };
+  const invalidSimulation = {
+    ...validSimulation,
+    variables: [{ varId: 1, nameStringId: 1, minMilli: 0, maxMilli: 2000, stepMilli: 1000, initialMilli: 0 }],
+    bindings: [{ objectId: 1, propertyId: 3, expr: [6, [3, [0, 1000], [1, 1]]] as never }],
+  };
+  const lesson = (events: IrEvent[]) => oneScene([circle(0, 1), ev(0, Op.SIM_START, [1, 2]), ...events], 20);
+
+  it('evaluates initial and updated values, snapping inputs to the authored grid', () => {
+    const l = lesson([ev(1, Op.SET_VAR, [1, 1, 3800])]);
+    l.simulations = [validSimulation];
+    const state = at(l, 1);
+    expect(state.simulations.get(1)?.values.get(1)).toBe(4000);
+    expect(state.objects.get(1)?.geom).toEqual([500, 350, 5]);
+  });
+
+  it('retains the last valid value and geometry when any bound result is invalid', () => {
+    const l = lesson([ev(1, Op.SET_VAR, [1, 1, 2000])]);
+    l.simulations = [invalidSimulation];
+    const state = at(l, 1);
+    expect(state.simulations.get(1)?.values.get(1)).toBe(0);
+    expect(state.objects.get(1)?.geom).toEqual([500, 350, 1]);
+    expect(state.simulationError).toMatch(/nonnegative/);
+  });
+
+  it('restores all initial values and bound outputs on reset', () => {
+    const l = lesson([ev(1, Op.SET_VAR, [1, 1, 4000]), ev(2, Op.SIM_END, [1, true])]);
+    l.simulations = [validSimulation];
+    const state = at(l, 2);
+    expect(state.simulations.has(1)).toBe(false);
+    expect(state.endedSimulations.get(1)?.get(1)).toBe(2000);
+    expect(state.objects.get(1)?.geom).toEqual([500, 350, 3]);
+  });
+});
+
 describe('every opcode is handled (spec 02 section 6: never silently ignore)', () => {
   it('reduces the features golden, which uses every kind of command, to the expected state', () => {
     const l = featuresLesson();

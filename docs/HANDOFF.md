@@ -141,12 +141,8 @@ An educator to review both reference lessons (C07, F03); an AI model key for the
 
 1. **ADR 0006 §6:** does a 13–27% post-compression advantage justify the binary format? Re-measure
    on the real C07 lessons first. The format has not been changed.
-2. **What should object geometry do after `SIM_END`?** The reducer currently keeps the last
-   simulated value (a circle bound to a radius variable stays at the simulated radius). Spec 05 §4
-   says only "restores initial or freezes last valid authored state", and ADR 0010 documents the
-   baseline taken at activation but not what happens at the end. The cross-check test
-   (`packages/runtime/test/agreement.test.ts`) deliberately does not pin this: it ignores the
-   geometry of simulation-bound objects. Decide it, record it in ADR 0010, then pin it.
+2. ~~What should object geometry do after `SIM_END`?~~ **Decided (owner, 2026-11-25): keep the last
+   simulated value.** Recorded in ADR 0010 and pinned by `packages/runtime/test/sim-end.test.ts`.
 3. **A second writer in the working tree.** While I was committing, another writer edited
    `agreement.test.ts` in the same checkout. Two sessions sharing one working tree can overwrite
    each other; use separate worktrees (`git worktree add`) if both will keep running.

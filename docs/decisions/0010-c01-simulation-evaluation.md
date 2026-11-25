@@ -31,6 +31,25 @@ learners native accessible controls.
 - Keep the wire format and protocol version unchanged. The existing validator remains the source
   of lesson shape, reference, activation and authored event validation.
 
+## Amendment: what geometry does after SIM_END (owner decision, 2026-11-25)
+
+Spec 05 §4 says only that `SIM_END(reset)` "either restores initial or freezes last valid
+authored state". The owner chose: **bound objects keep their last simulated value.**
+
+- Without reset, geometry freezes at the last value the simulation produced.
+- With reset, the variables return to their authored initial values first, and geometry freezes at
+  what those values produce. It does not roll back to the geometry authored before the simulation:
+  a circle authored with radius 200 and bound to a radius variable starting at 39 ends at 39.
+- The object is released: later `SET_GEOM` and the like apply normally, and the activation
+  baseline is discarded. A later `SIM_START` takes its new baseline from the frozen geometry.
+- Authors who want the original geometry back after a simulation say so explicitly, with
+  `SET_GEOM`, rather than relying on `SIM_END`.
+
+This was already the reducer's behaviour; it is now a decision, pinned by
+`packages/runtime/test/sim-end.test.ts`. The runtime-versus-verifier cross-check
+(`agreement.test.ts`) still ignores the geometry of simulation-bound objects, because the
+verifier models no simulations; that is a limit of the verifier, not of this decision.
+
 ## Consequences
 
 The runtime now evaluates simulations during replay as well as from user controls, so snapshots

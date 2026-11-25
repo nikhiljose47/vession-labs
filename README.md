@@ -1,20 +1,40 @@
 # Vession
 
-A timed, programmable lesson format and runtime. An author writes JSON, the compiler
-produces compact validated binary (`.ves`), and a student device renders it with an
-installed decoder/player. No production generative AI, no executable code in lesson data.
+A timed, programmable lesson format and runtime for interactive teaching. An author writes
+readable JSON, the compiler produces compact, validated binary (`.ves`), and a student device
+plays it with an installed decoder/player. There is **no production generative AI** and **no
+executable code in lesson data**.
+
+## What it is for
+
+| You are... | You use Vession to... |
+|---|---|
+| A lesson author | write a lesson as JSON (scenes, timed events, diagrams, questions, simulations), validate it, compile it, preview it in the local Studio |
+| A content team using AI | run the local **Caretaker** to draft a lesson from a chapter brief, review it at five screen sizes, triage feedback and propose scoped fixes, all behind human approval |
+| A host-app developer | embed the `vession-player` Web Component (or the Angular adapter) and load verified lesson bytes from a manifest |
+| A maintainer | keep the wire format stable, run the quality gates and package a runtime release candidate |
+
+Key properties: deterministic compile (same source, same bytes), bounded and untrusted-input-safe
+decoding, accessible player (keyboard, captions, reduced motion), and a hard package-boundary audit.
 
 The full build specification lives in [`docs/spec/`](docs/spec/). Start with
-[`docs/spec/README.md`](docs/spec/README.md), then `01`–`03`. Agents: read [`AGENTS.md`](AGENTS.md). Resuming mid-build? Read [`docs/HANDOFF.md`](docs/HANDOFF.md) first.
+[`docs/spec/README.md`](docs/spec/README.md), then `01`-`03`. Agents: read [`AGENTS.md`](AGENTS.md).
+Resuming mid-build? Read [`docs/HANDOFF.md`](docs/HANDOFF.md) first. Releasing? See [`docs/RELEASE.md`](docs/RELEASE.md).
 
 ## Status
 
-**Under construction.** The roadmap is [`docs/spec/10-build-roadmap.md`](docs/spec/10-build-roadmap.md).
-**Phase A (foundations and codec) is complete** and its gate is met: the starter round-trips, corrupted and oversized input is rejected, and the compression benchmark compares JSON with binary. Phase B (runtime and player) is in progress; phases C–F have not started. Nothing here is a complete-system claim.
+**Under construction; nothing here is a complete-system claim.** The roadmap is
+[`docs/spec/10-build-roadmap.md`](docs/spec/10-build-roadmap.md).
 
-The Phase B implementation is being built ahead of its comprehensive verification gate at the
-owner's request. B07/B08 code below is partial and is **not verified yet**; no phase-wide gate is
-claimed.
+- **Phase A** (foundations and codec): complete, gate met.
+- **Phase B-C** (runtime, player, simulations, 3D, audio, accessibility): implemented; the consolidated
+  verification gate was deferred by the owner (ADR 0009) and belongs to Phase F.
+- **Phase D** (delivery, Angular adapter, release packaging): implemented (ADRs 0015-0017).
+- **Phase E** (Caretaker CLI, provider adapter, Studio, review capture, feedback/improve, release plan):
+  implemented (ADRs 0018-0023).
+- **Phase F** (full audit, reference lessons, device and educator review): in progress. Anything needing a
+  human or a device (educator review, real-device benchmarks, screen-reader review, a model key) is
+  reported as **NOT RUN**, never fabricated.
 
 | Task | State | Notes |
 |---|---|---|
@@ -41,9 +61,8 @@ claimed.
 | D01 distribution API | implementation present | server-safe registration, typed Web Component, Shadow DOM, lazy player/audio/model loading and package subpath exports; clean consumer verification follows in D03 |
 | A07 optimizer, compression, manifest | done | exact self-verifying optimizer, gzip/Brotli adapters with streaming caps, `.vespack`, manifests, benchmark ([ADR 0006](docs/decisions/0006-optimizer-compression-and-manifest.md)) |
 
-Root commands from `docs/spec/README.md` §4 that need packages which do not exist yet —
-`test:e2e`, `caretaker`, `pack:runtime` - are **deliberately absent**
-rather than stubbed, so they fail loudly instead of reporting a false pass.
+Phase D-E tasks (D02-D04, E01-E06) are built and recorded in ADRs 0015-0023; run `npm run check`
+for the current test count rather than trusting a number written here.
 
 ## Prerequisites
 
@@ -68,6 +87,11 @@ npm run check
 | `npm test` | unit, golden-byte, regression and deterministic fuzz tests (vitest) |
 | `npm run audit` | dependency-boundary and lockfile audit across every workspace (`tools/quality/check-boundaries.mjs`) |
 | `npm run smoke` | runs the built `vession` binary end to end and checks exit codes and the pinned compile hash |
+| `npm run caretaker -- <command>` | the local AI-assisted authoring CLI; see [The Caretaker](#the-caretaker-local-ai-assisted-authoring) |
+| `npm run studio` | build, then serve the local Studio (preview, review, feedback) |
+| `npm run demo` | build, then serve the local player demo |
+| `npm run pack:runtime` | write a runtime release candidate to `dist/release/` (publishes nothing) |
+| `npm run bench` | compression and timing report into `reports/` |
 | `npm run vession -- <command>` | the lesson CLI; see [The `vession` CLI](#the-vession-cli) (run `npm run build` first) |
 
 ## Layout
@@ -96,6 +120,12 @@ packages/runtime/          the student runtime — shipped, browser-safe, DOM-fr
   src/layout/                uniform transforms, responsive regions, anchor solver
   src/render/plan.ts         scene state + container size -> a pure render plan
   src/render/svg.ts          the only DOM code: applies a plan, reusing nodes by object id
+packages/player/           player UI and the vession-player Web Component — shipped, browser-safe
+packages/angular-adapter/  framework-neutral lifecycle controller + copyable Angular component
+apps/demo/                 local player demo host
+apps/studio/               local Studio: preview, review and feedback (localhost only)
+tools/caretaker/           the Caretaker CLI and provider adapter — development only, never shipped
+knowledge/                 approved teaching/visual rules, capabilities, feedback index
 packages/test-fixtures/    goldens, lesson builders, deterministic PRNG — development only
   golden/v1/                 pinned .ves fixtures with expected-IR snapshots
 lessons/fixtures/          authoring-source fixtures, including the spec 09 circle starter
@@ -153,6 +183,51 @@ npm run demo                                         # build, then serve the loc
 
 Exit status: `0` success, `1` invalid lesson or content, `2` usage or file error. Every
 command accepts `--json`.
+
+## The Caretaker (local AI-assisted authoring)
+
+A development-only CLI. It never ships to students and never publishes anything.
+
+```sh
+npm run build
+npm run caretaker -- doctor
+npm run caretaker -- create --chapter ./local/chapters/circles --lesson circles-a
+npm run caretaker -- review --lesson circles-a
+npm run caretaker -- improve --feedback feedback-001
+npm run caretaker -- release-plan
+```
+
+| Command | Does |
+|---|---|
+| `doctor` | checks toolchain, build, secrets and paths |
+| `create` | validates a chapter brief, writes a starter draft and hand-off prompt; `--response FILE` validates a saved model reply (works with no AI key); `--provider` calls the tool configured in `local/caretaker.json` |
+| `review` | compiles, captures screenshots and traces at five viewport sizes, measures layout; VQI is NOT RUN without a human scorecard (`--scores`) |
+| `improve` | reproduces a feedback record, classifies it, writes a scoped candidate under `reports/<runId>/`; never touches the working tree |
+| `apply`, `mark`, `knowledge`, `approve` | **human-only** steps: adopt a candidate, move a feedback status, record an approved learning, approve a staging release |
+| `release-plan` | builds a candidate report (compatibility, blockers, changelog) from `dist/release/` |
+
+Provider setup: copy `tools/caretaker/caretaker.example.json` to `local/caretaker.json` and point it at your
+agent tool. Keys are passed through environment variables, never stored in the repo. Reports go to
+`reports/<runId>/`. Exit codes: `0` ok, `1` a gate failed, `2` usage error.
+
+## Studio
+
+```sh
+npm run studio     # builds, then serves on 127.0.0.1
+```
+
+Preview a lesson, review the captured evidence and record timestamped feedback that `caretaker improve`
+can reproduce. It binds to localhost only.
+
+## Embedding the player
+
+```ts
+import { mountPlayer } from '@vession/player';   // or register the vession-player Web Component
+```
+
+The host decodes with `decodeLessonStrict` and hands the lesson to the player; lessons load from a manifest
+with hash and size checks. See [`apps/demo/README.md`](apps/demo/README.md) and
+[`docs/RELEASE.md`](docs/RELEASE.md) for installing a release candidate into an Angular host and rolling back.
 
 ## Measured sizes
 

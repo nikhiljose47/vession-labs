@@ -101,10 +101,22 @@ export function semanticTimeline(lesson: IrLesson): string[] {
       }
     };
 
+    /** Record an event exactly, with string ids resolved to text. */
+    const action = (e: IrEvent, actions: string[]) => {
+      const shown = e.fields.map((v, i) => (ACTION_TEXT_FIELDS[e.opcode] === i && typeof v === 'number' ? { text: strings[v] } : v));
+      actions.push(JSON.stringify(lessonToJson([e.opcode, shown, e.styleFlags ?? null])));
+    };
+
     const apply = (e: IrEvent, actions: string[]) => {
       const x = e.fields;
       const o = typeof x[0] === 'number' ? objs.get(x[0]) : undefined;
       switch (e.opcode) {
+        case Op.MORPH:
+          // A morph ends at its target geometry (spec 02 section 6: "after duration retain final
+          // value"), so that is the object's state; its timing is compared as an action too.
+          if (o) o.geom = resolveGeom(o.type, x[1]!, strings);
+          action(e, actions);
+          break;
         case Op.ADD: {
           const type = x[1] as number;
           objs.set(x[0] as number, {
@@ -129,11 +141,8 @@ export function semanticTimeline(lesson: IrLesson): string[] {
           }
           break;
         }
-        default: {
-          // Every other event is compared exactly, with string ids resolved to text.
-          const shown = e.fields.map((v, i) => (ACTION_TEXT_FIELDS[e.opcode] === i && typeof v === 'number' ? { text: strings[v] } : v));
-          actions.push(JSON.stringify(lessonToJson([e.opcode, shown, e.styleFlags ?? null])));
-        }
+        default:
+          action(e, actions); // every other event is compared exactly
       }
     };
 

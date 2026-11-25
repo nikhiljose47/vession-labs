@@ -5,6 +5,7 @@
     { "path": "packages/protocol" },
     { "path": "packages/codec" },
     { "path": "packages/authoring" },
+    { "path": "packages/runtime" },
     { "path": "tools/build" }
   ]
 }

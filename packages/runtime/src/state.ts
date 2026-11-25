@@ -1,0 +1,140 @@
+import type { CborValue, Color, ResolvedStyle } from '@vession/protocol';
+
+/** Values changed by ANIMATE (spec 02 section 6), kept apart from the authored base geometry and style. */
+export interface Motion {
+  /** Property 1: transform offset from the base geometry; starts at [0, 0]. */
+  translate: [number, number];
+  /** Property 3: scale in permille; starts at 1000. */
+  scale: number;
+  /** Property 5: 3D orientation [yawTenths, pitchTenths]; starts at [0, 0]. */
+  orientation: [number, number];
+  /** Property 2: animated rotation, or null while the style's rotation applies. */
+  rotation: number | null;
+  /** Property 4: animated opacity, or null while the style's opacity applies. */
+  opacity: number | null;
+}
+
+export interface Reveal {
+  /** 0 stroke, 1 text grapheme, 2 fade. */
+  mode: number;
+  startTick: number;
+  durationTicks: number;
+}
+
+/** One board object. Records are mutated in place, so an object keeps its identity across frames. */
+export interface SceneObject {
+  id: number;
+  type: number;
+  /** 0 means root. */
+  parent: number;
+  layer: number;
+  /** Creation order within the scene; breaks layer ties (spec 02 section 4). */
+  order: number;
+  /** Semantic geometry, exactly as on the wire; string positions hold string ids. */
+  geom: CborValue;
+  style: ResolvedStyle;
+  visible: boolean;
+  /** Child ids in insertion order. */
+  children: number[];
+  motion: Motion;
+  /** The latest REVEAL, if any; null means plainly visible. */
+  reveal: Reveal | null;
+}
+
+/** A continuous change recorded at its start tick; sampled at fractional ticks by the timeline (B03). */
+export interface Track {
+  objectId: number;
+  kind: 'animate' | 'morph';
+  /** ANIMATE property id (1-5); 0 for MORPH. */
+  property: number;
+  from: CborValue;
+  to: CborValue;
+  startTick: number;
+  durationTicks: number;
+  easing: number;
+}
+
+export interface Highlight {
+  objectId: number;
+  color: Color;
+  width: number;
+  startTick: number;
+  durationTicks: number;
+}
+
+export interface Focus {
+  objectId: number;
+  dimPermille: number;
+  startTick: number;
+  durationTicks: number;
+}
+
+export interface CameraView {
+  cx: number;
+  cy: number;
+  zoomPermille: number;
+}
+
+export interface Camera extends CameraView {
+  /** Where the camera was when this move began, so a move can be sampled mid-way. */
+  from: CameraView;
+  startTick: number;
+  durationTicks: number;
+  easing: number;
+}
+
+export interface SimulationState {
+  policy: number;
+  startTick: number;
+  /** varId -> value in milli units. */
+  values: Map<number, number>;
+}
+
+/**
+ * Everything one scene needs at a tick (spec 04 section 1), as plain cloneable data: no DOM,
+ * no functions. A seek snapshot is `cloneSceneState` of this.
+ */
+export interface SceneState {
+  sceneId: number;
+  durationTicks: number;
+  /** The tick this state represents: every event with `tick <= this.tick` has been applied. */
+  tick: number;
+  /** Index of the next event of the scene to apply. */
+  nextEvent: number;
+
+  titleStringId: number | null;
+  layoutProfile: number;
+  view: [number, number];
+  layoutMode: number;
+
+  objects: Map<number, SceneObject>;
+  /** Root object ids in insertion order. */
+  rootIds: number[];
+  /** Deleted or cleared ids; never reused within the scene. */
+  retired: Set<number>;
+  nextOrder: number;
+
+  /** Declared anchors: anchored object -> target property -> [source, kind, param, offX, offY]. Solved in B02. */
+  anchors: Map<number, Map<number, CborValue[]>>;
+  tracks: Track[];
+  highlights: Highlight[];
+  focus: Focus | null;
+  /** Viewport region -> camera; an absent region uses its default view. */
+  cameras: Map<number, Camera>;
+
+  simulations: Map<number, SimulationState>;
+  /** Values frozen by SIM_END: initial values when reset, else the last values. */
+  endedSimulations: Map<number, Map<number, number>>;
+  shownQuestions: { questionId: number; policy: number; tick: number }[];
+  branchPoints: { questionId: number; wrongSceneId: number; maxVisits: number; tick: number }[];
+  /** Object id -> explanation string id. */
+  explanations: Map<number, number>;
+  narration: { cueId: number; startTick: number } | null;
+  checkpoints: { conceptStringId: number; tick: number }[];
+  ended: boolean;
+}
+
+/** A deep, independent copy, for seek snapshots. Mutating either side never affects the other. */
+export function cloneSceneState(state: SceneState): SceneState {
+  return structuredClone(state);
+}

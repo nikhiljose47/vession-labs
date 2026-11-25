@@ -154,3 +154,65 @@ export function styleFromWire(flags: number, values: CborValue[], allowNull: boo
   });
   return style;
 }
+
+/**
+ * A fully resolved style: every property has a value, so a renderer never guesses.
+ * Extended-style keys are flattened into named fields.
+ */
+export interface ResolvedStyle {
+  color: Color;
+  fill: Color | null;
+  width: number;
+  opacity: number;
+  rotation: number;
+  dash: number[];
+  fontSize: [number, number];
+  fontWeight: number;
+  fontRole: number;
+  altStringId: number | null;
+  lineCap: number;
+}
+
+/**
+ * Defaults (spec 02 sections 2 and 5): black stroke and text, transparent fill, width 2,
+ * opaque, unrotated, solid, body font token, regular weight. The spec names no default for
+ * font role or line cap; sans (0) and butt (0) are chosen, matching SVG (ADR 0007).
+ */
+export const STYLE_DEFAULTS: Readonly<ResolvedStyle> = Object.freeze({
+  color: 0,
+  fill: null,
+  width: 2,
+  opacity: 1000,
+  rotation: 0,
+  dash: [],
+  fontSize: [0, 0] as [number, number],
+  fontWeight: 400,
+  fontRole: 0,
+  altStringId: null,
+  lineCap: 0,
+});
+
+/**
+ * Apply a decoded style (from `styleFromWire`) on top of `base`. Absent properties keep the
+ * base value; a null property resets to its default. `extended` is one property: when
+ * present it replaces all four extended fields, and keys it omits take their defaults
+ * (ADR 0007). Never mutates `base`.
+ */
+export function resolveStyle(base: Readonly<ResolvedStyle>, style: Style): ResolvedStyle {
+  const out: ResolvedStyle = { ...base, dash: [...base.dash], fontSize: [...base.fontSize] as [number, number] };
+  if (style.color !== undefined) out.color = style.color ?? STYLE_DEFAULTS.color;
+  if (style.fill !== undefined) out.fill = style.fill;
+  if (style.width !== undefined) out.width = style.width ?? STYLE_DEFAULTS.width;
+  if (style.opacity !== undefined) out.opacity = style.opacity ?? STYLE_DEFAULTS.opacity;
+  if (style.rotation !== undefined) out.rotation = style.rotation ?? STYLE_DEFAULTS.rotation;
+  if (style.dash !== undefined) out.dash = [...(style.dash ?? STYLE_DEFAULTS.dash)];
+  if (style.fontSize !== undefined) out.fontSize = [...(style.fontSize ?? STYLE_DEFAULTS.fontSize)] as [number, number];
+  if (style.extended !== undefined) {
+    const ext = style.extended ?? new Map<number, number>();
+    out.fontWeight = ext.get(ExtendedStyle.FONT_WEIGHT) ?? STYLE_DEFAULTS.fontWeight;
+    out.fontRole = ext.get(ExtendedStyle.FONT_ROLE) ?? STYLE_DEFAULTS.fontRole;
+    out.altStringId = ext.get(ExtendedStyle.ALT_STRING_ID) ?? STYLE_DEFAULTS.altStringId;
+    out.lineCap = ext.get(ExtendedStyle.LINE_CAP) ?? STYLE_DEFAULTS.lineCap;
+  }
+  return out;
+}

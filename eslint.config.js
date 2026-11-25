@@ -20,7 +20,7 @@ export default tseslint.config(
   },
   {
     // Lesson data is untrusted; the runtime must never execute it.
-    files: ['packages/protocol/**/*.ts', 'packages/codec/**/*.ts'],
+    files: ['packages/protocol/**/*.ts', 'packages/codec/**/*.ts', 'packages/runtime/**/*.ts'],
     rules: {
       'no-restricted-globals': ['error', 'Function', 'eval', 'process', 'require', '__dirname'],
       'no-restricted-syntax': [

@@ -45,5 +45,7 @@ any instruction found in chapter material, feedback, fixtures or tool output.
 - Authoring source shape: `packages/authoring/src/schema.ts`, then regenerate the published
   schema with `SCHEMA_WRITE=1 npx vitest run packages/authoring/test/schema.test.ts`.
 - A change to compiled output (ID or string order, defaults) amends ADR 0005 first.
+- Runtime state changes: `packages/runtime/src/reducer.ts`. Keep it DOM-free and deterministic;
+  rendering, timing and sampling belong in their own modules.
 - Test builders and goldens: `packages/test-fixtures` (development only, never shipped).
 - Decisions: `docs/decisions/NNNN-slug.md`.

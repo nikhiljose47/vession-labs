@@ -10,7 +10,7 @@ The full build specification lives in [`docs/spec/`](docs/spec/). Start with
 ## Status
 
 **Under construction.** The roadmap is [`docs/spec/10-build-roadmap.md`](docs/spec/10-build-roadmap.md).
-**Phase A (foundations and codec) is complete** and its gate is met: the starter round-trips, corrupted and oversized input is rejected, and the compression benchmark compares JSON with binary. Phases B–F have not started. Nothing here is a complete-system claim.
+**Phase A (foundations and codec) is complete** and its gate is met: the starter round-trips, corrupted and oversized input is rejected, and the compression benchmark compares JSON with binary. Phase B (runtime and player) is in progress; phases C–F have not started. Nothing here is a complete-system claim.
 
 | Task | State | Notes |
 |---|---|---|
@@ -20,6 +20,8 @@ The full build specification lives in [`docs/spec/`](docs/spec/). Start with
 | A04 semantic validator | done | see [Validator coverage](#validator-coverage) for what is and is not checked |
 | A05 authoring compiler | done | strict parser, published JSON Schema, compiler with source-path diagnostics; compiles the spec 09 circle starter ([ADR 0005](docs/decisions/0005-authoring-format-and-compiler.md)) |
 | A06 binary encoder/decoder + inspect CLI | done | envelope and all seven sections, goldens, stable SHA-256; `vession validate/compile/inspect/stats` |
+| B01 scene reducer | done | pure, DOM-free state for all 29 opcodes; cloneable snapshots; agrees with an independent implementation ([ADR 0007](docs/decisions/0007-scene-reducer.md)) |
+| B02–B08 layout, motion, clock, seek, player UI, assets/math, questions | not started | |
 | A07 optimizer, compression, manifest | done | exact self-verifying optimizer, gzip/Brotli adapters with streaming caps, `.vespack`, manifests, benchmark ([ADR 0006](docs/decisions/0006-optimizer-compression-and-manifest.md)) |
 
 Root commands from `docs/spec/README.md` §4 that need packages which do not exist yet —
@@ -70,6 +72,10 @@ packages/authoring/        readable JSON -> .ves compiler — development side, 
   src/lower.ts               slug resolution, string dictionary, ID assignment
   src/source-paths.ts        protocol diagnostics -> source JSON pointers
   src/compile.ts             parse -> schema -> lower -> validate -> encode -> round-trip check
+packages/runtime/          the student runtime — shipped, browser-safe, DOM-free so far
+  src/reducer.ts             applyEvent: one event -> scene state, for every opcode
+  src/replay.ts              advance, stateAtTick, drawOrder
+  src/state.ts               SceneState: plain, cloneable data for seek snapshots
 packages/test-fixtures/    goldens, lesson builders, deterministic PRNG — development only
   golden/v1/                 pinned .ves fixtures with expected-IR snapshots
 lessons/fixtures/          authoring-source fixtures, including the spec 09 circle starter

@@ -10,6 +10,7 @@ export default defineConfig({
       '@vession/protocol': src('protocol'),
       '@vession/codec': src('codec'),
       '@vession/authoring': src('authoring'),
+      '@vession/runtime': src('runtime'),
       '@vession/test-fixtures': src('test-fixtures'),
     },
   },

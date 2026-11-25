@@ -100,7 +100,15 @@ export class CommandProvider implements Provider {
       });
       child.on('close', (code) => {
         if (tooBig) return reject(new Error('the tool produced more output than the limit'));
-        if (code !== 0) return reject(new Error(`the tool exited with code ${String(code)}`));
+        if (code !== 0) {
+          // A tool's own error line ("Not logged in", "rate limited") is what lets the owner fix
+          // it. Show one short, sanitised line of it; never the whole output, which could be a
+          // model reply or an echo of the prompt.
+          const first = Buffer.concat(chunks).toString('utf8').split(/\r?\n/).find((line) => line.trim() !== '') ?? '';
+          // eslint-disable-next-line no-control-regex
+          const hint = first.replace(/[\u0000-\u001f\u007f]/g, ' ').trim().slice(0, 120);
+          return reject(new Error(`the tool exited with code ${String(code)}${hint ? ` (it said: "${hint}")` : ''}`));
+        }
         resolve(Buffer.concat(chunks).toString('utf8'));
       });
       child.stdin.on('error', () => { /* the tool closed stdin early; its exit code reports it */ });

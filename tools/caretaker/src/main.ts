@@ -2,6 +2,12 @@ import { existsSync, lstatSync, readFileSync, realpathSync } from 'node:fs';
 import { isAbsolute, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { runReview } from './review.js';
+import { runImprove } from './improve.js';
+import { runApply } from './apply-candidate.js';
+import { runMark } from './mark.js';
+import { runKnowledge } from './knowledge.js';
+import { runReleasePlan } from './release-plan.js';
+import { runApprove } from './approve.js';
 import { runCreate } from './create.js';
 import { runDoctor } from './doctor.js';
 import { CommandProvider, FileProvider, loadProviderConfig, type Provider } from './provider.js';
@@ -20,12 +26,25 @@ const USAGE = `Usage: caretaker <command>
   review --lesson ID                      compile, capture screenshots and traces at five viewport sizes, measure layout
          [--source PATH] [--baseline PATH] [--scores FILE]
                                           and report; --scores is a human-filled VQI scorecard (without one VQI is NOT RUN)
+  improve --feedback ID                   reproduce a feedback record, classify it and write a scoped candidate under
+         [--provider] [--response FILE]   reports/<runId>/; the tool never touches the working tree
+  apply --candidate PATH                  (human) replace a lesson source with a proposed candidate; writes only under
+                                          lessons/examples/ or local/lessons/
+  mark --feedback ID --to STATUS          (human) move a feedback record: open, triaged, proposed, implemented, verified,
+       --reason TEXT [--evidence RUNID]   approved, rejected. verified needs a clean review runId
+  release-plan                            build a release candidate report from dist/release/ (run npm run pack:runtime
+                                          first): compatibility, blockers, changelog. Publishes nothing
+  approve --release RUNID --name NAME     (human) record staging approval of a planned candidate. Refuses production and
+          [--for staging]                 any plan that is blocked, stale or whose artifacts changed. Publishes nothing
+  knowledge --approve FEEDBACK_ID         (human) record an approved learning in knowledge/feedback-index.jsonl, optionally
+            [--rule teaching|visual --id ID --text TEXT]
+                                          append one row to knowledge/*-rules.md
 
 Reports are written to reports/<runId>/. Exit codes: 0 ok, 1 a gate failed, 2 usage error.
-Not yet available: feedback, improve, knowledge, release-plan.
+Not available: feedback (Studio records it).
 `;
 
-const PLANNED = new Set(['feedback', 'improve', 'knowledge', 'release-plan', 'approve']);
+const PLANNED = new Set(['feedback']);
 
 /** `--name value` pairs plus the bare switches given in `switches`. Repeats and unknown flags are errors. */
 function flags(args: readonly string[], switches: readonly string[]): Map<string, string> | null {
@@ -102,6 +121,78 @@ export async function main(argv: readonly string[], io: Io, root = fileURLToPath
       lesson, source: given.get('--source'), baseline: given.get('--baseline'), scores: given.get('--scores'),
       harnessDir: fileURLToPath(new URL('../harness/', import.meta.url)),
     });
+    return summarise(report, dir, io);
+  }
+  if (command === 'improve') {
+    const given = flags(rest, ['--provider']);
+    const id = given?.get('--feedback');
+    const response = given?.get('--response');
+    const useProvider = given?.has('--provider') ?? false;
+    const known = ['--feedback', '--provider', '--response'];
+    if (!given || !id || [...given.keys()].some((k) => !known.includes(k)) || (useProvider && response !== undefined)) { io.err(USAGE); return 2; }
+    const templatePath = new URL('../prompts/improve-lesson-v1.md', import.meta.url);
+    if (!existsSync(templatePath)) { io.err('The improve prompt template is missing; reinstall the caretaker.\n'); return 1; }
+    const promptTemplate = readFileSync(templatePath, 'utf8');
+    let provider;
+    if (useProvider) {
+      const loaded = loadProviderConfig(root);
+      if (!loaded.config) { io.err(`${loaded.error ?? 'No provider is configured in local/caretaker.json.'}\nNothing was sent.\n`); return 1; }
+      provider = new CommandProvider(loaded.config);
+    } else if (response !== undefined) {
+      const saved = readResponseFile(root, response);
+      if (saved.text === undefined) { io.err(`${saved.error ?? 'Unreadable response file.'}\n`); return 1; }
+      provider = new FileProvider([saved.text]);
+    }
+    const { report, dir } = await runImprove(root, { feedbackId: id, promptTemplate, provider });
+    return summarise(report, dir, io);
+  }
+  if (command === 'apply') {
+    const given = flags(rest, []);
+    const candidate = given?.get('--candidate');
+    const known = ['--candidate'];
+    if (!given || !candidate || [...given.keys()].some((k) => !known.includes(k))) { io.err(USAGE); return 2; }
+    const { report, dir } = runApply(root, { candidate });
+    return summarise(report, dir, io);
+  }
+  if (command === 'mark') {
+    const given = flags(rest, []);
+    const id = given?.get('--feedback');
+    const to = given?.get('--to');
+    const reason = given?.get('--reason');
+    const evidence = given?.get('--evidence');
+    const known = ['--feedback', '--to', '--reason', '--evidence'];
+    const valid = ['triaged', 'proposed', 'implemented', 'verified', 'approved', 'rejected'];
+    if (!given || !id || !to || !reason || [...given.keys()].some((k) => !known.includes(k)) || !valid.includes(to)) { io.err(USAGE); return 2; }
+    const { report, dir } = runMark(root, { feedbackId: id, to: to as 'triaged' | 'proposed' | 'implemented' | 'verified' | 'approved' | 'rejected', reason, evidence });
+    return summarise(report, dir, io);
+  }
+  if (command === 'knowledge') {
+    const given = flags(rest, []);
+    const id = given?.get('--approve');
+    const kind = given?.get('--rule');
+    const ruleId = given?.get('--id');
+    const ruleText = given?.get('--text');
+    const known = ['--approve', '--rule', '--id', '--text'];
+    if (!given || !id || [...given.keys()].some((k) => !known.includes(k))) { io.err(USAGE); return 2; }
+    if (kind !== undefined && (kind !== 'teaching' && kind !== 'visual')) { io.err('--rule must be teaching or visual\n'); return 2; }
+    if (kind !== undefined && (!ruleId || !ruleText)) { io.err('--rule needs --id and --text\n'); return 2; }
+    const rule = kind ? { kind: kind as 'teaching' | 'visual', id: ruleId as string, text: ruleText as string } : undefined;
+    const { report, dir } = runKnowledge(root, { feedbackId: id, rule });
+    return summarise(report, dir, io);
+  }
+  if (command === 'release-plan') {
+    if (rest.length > 0) { io.err(USAGE); return 2; }
+    const { report, dir } = await runReleasePlan(root, {});
+    return summarise(report, dir, io);
+  }
+  if (command === 'approve') {
+    const given = flags(rest, []);
+    const release = given?.get('--release');
+    const name = given?.get('--name');
+    const target = given?.get('--for') ?? 'staging';
+    const known = ['--release', '--name', '--for'];
+    if (!given || !release || !name || [...given.keys()].some((k) => !known.includes(k)) || (target !== 'staging' && target !== 'production')) { io.err(USAGE); return 2; }
+    const { report, dir } = runApprove(root, { release, name, target });
     return summarise(report, dir, io);
   }
   if (command && PLANNED.has(command)) { io.err(`"${command}" is planned for a later roadmap task and is not implemented yet.\n`); return 2; }

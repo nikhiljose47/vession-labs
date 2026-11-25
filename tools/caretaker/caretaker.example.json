@@ -1,0 +1,9 @@
+{
+  "provider": {
+    "type": "command",
+    "command": "C:/path/to/your/agent-tool.exe",
+    "args": ["--non-interactive"],
+    "timeoutSeconds": 180,
+    "passEnv": ["YOUR_TOOL_API_KEY"]
+  }
+}

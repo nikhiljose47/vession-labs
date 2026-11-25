@@ -1,6 +1,7 @@
 import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
+import { loadProviderConfig } from './provider.js';
 import { baseReport, createRunDir, hasFailure, writeReport, type Check, type RunReport } from './report.js';
 
 /** Credential shapes that must never be committed. Deliberately specific, to avoid false alarms. */
@@ -49,10 +50,13 @@ export function runDoctor(root: string): { report: RunReport; dir: string } {
     built.length === 0 ? 'protocol, codec and authoring are built' : `not built: ${built.join(', ')}; run npm run build`);
 
   // The provider is optional: the manual hand-off path needs no key (spec 07 section 1).
-  const provider = process.env['VESSION_PROVIDER'];
-  add('AI provider', 'PASS', provider
-    ? `VESSION_PROVIDER is set (${provider.slice(0, 40)}); no call was made`
-    : 'none configured; the manual hand-off adapter is used. No key is required');
+  // The config is validated here but never run, so doctor makes no call and sends nothing.
+  const loaded = loadProviderConfig(root);
+  if (loaded.error) add('AI provider', 'FAIL', loaded.error);
+  else if (loaded.config) {
+    add('AI provider', 'PASS', `configured: ${loaded.config.command.split(/[\\/]/).pop() ?? 'tool'}, ${loaded.config.args.length} argument(s), `
+      + `${loaded.config.passEnv.length} environment name(s) passed; not run. Use create --provider to send material`);
+  } else add('AI provider', 'PASS', 'none configured; the manual hand-off adapter is used. No key is required');
 
   add('Browser for rendering', 'NOT RUN', 'browser capture arrives with E04; not detected here');
 

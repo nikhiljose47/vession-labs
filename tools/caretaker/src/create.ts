@@ -3,13 +3,15 @@ import { isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { AUTHORING_OPS, compile } from '@vession/authoring';
 import { PROTOCOL_SUPPORT } from '@vession/protocol';
 import { parseIntake, type Intake } from './intake.js';
+import { generateDraft } from './generate.js';
+import type { Provider } from './provider.js';
 import { baseReport, createRunDir, hasFailure, writeReport, type RunReport } from './report.js';
 
 const MAX_NOTE_BYTES = 100_000;
 const MAX_TOTAL_NOTE_BYTES = 300_000;
 const MIN_SCENE_TICKS = 10;
 const MAX_SCENE_TICKS = 300;
-const PROMPT_VERSION = 'create-v1';
+const PROMPT_VERSION = 'create-v2';
 
 export interface Material { name: string; text: string }
 
@@ -83,10 +85,17 @@ export function renderHandoffPrompt(template: string, intake: Intake, material: 
   return template.replace(/\{\{(\w+)\}\}/g, (whole, key: string) => values[key] ?? whole);
 }
 
-export interface CreateOptions { chapter: string; lesson: string; promptTemplate: string }
+export interface CreateOptions {
+  chapter: string;
+  lesson: string;
+  promptTemplate: string;
+  repairTemplate: string;
+  /** Absent means manual mode: write the hand-off and stop. Present only when the owner asked for it. */
+  provider?: Provider;
+}
 
 /** Manual adapter: validate the brief, write a valid starter and a model-ready hand-off. Never publishes. */
-export function runCreate(root: string, options: CreateOptions): { report: RunReport; dir?: string } {
+export async function runCreate(root: string, options: CreateOptions): Promise<{ report: RunReport; dir?: string }> {
   const report = baseReport(root, 'create', options.lesson, [`caretaker create --chapter ${options.chapter} --lesson ${options.lesson}`]);
   const add = (name: string, status: 'PASS' | 'FAIL' | 'NOT RUN', detail: string): void => { report.checks.push({ name, status, detail }); };
   const finish = (): { report: RunReport; dir?: string } => {
@@ -130,11 +139,41 @@ export function runCreate(root: string, options: CreateOptions): { report: RunRe
   mkdirSync(draftDir, { recursive: true });
   writeFileSync(join(draftDir, `${intake.lessonId}.json`), JSON.stringify(built.source, null, 2) + '\n');
   writeFileSync(join(draftDir, `${intake.lessonId}.ves`), result.bytes);
-  writeFileSync(join(dir, 'handoff-prompt.md'), renderHandoffPrompt(options.promptTemplate, intake, material, report.runId));
+  const prompt = renderHandoffPrompt(options.promptTemplate, intake, material, report.runId);
+  writeFileSync(join(dir, 'handoff-prompt.md'), prompt);
   report.artifacts.push(`draft/${intake.lessonId}.json`, `draft/${intake.lessonId}.ves`, 'handoff-prompt.md');
+
+  if (options.provider) {
+    const provider = options.provider;
+    // Say plainly what left the machine; the owner authorised it by choosing --provider.
+    const sent = material.map((m) => `${m.name} (${Buffer.byteLength(m.text)} bytes)`).join(', ') || 'no reference files';
+    const outcome = await generateDraft({ provider, intake, prompt, repairTemplate: options.repairTemplate, evidenceDir: join(dir, 'attempts') });
+    report.artifacts.push('attempts/');
+    report.commands.push(`provider ${provider.id}, prompt ${PROMPT_VERSION}`);
+    add('Material sent', 'PASS', provider.external
+      ? `the intake and ${sent} were offered to the configured tool (sent only if it started); it may call a remote model`
+      : 'nothing left this machine (saved reply)');
+    if (outcome.ok && outcome.reply && outcome.bytes) {
+      writeFileSync(join(draftDir, `${intake.lessonId}.model.json`), JSON.stringify(outcome.reply.lessonSource, null, 2) + '\n');
+      writeFileSync(join(draftDir, `${intake.lessonId}.model.ves`), outcome.bytes);
+      writeFileSync(join(dir, 'model-reply.json'), JSON.stringify({ ...outcome.reply, lessonSource: undefined }, null, 2) + '\n');
+      report.artifacts.push(`draft/${intake.lessonId}.model.json`, `draft/${intake.lessonId}.model.ves`, 'model-reply.json');
+      add('Model draft', 'PASS', `${outcome.attempts.join('; ')}; ${outcome.bytes.length} canonical bytes`);
+      report.openIssues.push(...outcome.warnings);
+    } else {
+      // The starter and every earlier draft are untouched; only this run's report records the failure.
+      add('Model draft', 'FAIL', `${outcome.attempts.join('; ')}; last problems: ${outcome.errors.slice(0, 5).join(' | ')}`);
+    }
+    add('Human review', 'NOT RUN', 'a human must review the rendered lesson, its mathematics and its pedagogy');
+    report.openIssues.push('A model-written draft is untrusted until a human reviews the rendered lesson; nothing is approved or published.');
+    report.decision = hasFailure(report.checks) ? 'BLOCKED' : 'OK';
+    writeReport(dir, report);
+    return { report, dir };
+  }
+
   add('Model or human review', 'NOT RUN', 'the starter is a skeleton; no lesson content has been authored or reviewed');
   report.openIssues.push(
-    'Give handoff-prompt.md to an agent or write the scenes by hand, then run vession validate on the result.',
+    'Give handoff-prompt.md to an agent (or configure a provider) or write the scenes by hand, then validate the result.',
     `${intake.assessmentCount} questions are requested but none exist yet.`,
     'Nothing here is approved or published; a human must review the rendered lesson.',
   );

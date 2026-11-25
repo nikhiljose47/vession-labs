@@ -30,8 +30,21 @@ export default tseslint.config(
     },
   },
   {
+    // The Studio page runs in the author's browser. It shows authored text with textContent only
+    // and never evaluates it, so the same dynamic-code rules apply.
+    files: ['apps/studio/studio.js'],
+    languageOptions: {
+      globals: {
+        document: 'readonly', window: 'readonly', fetch: 'readonly', atob: 'readonly', alert: 'readonly', confirm: 'readonly',
+        Blob: 'readonly', URL: 'readonly', Element: 'readonly', Event: 'readonly', setTimeout: 'readonly', clearTimeout: 'readonly',
+        innerWidth: 'readonly', innerHeight: 'readonly',
+      },
+    },
+    rules: { eqeqeq: ['error', 'always'], 'no-eval': 'error', 'no-implied-eval': 'error', 'no-console': 'error' },
+  },
+  {
     // Node-only tooling and tests: these never ship to a browser.
-    files: ['**/test/**/*.ts', 'tools/**/*.mjs', '*.config.ts', 'eslint.config.js'],
+    files: ['**/test/**/*.ts', 'tools/**/*.mjs', 'apps/studio/server.mjs', '*.config.ts', 'eslint.config.js'],
     languageOptions: {
       globals: {
         console: 'readonly', process: 'readonly', Buffer: 'readonly',

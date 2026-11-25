@@ -112,6 +112,10 @@ export class SvgRenderer {
         ? this.doc.createElement('div')
         : this.doc.createElementNS(SVG_NS, tag);
       this.byId.set(key, element);
+      // Spec 04 section 1: every element maps to an object ID. Exposed so review tools can
+      // resolve a click to an object; it carries a number only, never authored text.
+      const owner = /^(?:object|text):(\d+)$/.exec(key);
+      if (owner?.[1]) element.setAttribute('data-object-id', owner[1]);
     }
     if (element.parentNode !== parent) parent.appendChild(element);
     return element;
@@ -153,7 +157,7 @@ export const matrix = (t: Transform): string => `matrix(${t.scale} 0 0 ${t.scale
 /** Write a spec's attributes, text and children onto an element, clearing what it no longer sets. */
 export function applySpec(doc: Document, element: Element, spec: ElementSpec): void {
   for (const name of Array.from({ length: element.attributes.length }, (_, i) => element.attributes.item(i)!.name)) {
-    if (name !== 'display' && !(name in spec.attrs)) element.removeAttribute(name);
+    if (name !== 'display' && name !== 'data-object-id' && !(name in spec.attrs)) element.removeAttribute(name);
   }
   for (const [name, value] of Object.entries(spec.attrs)) {
     if (value === '' || value === undefined) element.removeAttribute(name);

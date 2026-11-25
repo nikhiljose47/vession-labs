@@ -1,6 +1,7 @@
 import { existsSync, lstatSync, readFileSync, realpathSync } from 'node:fs';
 import { isAbsolute, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { runReview } from './review.js';
 import { runCreate } from './create.js';
 import { runDoctor } from './doctor.js';
 import { CommandProvider, FileProvider, loadProviderConfig, type Provider } from './provider.js';
@@ -16,12 +17,15 @@ const USAGE = `Usage: caretaker <command>
          [--provider]                     also ask the tool in local/caretaker.json for a draft (sends the brief and
                                           reference text to it; it may call a remote model)
          [--response FILE]                or validate a saved model reply from a file; nothing is sent anywhere
+  review --lesson ID                      compile, capture screenshots and traces at five viewport sizes, measure layout
+         [--source PATH] [--baseline PATH] [--scores FILE]
+                                          and report; --scores is a human-filled VQI scorecard (without one VQI is NOT RUN)
 
 Reports are written to reports/<runId>/. Exit codes: 0 ok, 1 a gate failed, 2 usage error.
-Not yet available: review, feedback, improve, knowledge, release-plan.
+Not yet available: feedback, improve, knowledge, release-plan.
 `;
 
-const PLANNED = new Set(['review', 'feedback', 'improve', 'knowledge', 'release-plan', 'approve']);
+const PLANNED = new Set(['feedback', 'improve', 'knowledge', 'release-plan', 'approve']);
 
 /** `--name value` pairs plus the bare switches given in `switches`. Repeats and unknown flags are errors. */
 function flags(args: readonly string[], switches: readonly string[]): Map<string, string> | null {
@@ -87,6 +91,17 @@ export async function main(argv: readonly string[], io: Io, root = fileURLToPath
       provider = new FileProvider([saved.text]);
     }
     const { report, dir } = await runCreate(root, { chapter, lesson, promptTemplate, repairTemplate, provider });
+    return summarise(report, dir, io);
+  }
+  if (command === 'review') {
+    const given = flags(rest, []);
+    const lesson = given?.get('--lesson');
+    const known = ['--lesson', '--source', '--baseline', '--scores'];
+    if (!given || !lesson || [...given.keys()].some((k) => !known.includes(k))) { io.err(USAGE); return 2; }
+    const { report, dir } = await runReview(root, {
+      lesson, source: given.get('--source'), baseline: given.get('--baseline'), scores: given.get('--scores'),
+      harnessDir: fileURLToPath(new URL('../harness/', import.meta.url)),
+    });
     return summarise(report, dir, io);
   }
   if (command && PLANNED.has(command)) { io.err(`"${command}" is planned for a later roadmap task and is not implemented yet.\n`); return 2; }

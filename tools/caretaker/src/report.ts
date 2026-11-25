@@ -20,6 +20,13 @@ export interface RunReport {
   checks: Check[];
   artifacts: string[];
   openIssues: string[];
+  /**
+   * Who found what, kept apart (spec 07 section 5): what the machine measured, what a person
+   * judged, and what a model judged. Only the first is ever filled automatically.
+   */
+  findings?: { automated: string[]; human: string[]; modelJudged: string[] };
+  /** Extra readable sections for report.md; machine-readable data lives in sibling files. */
+  extra?: { title: string; lines: string[] }[];
   decision: 'BLOCKED' | 'OK';
 }
 
@@ -72,6 +79,11 @@ export function renderMarkdown(report: RunReport): string {
     '## Checks', '', '| Check | Status | Detail |', '|---|---|---|', ...rows, '',
     '## Artifacts', '', ...(report.artifacts.length ? report.artifacts.map((a) => `- ${a}`) : ['None.']), '',
     '## Open issues', '', ...(report.openIssues.length ? report.openIssues.map((i) => `- ${i}`) : ['None.']), '',
+    ...(report.findings ? ['## Findings by source', '',
+      `- Automated (measured): ${report.findings.automated.length}`, ...report.findings.automated.slice(0, 40).map((f) => `  - ${f}`),
+      `- Human review: ${report.findings.human.length || 'none yet (NOT RUN)'}`,
+      `- Model-judged review: ${report.findings.modelJudged.length || 'none (NOT RUN)'}`, ''] : []),
+    ...(report.extra ?? []).flatMap((section) => [`## ${section.title}`, '', ...section.lines, '']),
   ].join('\n');
 }
 

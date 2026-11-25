@@ -1,6 +1,7 @@
 import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
+import { findBrowser } from './cdp.js';
 import { loadProviderConfig } from './provider.js';
 import { baseReport, createRunDir, hasFailure, writeReport, type Check, type RunReport } from './report.js';
 
@@ -58,7 +59,10 @@ export function runDoctor(root: string): { report: RunReport; dir: string } {
       + `${loaded.config.passEnv.length} environment name(s) passed; not run. Use create --provider to send material`);
   } else add('AI provider', 'PASS', 'none configured; the manual hand-off adapter is used. No key is required');
 
-  add('Browser for rendering', 'NOT RUN', 'browser capture arrives with E04; not detected here');
+  // Optional: only `review` capture needs a browser; the manual and compile paths do not.
+  const browser = findBrowser();
+  if (browser) add('Browser for rendering', 'PASS', `found ${browser.split(/[\\/]/).pop() ?? 'a browser'}; review capture is available`);
+  else add('Browser for rendering', 'NOT RUN', 'no Chrome or Edge found; review cannot capture screenshots (set VESSION_BROWSER)');
 
   const ignore = existsSync(join(root, '.gitignore')) ? readFileSync(join(root, '.gitignore'), 'utf8').split(/\r?\n/) : [];
   const unignored = ['local/', 'reports/', '.env'].filter((p) => !ignore.includes(p));

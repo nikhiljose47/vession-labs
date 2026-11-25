@@ -25,13 +25,20 @@ const ALLOWED = {
   player: ['protocol', 'runtime'],
   'angular-adapter': ['player'],
   'test-fixtures': ['protocol', 'codec'],
+  'build-tools': ['protocol', 'codec', 'authoring'],
 };
 
-/** Packages shipped to a browser: no Node built-ins, no Node typings. */
-const BROWSER = new Set(['protocol', 'codec', 'runtime', 'player', 'angular-adapter']);
+/**
+ * Packages that run in a browser: no Node built-ins. `authoring` is not shipped to students,
+ * but the local Studio runs it in a browser, so it must stay browser-safe too.
+ */
+const BROWSER = new Set(['protocol', 'codec', 'runtime', 'player', 'angular-adapter', 'authoring']);
+
+/** Packages delivered to students. Only these are barred from importing development-only code. */
+const SHIPPED = new Set(['protocol', 'codec', 'runtime', 'player', 'angular-adapter']);
 
 /** Never importable from a shipped package. */
-const DEV_ONLY = new Set(['test-fixtures', 'authoring']);
+const DEV_ONLY = new Set(['test-fixtures', 'authoring', 'build-tools']);
 
 const NODE_BUILTINS = new Set([
   'assert', 'buffer', 'child_process', 'cluster', 'crypto', 'dns', 'events', 'fs', 'http',
@@ -62,21 +69,35 @@ function imports(file) {
   return [...found];
 }
 
-const packagesDir = join(ROOT, 'packages');
-const present = existsSync(packagesDir)
-  ? readdirSync(packagesDir).filter((d) => statSync(join(packagesDir, d)).isDirectory())
-  : [];
+/**
+ * Every workspace from the root package.json, keyed by its package name without the
+ * `@vession/` scope (e.g. tools/build is "build-tools").
+ */
+const rootManifest = JSON.parse(readFileSync(join(ROOT, 'package.json'), 'utf8'));
+const workspaces = [];
+for (const pattern of rootManifest.workspaces ?? []) {
+  const dirs = pattern.endsWith('/*')
+    ? (existsSync(join(ROOT, pattern.slice(0, -2))) ? readdirSync(join(ROOT, pattern.slice(0, -2))).map((d) => `${pattern.slice(0, -2)}/${d}`) : [])
+    : [pattern];
+  for (const rel of dirs) {
+    const manifestPath = join(ROOT, rel, 'package.json');
+    if (!existsSync(manifestPath)) continue;
+    const manifest = JSON.parse(readFileSync(manifestPath, 'utf8'));
+    workspaces.push({ key: String(manifest.name).replace(/^@vession\//, ''), rel, manifest });
+  }
+}
+const present = workspaces.map((w) => w.key);
 
-for (const pkg of present) {
+for (const { key: pkg, rel: pkgDir, manifest } of workspaces) {
   const allowed = ALLOWED[pkg];
   if (allowed === undefined) {
-    fail(`packages/${pkg}`, `package has no entry in ALLOWED; add it to tools/quality/check-boundaries.mjs with an ADR`);
+    fail(pkgDir, `package "${pkg}" has no entry in ALLOWED; add it to tools/quality/check-boundaries.mjs with an ADR`);
     continue;
   }
   const isBrowser = BROWSER.has(pkg);
-  const isShipped = isBrowser;
+  const isShipped = SHIPPED.has(pkg);
 
-  for (const file of sourceFiles(join(packagesDir, pkg, 'src'))) {
+  for (const file of sourceFiles(join(ROOT, pkgDir, 'src'))) {
     const rel = relative(ROOT, file).split(sep).join('/');
     for (const spec of imports(file)) {
       if (spec.startsWith('.')) continue;
@@ -94,11 +115,9 @@ for (const pkg of present) {
         continue;
       }
 
-      const manifestPath = join(packagesDir, pkg, 'package.json');
-      const manifest = JSON.parse(readFileSync(manifestPath, 'utf8'));
       const declared = { ...manifest.dependencies, ...manifest.peerDependencies };
       if (!declared[bare] && !declared[spec]) {
-        fail(rel, `imports "${spec}" which is not declared in packages/${pkg}/package.json`);
+        fail(rel, `imports "${spec}" which is not declared in ${pkgDir}/package.json`);
       }
     }
   }
@@ -109,11 +128,10 @@ if (lockfiles.length !== 1 || lockfiles[0] !== 'package-lock.json') {
   fail('.', `expected exactly one lockfile (package-lock.json), found: ${lockfiles.join(', ') || 'none'}`);
 }
 
-for (const pkg of present) {
-  const manifest = JSON.parse(readFileSync(join(packagesDir, pkg, 'package.json'), 'utf8'));
+for (const { rel: pkgDir, manifest } of workspaces) {
   for (const [name, range] of Object.entries(manifest.dependencies ?? {})) {
     if (typeof range === 'string' && (range.startsWith('file:') || range.startsWith('link:') || range === '*' || range === 'latest')) {
-      fail(`packages/${pkg}/package.json`, `dependency "${name}" uses an unpublishable or floating range "${range}"`);
+      fail(`${pkgDir}/package.json`, `dependency "${name}" uses an unpublishable or floating range "${range}"`);
     }
   }
 }

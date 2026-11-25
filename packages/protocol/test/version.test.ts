@@ -1,5 +1,14 @@
 import { describe, expect, it } from 'vitest';
-import { checkCompatibility, PROTOCOL_SUPPORT, type RuntimeSupport } from '../src/index.js';
+import { checkCompatibility, Op, OP_ARITY, OP_FIELD_NAMES, OP_NAMES, PROTOCOL_SUPPORT, type RuntimeSupport } from '../src/index.js';
+
+describe('opcode tables agree', () => {
+  it('names every field of every opcode, matching its arity', () => {
+    for (const code of Object.values(Op)) {
+      expect(OP_FIELD_NAMES[code]?.length, OP_NAMES[code]).toBe(OP_ARITY[code]);
+      expect(Op[OP_NAMES[code]!]).toBe(code);
+    }
+  });
+});
 
 const lesson = (major = 1, minor = 0, caps: string[] = ['core2d', 'responsive']) =>
   ({ major, minor, requiredCapabilities: caps });

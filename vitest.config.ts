@@ -9,11 +9,12 @@ export default defineConfig({
     alias: {
       '@vession/protocol': src('protocol'),
       '@vession/codec': src('codec'),
+      '@vession/authoring': src('authoring'),
       '@vession/test-fixtures': src('test-fixtures'),
     },
   },
   test: {
-    include: ['packages/**/test/**/*.test.ts'],
+    include: ['packages/**/test/**/*.test.ts', 'tools/**/test/**/*.test.ts'],
     environment: 'node',
   },
 });

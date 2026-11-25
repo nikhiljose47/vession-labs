@@ -1,0 +1,105 @@
+/**
+ * TypeScript view of authoring source, mirroring `schema.ts`. Values only reach the compiler
+ * after strict parsing and schema validation, so these shapes can be trusted structurally.
+ */
+
+export interface SourceExtendedStyle {
+  fontWeight?: number;
+  fontRole?: number;
+  alt?: string;
+  lineCap?: number;
+}
+
+export interface SourceStyle {
+  color?: string | null;
+  fill?: string | null;
+  width?: number | null;
+  opacity?: number | null;
+  rotation?: number | null;
+  dash?: number[] | null;
+  fontSize?: [number, number] | null;
+  extended?: SourceExtendedStyle | null;
+}
+
+/** An event: `tick`, `op`, and the named fields of that op (see OP_FIELD_KEYS). */
+export interface SourceEvent {
+  tick: number;
+  op: string;
+  [field: string]: unknown;
+}
+
+export interface SourceScene {
+  id: string;
+  title: string;
+  durationTicks: number;
+  view?: [number, number];
+  events: SourceEvent[];
+}
+
+export interface SourceMetadata {
+  lessonId: string;
+  revision: number;
+  title: string;
+  locale: string;
+  classLevel: number;
+  subject: string;
+  chapter: string;
+  division: string;
+  objectives: string[];
+  sourceRefs: string[];
+  layout: number;
+}
+
+export interface SourceQuestion {
+  id: string;
+  kind: number;
+  prompt: string;
+  options: string[];
+  correct: number | number[];
+  explanation: string;
+  concept: string;
+}
+
+export interface SourceAsset {
+  id: string;
+  kind: number;
+  sha256: string;
+  sizeBytes: number;
+  mime: string;
+  width: number;
+  height: number;
+  durationTicks: number;
+  alt: string | null;
+}
+
+export interface SourceSimulation {
+  id: string;
+  templateId: number;
+  /** [varId, name, minMilli, maxMilli, stepMilli, initialMilli] */
+  variables: [number, string, number, number, number, number][];
+  /** [objectSlug, propertyId, expression] */
+  bindings: [string, number, unknown][];
+  description: string;
+}
+
+export interface SourceNarration {
+  id: string;
+  scene: string;
+  startTick: number;
+  durationTicks: number;
+  text: string;
+  audio: string | null;
+  offsetTicks: number;
+}
+
+export interface SourceLesson {
+  $schema?: string;
+  schemaVersion: 1;
+  metadata: SourceMetadata;
+  main: string[];
+  scenes: SourceScene[];
+  questions?: SourceQuestion[];
+  assets?: SourceAsset[];
+  simulations?: SourceSimulation[];
+  narration?: SourceNarration[];
+}

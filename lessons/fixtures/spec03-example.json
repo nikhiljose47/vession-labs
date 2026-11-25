@@ -1,0 +1,18 @@
+{
+  "schemaVersion": 1,
+  "metadata": {
+    "lessonId": "circles-a", "revision": 1, "title": "Circles — A",
+    "locale": "en-IN", "classLevel": 9, "subject": "Mathematics",
+    "chapter": "Circles", "division": "A", "objectives": ["Identify a chord"],
+    "sourceRefs": ["Original teaching example"], "layout": 0
+  },
+  "main": ["intro"],
+  "scenes": [{"id":"intro","durationTicks":80,"title":"A circle","view":[1000,750],
+    "events":[
+      {"tick":0,"op":"ADD","id":"c","kind":"circle","geom":[500,350,200]},
+      {"tick":10,"op":"ADD","id":"caption","kind":"reflowText","geom":[2,0,"This is a circle."]},
+      {"tick":20,"op":"ADD","id":"r","kind":"line","geom":[500,350,700,350],"style":{"color":"blue","width":3}},
+      {"tick":40,"op":"CLEAR","scope":0}
+    ]}],
+  "questions":[], "assets":[], "simulations":[], "narration":[]
+}

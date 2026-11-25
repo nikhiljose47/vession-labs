@@ -10,7 +10,7 @@ The full build specification lives in [`docs/spec/`](docs/spec/). Start with
 ## Status
 
 **Under construction.** The roadmap is [`docs/spec/10-build-roadmap.md`](docs/spec/10-build-roadmap.md).
-Phase A is in progress; phases B–F have not started. Nothing here is a complete-system claim.
+**Phase A (foundations and codec) is complete** and its gate is met: the starter round-trips, corrupted and oversized input is rejected, and the compression benchmark compares JSON with binary. Phases B–F have not started. Nothing here is a complete-system claim.
 
 | Task | State | Notes |
 |---|---|---|
@@ -18,12 +18,12 @@ Phase A is in progress; phases B–F have not started. Nothing here is a complet
 | A02 protocol primitives | done | limits, capabilities, version negotiation, bounded uvarint reader/writer |
 | A03 schema, CBOR, styles, opcodes | done | deterministic CBOR subset, style flag byte, 29 opcodes, two goldens |
 | A04 semantic validator | done | see [Validator coverage](#validator-coverage) for what is and is not checked |
-| A05 authoring compiler | not started | |
-| A06 binary encoder/decoder + inspect CLI | partial | envelope and all seven sections done; `inspect` CLI pending |
-| A07 optimizer, compression, manifest | not started | |
+| A05 authoring compiler | done | strict parser, published JSON Schema, compiler with source-path diagnostics; compiles the spec 09 circle starter ([ADR 0005](docs/decisions/0005-authoring-format-and-compiler.md)) |
+| A06 binary encoder/decoder + inspect CLI | done | envelope and all seven sections, goldens, stable SHA-256; `vession validate/compile/inspect/stats` |
+| A07 optimizer, compression, manifest | done | exact self-verifying optimizer, gzip/Brotli adapters with streaming caps, `.vespack`, manifests, benchmark ([ADR 0006](docs/decisions/0006-optimizer-compression-and-manifest.md)) |
 
 Root commands from `docs/spec/README.md` §4 that need packages which do not exist yet —
-`test:e2e`, `bench`, `demo`, `caretaker`, `pack:runtime` — are **deliberately absent**
+`test:e2e`, `demo`, `caretaker`, `pack:runtime` — are **deliberately absent**
 rather than stubbed, so they fail loudly instead of reporting a false pass.
 
 ## Prerequisites
@@ -42,12 +42,14 @@ npm run check
 
 | Command | What it does |
 |---|---|
-| `npm run check` | everything below except build, in one go |
+| `npm run check` | typecheck (which builds), lint, tests, boundary audit and CLI smoke test, in one go |
 | `npm run build` | `tsc -b` over the shipped packages, in dependency order |
 | `npm run typecheck` | builds sources, then typechecks tests and fixtures (`tsconfig.test.json`) |
 | `npm run lint` | ESLint, including no-eval / no-dynamic-code rules on lesson-data packages |
 | `npm test` | unit, golden-byte, regression and deterministic fuzz tests (vitest) |
-| `npm run audit` | dependency-boundary and lockfile audit (`tools/quality/check-boundaries.mjs`) |
+| `npm run audit` | dependency-boundary and lockfile audit across every workspace (`tools/quality/check-boundaries.mjs`) |
+| `npm run smoke` | runs the built `vession` binary end to end and checks exit codes and the pinned compile hash |
+| `npm run vession -- <command>` | the lesson CLI; see [The `vession` CLI](#the-vession-cli) (run `npm run build` first) |
 
 ## Layout
 
@@ -62,14 +64,83 @@ packages/protocol/         wire protocol v1 — shipped, browser-safe
   src/version.ts             version and capability negotiation
   src/validate/              semantic dry-run validator, one module per concern
 packages/codec/            .ves envelope and section encoder/decoder — shipped, browser-safe
+packages/authoring/        readable JSON -> .ves compiler — development side, browser-safe for Studio
+  src/json.ts                strict bounded JSON parser
+  src/schema.ts              the authoring JSON Schema (published as schema/lesson.schema.json)
+  src/lower.ts               slug resolution, string dictionary, ID assignment
+  src/source-paths.ts        protocol diagnostics -> source JSON pointers
+  src/compile.ts             parse -> schema -> lower -> validate -> encode -> round-trip check
 packages/test-fixtures/    goldens, lesson builders, deterministic PRNG — development only
   golden/v1/                 pinned .ves fixtures with expected-IR snapshots
-tools/quality/             boundary and lockfile audit
+lessons/fixtures/          authoring-source fixtures, including the spec 09 circle starter
+tools/build/               the `vession` CLI — Node-only development tooling, never shipped
+tools/quality/             boundary audit and CLI smoke test
 ```
 
 Boundaries are enforced, not conventional: `npm run audit` reads real import specifiers and
 fails on a forbidden workspace import, a Node built-in in a browser package, an undeclared
 dependency or an unpublishable range.
+
+## Authoring
+
+Lessons are written as readable JSON (spec 03 §1) with slugs instead of numeric IDs, and
+validated against [`lesson.schema.json`](packages/authoring/schema/lesson.schema.json). Add
+`"$schema"` to a source file for editor completion.
+
+```ts
+import { compile } from '@vession/authoring';
+const { bytes, diagnostics, stats } = compile(sourceText);
+// bytes is present only when there are no errors; every diagnostic path is a JSON pointer
+// into the source, e.g. /scenes/0/events/3/geom/2
+```
+
+The same source always compiles to the same bytes. The rules that make this so (ID
+numbering, string-dictionary order, defaults) are in
+[ADR 0005](docs/decisions/0005-authoring-format-and-compiler.md).
+
+## The `vession` CLI
+
+```sh
+npm run build
+npm run vession -- validate lessons/fixtures/circle-starter.json
+npm run vession -- compile  lessons/fixtures/circle-starter.json --out starter.ves --manifest manifest.json
+npm run vession -- inspect  starter.ves              # add --json for machine-readable output
+npm run vession -- stats    lessons/fixtures/circle-starter.json --optimize
+npm run vession -- compress starter.ves --codec br   # -> starter.vespack
+npm run vession -- unpack   starter.vespack --out check.ves
+npm run vession -- verify-manifest manifest.json --lesson starter.ves
+npm run bench                                        # writes reports/bench-<time>/compression.{json,md}
+```
+
+| Command | Does |
+|---|---|
+| `validate <file>` | checks a source `.json` or a compiled `.ves` (detected by content, not extension) |
+| `compile <source>` | writes canonical bytes atomically; `--optimize` applies the proven-exact optimizer; `--manifest` writes a delivery manifest (`--base-url`, `--optional`) |
+| `inspect <lesson.ves>` | decodes and prints header, SHA-256, sections, strings and every event with spec field names |
+| `stats <file>` | bytes by section, plus raw / gzip-6 / Brotli-5 / Brotli-9 for binary and (from source) JSON |
+| `compress <lesson.ves>` | packs a valid lesson as `.vespack` (`--codec br|gzip|none`) with its canonical SHA-256 |
+| `unpack <file.vespack>` | decompresses with the output capped at the declared length, then checks length, hash and validity |
+| `verify-manifest <m.json> --lesson <f.ves>` | checks manifest structure and URL policy, then matches it against the lesson |
+| `bench <source.json>...` | compression and timing report (median and p95 over `--reps`, default 5) |
+
+Exit status: `0` success, `1` invalid lesson or content, `2` usage or file error. Every
+command accepts `--json`.
+
+## Measured sizes
+
+From `npm run bench` on one development machine (see ADR 0006 for the full table):
+
+| Fixture | binary .ves | after Brotli-9 | minified JSON after Brotli-9 |
+|---|---:|---:|---:|
+| circle starter, 18 s | 1,207 B | 740 B | 1,009 B |
+| synthetic 15-minute benchmark | 16,641 B | 3,493 B | 4,017 B |
+
+The 15-minute fixture is **synthetic** (`tools/quality/gen-bench-fixture.mjs`), with
+template-based captions that compress better than real prose, so treat its ratios as
+optimistic. The representative teaching lesson is roadmap task C07. After compression,
+binary is 13–27% smaller than JSON; whether that justifies the binary format is recorded as
+an open owner decision in ADR 0006. First-frame, seek, FPS, memory and device measurements
+need later phases and are NOT RUN.
 
 ## Validator coverage
 
@@ -89,8 +160,8 @@ dependency or an unpublishable range.
 
 - **Bounded cost** — bookkeeping is indexed, so ordinary events are O(1). The two inherently
   super-linear checks draw on a lesson-wide work budget, which keeps validation time bounded
-  on untrusted input. Implementation caps the spec does not state are listed for owner
-  approval in [ADR 0004](docs/decisions/0004-validation-bounds-and-implementation-caps.md).
+  on untrusted input. Implementation caps the spec does not state are recorded, and were
+  approved by the owner, in [ADR 0004](docs/decisions/0004-validation-bounds-and-implementation-caps.md).
 
 Not yet checked (needs the runtime or later tasks): compare-layout visual distinctness,
 text contrast, readability of rendered label sizes, and anything requiring actual rendering.

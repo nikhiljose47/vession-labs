@@ -7,14 +7,17 @@
   "engines": {
     "node": ">=22"
   },
-  "workspaces": ["packages/*"],
+  "workspaces": ["packages/*", "tools/build"],
   "scripts": {
     "build": "tsc -b",
     "typecheck": "tsc -b && tsc -p tsconfig.test.json",
     "lint": "eslint .",
     "test": "vitest run",
     "audit": "node tools/quality/check-boundaries.mjs",
-    "check": "npm run typecheck && npm run lint && npm test && npm run audit"
+    "vession": "node tools/build/dist/cli.js",
+    "smoke": "node tools/quality/smoke-cli.mjs",
+    "bench": "npm run build && node tools/build/dist/cli.js bench lessons/fixtures/circle-starter.json lessons/fixtures/spec03-example.json lessons/fixtures/bench-15min.json",
+    "check": "npm run typecheck && npm run lint && npm test && npm run audit && npm run smoke"
   },
   "devDependencies": {
     "@eslint/js": "^9.14.0",

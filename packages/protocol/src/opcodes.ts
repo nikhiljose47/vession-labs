@@ -11,6 +11,44 @@ export const Op = {
 } as const;
 export type OpName = keyof typeof Op;
 
+/** Opcode -> name, for diagnostics and inspection. */
+export const OP_NAMES: Readonly<Record<number, OpName>> = Object.fromEntries(
+  (Object.entries(Op) as [OpName, number][]).map(([name, code]) => [code, name]),
+);
+
+/** Wire payload field names per opcode, exactly as spec 02 section 6 names them. */
+export const OP_FIELD_NAMES: Readonly<Record<number, readonly string[]>> = {
+  [Op.SCENE_INIT]: ['titleStringId', 'layoutProfile', 'viewW', 'viewH'],
+  [Op.ADD]: ['id', 'type', 'parentId', 'layer', 'geom', 'styleValues'],
+  [Op.SET_GEOM]: ['id', 'geom'],
+  [Op.PATCH_STYLE]: ['id', 'styleValues'],
+  [Op.SET_VISIBLE]: ['id', 'visible'],
+  [Op.DELETE]: ['id'],
+  [Op.CLEAR]: ['scope'],
+  [Op.SET_LAYER]: ['id', 'layer'],
+  [Op.ANCHOR]: ['id', 'targetPropertyId', 'anchor'],
+  [Op.REPARENT]: ['id', 'parentId', 'layer'],
+  [Op.ANIMATE]: ['id', 'property', 'to', 'durationTicks', 'easing'],
+  [Op.REVEAL]: ['id', 'durationTicks', 'mode'],
+  [Op.MORPH]: ['id', 'targetGeom', 'durationTicks', 'easing'],
+  [Op.FOCUS]: ['id', 'durationTicks', 'dimPermille'],
+  [Op.CAMERA]: ['region', 'cx', 'cy', 'zoomPermille', 'durationTicks', 'easing'],
+  [Op.HIGHLIGHT]: ['id', 'color', 'width', 'durationTicks'],
+  [Op.LAYOUT]: ['mode'],
+  [Op.SIM_START]: ['simId', 'interactionPolicy'],
+  [Op.SIM_END]: ['simId', 'reset'],
+  [Op.QUESTION_SHOW]: ['questionId', 'policy'],
+  [Op.BRANCH]: ['questionId', 'wrongSceneId', 'maxVisits'],
+  [Op.NARRATE]: ['cueId'],
+  [Op.STOP_NARRATION]: [],
+  [Op.CHECKPOINT]: ['conceptStringId'],
+  [Op.EXPLAIN]: ['id', 'explanationStringId'],
+  [Op.SET_VAR]: ['simId', 'varId', 'valueMilli'],
+  [Op.RESET_CAMERA]: ['region'],
+  [Op.SET_TEXT]: ['id', 'stringId'],
+  [Op.END]: [],
+};
+
 /** Exact payload array length per opcode (spec 02 section 6). */
 export const OP_ARITY: Record<number, number> = {
   [Op.SCENE_INIT]: 4, [Op.ADD]: 6, [Op.SET_GEOM]: 2, [Op.PATCH_STYLE]: 2, [Op.SET_VISIBLE]: 2,

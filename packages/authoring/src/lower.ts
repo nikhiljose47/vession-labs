@@ -1,0 +1,360 @@
+import {
+  deriveCapabilities, Op, PALETTE_NAMES, styleToWire, VessionError,
+  type CborValue, type Color, type Diagnostic, type ErrorCode, type IrAsset, type IrEvent, type IrLesson,
+  type IrNarration, type IrQuestion, type IrScene, type IrSimulation, type Style,
+} from '@vession/protocol';
+import { AUTHORING_OPS, EXTENDED_KEYS, KIND_NAMES, OP_FIELD_KEYS } from './fields.js';
+import type { SourceExtendedStyle, SourceLesson, SourceScene, SourceStyle } from './source.js';
+
+/** Where compiled values came from, so protocol diagnostics can be reported at source paths. */
+export interface SourceMap {
+  /** Opcode of every IR event, per scene; IR event 0 is the generated SCENE_INIT. */
+  eventOps: number[][];
+  /** IR asset index -> source asset index (unused assets are left out). */
+  assetSource: number[];
+  /** String id -> source path of its first use. */
+  stringFirstUse: string[];
+  /** `${sceneIndex}:${irEventIndex}` of each SIM_START -> source simulation index. */
+  simStartSource: Map<string, number>;
+}
+
+export interface Lowered {
+  lesson: IrLesson;
+  map: SourceMap;
+  diagnostics: Diagnostic[];
+}
+
+const DEFAULT_VIEW: readonly [number, number] = [1000, 750];
+
+interface SceneObjects {
+  bySlug: Map<string, { id: number; kind: string }>;
+  nextId: number;
+}
+
+/** Lower schema-valid source to IR. Assignment rules are fixed by ADR 0005. */
+export function lower(source: SourceLesson): Lowered {
+  return new Lowerer(source).run();
+}
+
+class Lowerer {
+  private readonly diags: Diagnostic[] = [];
+  private readonly strings: string[] = [];
+  private readonly stringIds = new Map<string, number>();
+  private readonly firstUse: string[] = [];
+  private readonly sceneIds: Map<string, number>;
+  private readonly questionIds: Map<string, number>;
+  private readonly simIds: Map<string, number>;
+  private readonly cueIds: Map<string, number>;
+  private readonly assetIds = new Map<string, number>();
+  private readonly assetSource: number[] = [];
+  private readonly sceneObjects: SceneObjects[] = [];
+  /** Simulation slug -> index of the scene that first starts it. */
+  private readonly simScene = new Map<string, number>();
+  private readonly eventOps: number[][] = [];
+  private readonly simStartSource = new Map<string, number>();
+
+  constructor(private readonly src: SourceLesson) {
+    this.sceneIds = this.index(src.scenes, '/scenes', 'scene');
+    this.questionIds = this.index(src.questions ?? [], '/questions', 'question');
+    this.simIds = this.index(src.simulations ?? [], '/simulations', 'simulation');
+    this.cueIds = this.index(src.narration ?? [], '/narration', 'narration cue');
+  }
+
+  run(): Lowered {
+    this.selectUsedAssets();
+    // Traversal order fixes the string dictionary order (ADR 0005): scenes, questions,
+    // assets, simulations, narration.
+    const scenes = this.src.scenes.map((s, i) => this.scene(s, i));
+    const questions = (this.src.questions ?? []).map((q, i) => this.question(i, q));
+    const assets = this.assets();
+    const simulations = (this.src.simulations ?? []).map((s, i) => this.simulation(i, s));
+    const narration = (this.src.narration ?? []).map((n, i) => this.narration(i, n));
+
+    const main = this.src.main.map((slug, i) => this.ref(this.sceneIds, slug, `/main/${i}`, 'scene'));
+    const durations = new Map(scenes.map((s) => [s.id, s.durationTicks] as const));
+    const m = this.src.metadata;
+    const lesson: IrLesson = {
+      metadata: {
+        lessonId: m.lessonId, revision: m.revision, title: m.title, locale: m.locale, classLevel: m.classLevel,
+        subject: m.subject, chapter: m.chapter, division: m.division,
+        durationTicks: main.reduce((n, id) => n + (durations.get(id) ?? 0), 0),
+        main, requiredCapabilities: [], objectives: [...m.objectives], layout: m.layout, sourceRefs: [...m.sourceRefs],
+      },
+      strings: this.strings, scenes, questions, assets, simulations, narration,
+    };
+    lesson.metadata.requiredCapabilities = deriveCapabilities(lesson);
+    return {
+      lesson,
+      map: { eventOps: this.eventOps, assetSource: this.assetSource, stringFirstUse: this.firstUse, simStartSource: this.simStartSource },
+      diagnostics: this.diags,
+    };
+  }
+
+  /* -------------------------------------------------------------- helpers */
+
+  private err(code: ErrorCode, path: string, message: string): void {
+    this.diags.push({ code, severity: 'error', path, message });
+  }
+
+  private index(items: readonly { id: string }[], base: string, what: string): Map<string, number> {
+    const ids = new Map<string, number>();
+    items.forEach((item, i) => {
+      if (ids.has(item.id)) this.err('SCHEMA_INVALID', `${base}/${i}/id`, `duplicate ${what} id "${item.id}"`);
+      else ids.set(item.id, i + 1);
+    });
+    return ids;
+  }
+
+  /** Intern a string; the first use fixes its dictionary id. */
+  private str(value: unknown, path: string): number {
+    if (typeof value !== 'string') {
+      this.err('SCHEMA_INVALID', path, 'text expected');
+      return 0;
+    }
+    let id = this.stringIds.get(value);
+    if (id === undefined) {
+      id = this.strings.push(value) - 1;
+      this.stringIds.set(value, id);
+      this.firstUse.push(path);
+    }
+    return id;
+  }
+
+  private ref(ids: ReadonlyMap<string, number>, slug: unknown, path: string, what: string): number {
+    const id = typeof slug === 'string' ? ids.get(slug) : undefined;
+    if (id === undefined) {
+      this.err('REFERENCE_INVALID', path, `unknown ${what} "${String(slug)}"`);
+      return 0;
+    }
+    return id;
+  }
+
+  private objRef(scene: SceneObjects, slug: unknown, path: string): number {
+    const id = typeof slug === 'string' ? scene.bySlug.get(slug)?.id : undefined;
+    if (id === undefined) {
+      this.err('REFERENCE_INVALID', path, `unknown object "${String(slug)}" (objects must be added before they are referenced)`);
+      return 0;
+    }
+    return id;
+  }
+
+  private color(value: string): Color {
+    const index = (PALETTE_NAMES as readonly string[]).indexOf(value);
+    if (index >= 0) return index;
+    // #RRGGBB stays a custom colour, even when it equals a palette entry (ADR 0005).
+    return Uint8Array.from([1, 3, 5].map((i) => parseInt(value.slice(i, i + 2), 16)));
+  }
+
+  /* -------------------------------------------------------------- assets */
+
+  /** Number assets by order among those actually used; leave the rest out with a warning. */
+  private selectUsedAssets(): void {
+    const used = new Set<string>();
+    for (const scene of this.src.scenes) {
+      const kinds = new Map<string, unknown>();
+      for (const e of scene.events) {
+        if (e.op === 'ADD') kinds.set(String(e['id']), e['kind']);
+        const kind = e.op === 'ADD' ? e['kind'] : e.op === 'SET_GEOM' || e.op === 'MORPH' ? kinds.get(String(e['id'])) : undefined;
+        const g = e['geom'];
+        if (!Array.isArray(g)) continue;
+        if (kind === 'image' && typeof g[0] === 'string') used.add(g[0]);
+        if (kind === 'primitive3d' && g[4] === 6 && Array.isArray(g[5]) && typeof g[5][0] === 'string') used.add(g[5][0]);
+      }
+    }
+    for (const n of this.src.narration ?? []) if (n.audio !== null) used.add(n.audio);
+
+    const seen = new Set<string>();
+    (this.src.assets ?? []).forEach((a, i) => {
+      if (seen.has(a.id)) return this.err('SCHEMA_INVALID', `/assets/${i}/id`, `duplicate asset id "${a.id}"`);
+      seen.add(a.id);
+      if (!used.has(a.id)) {
+        this.diags.push({ code: 'SEMANTIC_INVALID', severity: 'warning', path: `/assets/${i}`, message: `asset "${a.id}" is never used and was left out` });
+        return;
+      }
+      this.assetSource.push(i);
+      this.assetIds.set(a.id, this.assetSource.length);
+    });
+  }
+
+  private assets(): IrAsset[] {
+    const src = this.src.assets ?? [];
+    return this.assetSource.map((si, k) => {
+      const a = src[si]!;
+      const p = `/assets/${si}`;
+      return {
+        id: k + 1, kind: a.kind,
+        sha256: Uint8Array.from(a.sha256.match(/../g)!.map((h) => parseInt(h, 16))),
+        sizeBytes: a.sizeBytes, mimeStringId: this.str(a.mime, `${p}/mime`),
+        width: a.width, height: a.height, durationTicks: a.durationTicks,
+        altStringId: a.alt === null ? null : this.str(a.alt, `${p}/alt`),
+      };
+    });
+  }
+
+  /* -------------------------------------------------------------- scenes */
+
+  private scene(s: SourceScene, i: number): IrScene {
+    const sp = `/scenes/${i}`;
+    const view = s.view ?? DEFAULT_VIEW;
+    const objects: SceneObjects = { bySlug: new Map(), nextId: 1 };
+    this.sceneObjects[i] = objects;
+    const events: IrEvent[] = [{ tick: 0, opcode: Op.SCENE_INIT, fields: [this.str(s.title, `${sp}/title`), 0, view[0], view[1]] }];
+    s.events.forEach((e, j) => {
+      const ir = this.event(e, `${sp}/events/${j}`, objects, i);
+      // Binding problems are reported on SIM_START; remember which simulation it names.
+      if (ir.opcode === Op.SIM_START && typeof ir.fields[0] === 'number' && ir.fields[0] > 0) {
+        this.simStartSource.set(`${i}:${events.length}`, ir.fields[0] - 1);
+      }
+      events.push(ir);
+    });
+    this.eventOps[i] = events.map((e) => e.opcode);
+    return { id: i + 1, durationTicks: s.durationTicks, events };
+  }
+
+  private event(e: SourceScene['events'][number], ep: string, scene: SceneObjects, sceneIndex: number): IrEvent {
+    const opcode = AUTHORING_OPS[e.op]!; // the schema admits only known ops
+    let styleFlags: number | undefined;
+    const fields = OP_FIELD_KEYS[opcode]!.map((key): CborValue => {
+      const path = `${ep}/${key}`;
+      const v = e[key];
+      switch (key) {
+        case 'id':
+          if (opcode === Op.ADD) return this.define(scene, v as string, String(e['kind']), path);
+          if (opcode === Op.FOCUS && v === null) return 0; // FOCUS reset
+          return this.objRef(scene, v, path);
+        case 'kind': return KIND_NAMES.indexOf(v as (typeof KIND_NAMES)[number]) + 1;
+        case 'parent': return v === null || v === undefined ? 0 : this.objRef(scene, v, path);
+        case 'layer': return (v as number | undefined) ?? 0;
+        case 'geom': {
+          const kind = opcode === Op.ADD ? String(e['kind']) : scene.bySlug.get(String(e['id']))?.kind;
+          return this.geom(kind, v as CborValue[], path);
+        }
+        case 'style': {
+          const wire = this.style(v as SourceStyle | undefined, opcode === Op.PATCH_STYLE, path);
+          styleFlags = wire.flags;
+          return wire.values;
+        }
+        case 'anchor': {
+          if (v === null) return null;
+          const [slug, ...rest] = v as [string, number, number, number, number];
+          return [this.objRef(scene, slug, `${path}/0`), ...rest];
+        }
+        case 'color': return this.color(v as string);
+        case 'text':
+        case 'concept': return this.str(v, path);
+        case 'sim':
+          if (opcode === Op.SIM_START && typeof v === 'string' && !this.simScene.has(v)) this.simScene.set(v, sceneIndex);
+          return this.ref(this.simIds, v, path, 'simulation');
+        case 'question': return this.ref(this.questionIds, v, path, 'question');
+        case 'wrongScene': return this.ref(this.sceneIds, v, path, 'scene');
+        case 'cue': return this.ref(this.cueIds, v, path, 'narration cue');
+        default: return v as CborValue; // integers and booleans carry over unchanged
+      }
+    });
+    return styleFlags === undefined ? { tick: e.tick, opcode, fields } : { tick: e.tick, opcode, styleFlags, fields };
+  }
+
+  /** Assign the next object id. A reused slug is an error but still consumes an id, so later events stay aligned. */
+  private define(scene: SceneObjects, slug: string, kind: string, path: string): number {
+    const id = scene.nextId++;
+    if (scene.bySlug.has(slug)) this.err('SEMANTIC_INVALID', path, `object id "${slug}" is already used in this scene`);
+    else scene.bySlug.set(slug, { id, kind });
+    return id;
+  }
+
+  /** Replace readable text and asset positions with dictionary and asset ids (spec 03). */
+  private geom(kind: string | undefined, g: CborValue[], path: string): CborValue {
+    if (kind === undefined) return g; // unknown object: reported at its id, and the validator skips the geometry
+    const out = [...g];
+    const text = (i: number) => { out[i] = this.str(out[i], `${path}/${i}`); };
+    const asset = (value: unknown, at: string): number => {
+      if (typeof value !== 'string') { this.err('SCHEMA_INVALID', at, 'asset id expected'); return 0; }
+      return this.ref(this.assetIds, value, at, 'asset');
+    };
+    switch (kind) {
+      case 'diagramText': text(2); break;
+      case 'reflowText':
+      case 'formula': text(2); break;
+      case 'numericLabel': text(4); text(5); break;
+      case 'image': out[0] = asset(out[0], `${path}/0`); break;
+      case 'primitive3d':
+        if (out[4] === 6 && Array.isArray(out[5])) out[5] = [asset(out[5][0], `${path}/5/0`)];
+        break;
+    }
+    return out;
+  }
+
+  private style(s: SourceStyle | undefined, allowNull: boolean, path: string): { flags: number; values: CborValue[] } {
+    if (s === undefined) return { flags: 0, values: [] };
+    const style: Style = {};
+    if (s.color !== undefined) style.color = s.color === null ? null : this.color(s.color);
+    if (s.fill !== undefined) style.fill = s.fill === null ? null : this.color(s.fill);
+    if (s.width !== undefined) style.width = s.width;
+    if (s.opacity !== undefined) style.opacity = s.opacity;
+    if (s.rotation !== undefined) style.rotation = s.rotation;
+    if (s.dash !== undefined) style.dash = s.dash;
+    if (s.fontSize !== undefined) style.fontSize = s.fontSize;
+    if (s.extended !== undefined) style.extended = s.extended === null ? null : this.extended(s.extended, `${path}/extended`);
+    try {
+      return styleToWire(style, allowNull);
+    } catch (x) {
+      const sub = x instanceof VessionError ? x.path.replace(/^\/style/, '') : '';
+      this.err('SCHEMA_INVALID', `${path}${sub}`, (x as Error).message);
+      return { flags: 0, values: [] };
+    }
+  }
+
+  private extended(ext: SourceExtendedStyle, path: string): Map<number, number> {
+    const out = new Map<number, number>();
+    if (ext.fontWeight !== undefined) out.set(EXTENDED_KEYS.fontWeight, ext.fontWeight);
+    if (ext.fontRole !== undefined) out.set(EXTENDED_KEYS.fontRole, ext.fontRole);
+    if (ext.alt !== undefined) out.set(EXTENDED_KEYS.alt, this.str(ext.alt, `${path}/alt`));
+    if (ext.lineCap !== undefined) out.set(EXTENDED_KEYS.lineCap, ext.lineCap);
+    return out;
+  }
+
+  /* -------------------------------------------------------------- records */
+
+  private question(i: number, q: NonNullable<SourceLesson['questions']>[number]): IrQuestion {
+    const p = `/questions/${i}`;
+    return {
+      id: i + 1, kind: q.kind,
+      promptStringId: this.str(q.prompt, `${p}/prompt`),
+      optionStringIds: q.options.map((o, j) => this.str(o, `${p}/options/${j}`)),
+      correct: q.correct,
+      explanationStringId: this.str(q.explanation, `${p}/explanation`),
+      conceptStringId: this.str(q.concept, `${p}/concept`),
+    };
+  }
+
+  private simulation(i: number, s: NonNullable<SourceLesson['simulations']>[number]): IrSimulation {
+    const p = `/simulations/${i}`;
+    const variables = s.variables.map(([varId, name, minMilli, maxMilli, stepMilli, initialMilli], j) => ({
+      varId, nameStringId: this.str(name, `${p}/variables/${j}/1`), minMilli, maxMilli, stepMilli, initialMilli,
+    }));
+    const descriptionStringId = this.str(s.description, `${p}/description`);
+    // Binding slugs name objects in the scene that activates the simulation (ADR 0005).
+    const sceneIndex = this.simScene.get(s.id);
+    const objects = sceneIndex === undefined ? undefined : this.sceneObjects[sceneIndex];
+    const bindings = s.bindings.map(([slug, propertyId, expr], j) => ({
+      // With no activating scene the validator reports the activation; don't add a second error.
+      objectId: objects ? this.objRef(objects, slug, `${p}/bindings/${j}/0`) : 0,
+      propertyId,
+      expr: expr as CborValue,
+    }));
+    return { id: i + 1, templateId: s.templateId, variables, bindings, descriptionStringId };
+  }
+
+  private narration(i: number, n: NonNullable<SourceLesson['narration']>[number]): IrNarration {
+    const p = `/narration/${i}`;
+    return {
+      cueId: i + 1,
+      sceneId: this.ref(this.sceneIds, n.scene, `${p}/scene`, 'scene'),
+      startTick: n.startTick,
+      durationTicks: n.durationTicks,
+      textStringId: this.str(n.text, `${p}/text`),
+      audioAssetId: n.audio === null ? null : this.ref(this.assetIds, n.audio, `${p}/audio`, 'asset'),
+      offsetTicks: n.offsetTicks,
+    };
+  }
+}

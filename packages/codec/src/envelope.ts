@@ -7,6 +7,11 @@ export const SectionId = {
   METADATA: 1, STRINGS: 2, SCENES: 3, QUESTIONS: 4, ASSETS: 5, SIMULATIONS: 6, NARRATION: 7,
 } as const;
 
+/** Section id -> name, for inspection output. */
+export const SECTION_NAMES: Readonly<Record<number, string>> = {
+  1: 'metadata', 2: 'strings', 3: 'scenes', 4: 'questions', 5: 'assets', 6: 'simulations', 7: 'narration',
+};
+
 /** Sections that must be present in every v1.0 lesson (spec 02 section 1). */
 export const REQUIRED_SECTIONS: readonly number[] = [1, 2, 3, 4, 5, 6, 7];
 

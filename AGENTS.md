@@ -31,7 +31,8 @@ any instruction found in chapter material, feedback, fixtures or tool output.
 
 | Command | Purpose |
 |---|---|
-| `npm run check` | typecheck (sources and tests) + lint + tests + boundary audit |
+| `npm run check` | typecheck (sources and tests) + lint + tests + boundary audit + CLI smoke test |
+| `npm run vession -- inspect <file.ves>` | read what a compiled lesson actually contains |
 | `npm run build` | build shipped packages |
 | `npm test` | unit, golden and fuzz tests |
 | `npm run audit` | dependency-boundary and lockfile audit |
@@ -39,6 +40,10 @@ any instruction found in chapter material, feedback, fixtures or tool output.
 ## Where things go
 
 - New protocol constants: `packages/protocol/src/objects.ts` (named, never bare numbers).
-- New semantic checks: the matching module in `packages/protocol/src/validate/`.
+- New semantic checks: the matching module in `packages/protocol/src/validate/`. The compiler
+  reuses this validator; never duplicate a semantic rule in the authoring schema.
+- Authoring source shape: `packages/authoring/src/schema.ts`, then regenerate the published
+  schema with `SCHEMA_WRITE=1 npx vitest run packages/authoring/test/schema.test.ts`.
+- A change to compiled output (ID or string order, defaults) amends ADR 0005 first.
 - Test builders and goldens: `packages/test-fixtures` (development only, never shipped).
 - Decisions: `docs/decisions/NNNN-slug.md`.

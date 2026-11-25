@@ -22,6 +22,7 @@
     "paths": {
       "@vession/protocol": ["packages/protocol/src/index.ts"],
       "@vession/codec": ["packages/codec/src/index.ts"],
+      "@vession/authoring": ["packages/authoring/src/index.ts"],
       "@vession/test-fixtures": ["packages/test-fixtures/src/index.ts"]
     }
   }

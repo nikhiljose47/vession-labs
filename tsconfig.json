@@ -3,6 +3,8 @@
   "files": [],
   "references": [
     { "path": "packages/protocol" },
-    { "path": "packages/codec" }
+    { "path": "packages/codec" },
+    { "path": "packages/authoring" },
+    { "path": "tools/build" }
   ]
 }

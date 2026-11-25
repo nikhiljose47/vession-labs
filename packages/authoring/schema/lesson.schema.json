@@ -1,0 +1,2242 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:vession:authoring:lesson:1",
+  "title": "Vession authoring lesson, schemaVersion 1",
+  "description": "Readable lesson source compiled to canonical .ves bytes. See docs/spec/03-authoring-codec.md and ADR 0005.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schemaVersion",
+    "metadata",
+    "main",
+    "scenes"
+  ],
+  "properties": {
+    "$schema": {
+      "type": "string"
+    },
+    "schemaVersion": {
+      "const": 1
+    },
+    "metadata": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "lessonId",
+        "revision",
+        "title",
+        "locale",
+        "classLevel",
+        "subject",
+        "chapter",
+        "division",
+        "objectives",
+        "sourceRefs",
+        "layout"
+      ],
+      "properties": {
+        "lessonId": {
+          "$ref": "#/$defs/slug"
+        },
+        "revision": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "title": {
+          "type": "string"
+        },
+        "locale": {
+          "type": "string"
+        },
+        "classLevel": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "subject": {
+          "type": "string"
+        },
+        "chapter": {
+          "type": "string"
+        },
+        "division": {
+          "type": "string"
+        },
+        "objectives": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "sourceRefs": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "layout": {
+          "const": 0
+        }
+      }
+    },
+    "main": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "$ref": "#/$defs/slug"
+      }
+    },
+    "scenes": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "title",
+          "durationTicks",
+          "events"
+        ],
+        "properties": {
+          "id": {
+            "$ref": "#/$defs/slug"
+          },
+          "title": {
+            "type": "string"
+          },
+          "durationTicks": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "view": {
+            "type": "array",
+            "prefixItems": [
+              {
+                "type": "integer",
+                "minimum": 1
+              },
+              {
+                "type": "integer",
+                "minimum": 1
+              }
+            ],
+            "minItems": 2,
+            "items": false
+          },
+          "events": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "op"
+              ],
+              "properties": {
+                "op": {
+                  "type": "string"
+                }
+              },
+              "discriminator": {
+                "propertyName": "op"
+              },
+              "oneOf": [
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "tick",
+                    "op",
+                    "id",
+                    "kind",
+                    "geom"
+                  ],
+                  "properties": {
+                    "tick": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "op": {
+                      "const": "ADD"
+                    },
+                    "id": {
+                      "$ref": "#/$defs/slug"
+                    },
+                    "kind": {
+                      "enum": [
+                        "circle",
+                        "line",
+                        "rect",
+                        "ellipse",
+                        "path",
+                        "polygon",
+                        "diagramText",
+                        "reflowText",
+                        "formula",
+                        "image",
+                        "group",
+                        "arc",
+                        "arrow",
+                        "graph",
+                        "primitive3d",
+                        "numericLabel"
+                      ]
+                    },
+                    "parent": {
+                      "anyOf": [
+                        {
+                          "type": "null"
+                        },
+                        {
+                          "$ref": "#/$defs/slug"
+                        }
+                      ]
+                    },
+                    "layer": {
+                      "type": "integer"
+                    },
+                    "geom": {
+                      "type": "array"
+                    },
+                    "style": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "properties": {
+                        "color": {
+                          "anyOf": [
+                            {
+                              "enum": [
+                                "black",
+                                "white",
+                                "blue",
+                                "red",
+                                "green",
+                                "orange",
+                                "purple",
+                                "teal"
+                              ]
+                            },
+                            {
+                              "type": "string",
+                              "pattern": "^#[0-9A-Fa-f]{6}$"
+                            }
+                          ]
+                        },
+                        "fill": {
+                          "anyOf": [
+                            {
+                              "type": "null"
+                            },
+                            {
+                              "anyOf": [
+                                {
+                                  "enum": [
+                                    "black",
+                                    "white",
+                                    "blue",
+                                    "red",
+                                    "green",
+                                    "orange",
+                                    "purple",
+                                    "teal"
+                                  ]
+                                },
+                                {
+                                  "type": "string",
+                                  "pattern": "^#[0-9A-Fa-f]{6}$"
+                                }
+                              ]
+                            }
+                          ]
+                        },
+                        "width": {
+                          "type": "integer",
+                          "minimum": 1
+                        },
+                        "opacity": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 1000
+                        },
+                        "rotation": {
+                          "type": "integer"
+                        },
+                        "dash": {
+                          "type": "array",
+                          "items": {
+                            "type": "integer",
+                            "minimum": 1
+                          }
+                        },
+                        "fontSize": {
+                          "anyOf": [
+                            {
+                              "type": "array",
+                              "prefixItems": [
+                                {
+                                  "const": 0
+                                },
+                                {
+                                  "type": "integer",
+                                  "minimum": 0,
+                                  "maximum": 7
+                                }
+                              ],
+                              "minItems": 2,
+                              "items": false
+                            },
+                            {
+                              "type": "array",
+                              "prefixItems": [
+                                {
+                                  "const": 1
+                                },
+                                {
+                                  "type": "integer",
+                                  "minimum": 1
+                                }
+                              ],
+                              "minItems": 2,
+                              "items": false
+                            }
+                          ]
+                        },
+                        "extended": {
+                          "type": "object",
+                          "additionalProperties": false,
+                          "properties": {
+                            "fontWeight": {
+                              "enum": [
+                                400,
+                                600,
+                                700
+                              ]
+                            },
+                            "fontRole": {
+                              "type": "integer",
+                              "minimum": 0,
+                              "maximum": 3
+                            },
+                            "alt": {
+                              "type": "string"
+                            },
+                            "lineCap": {
+                              "type": "integer",
+                              "minimum": 0,
+                              "maximum": 2
+                            }
+                          }
+                        }
+                      }
+                    }
+                  },
+                  "allOf": [
+                    {
+                      "if": {
+                        "properties": {
+                          "kind": {
+                            "const": "circle"
+                          }
+                        },
+                        "required": [
+                          "kind"
+                        ]
+                      },
+                      "then": {
+                        "properties": {
+                          "geom": {
+                            "type": "array",
+                            "prefixItems": [
+                              {
+                                "type": "integer"
+                              },
+                              {
+                                "type": "integer"
+                              },
+                              {
+                                "type": "integer"
+                              }
+                            ],
+                            "minItems": 3,
+                            "items": false
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "if": {
+                        "properties": {
+                          "kind": {
+                            "const": "line"
+                          }
+                        },
+                        "required": [
+                          "kind"
+                        ]
+                      },
+                      "then": {
+                        "properties": {
+                          "geom": {
+                            "type": "array",
+                            "prefixItems": [
+                              {
+                                "type": "integer"
+                              },
+                              {
+                                "type": "integer"
+                              },
+                              {
+                                "type": "integer"
+                              },
+                              {
+                                "type": "integer"
+                              }
+                            ],
+                            "minItems": 4,
+                            "items": false
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "if": {
+                        "properties": {
+                          "kind": {
+                            "const": "rect"
+                          }
+                        },
+                        "required": [
+                          "kind"
+                        ]
+                      },
+                      "then": {
+                        "properties": {
+                          "geom": {
+                            "type": "array",
+                            "prefixItems": [
+                              {
+                                "type": "integer"
+                              },
+                              {
+                                "type": "integer"
+                              },
+                              {
+                                "type": "integer"
+                              },
+                              {
+                                "type": "integer"
+                              },
+                              {
+                                "type": "integer"
+                              }
+                            ],
+                            "minItems": 5,
+                            "items": false
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "if": {
+                        "properties": {
+                          "kind": {
+                            "const": "ellipse"
+                          }
+                        },
+                        "required": [
+                          "kind"
+                        ]
+                      },
+                      "then": {
+                        "properties": {
+                          "geom": {
+                            "type": "array",
+                            "prefixItems": [
+                              {
+                                "type": "integer"
+                              },
+                              {
+                                "type": "integer"
+                              },
+                              {
+                                "type": "integer"
+                              },
+                              {
+                                "type": "integer"
+                              }
+                            ],
+                            "minItems": 4,
+                            "items": false
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "if": {
+                        "properties": {
+                          "kind": {
+                            "const": "path"
+                          }
+                        },
+                        "required": [
+                          "kind"
+                        ]
+                      },
+                      "then": {
+                        "properties": {
+                          "geom": {
+                            "type": "array",
+                            "prefixItems": [
+                              {
+                                "$ref": "#/$defs/pathCommands"
+                              }
+                            ],
+                            "minItems": 1,
+                            "items": false
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "if": {
+                        "properties": {
+                          "kind": {
+                            "const": "polygon"
+                          }
+                        },
+                        "required": [
+                          "kind"
+                        ]
+                      },
+                      "then": {
+                        "properties": {
+                          "geom": {
+                            "type": "array",
+                            "prefixItems": [
+                              {
+                                "type": "array",
+                                "items": {
+                                  "type": "array",
+                                  "prefixItems": [
+                                    {
+                                      "type": "integer"
+                                    },
+                                    {
+                                      "type": "integer"
+                                    }
+                                  ],
+                                  "minItems": 2,
+                                  "items": false
+                                }
+                              },
+                              {
+                                "type": "boolean"
+                              }
+                            ],
+                            "minItems": 2,
+                            "items": false
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "if": {
+                        "properties": {
+                          "kind": {
+                            "const": "diagramText"
+                          }
+                        },
+                        "required": [
+                          "kind"
+                        ]
+                      },
+                      "then": {
+                        "properties": {
+                          "geom": {
+                            "type": "array",
+                            "prefixItems": [
+                              {
+                                "type": "integer"
+                              },
+                              {
+                                "type": "integer"
+                              },
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "integer"
+                              }
+                            ],
+                            "minItems": 4,
+                            "items": false
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "if": {
+                        "properties": {
+                          "kind": {
+                            "const": "reflowText"
+                          }
+                        },
+                        "required": [
+                          "kind"
+                        ]
+                      },
+                      "then": {
+                        "properties": {
+                          "geom": {
+                            "type": "array",
+                            "prefixItems": [
+                              {
+                                "type": "integer"
+                              },
+                              {
+                                "type": "integer"
+                              },
+                              {
+                                "type": "string"
+                              }
+                            ],
+                            "minItems": 3,
+                            "items": false
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "if": {
+                        "properties": {
+                          "kind": {
+                            "const": "formula"
+                          }
+                        },
+                        "required": [
+                          "kind"
+                        ]
+                      },
+                      "then": {
+                        "properties": {
+                          "geom": {
+                            "type": "array",
+                            "prefixItems": [
+                              {
+                                "type": "integer"
+                              },
+                              {
+                                "type": "integer"
+                              },
+                              {
+                                "type": "string"
+                              }
+                            ],
+                            "minItems": 3,
+                            "items": false
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "if": {
+                        "properties": {
+                          "kind": {
+                            "const": "image"
+                          }
+                        },
+                        "required": [
+                          "kind"
+                        ]
+                      },
+                      "then": {
+                        "properties": {
+                          "geom": {
+                            "type": "array",
+                            "prefixItems": [
+                              {
+                                "$ref": "#/$defs/slug"
+                              },
+                              {
+                                "type": "integer"
+                              },
+                              {
+                                "type": "integer"
+                              },
+                              {
+                                "type": "integer"
+                              },
+                              {
+                                "type": "integer"
+                              },
+                              {
+                                "type": "integer"
+                              }
+                            ],
+                            "minItems": 6,
+                            "items": false
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "if": {
+                        "properties": {
+                          "kind": {
+                            "const": "group"
+                          }
+                        },
+                        "required": [
+                          "kind"
+                        ]
+                      },
+                      "then": {
+                        "properties": {
+                          "geom": {
+                            "type": "array",
+                            "prefixItems": [
+                              {
+                                "type": "integer"
+                              },
+                              {
+                                "type": "integer"
+                              },
+                              {
+                                "type": "integer"
+                              },
+                              {
+                                "type": "integer"
+                              },
+                              {
+                                "type": "integer"
+                              },
+                              {
+                                "type": "integer"
+                              },
+                              {
+                                "type": "integer"
+                              }
+                            ],
+                            "minItems": 7,
+                            "items": false
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "if": {
+                        "properties": {
+                          "kind": {
+                            "const": "arc"
+                          }
+                        },
+                        "required": [
+                          "kind"
+                        ]
+                      },
+                      "then": {
+                        "properties": {
+                          "geom": {
+                            "type": "array",
+                            "prefixItems": [
+                              {
+                                "type": "integer"
+                              },
+                              {
+                                "type": "integer"
+                              },
+                              {
+                                "type": "integer"
+                              },
+                              {
+                                "type": "integer"
+                              },
+                              {
+                                "type": "integer"
+                              },
+                              {
+                                "type": "boolean"
+                              }
+                            ],
+                            "minItems": 6,
+                            "items": false
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "if": {
+                        "properties": {
+                          "kind": {
+                            "const": "arrow"
+                          }
+                        },
+                        "required": [
+                          "kind"
+                        ]
+                      },
+                      "then": {
+                        "properties": {
+                          "geom": {
+                            "type": "array",
+                            "prefixItems": [
+                              {
+                                "type": "integer"
+                              },
+                              {
+                                "type": "integer"
+                              },
+                              {
+                                "type": "integer"
+                              },
+                              {
+                                "type": "integer"
+                              },
+                              {
+                                "type": "integer"
+                              }
+                            ],
+                            "minItems": 5,
+                            "items": false
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "if": {
+                        "properties": {
+                          "kind": {
+                            "const": "graph"
+                          }
+                        },
+                        "required": [
+                          "kind"
+                        ]
+                      },
+                      "then": {
+                        "properties": {
+                          "geom": {
+                            "type": "array",
+                            "prefixItems": [
+                              {
+                                "type": "integer"
+                              },
+                              {
+                                "type": "integer"
+                              },
+                              {
+                                "type": "integer"
+                              },
+                              {
+                                "type": "integer"
+                              },
+                              {
+                                "type": "integer"
+                              },
+                              {
+                                "type": "integer"
+                              },
+                              {
+                                "type": "integer"
+                              },
+                              {
+                                "type": "integer"
+                              },
+                              {
+                                "type": "integer"
+                              },
+                              {
+                                "type": "integer"
+                              },
+                              {
+                                "$ref": "#/$defs/graphSeries"
+                              }
+                            ],
+                            "minItems": 11,
+                            "items": false
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "if": {
+                        "properties": {
+                          "kind": {
+                            "const": "primitive3d"
+                          }
+                        },
+                        "required": [
+                          "kind"
+                        ]
+                      },
+                      "then": {
+                        "properties": {
+                          "geom": {
+                            "type": "array",
+                            "prefixItems": [
+                              {
+                                "type": "integer"
+                              },
+                              {
+                                "type": "integer"
+                              },
+                              {
+                                "type": "integer"
+                              },
+                              {
+                                "type": "integer"
+                              },
+                              {
+                                "type": "integer"
+                              },
+                              {
+                                "type": "array"
+                              }
+                            ],
+                            "minItems": 6,
+                            "items": false
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "if": {
+                        "properties": {
+                          "kind": {
+                            "const": "numericLabel"
+                          }
+                        },
+                        "required": [
+                          "kind"
+                        ]
+                      },
+                      "then": {
+                        "properties": {
+                          "geom": {
+                            "type": "array",
+                            "prefixItems": [
+                              {
+                                "type": "integer"
+                              },
+                              {
+                                "type": "integer"
+                              },
+                              {
+                                "type": "integer"
+                              },
+                              {
+                                "type": "integer"
+                              },
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "string"
+                              }
+                            ],
+                            "minItems": 6,
+                            "items": false
+                          }
+                        }
+                      }
+                    }
+                  ]
+                },
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "tick",
+                    "op",
+                    "id",
+                    "geom"
+                  ],
+                  "properties": {
+                    "tick": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "op": {
+                      "const": "SET_GEOM"
+                    },
+                    "id": {
+                      "$ref": "#/$defs/slug"
+                    },
+                    "geom": {
+                      "type": "array"
+                    }
+                  }
+                },
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "tick",
+                    "op",
+                    "id",
+                    "style"
+                  ],
+                  "properties": {
+                    "tick": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "op": {
+                      "const": "PATCH_STYLE"
+                    },
+                    "id": {
+                      "$ref": "#/$defs/slug"
+                    },
+                    "style": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "properties": {
+                        "color": {
+                          "anyOf": [
+                            {
+                              "type": "null"
+                            },
+                            {
+                              "anyOf": [
+                                {
+                                  "enum": [
+                                    "black",
+                                    "white",
+                                    "blue",
+                                    "red",
+                                    "green",
+                                    "orange",
+                                    "purple",
+                                    "teal"
+                                  ]
+                                },
+                                {
+                                  "type": "string",
+                                  "pattern": "^#[0-9A-Fa-f]{6}$"
+                                }
+                              ]
+                            }
+                          ]
+                        },
+                        "fill": {
+                          "anyOf": [
+                            {
+                              "type": "null"
+                            },
+                            {
+                              "anyOf": [
+                                {
+                                  "enum": [
+                                    "black",
+                                    "white",
+                                    "blue",
+                                    "red",
+                                    "green",
+                                    "orange",
+                                    "purple",
+                                    "teal"
+                                  ]
+                                },
+                                {
+                                  "type": "string",
+                                  "pattern": "^#[0-9A-Fa-f]{6}$"
+                                }
+                              ]
+                            }
+                          ]
+                        },
+                        "width": {
+                          "anyOf": [
+                            {
+                              "type": "null"
+                            },
+                            {
+                              "type": "integer",
+                              "minimum": 1
+                            }
+                          ]
+                        },
+                        "opacity": {
+                          "anyOf": [
+                            {
+                              "type": "null"
+                            },
+                            {
+                              "type": "integer",
+                              "minimum": 0,
+                              "maximum": 1000
+                            }
+                          ]
+                        },
+                        "rotation": {
+                          "anyOf": [
+                            {
+                              "type": "null"
+                            },
+                            {
+                              "type": "integer"
+                            }
+                          ]
+                        },
+                        "dash": {
+                          "anyOf": [
+                            {
+                              "type": "null"
+                            },
+                            {
+                              "type": "array",
+                              "items": {
+                                "type": "integer",
+                                "minimum": 1
+                              }
+                            }
+                          ]
+                        },
+                        "fontSize": {
+                          "anyOf": [
+                            {
+                              "type": "null"
+                            },
+                            {
+                              "anyOf": [
+                                {
+                                  "type": "array",
+                                  "prefixItems": [
+                                    {
+                                      "const": 0
+                                    },
+                                    {
+                                      "type": "integer",
+                                      "minimum": 0,
+                                      "maximum": 7
+                                    }
+                                  ],
+                                  "minItems": 2,
+                                  "items": false
+                                },
+                                {
+                                  "type": "array",
+                                  "prefixItems": [
+                                    {
+                                      "const": 1
+                                    },
+                                    {
+                                      "type": "integer",
+                                      "minimum": 1
+                                    }
+                                  ],
+                                  "minItems": 2,
+                                  "items": false
+                                }
+                              ]
+                            }
+                          ]
+                        },
+                        "extended": {
+                          "anyOf": [
+                            {
+                              "type": "null"
+                            },
+                            {
+                              "type": "object",
+                              "additionalProperties": false,
+                              "properties": {
+                                "fontWeight": {
+                                  "enum": [
+                                    400,
+                                    600,
+                                    700
+                                  ]
+                                },
+                                "fontRole": {
+                                  "type": "integer",
+                                  "minimum": 0,
+                                  "maximum": 3
+                                },
+                                "alt": {
+                                  "type": "string"
+                                },
+                                "lineCap": {
+                                  "type": "integer",
+                                  "minimum": 0,
+                                  "maximum": 2
+                                }
+                              }
+                            }
+                          ]
+                        }
+                      }
+                    }
+                  }
+                },
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "tick",
+                    "op",
+                    "id",
+                    "visible"
+                  ],
+                  "properties": {
+                    "tick": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "op": {
+                      "const": "SET_VISIBLE"
+                    },
+                    "id": {
+                      "$ref": "#/$defs/slug"
+                    },
+                    "visible": {
+                      "type": "boolean"
+                    }
+                  }
+                },
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "tick",
+                    "op",
+                    "id"
+                  ],
+                  "properties": {
+                    "tick": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "op": {
+                      "const": "DELETE"
+                    },
+                    "id": {
+                      "$ref": "#/$defs/slug"
+                    }
+                  }
+                },
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "tick",
+                    "op",
+                    "scope"
+                  ],
+                  "properties": {
+                    "tick": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "op": {
+                      "const": "CLEAR"
+                    },
+                    "scope": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 3
+                    }
+                  }
+                },
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "tick",
+                    "op",
+                    "id",
+                    "layer"
+                  ],
+                  "properties": {
+                    "tick": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "op": {
+                      "const": "SET_LAYER"
+                    },
+                    "id": {
+                      "$ref": "#/$defs/slug"
+                    },
+                    "layer": {
+                      "type": "integer"
+                    }
+                  }
+                },
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "tick",
+                    "op",
+                    "id",
+                    "property",
+                    "anchor"
+                  ],
+                  "properties": {
+                    "tick": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "op": {
+                      "const": "ANCHOR"
+                    },
+                    "id": {
+                      "$ref": "#/$defs/slug"
+                    },
+                    "property": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 3
+                    },
+                    "anchor": {
+                      "anyOf": [
+                        {
+                          "type": "null"
+                        },
+                        {
+                          "type": "array",
+                          "prefixItems": [
+                            {
+                              "$ref": "#/$defs/slug"
+                            },
+                            {
+                              "type": "integer",
+                              "minimum": 1,
+                              "maximum": 5
+                            },
+                            {
+                              "type": "integer"
+                            },
+                            {
+                              "type": "integer"
+                            },
+                            {
+                              "type": "integer"
+                            }
+                          ],
+                          "minItems": 5,
+                          "items": false
+                        }
+                      ]
+                    }
+                  }
+                },
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "tick",
+                    "op",
+                    "id",
+                    "parent",
+                    "layer"
+                  ],
+                  "properties": {
+                    "tick": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "op": {
+                      "const": "REPARENT"
+                    },
+                    "id": {
+                      "$ref": "#/$defs/slug"
+                    },
+                    "parent": {
+                      "anyOf": [
+                        {
+                          "type": "null"
+                        },
+                        {
+                          "$ref": "#/$defs/slug"
+                        }
+                      ]
+                    },
+                    "layer": {
+                      "type": "integer"
+                    }
+                  }
+                },
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "tick",
+                    "op",
+                    "id",
+                    "property",
+                    "to",
+                    "duration",
+                    "easing"
+                  ],
+                  "properties": {
+                    "tick": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "op": {
+                      "const": "ANIMATE"
+                    },
+                    "id": {
+                      "$ref": "#/$defs/slug"
+                    },
+                    "property": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 5
+                    },
+                    "to": {
+                      "anyOf": [
+                        {
+                          "type": "integer"
+                        },
+                        {
+                          "type": "array",
+                          "prefixItems": [
+                            {
+                              "type": "integer"
+                            },
+                            {
+                              "type": "integer"
+                            }
+                          ],
+                          "minItems": 2,
+                          "items": false
+                        }
+                      ]
+                    },
+                    "duration": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "easing": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 3
+                    }
+                  }
+                },
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "tick",
+                    "op",
+                    "id",
+                    "duration",
+                    "mode"
+                  ],
+                  "properties": {
+                    "tick": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "op": {
+                      "const": "REVEAL"
+                    },
+                    "id": {
+                      "$ref": "#/$defs/slug"
+                    },
+                    "duration": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "mode": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 2
+                    }
+                  }
+                },
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "tick",
+                    "op",
+                    "id",
+                    "geom",
+                    "duration",
+                    "easing"
+                  ],
+                  "properties": {
+                    "tick": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "op": {
+                      "const": "MORPH"
+                    },
+                    "id": {
+                      "$ref": "#/$defs/slug"
+                    },
+                    "geom": {
+                      "type": "array"
+                    },
+                    "duration": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "easing": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 3
+                    }
+                  }
+                },
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "tick",
+                    "op",
+                    "id",
+                    "duration",
+                    "dim"
+                  ],
+                  "properties": {
+                    "tick": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "op": {
+                      "const": "FOCUS"
+                    },
+                    "id": {
+                      "anyOf": [
+                        {
+                          "type": "null"
+                        },
+                        {
+                          "$ref": "#/$defs/slug"
+                        }
+                      ]
+                    },
+                    "duration": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "dim": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 1000
+                    }
+                  }
+                },
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "tick",
+                    "op",
+                    "region",
+                    "cx",
+                    "cy",
+                    "zoom",
+                    "duration",
+                    "easing"
+                  ],
+                  "properties": {
+                    "tick": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "op": {
+                      "const": "CAMERA"
+                    },
+                    "region": {
+                      "enum": [
+                        0,
+                        5,
+                        6
+                      ]
+                    },
+                    "cx": {
+                      "type": "integer"
+                    },
+                    "cy": {
+                      "type": "integer"
+                    },
+                    "zoom": {
+                      "type": "integer"
+                    },
+                    "duration": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "easing": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 3
+                    }
+                  }
+                },
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "tick",
+                    "op",
+                    "id",
+                    "color",
+                    "width",
+                    "duration"
+                  ],
+                  "properties": {
+                    "tick": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "op": {
+                      "const": "HIGHLIGHT"
+                    },
+                    "id": {
+                      "$ref": "#/$defs/slug"
+                    },
+                    "color": {
+                      "anyOf": [
+                        {
+                          "enum": [
+                            "black",
+                            "white",
+                            "blue",
+                            "red",
+                            "green",
+                            "orange",
+                            "purple",
+                            "teal"
+                          ]
+                        },
+                        {
+                          "type": "string",
+                          "pattern": "^#[0-9A-Fa-f]{6}$"
+                        }
+                      ]
+                    },
+                    "width": {
+                      "type": "integer",
+                      "minimum": 1
+                    },
+                    "duration": {
+                      "type": "integer",
+                      "minimum": 1
+                    }
+                  }
+                },
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "tick",
+                    "op",
+                    "mode"
+                  ],
+                  "properties": {
+                    "tick": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "op": {
+                      "const": "LAYOUT"
+                    },
+                    "mode": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 3
+                    }
+                  }
+                },
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "tick",
+                    "op",
+                    "sim",
+                    "policy"
+                  ],
+                  "properties": {
+                    "tick": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "op": {
+                      "const": "SIM_START"
+                    },
+                    "sim": {
+                      "$ref": "#/$defs/slug"
+                    },
+                    "policy": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 2
+                    }
+                  }
+                },
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "tick",
+                    "op",
+                    "sim",
+                    "reset"
+                  ],
+                  "properties": {
+                    "tick": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "op": {
+                      "const": "SIM_END"
+                    },
+                    "sim": {
+                      "$ref": "#/$defs/slug"
+                    },
+                    "reset": {
+                      "type": "boolean"
+                    }
+                  }
+                },
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "tick",
+                    "op",
+                    "question",
+                    "policy"
+                  ],
+                  "properties": {
+                    "tick": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "op": {
+                      "const": "QUESTION_SHOW"
+                    },
+                    "question": {
+                      "$ref": "#/$defs/slug"
+                    },
+                    "policy": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 1
+                    }
+                  }
+                },
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "tick",
+                    "op",
+                    "question",
+                    "wrongScene",
+                    "maxVisits"
+                  ],
+                  "properties": {
+                    "tick": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "op": {
+                      "const": "BRANCH"
+                    },
+                    "question": {
+                      "$ref": "#/$defs/slug"
+                    },
+                    "wrongScene": {
+                      "$ref": "#/$defs/slug"
+                    },
+                    "maxVisits": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 3
+                    }
+                  }
+                },
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "tick",
+                    "op",
+                    "cue"
+                  ],
+                  "properties": {
+                    "tick": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "op": {
+                      "const": "NARRATE"
+                    },
+                    "cue": {
+                      "$ref": "#/$defs/slug"
+                    }
+                  }
+                },
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "tick",
+                    "op"
+                  ],
+                  "properties": {
+                    "tick": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "op": {
+                      "const": "STOP_NARRATION"
+                    }
+                  }
+                },
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "tick",
+                    "op",
+                    "concept"
+                  ],
+                  "properties": {
+                    "tick": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "op": {
+                      "const": "CHECKPOINT"
+                    },
+                    "concept": {
+                      "type": "string"
+                    }
+                  }
+                },
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "tick",
+                    "op",
+                    "id",
+                    "text"
+                  ],
+                  "properties": {
+                    "tick": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "op": {
+                      "const": "EXPLAIN"
+                    },
+                    "id": {
+                      "$ref": "#/$defs/slug"
+                    },
+                    "text": {
+                      "type": "string"
+                    }
+                  }
+                },
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "tick",
+                    "op",
+                    "sim",
+                    "variable",
+                    "valueMilli"
+                  ],
+                  "properties": {
+                    "tick": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "op": {
+                      "const": "SET_VAR"
+                    },
+                    "sim": {
+                      "$ref": "#/$defs/slug"
+                    },
+                    "variable": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "valueMilli": {
+                      "type": "integer"
+                    }
+                  }
+                },
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "tick",
+                    "op",
+                    "region"
+                  ],
+                  "properties": {
+                    "tick": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "op": {
+                      "const": "RESET_CAMERA"
+                    },
+                    "region": {
+                      "enum": [
+                        0,
+                        5,
+                        6
+                      ]
+                    }
+                  }
+                },
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "tick",
+                    "op",
+                    "id",
+                    "text"
+                  ],
+                  "properties": {
+                    "tick": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "op": {
+                      "const": "SET_TEXT"
+                    },
+                    "id": {
+                      "$ref": "#/$defs/slug"
+                    },
+                    "text": {
+                      "type": "string"
+                    }
+                  }
+                },
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "tick",
+                    "op"
+                  ],
+                  "properties": {
+                    "tick": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "op": {
+                      "const": "END"
+                    }
+                  }
+                }
+              ]
+            }
+          }
+        }
+      }
+    },
+    "questions": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "kind",
+          "prompt",
+          "options",
+          "correct",
+          "explanation",
+          "concept"
+        ],
+        "properties": {
+          "id": {
+            "$ref": "#/$defs/slug"
+          },
+          "kind": {
+            "enum": [
+              1,
+              2,
+              3
+            ]
+          },
+          "prompt": {
+            "type": "string"
+          },
+          "options": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "correct": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "array",
+                "items": {
+                  "type": "integer"
+                }
+              }
+            ]
+          },
+          "explanation": {
+            "type": "string"
+          },
+          "concept": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "assets": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "kind",
+          "sha256",
+          "sizeBytes",
+          "mime",
+          "width",
+          "height",
+          "durationTicks",
+          "alt"
+        ],
+        "properties": {
+          "id": {
+            "$ref": "#/$defs/slug"
+          },
+          "kind": {
+            "enum": [
+              1,
+              2,
+              3
+            ]
+          },
+          "sha256": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$"
+          },
+          "sizeBytes": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "mime": {
+            "type": "string"
+          },
+          "width": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "height": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "durationTicks": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "alt": {
+            "anyOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "string"
+              }
+            ]
+          }
+        }
+      }
+    },
+    "simulations": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "templateId",
+          "variables",
+          "bindings",
+          "description"
+        ],
+        "properties": {
+          "id": {
+            "$ref": "#/$defs/slug"
+          },
+          "templateId": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 5
+          },
+          "variables": {
+            "type": "array",
+            "items": {
+              "type": "array",
+              "prefixItems": [
+                {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "integer",
+                  "minimum": 1
+                },
+                {
+                  "type": "integer"
+                }
+              ],
+              "minItems": 6,
+              "items": false
+            }
+          },
+          "bindings": {
+            "type": "array",
+            "items": {
+              "type": "array",
+              "prefixItems": [
+                {
+                  "$ref": "#/$defs/slug"
+                },
+                {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 13
+                },
+                {
+                  "$ref": "#/$defs/expression"
+                }
+              ],
+              "minItems": 3,
+              "items": false
+            }
+          },
+          "description": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "narration": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "scene",
+          "startTick",
+          "durationTicks",
+          "text",
+          "audio",
+          "offsetTicks"
+        ],
+        "properties": {
+          "id": {
+            "$ref": "#/$defs/slug"
+          },
+          "scene": {
+            "$ref": "#/$defs/slug"
+          },
+          "startTick": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "durationTicks": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "text": {
+            "type": "string"
+          },
+          "audio": {
+            "anyOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/$defs/slug"
+              }
+            ]
+          },
+          "offsetTicks": {
+            "type": "integer",
+            "minimum": 0
+          }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "slug": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]*$",
+      "maxLength": 64
+    },
+    "pathCommands": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "array",
+        "minItems": 1,
+        "items": {
+          "type": "integer"
+        }
+      }
+    },
+    "expression": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "anyOf": [
+          {
+            "type": "integer"
+          },
+          {
+            "$ref": "#/$defs/expression"
+          }
+        ]
+      }
+    },
+    "graphSeries": {
+      "type": "array",
+      "items": {
+        "type": "array",
+        "prefixItems": [
+          {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 2
+          },
+          {
+            "type": "array"
+          }
+        ],
+        "minItems": 2,
+        "items": false
+      }
+    }
+  }
+}

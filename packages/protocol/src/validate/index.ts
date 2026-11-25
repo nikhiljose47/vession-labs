@@ -9,6 +9,7 @@ import {
 } from './sections.js';
 
 export { deriveCapabilities } from './capabilities.js';
+export { rootRegion, topology } from './geometry.js';
 
 /**
  * Semantic dry run of a whole lesson (spec 02 section 7, spec 03 section 2 step 3).

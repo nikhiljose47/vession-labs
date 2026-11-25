@@ -1,0 +1,53 @@
+import { Op } from '@vession/protocol';
+
+/** Source ADD kind names, in the numeric order of spec 02 section 4 (index + 1 = object type). */
+export const KIND_NAMES = [
+  'circle', 'line', 'rect', 'ellipse', 'path', 'polygon', 'diagramText', 'reflowText',
+  'formula', 'image', 'group', 'arc', 'arrow', 'graph', 'primitive3d', 'numericLabel',
+] as const;
+
+export type KindName = (typeof KIND_NAMES)[number];
+
+/** Authoring op names. SCENE_INIT is generated from scene title and view, never authored. */
+export const AUTHORING_OPS: Readonly<Record<string, number>> = Object.fromEntries(
+  Object.entries(Op).filter(([name]) => name !== 'SCENE_INIT'),
+);
+
+/**
+ * Named source fields per opcode, in wire field order (spec 03 section 1 op table, spec 02
+ * section 6 payloads). One table drives both compilation (field i comes from key i) and the
+ * mapping of protocol diagnostics back to source paths.
+ */
+export const OP_FIELD_KEYS: Readonly<Record<number, readonly string[]>> = {
+  [Op.ADD]: ['id', 'kind', 'parent', 'layer', 'geom', 'style'],
+  [Op.SET_GEOM]: ['id', 'geom'],
+  [Op.PATCH_STYLE]: ['id', 'style'],
+  [Op.SET_VISIBLE]: ['id', 'visible'],
+  [Op.DELETE]: ['id'],
+  [Op.CLEAR]: ['scope'],
+  [Op.SET_LAYER]: ['id', 'layer'],
+  [Op.ANCHOR]: ['id', 'property', 'anchor'],
+  [Op.REPARENT]: ['id', 'parent', 'layer'],
+  [Op.ANIMATE]: ['id', 'property', 'to', 'duration', 'easing'],
+  [Op.REVEAL]: ['id', 'duration', 'mode'],
+  [Op.MORPH]: ['id', 'geom', 'duration', 'easing'],
+  [Op.FOCUS]: ['id', 'duration', 'dim'],
+  [Op.CAMERA]: ['region', 'cx', 'cy', 'zoom', 'duration', 'easing'],
+  [Op.HIGHLIGHT]: ['id', 'color', 'width', 'duration'],
+  [Op.LAYOUT]: ['mode'],
+  [Op.SIM_START]: ['sim', 'policy'],
+  [Op.SIM_END]: ['sim', 'reset'],
+  [Op.QUESTION_SHOW]: ['question', 'policy'],
+  [Op.BRANCH]: ['question', 'wrongScene', 'maxVisits'],
+  [Op.NARRATE]: ['cue'],
+  [Op.STOP_NARRATION]: [],
+  [Op.CHECKPOINT]: ['concept'],
+  [Op.EXPLAIN]: ['id', 'text'],
+  [Op.SET_VAR]: ['sim', 'variable', 'valueMilli'],
+  [Op.RESET_CAMERA]: ['region'],
+  [Op.SET_TEXT]: ['id', 'text'],
+  [Op.END]: [],
+};
+
+/** Extended-style source keys and their wire keys (spec 02 section 5). */
+export const EXTENDED_KEYS = { fontWeight: 1, fontRole: 2, alt: 3, lineCap: 4 } as const;

@@ -1,6 +1,6 @@
 # ADR 0004 — Validation work budget and implementation caps
 
-- **Status:** proposed — needs owner approval
+- **Status:** accepted — approved as written by the owner on 2026-11-25
 - **Date:** 2026-11-25
 
 ## Context
@@ -58,7 +58,8 @@ code used binary units (5 MiB), which was more permissive than the spec.
 
 ### 4. Provisional implementation caps (not in the specification)
 
-These bound memory and rendering cost. The owner must approve or change each one:
+These bound memory and rendering cost. The owner approved them as written; changing any one
+needs an amendment to this ADR and its pinned test:
 
 | Cap | Value | Where |
 |---|---|---|

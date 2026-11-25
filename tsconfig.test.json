@@ -12,6 +12,8 @@
   "include": [
     "packages/*/src/**/*.ts",
     "packages/*/test/**/*.ts",
+    "tools/build/src/**/*.ts",
+    "tools/build/test/**/*.ts",
     "vitest.config.ts"
   ]
 }

@@ -1,0 +1,199 @@
+import { PALETTE_NAMES } from '@vession/protocol';
+import { KIND_NAMES, type KindName } from './fields.js';
+
+/**
+ * The authoring JSON Schema (draft 2020-12), spec 03 section 1.
+ *
+ * It owns structure: field names, types, required fields, enumerations and per-kind geometry
+ * shapes, with `additionalProperties:false` everywhere. Numeric semantics (coordinate ranges,
+ * durations against scene length, references at a tick) belong to the protocol validator,
+ * which runs on the compiled IR and reports at the same source paths. Each rule lives in one
+ * place.
+ *
+ * Published as `schema/lesson.schema.json`; a test keeps the file and this object identical.
+ */
+
+type Schema = Record<string, unknown>;
+
+const int: Schema = { type: 'integer' };
+const nonNeg: Schema = { type: 'integer', minimum: 0 };
+const pos: Schema = { type: 'integer', minimum: 1 };
+const bool: Schema = { type: 'boolean' };
+const text: Schema = { type: 'string' };
+const nil: Schema = { type: 'null' };
+const slug: Schema = { $ref: '#/$defs/slug' };
+const between = (minimum: number, maximum: number): Schema => ({ type: 'integer', minimum, maximum });
+const oneOfValues = (...values: number[]): Schema => ({ enum: values });
+const orNull = (s: Schema): Schema => ({ anyOf: [nil, s] });
+const list = (items: Schema): Schema => ({ type: 'array', items });
+const tuple = (...items: Schema[]): Schema => ({ type: 'array', prefixItems: items, minItems: items.length, items: false });
+
+const color: Schema = {
+  anyOf: [{ enum: [...PALETTE_NAMES] }, { type: 'string', pattern: '^#[0-9A-Fa-f]{6}$' }],
+};
+
+function styleSchema(nullable: boolean): Schema {
+  const n = (s: Schema): Schema => (nullable ? orNull(s) : s);
+  return {
+    type: 'object',
+    additionalProperties: false,
+    properties: {
+      color: n(color),
+      fill: orNull(color), // fill null always means transparent
+      width: n(pos),
+      opacity: n(between(0, 1000)),
+      rotation: n(int),
+      dash: n(list(pos)),
+      fontSize: n({ anyOf: [tuple({ const: 0 }, between(0, 7)), tuple({ const: 1 }, pos)] }),
+      extended: n({
+        type: 'object',
+        additionalProperties: false,
+        properties: {
+          fontWeight: oneOfValues(400, 600, 700),
+          fontRole: between(0, 3),
+          alt: text,
+          lineCap: between(0, 2),
+        },
+      }),
+    },
+  };
+}
+
+/** Geometry per ADD kind: spec 02 section 4, with text and asset positions as readable values. */
+const GEOMETRY: Readonly<Record<KindName, Schema>> = {
+  circle: tuple(int, int, int),
+  line: tuple(int, int, int, int),
+  rect: tuple(int, int, int, int, int),
+  ellipse: tuple(int, int, int, int),
+  path: tuple({ $ref: '#/$defs/pathCommands' }),
+  polygon: tuple(list(tuple(int, int)), bool),
+  diagramText: tuple(int, int, text, int),
+  reflowText: tuple(int, int, text),
+  formula: tuple(int, int, text),
+  image: tuple(slug, int, int, int, int, int),
+  group: tuple(int, int, int, int, int, int, int),
+  arc: tuple(int, int, int, int, int, bool),
+  arrow: tuple(int, int, int, int, int),
+  graph: tuple(int, int, int, int, int, int, int, int, int, int, { $ref: '#/$defs/graphSeries' }),
+  primitive3d: tuple(int, int, int, int, int, { type: 'array' }),
+  numericLabel: tuple(int, int, int, int, text, text),
+};
+
+function event(op: string, properties: Schema, required: string[] = []): Schema {
+  return {
+    type: 'object',
+    additionalProperties: false,
+    required: ['tick', 'op', ...required],
+    properties: { tick: nonNeg, op: { const: op }, ...properties },
+  };
+}
+
+const anchorDescriptor = orNull(tuple(slug, between(1, 5), int, int, int));
+const viewportRegion = oneOfValues(0, 5, 6);
+const geomArray: Schema = { type: 'array' };
+
+const EVENTS: Schema[] = [
+  {
+    ...event('ADD', {
+      id: slug, kind: { enum: [...KIND_NAMES] }, parent: orNull(slug), layer: int, geom: geomArray, style: styleSchema(false),
+    }, ['id', 'kind', 'geom']),
+    allOf: KIND_NAMES.map((kind) => ({
+      if: { properties: { kind: { const: kind } }, required: ['kind'] },
+      then: { properties: { geom: GEOMETRY[kind] } },
+    })),
+  },
+  event('SET_GEOM', { id: slug, geom: geomArray }, ['id', 'geom']),
+  event('PATCH_STYLE', { id: slug, style: styleSchema(true) }, ['id', 'style']),
+  event('SET_VISIBLE', { id: slug, visible: bool }, ['id', 'visible']),
+  event('DELETE', { id: slug }, ['id']),
+  event('CLEAR', { scope: between(0, 3) }, ['scope']),
+  event('SET_LAYER', { id: slug, layer: int }, ['id', 'layer']),
+  event('ANCHOR', { id: slug, property: between(1, 3), anchor: anchorDescriptor }, ['id', 'property', 'anchor']),
+  event('REPARENT', { id: slug, parent: orNull(slug), layer: int }, ['id', 'parent', 'layer']),
+  event('ANIMATE', {
+    id: slug, property: between(1, 5), to: { anyOf: [int, tuple(int, int)] }, duration: nonNeg, easing: between(0, 3),
+  }, ['id', 'property', 'to', 'duration', 'easing']),
+  event('REVEAL', { id: slug, duration: nonNeg, mode: between(0, 2) }, ['id', 'duration', 'mode']),
+  event('MORPH', { id: slug, geom: geomArray, duration: nonNeg, easing: between(0, 3) }, ['id', 'geom', 'duration', 'easing']),
+  event('FOCUS', { id: orNull(slug), duration: nonNeg, dim: between(0, 1000) }, ['id', 'duration', 'dim']),
+  event('CAMERA', {
+    region: viewportRegion, cx: int, cy: int, zoom: int, duration: nonNeg, easing: between(0, 3),
+  }, ['region', 'cx', 'cy', 'zoom', 'duration', 'easing']),
+  event('HIGHLIGHT', { id: slug, color, width: pos, duration: pos }, ['id', 'color', 'width', 'duration']),
+  event('LAYOUT', { mode: between(0, 3) }, ['mode']),
+  event('SIM_START', { sim: slug, policy: between(0, 2) }, ['sim', 'policy']),
+  event('SIM_END', { sim: slug, reset: bool }, ['sim', 'reset']),
+  event('QUESTION_SHOW', { question: slug, policy: between(0, 1) }, ['question', 'policy']),
+  event('BRANCH', { question: slug, wrongScene: slug, maxVisits: between(1, 3) }, ['question', 'wrongScene', 'maxVisits']),
+  event('NARRATE', { cue: slug }, ['cue']),
+  event('STOP_NARRATION', {}),
+  event('CHECKPOINT', { concept: text }, ['concept']),
+  event('EXPLAIN', { id: slug, text }, ['id', 'text']),
+  event('SET_VAR', { sim: slug, variable: nonNeg, valueMilli: int }, ['sim', 'variable', 'valueMilli']),
+  event('RESET_CAMERA', { region: viewportRegion }, ['region']),
+  event('SET_TEXT', { id: slug, text }, ['id', 'text']),
+  event('END', {}),
+];
+
+const record = (properties: Schema, required: string[]): Schema =>
+  ({ type: 'object', additionalProperties: false, required, properties });
+
+export const LESSON_SCHEMA: Schema = {
+  $schema: 'https://json-schema.org/draft/2020-12/schema',
+  $id: 'urn:vession:authoring:lesson:1',
+  title: 'Vession authoring lesson, schemaVersion 1',
+  description: 'Readable lesson source compiled to canonical .ves bytes. See docs/spec/03-authoring-codec.md and ADR 0005.',
+  type: 'object',
+  additionalProperties: false,
+  required: ['schemaVersion', 'metadata', 'main', 'scenes'],
+  properties: {
+    $schema: text,
+    schemaVersion: { const: 1 },
+    metadata: record({
+      lessonId: slug, revision: pos, title: text, locale: text, classLevel: pos,
+      subject: text, chapter: text, division: text, objectives: list(text), sourceRefs: list(text),
+      layout: { const: 0 },
+    }, ['lessonId', 'revision', 'title', 'locale', 'classLevel', 'subject', 'chapter', 'division', 'objectives', 'sourceRefs', 'layout']),
+    main: { type: 'array', minItems: 1, items: slug },
+    scenes: {
+      type: 'array',
+      minItems: 1,
+      items: record({
+        id: slug, title: text, durationTicks: pos, view: tuple(pos, pos),
+        events: {
+          type: 'array',
+          items: {
+            type: 'object',
+            required: ['op'],
+            properties: { op: { type: 'string' } },
+            discriminator: { propertyName: 'op' },
+            oneOf: EVENTS,
+          },
+        },
+      }, ['id', 'title', 'durationTicks', 'events']),
+    },
+    questions: list(record({
+      id: slug, kind: oneOfValues(1, 2, 3), prompt: text, options: list(text),
+      correct: { anyOf: [int, list(int)] }, explanation: text, concept: text,
+    }, ['id', 'kind', 'prompt', 'options', 'correct', 'explanation', 'concept'])),
+    assets: list(record({
+      id: slug, kind: oneOfValues(1, 2, 3), sha256: { type: 'string', pattern: '^[0-9a-f]{64}$' }, sizeBytes: pos,
+      mime: text, width: nonNeg, height: nonNeg, durationTicks: nonNeg, alt: orNull(text),
+    }, ['id', 'kind', 'sha256', 'sizeBytes', 'mime', 'width', 'height', 'durationTicks', 'alt'])),
+    simulations: list(record({
+      id: slug, templateId: between(1, 5),
+      variables: list(tuple(nonNeg, text, int, int, pos, int)),
+      bindings: list(tuple(slug, between(1, 13), { $ref: '#/$defs/expression' })),
+      description: text,
+    }, ['id', 'templateId', 'variables', 'bindings', 'description'])),
+    narration: list(record({
+      id: slug, scene: slug, startTick: nonNeg, durationTicks: pos, text, audio: orNull(slug), offsetTicks: nonNeg,
+    }, ['id', 'scene', 'startTick', 'durationTicks', 'text', 'audio', 'offsetTicks'])),
+  },
+  $defs: {
+    slug: { type: 'string', pattern: '^[A-Za-z0-9][A-Za-z0-9_-]*$', maxLength: 64 },
+    pathCommands: { type: 'array', minItems: 1, items: { type: 'array', minItems: 1, items: int } },
+    expression: { type: 'array', minItems: 1, items: { anyOf: [int, { $ref: '#/$defs/expression' }] } },
+    graphSeries: list(tuple(between(1, 2), { type: 'array' })),
+  },
+};

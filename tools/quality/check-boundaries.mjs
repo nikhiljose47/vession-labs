@@ -26,6 +26,7 @@ const ALLOWED = {
   'angular-adapter': ['player'],
   'test-fixtures': ['protocol', 'codec'],
   'build-tools': ['protocol', 'codec', 'authoring'],
+  caretaker: ['protocol', 'codec', 'authoring'],
 };
 
 /**
@@ -38,7 +39,7 @@ const BROWSER = new Set(['protocol', 'codec', 'runtime', 'player', 'angular-adap
 const SHIPPED = new Set(['protocol', 'codec', 'runtime', 'player', 'angular-adapter']);
 
 /** Never importable from a shipped package. */
-const DEV_ONLY = new Set(['test-fixtures', 'authoring', 'build-tools']);
+const DEV_ONLY = new Set(['test-fixtures', 'authoring', 'build-tools', 'caretaker']);
 
 const NODE_BUILTINS = new Set([
   'assert', 'buffer', 'child_process', 'cluster', 'crypto', 'dns', 'events', 'fs', 'http',

@@ -8,6 +8,7 @@
     { "path": "packages/runtime" },
     { "path": "packages/player" },
     { "path": "packages/angular-adapter" },
-    { "path": "tools/build" }
+    { "path": "tools/build" },
+    { "path": "tools/caretaker" }
   ]
 }

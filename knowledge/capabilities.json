@@ -1,0 +1,57 @@
+{
+  "generatedFrom": "PROTOCOL_SUPPORT and AUTHORING_OPS; regenerate with the caretaker, never edit by hand",
+  "wire": {
+    "major": 1,
+    "maxMinor": 0
+  },
+  "capabilities": [
+    "core2d",
+    "math",
+    "responsive",
+    "audio-recorded",
+    "audio-tts",
+    "images",
+    "simulations",
+    "graph",
+    "primitive3d",
+    "model3d",
+    "branches",
+    "assessment",
+    "focus",
+    "morph"
+  ],
+  "mandatory": [
+    "core2d",
+    "responsive"
+  ],
+  "authoringOps": [
+    "ADD",
+    "SET_GEOM",
+    "PATCH_STYLE",
+    "SET_VISIBLE",
+    "DELETE",
+    "CLEAR",
+    "SET_LAYER",
+    "ANCHOR",
+    "REPARENT",
+    "ANIMATE",
+    "REVEAL",
+    "MORPH",
+    "FOCUS",
+    "CAMERA",
+    "HIGHLIGHT",
+    "LAYOUT",
+    "SIM_START",
+    "SIM_END",
+    "QUESTION_SHOW",
+    "BRANCH",
+    "NARRATE",
+    "STOP_NARRATION",
+    "CHECKPOINT",
+    "EXPLAIN",
+    "SET_VAR",
+    "RESET_CAMERA",
+    "SET_TEXT",
+    "END"
+  ]
+}

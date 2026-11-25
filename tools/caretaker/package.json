@@ -1,0 +1,17 @@
+{
+  "name": "@vession/caretaker",
+  "version": "0.1.0",
+  "private": true,
+  "description": "The local Vession Caretaker CLI: chapter intake, manual hand-off, run reports. Node-only development tooling; never shipped.",
+  "type": "module",
+  "bin": { "caretaker": "./dist/cli.js" },
+  "main": "./dist/main.js",
+  "types": "./dist/main.d.ts",
+  "files": ["dist", "prompts"],
+  "scripts": { "build": "tsc -b" },
+  "dependencies": {
+    "@vession/authoring": "0.1.0",
+    "@vession/codec": "0.1.0",
+    "@vession/protocol": "0.1.0"
+  }
+}

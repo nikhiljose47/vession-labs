@@ -1,0 +1,16 @@
+# Example chapter brief (spec 07 section 2). Reference text goes in .md or .txt files beside it.
+lessonId: circles-a
+classLevel: 9
+subject: Mathematics
+chapter: Circles
+division: A
+locale: en-IN
+maxDurationTicks: 9000
+objectives:
+  - identify radius, diameter, chord, arc, sector and segment
+  - explain chord distance relationship with a simulation
+sourceRefs:
+  - original educator notes
+voiceModes: [none, recorded, tts]
+assessmentCount: 5
+visualStyle: whiteboard-default

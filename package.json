@@ -18,6 +18,7 @@
     "smoke": "node tools/quality/smoke-cli.mjs",
     "demo": "npm run build && node tools/quality/serve-demo.mjs",
     "bench": "npm run build && node tools/build/dist/cli.js bench lessons/fixtures/circle-starter.json lessons/fixtures/spec03-example.json lessons/fixtures/bench-15min.json",
+    "pack:runtime": "node tools/quality/pack-runtime.mjs",
     "check": "npm run typecheck && npm run lint && npm test && npm run audit && npm run smoke"
   },
   "devDependencies": {

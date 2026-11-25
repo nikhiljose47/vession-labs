@@ -1,7 +1,11 @@
 export type ErrorCode =
+  // Compiler and codec codes (spec 03 section 4).
   | 'SCHEMA_INVALID' | 'REFERENCE_INVALID' | 'LIMIT_EXCEEDED'
   | 'UNSUPPORTED_VERSION' | 'UNSUPPORTED_CAPABILITY' | 'INTEGRITY_MISMATCH'
-  | 'DECOMPRESSION_FAILED' | 'ASSET_MISSING' | 'SEMANTIC_INVALID';
+  | 'DECOMPRESSION_FAILED' | 'ASSET_MISSING' | 'SEMANTIC_INVALID'
+  // Delivery codes (spec 06 section 3), added for the runtime loader in ADR 0015. Nothing on
+  // the wire carries an error code, so this union is not part of format compatibility.
+  | 'ORIGIN_REJECTED' | 'NETWORK_FAILED';
 
 export interface Diagnostic {
   code: ErrorCode;

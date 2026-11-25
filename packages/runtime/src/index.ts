@@ -1,5 +1,6 @@
 export * from './state.js';
 export * from './loader.js';
+export * from './cache.js';
 export * from './easing.js';
 export * from './motion.js';
 export * from './clock.js';

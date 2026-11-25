@@ -1,5 +1,5 @@
 import { checkManifestAgainstLesson, decodeLessonStrict, validateManifest, type LessonManifest } from '@vession/codec';
-import type { IrLesson } from '@vession/protocol';
+import { PROTOCOL_SUPPORT, VessionError, checkCompatibility, type IrLesson, type RuntimeSupport } from '@vession/protocol';
 
 export interface LessonCache {
   get(key: string): Promise<Uint8Array | undefined>;
@@ -34,12 +34,29 @@ export class MemoryLessonCache implements LessonCache {
   async delete(key: string): Promise<void> { this.entries.delete(key); }
 }
 
+/** Hard caps that bound a download before anything is allocated (spec 02 section 7). */
+const MAX_MANIFEST_BYTES = 256_000;
+const MAX_CANONICAL_BYTES = 2_000_000;
+const MAX_ASSET_DESCRIPTORS = 128;
+const MAX_ASSET_BYTES = { image: 5_000_000, audio: 10_000_000, model: 5_000_000 } as const;
+const MAX_LESSON_ASSET_BYTES = 30_000_000;
+const MAX_PREFETCH_CONCURRENCY = 8;
+
 export interface LoaderOptions {
   approvedOrigins: readonly string[];
   fetch?: typeof fetch;
   cache?: LessonCache;
   /** Plain HTTP is permitted only on explicit loopback development origins. */
   allowLocalHttp?: boolean;
+  /**
+   * What this host can actually play. Defaults to every capability the protocol defines, which
+   * is correct only for a host that has wired up every optional adapter; a host that has not
+   * should pass its real support so an unplayable lesson is refused before it renders
+   * (spec 02 section 8: "Missing mandatory capability => no silent playback").
+   */
+  runtime?: RuntimeSupport;
+  /** Concurrent asset downloads during prefetch. Default 2, capped at 8. */
+  prefetchConcurrency?: number;
 }
 
 export interface LoadedLesson {
@@ -47,29 +64,54 @@ export interface LoadedLesson {
   manifest: LessonManifest;
   /** Compatible with the player's asset resolver options. */
   resolveAsset(id: number, signal?: AbortSignal): Promise<Uint8Array>;
+  /**
+   * Warm the cache for assets a coming scene needs, at bounded concurrency. Best effort: a
+   * failure is left for `resolveAsset` to report. Abort the signal to drop downloads whose
+   * scene is no longer coming (spec 06 section 3).
+   */
+  prefetchAssets(ids: readonly number[], signal?: AbortSignal): Promise<void>;
 }
+
+const isAbort = (error: unknown): boolean => (error as { name?: string } | null | undefined)?.name === 'AbortError';
+
+const fail = (code: VessionError['code'], path: string, message: string): never => {
+  throw new VessionError(code, path, message);
+};
 
 /** Host-supplied origin allowlist establishes trust; a content hash alone does not. */
 export class LessonLoader {
   private readonly fetcher: typeof fetch;
   private readonly origins: Set<string>;
+  private readonly support: RuntimeSupport;
   constructor(private readonly options: LoaderOptions) {
     this.fetcher = options.fetch ?? globalThis.fetch.bind(globalThis);
     this.origins = new Set(options.approvedOrigins.map(value => new URL(value).origin));
+    this.support = options.runtime ?? PROTOCOL_SUPPORT;
   }
-  private url(value: string, base?: string): string {
-    const url = new URL(value, base);
+  private url(value: string, path: string, base?: string): string {
+    let url: URL;
+    try { url = new URL(value, base); }
+    catch { return fail('ORIGIN_REJECTED', path, 'Lesson URL is not a valid absolute or manifest-relative URL'); }
     const local = this.options.allowLocalHttp && ['localhost', '127.0.0.1', '[::1]'].includes(url.hostname);
     if (url.username || url.password || url.hash || !this.origins.has(url.origin) ||
-      (url.protocol !== 'https:' && !(local && url.protocol === 'http:'))) throw new Error('Unapproved lesson origin or URL');
+      (url.protocol !== 'https:' && !(local && url.protocol === 'http:'))) {
+      return fail('ORIGIN_REJECTED', path, 'Lesson content must come from an approved HTTPS origin');
+    }
     return url.href;
   }
-  private async read(url: string, limit: number, signal?: AbortSignal): Promise<Uint8Array> {
+  private async read(url: string, limit: number, path: string, signal?: AbortSignal): Promise<Uint8Array> {
     signal?.throwIfAborted();
-    const response = await this.fetcher(url, { signal, redirect: 'error', credentials: 'omit' });
-    if (!response.ok || response.type === 'opaque') throw new Error(`Lesson request failed (${response.status})`);
-    if (!response.body) throw new Error('Missing response stream');
-    const reader = response.body.getReader();
+    let response: Response;
+    try { response = await this.fetcher(url, { signal, redirect: 'error', credentials: 'omit' }); }
+    catch (error) {
+      if (isAbort(error)) throw error;
+      return fail('NETWORK_FAILED', path, 'Could not reach the lesson server');
+    }
+    if (!response.ok || response.type === 'opaque') fail('NETWORK_FAILED', path, `Lesson request failed (${response.status})`);
+    if (!response.body) fail('NETWORK_FAILED', path, 'Lesson response carried no data');
+    // Content-Length is a transfer measurement and may be absent, wrong, or the compressed
+    // length (spec 03 section 3), so the limit is enforced on bytes actually read.
+    const reader = response.body!.getReader();
     const chunks: Uint8Array[] = [];
     let size = 0;
     try {
@@ -78,7 +120,7 @@ export class LessonLoader {
         const { done, value } = await reader.read();
         if (done) break;
         size += value.length;
-        if (size > limit) throw new Error('Response exceeds declared size or limit');
+        if (size > limit) fail('LIMIT_EXCEEDED', path, 'Response exceeds its declared size or the format limit');
         chunks.push(value);
       }
     } catch (error) { await reader.cancel().catch(() => {}); throw error; }
@@ -98,7 +140,12 @@ export class LessonLoader {
   private async cachedPut(key: string, bytes: Uint8Array): Promise<void> {
     try { await this.options.cache?.put(key, bytes); } catch { /* Quota failure does not invalidate a verified download. */ }
   }
-  private async verified(url: string, hash: string, size: number, signal?: AbortSignal): Promise<Uint8Array> {
+  /**
+   * Bytes are cached under their own content hash, so an entry is self-verifying and a lesson
+   * revision that reuses an asset reuses the cached copy. Everything read back is re-checked
+   * against the manifest before use; a mismatch discards the entry rather than playing it.
+   */
+  private async verified(url: string, hash: string, size: number, path: string, signal?: AbortSignal): Promise<Uint8Array> {
     const key = `bytes:${hash}`;
     signal?.throwIfAborted();
     let bytes = await this.cachedGet(key);
@@ -107,48 +154,85 @@ export class LessonLoader {
       bytes = undefined;
     }
     if (!bytes) {
-      bytes = await this.read(url, size, signal);
-      if (bytes.length !== size || await this.hash(bytes) !== hash) throw new Error('Content integrity mismatch');
+      bytes = await this.read(url, size, path, signal);
+      if (bytes.length !== size || await this.hash(bytes) !== hash) {
+        fail('INTEGRITY_MISMATCH', path, 'Downloaded content does not match the manifest hash');
+      }
       await this.cachedPut(key, bytes);
     }
     signal?.throwIfAborted();
     return bytes;
   }
+  /** Refuse a lesson this host cannot play, before any of it renders (spec 02 section 8). */
+  private requireSupport(major: number, minor: number, capabilities: readonly string[], path: string): void {
+    const result = checkCompatibility({ major, minor, requiredCapabilities: capabilities }, this.support);
+    if (!result.ok) fail(result.code, path, result.message);
+  }
   async load(manifestUrl: string, signal?: AbortSignal): Promise<LoadedLesson> {
-    const url = this.url(manifestUrl);
+    const url = this.url(manifestUrl, '/manifest');
     const manifestKey = `manifest:${url}`;
     let raw: Uint8Array;
-    try { raw = await this.read(url, 256000, signal); }
+    try { raw = await this.read(url, MAX_MANIFEST_BYTES, '/manifest', signal); }
     catch (error) {
+      if (isAbort(error)) throw error;
       signal?.throwIfAborted();
+      // Offline with a lesson already cached: the manifest that was verified last time still
+      // describes it. A hash alone could not retrieve anything, so without it there is nothing.
       const cached = await this.cachedGet(manifestKey);
       if (!cached) throw error;
       raw = cached;
     }
-    if (raw.length > 256000) throw new Error('Manifest exceeds limit');
-    const value: unknown = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(raw));
+    let value: unknown;
+    try { value = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(raw)); }
+    catch { return fail('SCHEMA_INVALID', '/manifest', 'Manifest is not valid UTF-8 JSON'); }
     const diagnostics = validateManifest(value);
-    if (diagnostics.length) throw new Error(diagnostics.map(item => item.message).join('; '));
+    if (diagnostics.length) {
+      throw new VessionError('SCHEMA_INVALID', '/manifest', 'Manifest failed validation', diagnostics);
+    }
     const manifest = value as LessonManifest;
-    if (manifest.canonical.sizeBytes > 2_000_000 || manifest.assets.length > 128) throw new Error('Manifest exceeds lesson limits');
+    if (manifest.canonical.sizeBytes > MAX_CANONICAL_BYTES) fail('LIMIT_EXCEEDED', '/canonical/sizeBytes', 'Lesson exceeds the maximum canonical size');
+    if (manifest.assets.length > MAX_ASSET_DESCRIPTORS) fail('LIMIT_EXCEEDED', '/assets', 'Lesson declares too many assets');
+    // Capabilities are checked against the manifest before the payload is fetched, so an
+    // unplayable lesson costs nothing; the decoded lesson is checked again below.
+    this.requireSupport(manifest.protocol.major, manifest.protocol.minor, manifest.requiredCapabilities, '/requiredCapabilities');
     let assetBytes = 0;
-    for (const asset of manifest.assets) {
-      this.url(asset.url, url);
-      if (asset.sizeBytes > (asset.kind === 2 ? 10_000_000 : 5_000_000)) throw new Error('Asset exceeds size limit');
+    for (const [index, asset] of manifest.assets.entries()) {
+      this.url(asset.url, `/assets/${index}/url`, url);
+      const cap = asset.kind === 2 ? MAX_ASSET_BYTES.audio : asset.kind === 3 ? MAX_ASSET_BYTES.model : MAX_ASSET_BYTES.image;
+      if (asset.sizeBytes > cap) fail('LIMIT_EXCEEDED', `/assets/${index}/sizeBytes`, 'Asset exceeds its size limit');
       assetBytes += asset.sizeBytes;
     }
-    if (assetBytes > 30_000_000) throw new Error('Lesson assets exceed budget');
-    const bytes = await this.verified(this.url(manifest.canonical.url, url), manifest.canonical.sha256, manifest.canonical.sizeBytes, signal);
+    if (assetBytes > MAX_LESSON_ASSET_BYTES) fail('LIMIT_EXCEEDED', '/assets', 'Lesson assets exceed the per-lesson budget');
+    const bytes = await this.verified(
+      this.url(manifest.canonical.url, '/canonical/url', url),
+      manifest.canonical.sha256, manifest.canonical.sizeBytes, '/canonical', signal,
+    );
     const lesson = decodeLessonStrict(bytes);
     const mismatches = checkManifestAgainstLesson(manifest, lesson, manifest.canonical.sha256, bytes.length);
-    if (mismatches.length) throw new Error(mismatches.map(item => item.message).join('; '));
+    if (mismatches.length) {
+      throw new VessionError('INTEGRITY_MISMATCH', '/manifest', 'Manifest does not describe this lesson', mismatches);
+    }
+    this.requireSupport(manifest.protocol.major, manifest.protocol.minor, lesson.metadata.requiredCapabilities, '/metadata/requiredCapabilities');
     await this.cachedPut(manifestKey, raw);
     // Capture immutable delivery records so callers cannot redirect later asset resolution.
-    const assets = new Map(manifest.assets.map(asset => [asset.id, { ...asset }]));
-    return { lesson, manifest, resolveAsset: async (id, assetSignal) => {
-      const asset = assets.get(id);
-      if (!asset) throw new Error('Asset is absent from validated manifest');
-      return this.verified(this.url(asset.url, url), asset.sha256, asset.sizeBytes, assetSignal);
-    } };
+    const assets = new Map(manifest.assets.map((asset, index) => [asset.id, { asset, index }]));
+    const resolveAsset = async (id: number, assetSignal?: AbortSignal): Promise<Uint8Array> => {
+      const entry = assets.get(id);
+      if (!entry) return fail('ASSET_MISSING', '/assets', `Asset ${id} is absent from the validated manifest`);
+      const path = `/assets/${entry.index}`;
+      return this.verified(this.url(entry.asset.url, `${path}/url`, url), entry.asset.sha256, entry.asset.sizeBytes, path, assetSignal);
+    };
+    const prefetchAssets = async (ids: readonly number[], prefetchSignal?: AbortSignal): Promise<void> => {
+      const queue = [...new Set(ids)];
+      const limit = Math.min(Math.max(1, Math.trunc(this.options.prefetchConcurrency ?? 2)), MAX_PREFETCH_CONCURRENCY);
+      const worker = async (): Promise<void> => {
+        while (queue.length > 0 && !prefetchSignal?.aborted) {
+          const id = queue.shift()!;
+          try { await resolveAsset(id, prefetchSignal); } catch { /* best effort; resolveAsset reports later */ }
+        }
+      };
+      await Promise.all(Array.from({ length: Math.min(limit, queue.length) }, worker));
+    };
+    return { lesson, manifest, resolveAsset, prefetchAssets };
   }
 }

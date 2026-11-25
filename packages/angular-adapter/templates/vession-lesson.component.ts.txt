@@ -1,0 +1,56 @@
+// Copy into the Angular host as vession-lesson.component.ts (remove the .txt).
+// Standalone component; works with any Angular version that supports standalone components.
+// The host owns lesson loading, so it injects its own approved loader and progress policy.
+
+import {
+  ChangeDetectionStrategy, Component, ElementRef, Inject, Input, NgZone, OnChanges,
+  OnDestroy, PLATFORM_ID, ViewChild,
+} from '@angular/core';
+import { isPlatformBrowser } from '@angular/common';
+import { LessonPlayerController } from '@vession/angular-adapter';
+import { LessonLoader } from '@vession/runtime';
+
+@Component({
+  selector: 'app-vession-lesson',
+  standalone: true,
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  // Server output is a stable placeholder; the browser mounts the player into #host.
+  template: `<div #host class="lesson-host" [attr.aria-busy]="!ready"></div>
+             @if (error) { <p role="alert">{{ error }}</p> }`,
+})
+export class VessionLessonComponent implements OnChanges, OnDestroy {
+  /** URL of the lesson manifest on an approved origin. */
+  @Input({ required: true }) manifestUrl!: string;
+  @Input() locale = 'en-IN';
+  @ViewChild('host', { static: true }) host!: ElementRef<HTMLElement>;
+
+  ready = false;
+  error = '';
+  private controller: LessonPlayerController | null = null;
+  private readonly browser: boolean;
+
+  constructor(
+    private readonly zone: NgZone,
+    private readonly loader: LessonLoader, // provided by the host app
+    @Inject(PLATFORM_ID) platformId: object,
+  ) { this.browser = isPlatformBrowser(platformId); }
+
+  ngOnChanges(): void {
+    if (!this.browser) return; // SSR: no DOM, audio or WebGL access
+    this.controller?.destroy();
+    this.error = '';
+    this.controller = new LessonPlayerController({
+      options: { locale: this.locale } as never, // add voice mode, asset resolvers, progress here
+      loadLesson: async (signal) => (await this.loader.load(this.manifestUrl, signal)).lesson,
+      onError: (message) => this.zone.run(() => { this.error = message; }),
+    });
+    // Outside the zone: the player's animation frames must not trigger change detection.
+    void this.zone.runOutsideAngular(() => this.controller!.mount(this.host.nativeElement))
+      .then(() => this.zone.run(() => { this.ready = true; }));
+  }
+
+  ngOnDestroy(): void {
+    this.controller?.destroy(); // aborts the fetch, removes the element, releases the player
+    this.controller = null;
+  }
+}

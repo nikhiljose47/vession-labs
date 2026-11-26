@@ -17,6 +17,31 @@ executable code in lesson data**.
 Key properties: deterministic compile (same source, same bytes), bounded and untrusted-input-safe
 decoding, accessible player (keyboard, captions, reduced motion), and a hard package-boundary audit.
 
+## Vision: don't just watch the lesson, touch it
+
+A student should learn by handling the actual object on the board, not by watching a recording of
+someone else handling it. To explain how a chord relates to a circle, let them drag the chord inside
+the circle — not operate a slider beside it. That principle is called **Object-First Interaction
+(OFI)**, and it is a design rule for both the runtime and the Caretaker:
+
+- Prefer acting on the real teaching object over a detached control.
+- Add an interaction only where it advances the objective. There is no interaction quota.
+- Pause the teaching when the student must act; resume exactly once when they are done.
+- Give immediate feedback next to the object, in words as well as colour.
+- Always provide a keyboard route and a skip path. No timers, no penalty for a retry.
+- Correctness is decided by the authored rule, locally. No model runs at playback.
+
+What is actually implemented, deferred or unsupported is recorded in
+[`knowledge/interaction-capabilities.json`](knowledge/interaction-capabilities.json) — the Caretaker's
+single source of truth. Never advertise a capability that file does not mark IMPLEMENTED. The policy
+is [`docs/caretaker/teaching-and-ofi-policy.md`](docs/caretaker/teaching-and-ofi-policy.md); the wire
+format is [ADR 0025](docs/decisions/0025-ofi-interact-opcode.md); current status, gaps and the
+acceptance matrix are in [`docs/vession-revamp-status.md`](docs/vession-revamp-status.md).
+
+Guardrails this vision does not get to break: learning correctness over spectacle, no production AI,
+no executable lesson content, a stable wire format, and an honest account of what has actually been
+verified.
+
 The full build specification lives in [`docs/spec/`](docs/spec/). Start with
 [`docs/spec/README.md`](docs/spec/README.md), then `01`-`03`. Agents: read [`AGENTS.md`](AGENTS.md).
 Resuming mid-build? Read [`docs/HANDOFF.md`](docs/HANDOFF.md) first. Releasing? See [`docs/RELEASE.md`](docs/RELEASE.md).
@@ -63,6 +88,19 @@ Resuming mid-build? Read [`docs/HANDOFF.md`](docs/HANDOFF.md) first. Releasing? 
 
 Phase D-E tasks (D02-D04, E01-E06) are built and recorded in ADRs 0015-0023; run `npm run check`
 for the current test count rather than trusting a number written here.
+
+### Object-First Interaction (v0.1-v0.2)
+
+| Piece | State | Notes |
+|---|---|---|
+| `INTERACT` opcode and `interaction` capability | done | additive; wire minor unchanged at 1.0 ([ADR 0025](docs/decisions/0025-ofi-interact-opcode.md)) |
+| Validator, authoring op, compiler, `inspect` | done | reuses the existing validator, string table and opcode table |
+| Tap, reveal, bounded drag, drop with snap | implemented, jsdom-tested | real browser hit-testing and transforms still **NOT RUN** |
+| Blocking pause, resume-once, seek re-arm | done, tested | reuses the single authored clock; no second timer |
+| Keyboard, tap-source/tap-target, skip, 44px touch padding | implemented, jsdom-tested | no screen-reader or device review |
+| Resize, rotate, pinch-zoom, 3D manipulation | **deferred** | reasons recorded in the capability registry |
+| Freehand answers, equation manipulation | **unsupported** | would need a model at playback or a symbolic layer |
+| Caretaker capability registry and object-first authoring review | done, tested | pedagogical checks only; teaching quality stays with a human |
 
 ## Prerequisites
 

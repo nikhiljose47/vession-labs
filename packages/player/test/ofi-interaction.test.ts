@@ -1,0 +1,320 @@
+// @vitest-environment jsdom
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { InteractionMode } from '@vession/protocol';
+import type { InteractionDescriptor } from '@vession/runtime';
+import { InteractionController, type InteractionHost } from '../src/interaction.js';
+
+/**
+ * H03 and H04 under jsdom.
+ *
+ * What this verifies: which element the controller binds to, that only the intended enabled object
+ * responds, the affordances it sets, the drag coordinate maths, bounds and axis clamping, snap and
+ * retry decisions, cancel restoration, and listener cleanup.
+ *
+ * What it does NOT verify, and what a browser pass still owes us: jsdom implements no SVG geometry.
+ * `getScreenCTM` and `getBBox` do not exist and `getBoundingClientRect` returns zeros, so the
+ * geometry below is stubbed. These tests exercise the controller against a defined geometry
+ * contract; real SVG hit-testing, real transform values and real pointer capture are untested here.
+ */
+
+const SVG_NS = 'http://www.w3.org/2000/svg';
+/** The stub transform: 2 screen pixels per logical unit, origin offset by (50, 20). */
+const SCALE = 2, ORIGIN_X = 50, ORIGIN_Y = 20;
+
+interface Rect { left: number; top: number; width: number; height: number }
+
+const descriptor = (over: Partial<InteractionDescriptor> = {}): InteractionDescriptor => ({
+  id: 1, mode: InteractionMode.TAP_SELECT, objectId: 1, targetId: 0, promptStringId: 0,
+  flags: 0, snapRadius: 0, bounds: [], successStringId: 1, retryStringId: 2, tick: 0, ...over,
+});
+
+const STRINGS = ['Move the chord', 'Well done', 'That is outside the circle'];
+
+let stage: HTMLElement;
+let resolved: ReturnType<typeof vi.fn>;
+let controller: InteractionController;
+
+/** Give an SVG element the geometry jsdom does not implement. */
+function stubGeometry(el: Element, rect: Rect): void {
+  const inverse = { a: 1 / SCALE, d: 1 / SCALE, e: -ORIGIN_X / SCALE, f: -ORIGIN_Y / SCALE, inverse: () => matrix };
+  const matrix = { a: SCALE, d: SCALE, e: ORIGIN_X, f: ORIGIN_Y, inverse: () => inverse };
+  Object.assign(el, {
+    getScreenCTM: () => matrix,
+    getBBox: () => ({ x: 0, y: 0, width: rect.width / SCALE, height: rect.height / SCALE }),
+    getBoundingClientRect: () => ({ ...rect, right: rect.left + rect.width, bottom: rect.top + rect.height }),
+  });
+}
+
+/** One SVG object on the board, keyed by the id the renderer would have written. */
+function addObject(objectId: number, rect: Rect, tag = 'circle'): Element {
+  const parent = stage.querySelector('svg')!;
+  const el = stage.ownerDocument.createElementNS(SVG_NS, tag);
+  el.setAttribute('data-object-id', String(objectId));
+  parent.append(el);
+  stubGeometry(el, rect);
+  // The parent carries the transform the controller inverts to reach logical coordinates.
+  stubGeometry(parent, { left: 0, top: 0, width: 1000, height: 750 });
+  return el;
+}
+
+const pointer = (el: Element, type: string, clientX: number, clientY: number, pointerId = 7): void => {
+  el.dispatchEvent(new window.PointerEvent(type, { pointerId, clientX, clientY, bubbles: true, cancelable: true }));
+};
+const key = (el: Element, k: string): void => {
+  el.dispatchEvent(new window.KeyboardEvent('keydown', { key: k, bubbles: true, cancelable: true }));
+};
+/** Logical units the object has been moved by, read from the transform the controller applied. */
+const offsetOf = (el: Element): [number, number] => {
+  const m = /translate\((-?[\d.]+) (-?[\d.]+)\)/.exec(el.getAttribute('transform') ?? '');
+  return m ? [Number(m[1]), Number(m[2])] : [0, 0];
+};
+const message = (): string => stage.querySelector('.vp-interaction span')?.textContent ?? '';
+const skipButton = (): HTMLButtonElement => stage.querySelector('.vp-interaction button')!;
+
+beforeEach(() => {
+  document.body.innerHTML = '';
+  stage = document.createElement('div');
+  stage.append(document.createElementNS(SVG_NS, 'svg'));
+  document.body.append(stage);
+  resolved = vi.fn();
+  const host: InteractionHost = {
+    stage,
+    text: (id) => STRINGS[id] ?? '',
+    position: () => [100, 100],
+    resolved: (d, how) => resolved(d.id, how),
+  };
+  controller = new InteractionController(host);
+});
+
+/** Activate one interaction and return its element. */
+function activate(d: InteractionDescriptor, objectRect: Rect = { left: 250, top: 220, width: 100, height: 100 }): Element {
+  const el = addObject(d.objectId, objectRect);
+  if (d.mode === InteractionMode.DRAG_DROP) addObject(d.targetId, { left: 600, top: 420, width: 80, height: 80 }, 'rect');
+  controller.update(1, [d], (d.flags & 1) !== 0 ? d.id : null, () => true);
+  return el;
+}
+
+describe('H03 tap, reveal and object targeting', () => {
+  it('binds to the intended object and makes it discoverable and operable', () => {
+    const el = activate(descriptor());
+    expect(controller.activeId).toBe(1);
+    expect(el.getAttribute('role')).toBe('button');
+    expect(el.getAttribute('tabindex')).toBe('0');
+    expect(el.getAttribute('aria-label')).toBe('Move the chord');
+    expect(el.getAttribute('data-vp-interactive')).toBe('object');
+    // A default board shape is unfilled, so without this only its 2px stroke would be tappable.
+    expect((el as unknown as HTMLElement).style.pointerEvents).toBe('all');
+    expect(message()).toBe('Move the chord');
+  });
+
+  it('completes on a tap, exactly once', () => {
+    const el = activate(descriptor());
+    el.dispatchEvent(new window.MouseEvent('click', { bubbles: true }));
+    expect(resolved.mock.calls).toEqual([[1, 'completed']]);
+    el.dispatchEvent(new window.MouseEvent('click', { bubbles: true }));
+    expect(resolved).toHaveBeenCalledTimes(1);
+  });
+
+  it('never activates on an object that is not on the board', () => {
+    addObject(1, { left: 0, top: 0, width: 10, height: 10 });
+    controller.update(1, [descriptor()], null, () => false);
+    expect(controller.activeId).toBeNull();
+  });
+
+  it('leaves every other object inert, so an overlapping object cannot steal the action', () => {
+    activate(descriptor({ objectId: 1 }));
+    const other = addObject(2, { left: 250, top: 220, width: 100, height: 100 });
+    other.dispatchEvent(new window.MouseEvent('click', { bubbles: true }));
+    pointer(other, 'pointerdown', 300, 260);
+    pointer(other, 'pointerup', 400, 300);
+    expect(resolved).not.toHaveBeenCalled();
+    expect(other.hasAttribute('data-vp-interactive')).toBe(false);
+    expect(other.hasAttribute('tabindex')).toBe(false);
+  });
+
+  it('toggles an explanation on reveal without ending a non-blocking activity', () => {
+    const el = activate(descriptor({ mode: InteractionMode.TAP_REVEAL }));
+    el.dispatchEvent(new window.MouseEvent('click', { bubbles: true }));
+    expect(message()).toBe('Well done');
+    expect(resolved).not.toHaveBeenCalled();
+    el.dispatchEvent(new window.MouseEvent('click', { bubbles: true }));
+    expect(message()).toBe('Move the chord');
+  });
+
+  it('completes from the keyboard with Enter and with Space', () => {
+    key(activate(descriptor()), 'Enter');
+    expect(resolved.mock.calls).toEqual([[1, 'completed']]);
+    controller.reset();
+    key(activate(descriptor({ id: 2, objectId: 2 })), ' ');
+    expect(resolved).toHaveBeenLastCalledWith(2, 'completed');
+  });
+
+  it('gives a small object an invisible halo instead of changing its geometry', () => {
+    const el = activate(descriptor(), { left: 250, top: 220, width: 20, height: 20 });
+    const halo = stage.querySelector('circle[aria-hidden="true"]');
+    expect(halo).not.toBeNull();
+    expect(halo!.getAttribute('stroke')).toBe('transparent');
+    expect(halo!.getAttribute('fill')).toBe('transparent');
+    expect(Number(halo!.getAttribute('stroke-width'))).toBeGreaterThan(0);
+    expect(el.getAttribute('r')).toBe(halo!.getAttribute('r')); // authored geometry untouched
+    // The halo behaves exactly like the object it pads.
+    halo!.dispatchEvent(new window.MouseEvent('click', { bubbles: true }));
+    expect(resolved.mock.calls).toEqual([[1, 'completed']]);
+  });
+
+  it('leaves a comfortably sized object unpadded', () => {
+    activate(descriptor(), { left: 250, top: 220, width: 100, height: 100 });
+    expect(stage.querySelector('[aria-hidden="true"]')).toBeNull();
+  });
+
+  it('offers skip, and a skip resolves without claiming completion', () => {
+    activate(descriptor({ flags: 1 }));
+    skipButton().dispatchEvent(new window.MouseEvent('click', { bubbles: true }));
+    expect(resolved.mock.calls).toEqual([[1, 'skipped']]);
+    expect(message()).not.toBe('Well done');
+  });
+});
+
+describe('H04 drag, bounds, drop and cancel', () => {
+  const drag = descriptor({ mode: InteractionMode.DRAG_MOVE, flags: 1 });
+
+  it('moves the object by the pointer delta in logical units', () => {
+    const el = activate(drag);
+    pointer(el, 'pointerdown', 300, 260);
+    pointer(el, 'pointermove', 400, 360); // 100 screen px at scale 2 = 50 logical units
+    expect(offsetOf(el)).toEqual([50, 50]);
+    pointer(el, 'pointerup', 400, 360);
+    expect(resolved.mock.calls).toEqual([[1, 'completed']]);
+  });
+
+  it('clamps movement to the authored bounds, never producing NaN', () => {
+    // The object sits at logical (100,100); bounds allow x in 80..130, y in 90..160.
+    const el = activate(descriptor({ mode: InteractionMode.DRAG_MOVE, bounds: [80, 90, 130, 160] }));
+    pointer(el, 'pointerdown', 300, 260);
+    pointer(el, 'pointermove', 3000, 3000);
+    expect(offsetOf(el)).toEqual([30, 60]);
+    pointer(el, 'pointermove', -3000, -3000);
+    expect(offsetOf(el)).toEqual([-20, -10]);
+    expect(offsetOf(el).every(Number.isFinite)).toBe(true);
+  });
+
+  it('locks movement to the authored axis', () => {
+    const el = activate(descriptor({ mode: InteractionMode.DRAG_MOVE, flags: 2 })); // axis x only
+    pointer(el, 'pointerdown', 300, 260);
+    pointer(el, 'pointermove', 400, 500);
+    expect(offsetOf(el)).toEqual([50, 0]);
+  });
+
+  it('restores the last valid position on pointer cancel and stays active', () => {
+    const el = activate(drag);
+    pointer(el, 'pointerdown', 300, 260);
+    pointer(el, 'pointermove', 400, 360);
+    pointer(el, 'pointercancel', 400, 360);
+    expect(offsetOf(el)).toEqual([0, 0]);
+    expect(controller.activeId).toBe(1);
+    expect(resolved).not.toHaveBeenCalled();
+    // No stuck gesture: a fresh drag still works.
+    pointer(el, 'pointerdown', 300, 260);
+    pointer(el, 'pointermove', 360, 260);
+    expect(offsetOf(el)).toEqual([30, 0]);
+  });
+
+  it('ignores a second pointer during a drag', () => {
+    const el = activate(drag);
+    pointer(el, 'pointerdown', 300, 260, 7);
+    pointer(el, 'pointerdown', 500, 500, 8);
+    pointer(el, 'pointermove', 900, 900, 8);
+    expect(offsetOf(el)).toEqual([0, 0]);
+    pointer(el, 'pointermove', 400, 360, 7);
+    expect(offsetOf(el)).toEqual([50, 50]);
+  });
+
+  it('moves by arrow keys for a non-drag route', () => {
+    const el = activate(drag);
+    key(el, 'ArrowRight');
+    key(el, 'ArrowDown');
+    expect(offsetOf(el)).toEqual([10, 10]);
+    key(el, 'ArrowLeft');
+    expect(offsetOf(el)).toEqual([0, 10]);
+  });
+
+  it('completes and snaps to the target when the outcome is authored to persist', () => {
+    // Flags: blocking (1) + persist (8). Snapped: the object centre (300,270) moves onto the
+    // target centre (640,460), divided by the stub scale of 2.
+    const el = activate(descriptor({ mode: InteractionMode.DRAG_DROP, targetId: 2, flags: 1 | 8 }));
+    pointer(el, 'pointerdown', 300, 260);
+    pointer(el, 'pointerup', 630, 450); // inside the target rect at 600,420, 80x80
+    expect(resolved.mock.calls).toEqual([[1, 'completed']]);
+    expect(offsetOf(el)).toEqual([170, 95]);
+  });
+
+  it('returns the object to its authored position when the outcome does not persist', () => {
+    const el = activate(descriptor({ mode: InteractionMode.DRAG_DROP, targetId: 2, flags: 1 }));
+    pointer(el, 'pointerdown', 300, 260);
+    pointer(el, 'pointerup', 630, 450);
+    expect(resolved.mock.calls).toEqual([[1, 'completed']]);
+    // Student movement is transient: the lesson's own state is what the board shows afterwards.
+    expect(offsetOf(el)).toEqual([0, 0]);
+  });
+
+  it('explains an invalid drop, restores the object and allows a free retry', () => {
+    const d = descriptor({ mode: InteractionMode.DRAG_DROP, targetId: 2, flags: 1 });
+    const el = activate(d);
+    pointer(el, 'pointerdown', 300, 260);
+    pointer(el, 'pointermove', 340, 300);
+    pointer(el, 'pointerup', 100, 100); // nowhere near the target
+    expect(message()).toBe('That is outside the circle');
+    expect(resolved).not.toHaveBeenCalled();
+    expect(controller.activeId).toBe(1);
+    expect(offsetOf(el)).toEqual([0, 0]);
+    // Retry succeeds, with no penalty for the first attempt.
+    pointer(el, 'pointerdown', 300, 260);
+    pointer(el, 'pointerup', 630, 450);
+    expect(resolved.mock.calls).toEqual([[1, 'completed']]);
+  });
+
+  it('accepts tap-source then tap-target as the accessible route to a drop', () => {
+    const d = descriptor({ mode: InteractionMode.DRAG_DROP, targetId: 2, flags: 1 });
+    const el = activate(d);
+    const target = stage.querySelector('[data-object-id="2"]')!;
+    expect(target.getAttribute('data-vp-interactive')).toBe('target');
+    key(el, 'Enter');
+    expect(el.getAttribute('aria-pressed')).toBe('true');
+    key(target, 'Enter');
+    expect(resolved.mock.calls).toEqual([[1, 'completed']]);
+  });
+});
+
+describe('H06 teardown leaves nothing behind', () => {
+  it('reset clears the board decorations, the halo and the prompt', () => {
+    const el = activate(descriptor(), { left: 250, top: 220, width: 20, height: 20 });
+    expect(stage.querySelector('[aria-hidden="true"]')).not.toBeNull();
+    controller.reset();
+    expect(controller.activeId).toBeNull();
+    expect(stage.querySelector('[aria-hidden="true"]')).toBeNull();
+    expect(el.hasAttribute('data-vp-interactive')).toBe(false);
+    expect((el as unknown as HTMLElement).style.pointerEvents).toBe('');
+    el.dispatchEvent(new window.MouseEvent('click', { bubbles: true }));
+    expect(resolved).not.toHaveBeenCalled();
+  });
+
+  it('a scene change drops the previous scene activity', () => {
+    const el = activate(descriptor());
+    controller.update(2, [], null, () => true);
+    expect(controller.activeId).toBeNull();
+    el.dispatchEvent(new window.MouseEvent('click', { bubbles: true }));
+    expect(resolved).not.toHaveBeenCalled();
+  });
+
+  it('destroy removes the control strip and every listener', () => {
+    const el = activate(descriptor());
+    controller.destroy();
+    expect(stage.querySelector('.vp-interaction')).toBeNull();
+    el.dispatchEvent(new window.MouseEvent('click', { bubbles: true }));
+    pointer(el, 'pointerdown', 300, 260);
+    expect(resolved).not.toHaveBeenCalled();
+    controller.destroy(); // idempotent
+    controller.update(1, [descriptor()], null, () => true);
+    expect(controller.activeId).toBeNull();
+  });
+});

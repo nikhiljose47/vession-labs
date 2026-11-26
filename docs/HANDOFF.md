@@ -3,6 +3,31 @@
 Written 2026-11-25; corrected at commit time after finding the working tree already held work through **D01** (see below). Read this, then `AGENTS.md`, `README.md`
 and the spec document for your task (`docs/spec/10-build-roadmap.md` names them).
 
+## Newest work first: Object-First Interaction (2026-11-26)
+
+Two stages landed after everything described below. If your task touches interaction, the player or
+lesson authoring, start with **[`vession-revamp-status.md`](vession-revamp-status.md)** — it has the gap
+inventory with real paths, the H01–H10 acceptance matrix and the measured byte cost. Then read the OFI
+section of `AGENTS.md`.
+
+Students can now act on the actual object on the board. One additive opcode (`INTERACT`, ADR 0025) and
+one capability (`interaction`); the wire minor stays 1.0 and old lessons are byte-identical. Four modes:
+tap-select, tap-reveal, bounded drag, drag-drop with snap. A blocking cue holds the one authored clock
+and resumes exactly once. The Caretaker gained a capability registry
+(`knowledge/interaction-capabilities.json`) and an object-first authoring review
+(`tools/caretaker/src/ofi-check.ts`).
+
+**The honest state:** `npm run check` passes with 500 tests. The protocol, validator, reducer, playback
+lifecycle and authoring review are covered. The pointer layer is tested under jsdom with every SVG
+geometry call stubbed, because jsdom implements none of them — so real hit-testing, real transform
+values and real pointer capture are **unverified**. No browser or device pass has been done. Do not
+call the interaction layer working until someone drags a real object in a real browser; that is the
+single most valuable next step.
+
+Resize, rotate, pinch-zoom and 3D manipulation are **deferred** (they would need to write semantic
+geometry, which no student-driven path does yet). Freehand answers and equation manipulation are
+**unsupported**. The registry explains each one; keep it truthful.
+
 ## Where things stand
 
 **Committed on `master` (nothing pushed):**
@@ -89,6 +114,12 @@ built-ins.
 - **ADR 0008:** pure render plan + thin DOM applier; uniform-scale transforms only; what
   `position` means per object type; font token sizes; numeric labels round with integer
   arithmetic.
+- **ADR 0025 (OFI):** one additive opcode, capability-gated rather than a minor version bump, so a
+  lesson using it is refused by an older player with the existing readable error. Student movement is
+  a transient visual offset and never mutates lesson state or bytes. One active interaction at a
+  time; no overlapping-interaction arbitration. The capability registry is the only place that says
+  what is supported. If the owner later prefers a 1.1 minor bump, that is a one-line change plus a
+  release note — the ADR records the trade-off.
 
 ## Owner's standing preferences (also saved in agent memory)
 
@@ -132,6 +163,13 @@ An educator to review both reference lessons (C07, F03); an AI model key for the
 - `SCHEMA_WRITE=1 npx vitest run packages/authoring/test/schema.test.ts` regenerates the
   published JSON Schema after a change to `src/schema.ts`.
 - `reports/` and `local/` are git-ignored; benchmark output goes there.
+- **jsdom implements no SVG geometry.** `getScreenCTM` and `getBBox` do not exist and
+  `getBoundingClientRect` returns zeros, so `packages/player/test/ofi-interaction.test.ts` stubs them.
+  Those tests check the interaction controller's logic, never real hit-testing. jsdom also has no
+  `setPointerCapture` (the controller wraps it in try/catch) but does provide `PointerEvent`. Only that
+  one file opts into jsdom, via `// @vitest-environment jsdom`; everything else runs in node.
+- **The capability registry is hand-maintained.** `knowledge/interaction-capabilities.json` is not
+  generated. If you add or remove an interaction mode, change it in the same commit or it starts lying.
 - Commit trailers: use the `Co-Authored-By` line the session's system reminder names, which
   changes with the model in use.
 - Verify claims by running them. Several defects in this project were caught only because a
@@ -147,6 +185,15 @@ An educator to review both reference lessons (C07, F03); an AI model key for the
    `agreement.test.ts` in the same checkout. Two sessions sharing one working tree can overwrite
    each other; use separate worktrees (`git worktree add`) if both will keep running.
 
+## Open question added 2026-11-26 (OFI)
+
+**Should a student's result ever persist into lesson state?** Today it cannot: movement is a visual
+offset discarded on completion unless the authored persist flag holds it, and even that only lasts
+until the next redraw. That keeps seek and replay trivially correct and the lesson bytes immutable.
+The cost is that interactive resize and rotate cannot be built, and a drop cannot stay dropped across
+a scene. Doing it properly needs a defined restore/reconcile rule against the authored scene plus
+checkpoint reconstruction on seek. **Not started; it is the main thing blocking resize and rotate.**
+
 ## Before building anything new
 
 ```sh
@@ -155,4 +202,4 @@ git log --oneline | head         # confirm which tasks are actually committed
 ```
 
 Then read the ADR for the area you touch (0009–0014 for the player, simulations, 3D, narration,
-accessibility and the component) before changing it.
+accessibility and the component; **0025 for Object-First Interaction**) before changing it.

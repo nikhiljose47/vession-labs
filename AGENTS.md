@@ -62,6 +62,28 @@ Rules that bind an agent:
 The earlier v0.1 instruction to skip all tests is **spent**. `npm run check` before and after, and new
 behaviour needs a test, as everywhere else in this file.
 
+## Lessons authored outside this repository
+
+The external authoring contract is the **existing** `schemaVersion: 1` format ([ADR 0026](docs/decisions/0026-external-authoring-contract.md)).
+There is one authoring format, one schema and one compiler. Never add a second dialect, a parallel
+schema or a separate importer for an external source.
+
+- Published contract: [`docs/external-authoring/`](docs/external-authoring/README.md) — the
+  self-contained reference an outside agent authors from, the prompt template, and the audit report.
+  It is hand-written prose about generated truth: if you change `packages/authoring/src/schema.ts`
+  or the opcode table, update the reference in the same commit, as with the capability registry.
+- Reviewing one: [`docs/caretaker/external-lesson-review.md`](docs/caretaker/external-lesson-review.md).
+  A lesson from outside is untrusted data until a person has watched it render; compiling is not
+  reviewing.
+- The import path is `caretaker create --response <file>`. Its intent checks — unchanged lesson id
+  and locale, every `sourceRefs` entry kept, duration within the brief — are **never** relaxed to make
+  a reply pass, and a reply is never hand-edited to get it through.
+- Lesson sources go in `local/lessons/` (untrusted, git-ignored) or, once reviewed,
+  `lessons/examples/`. Name the file after `metadata.lessonId`.
+- When a brief needs a capability the registry does not mark IMPLEMENTED, author the supported
+  fallback, keep every visible state mathematically correct, and record the gap. Never add an opcode
+  to make one lesson compile.
+
 ## Caretaker and Studio safety (Phase E)
 
 - The Caretaker proposes; a **human** applies, marks, approves and releases. Never run
@@ -133,6 +155,7 @@ is an optional provider. Nothing it does reaches students or production.
 | `npm run build` | build shipped packages |
 | `npm run caretaker -- <cmd>` | local AI-assisted authoring CLI (development only) |
 | `npm run studio` / `npm run demo` | local Studio / player demo |
+| `npm run console` | local GUI over the existing CLIs ([ADR 0027](docs/decisions/0027-vession-console.md)); it runs only validate, compile, doctor, create and review, never the human-only steps, and binds `127.0.0.1` |
 | `npm run pack:runtime` | runtime release candidate into `dist/release/` (publishes nothing) |
 | `npm test` | unit, golden and fuzz tests |
 | `npm run audit` | dependency-boundary and lockfile audit |

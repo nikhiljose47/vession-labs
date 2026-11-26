@@ -32,10 +32,10 @@ export default tseslint.config(
   {
     // The Studio page runs in the author's browser. It shows authored text with textContent only
     // and never evaluates it, so the same dynamic-code rules apply.
-    files: ['apps/studio/studio.js', 'tools/caretaker/harness/harness.js'],
+    files: ['apps/studio/studio.js', 'apps/console/console.js', 'tools/caretaker/harness/harness.js'],
     languageOptions: {
       globals: {
-        document: 'readonly', window: 'readonly', fetch: 'readonly', atob: 'readonly', alert: 'readonly', confirm: 'readonly',
+        FileReader: 'readonly', Uint8Array: 'readonly', document: 'readonly', window: 'readonly', fetch: 'readonly', atob: 'readonly', alert: 'readonly', confirm: 'readonly',
         Blob: 'readonly', URL: 'readonly', Element: 'readonly', Event: 'readonly', setTimeout: 'readonly', clearTimeout: 'readonly',
         innerWidth: 'readonly', innerHeight: 'readonly', getComputedStyle: 'readonly', requestAnimationFrame: 'readonly',
         Promise: 'readonly', Number: 'readonly', Math: 'readonly',
@@ -45,9 +45,10 @@ export default tseslint.config(
   },
   {
     // Node-only tooling and tests: these never ship to a browser.
-    files: ['**/test/**/*.ts', 'tools/**/*.mjs', 'apps/studio/server.mjs', '*.config.ts', 'eslint.config.js'],
+    files: ['**/test/**/*.ts', 'tools/**/*.mjs', 'apps/studio/server.mjs', 'apps/console/**/*.mjs', '*.config.ts', 'eslint.config.js'],
     languageOptions: {
       globals: {
+        setTimeout: 'readonly', clearTimeout: 'readonly',
         console: 'readonly', process: 'readonly', Buffer: 'readonly',
         URL: 'readonly', URLSearchParams: 'readonly', TextEncoder: 'readonly', TextDecoder: 'readonly',
         __dirname: 'readonly', __filename: 'readonly',

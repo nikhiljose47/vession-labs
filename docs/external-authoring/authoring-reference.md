@@ -1,0 +1,363 @@
+# Vession external authoring reference — `schemaVersion: 1`
+
+**Status:** published contract for lesson sources written outside this repository (by a person, by
+ChatGPT, Codex, Claude or any other agent). It describes the **existing** Vession authoring format
+exactly as the compiler in `packages/authoring/` accepts it. It is a description, not a second
+dialect: there is one authoring format and one compiler.
+
+- Machine-readable schema: [`packages/authoring/schema/lesson.schema.json`](../../packages/authoring/schema/lesson.schema.json)
+  (JSON Schema draft 2020-12, `$id: urn:vession:authoring:lesson:1`). Validate against it before delivery.
+- Normative specifications: [`docs/spec/03-authoring-codec.md`](../spec/03-authoring-codec.md) §1 and
+  [`docs/spec/02-wire-protocol.md`](../spec/02-wire-protocol.md) §2–§8. Where this page and the schema
+  disagree, **the schema wins**; where the schema and the specifications disagree, that is a bug — report it.
+- Compile decisions (ID numbering, string order, defaults): [ADR 0005](../decisions/0005-authoring-format-and-compiler.md).
+
+This file is self-contained on purpose, so an agent with no access to the repository can author from
+it alone. It is safe to paste whole into a prompt.
+
+---
+
+## 1. Hard rules
+
+1. **Do not invent operations, object kinds, enum values or fields.** Only what is listed here exists.
+   `additionalProperties: false` applies everywhere; an unknown key is a compile error, not a warning.
+2. **No executable content.** A lesson carries data only: no scripts, no expressions beyond the bounded
+   AST in §9, no URLs, no HTML, no `eval`. Lesson data is treated as untrusted at playback.
+3. **No capability you were not told exists.** If a teaching idea needs something unsupported, author a
+   passive (non-interactive) version that still teaches it, and report the gap in writing. Never imply a
+   feature nearly works.
+4. **Mathematics must be correct in every visible state**, including part-way through an animation and at
+   the end of an interaction. A diagram that misrepresents a definition is a defect, not a simplification.
+5. **Output exactly one JSON document.** UTF-8, no comments, no trailing commas, no duplicate keys,
+   at most 10 MB.
+
+---
+
+## 2. Units, coordinates, identifiers
+
+| Thing | Rule |
+|---|---|
+| Time | 1 tick = 100 ms. Ticks are integers. Authoring ticks are **absolute within their scene** (scene tick 0 = scene start). The encoder converts them to delta times. |
+| Lesson duration | Sum of the `durationTicks` of the scenes named in `main`. Maximum 9000 ticks (15 min). A branch scene is capped at 1800 ticks. |
+| Event time | `0 <= tick < durationTicks` of its scene. Events must be listed in non-decreasing tick order; events sharing a tick run in listed order. |
+| Coordinates | Integer logical units inside the scene's `view` box, origin top-left, **y increases downward**. Range ±32768. |
+| Angles | Tenths of a degree (900 = 90°), positive clockwise on screen. |
+| Opacity | Permille, 0–1000. |
+| Fixed point | Simulation values and numeric labels are "milli" integers: 1000 = 1.0. |
+| Identifiers | Slugs matching `^[A-Za-z0-9][A-Za-z0-9_-]*$`, at most 64 characters. Object ids are unique **within a scene** and are never reused after `DELETE`. Scene, question, asset, simulation and narration ids are unique lesson-wide. |
+
+The compiler assigns the numeric wire ids; you never write them.
+
+---
+
+## 3. Document shape
+
+```json
+{
+  "$schema": "../../packages/authoring/schema/lesson.schema.json",
+  "schemaVersion": 1,
+  "metadata": { },
+  "main": ["scene-id", "..."],
+  "scenes": [ ],
+  "questions": [ ],
+  "assets": [ ],
+  "simulations": [ ],
+  "narration": [ ]
+}
+```
+
+`schemaVersion`, `metadata`, `main` and `scenes` are required. `questions`, `assets`, `simulations`
+and `narration` are optional and may be empty arrays. `$schema` is optional and ignored by the compiler.
+
+### metadata (all fields required)
+
+| Field | Type | Notes |
+|---|---|---|
+| `lessonId` | slug | Stable. A review tool keeps it unchanged; do not rename it. |
+| `revision` | integer ≥ 1 | |
+| `title` | string | |
+| `locale` | string | BCP-47, e.g. `en-IN`. Do not change the one you were given. |
+| `classLevel` | integer ≥ 1 | |
+| `subject`, `chapter`, `division` | string | |
+| `objectives` | string[] | What the learner should be able to do afterwards. |
+| `sourceRefs` | string[] | Attribution for every source used. Keep every entry you were given. |
+| `layout` | `0` | The only layout profile in v1 (adaptive). |
+
+### scenes[]
+
+| Field | Type | Notes |
+|---|---|---|
+| `id` | slug | Unique. Scenes not listed in `main` are remediation/branch scenes. |
+| `title` | string | Rendered in the title region; also produces the scene's `SCENE_INIT`. |
+| `durationTicks` | integer ≥ 1 | |
+| `view` | `[width, height]` | Optional, each 1–8192; default `[1000, 750]`. The diagram's local coordinate box. |
+| `events` | event[] | See §4. Never write `SCENE_INIT` yourself — the compiler emits it. |
+
+A scene change resets the board, the camera and all object ids. Nothing survives a scene boundary.
+Every animation a scene starts must finish before the scene ends.
+
+---
+
+## 4. Events
+
+Every event is `{"tick": <int>, "op": "<NAME>", ...fields}`. The fields are **named**, and every field
+listed below is required for that op unless stated otherwise.
+
+| `op` | Fields | Meaning |
+|---|---|---|
+| `ADD` | `id`, `kind`, `geom`, optional `parent` (slug or null), `layer` (int), `style` | Create an object. See §5, §6. |
+| `SET_GEOM` | `id`, `geom` | Replace the whole typed geometry. Cancels a running `MORPH`. |
+| `PATCH_STYLE` | `id`, `style` | Change style properties; a `null` value resets that property to its default. |
+| `SET_VISIBLE` | `id`, `visible` (bool) | Hide/show without deleting. |
+| `DELETE` | `id` | Remove the object (and a group's descendants). Later references are errors. |
+| `CLEAR` | `scope` 0–3 | 0 all board objects, 1 diagram region, 2 content/example/caption, 3 compare regions. |
+| `SET_LAYER` | `id`, `layer` (int) | Draw order; ties broken by creation order. |
+| `ANCHOR` | `id`, `property` 1–3, `anchor` | Keep a label attached to geometry. See §7. |
+| `REPARENT` | `id`, `parent` (slug or null), `layer` | No cycles. |
+| `ANIMATE` | `id`, `property` 1–5, `to`, `duration`, `easing` 0–3 | See §8. |
+| `REVEAL` | `id`, `duration`, `mode` 0–2 | Progressive appearance: 0 stroke drawing, 1 text grapheme, 2 fade. |
+| `MORPH` | `id`, `geom`, `duration`, `easing` | Interpolate to another geometry of the **same type and topology**. |
+| `FOCUS` | `id` (slug or null to reset), `duration`, `dim` 0–1000 | Dim everything else. |
+| `CAMERA` | `region` (0, 5 or 6), `cx`, `cy`, `zoom`, `duration`, `easing` | Zoom 1000–8000 permille. |
+| `RESET_CAMERA` | `region` (0, 5 or 6) | |
+| `HIGHLIGHT` | `id`, `color`, `width` ≥ 1, `duration` ≥ 1 | Transient outline overlay; does not change the object's own style. |
+| `LAYOUT` | `mode` 0–3 | 0 adaptive, 1 diagram only, 2 text only, 3 compare. |
+| `SET_TEXT` | `id`, `text` | Replace the text of a `diagramText`, `reflowText` or `formula`. |
+| `EXPLAIN` | `id`, `text` | A local explanation attached to an object. |
+| `CHECKPOINT` | `concept` (string) | Records that a concept was taught. Not a seek marker. |
+| `QUESTION_SHOW` | `question` (slug), `policy` 0–1 | 0 available below the board, 1 blocking checkpoint. |
+| `BRANCH` | `question` (slug), `wrongScene` (slug), `maxVisits` 1–3 | Must follow a blocking `QUESTION_SHOW` at the same tick. |
+| `SIM_START` | `sim` (slug), `policy` 0–2 | 0 passive, 1 pause for an explicit Continue, 2 optional exploration (the first student change pauses the clock). |
+| `SIM_END` | `sim` (slug), `reset` (bool) | Geometry keeps its last simulated value unless `reset` is true. |
+| `SET_VAR` | `sim` (slug), `variable` (int varId), `valueMilli` (int) | Author-driven change to a simulation input. |
+| `NARRATE` | `cue` (slug) | Starts a narration cue; must match a `narration` entry's scene and `startTick`. |
+| `STOP_NARRATION` | — | |
+| `INTERACT` | see §10 | Object-First Interaction. |
+| `END` | — | Optional, last event of the lesson only. |
+
+---
+
+## 5. Object kinds and their `geom`
+
+`kind` is one of the names below; `geom` is a positional array of exactly the listed items.
+
+| `kind` | `geom` |
+|---|---|
+| `circle` | `[cx, cy, r]` |
+| `line` | `[x1, y1, x2, y2]` |
+| `rect` | `[x, y, w, h, cornerRadius]` |
+| `ellipse` | `[cx, cy, rx, ry]` |
+| `path` | `[commands]` — each command `[0,x,y]` move, `[1,x,y]` line, `[2,cx,cy,x,y]` quadratic, `[3,c1x,c1y,c2x,c2y,x,y]` cubic, `[4]` close. The first must be a move. |
+| `polygon` | `[[[x,y], ...], closed]` |
+| `diagramText` | `[x, y, text, anchor]` — anchor 0 start, 1 middle, 2 end. `y` is the text **baseline**. |
+| `reflowText` | `[region, order, text]` — flowing text outside the diagram. |
+| `formula` | `[region, order, latex]` — restricted notation; see the limitation in §12. |
+| `image` | `[assetSlug, x, y, w, h, fit]` — `fit` is 0 (contain) in v1. |
+| `group` | `[x, y, w, h, region, viewW, viewH]` |
+| `arc` | `[cx, cy, r, startTenths, sweepTenths, sector]` |
+| `arrow` | `[x1, y1, x2, y2, headSize]` |
+| `graph` | `[x, y, w, h, xMinMilli, xMaxMilli, yMinMilli, yMaxMilli, stepXMilli, stepYMilli, series]` — series is a list of `[kind, data]`, kind 1 sampled points `[[xMilli,yMilli], ...]`, kind 2 an expression AST (§9) using variable id 0 as x. |
+| `primitive3d` | `[x, y, w, h, shape, params]` — shape 1 cube `[edge]`, 2 sphere `[r]`, 3 cylinder `[r,h]`, 4 cone `[r,h]`, 5 molecule `[atoms,bonds]`, 6 approved asset `[assetSlug]`. |
+| `numericLabel` | `[x, y, valueMilli, decimals, prefix, suffix]` |
+
+**Regions** (for `reflowText`, `formula` and `group`): 0 diagram, 1 title, 2 content, 3 example,
+4 caption, 5 compare-left, 6 compare-right. `reflowText` and `formula` must be root objects (no `parent`).
+
+Layout: title is a band across the top, caption a band across the bottom; the diagram and the
+content/example regions share the middle — side by side at ≥ 768 CSS px (roughly 55/45), stacked with
+the diagram on top below that.
+
+> **Known limitation — one text object per region at a time.** Blocks in the same region are drawn at
+> the same position and overlap. `order` sorts them but does not stack them. Use `title`, `content`,
+> `example` and `caption` for at most four simultaneous text blocks, and `SET_TEXT` to update one in
+> place. See `packages/runtime/src/render/svg.ts` (`renderText`).
+
+---
+
+## 6. Style
+
+`style` is an object; every property is optional. On `ADD`, omitted properties take the defaults; on
+`PATCH_STYLE`, omitted properties are left alone and `null` resets to the default.
+
+| Property | Value | Default |
+|---|---|---|
+| `color` | palette name or `#RRGGBB` | `black` |
+| `fill` | palette name, `#RRGGBB`, or `null` for transparent | transparent |
+| `width` | integer ≥ 1 (logical units) | 2 |
+| `opacity` | 0–1000 | 1000 |
+| `rotation` | signed tenths of a degree | 0 |
+| `dash` | array of positive integers; `[]` is solid | solid |
+| `fontSize` | `[0, token 0..7]` or `[1, size]` | body / 24 logical units for diagram text |
+| `extended` | `{ fontWeight: 400\|600\|700, fontRole: 0..3, alt: string, lineCap: 0..2 }` | regular, sans |
+
+Palette: `black` `#000000`, `white` `#FFFFFF`, `blue` `#0057B8`, `red` `#C62828`, `green` `#007A42`,
+`orange` `#B84D00`, `purple` `#6A1B9A`, `teal` `#007C83`. Font tokens: 0 body, 1 small, 2 subtitle,
+3 title, 4 large, 5 tiny diagram label, 6 equation, 7 emphasis. Font roles: 0 sans, 1 serif, 2 mono,
+3 handwriting.
+
+**Visual defaults to keep:** a white board, black strokes and text, colour used sparingly and never as
+the only signal (always say it in words too).
+
+---
+
+## 7. Anchors
+
+`ANCHOR` keeps one object attached to another: `{"op":"ANCHOR","id":"label","property":1,"anchor":["chord",4,0,0,-25]}`.
+
+- `property`: 1 the object's position, 2 a line's start, 3 a line's end.
+- `anchor`: `[sourceSlug, kind, param, offsetX, offsetY]`, or `null` to detach.
+- `kind`: 1 centre, 2 start, 3 end, 4 midpoint, 5 point on a circle's edge at `param` tenths of a degree.
+- The anchored object and its source must share the same parent. Anchors may not form a cycle.
+
+---
+
+## 8. Animation
+
+`ANIMATE` properties: 1 translation (`to` is `[x, y]`, an offset from the base geometry, starting at
+`[0,0]`), 2 rotation (tenths), 3 scale (permille, positive), 4 opacity (permille), 5 3D orientation
+(`[yawTenths, pitchTenths]`). Easing: 0 linear, 1 ease-in, 2 ease-out, 3 ease-in-out.
+
+Two animations may not overlap on the same property of the same object. An animation may not run past
+the end of its scene. `MORPH` needs the same geometry type and the same topology (same point count);
+otherwise hide and show instead.
+
+---
+
+## 9. Simulations
+
+A simulation gives the student live, bounded control over named variables, which drive authored object
+geometry through expressions. The runtime, not the lesson, does the arithmetic.
+
+```json
+{"id":"chord","templateId":1,"description":"Circle and chord",
+ "variables":[[0,"Radius",10000,80000,1000,39000],[1,"Offset fraction",-1000,1000,10,500]],
+ "bindings":[["chord-line",4,[3,[0,300000],[4,[0,160000],[6,[3,[0,1000],[4,[1,1],[1,1]]]]]]]]}
+```
+
+- `templateId`: 1 circle-chord, 2 coordinate graph, 3 number classification, 4 triangle angle,
+  5 primitive-3D exploration.
+- `variables[]`: `[varId, name, minMilli, maxMilli, stepMilli, initialMilli]`. Values are milli
+  (1000 = 1.0); the step must be positive and the initial value must be in range and on the grid.
+- `bindings[]`: `[objectSlug, propertyId, expression]`. Bindable property ids: 1 x, 2 y, 3 radius,
+  4 x1, 5 y1, 6 x2, 7 y2, 8 width, 9 height, 10 rotationTenths, 11 angleStartTenths,
+  12 angleSweepTenths, 13 numeric value (milli). The object must be in the scene that starts the
+  simulation, and its type must accept that property.
+- **Expression AST** (all operands milli): `[0,constant]`, `[1,varId]`, `[2,a,b]` add, `[3,a,b]`
+  subtract, `[4,a,b]` multiply, `[5,a,b]` divide, `[6,a]` sqrt, `[7,a]` sin (degrees), `[8,a]` cos
+  (degrees), `[9,a,b]` min, `[10,a,b]` max, `[11,a]` abs. Depth ≤ 16, nodes ≤ 128. Nothing else is
+  allowed; there is no variable-to-variable reference and no cycles.
+- A simulation must be started in exactly one scene.
+
+Templates 1 and 4 also render their own small diagram with a draggable handle **when the simulation
+declares at least two variables** (first = radius or angle A, second = offset fraction or angle B).
+With one variable only, the player shows sliders and the authored board objects alone.
+
+---
+
+## 10. Object-First Interaction (`INTERACT`)
+
+A student acts on the real object on the board, not on a control beside it. All ten fields are required.
+
+```json
+{"tick":330,"op":"INTERACT","interaction":1,"mode":1,"object":"chord-centre","target":null,
+ "prompt":"Tap the longest chord.","flags":1,"snap":0,"bounds":[],
+ "success":"It passes through the centre, so it is a diameter — the longest chord.",
+ "retry":"Compare the three chords: the longest passes through the centre."}
+```
+
+| Field | Value |
+|---|---|
+| `interaction` | integer ≥ 1, unique across the whole lesson |
+| `mode` | 1 tap-select, 2 drag-move, 3 drag-drop, 4 tap-reveal |
+| `object` | the slug of an object already visible on the board |
+| `target` | drag-drop only; `null` otherwise |
+| `prompt` | the on-board instruction (required, non-empty) |
+| `flags` | bitmask 0–15: 1 blocking (pause the clock until done or skipped), 2 move on x only, 4 move on y only, 8 keep the offset until the next redraw |
+| `snap` | drag-drop snap radius in logical units; 0 otherwise |
+| `bounds` | drag-move only: `[minX, minY, maxX, maxY]`; `[]` otherwise |
+| `success` | what the student is told when it is done (for tap-reveal, the text revealed) |
+| `retry` | what is said after a wrong action |
+
+Rules the authoring review enforces:
+
+- The object must be **visible before** the interaction starts (add it at an earlier tick).
+- `prompt`, `success` and `retry` must all be present; `retry` must not simply repeat `prompt`.
+- A **blocking** interaction may not be the only teaching in its scene: a student who skips it must
+  still learn the idea from the drawing, text or narration.
+- One interaction is active at a time. There is no arbitration between overlapping ones.
+
+**Supported today:** tap-select, tap-reveal, bounded drag-move, drag-drop with snap; automatic pause
+and resume; keyboard routes (Enter/Space, arrow keys) and a Skip control; a 44-px touch pad added
+automatically around small targets; transparent hotspot shapes over an image.
+
+**Not available — never author these:** interactive resize, rotate, pinch-zoom and 3D manipulation
+(deferred); freehand or handwritten answers and dragging terms in an equation (unsupported).
+Student movement is a **transient visual offset**: it never changes the lesson's geometry or state, so
+an interaction cannot make the drawing semantically different afterwards. If a concept needs that,
+author the result as an authored step and say so.
+
+---
+
+## 11. Questions, assets, narration
+
+**questions[]** — `{id, kind, prompt, options, correct, explanation, concept}`.
+Kind 1 MCQ (2–6 options, `correct` is a zero-based index), 2 multi-select (2–6 options, `correct` is a
+sorted array of indices), 3 numeric (`options` empty, `correct` is `[expectedMilli, toleranceMilli]`).
+`explanation` is required, and should say *why*, not just "correct". These are practice questions
+judged locally; they are not an examination.
+
+**assets[]** — `{id, kind, sha256, sizeBytes, mime, width, height, durationTicks, alt}`. Kind 1 image,
+2 audio, 3 model. `sha256` is 64 lowercase hex characters of the exact file. Unused dimensions are 0.
+`alt` is required for anything meaningful. **A lesson never contains a URL**: the delivery manifest maps
+assets to locations. Do not invent an asset you cannot hash; prefer drawing with vector primitives.
+
+**narration[]** — `{id, scene, startTick, durationTicks, text, audio, offsetTicks}`. `audio` is an
+asset slug or `null` for text/TTS only; `offsetTicks` is 0 unless a recording starts partway in. Cues
+within a scene must not overlap, and `startTick + durationTicks <= durationTicks` of the scene. Each
+cue needs a matching `NARRATE` event at its `startTick` in its scene. The same text is the caption, so
+the lesson must still teach with the sound off.
+
+---
+
+## 12. Limits and known limitations
+
+Hard caps (exceeding one is a compile error): main ≤ 9000 ticks, branch ≤ 1800; ≤ 100 scenes;
+≤ 50 000 events; ≤ 2000 live objects per scene; ≤ 4096 path commands; ≤ 100 000 points;
+nesting depth ≤ 16; ≤ 10 000 strings, each ≤ 16 384 bytes; ≤ 200 questions; ≤ 50 simulations with
+≤ 32 variables and ≤ 128 bindings each; ≤ 128 assets; canonical lesson ≤ 2 MB.
+
+Limitations worth planning around:
+
+- **One text block per region** (see §5).
+- **`formula` renders a readable text fallback**, not typeset mathematics: an approved typesetter has
+  not been selected. Prefer plain `reflowText` for simple equations such as `Diameter = 2 × radius`.
+- **Diagram label size scales with the diagram.** On a 320-px-wide phone a 24-unit label can fall below
+  12 CSS px. Keep the `view` box tight around the drawing and set `fontSize` `[1, 30]` or larger on
+  diagram labels.
+- **A wrong tap in `TAP_SELECT` is silent**: only the named object responds, so `retry` is not shown in
+  that mode. Phrase the `prompt` so the student knows what to look for.
+- Touch, stylus, physical devices and screen readers are **not yet verified** for interactions.
+
+---
+
+## 13. Validate before you deliver
+
+Validate against the JSON Schema with any draft 2020-12 validator. Inside this repository:
+
+```powershell
+npm run vession -- validate lessons/examples/<lessonId>.json
+```
+
+```powershell
+npm run vession -- compile lessons/examples/<lessonId>.json --out local/<lessonId>.ves --manifest local/<lessonId>.manifest.json
+```
+
+```powershell
+npm run caretaker -- review --lesson <lessonId>
+```
+
+Every diagnostic carries a JSON Pointer into your source, for example
+`/scenes/0/events/3/geom/2`, so an error names the exact field. No bytes are produced when there is an
+error. The same source always compiles to the same bytes.
+
+See [`README.md`](README.md) in this folder for where to put the file and how it is reviewed.

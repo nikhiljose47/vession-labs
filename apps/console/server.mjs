@@ -1,0 +1,305 @@
+#!/usr/bin/env node
+/**
+ * Vession Console: a very small local GUI over the existing command-line tools.
+ *
+ * It adds no capability of its own. Every action is one of the existing `vession` or `caretaker`
+ * commands, started with a fixed argument list and no shell, so a browser can only choose a lesson
+ * id and a switch, never a command. It binds the loopback interface only, refuses any Host header
+ * that is not loopback, and needs a per-run secret token on every API call. It writes only under
+ * local/ and never runs the human-only Caretaker steps (apply, mark, approve, knowledge, release).
+ * It holds no model credential: "Ask my AI" is the existing `create --provider`, which reads the
+ * git-ignored local/caretaker.json, and it needs an explicit confirmation each time.
+ */
+import { spawn } from 'node:child_process';
+import { createHash, randomBytes, randomUUID, timingSafeEqual } from 'node:crypto';
+import { createReadStream, existsSync, mkdirSync, readFileSync, readdirSync, realpathSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { createServer } from 'node:http';
+import { extname, join, relative, resolve, sep } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { SLUG_RE, SOURCE_DIRS, buildIntake, parseRef, readLessonText, reportRunId } from './lib.mjs';
+
+const ROOT = realpathSync(fileURLToPath(new URL('../..', import.meta.url)));
+const port = Number(process.env.VESSION_CONSOLE_PORT ?? 4175);
+if (!Number.isInteger(port) || port < 1024 || port > 65535) {
+  process.stderr.write('VESSION_CONSOLE_PORT must be an integer between 1024 and 65535.\n');
+  process.exit(2);
+}
+const TOKEN = randomBytes(24).toString('hex');
+const MAX_BODY = 11_000_000;
+const MAX_OUTPUT = 300_000;
+const JOB_TIMEOUT_MS = 20 * 60_000;
+const RUN_RE = /^[A-Za-z0-9._-]{1,80}$/;
+const SHOT_RE = /^[A-Za-z0-9._-]{1,120}\.png$/;
+const VESSION_CLI = 'tools/build/dist/cli.js';
+const CARETAKER_CLI = 'tools/caretaker/dist/cli.js';
+const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.map': 'application/json; charset=utf-8' };
+
+const indexHtml = readFileSync(join(ROOT, 'apps/console/index.html'), 'utf8');
+const importMap = /<script type="importmap">([\s\S]*?)<\/script>/.exec(indexHtml)?.[1] ?? '';
+const CSP = [
+  "default-src 'none'", `script-src 'self' 'sha256-${createHash('sha256').update(importMap).digest('base64')}'`,
+  "style-src 'self' 'unsafe-inline'", "img-src 'self' data: blob:", "media-src 'self' blob:", "connect-src 'self'",
+  "base-uri 'none'", "form-action 'none'", "frame-ancestors 'none'",
+].join('; ');
+
+const send = (res, status, body, type = 'application/json; charset=utf-8') => {
+  const data = typeof body === 'string' || body instanceof Uint8Array ? body : JSON.stringify(body);
+  res.writeHead(status, { 'Content-Type': type, 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff', 'Content-Security-Policy': CSP });
+  res.end(data);
+};
+const fail = (res, status, message) => send(res, status, { error: message });
+
+function readBody(req) {
+  return new Promise((done, reject) => {
+    const chunks = [];
+    let size = 0;
+    req.on('data', (chunk) => {
+      size += chunk.length;
+      if (size > MAX_BODY) { reject(new Error('too large')); req.destroy(); return; }
+      chunks.push(chunk);
+    });
+    req.on('end', () => done(Buffer.concat(chunks).toString('utf8')));
+    req.on('error', reject);
+  });
+}
+
+const authorised = (req) => {
+  const given = Buffer.from(String(req.headers['x-console-token'] ?? ''));
+  const want = Buffer.from(TOKEN);
+  return given.length === want.length && timingSafeEqual(given, want);
+};
+
+/** A path under the repository, or null if it escapes (including through links). */
+function inside(rel) {
+  try {
+    const actual = realpathSync(resolve(ROOT, rel));
+    const back = relative(ROOT, actual);
+    return back === '..' || back.startsWith(`..${sep}`) ? null : actual;
+  } catch { return null; }
+}
+
+function listLessons() {
+  const out = [];
+  for (const [dir, rel] of Object.entries(SOURCE_DIRS)) {
+    const abs = join(ROOT, rel);
+    if (!existsSync(abs)) continue;
+    for (const file of readdirSync(abs).sort()) {
+      const id = file.endsWith('.json') ? file.slice(0, -5) : '';
+      if (SLUG_RE.test(id) && statSync(join(abs, file)).isFile()) out.push({ ref: `${dir}/${id}`, id, dir });
+    }
+  }
+  return out;
+}
+
+function listRuns() {
+  const base = join(ROOT, 'reports');
+  if (!existsSync(base)) return [];
+  return readdirSync(base).filter((n) => RUN_RE.test(n) && statSync(join(base, n)).isDirectory()).sort().reverse().slice(0, 25).map((name) => {
+    let decision = null;
+    try { decision = JSON.parse(readFileSync(join(base, name, 'report.json'), 'utf8')).decision ?? null; } catch { /* a run with no report.json */ }
+    return { name, decision };
+  });
+}
+
+/** Save under local/lessons, keeping the previous version, as Studio does. */
+function saveLesson(id, text) {
+  const dir = join(ROOT, SOURCE_DIRS.local);
+  mkdirSync(dir, { recursive: true });
+  const path = join(dir, `${id}.json`);
+  if (existsSync(path) && readFileSync(path, 'utf8') !== text) {
+    const history = join(dir, '.history', id);
+    mkdirSync(history, { recursive: true });
+    writeFileSync(join(history, `${new Date().toISOString().replace(/:/g, '')}.json`), readFileSync(path));
+  }
+  const temporary = `${path}.tmp`;
+  writeFileSync(temporary, text);
+  renameSync(temporary, path);
+}
+
+// --- jobs: one command at a time, each an existing CLI with a fixed argument list ------------------
+
+const jobs = new Map();
+let running = null;
+
+function argvFor(action, body) {
+  if (action === 'doctor') return { args: [CARETAKER_CLI, 'doctor'], label: 'Check setup' };
+  if (action === 'create') {
+    const id = String(body.lessonId ?? '');
+    if (!SLUG_RE.test(id)) return { error: 'Unknown lesson id.' };
+    const chapter = `local/chapters/${id}`;
+    const base = [CARETAKER_CLI, 'create', '--chapter', chapter, '--lesson', id];
+    if (body.mode === 'provider') {
+      if (body.confirmSend !== true) return { error: 'Tick the box to confirm the brief may be sent to your AI tool.' };
+      return { args: [...base, '--provider'], label: 'Create with my AI' };
+    }
+    if (body.mode === 'reply') {
+      if (!existsSync(join(ROOT, chapter, 'reply.json'))) return { error: 'Paste the AI reply first.' };
+      return { args: [...base, '--response', `${chapter}/reply.json`], label: 'Check pasted AI reply' };
+    }
+    return { args: base, label: 'Make hand-off prompt' };
+  }
+  const ref = parseRef(body.ref);
+  if (!ref || !existsSync(join(ROOT, ref.rel))) return { error: 'Choose a lesson first.' };
+  if (action === 'validate') return { args: [VESSION_CLI, 'validate', ref.rel], label: `Validate ${ref.id}` };
+  if (action === 'compile') {
+    mkdirSync(join(ROOT, 'local/console'), { recursive: true });
+    return { args: [VESSION_CLI, 'compile', ref.rel, '--out', `local/console/${ref.id}.ves`, '--manifest', `local/console/${ref.id}.manifest.json`], label: `Compile ${ref.id}` };
+  }
+  if (action === 'review') return { args: [CARETAKER_CLI, 'review', '--lesson', ref.id, '--source', ref.rel], label: `Review ${ref.id}` };
+  return { error: 'Unknown action.' };
+}
+
+function startJob(action, body) {
+  if (running) return { error: 'Another command is still running. Wait for it to finish.', status: 409 };
+  const made = argvFor(action, body);
+  if (made.error) return { error: made.error, status: 400 };
+  const job = { id: randomUUID(), action, label: made.label, status: 'running', exitCode: null, output: '', runId: null, lessonId: body.lessonId ?? null };
+  jobs.set(job.id, job);
+  while (jobs.size > 20) jobs.delete(jobs.keys().next().value);
+  running = job;
+  const finish = (code, note) => {
+    if (job.status !== 'running') return;
+    if (note) job.output += `\n${note}\n`;
+    job.status = 'done';
+    job.exitCode = code;
+    job.runId = reportRunId(job.output);
+    clearTimeout(timer);
+    running = null;
+  };
+  // process.execPath + a fixed script path + a validated id: no shell, so nothing is interpreted.
+  const child = spawn(process.execPath, made.args, { cwd: ROOT, windowsHide: true, env: process.env });
+  const add = (chunk) => { if (job.output.length < MAX_OUTPUT) job.output += chunk.toString('utf8'); };
+  child.stdout.on('data', add);
+  child.stderr.on('data', add);
+  const timer = setTimeout(() => { child.kill(); finish(124, 'Stopped: the command ran for more than 20 minutes.'); }, JOB_TIMEOUT_MS);
+  child.on('error', (error) => finish(2, `Could not start: ${error.message}`));
+  child.on('close', (code) => finish(code ?? 1));
+  return { job };
+}
+
+const publicJob = ({ id, action, label, status, exitCode, output, runId, lessonId }) => ({ id, action, label, status, exitCode, output, runId, lessonId });
+
+// --- HTTP -------------------------------------------------------------------------------------------
+
+function allowedStatic(pathname) {
+  if (pathname === '/apps/console/console.js') return pathname.slice(1);
+  const match = /^\/packages\/(protocol|codec|runtime|player)\/dist\/[A-Za-z0-9_./-]+\.m?js$/.exec(pathname);
+  return match ? pathname.slice(1) : null;
+}
+
+const server = createServer(async (req, res) => {
+  if (!new Set([`127.0.0.1:${port}`, `localhost:${port}`]).has(String(req.headers.host ?? ''))) return fail(res, 403, 'forbidden host');
+  let url;
+  try { url = new URL(req.url ?? '/', `http://127.0.0.1:${port}`); } catch { return fail(res, 400, 'bad request'); }
+  const pathname = url.pathname;
+  const q = (name) => url.searchParams.get(name) ?? '';
+
+  try {
+    if (req.method === 'GET' && (pathname === '/' || pathname === '/apps/console/index.html')) {
+      return send(res, 200, indexHtml.replace('__CONSOLE_TOKEN__', TOKEN), MIME['.html']);
+    }
+    if (req.method === 'GET' && !pathname.startsWith('/api/')) {
+      const relativePath = allowedStatic(pathname);
+      const actual = relativePath ? inside(relativePath) : null;
+      if (!actual || !statSync(actual).isFile()) return fail(res, 404, 'not found');
+      res.writeHead(200, { 'Content-Type': MIME[extname(actual)] ?? 'application/octet-stream', 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff', 'Content-Security-Policy': CSP });
+      return createReadStream(actual).pipe(res);
+    }
+    if (!pathname.startsWith('/api/')) return fail(res, 405, 'method not allowed');
+    if (!authorised(req)) return fail(res, 403, 'missing or wrong console token');
+
+    if (req.method === 'GET') {
+      if (pathname === '/api/lessons') return send(res, 200, { lessons: listLessons() });
+      if (pathname === '/api/lesson') {
+        const ref = parseRef(q('ref'));
+        const path = ref && join(ROOT, ref.rel);
+        return path && existsSync(path) ? send(res, 200, { text: readFileSync(path, 'utf8') }) : fail(res, 404, 'unknown lesson');
+      }
+      if (pathname === '/api/job') {
+        const job = jobs.get(q('id'));
+        return job ? send(res, 200, publicJob(job)) : fail(res, 404, 'unknown job');
+      }
+      if (pathname === '/api/runs') return send(res, 200, { runs: listRuns() });
+      if (pathname === '/api/report') {
+        const run = q('run');
+        const path = RUN_RE.test(run) ? inside(`reports/${run}/report.md`) : null;
+        return path ? send(res, 200, { text: readFileSync(path, 'utf8') }) : fail(res, 404, 'unknown run');
+      }
+      if (pathname === '/api/shots') {
+        const run = q('run');
+        const dir = RUN_RE.test(run) ? inside(`reports/${run}/evidence/screens`) : null;
+        return send(res, 200, { files: dir ? readdirSync(dir).filter((f) => SHOT_RE.test(f)).sort() : [] });
+      }
+      if (pathname === '/api/shot') {
+        const [run, file] = [q('run'), q('file')];
+        const path = RUN_RE.test(run) && SHOT_RE.test(file) ? inside(`reports/${run}/evidence/screens/${file}`) : null;
+        return path ? send(res, 200, readFileSync(path), 'image/png') : fail(res, 404, 'unknown screenshot');
+      }
+      if (pathname === '/api/output') {
+        const ref = parseRef(q('ref'));
+        const kind = q('kind') === 'manifest' ? 'manifest.json' : 'ves';
+        const path = ref ? inside(`local/console/${ref.id}.${kind}`) : null;
+        return path ? send(res, 200, readFileSync(path), 'application/octet-stream') : fail(res, 404, 'not compiled yet');
+      }
+      if (pathname === '/api/draft') {
+        const run = q('run');
+        const dir = RUN_RE.test(run) ? inside(`reports/${run}/draft`) : null;
+        const names = dir ? readdirSync(dir).filter((f) => f.endsWith('.json')).sort() : [];
+        return send(res, 200, { files: names });
+      }
+      return fail(res, 404, 'not found');
+    }
+
+    if (req.method !== 'POST') return fail(res, 405, 'method not allowed');
+    if (!String(req.headers['content-type'] ?? '').startsWith('application/json')) return fail(res, 415, 'JSON required');
+    let body;
+    try { body = JSON.parse(await readBody(req)); } catch { return fail(res, 400, 'invalid JSON body'); }
+    if (body === null || typeof body !== 'object') return fail(res, 400, 'JSON object required');
+
+    if (pathname === '/api/run') {
+      const started = startJob(String(body.action ?? ''), body);
+      return started.error ? fail(res, started.status, started.error) : send(res, 200, publicJob(started.job));
+    }
+    if (pathname === '/api/lesson') {
+      const read = readLessonText(body.text);
+      if (read.error) return fail(res, 400, read.error);
+      saveLesson(read.id, read.text);
+      return send(res, 200, { ref: `local/${read.id}`, id: read.id, unwrapped: read.unwrapped });
+    }
+    if (pathname === '/api/brief') {
+      const built = buildIntake(body.brief);
+      if (built.error) return fail(res, 400, built.error);
+      const dir = join(ROOT, 'local/chapters', built.lessonId);
+      mkdirSync(dir, { recursive: true });
+      writeFileSync(join(dir, 'intake.yaml'), built.yaml);
+      const put = (name, value) => {
+        const path = join(dir, name);
+        const text = typeof value === 'string' ? value.trim() : '';
+        if (text === '') { rmSync(path, { force: true }); return; }
+        if (text.length > 90_000) throw new Error(`${name} is too long`);
+        writeFileSync(path, `${text}\n`);
+      };
+      put('notes.md', body.notes); // reference text the Caretaker reads as data
+      put('reply.json', body.reply); // a pasted AI reply, checked by `create --response`
+      return send(res, 200, { lessonId: built.lessonId, chapter: `local/chapters/${built.lessonId}` });
+    }
+    if (pathname === '/api/adopt') {
+      // Copy a Caretaker draft into local/lessons. A person clicking this is the human step;
+      // it is not `caretaker apply` and it never touches lessons/examples.
+      const [run, file] = [String(body.run ?? ''), String(body.file ?? '')];
+      const source = RUN_RE.test(run) && /^[A-Za-z0-9._-]{1,120}\.json$/.test(file) ? inside(`reports/${run}/draft/${file}`) : null;
+      if (!source) return fail(res, 404, 'unknown draft');
+      const read = readLessonText(readFileSync(source, 'utf8'));
+      if (read.error) return fail(res, 400, read.error);
+      saveLesson(read.id, read.text);
+      return send(res, 200, { ref: `local/${read.id}`, id: read.id });
+    }
+    return fail(res, 404, 'not found');
+  } catch (error) {
+    return fail(res, 500, error instanceof Error && /too long/.test(error.message) ? error.message : 'internal error');
+  }
+});
+
+server.listen(port, '127.0.0.1', () => {
+  process.stdout.write(`Vession Console: http://127.0.0.1:${port}/\nLocal only. Press Ctrl+C to stop.\n`);
+});

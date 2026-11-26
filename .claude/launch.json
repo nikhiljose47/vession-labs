@@ -6,6 +6,12 @@
       "runtimeExecutable": "npm",
       "runtimeArgs": ["run", "demo"],
       "port": 4173
+    },
+    {
+      "name": "vession-console",
+      "runtimeExecutable": "node",
+      "runtimeArgs": ["apps/console/server.mjs"],
+      "port": 4175
     }
   ]
 }

@@ -1,0 +1,142 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width,initial-scale=1">
+    <meta name="console-token" content="__CONSOLE_TOKEN__">
+    <title>Vession Console</title>
+    <style>
+      *{box-sizing:border-box}
+      body{margin:0;background:#fff;color:#000;font:15px/1.45 system-ui,sans-serif}
+      header{padding:10px 16px;border-bottom:1px solid #999;display:flex;gap:16px;align-items:baseline;flex-wrap:wrap}
+      h1{font-size:1.15rem;margin:0}h2{font-size:1rem;margin:0 0 6px}
+      .muted{color:#444;font-size:.9rem}
+      main{display:grid;grid-template-columns:minmax(300px,1fr) minmax(0,1.3fr);gap:16px;padding:12px 16px;align-items:start}
+      @media(max-width:900px){main{grid-template-columns:minmax(0,1fr)}}
+      section{min-width:0;border:1px solid #999;padding:10px 12px;margin-bottom:12px}
+      label{display:block;margin:6px 0 2px;font-weight:600}
+      label.inline{display:inline;font-weight:400}
+      input,select,textarea,button{font:inherit;max-width:100%}
+      input[type=text],input[type=number],select,textarea{width:100%;border:1px solid #666;padding:3px 6px}
+      textarea{font:13px/1.4 ui-monospace,Consolas,monospace;white-space:pre;tab-size:2}
+      button{padding:5px 12px;cursor:pointer;border:1px solid #000;background:#fff}
+      button.primary{background:#000;color:#fff}
+      button:disabled{opacity:.45;cursor:not-allowed}
+      .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:8px 0}
+      .grid2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+      .grid3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px}
+      pre{margin:6px 0;padding:6px 8px;border:1px solid #999;background:#fafafa;white-space:pre-wrap;overflow-wrap:anywhere;max-height:300px;overflow:auto;font:12.5px/1.4 ui-monospace,Consolas,monospace}
+      #status{font-weight:600;min-height:1.4em}.ok{color:#006400}.bad{color:#a00000}.warn{color:#8a4b00}
+      #shot{max-width:100%;border:1px solid #999;display:block;margin:6px 0}
+      #player{border:1px solid #999;margin:6px 0;max-width:100%;overflow:auto}
+      .notice{border-left:4px solid #8a4b00;padding:2px 8px;background:#fff8ee;font-size:.9rem;margin:8px 0}
+      [hidden]{display:none!important}
+    </style>
+    <script type="importmap">
+      {
+        "imports": {
+          "@vession/codec": "/packages/codec/dist/index.js",
+          "@vession/player": "/packages/player/dist/index.js",
+          "@vession/runtime": "/packages/runtime/dist/index.js",
+          "@vession/protocol": "/packages/protocol/dist/index.js"
+        }
+      }
+    </script>
+  </head>
+  <body>
+    <header>
+      <h1>Vession Console</h1>
+      <span class="muted">Local only. Nothing here publishes, approves or deploys.</span>
+      <button id="doctor" type="button">Check setup</button>
+    </header>
+    <main>
+      <div>
+        <section aria-labelledby="h-lesson">
+          <h2 id="h-lesson">1. Your lesson</h2>
+          <div class="row">
+            <select id="lessons" aria-label="Saved lessons"></select>
+            <button id="load" type="button">Open</button>
+          </div>
+          <label for="source">Lesson source (JSON)</label>
+          <textarea id="source" rows="12" spellcheck="false" placeholder="Paste a lesson here, or choose a file. An AI reply that wraps the lesson in lessonSource also works."></textarea>
+          <div class="row">
+            <input id="file" type="file" accept=".json,application/json" aria-label="Choose a lesson file">
+            <button id="save" type="button" class="primary">Save to my lessons</button>
+          </div>
+          <p class="muted">Saved to <code>local/lessons/&lt;lessonId&gt;.json</code> (git-ignored). The previous version is kept.</p>
+        </section>
+
+        <section aria-labelledby="h-create">
+          <h2 id="h-create">2. Or create one from a brief</h2>
+          <div class="grid2">
+            <div><label for="b-id">Lesson id</label><input id="b-id" type="text" placeholder="class8-circles-01"></div>
+            <div><label for="b-chapter">Topic</label><input id="b-chapter" type="text" placeholder="Circles"></div>
+          </div>
+          <div class="grid3">
+            <div><label for="b-class">Class</label><input id="b-class" type="number" min="1" max="12" value="8"></div>
+            <div><label for="b-subject">Subject</label><input id="b-subject" type="text" value="Mathematics"></div>
+            <div><label for="b-seconds">Length (seconds)</label><input id="b-seconds" type="number" min="10" max="900" value="60"></div>
+          </div>
+          <div class="grid3">
+            <div><label for="b-locale">Language</label><input id="b-locale" type="text" value="en-IN"></div>
+            <div><label for="b-division">Division</label><input id="b-division" type="text" value="A"></div>
+            <div><label for="b-questions">Questions</label><input id="b-questions" type="number" min="0" max="20" value="3"></div>
+          </div>
+          <label for="b-objectives">Learning objectives (one per line)</label>
+          <textarea id="b-objectives" rows="4" spellcheck="true" placeholder="Identify the centre and radius of a circle"></textarea>
+          <label for="b-notes">Source text or notes (optional, treated as data)</label>
+          <textarea id="b-notes" rows="3" spellcheck="true"></textarea>
+          <fieldset>
+            <legend>How should the lesson be drafted?</legend>
+            <label class="inline"><input type="radio" name="mode" value="prompt" checked> Just make the hand-off prompt (nothing is sent anywhere)</label><br>
+            <label class="inline"><input type="radio" name="mode" value="provider"> Ask my configured AI tool (Caretaker)</label><br>
+            <label class="inline"><input type="radio" name="mode" value="reply"> I already have an AI reply: check it</label>
+          </fieldset>
+          <div id="reply-box" hidden>
+            <label for="b-reply">Paste the AI reply (one JSON object)</label>
+            <textarea id="b-reply" rows="6" spellcheck="false"></textarea>
+          </div>
+          <div id="send-box" class="notice" hidden>
+            <label class="inline"><input id="b-confirm" type="checkbox"> I agree the brief and notes may be sent to the AI tool in <code>local/caretaker.json</code>; it may call a remote model.</label>
+          </div>
+          <div class="row"><button id="create" type="button" class="primary">Create</button></div>
+        </section>
+      </div>
+
+      <div>
+        <section aria-labelledby="h-run">
+          <h2 id="h-run">3. Check it</h2>
+          <p>Lesson: <strong id="current">none chosen</strong></p>
+          <div class="row">
+            <button id="validate" type="button">Validate</button>
+            <button id="compile" type="button">Compile</button>
+            <button id="review" type="button">Review in a browser</button>
+            <button id="preview" type="button">Play it here</button>
+            <button id="dl-ves" type="button">Download .ves</button>
+            <button id="dl-manifest" type="button">Download manifest</button>
+          </div>
+          <p id="status" role="status" aria-live="polite"></p>
+          <pre id="log" aria-label="Command output" hidden></pre>
+          <div class="notice">Automated checks cannot judge teaching, mathematics or pacing. A person must watch the lesson before it is trusted.</div>
+        </section>
+
+        <section id="result" aria-labelledby="h-result" hidden>
+          <h2 id="h-result">Result</h2>
+          <div id="drafts" class="row" hidden></div>
+          <pre id="report" hidden></pre>
+          <div id="shots" hidden>
+            <label for="shot-pick">Screenshots (size and moment)</label>
+            <select id="shot-pick"></select>
+            <img id="shot" alt="Review screenshot">
+          </div>
+        </section>
+
+        <section id="player-box" aria-labelledby="h-player" hidden>
+          <h2 id="h-player">Player</h2>
+          <div id="player"></div>
+        </section>
+      </div>
+    </main>
+    <script type="module" src="/apps/console/console.js"></script>
+  </body>
+</html>

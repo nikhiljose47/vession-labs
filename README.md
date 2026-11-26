@@ -127,6 +127,7 @@ npm run check
 | `npm run smoke` | runs the built `vession` binary end to end and checks exit codes and the pinned compile hash |
 | `npm run caretaker -- <command>` | the local AI-assisted authoring CLI; see [The Caretaker](#the-caretaker-local-ai-assisted-authoring) |
 | `npm run studio` | build, then serve the local Studio (preview, review, feedback) |
+| `npm run console` | build, then serve the Vession Console: a simple local GUI to bring a lesson or brief, validate, compile, review and run the Caretaker ([`apps/console`](apps/console/README.md)) |
 | `npm run demo` | build, then serve the local player demo |
 | `npm run pack:runtime` | write a runtime release candidate to `dist/release/` (publishes nothing) |
 | `npm run bench` | compression and timing report into `reports/` |
@@ -191,6 +192,10 @@ const { bytes, diagnostics, stats } = compile(sourceText);
 The same source always compiles to the same bytes. The rules that make this so (ID
 numbering, string-dictionary order, defaults) are in
 [ADR 0005](docs/decisions/0005-authoring-format-and-compiler.md).
+
+Writing a lesson **outside** this repository — by hand or with an AI — uses the same format and the
+same compiler. The self-contained contract, the prompt template and a worked example are in
+[`docs/external-authoring/`](docs/external-authoring/README.md) ([ADR 0026](docs/decisions/0026-external-authoring-contract.md)).
 
 ## The `vession` CLI
 

@@ -57,6 +57,7 @@ export class VessionPlayer {
   private readonly readingText: HTMLElement;
   private readingSignature = '';
   private readonly three: ThreeControls;
+  private lastClockMs = 0;
   private readonly interaction: InteractionController;
   private interactionFrame: PlaybackFrame | null = null;
   private readonly models = new Map<number, CborValue>();
@@ -120,14 +121,14 @@ export class VessionPlayer {
     this.controller = new PlaybackController(lesson);
     this.modelResolver = options.resolveModelAsset;
     this.three = new ThreeControls(host.ownerDocument, () => {
-      this.draw(this.controller.frame(this.environment.now()));
+      this.draw(this.controller.frame(this.nowMs()));
     });
     this.narration = new LazyNarration(host.ownerDocument, lesson, options.resolveAudioAsset, (message) => {
       narrationStatus.textContent = message;
       this.dispatch('narrationstatus', { message });
     }, (active) => {
       if (this.destroyed) return;
-      this.controller.setBuffering(active, this.environment.now());
+      this.controller.setBuffering(active, this.nowMs());
       this.updateControls();
       if (active) this.cancelFrame();
       else this.scheduleFrame();
@@ -254,7 +255,7 @@ export class VessionPlayer {
     }
     voice.addEventListener('change', () => {
       this.narration.setMode(voice.value as VoiceMode);
-      this.controller.setBuffering(false, this.environment.now());
+      this.controller.setBuffering(false, this.nowMs());
       this.scheduleFrame();
       narrationStatus.textContent = voice.value === 'none' ? 'Text-only mode.' : '';
       this.drawCurrent();
@@ -303,14 +304,28 @@ export class VessionPlayer {
     this.resizeObserver?.observe(this.stage);
     if (!this.resizeObserver) win.addEventListener('resize', this.drawCurrent);
 
-    this.draw(this.controller.frame(this.environment.now()));
+    this.draw(this.controller.frame(this.nowMs()));
     this.dispatch('ready', { lessonId: lesson.metadata.lessonId, revision: lesson.metadata.revision });
   }
 
+  /**
+   * Times handed to the controller must never go backwards. A requestAnimationFrame timestamp is
+   * the time the frame began, so it can predate a `performance.now()` taken moments earlier - for
+   * example when finishing an interaction schedules the next frame. The runtime clock rejects a
+   * backwards time ("clock source moved backwards"), which surfaced as a player error, so every
+   * time the player uses is clamped to the highest it has already handed over.
+   */
+  private monotonic(candidate: number): number {
+    if (candidate > this.lastClockMs) this.lastClockMs = candidate;
+    return this.lastClockMs;
+  }
+
+  private nowMs(): number { return this.monotonic(this.environment.now()); }
+
   play(): void {
     this.ensureAlive();
-    if (this.controller.status === PlayerStatus.ENDED) this.controller.restart(this.environment.now());
-    this.controller.play(this.environment.now());
+    if (this.controller.status === PlayerStatus.ENDED) this.controller.restart(this.nowMs());
+    this.controller.play(this.nowMs());
     this.updateControls();
     this.dispatch('play', { lessonId: this.lesson.metadata.lessonId });
     this.scheduleFrame();
@@ -319,7 +334,7 @@ export class VessionPlayer {
   pause(): void {
     this.ensureAlive();
     if (![PlayerStatus.PLAYING, PlayerStatus.BRANCH_PLAYING, PlayerStatus.BUFFERING].some(status => status === this.controller.status)) return;
-    const now = this.environment.now();
+    const now = this.nowMs();
     this.controller.pause(now);
     this.cancelFrame();
     this.draw(this.controller.frame(now));
@@ -336,10 +351,10 @@ export class VessionPlayer {
 
   setRate(rate: number): void {
     this.ensureAlive();
-    this.controller.setRate(rate, this.environment.now());
+    this.controller.setRate(rate, this.nowMs());
     this.narration.stop();
-    this.controller.setBuffering(false, this.environment.now());
-    this.draw(this.controller.frame(this.environment.now()));
+    this.controller.setBuffering(false, this.nowMs());
+    this.draw(this.controller.frame(this.nowMs()));
     this.updateControls();
     this.scheduleFrame();
   }
@@ -370,7 +385,7 @@ export class VessionPlayer {
     for (const url of this.pendingImageUrls) URLApi?.revokeObjectURL(url);
     this.objectUrls.clear();
     this.pendingImageUrls.clear();
-    this.controller.destroy(this.environment.now());
+    this.controller.destroy(this.nowMs());
     this.root.remove();
   }
 
@@ -378,7 +393,7 @@ export class VessionPlayer {
     if (this.controller.activeInteractionId !== null) return; // finish or skip the activity on the board first
     if ([PlayerStatus.PLAYING, PlayerStatus.BRANCH_PLAYING, PlayerStatus.BUFFERING].some(status => status === this.controller.status)) this.pause();
     else if (this.controller.status === PlayerStatus.INTERACTION_PAUSED && this.controller.activeBranchQuestionId !== null) {
-      this.controller.continueMain(this.environment.now());
+      this.controller.continueMain(this.nowMs());
       this.scheduleFrame();
     }
     else this.play();
@@ -386,23 +401,23 @@ export class VessionPlayer {
 
   private readonly onRestart = (): void => {
     this.three.clear();
-    this.controller.restart(this.environment.now());
+    this.controller.restart(this.nowMs());
     this.completionSent = false;
     this.cancelFrame();
-    this.draw(this.controller.frame(this.environment.now()));
+    this.draw(this.controller.frame(this.nowMs()));
     this.updateControls();
   };
 
   private readonly onRateChange = (event: Event): void => {
     const select = event.currentTarget as HTMLSelectElement;
     try {
-      this.controller.setRate(Number(select.value), this.environment.now());
+      this.controller.setRate(Number(select.value), this.nowMs());
       if (this.controller.status === PlayerStatus.BUFFERING) {
         this.narration.stop();
-        this.controller.setBuffering(false, this.environment.now());
+        this.controller.setBuffering(false, this.nowMs());
         this.scheduleFrame();
       }
-      this.draw(this.controller.frame(this.environment.now()));
+      this.draw(this.controller.frame(this.nowMs()));
     } catch (error) { this.reportError(error); }
   };
 
@@ -448,7 +463,7 @@ export class VessionPlayer {
 
   private readonly onCameraReset = (): void => {
     if (this.destroyed || this.controller.status === PlayerStatus.SEEKING) return;
-    const frame = this.controller.frame(this.environment.now());
+    const frame = this.controller.frame(this.nowMs());
     for (const region of [Region.DIAGRAM, Region.COMPARE_LEFT, Region.COMPARE_RIGHT]) {
       this.cameraResetRefs.set(region, frame.state.cameras.get(region));
       this.cameraOverrides.set(region, null);
@@ -463,7 +478,7 @@ export class VessionPlayer {
   };
 
   private readonly onMotionPreferenceChange = (): void => {
-    if (!this.destroyed) this.draw(this.controller.frame(this.environment.now()));
+    if (!this.destroyed) this.draw(this.controller.frame(this.nowMs()));
   };
 
   private async seekTo(tick: number): Promise<void> {
@@ -490,7 +505,7 @@ export class VessionPlayer {
   /** A blocking interaction ended (done or skipped): resume the clock exactly once. */
   private onInteractionResolved(flags: number): void {
     if (this.destroyed || (flags & 1) === 0) return;
-    const now = this.environment.now();
+    const now = this.nowMs();
     if (!this.controller.finishInteraction(now)) return;
     this.draw(this.controller.frame(now));
     this.updateControls();
@@ -523,7 +538,7 @@ export class VessionPlayer {
     this.frameHandle = null;
     if (this.destroyed) return;
     try {
-      const frame = this.controller.frame(timestamp);
+      const frame = this.controller.frame(this.monotonic(timestamp));
       this.draw(frame);
       this.updateControls();
       if (frame.status === PlayerStatus.PLAYING || frame.status === PlayerStatus.BRANCH_PLAYING) this.scheduleFrame();
@@ -533,7 +548,7 @@ export class VessionPlayer {
   private drawCurrent(): void {
     if (this.destroyed || this.controller.status === PlayerStatus.SEEKING || this.controller.status === PlayerStatus.BRANCH_PLAYING) return;
     try {
-      this.draw(this.controller.frame(this.environment.now()));
+      this.draw(this.controller.frame(this.nowMs()));
       this.updateControls();
     }
     catch (error) { this.reportError(error); }
@@ -591,7 +606,7 @@ export class VessionPlayer {
     }
     this.lastSceneId = frame.sceneId;
 
-    const now = this.environment.now();
+    const now = this.nowMs();
     if (now - this.lastTimeUpdate >= 250 || frame.status === PlayerStatus.ENDED) {
       this.lastTimeUpdate = now;
       const detail: PlayerTimeEvent = {
@@ -638,7 +653,7 @@ export class VessionPlayer {
           card.append(graph.node);
         }
         const preview = createGeometryPreview(doc, sim, (values) => {
-          const now = this.environment.now();
+          const now = this.nowMs();
           const changed = this.controller.setSimulationValues(simId, values, now);
           const current = this.controller.frame(now);
           this.draw(current);
@@ -662,8 +677,8 @@ export class VessionPlayer {
           input.step = String(variable.stepMilli / 1000);
           input.setAttribute('aria-label', this.lesson.strings[variable.nameStringId] ?? `Simulation value ${variable.varId}`);
           input.addEventListener('input', () => {
-            const ok = this.controller.setSimulationVariable(simId, variable.varId, Math.round(Number(input.value) * 1000), this.environment.now());
-            const current = this.controller.frame(this.environment.now());
+            const ok = this.controller.setSimulationVariable(simId, variable.varId, Math.round(Number(input.value) * 1000), this.nowMs());
+            const current = this.controller.frame(this.nowMs());
             this.draw(current);
             this.updateControls();
             if (ok && current.status === PlayerStatus.INTERACTION_PAUSED) this.cancelFrame();
@@ -679,8 +694,8 @@ export class VessionPlayer {
               value.value = input.value;
               return;
             }
-            const ok = this.controller.setSimulationVariable(simId, variable.varId, Math.round(value.valueAsNumber * 1000), this.environment.now());
-            const current = this.controller.frame(this.environment.now());
+            const ok = this.controller.setSimulationVariable(simId, variable.varId, Math.round(value.valueAsNumber * 1000), this.nowMs());
+            const current = this.controller.frame(this.nowMs());
             this.draw(current);
             const currentValue = current.state.simulations.get(simId)?.values.get(variable.varId);
             if (currentValue !== undefined) value.value = String(currentValue / 1000);
@@ -695,7 +710,7 @@ export class VessionPlayer {
         const reset = this.button('Reset values', `Reset simulation ${simId} to its initial values`);
         reset.addEventListener('click', () => {
           this.controller.resetSimulation(simId);
-          this.draw(this.controller.frame(this.environment.now()));
+          this.draw(this.controller.frame(this.nowMs()));
         });
         reset.dataset.simulationReset = String(simId);
         card.append(reset);
@@ -709,8 +724,8 @@ export class VessionPlayer {
       const continueButton = this.button('Continue lesson', 'Continue the lesson after exploring the simulation');
       continueButton.dataset.simulationContinue = 'true';
       continueButton.addEventListener('click', () => {
-        this.controller.continueMain(this.environment.now());
-        this.draw(this.controller.frame(this.environment.now()));
+        this.controller.continueMain(this.nowMs());
+        this.draw(this.controller.frame(this.nowMs()));
         this.updateControls();
         this.scheduleFrame();
       });
@@ -821,8 +836,8 @@ export class VessionPlayer {
           const remediation = this.button('Review explanation', `Start remediation for question ${q.id}`);
           remediation.disabled = this.controller.activeBranchQuestionId !== null;
           remediation.addEventListener('click', () => {
-            if (this.controller.startWrongBranch(q.id, this.environment.now())) {
-              this.draw(this.controller.frame(this.environment.now()));
+            if (this.controller.startWrongBranch(q.id, this.nowMs())) {
+              this.draw(this.controller.frame(this.nowMs()));
               this.updateControls();
               this.scheduleFrame();
             } else {
@@ -836,11 +851,11 @@ export class VessionPlayer {
         continueButton.addEventListener('click', () => {
           if (this.controller.status === PlayerStatus.INTERACTION_PAUSED) {
             if (frame.branch) {
-              const restored = this.controller.exitBranch(this.environment.now());
+              const restored = this.controller.exitBranch(this.nowMs());
               this.draw(restored);
             } else {
-              this.controller.continueMain(this.environment.now());
-              this.draw(this.controller.frame(this.environment.now()));
+              this.controller.continueMain(this.nowMs());
+              this.draw(this.controller.frame(this.nowMs()));
               this.scheduleFrame();
             }
             this.updateControls();
@@ -854,7 +869,7 @@ export class VessionPlayer {
     if (frame.branch) {
       const returnButton = this.button('Return to question', 'Stop remediation and return to the question');
       returnButton.addEventListener('click', () => {
-        const restored = this.controller.exitBranch(this.environment.now());
+        const restored = this.controller.exitBranch(this.nowMs());
         this.draw(restored); this.updateControls();
       });
       cards.push(returnButton);
@@ -877,11 +892,11 @@ export class VessionPlayer {
     this.attempts.set(q.id, { attempts: (previous?.attempts ?? 0) + 1, correct, lastAnswer: String(submitted) });
     feedback.textContent = `${correct ? 'Correct.' : 'Not yet.'} ${this.lesson.strings[q.explanationStringId] ?? ''}`;
     if (correct) this.checkpointLog.add(String(q.conceptStringId));
-    let frame = this.controller.frame(this.environment.now());
-    if (policy === 1 && correct && this.controller.activeBranchQuestionId === q.id) frame = this.controller.exitBranch(this.environment.now());
+    let frame = this.controller.frame(this.nowMs());
+    if (policy === 1 && correct && this.controller.activeBranchQuestionId === q.id) frame = this.controller.exitBranch(this.nowMs());
     if (policy === 1 && correct && frame.status === PlayerStatus.INTERACTION_PAUSED && !frame.branch) {
-      this.controller.continueMain(this.environment.now());
-      frame = this.controller.frame(this.environment.now());
+      this.controller.continueMain(this.nowMs());
+      frame = this.controller.frame(this.nowMs());
       this.scheduleFrame();
     }
     this.draw(frame);
@@ -917,7 +932,7 @@ export class VessionPlayer {
           this.pendingImageUrls.delete(url);
           this.objectUrls.add(url); this.resolvedImages.set(assetId, url);
           this.dispatch('assetready', { assetId });
-          if (!this.destroyed) this.draw(this.controller.frame(this.environment.now()));
+          if (!this.destroyed) this.draw(this.controller.frame(this.nowMs()));
         };
         image.onerror = () => { this.pendingImageUrls.delete(url); win.URL.revokeObjectURL(url); };
         image.src = url;
@@ -947,7 +962,7 @@ export class VessionPlayer {
         const edges = parseModel(bytes);
         if (this.destroyed) return;
         this.models.set(id, edges);
-        this.draw(this.controller.frame(this.environment.now()));
+        this.draw(this.controller.frame(this.nowMs()));
       } catch (error) {
         if (!this.destroyed) this.dispatch('asseterror', { assetId: id, message: error instanceof Error ? error.message : 'Model unavailable' });
       }

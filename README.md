@@ -95,9 +95,9 @@ for the current test count rather than trusting a number written here.
 |---|---|---|
 | `INTERACT` opcode and `interaction` capability | done | additive; wire minor unchanged at 1.0 ([ADR 0025](docs/decisions/0025-ofi-interact-opcode.md)) |
 | Validator, authoring op, compiler, `inspect` | done | reuses the existing validator, string table and opcode table |
-| Tap, reveal, bounded drag, drop with snap | implemented, jsdom-tested | real browser hit-testing and transforms still **NOT RUN** |
+| Tap, reveal, bounded drag, drop with snap | done, browser-verified | real mouse and keyboard in Chromium, desktop and phone portrait; touch, stylus and physical devices still **NOT RUN** |
 | Blocking pause, resume-once, seek re-arm | done, tested | reuses the single authored clock; no second timer |
-| Keyboard, tap-source/tap-target, skip, 44px touch padding | implemented, jsdom-tested | no screen-reader or device review |
+| Keyboard, tap-source/tap-target, skip, 44px touch padding | done, browser-verified | no screen-reader or physical-device review |
 | Resize, rotate, pinch-zoom, 3D manipulation | **deferred** | reasons recorded in the capability registry |
 | Freehand answers, equation manipulation | **unsupported** | would need a model at playback or a symbolic layer |
 | Caretaker capability registry and object-first authoring review | done, tested | pedagogical checks only; teaching quality stays with a human |

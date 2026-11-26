@@ -285,6 +285,49 @@ describe('H04 drag, bounds, drop and cancel', () => {
   });
 });
 
+describe('browser-pass regressions', () => {
+  /**
+   * Found by dragging in a real browser: the token's own label is painted over it, so
+   * `elementFromPoint` returned the label and the gesture was swallowed. jsdom has no hit-testing,
+   * so only the DOM consequence is asserted here - every bystander is made transparent to the
+   * pointer while an interaction is live, which is what makes the hit deterministic.
+   */
+  it('mutes other board objects so an overlapping label cannot swallow the gesture', () => {
+    const el = activate(descriptor());
+    const label = addObject(9, { left: 250, top: 220, width: 100, height: 100 }, 'text');
+    controller.update(1, [descriptor()], null, () => true); // a redraw re-binds
+    expect((label as unknown as HTMLElement).style.pointerEvents).toBe('none');
+    expect((el as unknown as HTMLElement).style.pointerEvents).toBe('all');
+    controller.reset();
+    expect((label as unknown as HTMLElement).style.pointerEvents).toBe('');
+  });
+
+  /**
+   * Found in a real browser: the player binds Space to play/pause and the arrows to seek, and
+   * exempts only form controls. Moving an object with the keyboard also scrubbed the lesson.
+   */
+  it('stops a key it acts on from reaching the player shortcuts', () => {
+    const el = activate(descriptor({ mode: InteractionMode.DRAG_MOVE, flags: 1 }));
+    const seen: string[] = [];
+    stage.ownerDocument.body.addEventListener('keydown', (e) => seen.push(e.key));
+    for (const k of ['ArrowDown', 'ArrowRight']) key(el, k);
+    expect(offsetOf(el)).toEqual([10, 10]);
+    expect(seen).toEqual([]); // consumed, so the player never sees them
+    key(el, 'Enter');
+    expect(resolved.mock.calls).toEqual([[1, 'completed']]);
+    expect(seen).toEqual([]);
+  });
+
+  it('lets a key it does not use through, so page navigation still works', () => {
+    const el = activate(descriptor());
+    const seen: string[] = [];
+    stage.ownerDocument.body.addEventListener('keydown', (e) => seen.push(e.key));
+    key(el, 'Tab');
+    key(el, 'f');
+    expect(seen).toEqual(['Tab', 'f']);
+  });
+});
+
 describe('H06 teardown leaves nothing behind', () => {
   it('reset clears the board decorations, the halo and the prompt', () => {
     const el = activate(descriptor(), { left: 250, top: 220, width: 20, height: 20 });

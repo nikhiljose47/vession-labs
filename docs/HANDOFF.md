@@ -17,12 +17,16 @@ and resumes exactly once. The Caretaker gained a capability registry
 (`knowledge/interaction-capabilities.json`) and an object-first authoring review
 (`tools/caretaker/src/ofi-check.ts`).
 
-**The honest state:** `npm run check` passes with 500 tests. The protocol, validator, reducer, playback
-lifecycle and authoring review are covered. The pointer layer is tested under jsdom with every SVG
-geometry call stubbed, because jsdom implements none of them — so real hit-testing, real transform
-values and real pointer capture are **unverified**. No browser or device pass has been done. Do not
-call the interaction layer working until someone drags a real object in a real browser; that is the
-single most valuable next step.
+**The honest state:** `npm run check` passes with 503 tests, and a real browser pass has been done
+(Chromium, real mouse and keyboard, desktop and phone portrait). It found three defects that the jsdom
+tests could not reach — an object's own label swallowing the gesture, arrow keys scrubbing the lesson
+while moving an object, and a "clock source moved backwards" error — all fixed with regression tests.
+Still **unverified**: touch and stylus input, physical devices, screen readers, landscape and tablet.
+Treat this as smoke-level on one browser, not a compatibility or accessibility claim.
+
+The lesson used for that pass is git-ignored under `local/ofi/`; `npm run demo` serves
+`local/geometry-explorers.ves` at `localhost:4173/?lesson=geometry`. Rebuild (`npm run build`) before
+reloading, because the demo serves `packages/*/dist`.
 
 Resize, rotate, pinch-zoom and 3D manipulation are **deferred** (they would need to write semantic
 geometry, which no student-driven path does yet). Freehand answers and equation manipulation are

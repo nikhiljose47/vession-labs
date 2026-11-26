@@ -53,9 +53,11 @@ Rules that bind an agent:
   Only the authored persist flag holds it, and only until the next redraw.
 - **A blocking interaction must never be the only teaching in its scene.** A student who skips it must
   still learn the idea. `tools/caretaker/src/ofi-check.ts` enforces this at authoring time.
-- **The pointer layer is not verified in a browser.** jsdom has no SVG geometry, so those tests stub
-  `getScreenCTM`, `getBBox` and `getBoundingClientRect`. They check the controller's logic, not real
-  hit-testing. Do not report H03/H04/H07 as PASS on the strength of them.
+- **jsdom cannot hit-test, so run the demo for anything about pointers.** Those tests stub
+  `getScreenCTM`, `getBBox` and `getBoundingClientRect`; they check the controller's logic, not what a
+  browser would actually hit. Three real defects got through them. For pointer work:
+  `npm run build && npm run demo`, then `localhost:4173/?lesson=geometry`. Touch, stylus, physical
+  devices and screen readers remain unverified — never report them as PASS.
 
 The earlier v0.1 instruction to skip all tests is **spent**. `npm run check` before and after, and new
 behaviour needs a test, as everywhere else in this file.

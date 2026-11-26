@@ -32,6 +32,8 @@ export class InteractionController {
   private targetEl: Element | null = null;
   /** Decorated element -> its invisible hit halo, for objects too small to tap comfortably. */
   private readonly pads = new Map<Element, Element>();
+  /** Board objects whose pointer events are suppressed while this interaction is live. */
+  private readonly muted = new Set<SVGElement>();
   private readonly bar: HTMLElement;
   private readonly message: HTMLElement;
   private readonly skip: HTMLButtonElement;
@@ -158,6 +160,34 @@ export class InteractionController {
       }
       if (this.targetEl) this.decorate(this.targetEl, false, d.promptStringId);
     }
+    this.muteBystanders();
+  }
+
+  /**
+   * Make every other board object transparent to the pointer while an interaction is live.
+   *
+   * Without this, any object painted later - typically the object's own label - sits on top and
+   * swallows the gesture, so the student drags and nothing happens. Hit order then depends on paint
+   * order rather than on what the author made interactive. Muting the bystanders makes the outcome
+   * deterministic and matches the rule that only enabled, visible, current-scene objects respond.
+   * Purely visual: nothing moves, and `undecorate` restores every element it touched.
+   */
+  private muteBystanders(): void {
+    const svg = this.host.stage.querySelector('svg');
+    if (!svg) return;
+    const nodes = svg.querySelectorAll<SVGElement>('[data-object-id], [data-vp-pad]');
+    for (let i = 0; i < nodes.length; i++) {
+      const node = nodes.item(i);
+      if (node === this.el || node === this.targetEl || this.pads.get(this.el!) === node) continue;
+      if (node.style.pointerEvents === 'none') continue;
+      this.muted.add(node);
+      node.style.pointerEvents = 'none';
+    }
+  }
+
+  private unmuteBystanders(): void {
+    for (const node of this.muted) node.style.pointerEvents = '';
+    this.muted.clear();
   }
 
   private unbind(): void {
@@ -171,6 +201,7 @@ export class InteractionController {
       this.targetEl.removeEventListener('keydown', this.onKey as EventListener);
       this.undecorate(this.targetEl);
     }
+    this.unmuteBystanders();
     this.el = null;
     this.targetEl = null;
   }
@@ -239,6 +270,9 @@ export class InteractionController {
       const attr = el.attributes.item(i)!;
       if (attr.name !== 'style' && attr.name !== 'data-object-id' && attr.name !== 'tabindex') padEl.setAttribute(attr.name, attr.value);
     }
+    // The halo is a hit area, not a second object: it must not repeat the object's semantics.
+    for (const name of ['role', 'aria-label', 'aria-pressed', 'data-vp-interactive']) padEl.removeAttribute(name);
+    padEl.setAttribute('data-vp-pad', '');
     padEl.setAttribute('fill', 'transparent');
     padEl.setAttribute('stroke', 'transparent');
     padEl.setAttribute('stroke-width', String(Math.max(1, (MIN_TOUCH_PX - shortest) / scale)));
@@ -385,13 +419,21 @@ export class InteractionController {
     this.say(this.selected && d.mode === InteractionMode.DRAG_DROP ? 'Selected. Now choose the target.' : this.host.text(d.promptStringId));
   }
 
-  /** Keyboard: Enter/Space select or confirm, arrow keys move a draggable object. */
+  /**
+   * Keyboard: Enter/Space select or confirm, arrow keys move a draggable object.
+   *
+   * A key this handler acts on is also stopped from propagating. The player's own shortcuts bind
+   * Space to play/pause and the arrows to seek, and they exempt only form controls, not a board
+   * object. Without this, moving an object with the arrow keys would scrub the lesson at the same
+   * time. Keys this handler does not use still reach the player and the page.
+   */
   private readonly onKey = (e: KeyboardEvent): void => {
     const d = this.current;
     if (!d) return;
     const onTarget = e.currentTarget === this.targetEl && e.currentTarget !== this.el;
+    const consume = (): void => { e.preventDefault(); e.stopPropagation(); };
     if (e.key === 'Enter' || e.key === ' ') {
-      e.preventDefault();
+      consume();
       if (onTarget) { if (this.selected) this.dropOnTarget(); return; }
       if (d.mode === InteractionMode.TAP_REVEAL || d.mode === InteractionMode.TAP_SELECT) { this.onClick(); return; }
       if (d.mode === InteractionMode.DRAG_DROP) { this.toggleSelect(); return; }
@@ -399,7 +441,7 @@ export class InteractionController {
       return;
     }
     if (onTarget || !this.movable() || !e.key.startsWith('Arrow')) return;
-    e.preventDefault();
+    consume();
     const step = KEY_STEP;
     const dx = e.key === 'ArrowLeft' ? -step : e.key === 'ArrowRight' ? step : 0;
     const dy = e.key === 'ArrowUp' ? -step : e.key === 'ArrowDown' ? step : 0;

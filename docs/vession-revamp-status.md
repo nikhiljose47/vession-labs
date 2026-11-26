@@ -47,35 +47,76 @@ Environment: Windows 11, Node 22, vitest 2.1.9, `npm run check`. Run 2026-11-26.
 
 | ID | P | Status | Command / action and evidence |
 |---|---|---|---|
-| H01 | P0 | **PASS** | `npm run check`: typecheck, lint, 500 tests (1 skipped), boundary audit, CLI smoke. Up from 441 tests; no pre-existing failures and none introduced. |
+| H01 | P0 | **PASS** | `npm run check`: typecheck, lint, 503 tests (1 skipped), boundary audit, CLI smoke. Up from 441 tests; no pre-existing failures and none introduced. |
 | H02 | P0 | **PASS** | `packages/protocol/test/ofi-interact.test.ts` (12 tests): byte round trip preserves every field; unknown object, unknown or self target, illegal mode, duplicate id, NaN/unordered bounds, negative snap, snap or bounds on the wrong mode, out-of-range string, impossible flags, deleted object all rejected. Passive lesson unaffected. End to end: `vession compile` on a real local lesson with and without an interaction, then `vession inspect` decodes the descriptor with resolved strings. |
-| H03 | P0 | **PARTIAL** | `packages/player/test/ofi-interaction.test.ts` under jsdom (22 tests, added at the owner's request). Verified: the controller binds only to the intended object; every other object stays inert, so an overlapping object cannot steal the action; an object not on the board never activates; affordances (`role`, `tabindex`, `aria-label`, `pointer-events: all`); reveal toggles without ending a non-blocking activity; Enter and Space complete; a small object gets an invisible halo that behaves like the object while its authored geometry is untouched; skip resolves as `skipped`, not `completed`. **Not verified:** real SVG hit-testing. jsdom implements no SVG geometry, so overlap is checked by which element carries listeners, not by what a browser would actually hit. |
-| H04 | P0 | **PARTIAL** | Same file. Verified: pointer delta converted to logical units through the inverse transform; bounds clamping both directions with no NaN; axis lock; `pointercancel` restores the last valid position and leaves no stuck gesture; a second pointer is ignored; arrow keys move by 10 units; a valid drop snaps the object centre onto the target centre; an invalid drop explains, restores and allows a free retry; tap-source then tap-target completes; movement is discarded on completion unless the persist flag is authored. **Not verified:** `getScreenCTM`, `getBBox` and `getBoundingClientRect` are stubbed, so real transform values, real pointer capture (jsdom has no `setPointerCapture`) and real geometry are untested. |
+| H03 | P0 | **PASS** | Two layers. jsdom (`packages/player/test/ofi-interaction.test.ts`, 25 tests): binds only to the intended object, others stay inert, an object not on the board never activates, affordances, reveal toggling, Enter/Space, the invisible halo, skip resolving as `skipped`. **Real browser** (Chromium via the demo at `localhost:4173`, 2026-11-26): `elementFromPoint` on the token returns `rect#3`, the intended object, after the bystander-muting fix below — before it, it returned the label. A real mouse click 15 px beside a 16-px dot completed the activity, so the invisible halo genuinely widens the hit area. |
+| H04 | P0 | **PASS** | jsdom as above, plus a **real browser pass**. A real mouse drag of the token into the box produced `pointerdown` → two `pointermove` → `pointerup`, all reported on `rect#3`, which shows pointer capture working; the authored success text appeared and the blocking activity ended. Keyboard: 30 × ArrowDown on the chord clamped to exactly `translate(0 200)`, the authored bound, and the bounds-locked x axis never moved; Enter completed and playback resumed. Phone portrait (375×812): drag landed on `line#4` and completed. **Still not verified:** touch and stylus input (only a real mouse and keyboard were driven), and a physical device. |
 | H05 | P0 | **PASS** | `packages/runtime/test/ofi-playback.test.ts`: clock holds at the cue, student wall time does not advance authored time, resume happens exactly once, a second finish is a no-op, non-blocking never pauses, same-tick cues are taken in authored order. Fake clock, no sleeps. |
 | H06 | P0 | **PASS** | Same file: seek forward releases the hold, seek back re-arms, restart re-offers the cue, finishing after a seek resumes nothing, a passive lesson is unchanged. |
-| H07 | P1 | **NOT RUN** | No device or browser pass. The caretaker's Chrome/Edge review path exists but drives no pointer gestures; building that is a new harness. |
+| H07 | P1 | **PARTIAL** | Chromium at 1024×768 and at 375×812 (phone portrait, emulated). Geometry stays proportional: the circle measures 142×142, aspect exactly 1, so uniform scale survives the phone layout. No horizontal page overflow (`scrollWidth` 375 = `innerWidth` 375), page scroll works, controls reflow and stay large. Hit coordinates were accurate at both sizes. The in-board prompt and Skip control stay inside the stage. **Not run:** a physical device, touch or stylus input, landscape, tablet, and any screen-reader review. Emulation is not a device test. |
 | H08 | P1 | **PASS** | `tools/caretaker/test/ofi-check.test.ts` (12 tests): good authoring passes clean; invisible object, object revealed too late, missing prompt/success/retry, retry repeating the prompt, DRAG_DROP without a target, blocking dead-end scene and a reused id are all reported. No chapter-specific behaviour was added to any shipped package. |
 | H09 | P0 | **PASS** | `npm run audit` passes over 9 packages. No `fetch`, `XMLHttpRequest`, `WebSocket`, `eval`, `new Function`, `innerHTML` or dynamic `import()` in `interaction.ts`, `playback.ts` or `reducer.ts`. No caretaker import in any shipped package. Direct interactions need no network. Nothing deployed. |
 | H10 | P1 | **PARTIAL** | Measured on one real 18-second lesson: canonical 1212 → 1362 bytes, compressed 696 → 768 bytes, for one blocking DRAG_MOVE with bounds and 95 characters of authored text. **This is one small lesson and must not be extrapolated to a 15-minute lesson.** No per-frame data and no duplicated assets: the descriptor is one event and its text lives in the existing string table. Responsiveness **NOT MEASURED** — no FPS or latency figure is claimed. |
 
-**Acceptance:** no P0 failure in any check that was performed. H03 and H04 are PARTIAL: the controller's
-logic is covered, but every SVG geometry call is stubbed because jsdom implements none of them, so real
-hit-testing, real transform values and real pointer capture remain unverified. H07 was not performed.
-**Verification of the pointer layer is incomplete and a browser pass is still owed.**
+**Acceptance:** every P0 check has now been performed and none failed. The browser pass found two real
+defects, both fixed and covered by regression tests (below). What remains unverified is touch and stylus
+input, physical devices, and screen-reader review — so this is a smoke-level result on one browser, not
+a compatibility or accessibility claim.
 
-`jsdom` was added as a devDependency for this (jsdom 31, `// @vitest-environment jsdom` per file, so the
-rest of the suite still runs in node). It provides `PointerEvent` but not `setPointerCapture`,
-`getScreenCTM` or `getBBox`, and returns zeroed client rects. The controller already degrades safely on
-each of those, which is why the tests run at all.
+`jsdom` was added as a devDependency (jsdom 31, `// @vitest-environment jsdom` per file, so the rest of
+the suite still runs in node). It provides `PointerEvent` but not `setPointerCapture`, `getScreenCTM` or
+`getBBox`, and returns zeroed client rects, so those tests stub geometry. **That stubbing is exactly why
+the browser pass mattered: neither defect below was reachable under jsdom.**
+
+### Browser pass, 2026-11-26
+
+Chromium via the existing demo (`npm run demo`, `localhost:4173`), driving real mouse and keyboard input.
+The lesson used four cues (tap-select, tap-reveal, bounded drag, drag-drop with snap) and lives in
+git-ignored `local/`, so no demo was committed. Confirmed working end to end: a blocking cue stops the
+authored clock and shows the in-board prompt; completing or skipping resumes it exactly once; the next
+cue arms; seeking to another scene while blocked leaves no decoration, no muted element and no stuck
+state; no console errors throughout.
 
 ## Findings from this pass
 
-1. **Seeking out of a held cue lands paused, not playing** (`playback.ts`). The pre-seek status is
+**Found only in a real browser, both now fixed:**
+
+1. **An object's own label swallowed the gesture** (P0, `interaction.ts`). The token's text label is
+   painted after the token, so it sat on top and `elementFromPoint` returned the label. The student
+   dragged and nothing happened. Which object won depended on paint order rather than on what the
+   author made interactive. Fix: while an interaction is live, every other board object is made
+   transparent to the pointer, and restored afterwards. Regression test asserts the muting and its
+   cleanup, since jsdom cannot hit-test.
+2. **Arrow keys moved the object *and* scrubbed the lesson** (P0, `interaction.ts`). The player binds
+   Space to play/pause and the arrows to seek, exempting only `button,input,select,textarea` — an SVG
+   board object is none of those. Measured: 5 × ArrowRight jumped the clock 0:02 → 0:12 and ended the
+   activity. Fix: a key the interaction handler acts on no longer propagates; keys it ignores still
+   reach the player and the page. Both are asserted.
+3. **"clock source moved backwards"** (P1, `player.ts`), shown to the user as a player error. A
+   requestAnimationFrame timestamp is the time the frame *began*, so it can predate a
+   `performance.now()` taken moments earlier — which finishing an interaction does right before
+   scheduling the next frame. The runtime clock rejects a backwards time. Fix: the player clamps every
+   time it hands the controller to the highest it has already used. This hazard was pre-existing and
+   also reachable through blocking questions; the fix is in the shared path.
+
+**Found earlier, by inspection and tests:**
+
+4. **Seeking out of a held cue lands paused, not playing** (`playback.ts`). The pre-seek status is
    `INTERACTION_PAUSED`, so the controller restores a paused player. Nothing is stuck and `play()`
    works normally. It matches what a blocking question already did, so it was left alone rather than
    changed under both features at once. Asserted in `ofi-playback.test.ts`.
-2. **Unfilled shapes were nearly untappable** before the `pointer-events` fix — a 2 px stroke was the
-   only hit area on a default-styled circle. Fixed, but not verified in a browser.
+5. **Unfilled shapes were nearly untappable** before the `pointer-events` fix — a 2 px stroke was the
+   only hit area on a default-styled circle. Fixed, and now confirmed in the browser.
+
+**Limitation confirmed, not a defect.** The authored persist flag holds a student's movement only until
+the renderer next redraws: after a successful drop the token returned to its authored position, because
+completion resumes playback and the next frame redraws from lesson state. This is the documented
+transient-state rule. Making a result outlive the redraw is the open design question in `HANDOFF.md`,
+and it is what blocks interactive resize and rotate.
+
+**Observation.** For a zero-extent object such as a horizontal line, the halo's stroke is computed from
+the full 44 px, which on a phone came to ~136 logical units. It is invisible and bystanders are muted
+while it is live, so it is contained, but it is wider than the object suggests.
 
 ## Capabilities now available to the Caretaker
 

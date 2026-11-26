@@ -47,6 +47,7 @@ export const OP_FIELD_KEYS: Readonly<Record<number, readonly string[]>> = {
   [Op.RESET_CAMERA]: ['region'],
   [Op.SET_TEXT]: ['id', 'text'],
   [Op.END]: [],
+  [Op.INTERACT]: ['interaction', 'mode', 'object', 'target', 'prompt', 'flags', 'snap', 'bounds', 'success', 'retry'],
 };
 
 /** Extended-style source keys and their wire keys (spec 02 section 5). */

@@ -18,7 +18,8 @@
     "branches",
     "assessment",
     "focus",
-    "morph"
+    "morph",
+    "interaction"
   ],
   "mandatory": [
     "core2d",
@@ -52,6 +53,7 @@
     "SET_VAR",
     "RESET_CAMERA",
     "SET_TEXT",
+    "INTERACT",
     "END"
   ]
 }

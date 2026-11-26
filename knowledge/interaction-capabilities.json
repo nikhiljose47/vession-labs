@@ -1,0 +1,41 @@
+{
+  "note": "Mirrors the INTERACT opcode and the player's InteractionController (ADR 0025). Lists only what is implemented in code. Hand-maintained until the caretaker generates it; keep it equal to the code.",
+  "protocol": { "major": 1, "minor": 0, "capability": "interaction", "op": "INTERACT", "requiredFeature": true },
+  "limits": { "maxInteractionsPerScene": 32, "simultaneousActive": 1, "pointers": 1 },
+  "sourceFields": ["interaction (int >= 1)", "mode (1-4)", "object", "target (slug or null)", "prompt", "flags (0-15)", "snap", "bounds ([] or 4 ints)", "success", "retry"],
+  "modes": [
+    {
+      "mode": "TAP_SELECT", "code": 1,
+      "needs": ["object", "prompt", "success", "retry"],
+      "behaviour": "Tap the visible object to complete. Non-blocking by default.",
+      "fallback": "Skip control; keyboard Enter/Space"
+    },
+    {
+      "mode": "DRAG_MOVE", "code": 2,
+      "needs": ["object", "prompt", "success", "retry"], "optional": ["bounds [minX,minY,maxX,maxY]", "flags axis (2 = x only, 4 = y only)"],
+      "behaviour": "Drag the SVG object inside optional bounds; completes on release.",
+      "fallback": "Arrow keys (10 units) then Enter; Skip control"
+    },
+    {
+      "mode": "DRAG_DROP", "code": 3,
+      "needs": ["object", "target", "prompt", "success", "retry"], "optional": ["snap radius (logical units)"],
+      "behaviour": "Drop the object on the target; a miss restores the last valid position and keeps the activity open.",
+      "fallback": "Tap or Enter the object, then the target; Skip control"
+    },
+    {
+      "mode": "TAP_REVEAL", "code": 4,
+      "needs": ["object", "prompt", "success (the revealed explanation)", "retry"],
+      "behaviour": "Tap the object to show or hide the explanation text. Non-blocking by default.",
+      "fallback": "Keyboard Enter/Space; the explanation should also be in narration"
+    }
+  ],
+  "flags": { "1": "blocking: pause the clock and narration until completed or skipped", "2": "axis x only (DRAG_MOVE)", "4": "axis y only (DRAG_MOVE)", "8": "keep the offset until the next redraw" },
+  "limitations": [
+    "Drag modes need an SVG diagram object; text objects (HTML) support tap modes and select-then-target only.",
+    "Offsets are visual and transient; lesson state and bytes never change. Flag 8 only survives until the renderer next redraws the object.",
+    "One active interaction at a time; among non-blocking ones the last declared wins.",
+    "Snap radius and bounds are only valid for the mode that uses them; the validator rejects them elsewhere.",
+    "No resize, rotate, pan, zoom, freehand, multi-touch, branching or timers."
+  ],
+  "deferredProposals": ["resize/rotate/pan/zoom exposure", "invisible enlarged hit areas", "persisted outcomes in lesson state"]
+}

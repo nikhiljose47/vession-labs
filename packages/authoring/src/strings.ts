@@ -52,6 +52,9 @@ export function mapStringRefs(lesson: IrLesson, f: (id: number) => number): void
         case Op.PATCH_STYLE:
           mapStyleAlt(e.styleFlags, x[1]!, f);
           break;
+        case Op.INTERACT:
+          for (const i of [4, 8, 9]) if (typeof x[i] === 'number') x[i] = f(x[i] as number);
+          break;
         case Op.SET_TEXT:
         case Op.EXPLAIN:
           if (typeof x[1] === 'number') x[1] = f(x[1]);

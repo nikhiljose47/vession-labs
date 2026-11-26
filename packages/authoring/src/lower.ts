@@ -223,6 +223,8 @@ class Lowerer {
           if (opcode === Op.FOCUS && v === null) return 0; // FOCUS reset
           return this.objRef(scene, v, path);
         case 'kind': return KIND_NAMES.indexOf(v as (typeof KIND_NAMES)[number]) + 1;
+        case 'object': return this.objRef(scene, v, path);
+        case 'target': return v === null || v === undefined ? 0 : this.objRef(scene, v, path);
         case 'parent': return v === null || v === undefined ? 0 : this.objRef(scene, v, path);
         case 'layer': return (v as number | undefined) ?? 0;
         case 'geom': {
@@ -241,6 +243,9 @@ class Lowerer {
         }
         case 'color': return this.color(v as string);
         case 'text':
+        case 'prompt':
+        case 'success':
+        case 'retry':
         case 'concept': return this.str(v, path);
         case 'sim':
           if (opcode === Op.SIM_START && typeof v === 'string' && !this.simScene.has(v)) this.simScene.set(v, sceneIndex);

@@ -33,6 +33,7 @@ export function deriveCapabilities(lesson: IrLesson): string[] {
         case Op.BRANCH: caps.add('branches'); break;
         case Op.FOCUS: caps.add('focus'); break;
         case Op.MORPH: caps.add('morph'); break;
+        case Op.INTERACT: caps.add('interaction'); break;
       }
     }
   }

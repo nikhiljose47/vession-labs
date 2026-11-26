@@ -14,6 +14,14 @@ Check every example, answer key and geometry for mathematical correctness.
 Supported capabilities: {{CAPABILITIES}}
 Authoring operations: {{OPERATIONS}}
 
+Direct interaction (optional, only where it advances the objective): use the INTERACT operation and
+only the modes in knowledge/interaction-capabilities.json. Act on the visible lesson object itself, not
+a detached control. Every interaction states its objective, a concise on-board prompt, constraints,
+the success text, a retry text that says why, whether it blocks playback, and a skip path. Add the
+object first and let the learner see it before the interaction starts. Never force an interaction per
+scene, never add a timer, and keep the automatic passive teaching of the scene complete without it.
+If the concept needs an unsupported mode, teach it passively and list the gap in `risks`.
+
 Each learning objective needs an explanation, an example, a misconception and a check. Keep
 metadata.lessonId and metadata.locale exactly as in the brief, keep every sourceRefs entry, and
 keep the main playlist within maxDurationTicks.

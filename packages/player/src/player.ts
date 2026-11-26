@@ -1,6 +1,7 @@
 import { QuestionKind, Region, SimTemplate, type IrLesson, type IrQuestion } from '@vession/protocol';
 import { createGraphPreview } from './graph-preview.js';
 import { buildRenderPlan, PlaybackController, PlayerStatus, SvgRenderer, type Camera, type CameraView, type PlaybackFrame } from '@vession/runtime';
+import { InteractionController } from './interaction.js';
 import { createGeometryPreview } from './geometry-preview.js';
 import type { AudioResolver, VoiceMode } from './narration.js';
 import { LazyNarration } from './lazy-narration.js';
@@ -56,6 +57,8 @@ export class VessionPlayer {
   private readonly readingText: HTMLElement;
   private readingSignature = '';
   private readonly three: ThreeControls;
+  private readonly interaction: InteractionController;
+  private interactionFrame: PlaybackFrame | null = null;
   private readonly models = new Map<number, CborValue>();
   private readonly pendingModels = new Set<number>();
   private readonly modelResolver: PlayerOptions['resolveModelAsset'];
@@ -157,6 +160,15 @@ export class VessionPlayer {
     this.root.append(reading);
     this.root.append(this.three.node);
     this.renderer = new SvgRenderer(this.stage, host.ownerDocument);
+    this.interaction = new InteractionController({
+      stage: this.stage,
+      text: (id) => this.lesson.strings[id] ?? '',
+      position: (id) => {
+        const g = this.interactionFrame?.state.objects.get(id)?.geom;
+        return Array.isArray(g) && typeof g[0] === 'number' && typeof g[1] === 'number' ? [g[0], g[1]] : null;
+      },
+      resolved: (descriptor) => this.onInteractionResolved(descriptor.flags),
+    });
 
     this.simulationPanel = host.ownerDocument.createElement('section');
     this.simulationPanel.className = 'vp-simulations';
@@ -340,6 +352,7 @@ export class VessionPlayer {
     this.models.clear();
     this.motionPreference?.removeEventListener('change', this.onMotionPreferenceChange);
     this.narration.destroy();
+    this.interaction.destroy();
     this.cancelFrame();
     this.resizeObserver?.disconnect();
     if (!this.resizeObserver) this.window.removeEventListener('resize', this.drawCurrent);
@@ -362,6 +375,7 @@ export class VessionPlayer {
   }
 
   private readonly onPlayClick = (): void => {
+    if (this.controller.activeInteractionId !== null) return; // finish or skip the activity on the board first
     if ([PlayerStatus.PLAYING, PlayerStatus.BRANCH_PLAYING, PlayerStatus.BUFFERING].some(status => status === this.controller.status)) this.pause();
     else if (this.controller.status === PlayerStatus.INTERACTION_PAUSED && this.controller.activeBranchQuestionId !== null) {
       this.controller.continueMain(this.environment.now());
@@ -454,6 +468,7 @@ export class VessionPlayer {
 
   private async seekTo(tick: number): Promise<void> {
     if (this.destroyed || !Number.isFinite(tick)) return;
+    this.interaction.reset();
     this.narration.stop();
     this.three.clear();
     const request = this.controller.seek(tick, this.environment.now.bind(this.environment));
@@ -470,6 +485,16 @@ export class VessionPlayer {
     } catch (error) {
       if (!(error instanceof Error && error.name === 'AbortError')) this.reportError(error);
     }
+  }
+
+  /** A blocking interaction ended (done or skipped): resume the clock exactly once. */
+  private onInteractionResolved(flags: number): void {
+    if (this.destroyed || (flags & 1) === 0) return;
+    const now = this.environment.now();
+    if (!this.controller.finishInteraction(now)) return;
+    this.draw(this.controller.frame(now));
+    this.updateControls();
+    this.scheduleFrame();
   }
 
   private seekRelative(delta: number): void {
@@ -550,6 +575,9 @@ export class VessionPlayer {
       }));
     }
     this.renderer.render(finalPlan);
+    this.interactionFrame = frame;
+    this.interaction.update(frame.sceneId, frame.state.interactions, this.controller.activeInteractionId,
+      (id) => frame.state.objects.has(id) && frame.state.objects.get(id)?.visible !== false);
     void this.updateImages(frame);
     this.updateSimulations(frame);
     this.updateAssessment(frame);
@@ -993,7 +1021,7 @@ export class VessionPlayer {
     const style = this.host.ownerDocument.createElement('style');
     style.textContent = `
       .vession-player{box-sizing:border-box;background:#fff;color:#000;border:1px solid #222;padding:16px;font:16px/1.5 system-ui,sans-serif;max-width:100%;}
-      .vession-player *{box-sizing:border-box}.vp-title{margin:0 0 12px;font-size:1.25rem}.vp-stage{height:clamp(320px,58vh,720px);min-width:0;position:relative;overflow:hidden;border:1px solid #777;background:#fff}
+      .vession-player *{box-sizing:border-box}.vp-title{margin:0 0 12px;font-size:1.25rem}.vp-interaction{position:absolute;left:8px;right:8px;bottom:8px;display:flex;gap:8px;align-items:center;justify-content:space-between;padding:6px 10px;background:#fff;color:#000;border:1px solid #000;font:inherit;z-index:2}.vp-interaction button{min-height:44px;padding:6px 10px;border:1px solid #222;background:#fff;color:#000;font:inherit}.vp-interaction[hidden]{display:none}.vp-stage{height:clamp(320px,58vh,720px);min-width:0;position:relative;overflow:hidden;border:1px solid #777;background:#fff}
       .vp-caption{min-height:1.5em;margin:8px 0}.vp-controls{display:flex;flex-wrap:wrap;align-items:center;gap:8px}.vp-controls button,.vp-rate-label select{min-height:40px;padding:6px 10px;background:#fff;color:#000;border:1px solid #222;border-radius:4px;font:inherit}
       .vp-assessment{display:grid;gap:12px;margin-top:16px}.vp-question{min-width:0;border:1px solid #555;padding:12px}.vp-question label{display:inline-block;margin:4px 0}.vp-question input[type=number]{min-height:40px;font:inherit}.vp-question button{min-height:40px;padding:6px 10px;margin:4px;border:1px solid #222;background:#fff;color:#000;font:inherit}
       .vp-simulations{display:grid;gap:12px;margin-top:16px}.vp-simulation{border:1px solid #555;padding:12px}.vp-simulation-variable{display:grid;grid-template-columns:minmax(8rem,1fr) minmax(8rem,2fr) 4rem;align-items:center;gap:10px;margin:8px 0}.vp-simulation input[type=range]{width:100%;accent-color:#000}.vp-simulation button,.vp-simulations>button{min-height:40px;padding:6px 10px;margin:4px;border:1px solid #222;background:#fff;color:#000;font:inherit}.vp-simulation-error{color:#8b0000;margin:0}

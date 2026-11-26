@@ -47,7 +47,7 @@ export function classify(record: FeedbackRecord): Triage {
     return { kind: 'reusable-rule', rationale: 'accessibility rules must apply across every lesson; record one in knowledge/visual-rules.md', needsAdr: false, canWriteCandidate: false };
   }
   if (category === 'interaction' || category === 'audio-sync') {
-    return { kind: 'runtime-bug', rationale: `${category} issues live in the player/runtime, not in one lesson`, needsAdr: true, canWriteCandidate: false };
+    return { kind: 'runtime-bug', rationale: `${category} issues live in the player/runtime, not in one lesson. For interaction feedback, first check the route: a wrong object, bounds, target or wording in one lesson is an authoring fix (edit-lesson); a placement or layout overlap is scene/layout; a pointer, keyboard, pause/resume or seek fault is the interaction runtime; a missing mode is a protocol-extension proposal`, needsAdr: true, canWriteCandidate: false };
   }
   if (category === 'bug-security') {
     return { kind: 'runtime-bug', rationale: 'security is never fixed by editing one lesson', needsAdr: true, canWriteCandidate: false };

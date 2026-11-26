@@ -1,0 +1,430 @@
+import { InteractionAxis, InteractionFlag, InteractionMode } from '@vession/protocol';
+import type { InteractionDescriptor } from '@vession/runtime';
+
+/**
+ * Object-First Interaction controller (ADR 0025). One interaction is active at a time. It binds
+ * to the rendered element of an authored object, never to a detached control, and only moves a
+ * transient visual offset: the lesson state, the timeline and the original bytes are untouched.
+ * The controller is DOM-only and deterministic; it makes no network or AI call.
+ */
+export interface InteractionHost {
+  /** The board element that contains the rendered objects. */
+  readonly stage: HTMLElement;
+  text(stringId: number): string;
+  /** Current logical position (geometry x, y) of an object, if it has one. */
+  position(objectId: number): [number, number] | null;
+  /** Called once when the student completes or skips; the player resumes the clock for blocking cues. */
+  resolved(descriptor: InteractionDescriptor, how: 'completed' | 'skipped'): void;
+}
+
+const KEY_STEP = 10;
+const SVG_NS = 'http://www.w3.org/2000/svg';
+
+interface Matrix { a: number; d: number; e: number; f: number; inverse(): Matrix }
+
+export class InteractionController {
+  private current: InteractionDescriptor | null = null;
+  private currentScene = -1;
+  private readonly done = new Set<string>();
+  private el: Element | null = null;
+  private targetEl: Element | null = null;
+  private readonly bar: HTMLElement;
+  private readonly message: HTMLElement;
+  private readonly skip: HTMLButtonElement;
+  private pointerId: number | null = null;
+  private startLocal: { x: number; y: number } | null = null;
+  private offset = { x: 0, y: 0 };
+  private lastValid = { x: 0, y: 0 };
+  private selected = false;
+  private orig = '';
+  private applied: string | null = null;
+  private revealed = false;
+  private destroyed = false;
+
+  constructor(private readonly host: InteractionHost) {
+    const doc = host.stage.ownerDocument;
+    this.bar = doc.createElement('div');
+    this.bar.className = 'vp-interaction';
+    this.bar.hidden = true;
+    this.message = doc.createElement('span');
+    this.message.setAttribute('role', 'status');
+    this.message.setAttribute('aria-live', 'polite');
+    this.skip = doc.createElement('button');
+    this.skip.type = 'button';
+    this.skip.textContent = 'Skip this activity';
+    this.skip.addEventListener('click', this.onSkip);
+    this.bar.append(this.message, this.skip);
+    host.stage.append(this.bar);
+  }
+
+  /** The id of the interaction that currently owns input, or null. */
+  get activeId(): number | null { return this.current?.id ?? null; }
+
+  /**
+   * Call after every draw. `blockingId` is the interaction holding the clock (from the
+   * controller), if any. Re-applies affordances the renderer may have reset.
+   */
+  update(sceneId: number, interactions: readonly InteractionDescriptor[], blockingId: number | null, objectExists: (id: number) => boolean): void {
+    if (this.destroyed) return;
+    if (sceneId !== this.currentScene) { this.reset(); this.currentScene = sceneId; this.done.clear(); }
+    let next: InteractionDescriptor | null = null;
+    if (blockingId !== null) next = interactions.find((i) => i.id === blockingId) ?? null;
+    else {
+      for (const item of interactions) {
+        if ((item.flags & InteractionFlag.BLOCKING) === 0 && !this.done.has(`${sceneId}:${item.id}`)) next = item;
+      }
+    }
+    if (next && !objectExists(next.objectId)) next = null;
+    if (next?.id !== this.current?.id) { this.deactivate(); if (next) this.activate(next); }
+    else if (this.current) { this.bind(); this.reapplyOffset(); }
+  }
+
+  /** Seek, scene change, clear, reset: drop input, capture and transient feedback. */
+  reset(): void {
+    this.deactivate();
+    this.done.clear();
+  }
+
+  destroy(): void {
+    if (this.destroyed) return;
+    this.reset();
+    this.skip.removeEventListener('click', this.onSkip);
+    this.bar.remove();
+    this.destroyed = true;
+  }
+
+  /* ------------------------------------------------------------ lifecycle */
+
+  private activate(d: InteractionDescriptor): void {
+    this.current = d;
+    this.offset = { x: 0, y: 0 };
+    this.lastValid = { x: 0, y: 0 };
+    this.selected = false;
+    this.revealed = false;
+    this.bar.hidden = false;
+    this.skip.hidden = (d.flags & InteractionFlag.BLOCKING) === 0 && d.mode === InteractionMode.TAP_REVEAL;
+    this.say(this.host.text(d.promptStringId));
+    this.bind();
+  }
+
+  private deactivate(): void {
+    this.releasePointer();
+    this.restore();
+    this.unbind();
+    this.current = null;
+    this.selected = false;
+    this.bar.hidden = true;
+    this.message.textContent = '';
+  }
+
+  private find(objectId: number): Element | null {
+    return this.host.stage.querySelector(`[data-object-id="${objectId}"]`);
+  }
+
+  /** (Re)attach to the rendered element; the renderer may have replaced or stripped it. */
+  private bind(): void {
+    const d = this.current;
+    if (!d) return;
+    const el = this.find(d.objectId);
+    if (el !== this.el) {
+      this.unbind();
+      this.el = el;
+      if (el) {
+        el.addEventListener('pointerdown', this.onDown as EventListener);
+        el.addEventListener('pointermove', this.onMove as EventListener);
+        el.addEventListener('pointerup', this.onUp as EventListener);
+        el.addEventListener('pointercancel', this.onCancel as EventListener);
+        el.addEventListener('lostpointercapture', this.onCancel as EventListener);
+        el.addEventListener('keydown', this.onKey as EventListener);
+        el.addEventListener('click', this.onClick as EventListener);
+      }
+    }
+    if (this.el) this.decorate(this.el, true, d.promptStringId);
+    if (d.mode === InteractionMode.DRAG_DROP) {
+      const target = this.find(d.targetId);
+      if (target !== this.targetEl) {
+        this.targetEl?.removeEventListener('click', this.onTargetClick as EventListener);
+        this.targetEl?.removeEventListener('keydown', this.onKey as EventListener);
+        this.targetEl = target;
+        target?.addEventListener('click', this.onTargetClick as EventListener);
+        target?.addEventListener('keydown', this.onKey as EventListener);
+      }
+      if (this.targetEl) this.decorate(this.targetEl, false, d.promptStringId);
+    }
+  }
+
+  private unbind(): void {
+    const el = this.el;
+    if (el) {
+      el.removeEventListener('pointerdown', this.onDown as EventListener);
+      el.removeEventListener('pointermove', this.onMove as EventListener);
+      el.removeEventListener('pointerup', this.onUp as EventListener);
+      el.removeEventListener('pointercancel', this.onCancel as EventListener);
+      el.removeEventListener('lostpointercapture', this.onCancel as EventListener);
+      el.removeEventListener('keydown', this.onKey as EventListener);
+      el.removeEventListener('click', this.onClick as EventListener);
+      this.undecorate(el);
+    }
+    if (this.targetEl) {
+      this.targetEl.removeEventListener('click', this.onTargetClick as EventListener);
+      this.targetEl.removeEventListener('keydown', this.onKey as EventListener);
+      this.undecorate(this.targetEl);
+    }
+    this.el = null;
+    this.targetEl = null;
+  }
+
+  /** Visible, non-color affordance: dashed outline plus focus support; geometry is unchanged. */
+  private decorate(el: Element, primary: boolean, promptId: number): void {
+    el.setAttribute('tabindex', '0');
+    el.setAttribute('role', 'button');
+    el.setAttribute('aria-label', primary ? this.host.text(promptId) : 'Drop target');
+    el.setAttribute('data-vp-interactive', primary ? 'object' : 'target');
+    if (primary && this.current && this.current.mode !== InteractionMode.TAP_REVEAL && this.current.mode !== InteractionMode.TAP_SELECT) {
+      el.setAttribute('aria-pressed', String(this.selected));
+    }
+    const style = (el as HTMLElement).style;
+    if (style) {
+      style.cursor = primary && this.current && this.current.mode >= InteractionMode.DRAG_MOVE && this.current.mode <= InteractionMode.DRAG_DROP ? 'grab' : 'pointer';
+      if (primary) style.touchAction = 'none';
+      style.outline = primary ? '2px dashed currentColor' : '2px dotted currentColor';
+      style.outlineOffset = '3px';
+    }
+  }
+
+  private undecorate(el: Element): void {
+    for (const name of ['tabindex', 'role', 'aria-label', 'aria-pressed', 'data-vp-interactive']) el.removeAttribute(name);
+    const style = (el as HTMLElement).style;
+    if (style) { style.cursor = ''; style.touchAction = ''; style.outline = ''; style.outlineOffset = ''; }
+  }
+
+  private say(text: string): void { this.message.textContent = text; }
+
+  /* ----------------------------------------------------- coordinates / pose */
+
+  private parentMatrix(): Matrix | null {
+    const parent = (this.el?.parentNode ?? null) as unknown as { getScreenCTM?: () => Matrix | null } | null;
+    const m = parent && typeof parent.getScreenCTM === 'function' ? parent.getScreenCTM() : null;
+    if (!m || !Number.isFinite(m.a) || m.a === 0) return null;
+    return m;
+  }
+
+  /** Pointer in the object's parent coordinate system (scene/group logical units). */
+  private toLocal(clientX: number, clientY: number): { x: number; y: number } | null {
+    const m = this.parentMatrix();
+    if (!m) return null;
+    const inv = m.inverse();
+    return { x: inv.a * clientX + inv.e, y: inv.d * clientY + inv.f };
+  }
+
+  private isSvgObject(): boolean { return !!this.el && this.el.namespaceURI === SVG_NS && this.parentMatrix() !== null; }
+
+  private applyOffset(): void {
+    const el = this.el;
+    if (!el) return;
+    this.restore();
+    if (this.offset.x === 0 && this.offset.y === 0) return;
+    this.orig = el.getAttribute('transform') ?? '';
+    this.applied = `translate(${this.offset.x} ${this.offset.y}) ${this.orig}`.trim();
+    el.setAttribute('transform', this.applied);
+  }
+
+  private reapplyOffset(): void {
+    const el = this.el;
+    if (!el || (this.offset.x === 0 && this.offset.y === 0)) return;
+    if (this.applied !== null && el.getAttribute('transform') === this.applied) return;
+    this.applied = null; // the renderer redrew the element; layer the offset on its value again
+    this.applyOffset();
+  }
+
+  private restore(): void {
+    const el = this.el;
+    if (el && this.applied !== null && el.getAttribute('transform') === this.applied) {
+      if (this.orig) el.setAttribute('transform', this.orig); else el.removeAttribute('transform');
+    }
+    this.applied = null;
+  }
+
+  private clamp(dx: number, dy: number): { x: number; y: number } {
+    const d = this.current!;
+    let x = dx, y = dy;
+    const axis = (d.flags & InteractionFlag.AXIS_MASK) >> InteractionFlag.AXIS_SHIFT;
+    if (axis === InteractionAxis.X) y = 0;
+    if (axis === InteractionAxis.Y) x = 0;
+    const base = this.host.position(d.objectId);
+    if (d.bounds.length === 4 && base) {
+      const [x0, y0, x1, y1] = d.bounds as [number, number, number, number];
+      x = Math.min(x1 - base[0], Math.max(x0 - base[0], x));
+      y = Math.min(y1 - base[1], Math.max(y0 - base[1], y));
+    }
+    return { x, y };
+  }
+
+  /* ---------------------------------------------------------------- input */
+
+  private movable(): boolean {
+    const d = this.current;
+    return !!d && (d.mode === InteractionMode.DRAG_MOVE || d.mode === InteractionMode.DRAG_DROP) && this.isSvgObject();
+  }
+
+  private readonly onDown = (e: PointerEvent): void => {
+    const d = this.current;
+    if (!d || this.pointerId !== null || !this.el) return; // one pointer only
+    if (!this.movable()) return;
+    const local = this.toLocal(e.clientX, e.clientY);
+    if (!local) return;
+    this.pointerId = e.pointerId;
+    this.startLocal = { x: local.x - this.offset.x, y: local.y - this.offset.y };
+    this.lastValid = { ...this.offset };
+    try { (this.el as Element).setPointerCapture(e.pointerId); } catch { /* capture is best effort */ }
+    e.preventDefault();
+  };
+
+  private readonly onMove = (e: PointerEvent): void => {
+    if (e.pointerId !== this.pointerId || !this.startLocal) return;
+    const local = this.toLocal(e.clientX, e.clientY);
+    if (!local) return;
+    this.offset = this.clamp(local.x - this.startLocal.x, local.y - this.startLocal.y);
+    this.applyOffset(); // only this element changes; no board re-render per move
+  };
+
+  private readonly onUp = (e: PointerEvent): void => {
+    if (e.pointerId !== this.pointerId) return;
+    this.releasePointer();
+    this.evaluate(e.clientX, e.clientY);
+  };
+
+  /** Cancel, lost capture, teardown: restore the last valid position and keep the activity open. */
+  private readonly onCancel = (e: PointerEvent): void => {
+    if (e.pointerId !== this.pointerId) return;
+    this.releasePointer();
+    this.offset = { ...this.lastValid };
+    this.applyOffset();
+  };
+
+  private releasePointer(): void {
+    if (this.pointerId !== null && this.el) {
+      try { this.el.releasePointerCapture(this.pointerId); } catch { /* already released */ }
+    }
+    this.pointerId = null;
+    this.startLocal = null;
+  }
+
+  private readonly onClick = (): void => {
+    const d = this.current;
+    if (!d) return;
+    if (d.mode === InteractionMode.TAP_REVEAL) {
+      this.revealed = !this.revealed;
+      this.say(this.revealed ? this.host.text(d.successStringId) : this.host.text(d.promptStringId));
+      if ((d.flags & InteractionFlag.BLOCKING) !== 0 && this.revealed) this.finish('completed', d.successStringId);
+    } else if (d.mode === InteractionMode.TAP_SELECT) {
+      this.finish('completed', d.successStringId);
+    } else if (!this.movable() && (d.mode === InteractionMode.DRAG_MOVE || d.mode === InteractionMode.DRAG_DROP)) {
+      this.toggleSelect(); // non-SVG object: tap-select-then-tap-target
+    }
+  };
+
+  private readonly onTargetClick = (): void => {
+    const d = this.current;
+    if (d && d.mode === InteractionMode.DRAG_DROP && this.selected) this.dropOnTarget();
+  };
+
+  private toggleSelect(): void {
+    this.selected = !this.selected;
+    this.el?.setAttribute('aria-pressed', String(this.selected));
+    const d = this.current!;
+    this.say(this.selected && d.mode === InteractionMode.DRAG_DROP ? 'Selected. Now choose the target.' : this.host.text(d.promptStringId));
+  }
+
+  /** Keyboard: Enter/Space select or confirm, arrow keys move a draggable object. */
+  private readonly onKey = (e: KeyboardEvent): void => {
+    const d = this.current;
+    if (!d) return;
+    const onTarget = e.currentTarget === this.targetEl && e.currentTarget !== this.el;
+    if (e.key === 'Enter' || e.key === ' ') {
+      e.preventDefault();
+      if (onTarget) { if (this.selected) this.dropOnTarget(); return; }
+      if (d.mode === InteractionMode.TAP_REVEAL || d.mode === InteractionMode.TAP_SELECT) { this.onClick(); return; }
+      if (d.mode === InteractionMode.DRAG_DROP) { this.toggleSelect(); return; }
+      if (d.mode === InteractionMode.DRAG_MOVE) this.finish('completed', d.successStringId);
+      return;
+    }
+    if (onTarget || !this.movable() || !e.key.startsWith('Arrow')) return;
+    e.preventDefault();
+    const step = KEY_STEP;
+    const dx = e.key === 'ArrowLeft' ? -step : e.key === 'ArrowRight' ? step : 0;
+    const dy = e.key === 'ArrowUp' ? -step : e.key === 'ArrowDown' ? step : 0;
+    this.offset = this.clamp(this.offset.x + dx, this.offset.y + dy);
+    this.lastValid = { ...this.offset };
+    this.applyOffset();
+  };
+
+  /* ------------------------------------------------------------- outcomes */
+
+  private evaluate(clientX: number, clientY: number): void {
+    const d = this.current;
+    if (!d) return;
+    if (d.mode === InteractionMode.DRAG_MOVE) {
+      this.lastValid = { ...this.offset };
+      this.finish('completed', d.successStringId);
+      return;
+    }
+    if (d.mode !== InteractionMode.DRAG_DROP) return;
+    const m = this.parentMatrix();
+    const target = this.targetEl;
+    if (!m || !target) { this.retry(); return; }
+    const r = target.getBoundingClientRect();
+    const slack = d.snapRadius * Math.abs(m.a);
+    const inside = clientX >= r.left - slack && clientX <= r.right + slack && clientY >= r.top - slack && clientY <= r.bottom + slack;
+    if (inside) this.dropOnTarget(); else this.retry();
+  }
+
+  /** Snap the object's centre to the target's centre, then complete. */
+  private dropOnTarget(): void {
+    const d = this.current;
+    const m = this.parentMatrix();
+    if (!d || !this.el || !this.targetEl || !m) return;
+    const a = this.el.getBoundingClientRect();
+    const t = this.targetEl.getBoundingClientRect();
+    const scale = Math.abs(m.a);
+    this.offset = {
+      x: this.offset.x + ((t.left + t.width / 2) - (a.left + a.width / 2)) / scale,
+      y: this.offset.y + ((t.top + t.height / 2) - (a.top + a.height / 2)) / scale,
+    };
+    this.lastValid = { ...this.offset };
+    this.applyOffset();
+    this.finish('completed', d.successStringId);
+  }
+
+  /** Wrong placement: say why in the board, return to the last valid pose, stay active. No penalty. */
+  private retry(): void {
+    const d = this.current;
+    if (!d) return;
+    this.offset = { ...this.lastValid };
+    this.applyOffset();
+    this.selected = false;
+    this.say(this.host.text(d.retryStringId));
+  }
+
+  private readonly onSkip = (): void => { this.finish('skipped', null); };
+
+  private finish(how: 'completed' | 'skipped', messageId: number | null): void {
+    const d = this.current;
+    if (!d) return;
+    const blocking = (d.flags & InteractionFlag.BLOCKING) !== 0;
+    const keep = how === 'completed' && (d.flags & InteractionFlag.PERSIST) !== 0;
+    if (!keep) { this.offset = { x: 0, y: 0 }; this.restore(); }
+    this.done.add(`${this.currentScene}:${d.id}`);
+    if (messageId !== null && how === 'completed' && d.mode !== InteractionMode.TAP_REVEAL) this.say(this.host.text(messageId));
+    this.releasePointer();
+    if (blocking) {
+      this.unbind();
+      this.current = null;
+      this.bar.hidden = true;
+    } else if (d.mode !== InteractionMode.TAP_REVEAL) {
+      this.unbind();
+      this.current = null;
+    }
+    this.host.resolved(d, how);
+  }
+}

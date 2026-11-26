@@ -33,6 +33,16 @@ export interface FeedbackRecord {
   runtimeVersion: string;
   evidence: string[];
   status: 'open';
+  /** Optional, only for category `interaction` (ADR 0025). Authoring-time notes; never student telemetry. */
+  interaction?: InteractionFeedback;
+}
+
+export interface InteractionFeedback {
+  interactionId: number | null;
+  inputType: 'mouse' | 'touch' | 'stylus' | 'keyboard' | 'other';
+  reportedFailure: string;
+  expectedBehavior: string;
+  learningImpact: string;
 }
 
 export interface StatusEvent {

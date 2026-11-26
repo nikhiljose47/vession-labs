@@ -23,6 +23,7 @@ export const LIMITS = {
   maxStrings: 10_000,
   maxStringBytes: 16_384,
   maxQuestions: 200,
+  maxInteractionsPerScene: 32,
   maxSimulations: 50,
   maxSimVariables: 32,
   maxSimBindings: 128,

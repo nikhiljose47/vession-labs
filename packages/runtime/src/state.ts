@@ -135,11 +135,18 @@ export interface SceneState {
   endedSimulations: Map<number, Map<number, number>>;
   shownQuestions: { questionId: number; policy: number; tick: number }[];
   branchPoints: { questionId: number; wrongSceneId: number; maxVisits: number; tick: number }[];
+  /** Declared Object-First interactions, in event order (ADR 0025). Fields mirror the INTERACT payload. */
+  interactions: InteractionDescriptor[];
   /** Object id -> explanation string id. */
   explanations: Map<number, number>;
   narration: { cueId: number; startTick: number } | null;
   checkpoints: { conceptStringId: number; tick: number }[];
   ended: boolean;
+}
+
+export interface InteractionDescriptor {
+  id: number; mode: number; objectId: number; targetId: number; promptStringId: number; flags: number;
+  snapRadius: number; bounds: number[]; successStringId: number; retryStringId: number; tick: number;
 }
 
 /** A deep, independent copy, for seek snapshots. Mutating either side never affects the other. */

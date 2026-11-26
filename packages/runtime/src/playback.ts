@@ -44,6 +44,9 @@ export class PlaybackController {
   private branchQuestionId: number | null = null;
   private readonly branchVisits = new Map<string, number>();
   private readonly blockingKeys = new Set<string>();
+  /** Blocking Object-First interactions already triggered in this pass; cleared on seek and restart (ADR 0025). */
+  private readonly interactionKeys = new Set<string>();
+  private pausedInteractionId: number | null = null;
   private readonly handledSimulationInteractions = new Set<string>();
   private branchReturnStatus: typeof PlayerStatus.PAUSED | typeof PlayerStatus.READY = PlayerStatus.PAUSED;
   private branchCompleted = false;
@@ -61,6 +64,20 @@ export class PlaybackController {
   get status(): Status { return this.machine.status; }
   get rate(): PlaybackRate { return this.clock.rate; }
   get activeBranchQuestionId(): number | null { return this.branchQuestionId; }
+  /** Id of the blocking interaction that currently holds the clock, or null. */
+  get activeInteractionId(): number | null { return this.pausedInteractionId; }
+
+  /**
+   * End a blocking interaction (completed, skipped or auto-demoed) and resume once.
+   * Idempotent: a second call, or a call after a seek cleared the hold, does nothing.
+   */
+  finishInteraction(nowMs: number): boolean {
+    if (this.pausedInteractionId === null) return false;
+    this.pausedInteractionId = null;
+    if (this.status !== PlayerStatus.INTERACTION_PAUSED) return false;
+    this.continueMain(nowMs);
+    return true;
+  }
 
   /** Update one live simulation input in the current main or remediation scene. */
   setSimulationVariable(simId: number, varId: number, valueMilli: number, nowMs: number): boolean {
@@ -192,6 +209,7 @@ export class PlaybackController {
     this.branchScene = null; this.branchState = null; this.branchClock = null;
     this.branchQuestionId = null; this.frozenMainFrame = null;
     this.blockingKeys.clear(); this.branchVisits.clear();
+    this.interactionKeys.clear(); this.pausedInteractionId = null;
     this.handledSimulationInteractions.clear();
     this.seeker.cancel();
     this.seekRequest++;
@@ -232,6 +250,12 @@ export class PlaybackController {
       this.activeIndex = result.entry.index;
       this.activeState = result.state;
       this.handledSimulationInteractions.clear();
+      // Cues before the new position count as passed (forward seek leaves no blocking state);
+      // cues at or after it re-arm, so seeking backwards offers them again.
+      this.interactionKeys.clear(); this.pausedInteractionId = null; this.frozenMainFrame = null;
+      for (const item of result.state.interactions) {
+        if (item.tick < result.sceneTick) this.interactionKeys.add(`${result.entry.scene.id}:${item.tick}:${item.id}`);
+      }
       this.clock.seek(result.globalTick, settledNow);
       if (result.globalTick >= this.totalTicks) {
         this.machine.transition(PlayerStatus.ENDED);
@@ -329,6 +353,25 @@ export class PlaybackController {
       const eventKey = blocking ? `${entry.scene.id}:${blocking.tick}:${blocking.fields[0]}` : null;
       if (eventKey && !this.blockingKeys.has(eventKey)) {
         this.blockingKeys.add(eventKey);
+        const frozen: PlaybackFrame = {
+          status: PlayerStatus.INTERACTION_PAUSED, globalTick, totalTicks: this.totalTicks,
+          sceneId: entry.scene.id, sceneIndex: entry.index, sceneTick: position.sceneTick,
+          state: structuredClone(this.activeState), branch: false,
+        };
+        this.clock.seek(globalTick, nowMs);
+        this.clock.pause(nowMs);
+        this.frozenMainFrame = frozen;
+        this.machine.transition(PlayerStatus.INTERACTION_PAUSED);
+        return frozen;
+      }
+    }
+    if (this.status === PlayerStatus.PLAYING) {
+      const due = this.activeState.interactions.find((item) => (item.flags & 1) === 1
+        && !this.interactionKeys.has(`${entry.scene.id}:${item.tick}:${item.id}`)
+        && this.activeState.objects.has(item.objectId));
+      if (due) {
+        this.interactionKeys.add(`${entry.scene.id}:${due.tick}:${due.id}`);
+        this.pausedInteractionId = due.id;
         const frozen: PlaybackFrame = {
           status: PlayerStatus.INTERACTION_PAUSED, globalTick, totalTicks: this.totalTicks,
           sceneId: entry.scene.id, sceneIndex: entry.index, sceneTick: position.sceneTick,

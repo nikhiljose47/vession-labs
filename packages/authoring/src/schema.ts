@@ -132,6 +132,10 @@ const EVENTS: Schema[] = [
   event('SET_VAR', { sim: slug, variable: nonNeg, valueMilli: int }, ['sim', 'variable', 'valueMilli']),
   event('RESET_CAMERA', { region: viewportRegion }, ['region']),
   event('SET_TEXT', { id: slug, text }, ['id', 'text']),
+  event('INTERACT', {
+    interaction: pos, mode: between(1, 4), object: slug, target: orNull(slug), prompt: text,
+    flags: between(0, 15), snap: nonNeg, bounds: { type: 'array', maxItems: 4, items: int }, success: text, retry: text,
+  }, ['interaction', 'mode', 'object', 'target', 'prompt', 'flags', 'snap', 'bounds', 'success', 'retry']),
   event('END', {}),
 ];
 

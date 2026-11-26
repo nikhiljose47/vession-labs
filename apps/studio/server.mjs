@@ -97,6 +97,21 @@ function runtimeVersion() {
 
 const short = (value, max) => (typeof value === 'string' && value.trim() !== '' && value.length <= max ? value : null);
 
+const INPUT_TYPES = ['mouse', 'touch', 'stylus', 'keyboard', 'other'];
+
+/** Optional interaction details for an `interaction` record; null means present but invalid. */
+function interactionFeedback(input) {
+  if (typeof input !== 'object' || input === null || Array.isArray(input)) return null;
+  const id = input.interactionId === null || input.interactionId === undefined ? null : input.interactionId;
+  if (id !== null && !(Number.isSafeInteger(id) && id >= 1)) return null;
+  const out = {
+    interactionId: id, inputType: INPUT_TYPES.includes(input.inputType) ? input.inputType : null,
+    reportedFailure: short(input.reportedFailure, 2000), expectedBehavior: short(input.expectedBehavior, 2000),
+    learningImpact: short(input.learningImpact, 2000),
+  };
+  return Object.entries(out).some(([key, value]) => value === null && key !== 'interactionId') ? null : out;
+}
+
 /** Validate and append one feedback record (spec 07 section 4). Raw notes stay under local/. */
 function recordFeedback(input) {
   if (typeof input !== 'object' || input === null || Array.isArray(input)) return { error: 'feedback must be an object' };
@@ -107,6 +122,8 @@ function recordFeedback(input) {
     category: CATEGORIES.includes(input.category) ? input.category : null, severity: SEVERITIES.includes(input.severity) ? input.severity : null,
     observed: short(input.observed, 2000), expected: short(input.expected, 2000),
   };
+  const interaction = input.interaction === undefined ? undefined : interactionFeedback(input.interaction);
+  if (interaction === null) return { error: 'interaction details are invalid' };
   const missing = Object.entries(record).filter(([key, value]) => value === null && key !== 'object').map(([key]) => key);
   if (input.object === undefined) missing.push('object');
   if (missing.length > 0) return { error: `missing or invalid: ${missing.join(', ')}` };
@@ -114,7 +131,7 @@ function recordFeedback(input) {
   mkdirSync(dir, { recursive: true });
   const file = join(dir, 'feedback.jsonl');
   const count = existsSync(file) ? readFileSync(file, 'utf8').split('\n').filter(Boolean).length : 0;
-  const full = { id: `feedback-${String(count + 1).padStart(3, '0')}`, ...record, runtimeVersion: runtimeVersion(), evidence: [], status: 'open' };
+  const full = { id: `feedback-${String(count + 1).padStart(3, '0')}`, ...record, runtimeVersion: runtimeVersion(), evidence: [], status: 'open', ...(interaction ? { interaction } : {}) };
   appendFileSync(file, `${JSON.stringify(full)}\n`); // append-only; history is never rewritten
   return { record: full };
 }

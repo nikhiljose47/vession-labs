@@ -83,6 +83,7 @@ class SceneChecker {
   private readonly activeSims = new Set<number>();
   /** Simulations started at least once in this scene; a restart is not a second activation. */
   private readonly startedSims = new Set<number>();
+  private readonly interactionIds = new Set<number>();
   private readonly cuesById = new Map<number, IrNarration>();
   private readonly narrated = new Set<number>();
   private activeCue: IrNarration | null = null;
@@ -133,6 +134,7 @@ class SceneChecker {
     [Op.RESET_CAMERA]: () => this.viewportRegion(0, 'camera region'),
     [Op.SET_TEXT]: () => this.setText(),
     [Op.END]: () => undefined,
+    [Op.INTERACT]: () => this.interact(),
   };
 
   run(): void {
@@ -603,6 +605,42 @@ class SceneChecker {
     if (this.main.has(wrongScene as number)) this.ctx.err('SEMANTIC_INVALID', this.at(1), 'branch scene must not be in the main playlist');
     if (target.hasBranch) this.ctx.err('SEMANTIC_INVALID', this.at(1), 'branch scene contains a BRANCH');
     if (target.hasBlockingQuestion) this.ctx.err('SEMANTIC_INVALID', this.at(1), 'branch scene contains a blocking question');
+  }
+
+  /** Object-First Interaction (ADR 0025): bounded, declarative, no code. */
+  private interact(): void {
+    if (this.interactionIds.size >= LIMITS.maxInteractionsPerScene) {
+      return this.ctx.err('LIMIT_EXCEEDED', this.p, `more than ${LIMITS.maxInteractionsPerScene} interactions in a scene`);
+    }
+    const id = this.fld(0);
+    if (!isInt(id) || id < 1 || id > U32_MAX) this.ctx.err('SCHEMA_INVALID', this.at(0), 'interaction id must be >=1');
+    else if (this.interactionIds.has(id)) this.ctx.err('SEMANTIC_INVALID', this.at(0), 'duplicate interaction id in scene');
+    else this.interactionIds.add(id);
+    const modeOk = this.intIn(1, 1, 4, 'mode');
+    const mode = this.fld(1);
+    this.obj(2);
+    const target = this.fld(3);
+    if (mode === 3) {
+      if (!isInt(target) || target === 0 || !this.objs.has(target)) this.ctx.err('REFERENCE_INVALID', this.at(3), 'DRAG_DROP needs an existing target object');
+      else if (target === this.fld(2)) this.ctx.err('SEMANTIC_INVALID', this.at(3), 'target must differ from the dragged object');
+    } else if (modeOk && target !== 0) this.ctx.err('SEMANTIC_INVALID', this.at(3), 'only DRAG_DROP takes a target');
+    this.ctx.strRef(this.fld(4), this.at(4));
+    const flags = this.fld(5);
+    if (!isInt(flags) || flags < 0 || flags > 15 || ((flags >> 1) & 3) === 3) this.ctx.err('SCHEMA_INVALID', this.at(5), 'invalid interaction flags');
+    else if (((flags >> 1) & 3) !== 0 && mode !== 2) this.ctx.err('SEMANTIC_INVALID', this.at(5), 'axis applies only to DRAG_MOVE');
+    const snap = this.fld(6);
+    if (!isInt(snap) || snap < 0 || snap > COORD_LIMIT) this.ctx.err('SCHEMA_INVALID', this.at(6), 'snap radius must be 0..32768');
+    else if (snap > 0 && mode !== 3) this.ctx.err('SEMANTIC_INVALID', this.at(6), 'snap applies only to DRAG_DROP');
+    const bounds = this.fld(7);
+    if (!isArr(bounds) || (bounds.length !== 0 && bounds.length !== 4)) this.ctx.err('SCHEMA_INVALID', this.at(7), 'bounds must be [] or [minX,minY,maxX,maxY]');
+    else if (bounds.length === 4) {
+      const [x0, y0, x1, y1] = bounds;
+      if (![x0, y0, x1, y1].every(isCoord) || (x0 as number) > (x1 as number) || (y0 as number) > (y1 as number)) {
+        this.ctx.err('SEMANTIC_INVALID', this.at(7), 'bounds must be finite coordinates with min <= max');
+      } else if (mode !== 2) this.ctx.err('SEMANTIC_INVALID', this.at(7), 'bounds apply only to DRAG_MOVE');
+    }
+    this.ctx.strRef(this.fld(8), this.at(8));
+    this.ctx.strRef(this.fld(9), this.at(9));
   }
 
   private narrate(): void {

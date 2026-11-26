@@ -30,7 +30,7 @@ export function createSceneState(scene: IrScene): SceneState {
     objects: new Map(), rootIds: [], retired: new Set(), nextOrder: 0,
     anchors: new Map(), tracks: [], highlights: [], focus: null, cameras: new Map(),
     simulations: new Map(), simulationBindings: new Map(), simulationBaselines: new Map(), simulationError: null,
-    endedSimulations: new Map(), shownQuestions: [], branchPoints: [],
+    endedSimulations: new Map(), shownQuestions: [], branchPoints: [], interactions: [],
     explanations: new Map(), narration: null, checkpoints: [], ended: false,
   };
 }
@@ -363,6 +363,14 @@ export function applyEvent(state: SceneState, e: IrEvent, ctx: ReducerContext): 
       o.geom = geom;
       return;
     }
+
+    case Op.INTERACT:
+      state.interactions.push({
+        id: f[0] as number, mode: f[1] as number, objectId: f[2] as number, targetId: f[3] as number,
+        promptStringId: f[4] as number, flags: f[5] as number, snapRadius: f[6] as number,
+        bounds: (f[7] as number[]).slice(), successStringId: f[8] as number, retryStringId: f[9] as number, tick: e.tick,
+      });
+      return;
 
     case Op.END:
       state.ended = true;

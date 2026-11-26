@@ -10,15 +10,33 @@ npm run console
 
 Open `http://127.0.0.1:4175/` (set `VESSION_CONSOLE_PORT` to change the port). Stop with Ctrl+C.
 
-## What you can do
+## The short way
+
+1. **Choose a lesson file…** (or drop it on the box, or pick a saved lesson and press **Open**). It is saved to
+   `local/lessons/` at once.
+2. Press **Compile and play ▶**. The page compiles it and plays it with the real player.
+
+That is all for a lesson you already have. A file that is not a lesson gets a plain explanation of what
+was expected, not a bare error code.
+
+## Accepted files
+
+| File | What happens |
+|---|---|
+| A Vession lesson (`"schemaVersion": 1`) | saved as is |
+| A `vession.external-source.proposal` file (`board`, `objects`, events like `[0,"S",["a"]]`) | **converted** into a Vession lesson ([ADR 0028](../../docs/decisions/0028-proposal-dialect-import-adapter.md)); the page lists what the converter decided. Anything it cannot read (questions, interactions, narration) is refused with a reason, not guessed |
+| An AI reply that wraps a lesson in `lessonSource` | the lesson is taken out of it |
+| Anything else | refused; the message names the keys it found |
+
+## Everything the page can do
 
 | Step | In the page | Runs |
 |---|---|---|
 | Check setup | **Check setup** | `caretaker doctor` (toolchain, build, browser, whether an AI tool is configured; calls nothing) |
-| 1. Bring a lesson | Pick a saved lesson, paste JSON, or choose a `.json` file, then **Save to my lessons** | writes `local/lessons/<lessonId>.json` (previous version kept in `local/lessons/.history/`) |
-| 2. Create from a brief | Fill the form, choose how to draft, **Create** | writes `local/chapters/<id>/intake.yaml` (+ `notes.md`, `reply.json`), then `caretaker create` |
-| 3. Check | **Validate**, **Compile**, **Review in a browser** | `vession validate`, `vession compile`, `caretaker review` (five viewport sizes; screenshots shown in the page) |
-| Output | **Play it here**, **Download .ves**, **Download manifest** | the compiled lesson in `local/console/`, played by the real player |
+| Bring a lesson | file picker, drop box, saved-lesson list, or **Paste or edit the lesson JSON** | writes `local/lessons/<lessonId>.json` (previous version kept in `local/lessons/.history/`) |
+| Create from a brief | **Create a lesson from a brief**, then **Create** | writes `local/chapters/<id>/intake.yaml` (+ `notes.md`, `reply.json`), then `caretaker create` |
+| Check | **Validate only**, **Review in a browser** | `vession validate`, `caretaker review` (five viewport sizes; screenshots shown in the page) |
+| Output | **Compile and play ▶**, **Download .ves**, **Download manifest** | `vession compile`; the output is in `local/console/` and is played by the real player |
 
 The three ways to draft a lesson from a brief:
 

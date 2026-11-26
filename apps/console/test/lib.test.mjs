@@ -32,11 +32,40 @@ describe('readLessonText', () => {
     expect(JSON.parse(read.text)).toEqual(lesson);
   });
   it.each([
-    ['', 'Paste'], ['{nope', 'valid JSON'], ['[1]', 'object'], ['null', 'object'],
-    [JSON.stringify({ metadata: { lessonId: '../escape' } }), 'slug'],
-    [JSON.stringify({ metadata: {} }), 'slug'],
+    ['', 'Choose a file'], ['{nope', 'not valid JSON'], ['[1]', 'object'], ['null', 'object'],
+    [JSON.stringify({ schemaVersion: 1, metadata: { lessonId: '../escape' } }), 'slug'],
+    [JSON.stringify({ schemaVersion: 1, metadata: {} }), 'slug'],
     [JSON.stringify({ lessonSource: 'text' }), 'object'],
   ])('refuses %j', (text, why) => { expect(readLessonText(text).error).toContain(why); });
+
+  it('says what it does recognise when a file is something else, and names the keys it found', () => {
+    const error = readLessonText(JSON.stringify({ hello: 1, items: [] })).error;
+    expect(error).toContain('schemaVersion');
+    expect(error).toContain('vession.external-source.proposal');
+    expect(error).toContain('hello, items');
+  });
+
+  describe('the proposal format', () => {
+    const proposal = { format: 'vession.external-source.proposal', version: 1 };
+    const converted = { schemaVersion: 1, metadata: { lessonId: 'from-proposal' }, scenes: [] };
+    it('is converted by the injected converter and reported as converted, with its notes', () => {
+      const read = readLessonText(JSON.stringify(proposal), () => ({ source: converted, notes: ['did a thing'], errors: [] }));
+      expect(read).toMatchObject({ id: 'from-proposal', converted: true, unwrapped: false, notes: ['did a thing'] });
+      expect(JSON.parse(read.text)).toEqual(converted);
+    });
+    it('lists every conversion problem as a plain bullet list', () => {
+      const error = readLessonText(JSON.stringify(proposal), () => ({ source: null, notes: [], errors: ['objects[1] is wrong', 'events[2] is wrong'] })).error;
+      expect(error).toContain('could not be converted');
+      expect(error).toContain('- objects[1] is wrong\n- events[2] is wrong');
+    });
+    it('is refused, not guessed at, when no converter is available', () => {
+      expect(readLessonText(JSON.stringify(proposal)).error).toContain('cannot convert');
+    });
+    it('still checks the id of the converted lesson', () => {
+      const error = readLessonText(JSON.stringify(proposal), () => ({ source: { schemaVersion: 1, metadata: { lessonId: '../x' } }, notes: [], errors: [] })).error;
+      expect(error).toContain('slug');
+    });
+  });
 });
 
 describe('buildIntake', () => {

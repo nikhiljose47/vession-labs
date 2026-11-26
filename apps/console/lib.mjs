@@ -4,6 +4,7 @@
  */
 
 export const SLUG_RE = /^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$/;
+export const PROPOSAL_FORMAT = 'vession.external-source.proposal';
 const LOCALE_RE = /^[A-Za-z]{2,3}(-[A-Za-z0-9]{2,8})*$/;
 const REF_RE = /^(local|examples|fixtures)\/([A-Za-z0-9][A-Za-z0-9_-]{0,63})$/;
 export const SOURCE_DIRS = { local: 'local/lessons', examples: 'lessons/examples', fixtures: 'lessons/fixtures' };
@@ -21,21 +22,36 @@ export function parseRef(ref) {
  * The envelope is unwrapped so a pasted reply just works; the brief-based intent checks
  * (same lesson id, locale, source references, duration) only run in the Brief flow, which has a brief.
  */
-export function readLessonText(text) {
-  if (typeof text !== 'string' || text.trim() === '') return { error: 'Paste or upload a lesson first.' };
+export function readLessonText(text, convertProposal) {
+  if (typeof text !== 'string' || text.trim() === '') return { error: 'Choose a file or paste a lesson first.' };
   if (text.length > 10_000_000) return { error: 'The lesson is larger than 10 MB.' };
   let value;
-  try { value = JSON.parse(text); } catch { return { error: 'That is not valid JSON.' }; }
-  if (value === null || typeof value !== 'object' || Array.isArray(value)) return { error: 'A lesson source must be a JSON object.' };
+  try { value = JSON.parse(text); } catch { return { error: 'That is not valid JSON, so it cannot be a lesson. Check that you chose the right file.' }; }
+  if (value === null || typeof value !== 'object' || Array.isArray(value)) return { error: 'A lesson must be a JSON object ({ ... }).' };
   let unwrapped = false;
-  if ('lessonSource' in value && !('schemaVersion' in value)) {
+  let converted = false;
+  let notes = [];
+  if (value.format === PROPOSAL_FORMAT) {
+    // The proposal dialect is rewritten into the real format; the normal validator and compiler still judge the result.
+    if (typeof convertProposal !== 'function') return { error: 'This file is in the proposal format, which this build cannot convert.' };
+    const result = convertProposal(value);
+    if (result.errors.length > 0 || !result.source) {
+      return { error: `This file is in the Vession proposal format, but it could not be converted:\n${result.errors.map((e) => `- ${e}`).join('\n')}` };
+    }
+    value = result.source;
+    converted = true;
+    notes = result.notes;
+  } else if ('lessonSource' in value && !('schemaVersion' in value)) {
     value = value.lessonSource;
     unwrapped = true;
     if (value === null || typeof value !== 'object' || Array.isArray(value)) return { error: 'The reply’s lessonSource is not an object.' };
+  } else if (!('schemaVersion' in value)) {
+    const keys = Object.keys(value).slice(0, 8).join(', ');
+    return { error: `This is not a format the console knows. It must be a Vession lesson (it starts with "schemaVersion": 1) or a "${PROPOSAL_FORMAT}" file. This file's top-level keys are: ${keys || '(none)'}.` };
   }
   const id = value.metadata?.lessonId;
-  if (typeof id !== 'string' || !SLUG_RE.test(id)) return { error: 'metadata.lessonId must be a short slug (letters, digits, - and _).' };
-  return { id, unwrapped, text: `${JSON.stringify(value, null, 2)}\n` };
+  if (typeof id !== 'string' || !SLUG_RE.test(id)) return { error: 'This looks like a Vession lesson, but metadata.lessonId is missing or is not a short slug (letters, digits, - and _).' };
+  return { id, unwrapped, converted, notes, text: `${JSON.stringify(value, null, 2)}\n` };
 }
 
 const oneLine = (value, max) => String(value ?? '').replace(/[\r\n\t]+/g, ' ').replace(/"/g, "'").trim().slice(0, max);

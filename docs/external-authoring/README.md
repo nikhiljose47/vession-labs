@@ -14,6 +14,16 @@ renderer or a second codec.
 | [`packages/authoring/schema/lesson.schema.json`](../../packages/authoring/schema/lesson.schema.json) | The machine-readable JSON Schema the compiler enforces. |
 | [`docs/caretaker/external-lesson-review.md`](../caretaker/external-lesson-review.md) | How the Caretaker (and a person) review an externally written lesson. |
 
+## Already have a file? Use the console
+
+`npm run console` ([`apps/console`](../../apps/console/README.md)) opens a lesson file, compiles it and plays it
+in two clicks. It also accepts a file in the **proposal dialect** (`"format": "vession.external-source.proposal"`
+with `board`, `objects` and events like `[0,"S",["id"]]`) and converts it into the real format for you
+([ADR 0028](../decisions/0028-proposal-dialect-import-adapter.md)). That dialect is accepted for import only;
+**write new lessons in the format described in [`authoring-reference.md`](authoring-reference.md)**, because it
+supports narration, questions and interactions, which the proposal dialect cannot express.
+An example is [`lessons/external-proposals/class9-circles-180s.proposal.json`](../../lessons/external-proposals/class9-circles-180s.proposal.json).
+
 ## The workflow
 
 1. **Brief.** Write `intake.yaml` in a chapter folder inside the repository — grade, subject, chapter,

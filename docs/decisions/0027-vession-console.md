@@ -32,9 +32,10 @@ Add a separate app, `apps/console`, that only **starts the existing commands** a
 
 ## Consequences
 
-- Package boundaries are untouched: `apps/console` imports nothing from `packages/*` source; the page
-  loads the built `codec`/`player` browser packages exactly as Studio and the demo do. The boundary audit
-  still passes.
+- Package boundaries are untouched: `apps/console` imports no `packages/*` source. Its page loads the built
+  `codec`/`player` browser packages exactly as Studio and the demo do, and its server imports the built
+  `authoring` package (as Studio's server does) only to convert a proposal-format file on save
+  ([ADR 0028](0028-proposal-dialect-import-adapter.md)). The boundary audit still passes.
 - The console inherits the Caretaker's checks rather than duplicating them, so a reply that renames the
   lesson or changes the locale is refused with the Caretaker's own message.
 - Pure input handling (`apps/console/lib.mjs`) is unit-tested (34 tests). The HTTP server and page were

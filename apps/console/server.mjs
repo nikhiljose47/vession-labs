@@ -16,6 +16,7 @@ import { createReadStream, existsSync, mkdirSync, readFileSync, readdirSync, rea
 import { createServer } from 'node:http';
 import { extname, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { convertProposal } from '../../packages/authoring/dist/index.js';
 import { SLUG_RE, SOURCE_DIRS, buildIntake, parseRef, readLessonText, reportRunId } from './lib.mjs';
 
 const ROOT = realpathSync(fileURLToPath(new URL('../..', import.meta.url)));
@@ -195,6 +196,7 @@ const server = createServer(async (req, res) => {
   const q = (name) => url.searchParams.get(name) ?? '';
 
   try {
+    if (req.method === 'GET' && pathname === '/favicon.ico') { res.writeHead(204); return res.end(); }
     if (req.method === 'GET' && (pathname === '/' || pathname === '/apps/console/index.html')) {
       return send(res, 200, indexHtml.replace('__CONSOLE_TOKEN__', TOKEN), MIME['.html']);
     }
@@ -261,10 +263,10 @@ const server = createServer(async (req, res) => {
       return started.error ? fail(res, started.status, started.error) : send(res, 200, publicJob(started.job));
     }
     if (pathname === '/api/lesson') {
-      const read = readLessonText(body.text);
+      const read = readLessonText(body.text, convertProposal);
       if (read.error) return fail(res, 400, read.error);
       saveLesson(read.id, read.text);
-      return send(res, 200, { ref: `local/${read.id}`, id: read.id, unwrapped: read.unwrapped });
+      return send(res, 200, { ref: `local/${read.id}`, id: read.id, unwrapped: read.unwrapped, converted: read.converted, notes: read.notes, text: read.text });
     }
     if (pathname === '/api/brief') {
       const built = buildIntake(body.brief);
@@ -289,7 +291,7 @@ const server = createServer(async (req, res) => {
       const [run, file] = [String(body.run ?? ''), String(body.file ?? '')];
       const source = RUN_RE.test(run) && /^[A-Za-z0-9._-]{1,120}\.json$/.test(file) ? inside(`reports/${run}/draft/${file}`) : null;
       if (!source) return fail(res, 404, 'unknown draft');
-      const read = readLessonText(readFileSync(source, 'utf8'));
+      const read = readLessonText(readFileSync(source, 'utf8'), convertProposal);
       if (read.error) return fail(res, 400, read.error);
       saveLesson(read.id, read.text);
       return send(res, 200, { ref: `local/${read.id}`, id: read.id });

@@ -9,3 +9,4 @@ export { lower, type Lowered, type SourceMap } from './lower.js';
 export { toSourcePath, mapDiagnostics } from './source-paths.js';
 export { KIND_NAMES, AUTHORING_OPS, OP_FIELD_KEYS, EXTENDED_KEYS, type KindName } from './fields.js';
 export type * from './source.js';
+export { convertProposal, isProposal, PROPOSAL_FORMAT, type ProposalConversion } from './proposal.js';

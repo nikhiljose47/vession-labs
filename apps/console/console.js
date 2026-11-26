@@ -5,7 +5,8 @@ import { mountPlayer } from '@vession/player';
 
 const TOKEN = document.querySelector('meta[name="console-token"]')?.getAttribute('content') ?? '';
 const $ = (id) => document.getElementById(id);
-const state = { ref: null, player: null, busy: false, shotUrl: null };
+const state = { ref: null, player: null, shotUrl: null };
+const BUSY_BUTTONS = ['doctor', 'validate', 'compile', 'cplay', 'review', 'create', 'load', 'save'];
 
 async function api(path, body) {
   const options = body === undefined
@@ -21,19 +22,35 @@ async function api(path, body) {
 }
 
 function say(text, kind = '') {
-  const status = $('status');
-  status.textContent = text;
-  status.className = kind;
+  $('status').textContent = text;
+  $('status').className = kind;
+}
+
+/** A failure: a short headline, and the full multi-line reason in the output box. */
+function problem(message) {
+  const [first, ...rest] = String(message).split('\n');
+  say(first, 'bad');
+  if (rest.length > 0) { $('log').hidden = false; $('log').textContent = message; }
 }
 
 function setBusy(busy) {
-  state.busy = busy;
-  for (const id of ['doctor', 'validate', 'compile', 'review', 'create', 'load', 'save']) $(id).disabled = busy;
+  for (const id of BUSY_BUTTONS) { const button = $(id); if (button) button.disabled = busy; }
 }
 
 function setCurrent(ref) {
   state.ref = ref;
-  $('current').textContent = ref ?? 'none chosen';
+  $('current').textContent = ref ?? 'none chosen yet';
+}
+
+function showNotes(notes) {
+  const list = $('notes-list');
+  list.replaceChildren();
+  for (const note of notes ?? []) {
+    const item = document.createElement('li');
+    item.textContent = note;
+    list.append(item);
+  }
+  $('notes').hidden = !notes || notes.length === 0;
 }
 
 async function refreshLessons(select) {
@@ -53,6 +70,39 @@ async function openLesson(ref) {
   const { text } = await api(`/api/lesson?ref=${encodeURIComponent(ref)}`);
   $('source').value = text;
   setCurrent(ref);
+  showNotes([]);
+}
+
+/** Send lesson text to the server, which converts it if needed, validates the id and saves it. */
+async function saveText(text, from) {
+  try {
+    const saved = await api('/api/lesson', { text });
+    await refreshLessons(saved.ref);
+    setCurrent(saved.ref);
+    $('source').value = saved.text;
+    $('log').hidden = true;
+    showNotes(saved.notes);
+    const how = saved.converted ? ' (converted from the proposal format)' : saved.unwrapped ? ' (taken from the AI reply)' : '';
+    say(`Opened ${from ?? saved.ref}${how}. Now press “Compile and play”.`, 'ok');
+    return saved;
+  } catch (error) {
+    showNotes([]);
+    problem(error.message);
+    return null;
+  }
+}
+
+async function readFile(file) {
+  if (!file) return;
+  if (file.size > 10_000_000) { problem('That file is larger than 10 MB.'); return; }
+  say(`Reading ${file.name}…`);
+  const text = await new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.addEventListener('load', () => resolve(String(reader.result ?? '')));
+    reader.addEventListener('error', () => reject(new Error('The file could not be read.')));
+    reader.readAsText(file);
+  }).catch((error) => { problem(error.message); return null; });
+  if (text !== null) await saveText(text, file.name);
 }
 
 // --- running a command and following its output --------------------------------------------------
@@ -71,11 +121,11 @@ async function runJob(payload) {
       job = await api(`/api/job?id=${encodeURIComponent(job.id)}`);
     }
     $('log').textContent = job.output;
-    say(`${job.label}: ${job.exitCode === 0 ? 'finished' : `stopped (exit ${job.exitCode})`}`, job.exitCode === 0 ? 'ok' : 'bad');
+    say(`${job.label}: ${job.exitCode === 0 ? 'finished' : `stopped (exit ${job.exitCode}); see the output below`}`, job.exitCode === 0 ? 'ok' : 'bad');
     await showResult(job);
     return job;
   } catch (error) {
-    say(error.message, 'bad');
+    problem(error.message);
     return null;
   } finally {
     setBusy(false);
@@ -84,13 +134,12 @@ async function runJob(payload) {
 
 async function showResult(job) {
   if (!job.runId) return;
-  $('result').hidden = false;
   try {
     const { text } = await api(`/api/report?run=${encodeURIComponent(job.runId)}`);
+    $('result').hidden = false;
     $('report').hidden = false;
     $('report').textContent = text;
   } catch { $('report').hidden = true; }
-
   if (job.action === 'review') await showShots(job.runId);
   if (job.action === 'create') await showDrafts(job.runId);
 }
@@ -123,6 +172,7 @@ async function showDrafts(run) {
   const box = $('drafts');
   box.replaceChildren();
   box.hidden = files.length === 0;
+  if (files.length > 0) $('result').hidden = false;
   for (const file of files) {
     const button = document.createElement('button');
     button.type = 'button';
@@ -132,8 +182,8 @@ async function showDrafts(run) {
         const saved = await api('/api/adopt', { run, file });
         await refreshLessons(saved.ref);
         await openLesson(saved.ref);
-        say(`Saved as ${saved.ref}. Now validate, compile and review it.`, 'ok');
-      } catch (error) { say(error.message, 'bad'); }
+        say(`Saved as ${saved.ref}. Now compile and play it.`, 'ok');
+      } catch (error) { problem(error.message); }
     });
     box.append(button);
   }
@@ -141,42 +191,68 @@ async function showDrafts(run) {
 
 // --- actions ----------------------------------------------------------------------------------------
 
-async function ensureLesson() {
-  if (!state.ref) { say('Open or save a lesson first (step 1).', 'bad'); return null; }
-  return state.ref;
+function ensureLesson() {
+  if (state.ref) return state.ref;
+  say('Choose a lesson file first (the big button at the top).', 'bad');
+  return null;
 }
 
-for (const action of ['validate', 'compile', 'review']) {
+async function preview() {
+  const ref = ensureLesson();
+  if (!ref) return false;
+  try {
+    const blob = await api(`/api/output?ref=${encodeURIComponent(ref)}&kind=ves`);
+    const lesson = decodeLessonStrict(new Uint8Array(await blob.arrayBuffer()));
+    state.player?.destroy();
+    $('player').replaceChildren();
+    $('player-box').hidden = false;
+    state.player = mountPlayer($('player'), lesson);
+    $('player-box').scrollIntoView({ block: 'nearest' });
+    say('Playing below. Press Play in the player. It makes no network calls.', 'ok');
+    return true;
+  } catch (error) {
+    problem(error.message === 'not compiled yet' ? 'Compile the lesson first.' : error.message);
+    return false;
+  }
+}
+
+for (const action of ['validate', 'review']) {
   $(action).addEventListener('click', async () => {
-    const ref = await ensureLesson();
+    const ref = ensureLesson();
     if (ref) await runJob({ action, ref });
   });
 }
+
+$('cplay').addEventListener('click', async () => {
+  const ref = ensureLesson();
+  if (!ref) return;
+  const job = await runJob({ action: 'compile', ref });
+  if (job?.exitCode === 0) await preview();
+});
+
 $('doctor').addEventListener('click', () => runJob({ action: 'doctor' }));
 
 $('load').addEventListener('click', async () => {
   const ref = $('lessons').value;
-  if (!ref) { say('There are no lessons yet. Paste one below.', 'warn'); return; }
-  try { await openLesson(ref); say(`Opened ${ref}.`, 'ok'); } catch (error) { say(error.message, 'bad'); }
+  if (!ref) { say('There are no saved lessons yet. Choose a file instead.', 'warn'); return; }
+  try { await openLesson(ref); say(`Opened ${ref}. Now press “Compile and play”.`, 'ok'); } catch (error) { problem(error.message); }
 });
 
-$('file').addEventListener('change', () => {
-  const file = $('file').files?.[0];
-  if (!file) return;
-  if (file.size > 10_000_000) { say('That file is larger than 10 MB.', 'bad'); return; }
-  const reader = new FileReader();
-  reader.addEventListener('load', () => { $('source').value = String(reader.result ?? ''); say(`Loaded ${file.name}. Save it to use it.`); });
-  reader.readAsText(file);
+$('file').addEventListener('change', async () => {
+  await readFile($('file').files?.[0]);
+  $('file').value = '';
 });
 
-$('save').addEventListener('click', async () => {
-  try {
-    const saved = await api('/api/lesson', { text: $('source').value });
-    await refreshLessons(saved.ref);
-    setCurrent(saved.ref);
-    say(saved.unwrapped ? `Saved as ${saved.ref} (taken from the AI reply’s lessonSource).` : `Saved as ${saved.ref}.`, 'ok');
-  } catch (error) { say(error.message, 'bad'); }
+const drop = $('drop');
+drop.addEventListener('dragover', (event) => { event.preventDefault(); drop.classList.add('over'); });
+drop.addEventListener('dragleave', () => drop.classList.remove('over'));
+drop.addEventListener('drop', async (event) => {
+  event.preventDefault();
+  drop.classList.remove('over');
+  await readFile(event.dataTransfer?.files?.[0]);
 });
+
+$('save').addEventListener('click', async () => { await saveText($('source').value, null); });
 
 function mode() { return document.querySelector('input[name="mode"]:checked')?.value ?? 'prompt'; }
 for (const radio of document.querySelectorAll('input[name="mode"]')) {
@@ -195,8 +271,8 @@ $('create').addEventListener('click', async () => {
   try {
     const written = await api('/api/brief', { brief, notes: $('b-notes').value, reply: mode() === 'reply' ? $('b-reply').value : '' });
     const job = await runJob({ action: 'create', lessonId: written.lessonId, mode: mode(), confirmSend: $('b-confirm').checked });
-    if (job && mode() === 'prompt' && job.exitCode === 0) say('Brief saved and hand-off prompt written. Give it to an AI, then come back and paste the reply.', 'ok');
-  } catch (error) { say(error.message, 'bad'); }
+    if (job && mode() === 'prompt' && job.exitCode === 0) say('Brief saved and hand-off prompt written. Give it to an AI, then paste the reply here.', 'ok');
+  } catch (error) { problem(`Cannot create yet: ${error.message}`); }
 });
 
 // --- output: downloads and a local player ----------------------------------------------------------------
@@ -212,28 +288,14 @@ function download(blob, name) {
 
 for (const [id, kind, extension] of [['dl-ves', 'ves', 'ves'], ['dl-manifest', 'manifest', 'manifest.json']]) {
   $(id).addEventListener('click', async () => {
-    const ref = await ensureLesson();
+    const ref = ensureLesson();
     if (!ref) return;
     try { download(await api(`/api/output?ref=${encodeURIComponent(ref)}&kind=${kind}`), `${ref.split('/')[1]}.${extension}`); }
-    catch { say('Compile the lesson first.', 'bad'); }
+    catch { say('Press “Compile and play” first, then download.', 'bad'); }
   });
 }
 
-$('preview').addEventListener('click', async () => {
-  const ref = await ensureLesson();
-  if (!ref) return;
-  try {
-    const blob = await api(`/api/output?ref=${encodeURIComponent(ref)}&kind=ves`);
-    const lesson = decodeLessonStrict(new Uint8Array(await blob.arrayBuffer()));
-    state.player?.destroy();
-    $('player').replaceChildren();
-    $('player-box').hidden = false;
-    state.player = mountPlayer($('player'), lesson);
-    say('Ready. Press Play in the player below. It makes no network calls.', 'ok');
-  } catch (error) { say(error.message === 'not compiled yet' ? 'Compile the lesson first.' : error.message, 'bad'); }
-});
-
-$('shot-pick').addEventListener('change', () => { showShot().catch((error) => say(error.message, 'bad')); });
+$('shot-pick').addEventListener('change', () => { showShot().catch((error) => problem(error.message)); });
 window.addEventListener('pagehide', () => state.player?.destroy(), { once: true });
 
-refreshLessons().catch((error) => say(error.message, 'bad'));
+refreshLessons().catch((error) => problem(error.message));

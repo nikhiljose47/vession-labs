@@ -66,7 +66,16 @@ behaviour needs a test, as everywhere else in this file.
 
 The external authoring contract is the **existing** `schemaVersion: 1` format ([ADR 0026](docs/decisions/0026-external-authoring-contract.md)).
 There is one authoring format, one schema and one compiler. Never add a second dialect, a parallel
-schema or a separate importer for an external source.
+schema or a separate compiler for an external source.
+
+The one exception is a **one-way import adapter** for the `vession.external-source.proposal` dialect
+([ADR 0028](docs/decisions/0028-proposal-dialect-import-adapter.md), `packages/authoring/src/proposal.ts`).
+It only rewrites such a file into `schemaVersion: 1`, which then goes through the unchanged schema check,
+validator and compiler. Keep it strict: it refuses what the proposal never defined (questions, interactions,
+demos, narration) rather than guessing. New lessons are written in `schemaVersion: 1`, not that dialect.
+
+To try an external lesson by hand, run `npm run console` and open `http://127.0.0.1:4175/`
+([`apps/console/README.md`](apps/console/README.md)): choose a file, then **Compile and play**.
 
 - Published contract: [`docs/external-authoring/`](docs/external-authoring/README.md) — the
   self-contained reference an outside agent authors from, the prompt template, and the audit report.

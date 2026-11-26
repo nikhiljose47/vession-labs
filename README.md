@@ -196,6 +196,9 @@ numbering, string-dictionary order, defaults) are in
 Writing a lesson **outside** this repository — by hand or with an AI — uses the same format and the
 same compiler. The self-contained contract, the prompt template and a worked example are in
 [`docs/external-authoring/`](docs/external-authoring/README.md) ([ADR 0026](docs/decisions/0026-external-authoring-contract.md)).
+To open a lesson file, compile it and play it in two clicks, run `npm run console` and open
+`http://127.0.0.1:4175/` ([`apps/console`](apps/console/README.md)); it also converts files in the proposal
+dialect ([ADR 0028](docs/decisions/0028-proposal-dialect-import-adapter.md)).
 
 ## The `vession` CLI
 

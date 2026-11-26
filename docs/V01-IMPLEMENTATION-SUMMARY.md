@@ -1,5 +1,9 @@
 # Vession Ultra-Fast v0.1 — implementation summary
 
+> **Superseded by [`vession-revamp-status.md`](vession-revamp-status.md) (v0.2).** That document carries the
+> current gap inventory, the H01–H10 acceptance matrix and the measured byte figures. The statuses below
+> describe the v0.1 stage, when checks were deferred by instruction; most have since been run.
+
 **Release status: LOCAL IMPLEMENTATION ONLY — NOT VERIFIED FOR PRODUCTION.**
 Tests, build, typecheck, lint, boundary audit, benchmarks, examples and size measurements: **NOT RUN / DEFERRED by instruction.**
 Nothing was committed, published or deployed. The Angular app was not touched.

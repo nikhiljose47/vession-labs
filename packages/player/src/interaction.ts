@@ -19,6 +19,8 @@ export interface InteractionHost {
 
 const KEY_STEP = 10;
 const SVG_NS = 'http://www.w3.org/2000/svg';
+/** Comfortable touch target (R03/H07). Smaller objects get an invisible halo, not bigger geometry. */
+const MIN_TOUCH_PX = 44;
 
 interface Matrix { a: number; d: number; e: number; f: number; inverse(): Matrix }
 
@@ -28,6 +30,8 @@ export class InteractionController {
   private readonly done = new Set<string>();
   private el: Element | null = null;
   private targetEl: Element | null = null;
+  /** Decorated element -> its invisible hit halo, for objects too small to tap comfortably. */
+  private readonly pads = new Map<Element, Element>();
   private readonly bar: HTMLElement;
   private readonly message: HTMLElement;
   private readonly skip: HTMLButtonElement;
@@ -121,6 +125,17 @@ export class InteractionController {
     return this.host.stage.querySelector(`[data-object-id="${objectId}"]`);
   }
 
+  private listen(el: Element, on: boolean): void {
+    const method = on ? 'addEventListener' : 'removeEventListener';
+    el[method]('pointerdown', this.onDown as EventListener);
+    el[method]('pointermove', this.onMove as EventListener);
+    el[method]('pointerup', this.onUp as EventListener);
+    el[method]('pointercancel', this.onCancel as EventListener);
+    el[method]('lostpointercapture', this.onCancel as EventListener);
+    el[method]('keydown', this.onKey as EventListener);
+    el[method]('click', this.onClick as EventListener);
+  }
+
   /** (Re)attach to the rendered element; the renderer may have replaced or stripped it. */
   private bind(): void {
     const d = this.current;
@@ -129,15 +144,7 @@ export class InteractionController {
     if (el !== this.el) {
       this.unbind();
       this.el = el;
-      if (el) {
-        el.addEventListener('pointerdown', this.onDown as EventListener);
-        el.addEventListener('pointermove', this.onMove as EventListener);
-        el.addEventListener('pointerup', this.onUp as EventListener);
-        el.addEventListener('pointercancel', this.onCancel as EventListener);
-        el.addEventListener('lostpointercapture', this.onCancel as EventListener);
-        el.addEventListener('keydown', this.onKey as EventListener);
-        el.addEventListener('click', this.onClick as EventListener);
-      }
+      if (el) this.listen(el, true);
     }
     if (this.el) this.decorate(this.el, true, d.promptStringId);
     if (d.mode === InteractionMode.DRAG_DROP) {
@@ -156,13 +163,7 @@ export class InteractionController {
   private unbind(): void {
     const el = this.el;
     if (el) {
-      el.removeEventListener('pointerdown', this.onDown as EventListener);
-      el.removeEventListener('pointermove', this.onMove as EventListener);
-      el.removeEventListener('pointerup', this.onUp as EventListener);
-      el.removeEventListener('pointercancel', this.onCancel as EventListener);
-      el.removeEventListener('lostpointercapture', this.onCancel as EventListener);
-      el.removeEventListener('keydown', this.onKey as EventListener);
-      el.removeEventListener('click', this.onClick as EventListener);
+      this.listen(el, false);
       this.undecorate(el);
     }
     if (this.targetEl) {
@@ -189,13 +190,61 @@ export class InteractionController {
       if (primary) style.touchAction = 'none';
       style.outline = primary ? '2px dashed currentColor' : '2px dotted currentColor';
       style.outlineOffset = '3px';
+      // The board default is an unfilled shape, which would otherwise be hit-testable only on its
+      // 2px stroke. This also makes an authored transparent hotspot over an image tappable.
+      style.pointerEvents = 'all';
     }
+    this.pad(el);
   }
 
   private undecorate(el: Element): void {
     for (const name of ['tabindex', 'role', 'aria-label', 'aria-pressed', 'data-vp-interactive']) el.removeAttribute(name);
     const style = (el as HTMLElement).style;
-    if (style) { style.cursor = ''; style.touchAction = ''; style.outline = ''; style.outlineOffset = ''; }
+    if (style) {
+      style.cursor = ''; style.touchAction = ''; style.outline = ''; style.outlineOffset = ''; style.pointerEvents = '';
+    }
+    this.removePad(el);
+  }
+
+  private removePad(el: Element): void {
+    const padEl = this.pads.get(el);
+    if (!padEl) return;
+    this.listen(padEl, false);
+    padEl.remove();
+    this.pads.delete(el);
+  }
+
+  /**
+   * Give a small object a comfortable touch target (R03.1, H07) with an invisible sibling that
+   * carries a wide transparent stroke. The authored geometry and the visible drawing never change;
+   * the pad only widens where a pointer counts as a hit.
+   */
+  private pad(el: Element): void {
+    const parent = el.parentNode as Element | null;
+    if (!parent || el.namespaceURI !== SVG_NS) return;
+    let box: { width: number; height: number };
+    try { box = (el as SVGGraphicsElement).getBBox(); } catch { return; }
+    const m = this.parentMatrix();
+    const scale = m ? Math.abs(m.a) : 1;
+    const shortest = Math.min(box.width, box.height) * scale;
+    if (!Number.isFinite(shortest) || shortest >= MIN_TOUCH_PX) { this.removePad(el); return; }
+    let padEl = this.pads.get(el);
+    if (!padEl || padEl.tagName !== el.tagName) {
+      if (padEl) { this.listen(padEl, false); padEl.remove(); }
+      padEl = this.host.stage.ownerDocument.createElementNS(SVG_NS, el.tagName);
+      this.pads.set(el, padEl);
+      if (el === this.el) this.listen(padEl, true); // the halo behaves exactly like the object
+    }
+    for (let i = 0; i < el.attributes.length; i++) {
+      const attr = el.attributes.item(i)!;
+      if (attr.name !== 'style' && attr.name !== 'data-object-id' && attr.name !== 'tabindex') padEl.setAttribute(attr.name, attr.value);
+    }
+    padEl.setAttribute('fill', 'transparent');
+    padEl.setAttribute('stroke', 'transparent');
+    padEl.setAttribute('stroke-width', String(Math.max(1, (MIN_TOUCH_PX - shortest) / scale)));
+    padEl.setAttribute('aria-hidden', 'true');
+    (padEl as unknown as HTMLElement).style.pointerEvents = 'all';
+    if (padEl.parentNode !== parent) parent.insertBefore(padEl, el);
   }
 
   private say(text: string): void { this.message.textContent = text; }

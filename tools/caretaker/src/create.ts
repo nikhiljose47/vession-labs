@@ -1,6 +1,7 @@
 import { lstatSync, mkdirSync, readdirSync, readFileSync, realpathSync, writeFileSync } from 'node:fs';
 import { isAbsolute, join, relative, resolve, sep } from 'node:path';
-import { AUTHORING_OPS, compile } from '@vession/authoring';
+import { AUTHORING_OPS, compile, type SourceLesson } from '@vession/authoring';
+import { formatFindings, reviewInteractions } from './ofi-check.js';
 import { PROTOCOL_SUPPORT } from '@vession/protocol';
 import { parseIntake, type Intake } from './intake.js';
 import { generateDraft } from './generate.js';
@@ -94,6 +95,28 @@ export interface CreateOptions {
   provider?: Provider;
 }
 
+/**
+ * Object-first authoring review (R06). The compiler has already decided structural validity; this
+ * adds only the pedagogical checks, and leaves whether the teaching is good to the human reviewer.
+ */
+function reviewOfi(
+  source: unknown,
+  add: (name: string, status: 'PASS' | 'FAIL' | 'NOT RUN', detail: string) => void,
+  openIssues: string[],
+): void {
+  let findings: ReturnType<typeof reviewInteractions>;
+  try { findings = reviewInteractions(source as SourceLesson); }
+  catch { add('Object-first review', 'NOT RUN', 'the draft could not be read as a lesson source'); return; }
+  const errors = findings.filter((f) => f.severity === 'error');
+  const lines = formatFindings(findings);
+  add('Object-first review', errors.length === 0 ? 'PASS' : 'FAIL',
+    findings.length === 0 ? 'no interactions authored' : lines.slice(0, 8).join(' | '));
+  openIssues.push(...lines);
+  if (findings.length > 0) {
+    openIssues.push('Automated review cannot judge whether an interaction teaches; a human must watch it.');
+  }
+}
+
 /** Manual adapter: validate the brief, write a valid starter and a model-ready hand-off. Never publishes. */
 export async function runCreate(root: string, options: CreateOptions): Promise<{ report: RunReport; dir?: string }> {
   const report = baseReport(root, 'create', options.lesson, [`caretaker create --chapter ${options.chapter} --lesson ${options.lesson}`]);
@@ -160,6 +183,7 @@ export async function runCreate(root: string, options: CreateOptions): Promise<{
       report.artifacts.push(`draft/${intake.lessonId}.model.json`, `draft/${intake.lessonId}.model.ves`, 'model-reply.json');
       add('Model draft', 'PASS', `${outcome.attempts.join('; ')}; ${outcome.bytes.length} canonical bytes`);
       report.openIssues.push(...outcome.warnings);
+      reviewOfi(outcome.reply.lessonSource, add, report.openIssues);
     } else {
       // The starter and every earlier draft are untouched; only this run's report records the failure.
       add('Model draft', 'FAIL', `${outcome.attempts.join('; ')}; last problems: ${outcome.errors.slice(0, 5).join(' | ')}`);

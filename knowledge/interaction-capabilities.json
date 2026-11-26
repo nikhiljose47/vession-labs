@@ -1,41 +1,73 @@
 {
-  "note": "Mirrors the INTERACT opcode and the player's InteractionController (ADR 0025). Lists only what is implemented in code. Hand-maintained until the caretaker generates it; keep it equal to the code.",
+  "note": "The Caretaker's single source of truth for what the installed runtime can actually do. Hand-maintained to match the code (ADR 0025). `status` is IMPLEMENTED / DEFERRED / UNSUPPORTED and is independent of `tested`, which records whether a check has actually been run. Never author an operation that is not IMPLEMENTED here, and never advertise a DEFERRED or UNSUPPORTED capability to a user.",
   "protocol": { "major": 1, "minor": 0, "capability": "interaction", "op": "INTERACT", "requiredFeature": true },
-  "limits": { "maxInteractionsPerScene": 32, "simultaneousActive": 1, "pointers": 1 },
+  "limits": { "maxInteractionsPerScene": 32, "simultaneousActive": 1, "pointers": 1, "minTouchTargetPx": 44 },
   "sourceFields": ["interaction (int >= 1)", "mode (1-4)", "object", "target (slug or null)", "prompt", "flags (0-15)", "snap", "bounds ([] or 4 ints)", "success", "retry"],
+  "flags": { "1": "blocking: pause the authored clock and narration until completed or skipped", "2": "axis x only (DRAG_MOVE)", "4": "axis y only (DRAG_MOVE)", "8": "keep the offset until the next redraw" },
+
   "modes": [
     {
-      "mode": "TAP_SELECT", "code": 1,
+      "mode": "TAP_SELECT", "code": 1, "status": "IMPLEMENTED", "tested": "unit",
       "needs": ["object", "prompt", "success", "retry"],
-      "behaviour": "Tap the visible object to complete. Non-blocking by default.",
-      "fallback": "Skip control; keyboard Enter/Space"
+      "behaviour": "Tap the visible object to complete. Non-blocking unless flag 1 is set.",
+      "fallback": "Keyboard Enter/Space; Skip control"
     },
     {
-      "mode": "DRAG_MOVE", "code": 2,
-      "needs": ["object", "prompt", "success", "retry"], "optional": ["bounds [minX,minY,maxX,maxY]", "flags axis (2 = x only, 4 = y only)"],
-      "behaviour": "Drag the SVG object inside optional bounds; completes on release.",
-      "fallback": "Arrow keys (10 units) then Enter; Skip control"
+      "mode": "DRAG_MOVE", "code": 2, "status": "IMPLEMENTED", "tested": "unit",
+      "needs": ["object", "prompt", "success", "retry"],
+      "optional": ["bounds [minX,minY,maxX,maxY]", "flags axis (2 = x only, 4 = y only)"],
+      "behaviour": "Drag the SVG object inside optional logical bounds; completes on release.",
+      "fallback": "Arrow keys (10 logical units) then Enter; Skip control"
     },
     {
-      "mode": "DRAG_DROP", "code": 3,
+      "mode": "DRAG_DROP", "code": 3, "status": "IMPLEMENTED", "tested": "unit",
       "needs": ["object", "target", "prompt", "success", "retry"], "optional": ["snap radius (logical units)"],
-      "behaviour": "Drop the object on the target; a miss restores the last valid position and keeps the activity open.",
+      "behaviour": "Drop the object on the target; a miss restores the last valid position and keeps the activity open for a free retry.",
       "fallback": "Tap or Enter the object, then the target; Skip control"
     },
     {
-      "mode": "TAP_REVEAL", "code": 4,
+      "mode": "TAP_REVEAL", "code": 4, "status": "IMPLEMENTED", "tested": "unit",
       "needs": ["object", "prompt", "success (the revealed explanation)", "retry"],
-      "behaviour": "Tap the object to show or hide the explanation text. Non-blocking by default.",
-      "fallback": "Keyboard Enter/Space; the explanation should also be in narration"
+      "behaviour": "Tap the object to show or hide the explanation text near it.",
+      "fallback": "Keyboard Enter/Space; also put the explanation in narration"
     }
   ],
-  "flags": { "1": "blocking: pause the clock and narration until completed or skipped", "2": "axis x only (DRAG_MOVE)", "4": "axis y only (DRAG_MOVE)", "8": "keep the offset until the next redraw" },
-  "limitations": [
-    "Drag modes need an SVG diagram object; text objects (HTML) support tap modes and select-then-target only.",
-    "Offsets are visual and transient; lesson state and bytes never change. Flag 8 only survives until the renderer next redraws the object.",
-    "One active interaction at a time; among non-blocking ones the last declared wins.",
-    "Snap radius and bounds are only valid for the mode that uses them; the validator rejects them elsewhere.",
-    "No resize, rotate, pan, zoom, freehand, multi-touch, branching or timers."
+
+  "patterns": [
+    {
+      "name": "Image hotspot", "status": "IMPLEMENTED", "tested": "none",
+      "how": "Add a normal rect/circle/polygon over the image region with style opacity 0 and a stable id, then target it with TAP_SELECT or TAP_REVEAL. The interaction controller sets pointer-events:all, so an unfilled or fully transparent shape is still tappable.",
+      "why": "A bitmap has no semantic object boundaries. Never guess image semantics at playback; the author declares every region explicitly."
+    },
+    {
+      "name": "Small-object touch target", "status": "IMPLEMENTED", "tested": "none",
+      "how": "Automatic. An interactive object whose shortest on-screen side is under 44 px gets an invisible sibling with a wide transparent stroke. Authored geometry and the visible drawing are unchanged."
+    },
+    {
+      "name": "Classify by dragging into categories", "status": "IMPLEMENTED", "tested": "none",
+      "how": "One DRAG_DROP per token, each naming its correct target region. Deterministic: a token only completes on its declared target."
+    }
   ],
-  "deferredProposals": ["resize/rotate/pan/zoom exposure", "invisible enlarged hit areas", "persisted outcomes in lesson state"]
+
+  "notAvailable": [
+    { "capability": "RESIZE (interactive)", "status": "DEFERRED", "why": "Would change semantic geometry (radius, width, height), not just a visual offset. Needs a result-write path into scene state plus seek reconciliation. Use DRAG_MOVE of a boundary object, or an authored ANIMATE demonstration." },
+    { "capability": "ROTATE (interactive)", "status": "DEFERRED", "why": "Same reason as resize. The rotation style property and the ANIMATE rotation track exist for authored motion, but no student-driven path writes them." },
+    { "capability": "Pinch to zoom / pan by gesture", "status": "DEFERRED", "why": "CAMERA and RESET_CAMERA exist for authored camera moves. No multi-touch gesture layer; v0.1 captures a single pointer only." },
+    { "capability": "Freehand drawing or handwriting answers", "status": "UNSUPPORTED", "why": "No stroke capture, no recognition model, and recognition would need a model at playback, which the architecture forbids." },
+    { "capability": "Manipulate equations by dragging terms", "status": "UNSUPPORTED", "why": "No symbolic algebra layer. FORMULA objects render LaTeX; they carry no term structure to rearrange." },
+    { "capability": "Interactive 3D object manipulation", "status": "DEFERRED", "why": "primitive3d and model3d render, and ThreeControls provides authored orientation controls, but no INTERACT mode is wired to them." },
+    { "capability": "Student-driven simulation variables", "status": "IMPLEMENTED", "why": "Pre-existing and separate from OFI: SIM_START with an interaction policy plus the player's simulation panel. These are detached controls, so prefer an object-first mode where one fits the concept." },
+    { "capability": "Interactive science experiments", "status": "DEFERRED", "why": "Only as far as the existing allowlisted simulation templates reach. There is no general experiment engine and none is planned here." },
+    { "capability": "Automatic pause and resume", "status": "IMPLEMENTED", "tested": "unit", "why": "Flag 1 holds the authored clock and narration at the cue; completion or skip resumes exactly once." },
+    { "capability": "Immediate visual feedback", "status": "IMPLEMENTED", "tested": "unit", "why": "Authored success and retry strings shown in the board, near the object, with text and outline rather than colour alone." }
+  ],
+
+  "limitations": [
+    "Drag modes need an SVG diagram object; reflow text and formulas are HTML, so they support tap modes and select-then-target only.",
+    "Student movement is a transient visual offset. Lesson state and lesson bytes never change, and flag 8 only holds the offset until the renderer next redraws.",
+    "One active interaction at a time; among non-blocking ones the last declared in the scene wins. There is no overlapping-interaction arbitration.",
+    "Snap radius and bounds are valid only for the mode that uses them; the validator rejects them elsewhere.",
+    "Bounds clamp the object's first geometry pair, which is the centre for a circle and the start point for a line.",
+    "No timers, no forced time limits, no penalty for a retry."
+  ]
 }

@@ -142,7 +142,10 @@ function groupPlayerControls() {
     make('View', [speed, byText('Reset view'), byText('Full screen')]),
     make('Narration', [voice, mute, ...rest]),
   );
+  // Footer: the controls live in the dialog footer, not over the board. Moved, so listeners survive.
+  $('win-foot').replaceChildren(controls);
 }
+function clearPlayerFooter() { $('win-foot').replaceChildren(); }
 $('win-close').addEventListener('click', closePlayer);
 dialog.addEventListener('click', (event) => { if (event.target === dialog) closePlayer(); });
 $('open-player').addEventListener('click', () => { if (ensureLesson()) openPlayer(); });
@@ -196,6 +199,7 @@ function setCurrent(ref) {
   state.ref = ref;
   focusState.problem = null;
   if ($('audio-paid')) $('audio-paid').checked = false;
+  if ($('audio-regen')) $('audio-regen').checked = false;
   $('current').textContent = ref ?? 'none chosen yet';
   const shortName = ref ? String(ref).split(/[\\/]/).pop().replace(/\.json$/i, '') : '';
   const nameEl = $('cplay-name');
@@ -232,9 +236,10 @@ async function refreshAudioStatus() {
     const s = await api(`/api/audio-status?ref=${encodeURIComponent(state.ref)}`);
     setChip('audio-chip-script', s.planExists ? `Script: saved (${s.cueCount} cues)` : 'Script: none yet', s.planExists ? 'ok' : 'bad');
     setChip('audio-chip-generated', s.generatedExists ? 'Generated: yes' : 'Generated: no', s.generatedExists ? 'ok' : '');
-    setChip('audio-chip-bundle', s.bundleExists ? 'Bundle: exported' : 'Bundle: not exported', s.bundleExists ? 'ok' : '');
+    setChip('audio-chip-bundle', s.sampleAudio ? 'Audio: included in this sample' : s.bundleExists ? 'Bundle: exported' : 'Bundle: not exported', s.bundleExists ? 'ok' : '');
     let need;
-    if (!s.planExists && s.sourceCues === 0) need = 'Missing: narration. This lesson has none, so open "Edit narration script" and write it.';
+    if (s.sampleAudio) need = 'Nothing missing. This sample ships with its audio: open the player popup and press Play audio. Nothing needs generating.';
+    else if (!s.planExists && s.sourceCues === 0) need = 'Missing: narration. This lesson has none, so open "Edit narration script" and write it.';
     else if (!s.planExists) need = `Missing: a saved script. The lesson has ${s.sourceCues} narration cue(s); open "Edit narration script" and save it.`;
     else if (s.cueCount === 0) need = 'Missing: spoken text. The script has no cues yet; add some and save.';
     else if (!s.generatedExists) need = 'Missing: audio. Upload recordings or Generate narration (paid), then process.';
@@ -263,7 +268,8 @@ async function refreshLessons(select) {
   for (const lesson of lessons) {
     const option = document.createElement('option');
     option.value = lesson.ref;
-    option.textContent = lesson.dir === 'local' ? `${lesson.id}  (mine)` : `${lesson.id}  (${lesson.dir})`;
+    const where = lesson.dir === 'local' ? 'mine' : lesson.dir === 'samples' ? `sample${lesson.script ? ' + script' : ''}${lesson.audio ? ' + audio' : ' · no audio'}` : lesson.dir;
+    option.textContent = `${lesson.id}  (${where})`;
     pick.append(option);
   }
   if (select) pick.value = select;
@@ -274,6 +280,16 @@ async function openLesson(ref) {
   $('source').value = text;
   setCurrent(ref);
   showNotes([]);
+  if (ref.startsWith('samples/')) {
+    // A sample is a folder: the lesson, its narration.txt and any shipped audio load together.
+    try {
+      audio = await api(`/api/audio-plan?ref=${encodeURIComponent(ref)}`); audioRef = ref;
+      renderAudio();
+      const cues = audio.plan.scenes.reduce((n, s) => n + s.cues.length, 0);
+      if (cues > 0) audioSay(`Loaded the lesson and its script${audio.loadedFrom ? ` (${audio.loadedFrom})` : ''}: ${cues} cues.`, 'ok');
+    } catch { /* the script is optional; the lesson still opens */ }
+    await refreshAudioStatus();
+  }
 }
 
 /** Send lesson text to the server, which converts it if needed, validates the id and saves it. */
@@ -417,7 +433,7 @@ async function preview() {
     const blob = await api(`/api/output?ref=${encodeURIComponent(ref)}&kind=ves`);
     const lesson = decodeLessonStrict(new Uint8Array(await blob.arrayBuffer()));
     state.player?.destroy();
-    $('player').replaceChildren();
+    $('player').replaceChildren(); clearPlayerFooter();
     showPlayerUI();
     state.player = mountPlayer($('player'), lesson);
     groupPlayerControls();
@@ -657,8 +673,8 @@ for (const action of ['audio-estimate', 'audio-generate', 'audio-import', 'audio
   $(action).onclick = async () => {
     try {
       await saveAudio();
-      const job = await runJob({ action, ref: audioRef, voice: $('audio-voice').value, budget: Number($('audio-budget').value), confirmPaid: $('audio-paid').checked });
-      if (action === 'audio-generate') $('audio-paid').checked = false;
+      const job = await runJob({ action, ref: audioRef, voice: $('audio-voice').value, budget: Number($('audio-budget').value), confirmPaid: $('audio-paid').checked, force: $('audio-regen').checked });
+      if (action === 'audio-generate') { $('audio-paid').checked = false; $('audio-regen').checked = false; }
       audioSay(job?.exitCode === 0 ? `${job.label} finished.` : 'Command stopped. See the Output panel.', job?.exitCode === 0 ? 'ok' : 'bad');
       await refreshAudioStatus();
     } catch (error) { audioSay(error.message, 'bad'); }
@@ -683,7 +699,7 @@ $('audio-play').onclick = async () => {
     const canonicalHash = Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', lessonBytes)), b => b.toString(16).padStart(2, '0')).join('');
     if (canonicalHash !== manifest.canonical.sha256 || lessonBytes.length !== manifest.canonical.sizeBytes) throw new Error('Lesson integrity check failed. Export the bundle again.');
     const lesson = decodeLessonStrict(lessonBytes);
-    state.player?.destroy(); $('player').replaceChildren(); showPlayerUI(); openPlayer();
+    state.player?.destroy(); $('player').replaceChildren(); clearPlayerFooter(); showPlayerUI(); openPlayer();
     state.player = mountPlayer($('player'), lesson, { resolveAudioAsset: async id => {
       const asset = manifest.assets.find(a => a.id === id); if (!asset) return null;
       const bytes = await bundleFile(`assets/${asset.sha256}`, ref);

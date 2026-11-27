@@ -6,15 +6,39 @@
 export const SLUG_RE = /^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$/;
 export const PROPOSAL_FORMAT = 'vession.external-source.proposal';
 const LOCALE_RE = /^[A-Za-z]{2,3}(-[A-Za-z0-9]{2,8})*$/;
-const REF_RE = /^(local|examples|fixtures)\/([A-Za-z0-9][A-Za-z0-9_-]{0,63})$/;
+const REF_RE = /^(local|examples|fixtures|samples)\/([A-Za-z0-9][A-Za-z0-9_-]{0,63})$/;
 export const SOURCE_DIRS = { local: 'local/lessons', examples: 'lessons/examples', fixtures: 'lessons/fixtures' };
+/** A sample is a folder: `samples/<id>/lesson.json`, optional `narration.txt`, optional `audio/`. */
+export const SAMPLES_DIR = 'samples';
 
-/** `local/<id>`, `examples/<id>` or `fixtures/<id>` -> the repository-relative source path. */
+/** `local/<id>`, `examples/<id>`, `fixtures/<id>` or `samples/<id>` -> the repository-relative source path. */
 export function parseRef(ref) {
   const match = typeof ref === 'string' ? REF_RE.exec(ref) : null;
   if (!match) return null;
   const [, dir, id] = match;
-  return { dir, id, rel: `${SOURCE_DIRS[dir]}/${id}.json` };
+  return { dir, id, rel: dir === 'samples' ? `${SAMPLES_DIR}/${id}/lesson.json` : `${SOURCE_DIRS[dir]}/${id}.json` };
+}
+
+/**
+ * Where narration files live for a lesson. Working files (script plan, generated audio, caches) are always
+ * local and git-ignored. The exported bundle of a sample is kept inside the sample folder so that it
+ * ships with the repository and nobody has to generate it again.
+ */
+export function audioPaths(ref) {
+  const work = `local/console/audio-${ref.id}`;
+  const sample = ref.dir === 'samples';
+  return {
+    work,
+    sample,
+    /** Folder that holds lesson.ves, manifest.json and assets/ after Export. */
+    bundle: sample ? `${SAMPLES_DIR}/${ref.id}/audio` : `${work}/bundle/lesson`,
+    /** Export's --out and --folder: the CLI writes `<out>/<folder>`. */
+    exportOut: sample ? `${SAMPLES_DIR}/${ref.id}` : `${work}/bundle`,
+    exportFolder: sample ? 'audio' : 'lesson',
+    /** For samples: a binding saved beside the shipped audio, so a fresh clone can play it. */
+    sampleBinding: sample ? `${SAMPLES_DIR}/${ref.id}/audio/binding.json` : null,
+    script: sample ? `${SAMPLES_DIR}/${ref.id}/narration.txt` : null,
+  };
 }
 
 /**

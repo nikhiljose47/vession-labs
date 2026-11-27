@@ -21,7 +21,7 @@ import { convertProposal } from '../../packages/authoring/dist/index.js';
 const narrationLocale = (l) => typeof l !== 'string' ? null : (/^[a-z]{2}$/i.test(l) ? `${l.toLowerCase()}-IN` : l);
 import { makePlan, validatePlan } from '../../tools/build/dist/narration/script.js';
 import { TEACHER_VOICES } from '../../tools/build/dist/narration/voices.js';
-import { SLUG_RE, SOURCE_DIRS, buildIntake, parseNarrationScript, parseRef, readLessonText, reportRunId } from './lib.mjs';
+import { SAMPLES_DIR, SLUG_RE, SOURCE_DIRS, audioPaths, buildIntake, parseNarrationScript, parseRef, readLessonText, reportRunId } from './lib.mjs';
 
 const ROOT = realpathSync(fileURLToPath(new URL('../..', import.meta.url)));
 const port = Number(process.env.VESSION_CONSOLE_PORT ?? 4175);
@@ -42,7 +42,7 @@ const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; cha
 const indexHtml = readFileSync(join(ROOT, 'apps/console/index.html'), 'utf8');
 const importMap = /<script type="importmap">([\s\S]*?)<\/script>/.exec(indexHtml)?.[1] ?? '';
 const CSP = [
-  "default-src 'none'", `script-src 'self' 'sha256-${createHash('sha256').update(importMap).digest('base64')}'`,
+  "default-src 'none'", `script-src 'self' 'sha256-${createHash('sha256').update(importMap.replace(/\r\n?/g, '\n')).digest('base64')}'`,
   "style-src 'self' 'unsafe-inline'", "img-src 'self' data: blob:", "media-src 'self' blob:", "connect-src 'self'",
   "base-uri 'none'", "form-action 'none'", "frame-ancestors 'none'",
 ].join('; ');
@@ -85,6 +85,14 @@ function inside(rel) {
 
 function listLessons() {
   const out = [];
+  const samples = join(ROOT, SAMPLES_DIR);
+  if (existsSync(samples)) {
+    for (const id of readdirSync(samples).sort()) {
+      const folder = join(samples, id);
+      if (!SLUG_RE.test(id) || !statSync(folder).isDirectory() || !existsSync(join(folder, 'lesson.json'))) continue;
+      out.push({ ref: `samples/${id}`, id, dir: 'samples', script: existsSync(join(folder, 'narration.txt')), audio: existsSync(join(folder, 'audio', 'lesson.ves')) });
+    }
+  }
   for (const [dir, rel] of Object.entries(SOURCE_DIRS)) {
     const abs = join(ROOT, rel);
     if (!existsSync(abs)) continue;
@@ -94,6 +102,36 @@ function listLessons() {
     }
   }
   return out;
+}
+
+/** Merge a script (plain text or JSON) into the saved plan, or a fresh one. Throws with a plain message. */
+function planFromScript(ref, bytes, lesson, locale, text) {
+  const parsed = parseNarrationScript(text, lesson.scenes.map(s => ({ id: s.id, durationTicks: s.durationTicks })));
+  if (parsed.error) throw new Error(parsed.error);
+  const path = inside(`${audioPaths(ref).work}/plan.json`);
+  let plan = makePlan(bytes, lesson, locale, 'friendly-classroom');
+  if (path) { try { plan = validatePlan(JSON.parse(readFileSync(path, 'utf8')), bytes, lesson); } catch { /* no saved script yet */ } }
+  const used = new Set(plan.scenes.flatMap(s => s.cues.map(c => c.id)));
+  let n = 1;
+  for (const incoming of parsed.scenes) {
+    const scene = plan.scenes.find(s => s.sceneId === incoming.sceneId);
+    if (!scene) throw new Error(`Scene ${incoming.sceneId} is not in the narration plan.`);
+    scene.cues = incoming.cues.map(c => { while (used.has(`cue-${n}`)) n++; used.add(`cue-${n}`); return { id: `cue-${n}`, text: c.text, fromTick: c.fromTick, toTick: c.toTick }; });
+  }
+  validatePlan(plan, bytes, lesson);
+  return { plan, notes: parsed.notes };
+}
+
+const sha256File = (path) => createHash('sha256').update(readFileSync(path)).digest('hex');
+
+/** Shipped sample audio is playable when its binding names the current lesson bytes. */
+function sampleAudioReady(ref) {
+  const ap = audioPaths(ref);
+  if (!ap.sampleBinding) return false;
+  const binding = inside(ap.sampleBinding);
+  const lesson = inside(ref.rel);
+  if (!binding || !lesson || !inside(`${ap.bundle}/lesson.ves`)) return false;
+  try { return JSON.parse(readFileSync(binding, 'utf8')).source === sha256File(lesson); } catch { return false; }
 }
 
 function listRuns() {
@@ -145,7 +183,8 @@ function argvFor(action, body) {
   }
   const ref = parseRef(body.ref);
   if (!ref || !existsSync(join(ROOT, ref.rel))) return { error: 'Choose a lesson first.' };
-  const audioDir = `local/console/audio-${ref.id}`;
+  const ap = audioPaths(ref);
+  const audioDir = ap.work;
   if (['audio-estimate', 'audio-generate', 'audio-import', 'audio-export'].includes(action)) {
     const voice = String(body.voice ?? '');
     const planPath = inside(`${audioDir}/plan.json`);
@@ -159,12 +198,19 @@ function argvFor(action, body) {
       if (!statePath) return { error: 'Generate narration or process recordings first.' };
       const state = JSON.parse(readFileSync(statePath, 'utf8'));
       if (state.sourceSha256 !== plan.sourceSha256 || state.planSha256 !== createHash('sha256').update(readFileSync(planPath)).digest('hex')) return { error: 'The script changed. Generate narration or process recordings again before exporting.' };
-      return { args: [VESSION_CLI, 'audio', 'export', `${audioDir}/out/candidate.json`, '--out', `${audioDir}/bundle`, '--folder', 'lesson'], label: 'Export audio bundle' };
+      return { args: [VESSION_CLI, 'audio', 'export', `${audioDir}/out/candidate.json`, '--out', ap.exportOut, '--folder', ap.exportFolder], label: 'Export audio bundle' };
     }
     const base = [VESSION_CLI, 'audio', action === 'audio-estimate' ? 'estimate' : action === 'audio-import' ? 'import' : 'generate', ref.rel, '--plan', `${audioDir}/plan.json`];
     if (action === 'audio-import') return { args: [...base, '--files', `${audioDir}/imports.json`, '--out', `${audioDir}/out`], label: 'Import recordings' };
     if (!/^[A-Za-z0-9_-]{1,100}$/.test(voice)) return { error: 'Select a teacher voice.' };
     if (action === 'audio-estimate') return { args: [...base, '--voice', voice], label: 'Estimate narration cost' };
+    if (body.force !== true) {
+      // Paid audio is never regenerated by accident: the same script and lesson already have audio.
+      const statePath = inside(`${audioDir}/out/state.json`);
+      let same = false;
+      try { const st = statePath && JSON.parse(readFileSync(statePath, 'utf8')); same = !!st && st.sourceSha256 === plan.sourceSha256 && st.planSha256 === createHash('sha256').update(readFileSync(planPath)).digest('hex'); } catch { /* unreadable state */ }
+      if (same || sampleAudioReady(ref)) return { error: 'This script already has audio, so nothing was spent. Tick "Regenerate" only if you want to pay again.' };
+    }
     const budget = Number(body.budget);
     if (body.confirmPaid !== true || !Number.isFinite(budget) || budget <= 0 || budget > 2000) return { error: 'Confirm paid generation and set a budget between INR 0 and 2000.' };
     return { args: [...base, '--voice', voice, '--allow-paid', '--budget-inr', String(budget), '--out', `${audioDir}/out`], label: 'Generate narration' };
@@ -213,7 +259,9 @@ function startJob(action, body) {
   child.on('close', (code) => {
     try { if (code === 0 && action === 'audio-export') {
       const ref = parseRef(body.ref);
-      const dir = join(ROOT, `local/console/audio-${ref.id}`);
+      const ap = audioPaths(ref);
+      const dir = join(ROOT, ap.work);
+      if (ap.sampleBinding) writeFileSync(join(ROOT, ap.sampleBinding), `${JSON.stringify({ source: sha256File(join(ROOT, ref.rel)) }, null, 2)}\n`);
       writeFileSync(join(dir, 'bundle-binding.json'), JSON.stringify({ source: createHash('sha256').update(readFileSync(join(ROOT, ref.rel))).digest('hex'), plan: createHash('sha256').update(readFileSync(join(dir, 'plan.json'))).digest('hex'), state: createHash('sha256').update(readFileSync(join(dir, 'out/state.json'))).digest('hex') }));
     } } catch { finish(1, 'Export binding could not be saved. Export the bundle again before playback.'); return; }
     finish(code ?? 1);
@@ -258,7 +306,8 @@ const server = createServer(async (req, res) => {
       if (pathname === '/api/audio-status') {
         const ref = parseRef(q('ref'));
         if (!ref) return fail(res, 400, 'bad ref');
-        const audioDir = join(ROOT, `local/console/audio-${ref.id}`);
+        const ap = audioPaths(ref);
+        const audioDir = join(ROOT, ap.work);
         const planPath = join(audioDir, 'plan.json');
         const statePath = join(audioDir, 'out/state.json');
         const bundlePath = join(audioDir, 'bundle-binding.json');
@@ -274,9 +323,12 @@ const server = createServer(async (req, res) => {
           cueCount,
           sourceCues,
           generatedExists: existsSync(statePath),
-          bundleExists: existsSync(bundlePath),
+          bundleExists: existsSync(bundlePath) || sampleAudioReady(ref),
+          sample: ap.sample,
+          sampleAudio: sampleAudioReady(ref),
+          scriptFile: !!ap.script && existsSync(join(ROOT, ap.script)),
           sarvamKey,
-          paths: { plan: `local/console/audio-${ref.id}/plan.json`, out: `local/console/audio-${ref.id}/out/`, bundle: `local/console/audio-${ref.id}/bundle/lesson/` },
+          paths: { plan: `${ap.work}/plan.json`, out: `${ap.work}/out/`, bundle: `${ap.bundle}/`, script: ap.script },
         });
       }
       if (pathname === '/api/audio-plan') {
@@ -288,10 +340,21 @@ const server = createServer(async (req, res) => {
         const locale = narrationLocale(lesson.metadata?.locale);
         if (!locale) return fail(res, 400, 'The lesson needs a metadata.locale before planning narration.');
         try {
-          const path = inside(`local/console/audio-${ref.id}/plan.json`);
+          const ap = audioPaths(ref);
+          const path = inside(`${ap.work}/plan.json`);
           let plan = makePlan(bytes, lesson, locale, 'friendly-classroom');
+          let loadedFrom = null;
           if (path) { try { plan = validatePlan(JSON.parse(readFileSync(path, 'utf8')), bytes, lesson); } catch { /* source changed: rebuild */ } }
-          return send(res, 200, { plan, durations: Object.fromEntries(lesson.scenes.map(s => [s.id, s.durationTicks])), voices: TEACHER_VOICES[locale] ?? [] });
+          if (ap.script && inside(ap.script) && !plan.scenes.some(sc => sc.cues.length > 0)) {
+            // A sample whose script is still empty (first open): take its narration.txt and keep the plan in the work folder.
+            try {
+              plan = planFromScript(ref, bytes, lesson, locale, readFileSync(join(ROOT, ap.script), 'utf8')).plan;
+              mkdirSync(join(ROOT, ap.work), { recursive: true });
+              writeFileSync(join(ROOT, ap.work, 'plan.json'), JSON.stringify(plan, null, 2));
+              loadedFrom = ap.script;
+            } catch { /* a script that does not fit is left for the author to fix */ }
+          }
+          return send(res, 200, { plan, loadedFrom, durations: Object.fromEntries(lesson.scenes.map(s => [s.id, s.durationTicks])), voices: TEACHER_VOICES[locale] ?? [] });
         } catch (error) {
           return fail(res, 400, error instanceof Error ? error.message : 'Failed to create narration plan.');
         }
@@ -300,13 +363,15 @@ const server = createServer(async (req, res) => {
         const ref = parseRef(q('ref'));
         const file = q('file');
         if (!ref || !/^(lesson\.ves|manifest\.json|assets\/[a-f0-9]{64})$/.test(file)) return fail(res, 400, 'Invalid bundle file.');
-        const dir = inside(`local/console/audio-${ref.id}`);
-        const bindingPath = dir && inside(`local/console/audio-${ref.id}/bundle-binding.json`);
-        if (!bindingPath) return fail(res, 409, 'Export the audio bundle first.');
-        const binding = JSON.parse(readFileSync(bindingPath, 'utf8'));
-        const digest = path => createHash('sha256').update(readFileSync(path)).digest('hex');
-        if (binding.source !== digest(join(ROOT, ref.rel)) || binding.plan !== digest(join(dir, 'plan.json')) || binding.state !== digest(join(dir, 'out/state.json'))) return fail(res, 409, 'The lesson or narration changed. Regenerate and export the bundle again.');
-        const path = inside(`local/console/audio-${ref.id}/bundle/lesson/${file}`);
+        const ap = audioPaths(ref);
+        if (!sampleAudioReady(ref)) {
+          const dir = inside(ap.work);
+          const bindingPath = dir && inside(`${ap.work}/bundle-binding.json`);
+          if (!bindingPath) return fail(res, 409, 'Export the audio bundle first.');
+          const binding = JSON.parse(readFileSync(bindingPath, 'utf8'));
+          if (binding.source !== sha256File(join(ROOT, ref.rel)) || binding.plan !== sha256File(join(dir, 'plan.json')) || binding.state !== sha256File(join(dir, 'out/state.json'))) return fail(res, 409, 'The lesson or narration changed. Regenerate and export the bundle again.');
+        }
+        const path = inside(`${ap.bundle}/${file}`);
         return path ? send(res, 200, readFileSync(path), 'application/octet-stream') : fail(res, 404, 'Export the audio bundle first.');
       }
       if (pathname === '/api/lesson') {
@@ -367,7 +432,7 @@ const server = createServer(async (req, res) => {
       const bytes = readFileSync(source);
       try { validatePlan(body.plan, bytes, JSON.parse(bytes.toString('utf8'))); }
       catch (error) { return fail(res, 400, error.message); }
-      const dir = join(ROOT, `local/console/audio-${ref.id}`);
+      const dir = join(ROOT, audioPaths(ref).work);
       mkdirSync(dir, { recursive: true });
       writeFileSync(join(dir, 'plan.json'), JSON.stringify(body.plan, null, 2));
       return send(res, 200, { saved: true });
@@ -382,27 +447,13 @@ const server = createServer(async (req, res) => {
       const lesson = JSON.parse(bytes.toString('utf8'));
       const locale = narrationLocale(lesson.metadata?.locale);
       if (!locale) return fail(res, 400, 'The lesson needs a metadata.locale before planning narration.');
-      const parsed = parseNarrationScript(body.text, lesson.scenes.map(s => ({ id: s.id, durationTicks: s.durationTicks })));
-      if (parsed.error) return fail(res, 400, parsed.error);
-      try {
-        const path = inside(`local/console/audio-${ref.id}/plan.json`);
-        let plan = makePlan(bytes, lesson, locale, 'friendly-classroom');
-        if (path) { try { plan = validatePlan(JSON.parse(readFileSync(path, 'utf8')), bytes, lesson); } catch { /* no saved script yet */ } }
-        const used = new Set(plan.scenes.flatMap(s => s.cues.map(c => c.id)));
-        let n = 1;
-        for (const incoming of parsed.scenes) {
-          const scene = plan.scenes.find(s => s.sceneId === incoming.sceneId);
-          if (!scene) return fail(res, 400, `Scene ${incoming.sceneId} is not in the narration plan.`);
-          scene.cues = incoming.cues.map(c => { while (used.has(`cue-${n}`)) n++; used.add(`cue-${n}`); return { id: `cue-${n}`, text: c.text, fromTick: c.fromTick, toTick: c.toTick }; });
-        }
-        validatePlan(plan, bytes, lesson);
-        return send(res, 200, { plan, notes: parsed.notes });
-      } catch (error) { return fail(res, 400, error instanceof Error ? error.message : 'The script could not be used.'); }
+      try { return send(res, 200, planFromScript(ref, bytes, lesson, locale, body.text)); }
+      catch (error) { return fail(res, 400, error instanceof Error ? error.message : 'The script could not be used.'); }
     }
     if (pathname === '/api/audio-recording') {
       if (running) return fail(res, 409, 'Wait for the current command to finish.');
       const ref = parseRef(body.ref);
-      const dir = ref && inside(`local/console/audio-${ref.id}`);
+      const dir = ref && inside(audioPaths(ref).work);
       if (!dir || !/^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$/.test(body.cue ?? '') || !['wav', 'mp3', 'ogg', 'm4a'].includes(body.extension)) return fail(res, 400, 'Save a narration plan and select a valid audio file.');
       const plan = JSON.parse(readFileSync(join(dir, 'plan.json'), 'utf8'));
       if (!plan.scenes.some(s => s.cues.some(c => c.id === body.cue))) return fail(res, 400, 'Unknown cue.');

@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { PassThrough } from 'node:stream';
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { createHash } from 'node:crypto';
 
 const capture = vi.hoisted(() => ({ handler: null }));
 vi.mock('node:http', () => ({ createServer: handler => {
@@ -15,11 +16,12 @@ async function request(method, path, body) {
   const req = new PassThrough();
   Object.assign(req, { method, url: path, headers: { host: '127.0.0.1:4175', 'x-console-token': token, 'content-type': 'application/json' } });
   let status, value;
-  const res = { writeHead(code) { status = code; return this; }, end(data) { value = String(data ?? ''); } };
+  let headers;
+  const res = { writeHead(code, given) { status = code; headers = given; return this; }, end(data) { value = String(data ?? ''); } };
   const pending = capture.handler(req, res);
   if (body !== undefined) req.end(JSON.stringify(body)); else req.end();
   await pending;
-  return { status, text: value, json: () => JSON.parse(value) };
+  return { status, headers, text: value, json: () => JSON.parse(value) };
 }
 
 beforeAll(async () => {
@@ -35,6 +37,72 @@ afterAll(() => {
   rmSync(`local/lessons/${id}.json`, { force: true });
   rmSync(`local/console/audio-${id}`, { recursive: true, force: true });
   vi.restoreAllMocks();
+});
+
+const sampleId = 'zz-console-sample-test';
+const sampleRef = `samples/${sampleId}`;
+const sampleDir = `samples/${sampleId}`;
+const sha = (path) => createHash('sha256').update(readFileSync(path)).digest('hex');
+
+describe('Console page security policy', () => {
+  it('hashes the import map the way a browser does, whatever the file line endings are', async () => {
+    const page = await request('GET', '/');
+    const block = /<script type="importmap">([\s\S]*?)<\/script>/.exec(page.text)[1].replace(/\r\n?/g, '\n');
+    const hash = createHash('sha256').update(block).digest('base64');
+    expect(page.headers['Content-Security-Policy']).toContain(`'sha256-${hash}'`);
+  });
+});
+
+describe('Console samples', () => {
+  beforeAll(() => {
+    const source = JSON.parse(readFileSync('lessons/fixtures/circle-starter.json', 'utf8'));
+    source.metadata.lessonId = sampleId;
+    mkdirSync(sampleDir, { recursive: true });
+    writeFileSync(`${sampleDir}/lesson.json`, JSON.stringify(source));
+    writeFileSync(`${sampleDir}/narration.txt`, 'Scene 1\n0-1.5: A radius joins the centre to the circle.\n');
+  });
+  afterAll(() => {
+    rmSync(sampleDir, { recursive: true, force: true });
+    rmSync(`local/console/audio-${sampleId}`, { recursive: true, force: true });
+  });
+
+  it('lists a sample folder first, with its script and audio flags', async () => {
+    const { lessons } = (await request('GET', '/api/lessons')).json();
+    const found = lessons.find((l) => l.ref === sampleRef);
+    expect(found).toMatchObject({ id: sampleId, dir: 'samples', script: true, audio: false });
+    expect(lessons.findIndex((l) => l.dir === 'samples')).toBe(0);
+  });
+  it('loads narration.txt with the lesson the first time, then keeps the saved script', async () => {
+    const first = (await request('GET', `/api/audio-plan?ref=${sampleRef}`)).json();
+    expect(first.loadedFrom).toBe(`${sampleDir}/narration.txt`);
+    expect(first.plan.scenes[0].cues.map((c) => c.text)).toEqual(['A radius joins the centre to the circle.']);
+    const second = (await request('GET', `/api/audio-plan?ref=${sampleRef}`)).json();
+    expect(second.loadedFrom).toBeNull();
+    expect(second.plan.scenes[0].cues).toHaveLength(1);
+  });
+  it('reloads the script when the saved plan is empty', async () => {
+    const { plan } = (await request('GET', `/api/audio-plan?ref=${sampleRef}`)).json();
+    for (const scene of plan.scenes) scene.cues = [];
+    expect((await request('POST', '/api/audio-plan', { ref: sampleRef, plan })).status).toBe(200);
+    const again = (await request('GET', `/api/audio-plan?ref=${sampleRef}`)).json();
+    expect(again.loadedFrom).toBe(`${sampleDir}/narration.txt`);
+    expect(again.plan.scenes[0].cues).toHaveLength(1);
+  });
+  it('plays audio that ships in the sample, and stops when the lesson changes', async () => {
+    mkdirSync(`${sampleDir}/audio`, { recursive: true });
+    writeFileSync(`${sampleDir}/audio/lesson.ves`, 'ves');
+    writeFileSync(`${sampleDir}/audio/binding.json`, JSON.stringify({ source: sha(`${sampleDir}/lesson.json`) }));
+    const status = (await request('GET', `/api/audio-status?ref=${sampleRef}`)).json();
+    expect(status).toMatchObject({ sample: true, sampleAudio: true, bundleExists: true, scriptFile: true });
+    expect((await request('GET', `/api/audio-bundle?ref=${sampleRef}&file=lesson.ves`)).status).toBe(200);
+    // Paid generation is refused while audio exists and "Regenerate" is not set; nothing is spent.
+    const refused = await request('POST', '/api/run', { action: 'audio-generate', ref: sampleRef, voice: 'simran_en_edtech', budget: 50, confirmPaid: true });
+    expect(refused.status).toBe(400);
+    expect(refused.json().error).toContain('already has audio');
+    writeFileSync(`${sampleDir}/lesson.json`, `${readFileSync(`${sampleDir}/lesson.json`, 'utf8')}\n`);
+    expect((await request('GET', `/api/audio-status?ref=${sampleRef}`)).json().sampleAudio).toBe(false);
+    expect((await request('GET', `/api/audio-bundle?ref=${sampleRef}&file=lesson.ves`)).status).toBe(409);
+  });
 });
 
 describe('Console narration routes', () => {

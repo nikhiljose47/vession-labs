@@ -18,8 +18,8 @@ npm run vession -- validate samples/matrices-as-motion-meaning-and-real-world-ra
 npm run console
 ```
 
-Open `http://127.0.0.1:4175/`, press **Choose file**, pick `lesson.json`, then **Compile and play**.
-To load the script, open **Narration Studio** and import `narration.txt` (the scene is `lesson`).
+Open `http://127.0.0.1:4175/`. This sample is first in the list and already selected: press **Open**, then **Run selected lesson**.
+Opening it also loads `narration.txt` into the Narration Studio (69 cues). Anything you can see under `audio/` is played by **Play audio**.
 
 ## The nine sections
 

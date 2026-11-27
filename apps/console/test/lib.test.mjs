@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { parseIntake } from '../../../tools/caretaker/dist/intake.js';
-import { buildIntake, parseNarrationScript, parseRef, readLessonText, reportRunId } from '../lib.mjs';
+import { audioPaths, buildIntake, parseNarrationScript, parseRef, readLessonText, reportRunId } from '../lib.mjs';
 
 /**
  * The Vession Console takes every value from a browser, so its helpers must refuse rather than
@@ -12,6 +12,14 @@ describe('parseRef', () => {
     expect(parseRef('local/my-lesson')).toEqual({ dir: 'local', id: 'my-lesson', rel: 'local/lessons/my-lesson.json' });
     expect(parseRef('examples/a_b-1')?.rel).toBe('lessons/examples/a_b-1.json');
     expect(parseRef('fixtures/circle-starter')?.rel).toBe('lessons/fixtures/circle-starter.json');
+  });
+  it('maps a sample to its folder and keeps shipped audio beside it', () => {
+    const ref = parseRef('samples/my-sample');
+    expect(ref).toEqual({ dir: 'samples', id: 'my-sample', rel: 'samples/my-sample/lesson.json' });
+    expect(audioPaths(ref)).toMatchObject({ sample: true, work: 'local/console/audio-my-sample', bundle: 'samples/my-sample/audio', exportOut: 'samples/my-sample', exportFolder: 'audio', script: 'samples/my-sample/narration.txt' });
+    expect(audioPaths(parseRef('local/a'))).toMatchObject({ sample: false, bundle: 'local/console/audio-a/bundle/lesson', exportOut: 'local/console/audio-a/bundle', exportFolder: 'lesson', script: null, sampleBinding: null });
+    expect(parseRef('samples/a/b')).toBeNull();
+    expect(parseRef('samples/..')).toBeNull();
   });
   it.each(['local/../../AGENTS', '../x', 'local/a/b', 'local/', 'local/a.json', 'other/a', 'local/a b', 'local/a;calc', '', null, 5])(
     'refuses %j', (ref) => { expect(parseRef(ref)).toBeNull(); },

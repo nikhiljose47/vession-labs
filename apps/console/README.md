@@ -1,5 +1,13 @@
 # Vession Console
 
+## Samples
+
+The lesson list starts with the folders under `samples/`. Each is `lesson.json`, an optional `narration.txt` and an optional `audio/`
+(`lesson.ves`, `manifest.json`, `assets/`). Opening a sample loads the lesson and its script together; if `audio/` is there, **Play audio** uses it and
+**Generate narration** refuses to spend again unless **Regenerate** is ticked. For a sample, **Export audio** writes the bundle into the sample folder so it can be
+committed. Working files stay in the git-ignored `local/console/audio-<id>/`. A browser cannot hand a server a folder path, so to try your own folder choose its
+`lesson.json` with **Choose file** and import `narration.txt` in the Narration Studio.
+
 ## Narration studio
 
 Start with `npm run console`, then open `http://127.0.0.1:4175/`.

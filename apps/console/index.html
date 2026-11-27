@@ -78,14 +78,32 @@
       .win-body{flex:1;overflow:auto;padding:10px 12px;min-height:200px}
       .preview-empty{padding:18px;text-align:center;color:var(--muted);font-size:.8rem}
       .win-body #player{margin:0;max-width:100%}
-      /* Controls grouped below the board, inside the popup */
-      .win-body #player .vession-player{display:flex;flex-direction:column}
-      .win-body #player .vp-controls{order:50;margin:10px 0 0;padding:8px;border:1px solid var(--border);border-radius:8px;background:var(--bg);display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center}
-      .win-body #player .vp-controls .pc-group{display:flex;flex-wrap:wrap;align-items:center;gap:4px}
-      .win-body #player .vp-controls .pc-group:first-child{flex:1 1 100%}
-      .win-body #player .vp-controls .vp-seek{flex:1 1 200px}
-      .win-body #player .vp-controls button,.win-body #player .vp-controls select{min-height:30px;padding:2px 8px;font-size:.76rem}
-      .win-body #player .vp-status{order:51}
+      /* Controls live in the dialog footer; icon-only buttons, labels in tooltips */
+      .win-foot{flex-shrink:0;border-top:1px solid var(--border);background:var(--bg)}
+      .win-foot:empty{display:none}
+      .win-foot .vp-controls{margin:0;padding:6px 10px;display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center}
+      .win-foot .pc-group{display:flex;align-items:center;gap:3px}
+      .win-foot .pc-group:first-child{flex:1 1 100%}
+      .win-foot .vp-seek{flex:1 1 200px;min-height:24px}
+      .win-foot .vp-controls label{margin:0;font-size:.7rem;display:flex;align-items:center;gap:4px}
+      .win-foot .vp-controls select{min-height:28px;padding:1px 4px;font-size:.72rem;width:auto}
+      .win-foot .vp-controls input[type=range]{min-height:24px}
+      .win-foot .vp-controls button{width:32px;min-width:32px;min-height:32px;padding:0;font-size:0;line-height:1;border-radius:50%;display:inline-flex;align-items:center;justify-content:center}
+      .win-foot .vp-controls button::before{font-size:.95rem;content:"•"}
+      .win-foot button[aria-label="Play lesson"]::before{content:"▶"}
+      .win-foot button[aria-label="Pause lesson"]::before{content:"⏸"}
+      .win-foot button[aria-label="Restart lesson"]::before{content:"↺"}
+      .win-foot button[aria-label="Go to previous scene"]::before{content:"⏮"}
+      .win-foot button[aria-label="Go to next scene"]::before{content:"⏭"}
+      .win-foot button[aria-label="Go back ten seconds"]::before{content:"⏪"}
+      .win-foot button[aria-label="Go forward ten seconds"]::before{content:"⏩"}
+      .win-foot button[aria-label="Reset camera view"]::before{content:"⌖"}
+      .win-foot button[aria-label="Toggle full screen"]::before{content:"⛶"}
+      .win-foot button[aria-label="Mute narration"]::before{content:"🔊"}
+      .win-foot button[aria-label="Unmute narration"]::before{content:"🔇"}
+      .win-foot button[aria-label="Play lesson"],.win-foot button[aria-label="Pause lesson"]{background:var(--accent);color:#fff;border-color:var(--accent);width:38px;min-width:38px;min-height:38px}
+      .win-tools button{min-height:26px;padding:2px 8px;font-size:.72rem}
+      .win-tools .gl{display:none}
       .dlg-status{padding:4px 12px;border-top:1px solid var(--border);font-size:.74rem;font-weight:600;flex-shrink:0;background:var(--bg);min-height:24px}
 
       /* Forms */
@@ -245,6 +263,7 @@
             </div>
             <div class="row"><button id="audio-estimate" type="button">Estimate cost</button></div>
             <label class="inline"><input id="audio-paid" type="checkbox"> I authorize a paid Sarvam request within this budget.</label>
+            <label class="inline"><input id="audio-regen" type="checkbox"> Regenerate even if this script already has audio (pays again).</label>
             <div class="row">
               <button id="audio-generate" type="button" class="primary">Generate narration</button>
               <button id="audio-import" type="button">Process recordings</button>
@@ -350,14 +369,15 @@
         <button id="win-close" type="button" class="win-close" aria-label="Close player">&#10005;</button>
       </div>
       <div class="win-tools" id="win-tools">
-        <div class="tool-group"><span class="gl">Build</span><button id="rebuild" type="button" class="primary">Rebuild</button><button id="validate" type="button">Validate</button><button id="inspect" type="button">Inspect</button><button id="review" type="button">Review</button></div>
-        <div class="tool-group"><span class="gl">Download</span><button id="dl-ves" type="button">.ves</button><button id="dl-manifest" type="button">Manifest</button></div>
-        <div class="tool-group"><span class="gl">Audio</span><button id="audio-export" type="button">Export audio</button><button id="audio-play" type="button">Play audio</button><button id="audio-download" type="button">ZIP</button></div>
+        <div class="tool-group"><span class="gl">Build</span><button id="rebuild" type="button" class="primary" title="Rebuild" aria-label="Rebuild">&#8635;</button><button id="validate" type="button" title="Validate" aria-label="Validate">&#10003;</button><button id="inspect" type="button" title="Inspect" aria-label="Inspect">&#128269;</button><button id="review" type="button" title="Review" aria-label="Review">&#128065;</button></div>
+        <div class="tool-group"><span class="gl">Download</span><button id="dl-ves" type="button" title="Download .ves" aria-label="Download .ves">&#11015; .ves</button><button id="dl-manifest" type="button" title="Download manifest" aria-label="Download manifest">&#11015; JSON</button></div>
+        <div class="tool-group"><span class="gl">Audio</span><button id="audio-export" type="button" title="Export audio" aria-label="Export audio">&#127908;</button><button id="audio-play" type="button" title="Play audio" aria-label="Play audio">&#128266;</button><button id="audio-download" type="button" title="Download audio ZIP" aria-label="Download audio ZIP">&#11015; ZIP</button></div>
       </div>
       <div class="win-body">
         <div class="preview-empty" id="preview-empty">Press <strong>Run selected lesson</strong> to compile and mount the player here.</div>
         <div id="player"></div>
       </div>
+      <div class="win-foot" id="win-foot"></div>
       <div class="dlg-status" id="dlg-status" role="status" aria-live="polite"></div>
     </dialog>
     <template id="info-choose">
@@ -367,6 +387,14 @@
         <li>Press <strong>Run selected lesson</strong> (top right). It compiles the lesson and plays it in a popup.</li>
         <li>In the popup, use Validate, Inspect, Review and Download if you need them.</li>
       </ol>
+      <h3>Samples are folders</h3>
+      <p>The list starts with the samples shipped in the repository, one folder each:</p>
+      <ul>
+        <li><code>samples/&lt;lesson-id&gt;/lesson.json</code>: the lesson.</li>
+        <li><code>samples/&lt;lesson-id&gt;/narration.txt</code>: its script (optional). It is loaded together with the lesson the first time you open the sample.</li>
+        <li><code>samples/&lt;lesson-id&gt;/audio/</code>: the exported audio (<code>lesson.ves</code>, <code>manifest.json</code>, <code>assets/</code>), if the sample has any. The list says <em>+ audio</em> or <em>no audio</em>.</li>
+      </ul>
+      <p>When a sample has audio, <em>Play audio</em> uses it directly and <em>Generate narration</em> refuses to spend again unless you tick <em>Regenerate</em>. To add your own sample, copy a folder like this one into <code>samples/</code>; the browser cannot pick a folder from your disk, so choose the lesson with <em>Choose file</em> and import the script in the Narration Studio.</p>
       <p>Only <code>.json</code> lesson files are accepted. A lesson in the <code>vession.external-source.proposal</code> format is converted automatically, and the converter lists what it decided. A file that is not a lesson gets a plain explanation. Chosen files are saved in <code>local/lessons/</code>.</p>
       <p class="muted">Automated checks cannot judge teaching or mathematics. A person must watch the lesson.</p>
     </template>
@@ -386,7 +414,7 @@
         <li><strong>Generate narration</strong> with Sarvam. Pick a voice, press <em>Estimate cost</em>, set the budget, tick the authorize box, then generate. Paid.</li>
       </ol>
       <h3>Then</h3>
-      <p>Open the player, press <em>Export audio</em>, then <em>Play audio</em>. <em>ZIP</em> downloads the files to upload. Everything is saved in <code>local/console/audio-&lt;lesson-id&gt;/</code>.</p>
+      <p>Open the player, press <em>Export audio</em>, then <em>Play audio</em>. <em>ZIP</em> downloads the files to upload. Working files (script, generated audio) are kept in <code>local/console/audio-&lt;lesson-id&gt;/</code>. For a sample, <em>Export audio</em> also saves the finished bundle in <code>samples/&lt;lesson-id&gt;/audio/</code>, so it can be committed and played by anyone who clones the repository.</p>
       <p><strong>Sarvam key:</strong> read from <code>SARVAM_API_KEY</code> or <code>local/sarvam.key</code>, never typed here. Paid calls need the checkbox and a budget each time, and failed requests are never retried automatically.</p>
     </template>
     <template id="info-review">

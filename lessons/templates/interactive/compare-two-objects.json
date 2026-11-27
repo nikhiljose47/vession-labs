@@ -1,0 +1,215 @@
+{
+  "schemaVersion": 1,
+  "metadata": {
+    "lessonId": "template-interactive-compare-two-objects-01",
+    "revision": 1,
+    "title": "Compare two circles",
+    "locale": "en-IN",
+    "classLevel": 7,
+    "subject": "Mathematics",
+    "chapter": "Circles",
+    "division": "A",
+    "objectives": [
+      "Compare circles by radius and diameter"
+    ],
+    "sourceRefs": [
+      "Interactive teaching template (Vession v0.6); sample content, maths checked by hand; replace the content, keep the structure"
+    ],
+    "layout": 0
+  },
+  "main": [
+    "main-scene"
+  ],
+  "scenes": [
+    {
+      "id": "main-scene",
+      "title": "Compare two circles",
+      "durationTicks": 304,
+      "view": [
+        600,
+        360
+      ],
+      "events": [
+        {
+          "tick": 0,
+          "op": "NARRATE",
+          "cue": "i6-c1"
+        },
+        {
+          "tick": 0,
+          "op": "ADD",
+          "id": "h",
+          "kind": "reflowText",
+          "geom": [
+            1,
+            0,
+            "Which is bigger?"
+          ]
+        },
+        {
+          "tick": 0,
+          "op": "ADD",
+          "id": "ca",
+          "kind": "circle",
+          "geom": [
+            170,
+            190,
+            50
+          ],
+          "style": {
+            "width": 3
+          }
+        },
+        {
+          "tick": 0,
+          "op": "REVEAL",
+          "id": "ca",
+          "duration": 8,
+          "mode": 0
+        },
+        {
+          "tick": 23,
+          "op": "ADD",
+          "id": "cb",
+          "kind": "circle",
+          "geom": [
+            410,
+            190,
+            80
+          ],
+          "style": {
+            "width": 3
+          }
+        },
+        {
+          "tick": 23,
+          "op": "REVEAL",
+          "id": "cb",
+          "duration": 8,
+          "mode": 0
+        },
+        {
+          "tick": 31,
+          "op": "ADD",
+          "id": "la",
+          "kind": "diagramText",
+          "geom": [
+            170,
+            280,
+            "A: r = 50",
+            1
+          ],
+          "style": {
+            "fontSize": [
+              1,
+              28
+            ]
+          }
+        },
+        {
+          "tick": 39,
+          "op": "ADD",
+          "id": "lb",
+          "kind": "diagramText",
+          "geom": [
+            410,
+            300,
+            "B: r = 80",
+            1
+          ],
+          "style": {
+            "fontSize": [
+              1,
+              28
+            ]
+          }
+        },
+        {
+          "tick": 39,
+          "op": "ADD",
+          "id": "ex",
+          "kind": "reflowText",
+          "geom": [
+            2,
+            0,
+            "A: radius 50 units. B: radius 80 units"
+          ]
+        },
+        {
+          "tick": 90,
+          "op": "NARRATE",
+          "cue": "i6-c2"
+        },
+        {
+          "tick": 97,
+          "op": "SET_TEXT",
+          "id": "ex",
+          "text": "Tap the circle with the larger diameter"
+        },
+        {
+          "tick": 104,
+          "op": "INTERACT",
+          "interaction": 1,
+          "mode": 1,
+          "object": "cb",
+          "target": null,
+          "prompt": "Tap the circle with the larger diameter.",
+          "flags": 1,
+          "snap": 0,
+          "bounds": [],
+          "success": "Circle B. Its diameter is 2 × 80 = 160 units, more than A's 2 × 50 = 100 units.",
+          "retry": "Remember: the diameter is twice the radius. Compare the two radii."
+        },
+        {
+          "tick": 172,
+          "op": "NARRATE",
+          "cue": "i6-c3"
+        },
+        {
+          "tick": 183,
+          "op": "HIGHLIGHT",
+          "id": "cb",
+          "color": "black",
+          "width": 5,
+          "duration": 16
+        },
+        {
+          "tick": 194,
+          "op": "SET_TEXT",
+          "id": "ex",
+          "text": "d = 2r: B is 160 units, A is 100 units"
+        }
+      ]
+    }
+  ],
+  "assets": [],
+  "narration": [
+    {
+      "id": "i6-c1",
+      "scene": "main-scene",
+      "startTick": 0,
+      "durationTicks": 78,
+      "text": "Here are two circles. Circle A has a radius of fifty units. Circle B has a radius of eighty units.",
+      "audio": null,
+      "offsetTicks": 0
+    },
+    {
+      "id": "i6-c2",
+      "scene": "main-scene",
+      "startTick": 90,
+      "durationTicks": 70,
+      "text": "Which circle has the larger diameter? Tap it.",
+      "audio": null,
+      "offsetTicks": 0
+    },
+    {
+      "id": "i6-c3",
+      "scene": "main-scene",
+      "startTick": 172,
+      "durationTicks": 110,
+      "text": "A larger radius always gives a larger diameter. Circle B is two times eighty, one hundred sixty units across, and circle A is one hundred.",
+      "audio": null,
+      "offsetTicks": 0
+    }
+  ]
+}

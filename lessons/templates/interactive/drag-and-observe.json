@@ -1,0 +1,245 @@
+{
+  "schemaVersion": 1,
+  "metadata": {
+    "lessonId": "template-interactive-drag-and-observe-01",
+    "revision": 1,
+    "title": "Drag a point along a segment",
+    "locale": "en-IN",
+    "classLevel": 6,
+    "subject": "Mathematics",
+    "chapter": "Lines and segments",
+    "division": "A",
+    "objectives": [
+      "Observe that for a point C on segment AB, AC + CB = AB"
+    ],
+    "sourceRefs": [
+      "Interactive teaching template (Vession v0.6); sample content, maths checked by hand; replace the content, keep the structure"
+    ],
+    "layout": 0
+  },
+  "main": [
+    "main-scene"
+  ],
+  "scenes": [
+    {
+      "id": "main-scene",
+      "title": "Drag a point along a segment",
+      "durationTicks": 292,
+      "view": [
+        600,
+        360
+      ],
+      "events": [
+        {
+          "tick": 0,
+          "op": "NARRATE",
+          "cue": "i1-c1"
+        },
+        {
+          "tick": 0,
+          "op": "ADD",
+          "id": "h",
+          "kind": "reflowText",
+          "geom": [
+            1,
+            0,
+            "A point on a segment"
+          ]
+        },
+        {
+          "tick": 0,
+          "op": "ADD",
+          "id": "ab",
+          "kind": "line",
+          "geom": [
+            150,
+            200,
+            450,
+            200
+          ],
+          "style": {
+            "width": 3
+          }
+        },
+        {
+          "tick": 0,
+          "op": "REVEAL",
+          "id": "ab",
+          "duration": 10,
+          "mode": 0
+        },
+        {
+          "tick": 24,
+          "op": "ADD",
+          "id": "pa",
+          "kind": "circle",
+          "geom": [
+            150,
+            200,
+            5
+          ],
+          "style": {
+            "fill": "black"
+          }
+        },
+        {
+          "tick": 24,
+          "op": "ADD",
+          "id": "pb",
+          "kind": "circle",
+          "geom": [
+            450,
+            200,
+            5
+          ],
+          "style": {
+            "fill": "black"
+          }
+        },
+        {
+          "tick": 24,
+          "op": "ADD",
+          "id": "la",
+          "kind": "diagramText",
+          "geom": [
+            150,
+            240,
+            "A",
+            1
+          ],
+          "style": {
+            "fontSize": [
+              1,
+              28
+            ]
+          }
+        },
+        {
+          "tick": 24,
+          "op": "ADD",
+          "id": "lb",
+          "kind": "diagramText",
+          "geom": [
+            450,
+            240,
+            "B",
+            1
+          ],
+          "style": {
+            "fontSize": [
+              1,
+              28
+            ]
+          }
+        },
+        {
+          "tick": 41,
+          "op": "ADD",
+          "id": "ex",
+          "kind": "reflowText",
+          "geom": [
+            2,
+            0,
+            "C will lie on the segment AB"
+          ]
+        },
+        {
+          "tick": 95,
+          "op": "NARRATE",
+          "cue": "i1-c2"
+        },
+        {
+          "tick": 95,
+          "op": "ADD",
+          "id": "c",
+          "kind": "circle",
+          "geom": [
+            300,
+            200,
+            11
+          ],
+          "style": {
+            "fill": "black"
+          }
+        },
+        {
+          "tick": 112,
+          "op": "SET_TEXT",
+          "id": "ex",
+          "text": "Drag C along AB. Or select it and use the arrow keys, then Enter"
+        },
+        {
+          "tick": 130,
+          "op": "INTERACT",
+          "interaction": 1,
+          "mode": 2,
+          "object": "c",
+          "target": null,
+          "prompt": "Drag the point along the segment.",
+          "flags": 10,
+          "snap": 0,
+          "bounds": [
+            150,
+            200,
+            450,
+            200
+          ],
+          "success": "When AC gets longer, CB gets shorter. Together they always make AB.",
+          "retry": "Keep the point on the segment AB."
+        },
+        {
+          "tick": 196,
+          "op": "NARRATE",
+          "cue": "i1-c3"
+        },
+        {
+          "tick": 203,
+          "op": "SET_TEXT",
+          "id": "ex",
+          "text": "AC + CB = AB wherever C is on the segment"
+        },
+        {
+          "tick": 218,
+          "op": "ADD",
+          "id": "eq",
+          "kind": "reflowText",
+          "geom": [
+            3,
+            0,
+            "AC + CB = AB"
+          ]
+        }
+      ]
+    }
+  ],
+  "assets": [],
+  "narration": [
+    {
+      "id": "i1-c1",
+      "scene": "main-scene",
+      "startTick": 0,
+      "durationTicks": 83,
+      "text": "Here is a line segment A B. We will place a point C on it and see what happens to the two smaller parts.",
+      "audio": null,
+      "offsetTicks": 0
+    },
+    {
+      "id": "i1-c2",
+      "scene": "main-scene",
+      "startTick": 95,
+      "durationTicks": 89,
+      "text": "Now this is your turn. Drag the point C left and right along the segment, and watch the two parts, A C and C B.",
+      "audio": null,
+      "offsetTicks": 0
+    },
+    {
+      "id": "i1-c3",
+      "scene": "main-scene",
+      "startTick": 196,
+      "durationTicks": 74,
+      "text": "Notice that as A C grows, C B shrinks by the same amount. So A C plus C B always equals A B.",
+      "audio": null,
+      "offsetTicks": 0
+    }
+  ]
+}

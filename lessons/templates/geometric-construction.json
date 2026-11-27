@@ -1,0 +1,388 @@
+{
+  "schemaVersion": 1,
+  "metadata": {
+    "lessonId": "template-geometric-construction-01",
+    "revision": 1,
+    "title": "Construct the perpendicular bisector of a line segment",
+    "locale": "en-IN",
+    "classLevel": 9,
+    "subject": "Mathematics",
+    "chapter": "Constructions",
+    "division": "A",
+    "objectives": [
+      "Construct the perpendicular bisector of a segment with compass and ruler",
+      "Explain why the construction works"
+    ],
+    "sourceRefs": [
+      "Visual teaching template (Vession v0.5); sample content, maths checked by hand; replace the content, keep the structure"
+    ],
+    "layout": 0
+  },
+  "main": [
+    "main-scene"
+  ],
+  "scenes": [
+    {
+      "id": "main-scene",
+      "title": "Construct the perpendicular bisector of a line segment",
+      "durationTicks": 522,
+      "view": [
+        600,
+        360
+      ],
+      "events": [
+        {
+          "tick": 0,
+          "op": "NARRATE",
+          "cue": "t1-c1"
+        },
+        {
+          "tick": 0,
+          "op": "ADD",
+          "id": "h",
+          "kind": "reflowText",
+          "geom": [
+            1,
+            0,
+            "Perpendicular bisector"
+          ]
+        },
+        {
+          "tick": 0,
+          "op": "ADD",
+          "id": "ab",
+          "kind": "line",
+          "geom": [
+            180,
+            180,
+            420,
+            180
+          ],
+          "style": {
+            "width": 3
+          }
+        },
+        {
+          "tick": 0,
+          "op": "REVEAL",
+          "id": "ab",
+          "duration": 10,
+          "mode": 0
+        },
+        {
+          "tick": 27,
+          "op": "ADD",
+          "id": "la",
+          "kind": "diagramText",
+          "geom": [
+            160,
+            190,
+            "A",
+            2
+          ],
+          "style": {
+            "fontSize": [
+              1,
+              28
+            ]
+          }
+        },
+        {
+          "tick": 27,
+          "op": "ADD",
+          "id": "lb",
+          "kind": "diagramText",
+          "geom": [
+            440,
+            190,
+            "B",
+            0
+          ],
+          "style": {
+            "fontSize": [
+              1,
+              28
+            ]
+          }
+        },
+        {
+          "tick": 27,
+          "op": "ADD",
+          "id": "ex",
+          "kind": "reflowText",
+          "geom": [
+            2,
+            0,
+            "Start with the segment AB"
+          ]
+        },
+        {
+          "tick": 105,
+          "op": "NARRATE",
+          "cue": "t1-c2"
+        },
+        {
+          "tick": 105,
+          "op": "ADD",
+          "id": "arc-a",
+          "kind": "arc",
+          "geom": [
+            180,
+            180,
+            150,
+            -450,
+            900,
+            false
+          ],
+          "style": {
+            "width": 3
+          }
+        },
+        {
+          "tick": 105,
+          "op": "REVEAL",
+          "id": "arc-a",
+          "duration": 14,
+          "mode": 0
+        },
+        {
+          "tick": 133,
+          "op": "SET_TEXT",
+          "id": "ex",
+          "text": "Arc from A, radius more than half of AB"
+        },
+        {
+          "tick": 211,
+          "op": "NARRATE",
+          "cue": "t1-c3"
+        },
+        {
+          "tick": 211,
+          "op": "ADD",
+          "id": "arc-b",
+          "kind": "arc",
+          "geom": [
+            420,
+            180,
+            150,
+            1350,
+            900,
+            false
+          ],
+          "style": {
+            "width": 3
+          }
+        },
+        {
+          "tick": 211,
+          "op": "REVEAL",
+          "id": "arc-b",
+          "duration": 14,
+          "mode": 0
+        },
+        {
+          "tick": 248,
+          "op": "ADD",
+          "id": "p",
+          "kind": "circle",
+          "geom": [
+            300,
+            90,
+            5
+          ],
+          "style": {
+            "fill": "black"
+          }
+        },
+        {
+          "tick": 248,
+          "op": "ADD",
+          "id": "q",
+          "kind": "circle",
+          "geom": [
+            300,
+            270,
+            5
+          ],
+          "style": {
+            "fill": "black"
+          }
+        },
+        {
+          "tick": 248,
+          "op": "SET_TEXT",
+          "id": "ex",
+          "text": "Same radius from B. The arcs meet at P and Q"
+        },
+        {
+          "tick": 257,
+          "op": "ADD",
+          "id": "lp",
+          "kind": "diagramText",
+          "geom": [
+            316,
+            90,
+            "P",
+            0
+          ],
+          "style": {
+            "fontSize": [
+              1,
+              28
+            ]
+          }
+        },
+        {
+          "tick": 257,
+          "op": "ADD",
+          "id": "lq",
+          "kind": "diagramText",
+          "geom": [
+            316,
+            286,
+            "Q",
+            0
+          ],
+          "style": {
+            "fontSize": [
+              1,
+              28
+            ]
+          }
+        },
+        {
+          "tick": 316,
+          "op": "NARRATE",
+          "cue": "t1-c4"
+        },
+        {
+          "tick": 316,
+          "op": "ADD",
+          "id": "pq",
+          "kind": "line",
+          "geom": [
+            300,
+            60,
+            300,
+            300
+          ],
+          "style": {
+            "width": 3
+          }
+        },
+        {
+          "tick": 316,
+          "op": "REVEAL",
+          "id": "pq",
+          "duration": 12,
+          "mode": 0
+        },
+        {
+          "tick": 331,
+          "op": "HIGHLIGHT",
+          "id": "pq",
+          "color": "black",
+          "width": 5,
+          "duration": 16
+        },
+        {
+          "tick": 347,
+          "op": "ADD",
+          "id": "m",
+          "kind": "circle",
+          "geom": [
+            300,
+            180,
+            5
+          ],
+          "style": {
+            "fill": "black"
+          }
+        },
+        {
+          "tick": 347,
+          "op": "ADD",
+          "id": "lm",
+          "kind": "diagramText",
+          "geom": [
+            316,
+            172,
+            "M",
+            0
+          ],
+          "style": {
+            "fontSize": [
+              1,
+              28
+            ]
+          }
+        },
+        {
+          "tick": 347,
+          "op": "SET_TEXT",
+          "id": "ex",
+          "text": "PQ is the perpendicular bisector: AM = MB"
+        },
+        {
+          "tick": 407,
+          "op": "NARRATE",
+          "cue": "t1-c5"
+        },
+        {
+          "tick": 416,
+          "op": "SET_TEXT",
+          "id": "ex",
+          "text": "Every point on PQ is equidistant from A and B"
+        }
+      ]
+    }
+  ],
+  "assets": [],
+  "narration": [
+    {
+      "id": "t1-c1",
+      "scene": "main-scene",
+      "startTick": 0,
+      "durationTicks": 93,
+      "text": "We want a line that cuts the segment A B exactly in half, and meets it at a right angle. First, here is the segment.",
+      "audio": null,
+      "offsetTicks": 0
+    },
+    {
+      "id": "t1-c2",
+      "scene": "main-scene",
+      "startTick": 105,
+      "durationTicks": 94,
+      "text": "Put the compass point on A. Open it to more than half the length of A B, and draw an arc above and below the segment.",
+      "audio": null,
+      "offsetTicks": 0
+    },
+    {
+      "id": "t1-c3",
+      "scene": "main-scene",
+      "startTick": 211,
+      "durationTicks": 93,
+      "text": "Keep the same opening. Put the compass point on B, and draw a second arc. The two arcs cross at two points, P and Q.",
+      "audio": null,
+      "offsetTicks": 0
+    },
+    {
+      "id": "t1-c4",
+      "scene": "main-scene",
+      "startTick": 316,
+      "durationTicks": 79,
+      "text": "Join P and Q with a ruler. This line crosses A B at its midpoint M, and it is perpendicular to A B.",
+      "audio": null,
+      "offsetTicks": 0
+    },
+    {
+      "id": "t1-c5",
+      "scene": "main-scene",
+      "startTick": 407,
+      "durationTicks": 93,
+      "text": "Why does it work? Every point on P Q is the same distance from A and from B, because both arcs have the same radius.",
+      "audio": null,
+      "offsetTicks": 0
+    }
+  ]
+}

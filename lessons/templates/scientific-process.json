@@ -1,0 +1,342 @@
+{
+  "schemaVersion": 1,
+  "metadata": {
+    "lessonId": "template-scientific-process-01",
+    "revision": 1,
+    "title": "The water cycle",
+    "locale": "en-IN",
+    "classLevel": 6,
+    "subject": "Science",
+    "chapter": "Water",
+    "division": "A",
+    "objectives": [
+      "Describe the stages of the water cycle in order"
+    ],
+    "sourceRefs": [
+      "Visual teaching template (Vession v0.5); sample content, maths checked by hand; replace the content, keep the structure"
+    ],
+    "layout": 0
+  },
+  "main": [
+    "main-scene"
+  ],
+  "scenes": [
+    {
+      "id": "main-scene",
+      "title": "The water cycle",
+      "durationTicks": 407,
+      "view": [
+        600,
+        360
+      ],
+      "events": [
+        {
+          "tick": 0,
+          "op": "NARRATE",
+          "cue": "t4-c1"
+        },
+        {
+          "tick": 0,
+          "op": "ADD",
+          "id": "h",
+          "kind": "reflowText",
+          "geom": [
+            1,
+            0,
+            "The water cycle"
+          ]
+        },
+        {
+          "tick": 0,
+          "op": "ADD",
+          "id": "s1",
+          "kind": "rect",
+          "geom": [
+            40,
+            60,
+            220,
+            60,
+            8
+          ],
+          "style": {
+            "width": 3
+          }
+        },
+        {
+          "tick": 0,
+          "op": "REVEAL",
+          "id": "s1",
+          "duration": 10,
+          "mode": 0
+        },
+        {
+          "tick": 26,
+          "op": "ADD",
+          "id": "l1",
+          "kind": "diagramText",
+          "geom": [
+            150,
+            98,
+            "1. Evaporation",
+            1
+          ],
+          "style": {
+            "fontSize": [
+              1,
+              26
+            ]
+          }
+        },
+        {
+          "tick": 35,
+          "op": "ADD",
+          "id": "ex",
+          "kind": "reflowText",
+          "geom": [
+            2,
+            0,
+            "The sun warms water; it becomes vapour"
+          ]
+        },
+        {
+          "tick": 100,
+          "op": "NARRATE",
+          "cue": "t4-c2"
+        },
+        {
+          "tick": 100,
+          "op": "ADD",
+          "id": "a1",
+          "kind": "arrow",
+          "geom": [
+            260,
+            90,
+            340,
+            90,
+            14
+          ],
+          "style": {
+            "width": 3
+          }
+        },
+        {
+          "tick": 100,
+          "op": "ADD",
+          "id": "s2",
+          "kind": "rect",
+          "geom": [
+            340,
+            60,
+            220,
+            60,
+            8
+          ],
+          "style": {
+            "width": 3
+          }
+        },
+        {
+          "tick": 115,
+          "op": "ADD",
+          "id": "l2",
+          "kind": "diagramText",
+          "geom": [
+            450,
+            98,
+            "2. Condensation",
+            1
+          ],
+          "style": {
+            "fontSize": [
+              1,
+              26
+            ]
+          }
+        },
+        {
+          "tick": 123,
+          "op": "SET_TEXT",
+          "id": "ex",
+          "text": "Cooler air turns vapour into droplets: clouds"
+        },
+        {
+          "tick": 190,
+          "op": "NARRATE",
+          "cue": "t4-c3"
+        },
+        {
+          "tick": 190,
+          "op": "ADD",
+          "id": "a2",
+          "kind": "arrow",
+          "geom": [
+            450,
+            120,
+            450,
+            190,
+            14
+          ],
+          "style": {
+            "width": 3
+          }
+        },
+        {
+          "tick": 190,
+          "op": "ADD",
+          "id": "s3",
+          "kind": "rect",
+          "geom": [
+            340,
+            190,
+            220,
+            60,
+            8
+          ],
+          "style": {
+            "width": 3
+          }
+        },
+        {
+          "tick": 205,
+          "op": "ADD",
+          "id": "l3",
+          "kind": "diagramText",
+          "geom": [
+            450,
+            228,
+            "3. Precipitation",
+            1
+          ],
+          "style": {
+            "fontSize": [
+              1,
+              26
+            ]
+          }
+        },
+        {
+          "tick": 213,
+          "op": "SET_TEXT",
+          "id": "ex",
+          "text": "Heavy droplets fall as rain, hail or snow"
+        },
+        {
+          "tick": 280,
+          "op": "NARRATE",
+          "cue": "t4-c4"
+        },
+        {
+          "tick": 280,
+          "op": "ADD",
+          "id": "a3",
+          "kind": "arrow",
+          "geom": [
+            340,
+            220,
+            260,
+            220,
+            14
+          ],
+          "style": {
+            "width": 3
+          }
+        },
+        {
+          "tick": 280,
+          "op": "ADD",
+          "id": "s4",
+          "kind": "rect",
+          "geom": [
+            40,
+            190,
+            220,
+            60,
+            8
+          ],
+          "style": {
+            "width": 3
+          }
+        },
+        {
+          "tick": 301,
+          "op": "ADD",
+          "id": "l4",
+          "kind": "diagramText",
+          "geom": [
+            150,
+            228,
+            "4. Collection",
+            1
+          ],
+          "style": {
+            "fontSize": [
+              1,
+              26
+            ]
+          }
+        },
+        {
+          "tick": 311,
+          "op": "SET_TEXT",
+          "id": "ex",
+          "text": "Water gathers in rivers, lakes, sea and ground"
+        },
+        {
+          "tick": 332,
+          "op": "ADD",
+          "id": "a4",
+          "kind": "arrow",
+          "geom": [
+            150,
+            190,
+            150,
+            120,
+            14
+          ],
+          "style": {
+            "width": 3
+          }
+        }
+      ]
+    }
+  ],
+  "assets": [],
+  "narration": [
+    {
+      "id": "t4-c1",
+      "scene": "main-scene",
+      "startTick": 0,
+      "durationTicks": 88,
+      "text": "Water on Earth keeps moving in a cycle. Let us follow it in four stages, starting with the sun warming a lake.",
+      "audio": null,
+      "offsetTicks": 0
+    },
+    {
+      "id": "t4-c2",
+      "scene": "main-scene",
+      "startTick": 100,
+      "durationTicks": 78,
+      "text": "Water vapour rises into cooler air. There it condenses into tiny droplets, and these form clouds.",
+      "audio": null,
+      "offsetTicks": 0
+    },
+    {
+      "id": "t4-c3",
+      "scene": "main-scene",
+      "startTick": 190,
+      "durationTicks": 78,
+      "text": "When the droplets grow heavy, they fall as rain, hail or snow. This stage is called precipitation.",
+      "audio": null,
+      "offsetTicks": 0
+    },
+    {
+      "id": "t4-c4",
+      "scene": "main-scene",
+      "startTick": 280,
+      "durationTicks": 105,
+      "text": "The water runs into rivers, lakes and the sea, and some soaks into the ground. This is collection, and then the cycle begins again.",
+      "audio": null,
+      "offsetTicks": 0
+    }
+  ]
+}

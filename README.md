@@ -256,6 +256,14 @@ Provider setup: copy `tools/caretaker/caretaker.example.json` to `local/caretake
 agent tool. Keys are passed through environment variables, never stored in the repo. Reports go to
 `reports/<runId>/`. Exit codes: `0` ok, `1` a gate failed, `2` usage error.
 
+## Interaction rules and client boundary
+
+Interactive authoring rules are in [`docs/interaction/`](docs/interaction/interactive-classroom-direction.md) with templates in [`lessons/templates/interactive/`](lessons/templates/interactive/README.md); what a client app may receive is in [`docs/client-distribution.md`](docs/client-distribution.md).
+
+## Visual teaching rules and templates
+
+Visual authoring rules are in [`docs/visual/`](docs/visual/visual-teaching-direction.md) and ten starter lessons in [`lessons/templates/`](lessons/templates/README.md); the Caretaker prompts include the rules.
+
 ## Teaching rules
 
 Authoring rules for pedagogy, narration and review live in [`docs/teaching/`](docs/teaching/teaching-intelligence.md); the Caretaker prompts include them.

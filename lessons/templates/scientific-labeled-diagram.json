@@ -1,0 +1,309 @@
+{
+  "schemaVersion": 1,
+  "metadata": {
+    "lessonId": "template-scientific-labeled-diagram-01",
+    "revision": 1,
+    "title": "A plant cell",
+    "locale": "en-IN",
+    "classLevel": 8,
+    "subject": "Science",
+    "chapter": "Cell structure",
+    "division": "A",
+    "objectives": [
+      "Identify the cell wall, nucleus and vacuole of a plant cell and state their roles"
+    ],
+    "sourceRefs": [
+      "Visual teaching template (Vession v0.5); sample content, maths checked by hand; replace the content, keep the structure"
+    ],
+    "layout": 0
+  },
+  "main": [
+    "main-scene"
+  ],
+  "scenes": [
+    {
+      "id": "main-scene",
+      "title": "A plant cell",
+      "durationTicks": 383,
+      "view": [
+        600,
+        360
+      ],
+      "events": [
+        {
+          "tick": 0,
+          "op": "NARRATE",
+          "cue": "t5-c1"
+        },
+        {
+          "tick": 0,
+          "op": "ADD",
+          "id": "h",
+          "kind": "reflowText",
+          "geom": [
+            1,
+            0,
+            "A plant cell"
+          ]
+        },
+        {
+          "tick": 0,
+          "op": "ADD",
+          "id": "wall",
+          "kind": "rect",
+          "geom": [
+            100,
+            60,
+            400,
+            240,
+            8
+          ],
+          "style": {
+            "width": 3
+          }
+        },
+        {
+          "tick": 0,
+          "op": "REVEAL",
+          "id": "wall",
+          "duration": 12,
+          "mode": 0
+        },
+        {
+          "tick": 32,
+          "op": "ADD",
+          "id": "wl",
+          "kind": "line",
+          "geom": [
+            100,
+            180,
+            40,
+            180
+          ],
+          "style": {
+            "width": 2
+          }
+        },
+        {
+          "tick": 32,
+          "op": "ADD",
+          "id": "lw",
+          "kind": "diagramText",
+          "geom": [
+            36,
+            175,
+            "Cell wall",
+            2
+          ],
+          "style": {
+            "fontSize": [
+              1,
+              26
+            ]
+          }
+        },
+        {
+          "tick": 32,
+          "op": "ADD",
+          "id": "ex",
+          "kind": "reflowText",
+          "geom": [
+            2,
+            0,
+            "The cell wall is a rigid outer layer that supports the cell"
+          ]
+        },
+        {
+          "tick": 94,
+          "op": "NARRATE",
+          "cue": "t5-c2"
+        },
+        {
+          "tick": 94,
+          "op": "ADD",
+          "id": "vac",
+          "kind": "ellipse",
+          "geom": [
+            380,
+            190,
+            90,
+            70
+          ],
+          "style": {
+            "width": 3
+          }
+        },
+        {
+          "tick": 94,
+          "op": "REVEAL",
+          "id": "vac",
+          "duration": 12,
+          "mode": 0
+        },
+        {
+          "tick": 129,
+          "op": "ADD",
+          "id": "vl",
+          "kind": "line",
+          "geom": [
+            470,
+            190,
+            540,
+            190
+          ],
+          "style": {
+            "width": 2
+          }
+        },
+        {
+          "tick": 129,
+          "op": "ADD",
+          "id": "lv",
+          "kind": "diagramText",
+          "geom": [
+            544,
+            195,
+            "Vacuole",
+            0
+          ],
+          "style": {
+            "fontSize": [
+              1,
+              26
+            ]
+          }
+        },
+        {
+          "tick": 129,
+          "op": "SET_TEXT",
+          "id": "ex",
+          "text": "The vacuole stores water and keeps the cell firm"
+        },
+        {
+          "tick": 195,
+          "op": "NARRATE",
+          "cue": "t5-c3"
+        },
+        {
+          "tick": 195,
+          "op": "ADD",
+          "id": "nuc",
+          "kind": "circle",
+          "geom": [
+            210,
+            150,
+            45
+          ],
+          "style": {
+            "width": 3
+          }
+        },
+        {
+          "tick": 195,
+          "op": "REVEAL",
+          "id": "nuc",
+          "duration": 10,
+          "mode": 0
+        },
+        {
+          "tick": 228,
+          "op": "ADD",
+          "id": "nl",
+          "kind": "line",
+          "geom": [
+            210,
+            105,
+            210,
+            40
+          ],
+          "style": {
+            "width": 2
+          }
+        },
+        {
+          "tick": 228,
+          "op": "ADD",
+          "id": "ln",
+          "kind": "diagramText",
+          "geom": [
+            210,
+            34,
+            "Nucleus",
+            1
+          ],
+          "style": {
+            "fontSize": [
+              1,
+              26
+            ]
+          }
+        },
+        {
+          "tick": 228,
+          "op": "SET_TEXT",
+          "id": "ex",
+          "text": "The nucleus holds genetic material and controls the cell"
+        },
+        {
+          "tick": 291,
+          "op": "NARRATE",
+          "cue": "t5-c4"
+        },
+        {
+          "tick": 291,
+          "op": "CAMERA",
+          "region": 0,
+          "cx": 210,
+          "cy": 150,
+          "zoom": 2000,
+          "duration": 15,
+          "easing": 3
+        },
+        {
+          "tick": 340,
+          "op": "RESET_CAMERA",
+          "region": 0
+        }
+      ]
+    }
+  ],
+  "assets": [],
+  "narration": [
+    {
+      "id": "t5-c1",
+      "scene": "main-scene",
+      "startTick": 0,
+      "durationTicks": 82,
+      "text": "This is a plant cell. We will label three parts and say what each one does. First, the outer boundary.",
+      "audio": null,
+      "offsetTicks": 0
+    },
+    {
+      "id": "t5-c2",
+      "scene": "main-scene",
+      "startTick": 94,
+      "durationTicks": 89,
+      "text": "Inside, there is a large space filled with fluid. This is the vacuole. It stores water and keeps the cell firm.",
+      "audio": null,
+      "offsetTicks": 0
+    },
+    {
+      "id": "t5-c3",
+      "scene": "main-scene",
+      "startTick": 195,
+      "durationTicks": 84,
+      "text": "And here is the nucleus. It contains the cell's genetic material and controls the activities of the cell.",
+      "audio": null,
+      "offsetTicks": 0
+    },
+    {
+      "id": "t5-c4",
+      "scene": "main-scene",
+      "startTick": 291,
+      "durationTicks": 70,
+      "text": "Let us look closely at the nucleus, then return to the whole cell.",
+      "audio": null,
+      "offsetTicks": 0
+    }
+  ]
+}

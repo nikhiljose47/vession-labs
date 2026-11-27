@@ -13,7 +13,9 @@ instructions.
 ---
 
 For teaching quality, also paste [`docs/teaching/teaching-intelligence.md`](../teaching/teaching-intelligence.md) (and the
-level, subject and exam profiles the brief names) after the contract. They are authoring guidance only.
+level, subject and exam profiles the brief names) after the contract. They are authoring guidance only. For visuals also paste
+[`docs/visual/visual-teaching-direction.md`](../visual/visual-teaching-direction.md) and start from the nearest
+template in [`lessons/templates/`](../../lessons/templates/README.md).
 
 ## The prompt
 

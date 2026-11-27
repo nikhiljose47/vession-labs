@@ -1,0 +1,203 @@
+{
+  "schemaVersion": 1,
+  "metadata": {
+    "lessonId": "template-concept-demonstration-01",
+    "revision": 1,
+    "title": "How the circumference changes with the radius",
+    "locale": "en-IN",
+    "classLevel": 8,
+    "subject": "Mathematics",
+    "chapter": "Circles",
+    "division": "A",
+    "objectives": [
+      "See that a larger radius gives a larger circumference"
+    ],
+    "sourceRefs": [
+      "Visual teaching template (Vession v0.5); sample content, maths checked by hand; replace the content, keep the structure"
+    ],
+    "layout": 0
+  },
+  "main": [
+    "main-scene"
+  ],
+  "scenes": [
+    {
+      "id": "main-scene",
+      "title": "How the circumference changes with the radius",
+      "durationTicks": 301,
+      "view": [
+        600,
+        360
+      ],
+      "events": [
+        {
+          "tick": 0,
+          "op": "NARRATE",
+          "cue": "t9-c1"
+        },
+        {
+          "tick": 0,
+          "op": "ADD",
+          "id": "h",
+          "kind": "reflowText",
+          "geom": [
+            1,
+            0,
+            "Radius and circumference"
+          ]
+        },
+        {
+          "tick": 0,
+          "op": "ADD",
+          "id": "c",
+          "kind": "circle",
+          "geom": [
+            300,
+            190,
+            40
+          ],
+          "style": {
+            "width": 3
+          }
+        },
+        {
+          "tick": 0,
+          "op": "REVEAL",
+          "id": "c",
+          "duration": 8,
+          "mode": 0
+        },
+        {
+          "tick": 0,
+          "op": "ADD",
+          "id": "ctr",
+          "kind": "circle",
+          "geom": [
+            300,
+            190,
+            5
+          ],
+          "style": {
+            "fill": "black"
+          }
+        },
+        {
+          "tick": 27,
+          "op": "ADD",
+          "id": "r",
+          "kind": "line",
+          "geom": [
+            300,
+            190,
+            340,
+            190
+          ],
+          "style": {
+            "width": 3
+          }
+        },
+        {
+          "tick": 36,
+          "op": "ADD",
+          "id": "ex",
+          "kind": "reflowText",
+          "geom": [
+            2,
+            0,
+            "Radius 40 units"
+          ]
+        },
+        {
+          "tick": 103,
+          "op": "NARRATE",
+          "cue": "t9-c2"
+        },
+        {
+          "tick": 103,
+          "op": "MORPH",
+          "id": "c",
+          "geom": [
+            300,
+            190,
+            80
+          ],
+          "duration": 25,
+          "easing": 3
+        },
+        {
+          "tick": 103,
+          "op": "MORPH",
+          "id": "r",
+          "geom": [
+            300,
+            190,
+            380,
+            190
+          ],
+          "duration": 25,
+          "easing": 3
+        },
+        {
+          "tick": 148,
+          "op": "SET_TEXT",
+          "id": "ex",
+          "text": "Radius 80 units: double the radius"
+        },
+        {
+          "tick": 190,
+          "op": "NARRATE",
+          "cue": "t9-c3"
+        },
+        {
+          "tick": 198,
+          "op": "ADD",
+          "id": "eq",
+          "kind": "reflowText",
+          "geom": [
+            3,
+            0,
+            "C = 2πr: doubling r doubles C"
+          ]
+        },
+        {
+          "tick": 207,
+          "op": "HIGHLIGHT",
+          "id": "c",
+          "color": "black",
+          "width": 5,
+          "duration": 16
+        }
+      ]
+    }
+  ],
+  "assets": [],
+  "narration": [
+    {
+      "id": "t9-c1",
+      "scene": "main-scene",
+      "startTick": 0,
+      "durationTicks": 91,
+      "text": "Here is a circle with a radius of forty units. Watch what happens to the distance around it when the radius grows.",
+      "audio": null,
+      "offsetTicks": 0
+    },
+    {
+      "id": "t9-c2",
+      "scene": "main-scene",
+      "startTick": 103,
+      "durationTicks": 75,
+      "text": "Now the radius doubles to eighty units. The whole circle grows, and so does its circumference.",
+      "audio": null,
+      "offsetTicks": 0
+    },
+    {
+      "id": "t9-c3",
+      "scene": "main-scene",
+      "startTick": 190,
+      "durationTicks": 89,
+      "text": "The circumference is two pi r, so doubling r doubles the circumference. Radius and circumference grow together.",
+      "audio": null,
+      "offsetTicks": 0
+    }
+  ]
+}

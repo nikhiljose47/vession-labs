@@ -32,6 +32,17 @@ Resize, rotate, pinch-zoom and 3D manipulation are **deferred** (they would need
 geometry, which no student-driven path does yet). Freehand answers and equation manipulation are
 **unsupported**. The registry explains each one; keep it truthful.
 
+## Interactive classroom direction v0.6 (2026-11-27)
+
+Two guidance files in `docs/interaction/`, nine interactive templates in `lessons/templates/interactive/` (validate OK; not rendered or tried with a pointer),
+`docs/client-distribution.md` (what a client may receive; documents the existing `pack:runtime` set), and the Caretaker prompt hook now also
+appends the interaction entry file. No runtime, schema or format change.
+
+## Visual teaching direction v0.5 (2026-11-27)
+
+Five guidance files in `docs/visual/`, ten existing-schema starter lessons in `lessons/templates/`, and the Caretaker prompt hook now
+appends both the teaching and the visual entry files. No runtime, schema or format change. Templates pass `vession validate`; not rendered.
+
 ## Teaching intelligence v0.4 (2026-11-27)
 
 Six authoring documents in `docs/teaching/` plus a small hook: `caretaker create` and `improve` append

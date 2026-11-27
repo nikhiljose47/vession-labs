@@ -1,0 +1,304 @@
+{
+  "schemaVersion": 1,
+  "metadata": {
+    "lessonId": "template-graph-explanation-01",
+    "revision": 1,
+    "title": "The graph of y = 2x",
+    "locale": "en-IN",
+    "classLevel": 8,
+    "subject": "Mathematics",
+    "chapter": "Linear relations",
+    "division": "A",
+    "objectives": [
+      "Plot points of y = 2x and read the slope from the graph"
+    ],
+    "sourceRefs": [
+      "Visual teaching template (Vession v0.5); sample content, maths checked by hand; replace the content, keep the structure"
+    ],
+    "layout": 0
+  },
+  "main": [
+    "main-scene"
+  ],
+  "scenes": [
+    {
+      "id": "main-scene",
+      "title": "The graph of y = 2x",
+      "durationTicks": 376,
+      "view": [
+        600,
+        360
+      ],
+      "events": [
+        {
+          "tick": 0,
+          "op": "NARRATE",
+          "cue": "t6-c1"
+        },
+        {
+          "tick": 0,
+          "op": "ADD",
+          "id": "h",
+          "kind": "reflowText",
+          "geom": [
+            1,
+            0,
+            "Graph of y = 2x"
+          ]
+        },
+        {
+          "tick": 0,
+          "op": "ADD",
+          "id": "xaxis",
+          "kind": "line",
+          "geom": [
+            120,
+            300,
+            420,
+            300
+          ],
+          "style": {
+            "width": 3
+          }
+        },
+        {
+          "tick": 0,
+          "op": "REVEAL",
+          "id": "xaxis",
+          "duration": 8,
+          "mode": 0
+        },
+        {
+          "tick": 0,
+          "op": "ADD",
+          "id": "yaxis",
+          "kind": "line",
+          "geom": [
+            120,
+            300,
+            120,
+            60
+          ],
+          "style": {
+            "width": 3
+          }
+        },
+        {
+          "tick": 0,
+          "op": "REVEAL",
+          "id": "yaxis",
+          "duration": 8,
+          "mode": 0
+        },
+        {
+          "tick": 22,
+          "op": "ADD",
+          "id": "lx",
+          "kind": "diagramText",
+          "geom": [
+            430,
+            305,
+            "x",
+            0
+          ],
+          "style": {
+            "fontSize": [
+              1,
+              28
+            ]
+          }
+        },
+        {
+          "tick": 22,
+          "op": "ADD",
+          "id": "ly",
+          "kind": "diagramText",
+          "geom": [
+            110,
+            56,
+            "y",
+            2
+          ],
+          "style": {
+            "fontSize": [
+              1,
+              28
+            ]
+          }
+        },
+        {
+          "tick": 29,
+          "op": "ADD",
+          "id": "ex",
+          "kind": "reflowText",
+          "geom": [
+            2,
+            0,
+            "Axes: x across, y up"
+          ]
+        },
+        {
+          "tick": 86,
+          "op": "NARRATE",
+          "cue": "t6-c2"
+        },
+        {
+          "tick": 86,
+          "op": "ADD",
+          "id": "p1",
+          "kind": "circle",
+          "geom": [
+            180,
+            240,
+            5
+          ],
+          "style": {
+            "fill": "black"
+          }
+        },
+        {
+          "tick": 93,
+          "op": "ADD",
+          "id": "eq",
+          "kind": "reflowText",
+          "geom": [
+            3,
+            0,
+            "x = 1, 2, 3  gives  y = 2, 4, 6"
+          ]
+        },
+        {
+          "tick": 93,
+          "op": "SET_TEXT",
+          "id": "ex",
+          "text": "Each y is twice its x"
+        },
+        {
+          "tick": 109,
+          "op": "ADD",
+          "id": "p2",
+          "kind": "circle",
+          "geom": [
+            240,
+            180,
+            5
+          ],
+          "style": {
+            "fill": "black"
+          }
+        },
+        {
+          "tick": 132,
+          "op": "ADD",
+          "id": "p3",
+          "kind": "circle",
+          "geom": [
+            300,
+            120,
+            5
+          ],
+          "style": {
+            "fill": "black"
+          }
+        },
+        {
+          "tick": 176,
+          "op": "NARRATE",
+          "cue": "t6-c3"
+        },
+        {
+          "tick": 176,
+          "op": "ADD",
+          "id": "g",
+          "kind": "line",
+          "geom": [
+            120,
+            300,
+            300,
+            120
+          ],
+          "style": {
+            "width": 3
+          }
+        },
+        {
+          "tick": 176,
+          "op": "REVEAL",
+          "id": "g",
+          "duration": 14,
+          "mode": 0
+        },
+        {
+          "tick": 200,
+          "op": "HIGHLIGHT",
+          "id": "g",
+          "color": "black",
+          "width": 5,
+          "duration": 16
+        },
+        {
+          "tick": 200,
+          "op": "SET_TEXT",
+          "id": "ex",
+          "text": "A straight line through the origin"
+        },
+        {
+          "tick": 269,
+          "op": "NARRATE",
+          "cue": "t6-c4"
+        },
+        {
+          "tick": 277,
+          "op": "SET_TEXT",
+          "id": "ex",
+          "text": "Slope = rise ÷ run = 2 ÷ 1 = 2"
+        },
+        {
+          "tick": 286,
+          "op": "SET_TEXT",
+          "id": "eq",
+          "text": "Slope = 2"
+        }
+      ]
+    }
+  ],
+  "assets": [],
+  "narration": [
+    {
+      "id": "t6-c1",
+      "scene": "main-scene",
+      "startTick": 0,
+      "durationTicks": 74,
+      "text": "A graph shows how two quantities are related. Here are the axes. We will plot y equals two x.",
+      "audio": null,
+      "offsetTicks": 0
+    },
+    {
+      "id": "t6-c2",
+      "scene": "main-scene",
+      "startTick": 86,
+      "durationTicks": 78,
+      "text": "When x is one, y is two. When x is two, y is four. When x is three, y is six. We mark each point.",
+      "audio": null,
+      "offsetTicks": 0
+    },
+    {
+      "id": "t6-c3",
+      "scene": "main-scene",
+      "startTick": 176,
+      "durationTicks": 81,
+      "text": "The points lie on a straight line through the origin. Joining them gives the graph of y equals two x.",
+      "audio": null,
+      "offsetTicks": 0
+    },
+    {
+      "id": "t6-c4",
+      "scene": "main-scene",
+      "startTick": 269,
+      "durationTicks": 85,
+      "text": "The slope tells us how steep the line is. For every one step along x, y rises by two. So the slope is two.",
+      "audio": null,
+      "offsetTicks": 0
+    }
+  ]
+}

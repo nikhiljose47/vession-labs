@@ -1,0 +1,307 @@
+{
+  "schemaVersion": 1,
+  "metadata": {
+    "lessonId": "template-historical-timeline-01",
+    "revision": 1,
+    "title": "Three milestones in modern Indian history",
+    "locale": "en-IN",
+    "classLevel": 8,
+    "subject": "History",
+    "chapter": "Modern India",
+    "division": "A",
+    "objectives": [
+      "Place three events in order on a timeline"
+    ],
+    "sourceRefs": [
+      "Visual teaching template (Vession v0.5); sample content, maths checked by hand; replace the content, keep the structure"
+    ],
+    "layout": 0
+  },
+  "main": [
+    "main-scene"
+  ],
+  "scenes": [
+    {
+      "id": "main-scene",
+      "title": "Three milestones in modern Indian history",
+      "durationTicks": 428,
+      "view": [
+        600,
+        360
+      ],
+      "events": [
+        {
+          "tick": 0,
+          "op": "NARRATE",
+          "cue": "t8-c1"
+        },
+        {
+          "tick": 0,
+          "op": "ADD",
+          "id": "h",
+          "kind": "reflowText",
+          "geom": [
+            1,
+            0,
+            "A timeline"
+          ]
+        },
+        {
+          "tick": 0,
+          "op": "ADD",
+          "id": "axis",
+          "kind": "line",
+          "geom": [
+            100,
+            200,
+            500,
+            200
+          ],
+          "style": {
+            "width": 3
+          }
+        },
+        {
+          "tick": 0,
+          "op": "REVEAL",
+          "id": "axis",
+          "duration": 12,
+          "mode": 0
+        },
+        {
+          "tick": 45,
+          "op": "ADD",
+          "id": "ex",
+          "kind": "reflowText",
+          "geom": [
+            2,
+            0,
+            "Distances on the line match the years between events"
+          ]
+        },
+        {
+          "tick": 126,
+          "op": "NARRATE",
+          "cue": "t8-c2"
+        },
+        {
+          "tick": 126,
+          "op": "ADD",
+          "id": "m1",
+          "kind": "circle",
+          "geom": [
+            100,
+            200,
+            5
+          ],
+          "style": {
+            "fill": "black"
+          }
+        },
+        {
+          "tick": 141,
+          "op": "ADD",
+          "id": "y1",
+          "kind": "diagramText",
+          "geom": [
+            100,
+            240,
+            "1757",
+            1
+          ],
+          "style": {
+            "fontSize": [
+              1,
+              28
+            ]
+          }
+        },
+        {
+          "tick": 141,
+          "op": "ADD",
+          "id": "e1",
+          "kind": "diagramText",
+          "geom": [
+            50,
+            170,
+            "Battle of Plassey",
+            0
+          ],
+          "style": {
+            "fontSize": [
+              1,
+              24
+            ]
+          }
+        },
+        {
+          "tick": 148,
+          "op": "SET_TEXT",
+          "id": "ex",
+          "text": "1757: Battle of Plassey"
+        },
+        {
+          "tick": 213,
+          "op": "NARRATE",
+          "cue": "t8-c3"
+        },
+        {
+          "tick": 213,
+          "op": "ADD",
+          "id": "m2",
+          "kind": "circle",
+          "geom": [
+            310,
+            200,
+            5
+          ],
+          "style": {
+            "fill": "black"
+          }
+        },
+        {
+          "tick": 231,
+          "op": "ADD",
+          "id": "y2",
+          "kind": "diagramText",
+          "geom": [
+            310,
+            240,
+            "1857",
+            1
+          ],
+          "style": {
+            "fontSize": [
+              1,
+              28
+            ]
+          }
+        },
+        {
+          "tick": 231,
+          "op": "ADD",
+          "id": "e2",
+          "kind": "diagramText",
+          "geom": [
+            310,
+            170,
+            "Revolt of 1857",
+            1
+          ],
+          "style": {
+            "fontSize": [
+              1,
+              24
+            ]
+          }
+        },
+        {
+          "tick": 240,
+          "op": "SET_TEXT",
+          "id": "ex",
+          "text": "1857: the revolt, 100 years after Plassey"
+        },
+        {
+          "tick": 316,
+          "op": "NARRATE",
+          "cue": "t8-c4"
+        },
+        {
+          "tick": 316,
+          "op": "ADD",
+          "id": "m3",
+          "kind": "circle",
+          "geom": [
+            500,
+            200,
+            5
+          ],
+          "style": {
+            "fill": "black"
+          }
+        },
+        {
+          "tick": 334,
+          "op": "ADD",
+          "id": "y3",
+          "kind": "diagramText",
+          "geom": [
+            500,
+            240,
+            "1947",
+            1
+          ],
+          "style": {
+            "fontSize": [
+              1,
+              28
+            ]
+          }
+        },
+        {
+          "tick": 334,
+          "op": "ADD",
+          "id": "e3",
+          "kind": "diagramText",
+          "geom": [
+            550,
+            170,
+            "Independence",
+            2
+          ],
+          "style": {
+            "fontSize": [
+              1,
+              24
+            ]
+          }
+        },
+        {
+          "tick": 343,
+          "op": "SET_TEXT",
+          "id": "ex",
+          "text": "1947: independence, 90 years after 1857"
+        }
+      ]
+    }
+  ],
+  "assets": [],
+  "narration": [
+    {
+      "id": "t8-c1",
+      "scene": "main-scene",
+      "startTick": 0,
+      "durationTicks": 114,
+      "text": "A timeline puts events in order, with equal spacing for equal years. Here is a line running from seventeen fifty seven to nineteen forty seven.",
+      "audio": null,
+      "offsetTicks": 0
+    },
+    {
+      "id": "t8-c2",
+      "scene": "main-scene",
+      "startTick": 126,
+      "durationTicks": 75,
+      "text": "In seventeen fifty seven, the Battle of Plassey was fought in Bengal. This is our first point.",
+      "audio": null,
+      "offsetTicks": 0
+    },
+    {
+      "id": "t8-c3",
+      "scene": "main-scene",
+      "startTick": 213,
+      "durationTicks": 91,
+      "text": "In eighteen fifty seven, a large revolt began against the East India Company. It sits about a hundred years later.",
+      "audio": null,
+      "offsetTicks": 0
+    },
+    {
+      "id": "t8-c4",
+      "scene": "main-scene",
+      "startTick": 316,
+      "durationTicks": 90,
+      "text": "And in nineteen forty seven, India became independent. Between the revolt and independence, ninety years passed.",
+      "audio": null,
+      "offsetTicks": 0
+    }
+  ]
+}

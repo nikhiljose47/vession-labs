@@ -1,0 +1,174 @@
+{
+  "schemaVersion": 1,
+  "metadata": {
+    "lessonId": "template-chapter-summary-01",
+    "revision": 1,
+    "title": "Chapter summary: parts of a circle",
+    "locale": "en-IN",
+    "classLevel": 7,
+    "subject": "Mathematics",
+    "chapter": "Circles",
+    "division": "A",
+    "objectives": [
+      "Recall centre, radius, chord and diameter",
+      "Answer one check question"
+    ],
+    "sourceRefs": [
+      "Visual teaching template (Vession v0.5); sample content, maths checked by hand; replace the content, keep the structure"
+    ],
+    "layout": 0
+  },
+  "main": [
+    "main-scene"
+  ],
+  "scenes": [
+    {
+      "id": "main-scene",
+      "title": "Chapter summary: parts of a circle",
+      "durationTicks": 365,
+      "view": [
+        600,
+        360
+      ],
+      "events": [
+        {
+          "tick": 0,
+          "op": "NARRATE",
+          "cue": "t10-c1"
+        },
+        {
+          "tick": 0,
+          "op": "ADD",
+          "id": "h",
+          "kind": "reflowText",
+          "geom": [
+            1,
+            0,
+            "Summary"
+          ]
+        },
+        {
+          "tick": 17,
+          "op": "ADD",
+          "id": "ex",
+          "kind": "reflowText",
+          "geom": [
+            2,
+            0,
+            "Centre: all points on the circle are equally far from it"
+          ]
+        },
+        {
+          "tick": 99,
+          "op": "NARRATE",
+          "cue": "t10-c2"
+        },
+        {
+          "tick": 106,
+          "op": "SET_TEXT",
+          "id": "ex",
+          "text": "Radius: centre to the circle. Chord: two points on the circle"
+        },
+        {
+          "tick": 181,
+          "op": "NARRATE",
+          "cue": "t10-c3"
+        },
+        {
+          "tick": 189,
+          "op": "SET_TEXT",
+          "id": "ex",
+          "text": "Diameter: the longest chord, d = 2r"
+        },
+        {
+          "tick": 205,
+          "op": "ADD",
+          "id": "eq",
+          "kind": "reflowText",
+          "geom": [
+            3,
+            0,
+            "d = 2r"
+          ]
+        },
+        {
+          "tick": 273,
+          "op": "NARRATE",
+          "cue": "t10-c4"
+        },
+        {
+          "tick": 280,
+          "op": "SET_TEXT",
+          "id": "ex",
+          "text": "Try the question below"
+        },
+        {
+          "tick": 355,
+          "op": "QUESTION_SHOW",
+          "question": "q1",
+          "policy": 0
+        },
+        {
+          "tick": 360,
+          "op": "CHECKPOINT",
+          "concept": "circle-parts-summary"
+        }
+      ]
+    }
+  ],
+  "questions": [
+    {
+      "id": "q1",
+      "kind": 1,
+      "prompt": "A circle has a radius of 9 cm. What is its diameter?",
+      "options": [
+        "4.5 cm",
+        "9 cm",
+        "18 cm",
+        "81 cm"
+      ],
+      "correct": 2,
+      "explanation": "The diameter is twice the radius: 2 × 9 cm = 18 cm.",
+      "concept": "diameter"
+    }
+  ],
+  "assets": [],
+  "narration": [
+    {
+      "id": "t10-c1",
+      "scene": "main-scene",
+      "startTick": 0,
+      "durationTicks": 87,
+      "text": "Let us recap the chapter. A circle has a centre, and every point on it is the same distance from that centre.",
+      "audio": null,
+      "offsetTicks": 0
+    },
+    {
+      "id": "t10-c2",
+      "scene": "main-scene",
+      "startTick": 99,
+      "durationTicks": 70,
+      "text": "A radius joins the centre to the circle. A chord joins any two points on the circle.",
+      "audio": null,
+      "offsetTicks": 0
+    },
+    {
+      "id": "t10-c3",
+      "scene": "main-scene",
+      "startTick": 181,
+      "durationTicks": 80,
+      "text": "The diameter is the longest chord. It passes through the centre, and it equals two times the radius.",
+      "audio": null,
+      "offsetTicks": 0
+    },
+    {
+      "id": "t10-c4",
+      "scene": "main-scene",
+      "startTick": 273,
+      "durationTicks": 70,
+      "text": "Now try the question below, then move on to the next chapter.",
+      "audio": null,
+      "offsetTicks": 0
+    }
+  ]
+}

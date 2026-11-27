@@ -79,17 +79,23 @@ function summarise(report: RunReport, dir: string | undefined, io: Io): number {
   return report.decision === 'OK' ? 0 : 1;
 }
 
-/** Appends the teaching-intelligence digest so a text-only provider receives the rules it cannot read from disk. */
+/** Appends the teaching and visual rules so a text-only provider receives what it cannot read from disk. */
 function withTeachingRules(template: string, root: string): string {
-  try {
-    const rules = readFileSync(join(root, 'docs', 'teaching', 'teaching-intelligence.md'), 'utf8');
-    return `${template}
+  const parts: string[] = [];
+  for (const [heading, file] of [['Teaching rules', 'teaching/teaching-intelligence.md'], ['Visual teaching rules', 'visual/visual-teaching-direction.md'], ['Interactive classroom rules', 'interaction/interactive-classroom-direction.md']] as const) {
+    try {
+      parts.push(`${heading} (authoring guidance; follow them, and report any you could not satisfy):
+
+${readFileSync(join(root, 'docs', ...file.split('/')), 'utf8')}`);
+    } catch { /* a missing file leaves the prompt unchanged */ }
+  }
+  return parts.length === 0 ? template : `${template}
 
 ---
-Teaching rules (authoring guidance; follow them, and report any you could not satisfy):
+${parts.join('
 
-${rules}`;
-  } catch { return template; }
+---
+')}`;
 }
 
 export async function main(argv: readonly string[], io: Io, root = fileURLToPath(new URL('../../..', import.meta.url))): Promise<number> {

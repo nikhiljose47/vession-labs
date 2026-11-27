@@ -1,0 +1,199 @@
+{
+  "schemaVersion": 1,
+  "metadata": {
+    "lessonId": "template-mathematical-derivation-01",
+    "revision": 1,
+    "title": "Sum of the first n natural numbers",
+    "locale": "en-IN",
+    "classLevel": 10,
+    "subject": "Mathematics",
+    "chapter": "Sequences",
+    "division": "A",
+    "objectives": [
+      "Derive the sum of the first n natural numbers",
+      "Use the formula for a given n"
+    ],
+    "sourceRefs": [
+      "Visual teaching template (Vession v0.5); sample content, maths checked by hand; replace the content, keep the structure"
+    ],
+    "layout": 0
+  },
+  "main": [
+    "main-scene"
+  ],
+  "scenes": [
+    {
+      "id": "main-scene",
+      "title": "Sum of the first n natural numbers",
+      "durationTicks": 464,
+      "view": [
+        600,
+        360
+      ],
+      "events": [
+        {
+          "tick": 0,
+          "op": "NARRATE",
+          "cue": "t2-c1"
+        },
+        {
+          "tick": 0,
+          "op": "ADD",
+          "id": "h",
+          "kind": "reflowText",
+          "geom": [
+            1,
+            0,
+            "Sum of 1 to n"
+          ]
+        },
+        {
+          "tick": 16,
+          "op": "ADD",
+          "id": "ex",
+          "kind": "reflowText",
+          "geom": [
+            2,
+            0,
+            "Let S be the sum of the numbers 1 to n"
+          ]
+        },
+        {
+          "tick": 32,
+          "op": "ADD",
+          "id": "eq",
+          "kind": "reflowText",
+          "geom": [
+            3,
+            0,
+            "S = 1 + 2 + 3 + ... + n"
+          ]
+        },
+        {
+          "tick": 93,
+          "op": "NARRATE",
+          "cue": "t2-c2"
+        },
+        {
+          "tick": 107,
+          "op": "SET_TEXT",
+          "id": "eq",
+          "text": "S = 1 + 2 + ... + n,  and  S = n + ... + 2 + 1"
+        },
+        {
+          "tick": 107,
+          "op": "SET_TEXT",
+          "id": "ex",
+          "text": "The same sum, written in reverse"
+        },
+        {
+          "tick": 175,
+          "op": "NARRATE",
+          "cue": "t2-c3"
+        },
+        {
+          "tick": 190,
+          "op": "SET_TEXT",
+          "id": "eq",
+          "text": "2S = (n + 1) + (n + 1) + ... + (n + 1),  n times"
+        },
+        {
+          "tick": 190,
+          "op": "SET_TEXT",
+          "id": "ex",
+          "text": "Each pair makes n + 1; there are n pairs"
+        },
+        {
+          "tick": 264,
+          "op": "NARRATE",
+          "cue": "t2-c4"
+        },
+        {
+          "tick": 271,
+          "op": "SET_TEXT",
+          "id": "eq",
+          "text": "2S = n(n + 1), so S = n(n + 1) / 2"
+        },
+        {
+          "tick": 271,
+          "op": "SET_TEXT",
+          "id": "ex",
+          "text": "Divide both sides by 2"
+        },
+        {
+          "tick": 278,
+          "op": "HIGHLIGHT",
+          "id": "eq",
+          "color": "black",
+          "width": 5,
+          "duration": 14
+        },
+        {
+          "tick": 346,
+          "op": "NARRATE",
+          "cue": "t2-c5"
+        },
+        {
+          "tick": 355,
+          "op": "SET_TEXT",
+          "id": "ex",
+          "text": "Check: n = 4 gives 1 + 2 + 3 + 4 = 10"
+        },
+        {
+          "tick": 374,
+          "op": "SET_TEXT",
+          "id": "eq",
+          "text": "S = 4 × 5 / 2 = 10"
+        }
+      ]
+    }
+  ],
+  "assets": [],
+  "narration": [
+    {
+      "id": "t2-c1",
+      "scene": "main-scene",
+      "startTick": 0,
+      "durationTicks": 81,
+      "text": "How quickly can you add the numbers from one to a hundred? Let us find a method that works for any n.",
+      "audio": null,
+      "offsetTicks": 0
+    },
+    {
+      "id": "t2-c2",
+      "scene": "main-scene",
+      "startTick": 93,
+      "durationTicks": 70,
+      "text": "Write the same sum backwards. The terms are the same, only the order is reversed.",
+      "audio": null,
+      "offsetTicks": 0
+    },
+    {
+      "id": "t2-c3",
+      "scene": "main-scene",
+      "startTick": 175,
+      "durationTicks": 77,
+      "text": "Now add the two lines term by term. Each pair adds up to n plus one, and there are n such pairs.",
+      "audio": null,
+      "offsetTicks": 0
+    },
+    {
+      "id": "t2-c4",
+      "scene": "main-scene",
+      "startTick": 264,
+      "durationTicks": 70,
+      "text": "So two S equals n times n plus one. Divide both sides by two, and we get the formula.",
+      "audio": null,
+      "offsetTicks": 0
+    },
+    {
+      "id": "t2-c5",
+      "scene": "main-scene",
+      "startTick": 346,
+      "durationTicks": 96,
+      "text": "Check it with n equal to four. One plus two plus three plus four is ten. And four times five divided by two is also ten.",
+      "audio": null,
+      "offsetTicks": 0
+    }
+  ]
+}

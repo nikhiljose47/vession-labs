@@ -1,0 +1,178 @@
+{
+  "schemaVersion": 1,
+  "metadata": {
+    "lessonId": "template-interactive-complete-math-step-01",
+    "revision": 1,
+    "title": "Complete the step",
+    "locale": "en-IN",
+    "classLevel": 9,
+    "subject": "Mathematics",
+    "chapter": "Circles",
+    "division": "A",
+    "objectives": [
+      "Substitute into C = 2πr and complete the arithmetic"
+    ],
+    "sourceRefs": [
+      "Interactive teaching template (Vession v0.6); sample content, maths checked by hand; replace the content, keep the structure"
+    ],
+    "layout": 0
+  },
+  "main": [
+    "main-scene"
+  ],
+  "scenes": [
+    {
+      "id": "main-scene",
+      "title": "Complete the step",
+      "durationTicks": 358,
+      "view": [
+        600,
+        360
+      ],
+      "events": [
+        {
+          "tick": 0,
+          "op": "NARRATE",
+          "cue": "i4-c1"
+        },
+        {
+          "tick": 0,
+          "op": "ADD",
+          "id": "h",
+          "kind": "reflowText",
+          "geom": [
+            1,
+            0,
+            "Circumference from the radius"
+          ]
+        },
+        {
+          "tick": 14,
+          "op": "ADD",
+          "id": "ex",
+          "kind": "reflowText",
+          "geom": [
+            2,
+            0,
+            "r = 7 cm. C = 2πr, π = 22/7"
+          ]
+        },
+        {
+          "tick": 29,
+          "op": "ADD",
+          "id": "eq",
+          "kind": "reflowText",
+          "geom": [
+            3,
+            0,
+            "C = 2 × π × r"
+          ]
+        },
+        {
+          "tick": 86,
+          "op": "NARRATE",
+          "cue": "i4-c2"
+        },
+        {
+          "tick": 102,
+          "op": "SET_TEXT",
+          "id": "eq",
+          "text": "C = 2 × 22/7 × 7"
+        },
+        {
+          "tick": 102,
+          "op": "SET_TEXT",
+          "id": "ex",
+          "text": "Substitute π = 22/7 and r = 7"
+        },
+        {
+          "tick": 182,
+          "op": "NARRATE",
+          "cue": "i4-c3"
+        },
+        {
+          "tick": 196,
+          "op": "SET_TEXT",
+          "id": "ex",
+          "text": "Complete the step: C = ? cm"
+        },
+        {
+          "tick": 246,
+          "op": "QUESTION_SHOW",
+          "question": "q1",
+          "policy": 1
+        },
+        {
+          "tick": 266,
+          "op": "NARRATE",
+          "cue": "i4-c4"
+        },
+        {
+          "tick": 273,
+          "op": "SET_TEXT",
+          "id": "eq",
+          "text": "C = 2 × 22 = 44 cm"
+        },
+        {
+          "tick": 273,
+          "op": "SET_TEXT",
+          "id": "ex",
+          "text": "Cancel the sevens, then multiply"
+        }
+      ]
+    }
+  ],
+  "questions": [
+    {
+      "id": "q1",
+      "kind": 3,
+      "prompt": "C = 2 × 22/7 × 7 = ? (in cm)",
+      "options": [],
+      "correct": [
+        44000,
+        0
+      ],
+      "explanation": "The sevens cancel: C = 2 × 22 = 44 cm. Cancel before you multiply.",
+      "concept": "circumference"
+    }
+  ],
+  "assets": [],
+  "narration": [
+    {
+      "id": "i4-c1",
+      "scene": "main-scene",
+      "startTick": 0,
+      "durationTicks": 74,
+      "text": "A circle has a radius of seven centimetres. We use the formula circumference equals two pi r.",
+      "audio": null,
+      "offsetTicks": 0
+    },
+    {
+      "id": "i4-c2",
+      "scene": "main-scene",
+      "startTick": 86,
+      "durationTicks": 84,
+      "text": "Put in pi as twenty two over seven, and r as seven. So C is two times twenty two over seven, times seven.",
+      "audio": null,
+      "offsetTicks": 0
+    },
+    {
+      "id": "i4-c3",
+      "scene": "main-scene",
+      "startTick": 182,
+      "durationTicks": 72,
+      "text": "Now you complete the step. What number do you get? Cancel the sevens first, then multiply.",
+      "audio": null,
+      "offsetTicks": 0
+    },
+    {
+      "id": "i4-c4",
+      "scene": "main-scene",
+      "startTick": 266,
+      "durationTicks": 70,
+      "text": "The sevens cancel, so C is two times twenty two, which is forty four centimetres.",
+      "audio": null,
+      "offsetTicks": 0
+    }
+  ]
+}

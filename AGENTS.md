@@ -163,6 +163,24 @@ reviewers, not runtime behaviour: no AI at playback and no change to the format 
 coverage, question frequency or marking schemes; use only supplied, cited material. The rubric is review criteria; never fill a score.
 `caretaker create` and `improve` append the entry file to their prompts automatically.
 
+## Visual teaching direction (v0.5)
+
+Lesson-generation agents and the Caretaker also follow [`docs/visual/`](docs/visual/visual-teaching-direction.md) (entry point;
+layout, animation, academic visual profiles and rubric hang off it) and start from the nearest of the ten templates in
+[`lessons/templates/`](lessons/templates/README.md). They are authoring guidance and existing-schema samples: no new runtime,
+engine, clock or format. Use only operations in the authoring reference; where a teaching idea needs something unsupported
+(typeset formulas, free resize or rotate, wave or motion engines), author a passive alternative and record the gap. The templates
+pass `vession validate` but were never rendered; validate and watch any lesson built from them. Never fill a rubric score.
+
+## Interactive classroom direction (v0.6)
+
+Interactive lessons follow [`docs/interaction/`](docs/interaction/interactive-classroom-direction.md) and start from
+[`lessons/templates/interactive/`](lessons/templates/interactive/README.md). They add nothing to the runtime: only the implemented INTERACT
+modes, question kinds and simulation templates in `knowledge/interaction-capabilities.json`; unsupported interactions get a passive
+alternative and a recorded gap. Interactive templates pass `vession validate` but were never rendered or tried with a pointer. What a client application may receive, and what it
+must never receive, is in [`docs/client-distribution.md`](docs/client-distribution.md): compiled lessons, manifests, assets and the five
+packed playback packages only; never the repository, authoring tools, Caretaker, TTS integrations or credentials.
+
 ## Narration audio (Vession Audio v0.2)
 
 Recorded teacher narration is an authoring-time feature owned by Vession's Node tooling

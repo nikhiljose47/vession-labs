@@ -1,0 +1,211 @@
+{
+  "schemaVersion": 1,
+  "metadata": {
+    "lessonId": "template-interactive-predict-and-reveal-01",
+    "revision": 1,
+    "title": "Predict the circumference",
+    "locale": "en-IN",
+    "classLevel": 8,
+    "subject": "Mathematics",
+    "chapter": "Circles",
+    "division": "A",
+    "objectives": [
+      "Predict a circumference from a diameter, then check it"
+    ],
+    "sourceRefs": [
+      "Interactive teaching template (Vession v0.6); sample content, maths checked by hand; replace the content, keep the structure"
+    ],
+    "layout": 0
+  },
+  "main": [
+    "main-scene"
+  ],
+  "scenes": [
+    {
+      "id": "main-scene",
+      "title": "Predict the circumference",
+      "durationTicks": 331,
+      "view": [
+        600,
+        360
+      ],
+      "events": [
+        {
+          "tick": 0,
+          "op": "NARRATE",
+          "cue": "i3-c1"
+        },
+        {
+          "tick": 0,
+          "op": "ADD",
+          "id": "h",
+          "kind": "reflowText",
+          "geom": [
+            1,
+            0,
+            "Predict first"
+          ]
+        },
+        {
+          "tick": 0,
+          "op": "ADD",
+          "id": "c",
+          "kind": "circle",
+          "geom": [
+            160,
+            190,
+            70
+          ],
+          "style": {
+            "width": 3
+          }
+        },
+        {
+          "tick": 0,
+          "op": "REVEAL",
+          "id": "c",
+          "duration": 10,
+          "mode": 0
+        },
+        {
+          "tick": 29,
+          "op": "ADD",
+          "id": "d",
+          "kind": "line",
+          "geom": [
+            90,
+            190,
+            230,
+            190
+          ],
+          "style": {
+            "width": 3
+          }
+        },
+        {
+          "tick": 29,
+          "op": "ADD",
+          "id": "ld",
+          "kind": "diagramText",
+          "geom": [
+            160,
+            176,
+            "7 cm",
+            1
+          ],
+          "style": {
+            "fontSize": [
+              1,
+              28
+            ]
+          }
+        },
+        {
+          "tick": 48,
+          "op": "ADD",
+          "id": "ex",
+          "kind": "reflowText",
+          "geom": [
+            2,
+            0,
+            "Diameter 7 cm, π = 22/7. Predict C"
+          ]
+        },
+        {
+          "tick": 109,
+          "op": "NARRATE",
+          "cue": "i3-c2"
+        },
+        {
+          "tick": 109,
+          "op": "ADD",
+          "id": "answer",
+          "kind": "rect",
+          "geom": [
+            330,
+            140,
+            220,
+            90,
+            8
+          ],
+          "style": {
+            "width": 3
+          }
+        },
+        {
+          "tick": 109,
+          "op": "ADD",
+          "id": "qmark",
+          "kind": "diagramText",
+          "geom": [
+            440,
+            200,
+            "?",
+            1
+          ],
+          "style": {
+            "fontSize": [
+              1,
+              40
+            ]
+          }
+        },
+        {
+          "tick": 130,
+          "op": "INTERACT",
+          "interaction": 1,
+          "mode": 4,
+          "object": "answer",
+          "target": null,
+          "prompt": "Make a prediction, then tap the box to check it.",
+          "flags": 0,
+          "snap": 0,
+          "bounds": [],
+          "success": "C = π × d = 22/7 × 7 = 22 cm",
+          "retry": "Tap the box to show the answer."
+        },
+        {
+          "tick": 192,
+          "op": "NARRATE",
+          "cue": "i3-c3"
+        },
+        {
+          "tick": 203,
+          "op": "SET_TEXT",
+          "id": "ex",
+          "text": "C = π × d = 22/7 × 7 = 22 cm"
+        }
+      ]
+    }
+  ],
+  "assets": [],
+  "narration": [
+    {
+      "id": "i3-c1",
+      "scene": "main-scene",
+      "startTick": 0,
+      "durationTicks": 97,
+      "text": "A circle has a diameter of seven centimetres. We use pi as twenty two over seven. What do you think its circumference is?",
+      "audio": null,
+      "offsetTicks": 0
+    },
+    {
+      "id": "i3-c2",
+      "scene": "main-scene",
+      "startTick": 109,
+      "durationTicks": 71,
+      "text": "Take a moment to think, and make your own prediction. Then tap the box to see the answer.",
+      "audio": null,
+      "offsetTicks": 0
+    },
+    {
+      "id": "i3-c3",
+      "scene": "main-scene",
+      "startTick": 192,
+      "durationTicks": 117,
+      "text": "Circumference equals pi times d. That is twenty two over seven times seven, and the sevens cancel. So the circumference is twenty two centimetres.",
+      "audio": null,
+      "offsetTicks": 0
+    }
+  ]
+}

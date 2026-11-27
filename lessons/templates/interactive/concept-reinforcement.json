@@ -1,0 +1,263 @@
+{
+  "schemaVersion": 1,
+  "metadata": {
+    "lessonId": "template-interactive-concept-reinforcement-01",
+    "revision": 1,
+    "title": "Match the word to the line",
+    "locale": "en-IN",
+    "classLevel": 7,
+    "subject": "Mathematics",
+    "chapter": "Circles",
+    "division": "A",
+    "objectives": [
+      "Reinforce radius and diameter by matching words to lines"
+    ],
+    "sourceRefs": [
+      "Interactive teaching template (Vession v0.6); sample content, maths checked by hand; replace the content, keep the structure"
+    ],
+    "layout": 0
+  },
+  "main": [
+    "main-scene"
+  ],
+  "scenes": [
+    {
+      "id": "main-scene",
+      "title": "Match the word to the line",
+      "durationTicks": 346,
+      "view": [
+        600,
+        360
+      ],
+      "events": [
+        {
+          "tick": 0,
+          "op": "NARRATE",
+          "cue": "i10-c1"
+        },
+        {
+          "tick": 0,
+          "op": "ADD",
+          "id": "h",
+          "kind": "reflowText",
+          "geom": [
+            1,
+            0,
+            "Match the words"
+          ]
+        },
+        {
+          "tick": 0,
+          "op": "ADD",
+          "id": "rim",
+          "kind": "circle",
+          "geom": [
+            300,
+            160,
+            110
+          ],
+          "style": {
+            "width": 3
+          }
+        },
+        {
+          "tick": 0,
+          "op": "REVEAL",
+          "id": "rim",
+          "duration": 12,
+          "mode": 0
+        },
+        {
+          "tick": 21,
+          "op": "ADD",
+          "id": "dia",
+          "kind": "line",
+          "geom": [
+            190,
+            160,
+            410,
+            160
+          ],
+          "style": {
+            "width": 3
+          }
+        },
+        {
+          "tick": 21,
+          "op": "ADD",
+          "id": "rad",
+          "kind": "line",
+          "geom": [
+            300,
+            160,
+            300,
+            270
+          ],
+          "style": {
+            "width": 3
+          }
+        },
+        {
+          "tick": 28,
+          "op": "ADD",
+          "id": "o",
+          "kind": "circle",
+          "geom": [
+            300,
+            160,
+            5
+          ],
+          "style": {
+            "fill": "black"
+          }
+        },
+        {
+          "tick": 35,
+          "op": "ADD",
+          "id": "ex",
+          "kind": "reflowText",
+          "geom": [
+            2,
+            0,
+            "Match each word to its line"
+          ]
+        },
+        {
+          "tick": 82,
+          "op": "NARRATE",
+          "cue": "i10-c2"
+        },
+        {
+          "tick": 82,
+          "op": "ADD",
+          "id": "t1",
+          "kind": "diagramText",
+          "geom": [
+            90,
+            330,
+            "diameter",
+            1
+          ],
+          "style": {
+            "fontSize": [
+              1,
+              30
+            ]
+          }
+        },
+        {
+          "tick": 105,
+          "op": "INTERACT",
+          "interaction": 1,
+          "mode": 3,
+          "object": "t1",
+          "target": "dia",
+          "prompt": "Drag \"diameter\" onto the line across the circle.",
+          "flags": 1,
+          "snap": 60,
+          "bounds": [],
+          "success": "Yes. It goes across the circle through the centre.",
+          "retry": "The diameter goes right across the circle, through the centre."
+        },
+        {
+          "tick": 172,
+          "op": "NARRATE",
+          "cue": "i10-c3"
+        },
+        {
+          "tick": 172,
+          "op": "ADD",
+          "id": "t2",
+          "kind": "diagramText",
+          "geom": [
+            510,
+            330,
+            "radius",
+            1
+          ],
+          "style": {
+            "fontSize": [
+              1,
+              30
+            ]
+          }
+        },
+        {
+          "tick": 193,
+          "op": "INTERACT",
+          "interaction": 2,
+          "mode": 3,
+          "object": "t2",
+          "target": "rad",
+          "prompt": "Drag \"radius\" onto the line from the centre to the circle.",
+          "flags": 1,
+          "snap": 60,
+          "bounds": [],
+          "success": "Yes. It goes from the centre to the circle, half the diameter.",
+          "retry": "The radius starts at the centre and stops at the circle."
+        },
+        {
+          "tick": 254,
+          "op": "NARRATE",
+          "cue": "i10-c4"
+        },
+        {
+          "tick": 261,
+          "op": "SET_TEXT",
+          "id": "ex",
+          "text": "d = 2r, r = d / 2"
+        },
+        {
+          "tick": 268,
+          "op": "ADD",
+          "id": "eq",
+          "kind": "reflowText",
+          "geom": [
+            3,
+            0,
+            "d = 2r"
+          ]
+        }
+      ]
+    }
+  ],
+  "assets": [],
+  "narration": [
+    {
+      "id": "i10-c1",
+      "scene": "main-scene",
+      "startTick": 0,
+      "durationTicks": 70,
+      "text": "Here is a circle with two lines drawn in it. Let us match each word to the right line.",
+      "audio": null,
+      "offsetTicks": 0
+    },
+    {
+      "id": "i10-c2",
+      "scene": "main-scene",
+      "startTick": 82,
+      "durationTicks": 78,
+      "text": "First, drag the word diameter onto the line that goes across the whole circle through the centre.",
+      "audio": null,
+      "offsetTicks": 0
+    },
+    {
+      "id": "i10-c3",
+      "scene": "main-scene",
+      "startTick": 172,
+      "durationTicks": 70,
+      "text": "Now drag the word radius onto the line that goes from the centre to the circle.",
+      "audio": null,
+      "offsetTicks": 0
+    },
+    {
+      "id": "i10-c4",
+      "scene": "main-scene",
+      "startTick": 254,
+      "durationTicks": 70,
+      "text": "The diameter is twice the radius, and the radius is half the diameter.",
+      "audio": null,
+      "offsetTicks": 0
+    }
+  ]
+}

@@ -1,0 +1,142 @@
+{
+  "schemaVersion": 1,
+  "metadata": {
+    "lessonId": "template-side-by-side-comparison-01",
+    "revision": 1,
+    "title": "Correct and incorrect: diameter from radius",
+    "locale": "en-IN",
+    "classLevel": 7,
+    "subject": "Mathematics",
+    "chapter": "Circles",
+    "division": "A",
+    "objectives": [
+      "Contrast the correct rule d = 2r with the common error d = r ÷ 2"
+    ],
+    "sourceRefs": [
+      "Visual teaching template (Vession v0.5); sample content, maths checked by hand; replace the content, keep the structure"
+    ],
+    "layout": 0
+  },
+  "main": [
+    "main-scene"
+  ],
+  "scenes": [
+    {
+      "id": "main-scene",
+      "title": "Correct and incorrect: diameter from radius",
+      "durationTicks": 310,
+      "view": [
+        600,
+        360
+      ],
+      "events": [
+        {
+          "tick": 0,
+          "op": "NARRATE",
+          "cue": "t7-c1"
+        },
+        {
+          "tick": 0,
+          "op": "LAYOUT",
+          "mode": 3
+        },
+        {
+          "tick": 0,
+          "op": "ADD",
+          "id": "h",
+          "kind": "reflowText",
+          "geom": [
+            1,
+            0,
+            "Radius 3 cm: find the diameter"
+          ]
+        },
+        {
+          "tick": 0,
+          "op": "ADD",
+          "id": "ca",
+          "kind": "reflowText",
+          "geom": [
+            5,
+            0,
+            "Student A: d = 2 × r = 2 × 3 = 6 cm"
+          ]
+        },
+        {
+          "tick": 42,
+          "op": "ADD",
+          "id": "cb",
+          "kind": "reflowText",
+          "geom": [
+            6,
+            0,
+            "Student B: d = r ÷ 2 = 3 ÷ 2 = 1.5 cm"
+          ]
+        },
+        {
+          "tick": 97,
+          "op": "NARRATE",
+          "cue": "t7-c2"
+        },
+        {
+          "tick": 106,
+          "op": "SET_TEXT",
+          "id": "cb",
+          "text": "Student B is wrong: a diameter must be longer than the radius"
+        },
+        {
+          "tick": 199,
+          "op": "NARRATE",
+          "cue": "t7-c3"
+        },
+        {
+          "tick": 207,
+          "op": "SET_TEXT",
+          "id": "ca",
+          "text": "Student A is right: d = 2r = 6 cm"
+        },
+        {
+          "tick": 225,
+          "op": "ADD",
+          "id": "ex",
+          "kind": "reflowText",
+          "geom": [
+            2,
+            0,
+            "Diameter = 2 × radius; it is the longer measure"
+          ]
+        }
+      ]
+    }
+  ],
+  "assets": [],
+  "narration": [
+    {
+      "id": "t7-c1",
+      "scene": "main-scene",
+      "startTick": 0,
+      "durationTicks": 85,
+      "text": "A circle has a radius of three centimetres. Two students found the diameter. Let us compare their answers.",
+      "audio": null,
+      "offsetTicks": 0
+    },
+    {
+      "id": "t7-c2",
+      "scene": "main-scene",
+      "startTick": 97,
+      "durationTicks": 90,
+      "text": "Student B halved the radius. But the diameter goes across the whole circle, so it must be longer than the radius.",
+      "audio": null,
+      "offsetTicks": 0
+    },
+    {
+      "id": "t7-c3",
+      "scene": "main-scene",
+      "startTick": 199,
+      "durationTicks": 89,
+      "text": "Student A doubled the radius, which is correct. The diameter is two times the radius, so it is six centimetres.",
+      "audio": null,
+      "offsetTicks": 0
+    }
+  ]
+}

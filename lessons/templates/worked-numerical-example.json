@@ -1,0 +1,239 @@
+{
+  "schemaVersion": 1,
+  "metadata": {
+    "lessonId": "template-worked-numerical-example-01",
+    "revision": 1,
+    "title": "Area and perimeter of a rectangular plot",
+    "locale": "en-IN",
+    "classLevel": 7,
+    "subject": "Mathematics",
+    "chapter": "Mensuration",
+    "division": "A",
+    "objectives": [
+      "Find the area and perimeter of a rectangle from its sides"
+    ],
+    "sourceRefs": [
+      "Visual teaching template (Vession v0.5); sample content, maths checked by hand; replace the content, keep the structure"
+    ],
+    "layout": 0
+  },
+  "main": [
+    "main-scene"
+  ],
+  "scenes": [
+    {
+      "id": "main-scene",
+      "title": "Area and perimeter of a rectangular plot",
+      "durationTicks": 484,
+      "view": [
+        600,
+        360
+      ],
+      "events": [
+        {
+          "tick": 0,
+          "op": "NARRATE",
+          "cue": "t3-c1"
+        },
+        {
+          "tick": 0,
+          "op": "ADD",
+          "id": "h",
+          "kind": "reflowText",
+          "geom": [
+            1,
+            0,
+            "Worked example"
+          ]
+        },
+        {
+          "tick": 0,
+          "op": "ADD",
+          "id": "plot",
+          "kind": "rect",
+          "geom": [
+            150,
+            100,
+            300,
+            200,
+            8
+          ],
+          "style": {
+            "width": 3
+          }
+        },
+        {
+          "tick": 0,
+          "op": "REVEAL",
+          "id": "plot",
+          "duration": 12,
+          "mode": 0
+        },
+        {
+          "tick": 27,
+          "op": "ADD",
+          "id": "len",
+          "kind": "diagramText",
+          "geom": [
+            300,
+            90,
+            "12 m",
+            1
+          ],
+          "style": {
+            "fontSize": [
+              1,
+              28
+            ]
+          }
+        },
+        {
+          "tick": 27,
+          "op": "ADD",
+          "id": "wid",
+          "kind": "diagramText",
+          "geom": [
+            140,
+            205,
+            "8 m",
+            2
+          ],
+          "style": {
+            "fontSize": [
+              1,
+              28
+            ]
+          }
+        },
+        {
+          "tick": 37,
+          "op": "ADD",
+          "id": "ex",
+          "kind": "reflowText",
+          "geom": [
+            2,
+            0,
+            "A plot 12 m long and 8 m wide"
+          ]
+        },
+        {
+          "tick": 105,
+          "op": "NARRATE",
+          "cue": "t3-c2"
+        },
+        {
+          "tick": 112,
+          "op": "SET_TEXT",
+          "id": "ex",
+          "text": "Area = length × width"
+        },
+        {
+          "tick": 126,
+          "op": "ADD",
+          "id": "eq",
+          "kind": "reflowText",
+          "geom": [
+            3,
+            0,
+            "Area = 12 × 8"
+          ]
+        },
+        {
+          "tick": 187,
+          "op": "NARRATE",
+          "cue": "t3-c3"
+        },
+        {
+          "tick": 195,
+          "op": "SET_TEXT",
+          "id": "eq",
+          "text": "Area = 12 × 8 = 96 m²"
+        },
+        {
+          "tick": 203,
+          "op": "HIGHLIGHT",
+          "id": "plot",
+          "color": "black",
+          "width": 5,
+          "duration": 16
+        },
+        {
+          "tick": 279,
+          "op": "NARRATE",
+          "cue": "t3-c4"
+        },
+        {
+          "tick": 287,
+          "op": "SET_TEXT",
+          "id": "ex",
+          "text": "Perimeter = sum of all four sides"
+        },
+        {
+          "tick": 314,
+          "op": "SET_TEXT",
+          "id": "eq",
+          "text": "Perimeter = 12 + 8 + 12 + 8 = 40 m"
+        },
+        {
+          "tick": 379,
+          "op": "NARRATE",
+          "cue": "t3-c5"
+        },
+        {
+          "tick": 387,
+          "op": "SET_TEXT",
+          "id": "ex",
+          "text": "Area 96 m², fence 40 m: square units and length units differ"
+        }
+      ]
+    }
+  ],
+  "assets": [],
+  "narration": [
+    {
+      "id": "t3-c1",
+      "scene": "main-scene",
+      "startTick": 0,
+      "durationTicks": 93,
+      "text": "A rectangular plot is twelve metres long and eight metres wide. We want its area, and the length of fence around it.",
+      "audio": null,
+      "offsetTicks": 0
+    },
+    {
+      "id": "t3-c2",
+      "scene": "main-scene",
+      "startTick": 105,
+      "durationTicks": 70,
+      "text": "Area is the space inside. For a rectangle, area equals length times width.",
+      "audio": null,
+      "offsetTicks": 0
+    },
+    {
+      "id": "t3-c3",
+      "scene": "main-scene",
+      "startTick": 187,
+      "durationTicks": 80,
+      "text": "Twelve times eight is ninety six. The unit is square metres, because we multiplied metres by metres.",
+      "audio": null,
+      "offsetTicks": 0
+    },
+    {
+      "id": "t3-c4",
+      "scene": "main-scene",
+      "startTick": 279,
+      "durationTicks": 88,
+      "text": "The fence goes around the edge, so we need the perimeter. Add all four sides: twelve, eight, twelve and eight.",
+      "audio": null,
+      "offsetTicks": 0
+    },
+    {
+      "id": "t3-c5",
+      "scene": "main-scene",
+      "startTick": 379,
+      "durationTicks": 83,
+      "text": "So the area is ninety six square metres, and the fence is forty metres long. Notice the different units.",
+      "audio": null,
+      "offsetTicks": 0
+    }
+  ]
+}

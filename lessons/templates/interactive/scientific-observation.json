@@ -1,0 +1,189 @@
+{
+  "schemaVersion": 1,
+  "metadata": {
+    "lessonId": "template-interactive-scientific-observation-01",
+    "revision": 1,
+    "title": "Observe a plant cell",
+    "locale": "en-IN",
+    "classLevel": 8,
+    "subject": "Science",
+    "chapter": "Cell structure",
+    "division": "A",
+    "objectives": [
+      "Locate the vacuole and state what it does"
+    ],
+    "sourceRefs": [
+      "Interactive teaching template (Vession v0.6); sample content, maths checked by hand; replace the content, keep the structure"
+    ],
+    "layout": 0
+  },
+  "main": [
+    "main-scene"
+  ],
+  "scenes": [
+    {
+      "id": "main-scene",
+      "title": "Observe a plant cell",
+      "durationTicks": 276,
+      "view": [
+        600,
+        360
+      ],
+      "events": [
+        {
+          "tick": 0,
+          "op": "NARRATE",
+          "cue": "i9-c1"
+        },
+        {
+          "tick": 0,
+          "op": "ADD",
+          "id": "h",
+          "kind": "reflowText",
+          "geom": [
+            1,
+            0,
+            "A plant cell"
+          ]
+        },
+        {
+          "tick": 0,
+          "op": "ADD",
+          "id": "wall",
+          "kind": "rect",
+          "geom": [
+            100,
+            60,
+            400,
+            240,
+            8
+          ],
+          "style": {
+            "width": 3
+          }
+        },
+        {
+          "tick": 0,
+          "op": "REVEAL",
+          "id": "wall",
+          "duration": 12,
+          "mode": 0
+        },
+        {
+          "tick": 21,
+          "op": "ADD",
+          "id": "nuc",
+          "kind": "circle",
+          "geom": [
+            210,
+            150,
+            45
+          ],
+          "style": {
+            "width": 3
+          }
+        },
+        {
+          "tick": 21,
+          "op": "ADD",
+          "id": "vac",
+          "kind": "ellipse",
+          "geom": [
+            380,
+            190,
+            90,
+            70
+          ],
+          "style": {
+            "width": 3
+          }
+        },
+        {
+          "tick": 36,
+          "op": "ADD",
+          "id": "ex",
+          "kind": "reflowText",
+          "geom": [
+            2,
+            0,
+            "Cell wall, nucleus and a large fluid-filled space"
+          ]
+        },
+        {
+          "tick": 85,
+          "op": "NARRATE",
+          "cue": "i9-c2"
+        },
+        {
+          "tick": 92,
+          "op": "SET_TEXT",
+          "id": "ex",
+          "text": "Tap the large space inside the cell"
+        },
+        {
+          "tick": 99,
+          "op": "INTERACT",
+          "interaction": 1,
+          "mode": 4,
+          "object": "vac",
+          "target": null,
+          "prompt": "Tap the large fluid-filled space.",
+          "flags": 0,
+          "snap": 0,
+          "bounds": [],
+          "success": "This is the vacuole. It stores water and keeps the plant cell firm.",
+          "retry": "Tap the large oval space on the right side of the cell."
+        },
+        {
+          "tick": 167,
+          "op": "NARRATE",
+          "cue": "i9-c3"
+        },
+        {
+          "tick": 167,
+          "op": "HIGHLIGHT",
+          "id": "vac",
+          "color": "black",
+          "width": 5,
+          "duration": 16
+        },
+        {
+          "tick": 184,
+          "op": "SET_TEXT",
+          "id": "ex",
+          "text": "Vacuole: stores water, keeps the cell firm"
+        }
+      ]
+    }
+  ],
+  "assets": [],
+  "narration": [
+    {
+      "id": "i9-c1",
+      "scene": "main-scene",
+      "startTick": 0,
+      "durationTicks": 73,
+      "text": "This is a plant cell. It has a cell wall, a nucleus, and one large space filled with fluid.",
+      "audio": null,
+      "offsetTicks": 0
+    },
+    {
+      "id": "i9-c2",
+      "scene": "main-scene",
+      "startTick": 85,
+      "durationTicks": 70,
+      "text": "Look at the large space on the right. Tap it to find out what it is.",
+      "audio": null,
+      "offsetTicks": 0
+    },
+    {
+      "id": "i9-c3",
+      "scene": "main-scene",
+      "startTick": 167,
+      "durationTicks": 87,
+      "text": "It is the vacuole. It stores water, and when it is full, it presses against the wall and keeps the cell firm.",
+      "audio": null,
+      "offsetTicks": 0
+    }
+  ]
+}

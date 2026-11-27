@@ -1,0 +1,270 @@
+{
+  "schemaVersion": 1,
+  "metadata": {
+    "lessonId": "template-interactive-select-diagram-component-01",
+    "revision": 1,
+    "title": "Find the radius",
+    "locale": "en-IN",
+    "classLevel": 8,
+    "subject": "Mathematics",
+    "chapter": "Circles",
+    "division": "A",
+    "objectives": [
+      "Identify the radius among the parts of a circle"
+    ],
+    "sourceRefs": [
+      "Interactive teaching template (Vession v0.6); sample content, maths checked by hand; replace the content, keep the structure"
+    ],
+    "layout": 0
+  },
+  "main": [
+    "main-scene"
+  ],
+  "scenes": [
+    {
+      "id": "main-scene",
+      "title": "Find the radius",
+      "durationTicks": 448,
+      "view": [
+        600,
+        360
+      ],
+      "events": [
+        {
+          "tick": 0,
+          "op": "NARRATE",
+          "cue": "i2-c1"
+        },
+        {
+          "tick": 0,
+          "op": "ADD",
+          "id": "h",
+          "kind": "reflowText",
+          "geom": [
+            1,
+            0,
+            "Parts of a circle"
+          ]
+        },
+        {
+          "tick": 0,
+          "op": "ADD",
+          "id": "rim",
+          "kind": "circle",
+          "geom": [
+            300,
+            180,
+            120
+          ],
+          "style": {
+            "width": 3
+          }
+        },
+        {
+          "tick": 0,
+          "op": "REVEAL",
+          "id": "rim",
+          "duration": 12,
+          "mode": 0
+        },
+        {
+          "tick": 38,
+          "op": "ADD",
+          "id": "o",
+          "kind": "circle",
+          "geom": [
+            300,
+            180,
+            5
+          ],
+          "style": {
+            "fill": "black"
+          }
+        },
+        {
+          "tick": 38,
+          "op": "ADD",
+          "id": "lo",
+          "kind": "diagramText",
+          "geom": [
+            286,
+            172,
+            "O",
+            2
+          ],
+          "style": {
+            "fontSize": [
+              1,
+              28
+            ]
+          }
+        },
+        {
+          "tick": 64,
+          "op": "ADD",
+          "id": "ex",
+          "kind": "reflowText",
+          "geom": [
+            2,
+            0,
+            "Radius: centre to the circle. Chord: two points on the circle. Diameter: a chord through the centre"
+          ]
+        },
+        {
+          "tick": 141,
+          "op": "NARRATE",
+          "cue": "i2-c2"
+        },
+        {
+          "tick": 141,
+          "op": "ADD",
+          "id": "rad",
+          "kind": "line",
+          "geom": [
+            300,
+            180,
+            420,
+            180
+          ],
+          "style": {
+            "width": 3
+          }
+        },
+        {
+          "tick": 141,
+          "op": "REVEAL",
+          "id": "rad",
+          "duration": 8,
+          "mode": 0
+        },
+        {
+          "tick": 164,
+          "op": "ADD",
+          "id": "chord",
+          "kind": "line",
+          "geom": [
+            228,
+            84,
+            372,
+            84
+          ],
+          "style": {
+            "width": 3
+          }
+        },
+        {
+          "tick": 164,
+          "op": "REVEAL",
+          "id": "chord",
+          "duration": 8,
+          "mode": 0
+        },
+        {
+          "tick": 187,
+          "op": "ADD",
+          "id": "dia",
+          "kind": "line",
+          "geom": [
+            300,
+            60,
+            300,
+            300
+          ],
+          "style": {
+            "width": 3
+          }
+        },
+        {
+          "tick": 187,
+          "op": "REVEAL",
+          "id": "dia",
+          "duration": 8,
+          "mode": 0
+        },
+        {
+          "tick": 230,
+          "op": "NARRATE",
+          "cue": "i2-c3"
+        },
+        {
+          "tick": 237,
+          "op": "SET_TEXT",
+          "id": "ex",
+          "text": "Tap the line that is a radius"
+        },
+        {
+          "tick": 244,
+          "op": "INTERACT",
+          "interaction": 1,
+          "mode": 1,
+          "object": "rad",
+          "target": null,
+          "prompt": "Tap the radius: the line from the centre to the circle.",
+          "flags": 1,
+          "snap": 0,
+          "bounds": [],
+          "success": "Yes. It starts at the centre O and ends on the circle, so it is a radius.",
+          "retry": "Look for the line that starts at the centre and stops at the circle."
+        },
+        {
+          "tick": 312,
+          "op": "NARRATE",
+          "cue": "i2-c4"
+        },
+        {
+          "tick": 312,
+          "op": "HIGHLIGHT",
+          "id": "rad",
+          "color": "black",
+          "width": 5,
+          "duration": 16
+        },
+        {
+          "tick": 346,
+          "op": "SET_TEXT",
+          "id": "ex",
+          "text": "Radius: from the centre to the circle"
+        }
+      ]
+    }
+  ],
+  "assets": [],
+  "narration": [
+    {
+      "id": "i2-c1",
+      "scene": "main-scene",
+      "startTick": 0,
+      "durationTicks": 129,
+      "text": "This circle has a centre O. A radius joins the centre to a point on the circle. A chord joins two points on the circle. A diameter is a chord through the centre.",
+      "audio": null,
+      "offsetTicks": 0
+    },
+    {
+      "id": "i2-c2",
+      "scene": "main-scene",
+      "startTick": 141,
+      "durationTicks": 77,
+      "text": "Three lines are drawn inside the circle. One is a radius, one is a chord, and one is a diameter.",
+      "audio": null,
+      "offsetTicks": 0
+    },
+    {
+      "id": "i2-c3",
+      "scene": "main-scene",
+      "startTick": 230,
+      "durationTicks": 70,
+      "text": "Which one is the radius? Tap it, or select it with the keyboard.",
+      "audio": null,
+      "offsetTicks": 0
+    },
+    {
+      "id": "i2-c4",
+      "scene": "main-scene",
+      "startTick": 312,
+      "durationTicks": 114,
+      "text": "The line from the centre to the circle is the radius. The chord does not touch the centre, and the diameter goes through it to the other side.",
+      "audio": null,
+      "offsetTicks": 0
+    }
+  ]
+}

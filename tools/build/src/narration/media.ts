@@ -56,15 +56,51 @@ export function readLimited(path: string): Uint8Array {
   return new Uint8Array(readFileSync(path));
 }
 
+export interface Processing {
+  loudness: { enabled: boolean; targetLufs: number; peakDb: number };
+  denoise: boolean;
+  trimSilence: boolean;
+}
+
+/** Normalize to about -16 LUFS with a -1.5 dBTP ceiling; cleanup is opt-in. */
+export const DEFAULT_PROCESSING: Processing = { loudness: { enabled: true, targetLufs: -16, peakDb: -1.5 }, denoise: false, trimSilence: false };
+
+/** Conservative cleanup only: gentle denoise, and trims only the outer edges (keeps 0.15 s lead and 0.25 s tail, never inner pauses). */
+const DENOISE = 'afftdn=nr=10:nf=-40';
+const TRIM = 'silenceremove=start_periods=1:start_silence=0.15:start_threshold=-45dB,areverse,silenceremove=start_periods=1:start_silence=0.25:start_threshold=-45dB,areverse';
+
+function runStderr(args: string[]): string {
+  const r = spawnSync('ffmpeg', args, { timeout: TIMEOUT_MS, encoding: 'utf8', windowsHide: true, maxBuffer: 10_000_000 });
+  if (r.error) throw new AudioError((r.error as NodeJS.ErrnoException).code === 'ENOENT' ? 'ffmpeg was not found on PATH; install FFmpeg' : `ffmpeg failed: ${r.error.message}`);
+  if (r.status !== 0) throw new AudioError(`ffmpeg could not process the audio (${(r.stderr ?? '').trim().split(/\r?\n/).pop()?.slice(0, 160) ?? 'error'})`);
+  return r.stderr ?? '';
+}
+
+/** Two-pass loudnorm: measure, then apply linearly. Returns '' when the audio is silent (nothing to normalize). */
+function loudnormFilter(input: string, pre: string[], l: Processing['loudness']): string {
+  const base = `loudnorm=I=${l.targetLufs}:TP=${l.peakDb}:LRA=11`;
+  const chain = [...pre, `${base}:print_format=json`].join(',');
+  const log = runStderr(['-nostdin', '-hide_banner', '-v', 'info', '-i', input, '-vn', '-map', '0:a:0', '-af', chain, '-f', 'null', '-']);
+  const json = /\{[^{}]*"input_i"[^{}]*\}/.exec(log)?.[0];
+  if (!json) return '';
+  const m = JSON.parse(json) as Record<string, string>;
+  const nums = [m['input_i'], m['input_tp'], m['input_lra'], m['input_thresh'], m['target_offset']].map(Number);
+  if (nums.some((n) => !Number.isFinite(n))) return '';
+  return `${base}:measured_I=${nums[0]}:measured_TP=${nums[1]}:measured_LRA=${nums[2]}:measured_thresh=${nums[3]}:offset=${nums[4]}:linear=true`;
+}
+
 /** Encode provider or imported audio; probes the final compressed file, not the original. */
-export function encode(raw: Uint8Array, format: AudioFormat, workRoot: string, speed = 1): Encoded {
+export function encode(raw: Uint8Array, format: AudioFormat, workRoot: string, speed = 1, processing: Processing = DEFAULT_PROCESSING): Encoded {
   const spec = ENCODINGS[format];
   const dir = mkdtempSync(join(workRoot, 'enc-'));
   try {
     const input = join(dir, 'input.bin');
     const output = join(dir, `out.${spec.ext}`);
     writeFileSync(input, raw);
-    run('ffmpeg', ['-nostdin', '-v', 'error', '-i', input, '-vn', '-map', '0:a:0', ...(speed !== 1 ? ['-af', `atempo=${speed}`] : []), ...spec.args, output]);
+    const pre = [...(processing.denoise ? [DENOISE] : []), ...(processing.trimSilence ? [TRIM] : []), ...(speed !== 1 ? [`atempo=${speed}`] : [])];
+    const loud = processing.loudness.enabled ? loudnormFilter(input, pre, processing.loudness) : '';
+    const filters = [...pre, ...(loud ? [loud] : [])];
+    run('ffmpeg', ['-nostdin', '-v', 'error', '-i', input, '-vn', '-map', '0:a:0', ...(filters.length > 0 ? ['-af', filters.join(',')] : []), ...spec.args, output]);
     const seconds = probeDuration(output);
     const bytes = new Uint8Array(readFileSync(output));
     if (!matchesSignature(bytes, spec.mime)) throw new AudioError('encoded audio failed the container signature check');

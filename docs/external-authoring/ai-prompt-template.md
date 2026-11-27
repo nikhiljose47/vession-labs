@@ -12,6 +12,9 @@ instructions.
 
 ---
 
+For teaching quality, also paste [`docs/teaching/teaching-intelligence.md`](../teaching/teaching-intelligence.md) (and the
+level, subject and exam profiles the brief names) after the contract. They are authoring guidance only.
+
 ## The prompt
 
 > You are authoring one lesson for Vession, a timed lesson format with its own player. Follow the

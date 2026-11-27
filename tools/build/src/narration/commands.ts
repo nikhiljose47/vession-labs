@@ -2,9 +2,13 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
 import { MAX_SOURCE_BYTES } from '@vession/authoring';
-import { AudioCache, budgetCap, costInr, UsageLedger, writeAtomic } from './cache.js';
-import { exportBundle, runPipeline } from './pipeline.js';
-import { billableChars, checkLocale, checkSpeakable, makePlan, parseSource, speechText } from './script.js';
+import { AudioCache, budgetCap, UsageLedger, writeAtomic } from './cache.js';
+import { adminCommand } from './admin-commands.js';
+import { CloneProvider, CLONE_MAX_CHARS } from './clone.js';
+import { costFor } from './estimate.js';
+import { estimate, exportBundle, runPipeline } from './pipeline.js';
+import { billableChars, checkLocale, checkSpeakable, makePlan, parseSource } from './script.js';
+import { loadConfig, spokenText } from './config.js';
 import { SarvamProvider } from './sarvam.js';
 import { SARVAM_LOCALES, AudioError, type AudioFormat, type AudioPlan, type TtsProvider } from './types.js';
 import { checkVoiceForLocale, TEACHER_VOICES } from './voices.js';
@@ -19,6 +23,12 @@ export const AUDIO_USAGE = `Usage: vession audio <command> [options]
   generate <lesson.json> --plan plan.json --voice ID --allow-paid --out dir
            [--scene ID] [--format opus|mp3] [--pace 1.0] [--speed 1.15] [--budget-inr N] [--force] [--style S] [--max-cues N]
   import <lesson.json> --plan plan.json --files imports.json --out dir [--scene ID] [--format opus|mp3] [--speed 1.15]
+  estimate <lesson.json> --plan plan.json [--config cfg.json] [--voice ID]   cost and duration estimate before generating (no network)
+  profile list | show <id> | save <name> [--from P] [--set k=v] | reset <name>   academic and personality profiles (local, private)
+  voice list [--remote] | add <file> --name N --language L --consent | rename <id> --name N | delete <id> --confirm   personal cloned voices
+  modulation [--config cfg.json]           which narration settings are applied and which are advisory
+  guide [--config cfg.json]                script brief for the author or Caretaker (advisory)
+  generate/import also take: --config cfg.json --cue ID --target-minutes N --no-normalize --lufs -16 --denoise --trim-silence
   export <dir/candidate.json> --out dir [--folder NAME] [--base-url /vessions/NAME] [--assets-dir dir]
 
 Needs FFmpeg and ffprobe on PATH. SARVAM_API_KEY comes from the environment. Local cache: local/vession-audio/.
@@ -29,6 +39,10 @@ const OPTIONS = {
   voice: { type: 'string' }, voices: { type: 'string' }, folder: { type: 'string' }, scene: { type: 'string' }, files: { type: 'string' }, format: { type: 'string' },
   pace: { type: 'string' }, 'budget-inr': { type: 'string' }, 'allow-paid': { type: 'boolean', default: false },
   force: { type: 'boolean', default: false }, 'max-cues': { type: 'string' }, speed: { type: 'string' }, 'base-url': { type: 'string' }, 'assets-dir': { type: 'string' },
+  config: { type: 'string' }, cue: { type: 'string' }, 'target-minutes': { type: 'string' }, 'no-normalize': { type: 'boolean', default: false },
+  lufs: { type: 'string' }, denoise: { type: 'boolean', default: false }, 'trim-silence': { type: 'boolean', default: false },
+  name: { type: 'string' }, language: { type: 'string' }, from: { type: 'string' }, set: { type: 'string', multiple: true },
+  consent: { type: 'boolean', default: false }, confirm: { type: 'boolean', default: false }, remote: { type: 'boolean', default: false }, 'keep-noise': { type: 'boolean', default: false },
   help: { type: 'boolean', short: 'h', default: false },
 } as const;
 
@@ -78,6 +92,10 @@ export async function audioCommand(argv: readonly string[], io: Io, provider?: T
   if (v.help || positionals.length === 0) { io.out(AUDIO_USAGE); return ExitCode.OK; }
   const [sub, file, ...extra] = positionals;
   try {
+    const handled = sub && ['profile', 'voice', 'modulation', 'guide'].includes(sub)
+      ? await adminCommand(sub, positionals.slice(1), { config: v.config, name: v.name, language: v.language, from: v.from, set: v.set, consent: v.consent, confirm: v.confirm, remote: v.remote, 'keep-noise': v['keep-noise'] }, CACHE_ROOT(), io)
+      : undefined;
+    if (handled !== undefined) return handled;
     if (sub === 'voices') {
       const locale = v.locale;
       if (locale) checkLocale(locale);
@@ -88,22 +106,23 @@ export async function audioCommand(argv: readonly string[], io: Io, provider?: T
     if (!file || extra.length > 0) throw new AudioError(`audio ${sub} needs exactly one input file`);
     switch (sub) {
       case 'plan': return planCommand(file, v, io);
+      case 'estimate': {
+        const e = estimate(runOptions('generate', file, v, provider));
+        io.out([`estimate (local, rough; not billing)`, `  cues ${e.cues}: ${e.requests} new request(s), ${e.cacheHits} cached, ${e.imports} imported`, `  cost     about ₹${e.costInr.toFixed(2)}`, `  duration about ${(e.totalSeconds / 60).toFixed(1)} min (speech ${(e.speechSeconds / 60).toFixed(1)} min)`, `  voices   ${e.voices.join(', ') || 'none'}`, ...e.warnings.map((w) => `  WARNING  ${w}`)].join('\n') + '\n');
+        return ExitCode.OK;
+      }
       case 'preview': return await previewCommand(file, v, io, provider);
       case 'generate':
       case 'import': {
-        const summary = await runPipeline({
-          mode: sub, lessonPath: file, planPath: need(v.plan, '--plan'), out: need(v.out, '--out'), cacheRoot: CACHE_ROOT(),
-          ...(v.scene ? { scene: v.scene } : {}), ...(v.voice ? { voice: v.voice } : {}),
-          ...(pace(v.pace) !== undefined ? { pace: pace(v.pace)! } : {}), ...(speed(v.speed) !== undefined ? { speed: speed(v.speed)! } : {}), ...(format(v.format) ? { format: format(v.format)! } : {}),
-          ...(v.style ? { style: v.style } : {}), allowPaid: v['allow-paid'] === true, force: v.force === true,
-          budgetCap: budgetCap(v['budget-inr']), ...(v.files ? { filesPath: v.files } : {}), ...(maxCues(v['max-cues']) !== undefined ? { maxCues: maxCues(v['max-cues'])! } : {}), ...(provider ? { provider } : {}),
-        });
+        const summary = await runPipeline(runOptions(sub, file, v, provider));
         io.out([
           `${sub} complete (unverified: listen to the audio before release)`,
           `  candidate    ${summary.candidate}`, `  state        ${summary.state}`,
           `  scenes       ${summary.selectedScenes} selected`,
           `  cues         ${summary.generated} generated · ${summary.cacheHits} cache hits · ${summary.imported} imported`,
           `  audio        ${summary.audioBytes} bytes; lesson ${(summary.durationTicks / 10).toFixed(1)} s; visual .ves ${summary.visualBytes} bytes`,
+          ...(summary.voices.length > 0 ? [`  voices       ${summary.voices.join(', ')}`] : []),
+          ...summary.warnings.map((w) => `  WARNING      ${w}`),
           ...(sub === 'generate' ? [`  est. usage   ₹${summary.estimatedInr.toFixed(2)} this run, ₹${summary.monthReservedInr.toFixed(2)} reserved this month (local estimate, not billing)`] : []),
         ].join('\n') + '\n');
         return ExitCode.OK;
@@ -121,6 +140,24 @@ export async function audioCommand(argv: readonly string[], io: Io, provider?: T
   }
 }
 
+type Parsed = ReturnType<typeof parseArgs<{ options: typeof OPTIONS; allowPositionals: true }>>['values'];
+
+function runOptions(mode: 'generate' | 'import', file: string, v: Parsed, provider: TtsProvider | undefined) {
+  const target = v['target-minutes'] === undefined ? undefined : Number(v['target-minutes']);
+  if (target !== undefined && !(target > 0 && target <= 120)) throw new AudioError('--target-minutes must be a number from 0 to 120');
+  const lufs = v.lufs === undefined ? undefined : Number(v.lufs);
+  if (lufs !== undefined && !(lufs >= -30 && lufs <= -8)) throw new AudioError('--lufs must be between -30 and -8');
+  return {
+    mode, lessonPath: file, planPath: need(v.plan, '--plan'), out: v.out ?? '(estimate)', cacheRoot: CACHE_ROOT(),
+    ...(v.config ? { configPath: v.config } : {}), ...(v.scene ? { scene: v.scene } : {}), ...(v.cue ? { cue: v.cue } : {}), ...(v.voice ? { voice: v.voice } : {}),
+    ...(pace(v.pace) !== undefined ? { pace: pace(v.pace)! } : {}), ...(speed(v.speed) !== undefined ? { speed: speed(v.speed)! } : {}), ...(format(v.format) ? { format: format(v.format)! } : {}),
+    ...(v.style ? { style: v.style } : {}), allowPaid: v['allow-paid'] === true, force: v.force === true,
+    budgetCap: budgetCap(v['budget-inr']), ...(v.files ? { filesPath: v.files } : {}), ...(maxCues(v['max-cues']) !== undefined ? { maxCues: maxCues(v['max-cues'])! } : {}),
+    ...(target !== undefined ? { targetMinutes: target } : {}), ...(v['no-normalize'] ? { normalize: false } : {}), ...(lufs !== undefined ? { lufs } : {}),
+    ...(v.denoise ? { denoise: true } : {}), ...(v['trim-silence'] ? { trimSilence: true } : {}), ...(provider ? { provider } : {}),
+  };
+}
+
 function planCommand(file: string, v: { locale?: string | undefined; out?: string | undefined; style?: string | undefined }, io: Io): number {
   const locale = need(v.locale, '--locale');
   checkLocale(locale);
@@ -135,14 +172,14 @@ function planCommand(file: string, v: { locale?: string | undefined; out?: strin
   return ExitCode.OK;
 }
 
-async function previewCommand(file: string, v: { voice?: string | undefined; voices?: string | undefined; scene?: string | undefined; out?: string | undefined; pace?: string | undefined; 'allow-paid'?: boolean | undefined; 'budget-inr'?: string | undefined }, io: Io, injected?: TtsProvider): Promise<number> {
+async function previewCommand(file: string, v: { config?: string | undefined; voice?: string | undefined; voices?: string | undefined; scene?: string | undefined; out?: string | undefined; pace?: string | undefined; 'allow-paid'?: boolean | undefined; 'budget-inr'?: string | undefined }, io: Io, injected?: TtsProvider): Promise<number> {
   const voices = (v.voices ?? need(v.voice, '--voice or --voices')).split(',').map((x) => x.trim()).filter(Boolean);
   if (voices.length === 0 || voices.length > 3) throw new AudioError('--voices takes 1 to 3 voice IDs to keep previews cheap');
   if (v['allow-paid'] !== true) throw new AudioError('preview calls a paid API: pass --allow-paid to confirm');
   const plan = JSON.parse(readFileSync(file, 'utf8')) as AudioPlan;
   if (plan.version !== 1 || !Array.isArray(plan.scenes)) throw new AudioError('not an audio plan');
   checkLocale(plan.locale);
-  for (const voice of voices) checkVoiceForLocale(voice, plan.locale);
+  for (const voice of voices) if (!voice.startsWith('svc-')) checkVoiceForLocale(voice, plan.locale);
   const scenes = plan.scenes.filter((s) => v.scene === undefined || s.sceneId === v.scene);
   const cue = scenes.flatMap((s) => s.cues)[0];
   if (!cue) throw new AudioError('no cue to preview');
@@ -150,18 +187,23 @@ async function previewCommand(file: string, v: { voice?: string | undefined; voi
   const cap = budgetCap(v['budget-inr']);
   const cache = new AudioCache(CACHE_ROOT());
   const ledger = new UsageLedger(cache);
-  const provider = injected ?? SarvamProvider.fromEnv();
+  const config = v.config ? loadConfig(v.config).config : undefined;
+  let standard: TtsProvider | undefined = injected;
+  let clone: TtsProvider | undefined;
   const dir = resolve(v.out ?? join(CACHE_ROOT(), 'preview'));
   mkdirSync(dir, { recursive: true });
   const written: string[] = [];
   for (const voice of voices) {
-    const input = { text: speechText(cue.text, plan.locale), locale: plan.locale, voice, pace: pace(v.pace) ?? 1 };
+    const isClone = voice.startsWith('svc-');
+    const input = { text: spokenText(cue.text, plan.locale, config), locale: plan.locale, voice, pace: pace(v.pace) ?? 1 };
+    if (isClone && billableChars(input.text) > CLONE_MAX_CHARS) throw new AudioError(`cloned-voice previews are limited to ${CLONE_MAX_CHARS} characters`);
+    const provider = isClone ? (clone ??= new CloneProvider()) : (standard ??= SarvamProvider.fromEnv());
     const key = cache.requestKey(provider, input);
     let raw = cache.getRaw(key)?.bytes;
     if (!raw) {
       ledger.acquire();
       try {
-        ledger.reserve(costInr(billableChars(input.text)), cap);
+        ledger.reserve(costFor(isClone ? 'clone' : 'sarvam', billableChars(input.text), config), cap);
         const out = await provider.synthesize(input);
         cache.putRaw(key, out);
         raw = out.bytes;

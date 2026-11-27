@@ -119,7 +119,7 @@ describe.skipIf(!hasFfmpeg)('pipeline (needs ffmpeg)', () => {
     const candidate = JSON.parse(readFileSync(join(dir, 'out', 'candidate.json'), 'utf8')) as { narration: { audio: string }[] };
     expect(candidate.narration.every((n) => n.audio.startsWith('aud-'))).toBe(true);
 
-    await expect(runPipeline({ ...base, scene: 'worked-example', voice: 'other' })).rejects.toThrow(/regenerate the whole variant/);
+    await expect(runPipeline({ ...base, scene: 'worked-example', voice: 'other' })).rejects.toThrow(/differs from the audio already generated/);
 
     const exported = exportBundle({ candidatePath: join(dir, 'out', 'candidate.json'), out: join(dir, 'export') });
     expect(existsSync(join(exported.dir, 'lesson.ves'))).toBe(true);

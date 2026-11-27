@@ -19,7 +19,7 @@ export interface AudioPlan {
 
 export interface OutputSettings {
   /** `import` for manually supplied files. */
-  provider: 'sarvam' | 'import';
+  provider: 'sarvam' | 'import' | 'mixed';
   locale: string;
   voice: string | null;
   pace: number;
@@ -37,8 +37,14 @@ export interface CueResult {
   sizeBytes: number;
   durationTicks: number;
   mime: string;
-  provenance: 'sarvam' | 'import';
+  provenance: 'sarvam' | 'clone' | 'import';
   requestId?: string;
+  voice?: string | null;
+  pace?: number;
+  speed?: number;
+  /** Hash of everything that shapes this cue's audio; absent in states from earlier versions. */
+  fingerprint?: string;
+  importSha256?: string;
 }
 
 export interface AudioState {

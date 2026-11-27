@@ -256,6 +256,10 @@ Provider setup: copy `tools/caretaker/caretaker.example.json` to `local/caretake
 agent tool. Keys are passed through environment variables, never stored in the repo. Reports go to
 `reports/<runId>/`. Exit codes: `0` ok, `1` a gate failed, `2` usage error.
 
+## Teaching rules
+
+Authoring rules for pedagogy, narration and review live in [`docs/teaching/`](docs/teaching/teaching-intelligence.md); the Caretaker prompts include them.
+
 ## Narration audio (local authoring, unverified)
 
 `npm run vession -- audio plan|voices|preview|generate|import|export` adds recorded teacher narration to a

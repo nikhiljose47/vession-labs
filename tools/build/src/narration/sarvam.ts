@@ -12,17 +12,19 @@ function readKeyFile(): string {
   try { return readFileSync(resolve('local', 'sarvam.key'), 'utf8').trim(); } catch { return ''; }
 }
 
+export function sarvamKey(): string {
+  const key = process.env['SARVAM_API_KEY'] || readKeyFile();
+  if (!key) throw new AudioError('SARVAM_API_KEY is not set; export it, or put it alone in git-ignored local/sarvam.key (never commit it)');
+  return key;
+}
+
 export class SarvamProvider implements TtsProvider {
   readonly name = 'sarvam';
   readonly model = MODEL;
 
   constructor(private readonly apiKey: string) {}
 
-  static fromEnv(): SarvamProvider {
-    const key = process.env['SARVAM_API_KEY'] || readKeyFile();
-    if (!key) throw new AudioError('SARVAM_API_KEY is not set; export it, or put it alone in git-ignored local/sarvam.key (never commit it)');
-    return new SarvamProvider(key);
-  }
+  static fromEnv(): SarvamProvider { return new SarvamProvider(sarvamKey()); }
 
   async synthesize(input: SynthesizeInput): Promise<SynthesizeOutput> {
     if (!(SARVAM_LOCALES as readonly string[]).includes(input.locale)) throw new AudioError(`unsupported locale ${input.locale}`);

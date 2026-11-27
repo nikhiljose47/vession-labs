@@ -1,5 +1,5 @@
 import { existsSync, lstatSync, readFileSync, realpathSync } from 'node:fs';
-import { isAbsolute, relative, resolve, sep } from 'node:path';
+import { isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { runReview } from './review.js';
 import { runImprove } from './improve.js';
@@ -79,6 +79,19 @@ function summarise(report: RunReport, dir: string | undefined, io: Io): number {
   return report.decision === 'OK' ? 0 : 1;
 }
 
+/** Appends the teaching-intelligence digest so a text-only provider receives the rules it cannot read from disk. */
+function withTeachingRules(template: string, root: string): string {
+  try {
+    const rules = readFileSync(join(root, 'docs', 'teaching', 'teaching-intelligence.md'), 'utf8');
+    return `${template}
+
+---
+Teaching rules (authoring guidance; follow them, and report any you could not satisfy):
+
+${rules}`;
+  } catch { return template; }
+}
+
 export async function main(argv: readonly string[], io: Io, root = fileURLToPath(new URL('../../..', import.meta.url))): Promise<number> {
   const [command, ...rest] = argv;
   if (command === 'doctor' && rest.length === 0) {
@@ -98,7 +111,8 @@ export async function main(argv: readonly string[], io: Io, root = fileURLToPath
     }
     const templates = ['create-v2.md', 'repair-v1.md'].map((name) => new URL(`../prompts/${name}`, import.meta.url));
     if (templates.some((t) => !existsSync(t))) { io.err('A prompt template is missing; reinstall the caretaker.\n'); return 1; }
-    const [promptTemplate, repairTemplate] = templates.map((t) => readFileSync(t, 'utf8')) as [string, string];
+    const [baseTemplate, repairTemplate] = templates.map((t) => readFileSync(t, 'utf8')) as [string, string];
+    const promptTemplate = withTeachingRules(baseTemplate, root);
     let provider: Provider | undefined;
     if (useProvider) {
       const loaded = loadProviderConfig(root);
@@ -132,7 +146,7 @@ export async function main(argv: readonly string[], io: Io, root = fileURLToPath
     if (!given || !id || [...given.keys()].some((k) => !known.includes(k)) || (useProvider && response !== undefined)) { io.err(USAGE); return 2; }
     const templatePath = new URL('../prompts/improve-lesson-v1.md', import.meta.url);
     if (!existsSync(templatePath)) { io.err('The improve prompt template is missing; reinstall the caretaker.\n'); return 1; }
-    const promptTemplate = readFileSync(templatePath, 'utf8');
+    const promptTemplate = withTeachingRules(readFileSync(templatePath, 'utf8'), root);
     let provider;
     if (useProvider) {
       const loaded = loadProviderConfig(root);

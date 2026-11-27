@@ -155,6 +155,14 @@ is an optional provider. Nothing it does reaches students or production.
 - Do not send private or licensed chapter text to a provider without the owner's say-so. `--provider`
   on the command line is that say-so, for that run only.
 
+## Teaching intelligence (v0.4)
+
+Lesson-generation agents and the Caretaker follow the authoring rules in [`docs/teaching/`](docs/teaching/teaching-intelligence.md)
+(entry point; academic, subject, examination, narration and rubric files hang off it). They are guidance for authors and
+reviewers, not runtime behaviour: no AI at playback and no change to the format or the clock. Never invent exam trends, syllabus
+coverage, question frequency or marking schemes; use only supplied, cited material. The rubric is review criteria; never fill a score.
+`caretaker create` and `improve` append the entry file to their prompts automatically.
+
 ## Narration audio (Vession Audio v0.2)
 
 Recorded teacher narration is an authoring-time feature owned by Vession's Node tooling
@@ -174,6 +182,12 @@ Audio never enters the browser packages, Angular, or the lesson schema.
   `candidate.json` or `state.json`.
 - **Scripts are spoken text.** No LaTeX or symbols a voice would misread; write mathematics as words
   ("two pi r"). Pauses come from plan gaps and punctuation; there is no SSML or emphasis markup.
+- **Voice cloning needs real consent.** Never enroll, rename or delete a personal voice on your own
+  initiative, and never with a recording the owner did not supply for that purpose. `audio voice add`
+  requires `--consent`, which only the voice owner (or someone with their explicit permission) may give.
+  Never commit, copy or print reference recordings, voice IDs' enrollment data or `local/vession-audio/voices.json`.
+- **Do not claim a setting changes the voice unless it is APPLIED.** `audio modulation` is the source of
+  truth; the personality, energy and similar profile fields are advisory script guidance only.
 - **Sync is cue-level only.** Do not claim word-level alignment, drift measurements or device playback.
 - **Human gates.** Listening review of the audio, choice of teacher voice, and Sarvam terms and disclosure
   checks belong to a person. Report them as NOT RUN until done. Do not edit the capability registry for audio.

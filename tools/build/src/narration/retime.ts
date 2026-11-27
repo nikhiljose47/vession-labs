@@ -10,7 +10,7 @@ const DURATION_OPS = new Set(['ANIMATE', 'REVEAL', 'MORPH', 'FOCUS', 'CAMERA', '
 const NARRATION_OPS = new Set(['NARRATE', 'STOP_NARRATION']);
 
 /** Build the monotonic mapping for one scene: alternating gaps and cue windows. */
-export function buildSegments(sceneDuration: number, cues: readonly PlanCue[], timings: ReadonlyMap<string, CueTiming>): Segment[] {
+export function buildSegments(sceneDuration: number, cues: readonly PlanCue[], timings: ReadonlyMap<string, CueTiming>, minGapTicks = 0): Segment[] {
   const segs: Segment[] = [];
   let oldPos = 0;
   let newPos = 0;
@@ -18,7 +18,7 @@ export function buildSegments(sceneDuration: number, cues: readonly PlanCue[], t
     const oldLen = oldEnd - oldStart;
     if (oldLen === 0) return;
     const timing = cue ? timings.get(cue.id) : undefined;
-    const newLen = timing ? timing.durationTicks : oldLen;
+    const newLen = timing ? timing.durationTicks : cue ? oldLen : Math.max(oldLen, minGapTicks && oldStart > 0 && oldEnd < sceneDuration ? minGapTicks : 0);
     segs.push({ oldStart, oldEnd, newStart: newPos, newEnd: newPos + newLen, ...(cue ? { cue } : {}) });
     newPos += newLen;
   };
@@ -46,7 +46,7 @@ export function makeMapper(segs: readonly Segment[], sceneDuration: number): (t:
  * Retime managed scenes from the original lesson. Unmanaged scenes and their narration are
  * untouched. Asset entries are the caller's job. Never mutates the input.
  */
-export function retime(original: SourceLesson, plan: AudioPlan, timings: ReadonlyMap<string, CueTiming>): SourceLesson {
+export function retime(original: SourceLesson, plan: AudioPlan, timings: ReadonlyMap<string, CueTiming>, minGapTicks = 0): SourceLesson {
   const lesson = structuredClone(original);
   const managed = new Map(plan.scenes.filter((s) => s.cues.length > 0).map((s) => [s.sceneId, s] as const));
   const narrationByScene = new Map<string, SourceNarration[]>();
@@ -54,7 +54,7 @@ export function retime(original: SourceLesson, plan: AudioPlan, timings: Readonl
   const scenes: SourceScene[] = lesson.scenes.map((scene) => {
     const planScene = managed.get(scene.id);
     if (!planScene) return scene;
-    const segs = buildSegments(scene.durationTicks, planScene.cues, timings);
+    const segs = buildSegments(scene.durationTicks, planScene.cues, timings, minGapTicks);
     const map = makeMapper(segs, scene.durationTicks);
     const fail = (i: number, field: string, why: string): never => {
       throw new AudioError(`scene "${scene.id}" event ${i} (${scene.events[i]?.op}) field ${field}: ${why}; widen or split the cue anchor`);

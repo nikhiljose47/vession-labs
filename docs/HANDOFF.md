@@ -32,6 +32,19 @@ Resize, rotate, pinch-zoom and 3D manipulation are **deferred** (they would need
 geometry, which no student-driven path does yet). Freehand answers and equation manipulation are
 **unsupported**. The registry explains each one; keep it truthful.
 
+## Teaching intelligence v0.4 (2026-11-27)
+
+Six authoring documents in `docs/teaching/` plus a small hook: `caretaker create` and `improve` append
+`teaching-intelligence.md` to their prompts, and `audio guide` points to it. No runtime, schema or format change.
+Not exercised against a real model or lesson; a person must judge the result.
+
+## Narration audio v0.3 (2026-11-27)
+
+Added: loudness normalization and opt-in cleanup, per-cue sources and voices (standard, cloned, imported, mixed),
+config and profile files, cloning client and private registry, cost and duration estimates, pronunciation
+dictionaries. Verified only with mocked-network and ffmpeg tests: no real enrollment or cloned speech was
+ever requested. See `VESSION_AUDIO_V0.3_IMPLEMENTATION_REPORT.md`.
+
 ## Narration audio (Vession Audio v0.2, 2026-11-27)
 
 Implemented and exercised once end to end: plan, voice audition, Sarvam generation, FFmpeg Opus encoding,

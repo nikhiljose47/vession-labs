@@ -29,3 +29,11 @@ Template 2 uses its first two variables as slope and intercept and displays axes
 to 10. Template 3 uses visible MCQ questions with concept `number-classification`;
 category names, correct choices and feedback come from each authored question.
 Selection provides the keyboard-accessible sorting interaction.
+
+## Narration audio bundle (unverified)
+
+After `vession audio export`, copy the locale folder to `local/audio/export/<locale>/`
+(`lesson.ves`, `manifest.json`, `assets/<sha256>`) and open `http://127.0.0.1:4173/?bundle=en-IN`.
+The demo verifies each audio file's SHA-256 and size against the manifest before handing the
+bytes to the player's existing recorded-audio path. Use the existing Mute button. Browser
+decoding and sync on real devices are NOT RUN.

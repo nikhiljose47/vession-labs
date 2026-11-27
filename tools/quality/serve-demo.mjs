@@ -16,6 +16,7 @@ const MIME = {
   '.js': 'text/javascript; charset=utf-8',
   '.map': 'application/json; charset=utf-8',
   '.ves': 'application/octet-stream',
+  '.json': 'application/json; charset=utf-8',
 };
 
 function allowedPath(pathname) {
@@ -23,6 +24,7 @@ function allowedPath(pathname) {
   if (pathname === '/packages/test-fixtures/golden/v1/minimal.ves') return pathname.slice(1);
   if (pathname === '/local/geometry-explorers.ves') return pathname.slice(1);
   if (pathname === '/local/graph-classification.ves') return pathname.slice(1);
+  if (/^\/local\/audio\/export\/[a-z]{2,3}-[A-Z]{2}\/(lesson\.ves|manifest\.json|assets\/[0-9a-f]{64})$/.test(pathname)) return pathname.slice(1);
   const match = /^\/packages\/(protocol|codec|runtime|player)\/dist\/[A-Za-z0-9_./-]+\.m?js$/.exec(pathname);
   return match ? pathname.slice(1) : null;
 }

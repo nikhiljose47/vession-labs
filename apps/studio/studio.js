@@ -254,6 +254,206 @@ $('save').addEventListener('click', () => { if (!state.name.startsWith('local/')
 $('save-copy').addEventListener('click', () => { const base = $('save-as').value.trim(); void save(`local/${base}.json`).catch((e) => say(e.message)); });
 fill($('fb-category'), CATEGORIES.map((c) => [c, c.replace('-', ' ')]));
 fill($('fb-severity'), SEVERITIES.map((s) => [s, s]));
+
+/* ---------- training & progress panel ---------- */
+const LIFECYCLE = ['open', 'triaged', 'proposed', 'implemented', 'verified', 'approved'];
+
+function el(tag, cls, text) {
+  const node = document.createElement(tag);
+  if (cls) node.className = cls;
+  if (text !== undefined) node.textContent = text;
+  return node;
+}
+
+function renderKpis(items) {
+  const counts = Object.fromEntries(LIFECYCLE.map((s) => [s, 0]));
+  for (const it of items) if (counts[it.state] !== undefined) counts[it.state]++;
+  const total = items.length;
+  const kpis = $('kpis');
+  kpis.replaceChildren();
+  const def = [
+    ['Total', total, 'k-total'],
+    ['Open', counts.open, 'k-open'],
+    ['In progress', counts.triaged + counts.proposed + counts.implemented, 'k-wip'],
+    ['Verified', counts.verified, 'k-verified'],
+    ['Approved', counts.approved, 'k-approved'],
+  ];
+  for (const [label, n, cls] of def) {
+    const box = el('div', `kpi ${cls}`);
+    box.append(el('span', 'n', String(n)), el('span', 'l', label));
+    kpis.append(box);
+  }
+  const bar = $('pbar');
+  bar.replaceChildren();
+  if (total === 0) { bar.style.display = 'none'; return; }
+  bar.style.display = '';
+  for (const state of LIFECYCLE) {
+    if (!counts[state]) continue;
+    const seg = el('div', `seg-${state}`);
+    seg.style.width = `${(counts[state] / total) * 100}%`;
+    seg.title = `${state}: ${counts[state]}`;
+    bar.append(seg);
+  }
+}
+
+function renderLifecycle(current) {
+  const bar = el('div', 'lifecycle');
+  const idx = LIFECYCLE.indexOf(current);
+  LIFECYCLE.forEach((state, i) => {
+    const step = el('span', `step${i < idx ? ' on' : ''}${i === idx ? ' cur' : ''}`, state);
+    bar.append(step);
+    if (i < LIFECYCLE.length - 1) bar.append(el('span', 'arrow', '→'));
+  });
+  return bar;
+}
+
+function renderFeedbackItem(item) {
+  const row = el('div', 'fb-row');
+  const head = el('div', 'fb-head');
+  head.append(el('span', 'fb-id', item.id));
+  const sev = el('span', `badge b-${item.severity || 'minor'}`, item.severity || '—');
+  head.append(sev);
+  head.append(el('span', 'badge', (item.category || '—').replace('-', ' ')));
+  head.append(el('span', `badge s-${item.state}`, item.state));
+  const where = el('span', 'fb-where', `${item.lessonId} · ${item.scene} @ tick ${item.tick} · ${item.device}`);
+  head.append(where);
+  head.addEventListener('click', () => row.classList.toggle('open'));
+  row.append(head);
+
+  const body = el('div', 'fb-body');
+  body.append(renderLifecycle(item.state));
+
+  const addField = (label, value) => {
+    const f = el('div', 'fb-field');
+    f.append(el('b', '', `${label}:`));
+    f.append(document.createTextNode(' ' + (value || '—')));
+    body.append(f);
+  };
+  addField('Observed', item.observed);
+  addField('Expected', item.expected);
+  if (item.object) addField('Object', item.object);
+
+  if (Number.isInteger(item.tick)) {
+    const seek = el('button', 'seek', `Seek player to tick ${item.tick}`);
+    seek.type = 'button';
+    seek.addEventListener('click', () => {
+      $('tick').value = String(item.tick);
+      $('tick').dispatchEvent(new Event('change'));
+    });
+    const f = el('div', 'fb-field');
+    f.append(seek);
+    body.append(f);
+  }
+
+  if (item.events && item.events.length > 0) {
+    body.append(el('div', 'fb-field').appendChild(el('b', '', 'History:')).parentNode);
+    const ul = el('ul');
+    for (const e of item.events) {
+      const li = el('li', 'evt', `${e.at?.slice(0, 19).replace('T', ' ') ?? ''}  ${e.from} → ${e.to}  (${e.by})  ${e.reason || ''}`);
+      ul.append(li);
+    }
+    body.append(ul);
+    const improveRun = item.events.find((e) => e.runId && e.runId.endsWith('-improve'));
+    if (improveRun) {
+      const link = el('button', 'seek', `View improve run ${improveRun.runId}`);
+      link.type = 'button';
+      link.addEventListener('click', () => void openRun(improveRun.runId));
+      const f = el('div', 'fb-field');
+      f.append(link);
+      body.append(f);
+    }
+  }
+
+  row.append(body);
+  return row;
+}
+
+async function refreshFeedback() {
+  try {
+    const { items } = await api('/api/feedback-list');
+    renderKpis(items);
+    const list = $('fb-list');
+    list.replaceChildren();
+    if (items.length === 0) {
+      list.append(el('p', 'muted', 'No feedback yet. Record one above to start training the lesson.'));
+      return;
+    }
+    for (const item of items.slice().reverse()) list.append(renderFeedbackItem(item));
+  } catch (error) {
+    $('fb-list').replaceChildren(el('p', 'muted', `Could not load feedback: ${error.message}`));
+  }
+}
+
+async function openRun(runId) {
+  showPane('runs');
+  try {
+    const run = await api(`/api/improve-run?id=${encodeURIComponent(runId)}`);
+    const list = $('run-list');
+    list.replaceChildren();
+    const details = el('details', 'run');
+    details.open = true;
+    const sum = el('summary', '', `${runId} — ${run.report?.lessonId ?? ''} — ${run.report?.decision ?? ''}`);
+    details.append(sum);
+    const inner = el('div');
+    if (run.plan) { inner.append(el('h3', '', 'Plan')); const p = el('pre', 'plan', run.plan); inner.append(p); }
+    if (run.diff) { inner.append(el('h3', '', 'Diff')); const p = el('pre', 'diff', run.diff); inner.append(p); }
+    if (run.report?.checks) {
+      inner.append(el('h3', '', 'Checks'));
+      const ul = el('ul');
+      for (const c of run.report.checks) ul.append(el('li', '', `${c.status} — ${c.name}: ${c.detail}`));
+      inner.append(ul);
+    }
+    details.append(inner);
+    list.append(details);
+  } catch (error) {
+    $('run-list').replaceChildren(el('p', 'muted', `Could not load run: ${error.message}`));
+  }
+}
+
+async function refreshRuns() {
+  try {
+    const { runs } = await api('/api/improve-runs');
+    const list = $('run-list');
+    list.replaceChildren();
+    if (runs.length === 0) { list.append(el('p', 'muted', 'No improve runs yet. Run: npm run caretaker -- improve --feedback <id>')); return; }
+    for (const r of runs) {
+      const details = el('details', 'run');
+      const sum = el('summary', '', `${r.runId} — ${r.lessonId} — ${r.decision}`);
+      details.append(sum);
+      details.addEventListener('toggle', async () => {
+        if (!details.open || details.dataset.loaded) return;
+        details.dataset.loaded = '1';
+        const inner = el('div');
+        inner.append(el('p', 'muted', 'Loading…'));
+        details.append(inner);
+        try {
+          const run = await api(`/api/improve-run?id=${encodeURIComponent(r.runId)}`);
+          inner.replaceChildren();
+          if (run.plan) { inner.append(el('h3', '', 'Plan')); inner.append(el('pre', 'plan', run.plan)); }
+          if (run.diff) { inner.append(el('h3', '', 'Diff')); inner.append(el('pre', 'diff', run.diff)); }
+        } catch (e) { inner.replaceChildren(el('p', 'muted', e.message)); }
+      });
+      list.append(details);
+    }
+  } catch (error) {
+    $('run-list').replaceChildren(el('p', 'muted', `Could not load runs: ${error.message}`));
+  }
+}
+
+function showPane(which) {
+  const fb = which === 'fb';
+  $('pane-fb').hidden = !fb;
+  $('pane-runs').hidden = fb;
+  $('tab-fb').classList.toggle('active', fb);
+  $('tab-runs').classList.toggle('active', !fb);
+  if (!fb) void refreshRuns();
+}
+$('tab-fb').addEventListener('click', () => showPane('fb'));
+$('tab-runs').addEventListener('click', () => showPane('runs'));
+$('tab-refresh').addEventListener('click', () => { void refreshFeedback(); if (!$('pane-runs').hidden) void refreshRuns(); });
+
+// Refresh feedback after recording so the new item shows up.
+$('fb-send').addEventListener('click', () => setTimeout(refreshFeedback, 200));
 window.addEventListener('pagehide', () => state.player?.destroy(), { once: true });
 
 try {
@@ -261,3 +461,4 @@ try {
   if (names.includes('fixtures/circle-starter.json')) await openSource('fixtures/circle-starter.json');
   else say('No lesson sources found.');
 } catch (error) { say(error.message); }
+void refreshFeedback();

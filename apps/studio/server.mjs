@@ -84,6 +84,65 @@ function listSources() {
 
 const historyDir = (name) => join(ROOT, 'local/lessons/.history', name.split('/')[1]);
 
+/** Read feedback.jsonl and events.jsonl, merge into one list with per-item event history. Read-only. */
+function listFeedback() {
+  const file = join(ROOT, 'local/feedback/feedback.jsonl');
+  const eventsFile = join(ROOT, 'local/feedback/events.jsonl');
+  const items = [];
+  if (existsSync(file)) {
+    for (const line of readFileSync(file, 'utf8').split('\n')) {
+      if (!line.trim()) continue;
+      try { items.push({ ...JSON.parse(line), events: [] }); } catch { /* skip malformed */ }
+    }
+  }
+  const byId = new Map(items.map((i) => [i.id, i]));
+  if (existsSync(eventsFile)) {
+    for (const line of readFileSync(eventsFile, 'utf8').split('\n')) {
+      if (!line.trim()) continue;
+      let event;
+      try { event = JSON.parse(line); } catch { continue; }
+      const target = byId.get(event.feedbackId);
+      if (target) target.events.push(event);
+    }
+  }
+  for (const item of items) {
+    const last = item.events[item.events.length - 1];
+    item.state = last ? last.to : (item.status ?? 'open');
+  }
+  return items;
+}
+
+const RUN_ID_RE = /^[0-9]{8}-[0-9]{6}-[a-z]+$/;
+const IMPROVE_ID_RE = /^[0-9]{8}-[0-9]{6}-improve$/;
+function listImproveRuns() {
+  const dir = join(ROOT, 'reports');
+  if (!existsSync(dir)) return [];
+  const runs = [];
+  for (const name of readdirSync(dir).sort().reverse()) {
+    if (!IMPROVE_ID_RE.test(name)) continue;
+    const reportPath = join(dir, name, 'report.json');
+    if (!existsSync(reportPath)) continue;
+    try {
+      const data = JSON.parse(readFileSync(reportPath, 'utf8'));
+      runs.push({ runId: data.runId ?? name, lessonId: data.lessonId ?? '', decision: data.decision ?? '', commands: data.commands ?? [] });
+    } catch { /* skip */ }
+    if (runs.length >= 50) break;
+  }
+  return runs;
+}
+const clip = (text, max) => (text.length > max ? `${text.slice(0, max)}\n… (truncated)` : text);
+function readImproveRun(runId) {
+  if (!RUN_ID_RE.test(runId) || !IMPROVE_ID_RE.test(runId)) return null;
+  const base = join(ROOT, 'reports', runId);
+  const reportPath = join(base, 'report.json');
+  if (!existsSync(reportPath)) return null;
+  let report;
+  try { report = JSON.parse(readFileSync(reportPath, 'utf8')); } catch { return null; }
+  const plan = existsSync(join(base, 'plan.md')) ? clip(readFileSync(join(base, 'plan.md'), 'utf8'), 20_000) : '';
+  const diff = existsSync(join(base, 'diff.txt')) ? clip(readFileSync(join(base, 'diff.txt'), 'utf8'), 20_000) : '';
+  return { report, plan, diff };
+}
+
 function allowedStatic(pathname) {
   if (pathname === '/' || pathname === '/apps/studio/index.html') return null; // served with the token
   if (pathname === '/apps/studio/studio.js') return pathname.slice(1);
@@ -169,6 +228,13 @@ const server = createServer(async (req, res) => {
         return existsSync(path) ? send(res, 200, { text: readFileSync(path, 'utf8') }) : fail(res, 404, 'unknown revision');
       }
       if (pathname === '/api/session') return send(res, 200, { runtimeVersion: runtimeVersion() });
+      if (pathname === '/api/feedback-list') return send(res, 200, { items: listFeedback() });
+      if (pathname === '/api/improve-runs') return send(res, 200, { runs: listImproveRuns() });
+      if (pathname === '/api/improve-run') {
+        const runId = url.searchParams.get('id') ?? '';
+        const run = readImproveRun(runId);
+        return run ? send(res, 200, run) : fail(res, 404, 'unknown run');
+      }
       const relativePath = allowedStatic(pathname);
       if (!relativePath) return fail(res, 404, 'not found');
       const actual = realpathSync(resolve(ROOT, relativePath));

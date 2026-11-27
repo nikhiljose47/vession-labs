@@ -36,7 +36,23 @@
       try {
         const geometry = new URLSearchParams(location.search).get('lesson') === 'geometry';
         const graph = new URLSearchParams(location.search).get('lesson') === 'graph';
-        const response = await fetch(graph ? '/local/graph-classification.ves' : geometry ? '/local/geometry-explorers.ves' : '/packages/test-fixtures/golden/v1/minimal.ves');
+        const bundle = new URLSearchParams(location.search).get('bundle');
+        if (bundle !== null && !/^[a-z]{2,3}-[A-Z]{2}$/.test(bundle)) throw new Error('bundle must be a locale such as en-IN');
+        const bundleRoot = bundle ? `/local/audio/export/${bundle}` : null;
+        let resolveAudioAsset;
+        if (bundleRoot) {
+          const manifest = await (await fetch(`${bundleRoot}/manifest.json`)).json();
+          resolveAudioAsset = async (assetId) => {
+            const entry = manifest.assets.find((a) => a.id === assetId);
+            if (!entry || !/^[0-9a-f]{64}$/.test(entry.sha256)) return null;
+            const r = await fetch(`${bundleRoot}/assets/${entry.sha256}`);
+            if (!r.ok) return null;
+            const bytes = new Uint8Array(await r.arrayBuffer());
+            const digest = Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', bytes)), (b) => b.toString(16).padStart(2, '0')).join('');
+            return digest === entry.sha256 && bytes.length === entry.sizeBytes ? bytes : null;
+          };
+        }
+        const response = await fetch(bundleRoot ? `${bundleRoot}/lesson.ves` : graph ? '/local/graph-classification.ves' : geometry ? '/local/geometry-explorers.ves' : '/packages/test-fixtures/golden/v1/minimal.ves');
         if (!response.ok) throw new Error(`Could not load lesson fixture (${response.status})`);
         const lesson = decodeLessonStrict(new Uint8Array(await response.arrayBuffer()));
         if (new URLSearchParams(location.search).has('component')) {
@@ -46,7 +62,7 @@
           host.append(player);
           await player.load(lesson);
         } else {
-          player = mountPlayer(host, lesson);
+          player = mountPlayer(host, lesson, resolveAudioAsset ? { resolveAudioAsset } : undefined);
         }
         message.textContent = 'Ready. Start playback with the Play button. This demo loads no external assets.';
         host.addEventListener('error', (event) => {

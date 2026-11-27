@@ -1,0 +1,8468 @@
+{
+  "schemaVersion": 1,
+  "metadata": {
+    "lessonId": "matrices-as-motion-meaning-and-real-world-ranking",
+    "revision": 1,
+    "title": "Matrices as Motion, Meaning and Real-World Ranking",
+    "locale": "en-IN",
+    "classLevel": 12,
+    "subject": "Mathematics",
+    "chapter": "Matrices as Motion, Meaning and Real-World Ranking",
+    "division": "A",
+    "objectives": [
+      "See a matrix as a transformation, not just a table of numbers.",
+      "Understand matrix-vector and matrix-matrix multiplication through basis vectors and composition.",
+      "Connect matrices to one real application: ranking linked web pages."
+    ],
+    "sourceRefs": [
+      "Imported from a vession.external-source.proposal file; no syllabus alignment has been verified"
+    ],
+    "layout": 0
+  },
+  "main": [
+    "lesson"
+  ],
+  "scenes": [
+    {
+      "id": "lesson",
+      "title": "Matrices as Motion, Meaning and Real-World Ranking",
+      "durationTicks": 9000,
+      "view": [
+        8160,
+        3140
+      ],
+      "events": [
+        {
+          "tick": 0,
+          "op": "ADD",
+          "id": "intro_card1_t",
+          "kind": "line",
+          "geom": [
+            272,
+            408,
+            1972,
+            408
+          ],
+          "layer": 5,
+          "style": {
+            "color": "#2563EB",
+            "width": 20
+          }
+        },
+        {
+          "tick": 0,
+          "op": "REVEAL",
+          "id": "intro_card1_t",
+          "duration": 8,
+          "mode": 0
+        },
+        {
+          "tick": 0,
+          "op": "ADD",
+          "id": "intro_card1_r",
+          "kind": "line",
+          "geom": [
+            1972,
+            408,
+            1972,
+            1224
+          ],
+          "layer": 6,
+          "style": {
+            "color": "#2563EB",
+            "width": 20
+          }
+        },
+        {
+          "tick": 0,
+          "op": "REVEAL",
+          "id": "intro_card1_r",
+          "duration": 8,
+          "mode": 0
+        },
+        {
+          "tick": 0,
+          "op": "ADD",
+          "id": "intro_card1_b",
+          "kind": "line",
+          "geom": [
+            1972,
+            1224,
+            272,
+            1224
+          ],
+          "layer": 7,
+          "style": {
+            "color": "#2563EB",
+            "width": 20
+          }
+        },
+        {
+          "tick": 0,
+          "op": "REVEAL",
+          "id": "intro_card1_b",
+          "duration": 8,
+          "mode": 0
+        },
+        {
+          "tick": 0,
+          "op": "ADD",
+          "id": "intro_card1_l",
+          "kind": "line",
+          "geom": [
+            272,
+            1224,
+            272,
+            408
+          ],
+          "layer": 8,
+          "style": {
+            "color": "#2563EB",
+            "width": 20
+          }
+        },
+        {
+          "tick": 0,
+          "op": "REVEAL",
+          "id": "intro_card1_l",
+          "duration": 8,
+          "mode": 0
+        },
+        {
+          "tick": 0,
+          "op": "ADD",
+          "id": "intro_card2_t",
+          "kind": "line",
+          "geom": [
+            2176,
+            408,
+            3876,
+            408
+          ],
+          "layer": 11,
+          "style": {
+            "color": "#16A34A",
+            "width": 20
+          }
+        },
+        {
+          "tick": 0,
+          "op": "REVEAL",
+          "id": "intro_card2_t",
+          "duration": 8,
+          "mode": 0
+        },
+        {
+          "tick": 0,
+          "op": "ADD",
+          "id": "intro_card2_r",
+          "kind": "line",
+          "geom": [
+            3876,
+            408,
+            3876,
+            1224
+          ],
+          "layer": 12,
+          "style": {
+            "color": "#16A34A",
+            "width": 20
+          }
+        },
+        {
+          "tick": 0,
+          "op": "REVEAL",
+          "id": "intro_card2_r",
+          "duration": 8,
+          "mode": 0
+        },
+        {
+          "tick": 0,
+          "op": "ADD",
+          "id": "intro_card2_b",
+          "kind": "line",
+          "geom": [
+            3876,
+            1224,
+            2176,
+            1224
+          ],
+          "layer": 13,
+          "style": {
+            "color": "#16A34A",
+            "width": 20
+          }
+        },
+        {
+          "tick": 0,
+          "op": "REVEAL",
+          "id": "intro_card2_b",
+          "duration": 8,
+          "mode": 0
+        },
+        {
+          "tick": 0,
+          "op": "ADD",
+          "id": "intro_card2_l",
+          "kind": "line",
+          "geom": [
+            2176,
+            1224,
+            2176,
+            408
+          ],
+          "layer": 14,
+          "style": {
+            "color": "#16A34A",
+            "width": 20
+          }
+        },
+        {
+          "tick": 0,
+          "op": "REVEAL",
+          "id": "intro_card2_l",
+          "duration": 8,
+          "mode": 0
+        },
+        {
+          "tick": 0,
+          "op": "ADD",
+          "id": "intro_card3_t",
+          "kind": "line",
+          "geom": [
+            4080,
+            408,
+            5780,
+            408
+          ],
+          "layer": 17,
+          "style": {
+            "color": "#F59E0B",
+            "width": 20
+          }
+        },
+        {
+          "tick": 0,
+          "op": "REVEAL",
+          "id": "intro_card3_t",
+          "duration": 8,
+          "mode": 0
+        },
+        {
+          "tick": 0,
+          "op": "ADD",
+          "id": "intro_card3_r",
+          "kind": "line",
+          "geom": [
+            5780,
+            408,
+            5780,
+            1224
+          ],
+          "layer": 18,
+          "style": {
+            "color": "#F59E0B",
+            "width": 20
+          }
+        },
+        {
+          "tick": 0,
+          "op": "REVEAL",
+          "id": "intro_card3_r",
+          "duration": 8,
+          "mode": 0
+        },
+        {
+          "tick": 0,
+          "op": "ADD",
+          "id": "intro_card3_b",
+          "kind": "line",
+          "geom": [
+            5780,
+            1224,
+            4080,
+            1224
+          ],
+          "layer": 19,
+          "style": {
+            "color": "#F59E0B",
+            "width": 20
+          }
+        },
+        {
+          "tick": 0,
+          "op": "REVEAL",
+          "id": "intro_card3_b",
+          "duration": 8,
+          "mode": 0
+        },
+        {
+          "tick": 0,
+          "op": "ADD",
+          "id": "intro_card3_l",
+          "kind": "line",
+          "geom": [
+            4080,
+            1224,
+            4080,
+            408
+          ],
+          "layer": 20,
+          "style": {
+            "color": "#F59E0B",
+            "width": 20
+          }
+        },
+        {
+          "tick": 0,
+          "op": "REVEAL",
+          "id": "intro_card3_l",
+          "duration": 8,
+          "mode": 0
+        },
+        {
+          "tick": 0,
+          "op": "ADD",
+          "id": "intro_card4_t",
+          "kind": "line",
+          "geom": [
+            5984,
+            408,
+            7684,
+            408
+          ],
+          "layer": 23,
+          "style": {
+            "color": "#7C3AED",
+            "width": 20
+          }
+        },
+        {
+          "tick": 0,
+          "op": "REVEAL",
+          "id": "intro_card4_t",
+          "duration": 8,
+          "mode": 0
+        },
+        {
+          "tick": 0,
+          "op": "ADD",
+          "id": "intro_card4_r",
+          "kind": "line",
+          "geom": [
+            7684,
+            408,
+            7684,
+            1224
+          ],
+          "layer": 24,
+          "style": {
+            "color": "#7C3AED",
+            "width": 20
+          }
+        },
+        {
+          "tick": 0,
+          "op": "REVEAL",
+          "id": "intro_card4_r",
+          "duration": 8,
+          "mode": 0
+        },
+        {
+          "tick": 0,
+          "op": "ADD",
+          "id": "intro_card4_b",
+          "kind": "line",
+          "geom": [
+            7684,
+            1224,
+            5984,
+            1224
+          ],
+          "layer": 25,
+          "style": {
+            "color": "#7C3AED",
+            "width": 20
+          }
+        },
+        {
+          "tick": 0,
+          "op": "REVEAL",
+          "id": "intro_card4_b",
+          "duration": 8,
+          "mode": 0
+        },
+        {
+          "tick": 0,
+          "op": "ADD",
+          "id": "intro_card4_l",
+          "kind": "line",
+          "geom": [
+            5984,
+            1224,
+            5984,
+            408
+          ],
+          "layer": 26,
+          "style": {
+            "color": "#7C3AED",
+            "width": 20
+          }
+        },
+        {
+          "tick": 0,
+          "op": "REVEAL",
+          "id": "intro_card4_l",
+          "duration": 8,
+          "mode": 0
+        },
+        {
+          "tick": 0,
+          "op": "ADD",
+          "id": "intro_t1_l0",
+          "kind": "diagramText",
+          "geom": [
+            1122,
+            653,
+            "Image",
+            1
+          ],
+          "layer": 9,
+          "style": {
+            "color": "#2563EB",
+            "fontSize": [
+              1,
+              204
+            ]
+          }
+        },
+        {
+          "tick": 0,
+          "op": "ADD",
+          "id": "intro_t1_l1",
+          "kind": "diagramText",
+          "geom": [
+            1122,
+            918,
+            "pixels",
+            1
+          ],
+          "layer": 10,
+          "style": {
+            "color": "#2563EB",
+            "fontSize": [
+              1,
+              204
+            ]
+          }
+        },
+        {
+          "tick": 0,
+          "op": "ADD",
+          "id": "intro_t2_l0",
+          "kind": "diagramText",
+          "geom": [
+            3026,
+            653,
+            "Scores",
+            1
+          ],
+          "layer": 15,
+          "style": {
+            "color": "#15803D",
+            "fontSize": [
+              1,
+              204
+            ]
+          }
+        },
+        {
+          "tick": 0,
+          "op": "ADD",
+          "id": "intro_t2_l1",
+          "kind": "diagramText",
+          "geom": [
+            3026,
+            918,
+            "and data",
+            1
+          ],
+          "layer": 16,
+          "style": {
+            "color": "#15803D",
+            "fontSize": [
+              1,
+              204
+            ]
+          }
+        },
+        {
+          "tick": 0,
+          "op": "ADD",
+          "id": "intro_t3_l0",
+          "kind": "diagramText",
+          "geom": [
+            4930,
+            653,
+            "Motion",
+            1
+          ],
+          "layer": 21,
+          "style": {
+            "color": "#B45309",
+            "fontSize": [
+              1,
+              204
+            ]
+          }
+        },
+        {
+          "tick": 0,
+          "op": "ADD",
+          "id": "intro_t3_l1",
+          "kind": "diagramText",
+          "geom": [
+            4930,
+            918,
+            "and shape",
+            1
+          ],
+          "layer": 22,
+          "style": {
+            "color": "#B45309",
+            "fontSize": [
+              1,
+              204
+            ]
+          }
+        },
+        {
+          "tick": 0,
+          "op": "ADD",
+          "id": "intro_t4_l0",
+          "kind": "diagramText",
+          "geom": [
+            6834,
+            653,
+            "Web",
+            1
+          ],
+          "layer": 27,
+          "style": {
+            "color": "#7C3AED",
+            "fontSize": [
+              1,
+              204
+            ]
+          }
+        },
+        {
+          "tick": 0,
+          "op": "ADD",
+          "id": "intro_t4_l1",
+          "kind": "diagramText",
+          "geom": [
+            6834,
+            918,
+            "ranking",
+            1
+          ],
+          "layer": 28,
+          "style": {
+            "color": "#7C3AED",
+            "fontSize": [
+              1,
+              204
+            ]
+          }
+        },
+        {
+          "tick": 0,
+          "op": "ADD",
+          "id": "intro_mlabel_l0",
+          "kind": "diagramText",
+          "geom": [
+            2312,
+            1715,
+            "A matrix can organize numbers, transform",
+            1
+          ],
+          "layer": 29,
+          "style": {
+            "color": "#111111",
+            "fontSize": [
+              1,
+              177
+            ]
+          }
+        },
+        {
+          "tick": 0,
+          "op": "ADD",
+          "id": "intro_mlabel_l1",
+          "kind": "diagramText",
+          "geom": [
+            2312,
+            1945,
+            "space, and power real systems.",
+            1
+          ],
+          "layer": 30,
+          "style": {
+            "color": "#111111",
+            "fontSize": [
+              1,
+              177
+            ]
+          }
+        },
+        {
+          "tick": 0,
+          "op": "ADD",
+          "id": "intro_mat_r0c0",
+          "kind": "diagramText",
+          "geom": [
+            6149,
+            2013,
+            "2",
+            1
+          ],
+          "layer": 31,
+          "style": {
+            "color": "#DC2626",
+            "fontSize": [
+              1,
+              272
+            ]
+          }
+        },
+        {
+          "tick": 0,
+          "op": "ADD",
+          "id": "intro_mat_r0c1",
+          "kind": "diagramText",
+          "geom": [
+            6635,
+            2013,
+            "1",
+            1
+          ],
+          "layer": 32,
+          "style": {
+            "color": "#DC2626",
+            "fontSize": [
+              1,
+              272
+            ]
+          }
+        },
+        {
+          "tick": 0,
+          "op": "ADD",
+          "id": "intro_mat_r1c0",
+          "kind": "diagramText",
+          "geom": [
+            6149,
+            2394,
+            "-1",
+            1
+          ],
+          "layer": 33,
+          "style": {
+            "color": "#DC2626",
+            "fontSize": [
+              1,
+              272
+            ]
+          }
+        },
+        {
+          "tick": 0,
+          "op": "ADD",
+          "id": "intro_mat_r1c1",
+          "kind": "diagramText",
+          "geom": [
+            6635,
+            2394,
+            "3",
+            1
+          ],
+          "layer": 34,
+          "style": {
+            "color": "#DC2626",
+            "fontSize": [
+              1,
+              272
+            ]
+          }
+        },
+        {
+          "tick": 0,
+          "op": "ADD",
+          "id": "intro_mat_lv",
+          "kind": "line",
+          "geom": [
+            5824,
+            1727,
+            5824,
+            2489
+          ],
+          "layer": 35,
+          "style": {
+            "color": "#DC2626",
+            "width": 20
+          }
+        },
+        {
+          "tick": 0,
+          "op": "ADD",
+          "id": "intro_mat_lt",
+          "kind": "line",
+          "geom": [
+            5824,
+            1727,
+            5905,
+            1727
+          ],
+          "layer": 36,
+          "style": {
+            "color": "#DC2626",
+            "width": 20
+          }
+        },
+        {
+          "tick": 0,
+          "op": "ADD",
+          "id": "intro_mat_lb",
+          "kind": "line",
+          "geom": [
+            5824,
+            2489,
+            5905,
+            2489
+          ],
+          "layer": 37,
+          "style": {
+            "color": "#DC2626",
+            "width": 20
+          }
+        },
+        {
+          "tick": 0,
+          "op": "ADD",
+          "id": "intro_mat_rv",
+          "kind": "line",
+          "geom": [
+            6961,
+            1727,
+            6961,
+            2489
+          ],
+          "layer": 38,
+          "style": {
+            "color": "#DC2626",
+            "width": 20
+          }
+        },
+        {
+          "tick": 0,
+          "op": "ADD",
+          "id": "intro_mat_rt",
+          "kind": "line",
+          "geom": [
+            6961,
+            1727,
+            6879,
+            1727
+          ],
+          "layer": 39,
+          "style": {
+            "color": "#DC2626",
+            "width": 20
+          }
+        },
+        {
+          "tick": 0,
+          "op": "ADD",
+          "id": "intro_mat_rb",
+          "kind": "line",
+          "geom": [
+            6961,
+            2489,
+            6879,
+            2489
+          ],
+          "layer": 40,
+          "style": {
+            "color": "#DC2626",
+            "width": 20
+          }
+        },
+        {
+          "tick": 0,
+          "op": "ADD",
+          "id": "flow_title",
+          "kind": "reflowText",
+          "geom": [
+            1,
+            0,
+            "Matrices as Motion, Meaning and Real-World Ranking 15 min"
+          ]
+        },
+        {
+          "tick": 0,
+          "op": "ADD",
+          "id": "flow_explanation",
+          "kind": "reflowText",
+          "geom": [
+            2,
+            0,
+            "A matrix is more than a table. It can store, transform and relate information. We begin with intuition first, then structure, then a real-world use."
+          ]
+        },
+        {
+          "tick": 180,
+          "op": "SET_TEXT",
+          "id": "flow_explanation",
+          "text": "Think of a matrix as a machine that acts on vectors or passes information forward. We will keep the text light and let pictures do the work."
+        },
+        {
+          "tick": 500,
+          "op": "ADD",
+          "id": "Ae1",
+          "kind": "line",
+          "geom": [
+            5576,
+            1632,
+            6052,
+            1870
+          ],
+          "layer": 85,
+          "style": {
+            "color": "#2563EB",
+            "width": 34
+          }
+        },
+        {
+          "tick": 500,
+          "op": "REVEAL",
+          "id": "Ae1",
+          "duration": 12,
+          "mode": 0
+        },
+        {
+          "tick": 500,
+          "op": "ADD",
+          "id": "Ae2",
+          "kind": "line",
+          "geom": [
+            5576,
+            1632,
+            5814,
+            918
+          ],
+          "layer": 87,
+          "style": {
+            "color": "#F59E0B",
+            "width": 34
+          }
+        },
+        {
+          "tick": 500,
+          "op": "REVEAL",
+          "id": "Ae2",
+          "duration": 12,
+          "mode": 0
+        },
+        {
+          "tick": 500,
+          "op": "ADD",
+          "id": "e1",
+          "kind": "line",
+          "geom": [
+            1632,
+            1632,
+            1870,
+            1632
+          ],
+          "layer": 81,
+          "style": {
+            "color": "#2563EB",
+            "width": 34
+          }
+        },
+        {
+          "tick": 500,
+          "op": "REVEAL",
+          "id": "e1",
+          "duration": 12,
+          "mode": 0
+        },
+        {
+          "tick": 500,
+          "op": "ADD",
+          "id": "e2",
+          "kind": "line",
+          "geom": [
+            1632,
+            1632,
+            1632,
+            1394
+          ],
+          "layer": 83,
+          "style": {
+            "color": "#F59E0B",
+            "width": 34
+          }
+        },
+        {
+          "tick": 500,
+          "op": "REVEAL",
+          "id": "e2",
+          "duration": 12,
+          "mode": 0
+        },
+        {
+          "tick": 500,
+          "op": "SET_VISIBLE",
+          "id": "intro_t1_l0",
+          "visible": false
+        },
+        {
+          "tick": 500,
+          "op": "SET_VISIBLE",
+          "id": "intro_t1_l1",
+          "visible": false
+        },
+        {
+          "tick": 500,
+          "op": "SET_VISIBLE",
+          "id": "intro_mlabel_l0",
+          "visible": false
+        },
+        {
+          "tick": 500,
+          "op": "SET_VISIBLE",
+          "id": "intro_mlabel_l1",
+          "visible": false
+        },
+        {
+          "tick": 500,
+          "op": "SET_VISIBLE",
+          "id": "intro_card2_t",
+          "visible": false
+        },
+        {
+          "tick": 500,
+          "op": "SET_VISIBLE",
+          "id": "intro_card2_r",
+          "visible": false
+        },
+        {
+          "tick": 500,
+          "op": "SET_VISIBLE",
+          "id": "intro_card2_b",
+          "visible": false
+        },
+        {
+          "tick": 500,
+          "op": "SET_VISIBLE",
+          "id": "intro_card2_l",
+          "visible": false
+        },
+        {
+          "tick": 500,
+          "op": "SET_VISIBLE",
+          "id": "intro_t4_l0",
+          "visible": false
+        },
+        {
+          "tick": 500,
+          "op": "SET_VISIBLE",
+          "id": "intro_t4_l1",
+          "visible": false
+        },
+        {
+          "tick": 500,
+          "op": "SET_VISIBLE",
+          "id": "intro_mat_r0c0",
+          "visible": false
+        },
+        {
+          "tick": 500,
+          "op": "SET_VISIBLE",
+          "id": "intro_mat_r0c1",
+          "visible": false
+        },
+        {
+          "tick": 500,
+          "op": "SET_VISIBLE",
+          "id": "intro_mat_r1c0",
+          "visible": false
+        },
+        {
+          "tick": 500,
+          "op": "SET_VISIBLE",
+          "id": "intro_mat_r1c1",
+          "visible": false
+        },
+        {
+          "tick": 500,
+          "op": "SET_VISIBLE",
+          "id": "intro_mat_lv",
+          "visible": false
+        },
+        {
+          "tick": 500,
+          "op": "SET_VISIBLE",
+          "id": "intro_mat_lt",
+          "visible": false
+        },
+        {
+          "tick": 500,
+          "op": "SET_VISIBLE",
+          "id": "intro_mat_lb",
+          "visible": false
+        },
+        {
+          "tick": 500,
+          "op": "SET_VISIBLE",
+          "id": "intro_mat_rv",
+          "visible": false
+        },
+        {
+          "tick": 500,
+          "op": "SET_VISIBLE",
+          "id": "intro_mat_rt",
+          "visible": false
+        },
+        {
+          "tick": 500,
+          "op": "SET_VISIBLE",
+          "id": "intro_mat_rb",
+          "visible": false
+        },
+        {
+          "tick": 500,
+          "op": "SET_VISIBLE",
+          "id": "intro_card4_t",
+          "visible": false
+        },
+        {
+          "tick": 500,
+          "op": "SET_VISIBLE",
+          "id": "intro_card4_r",
+          "visible": false
+        },
+        {
+          "tick": 500,
+          "op": "SET_VISIBLE",
+          "id": "intro_card4_b",
+          "visible": false
+        },
+        {
+          "tick": 500,
+          "op": "SET_VISIBLE",
+          "id": "intro_card4_l",
+          "visible": false
+        },
+        {
+          "tick": 500,
+          "op": "SET_VISIBLE",
+          "id": "intro_t3_l0",
+          "visible": false
+        },
+        {
+          "tick": 500,
+          "op": "SET_VISIBLE",
+          "id": "intro_t3_l1",
+          "visible": false
+        },
+        {
+          "tick": 500,
+          "op": "SET_VISIBLE",
+          "id": "intro_t2_l0",
+          "visible": false
+        },
+        {
+          "tick": 500,
+          "op": "SET_VISIBLE",
+          "id": "intro_t2_l1",
+          "visible": false
+        },
+        {
+          "tick": 500,
+          "op": "SET_VISIBLE",
+          "id": "intro_card1_t",
+          "visible": false
+        },
+        {
+          "tick": 500,
+          "op": "SET_VISIBLE",
+          "id": "intro_card1_r",
+          "visible": false
+        },
+        {
+          "tick": 500,
+          "op": "SET_VISIBLE",
+          "id": "intro_card1_b",
+          "visible": false
+        },
+        {
+          "tick": 500,
+          "op": "SET_VISIBLE",
+          "id": "intro_card1_l",
+          "visible": false
+        },
+        {
+          "tick": 500,
+          "op": "SET_VISIBLE",
+          "id": "intro_card3_t",
+          "visible": false
+        },
+        {
+          "tick": 500,
+          "op": "SET_VISIBLE",
+          "id": "intro_card3_r",
+          "visible": false
+        },
+        {
+          "tick": 500,
+          "op": "SET_VISIBLE",
+          "id": "intro_card3_b",
+          "visible": false
+        },
+        {
+          "tick": 500,
+          "op": "SET_VISIBLE",
+          "id": "intro_card3_l",
+          "visible": false
+        },
+        {
+          "tick": 500,
+          "op": "ADD",
+          "id": "bL_vx_-4",
+          "kind": "line",
+          "geom": [
+            680,
+            680,
+            680,
+            2584
+          ],
+          "layer": 41,
+          "style": {
+            "color": "#9CA3AF",
+            "width": 7
+          }
+        },
+        {
+          "tick": 500,
+          "op": "ADD",
+          "id": "bL_hy_-4",
+          "kind": "line",
+          "geom": [
+            680,
+            680,
+            2584,
+            680
+          ],
+          "layer": 42,
+          "style": {
+            "color": "#9CA3AF",
+            "width": 7
+          }
+        },
+        {
+          "tick": 500,
+          "op": "ADD",
+          "id": "bL_vx_-3",
+          "kind": "line",
+          "geom": [
+            918,
+            680,
+            918,
+            2584
+          ],
+          "layer": 43,
+          "style": {
+            "color": "#9CA3AF",
+            "width": 7
+          }
+        },
+        {
+          "tick": 500,
+          "op": "ADD",
+          "id": "bL_hy_-3",
+          "kind": "line",
+          "geom": [
+            680,
+            918,
+            2584,
+            918
+          ],
+          "layer": 44,
+          "style": {
+            "color": "#9CA3AF",
+            "width": 7
+          }
+        },
+        {
+          "tick": 500,
+          "op": "ADD",
+          "id": "bL_vx_-2",
+          "kind": "line",
+          "geom": [
+            1156,
+            680,
+            1156,
+            2584
+          ],
+          "layer": 45,
+          "style": {
+            "color": "#9CA3AF",
+            "width": 7
+          }
+        },
+        {
+          "tick": 500,
+          "op": "ADD",
+          "id": "bL_hy_-2",
+          "kind": "line",
+          "geom": [
+            680,
+            1156,
+            2584,
+            1156
+          ],
+          "layer": 46,
+          "style": {
+            "color": "#9CA3AF",
+            "width": 7
+          }
+        },
+        {
+          "tick": 500,
+          "op": "ADD",
+          "id": "bL_vx_-1",
+          "kind": "line",
+          "geom": [
+            1394,
+            680,
+            1394,
+            2584
+          ],
+          "layer": 47,
+          "style": {
+            "color": "#9CA3AF",
+            "width": 7
+          }
+        },
+        {
+          "tick": 500,
+          "op": "ADD",
+          "id": "bL_hy_-1",
+          "kind": "line",
+          "geom": [
+            680,
+            1394,
+            2584,
+            1394
+          ],
+          "layer": 48,
+          "style": {
+            "color": "#9CA3AF",
+            "width": 7
+          }
+        },
+        {
+          "tick": 500,
+          "op": "ADD",
+          "id": "bL_vx_0",
+          "kind": "line",
+          "geom": [
+            1632,
+            680,
+            1632,
+            2584
+          ],
+          "layer": 49,
+          "style": {
+            "color": "#9CA3AF",
+            "width": 7
+          }
+        },
+        {
+          "tick": 500,
+          "op": "ADD",
+          "id": "bL_hy_0",
+          "kind": "line",
+          "geom": [
+            680,
+            1632,
+            2584,
+            1632
+          ],
+          "layer": 50,
+          "style": {
+            "color": "#9CA3AF",
+            "width": 7
+          }
+        },
+        {
+          "tick": 500,
+          "op": "ADD",
+          "id": "bL_vx_1",
+          "kind": "line",
+          "geom": [
+            1870,
+            680,
+            1870,
+            2584
+          ],
+          "layer": 51,
+          "style": {
+            "color": "#9CA3AF",
+            "width": 7
+          }
+        },
+        {
+          "tick": 500,
+          "op": "ADD",
+          "id": "bL_hy_1",
+          "kind": "line",
+          "geom": [
+            680,
+            1870,
+            2584,
+            1870
+          ],
+          "layer": 52,
+          "style": {
+            "color": "#9CA3AF",
+            "width": 7
+          }
+        },
+        {
+          "tick": 500,
+          "op": "ADD",
+          "id": "bL_vx_2",
+          "kind": "line",
+          "geom": [
+            2108,
+            680,
+            2108,
+            2584
+          ],
+          "layer": 53,
+          "style": {
+            "color": "#9CA3AF",
+            "width": 7
+          }
+        },
+        {
+          "tick": 500,
+          "op": "ADD",
+          "id": "bL_hy_2",
+          "kind": "line",
+          "geom": [
+            680,
+            2108,
+            2584,
+            2108
+          ],
+          "layer": 54,
+          "style": {
+            "color": "#9CA3AF",
+            "width": 7
+          }
+        },
+        {
+          "tick": 500,
+          "op": "ADD",
+          "id": "bL_vx_3",
+          "kind": "line",
+          "geom": [
+            2346,
+            680,
+            2346,
+            2584
+          ],
+          "layer": 55,
+          "style": {
+            "color": "#9CA3AF",
+            "width": 7
+          }
+        },
+        {
+          "tick": 500,
+          "op": "ADD",
+          "id": "bL_hy_3",
+          "kind": "line",
+          "geom": [
+            680,
+            2346,
+            2584,
+            2346
+          ],
+          "layer": 56,
+          "style": {
+            "color": "#9CA3AF",
+            "width": 7
+          }
+        },
+        {
+          "tick": 500,
+          "op": "ADD",
+          "id": "bL_vx_4",
+          "kind": "line",
+          "geom": [
+            2584,
+            680,
+            2584,
+            2584
+          ],
+          "layer": 57,
+          "style": {
+            "color": "#9CA3AF",
+            "width": 7
+          }
+        },
+        {
+          "tick": 500,
+          "op": "ADD",
+          "id": "bL_hy_4",
+          "kind": "line",
+          "geom": [
+            680,
+            2584,
+            2584,
+            2584
+          ],
+          "layer": 58,
+          "style": {
+            "color": "#9CA3AF",
+            "width": 7
+          }
+        },
+        {
+          "tick": 500,
+          "op": "ADD",
+          "id": "bL_xaxis",
+          "kind": "line",
+          "geom": [
+            612,
+            1632,
+            2652,
+            1632
+          ],
+          "layer": 59,
+          "style": {
+            "color": "#111111",
+            "width": 20
+          }
+        },
+        {
+          "tick": 500,
+          "op": "ADD",
+          "id": "bL_yaxis",
+          "kind": "line",
+          "geom": [
+            1632,
+            2652,
+            1632,
+            612
+          ],
+          "layer": 60,
+          "style": {
+            "color": "#111111",
+            "width": 20
+          }
+        },
+        {
+          "tick": 500,
+          "op": "ADD",
+          "id": "bR_vx_-4",
+          "kind": "line",
+          "geom": [
+            4624,
+            680,
+            4624,
+            2584
+          ],
+          "layer": 61,
+          "style": {
+            "color": "#D1D5DB",
+            "width": 7
+          }
+        },
+        {
+          "tick": 500,
+          "op": "ADD",
+          "id": "bR_hy_-4",
+          "kind": "line",
+          "geom": [
+            4624,
+            680,
+            6528,
+            680
+          ],
+          "layer": 62,
+          "style": {
+            "color": "#D1D5DB",
+            "width": 7
+          }
+        },
+        {
+          "tick": 500,
+          "op": "ADD",
+          "id": "bR_vx_-3",
+          "kind": "line",
+          "geom": [
+            4862,
+            680,
+            4862,
+            2584
+          ],
+          "layer": 63,
+          "style": {
+            "color": "#D1D5DB",
+            "width": 7
+          }
+        },
+        {
+          "tick": 500,
+          "op": "ADD",
+          "id": "bR_hy_-3",
+          "kind": "line",
+          "geom": [
+            4624,
+            918,
+            6528,
+            918
+          ],
+          "layer": 64,
+          "style": {
+            "color": "#D1D5DB",
+            "width": 7
+          }
+        },
+        {
+          "tick": 500,
+          "op": "ADD",
+          "id": "bR_vx_-2",
+          "kind": "line",
+          "geom": [
+            5100,
+            680,
+            5100,
+            2584
+          ],
+          "layer": 65,
+          "style": {
+            "color": "#D1D5DB",
+            "width": 7
+          }
+        },
+        {
+          "tick": 500,
+          "op": "ADD",
+          "id": "bR_hy_-2",
+          "kind": "line",
+          "geom": [
+            4624,
+            1156,
+            6528,
+            1156
+          ],
+          "layer": 66,
+          "style": {
+            "color": "#D1D5DB",
+            "width": 7
+          }
+        },
+        {
+          "tick": 500,
+          "op": "ADD",
+          "id": "bR_vx_-1",
+          "kind": "line",
+          "geom": [
+            5338,
+            680,
+            5338,
+            2584
+          ],
+          "layer": 67,
+          "style": {
+            "color": "#D1D5DB",
+            "width": 7
+          }
+        },
+        {
+          "tick": 500,
+          "op": "ADD",
+          "id": "bR_hy_-1",
+          "kind": "line",
+          "geom": [
+            4624,
+            1394,
+            6528,
+            1394
+          ],
+          "layer": 68,
+          "style": {
+            "color": "#D1D5DB",
+            "width": 7
+          }
+        },
+        {
+          "tick": 500,
+          "op": "ADD",
+          "id": "bR_vx_0",
+          "kind": "line",
+          "geom": [
+            5576,
+            680,
+            5576,
+            2584
+          ],
+          "layer": 69,
+          "style": {
+            "color": "#D1D5DB",
+            "width": 7
+          }
+        },
+        {
+          "tick": 500,
+          "op": "ADD",
+          "id": "bR_hy_0",
+          "kind": "line",
+          "geom": [
+            4624,
+            1632,
+            6528,
+            1632
+          ],
+          "layer": 70,
+          "style": {
+            "color": "#D1D5DB",
+            "width": 7
+          }
+        },
+        {
+          "tick": 500,
+          "op": "ADD",
+          "id": "bR_vx_1",
+          "kind": "line",
+          "geom": [
+            5814,
+            680,
+            5814,
+            2584
+          ],
+          "layer": 71,
+          "style": {
+            "color": "#D1D5DB",
+            "width": 7
+          }
+        },
+        {
+          "tick": 500,
+          "op": "ADD",
+          "id": "bR_hy_1",
+          "kind": "line",
+          "geom": [
+            4624,
+            1870,
+            6528,
+            1870
+          ],
+          "layer": 72,
+          "style": {
+            "color": "#D1D5DB",
+            "width": 7
+          }
+        },
+        {
+          "tick": 500,
+          "op": "ADD",
+          "id": "bR_vx_2",
+          "kind": "line",
+          "geom": [
+            6052,
+            680,
+            6052,
+            2584
+          ],
+          "layer": 73,
+          "style": {
+            "color": "#D1D5DB",
+            "width": 7
+          }
+        },
+        {
+          "tick": 500,
+          "op": "ADD",
+          "id": "bR_hy_2",
+          "kind": "line",
+          "geom": [
+            4624,
+            2108,
+            6528,
+            2108
+          ],
+          "layer": 74,
+          "style": {
+            "color": "#D1D5DB",
+            "width": 7
+          }
+        },
+        {
+          "tick": 500,
+          "op": "ADD",
+          "id": "bR_vx_3",
+          "kind": "line",
+          "geom": [
+            6290,
+            680,
+            6290,
+            2584
+          ],
+          "layer": 75,
+          "style": {
+            "color": "#D1D5DB",
+            "width": 7
+          }
+        },
+        {
+          "tick": 500,
+          "op": "ADD",
+          "id": "bR_hy_3",
+          "kind": "line",
+          "geom": [
+            4624,
+            2346,
+            6528,
+            2346
+          ],
+          "layer": 76,
+          "style": {
+            "color": "#D1D5DB",
+            "width": 7
+          }
+        },
+        {
+          "tick": 500,
+          "op": "ADD",
+          "id": "bR_vx_4",
+          "kind": "line",
+          "geom": [
+            6528,
+            680,
+            6528,
+            2584
+          ],
+          "layer": 77,
+          "style": {
+            "color": "#D1D5DB",
+            "width": 7
+          }
+        },
+        {
+          "tick": 500,
+          "op": "ADD",
+          "id": "bR_hy_4",
+          "kind": "line",
+          "geom": [
+            4624,
+            2584,
+            6528,
+            2584
+          ],
+          "layer": 78,
+          "style": {
+            "color": "#D1D5DB",
+            "width": 7
+          }
+        },
+        {
+          "tick": 500,
+          "op": "ADD",
+          "id": "bR_xaxis",
+          "kind": "line",
+          "geom": [
+            4556,
+            1632,
+            6596,
+            1632
+          ],
+          "layer": 79,
+          "style": {
+            "color": "#111111",
+            "width": 20
+          }
+        },
+        {
+          "tick": 500,
+          "op": "ADD",
+          "id": "bR_yaxis",
+          "kind": "line",
+          "geom": [
+            5576,
+            2652,
+            5576,
+            612
+          ],
+          "layer": 80,
+          "style": {
+            "color": "#111111",
+            "width": 20
+          }
+        },
+        {
+          "tick": 500,
+          "op": "ADD",
+          "id": "e1lab",
+          "kind": "diagramText",
+          "geom": [
+            2026,
+            1567,
+            "e₁",
+            0
+          ],
+          "layer": 82,
+          "style": {
+            "color": "#2563EB",
+            "fontSize": [
+              1,
+              163
+            ]
+          }
+        },
+        {
+          "tick": 500,
+          "op": "ADD",
+          "id": "e2lab",
+          "kind": "diagramText",
+          "geom": [
+            1741,
+            1417,
+            "e₂",
+            0
+          ],
+          "layer": 84,
+          "style": {
+            "color": "#B45309",
+            "fontSize": [
+              1,
+              163
+            ]
+          }
+        },
+        {
+          "tick": 500,
+          "op": "ADD",
+          "id": "Ae1lab",
+          "kind": "diagramText",
+          "geom": [
+            6154,
+            1995,
+            "A e₁",
+            0
+          ],
+          "layer": 86,
+          "style": {
+            "color": "#2563EB",
+            "fontSize": [
+              1,
+              163
+            ]
+          }
+        },
+        {
+          "tick": 500,
+          "op": "ADD",
+          "id": "Ae2lab",
+          "kind": "diagramText",
+          "geom": [
+            5882,
+            887,
+            "A e₂",
+            0
+          ],
+          "layer": 88,
+          "style": {
+            "color": "#B45309",
+            "fontSize": [
+              1,
+              163
+            ]
+          }
+        },
+        {
+          "tick": 500,
+          "op": "ADD",
+          "id": "leftlab",
+          "kind": "diagramText",
+          "geom": [
+            1632,
+            397,
+            "Original space",
+            1
+          ],
+          "layer": 89,
+          "style": {
+            "color": "#111111",
+            "fontSize": [
+              1,
+              163
+            ]
+          }
+        },
+        {
+          "tick": 500,
+          "op": "ADD",
+          "id": "rightlab",
+          "kind": "diagramText",
+          "geom": [
+            5576,
+            397,
+            "After applying A",
+            1
+          ],
+          "layer": 90,
+          "style": {
+            "color": "#111111",
+            "fontSize": [
+              1,
+              163
+            ]
+          }
+        },
+        {
+          "tick": 500,
+          "op": "ADD",
+          "id": "matrixA_r0c0",
+          "kind": "diagramText",
+          "geom": [
+            3645,
+            930,
+            "2",
+            1
+          ],
+          "layer": 91,
+          "style": {
+            "color": "#DC2626",
+            "fontSize": [
+              1,
+              258
+            ]
+          }
+        },
+        {
+          "tick": 500,
+          "op": "ADD",
+          "id": "matrixA_r0c1",
+          "kind": "diagramText",
+          "geom": [
+            4107,
+            930,
+            "1",
+            1
+          ],
+          "layer": 92,
+          "style": {
+            "color": "#DC2626",
+            "fontSize": [
+              1,
+              258
+            ]
+          }
+        },
+        {
+          "tick": 500,
+          "op": "ADD",
+          "id": "matrixA_r1c0",
+          "kind": "diagramText",
+          "geom": [
+            3645,
+            1291,
+            "-1",
+            1
+          ],
+          "layer": 93,
+          "style": {
+            "color": "#DC2626",
+            "fontSize": [
+              1,
+              258
+            ]
+          }
+        },
+        {
+          "tick": 500,
+          "op": "ADD",
+          "id": "matrixA_r1c1",
+          "kind": "diagramText",
+          "geom": [
+            4107,
+            1291,
+            "3",
+            1
+          ],
+          "layer": 94,
+          "style": {
+            "color": "#DC2626",
+            "fontSize": [
+              1,
+              258
+            ]
+          }
+        },
+        {
+          "tick": 500,
+          "op": "ADD",
+          "id": "matrixA_lv",
+          "kind": "line",
+          "geom": [
+            3336,
+            658,
+            3336,
+            1382
+          ],
+          "layer": 95,
+          "style": {
+            "color": "#DC2626",
+            "width": 20
+          }
+        },
+        {
+          "tick": 500,
+          "op": "ADD",
+          "id": "matrixA_lt",
+          "kind": "line",
+          "geom": [
+            3336,
+            658,
+            3414,
+            658
+          ],
+          "layer": 96,
+          "style": {
+            "color": "#DC2626",
+            "width": 20
+          }
+        },
+        {
+          "tick": 500,
+          "op": "ADD",
+          "id": "matrixA_lb",
+          "kind": "line",
+          "geom": [
+            3336,
+            1382,
+            3414,
+            1382
+          ],
+          "layer": 97,
+          "style": {
+            "color": "#DC2626",
+            "width": 20
+          }
+        },
+        {
+          "tick": 500,
+          "op": "ADD",
+          "id": "matrixA_rv",
+          "kind": "line",
+          "geom": [
+            4416,
+            658,
+            4416,
+            1382
+          ],
+          "layer": 98,
+          "style": {
+            "color": "#DC2626",
+            "width": 20
+          }
+        },
+        {
+          "tick": 500,
+          "op": "ADD",
+          "id": "matrixA_rt",
+          "kind": "line",
+          "geom": [
+            4416,
+            658,
+            4339,
+            658
+          ],
+          "layer": 99,
+          "style": {
+            "color": "#DC2626",
+            "width": 20
+          }
+        },
+        {
+          "tick": 500,
+          "op": "ADD",
+          "id": "matrixA_rb",
+          "kind": "line",
+          "geom": [
+            4416,
+            1382,
+            4339,
+            1382
+          ],
+          "layer": 100,
+          "style": {
+            "color": "#DC2626",
+            "width": 20
+          }
+        },
+        {
+          "tick": 500,
+          "op": "ADD",
+          "id": "matrixA_pre",
+          "kind": "diagramText",
+          "geom": [
+            3000,
+            1110,
+            "A =",
+            1
+          ],
+          "layer": 101,
+          "style": {
+            "color": "#DC2626",
+            "fontSize": [
+              1,
+              258
+            ]
+          }
+        },
+        {
+          "tick": 500,
+          "op": "ADD",
+          "id": "colnote_l0",
+          "kind": "diagramText",
+          "geom": [
+            3536,
+            2195,
+            "Columns tell you where",
+            1
+          ],
+          "layer": 102,
+          "style": {
+            "color": "#7C3AED",
+            "fontSize": [
+              1,
+              163
+            ]
+          }
+        },
+        {
+          "tick": 500,
+          "op": "ADD",
+          "id": "colnote_l1",
+          "kind": "diagramText",
+          "geom": [
+            3536,
+            2407,
+            "the basis vectors land.",
+            1
+          ],
+          "layer": 103,
+          "style": {
+            "color": "#7C3AED",
+            "fontSize": [
+              1,
+              163
+            ]
+          }
+        },
+        {
+          "tick": 500,
+          "op": "SET_TEXT",
+          "id": "flow_explanation",
+          "text": "The most important idea: a matrix is a transformation of space. To know the whole transformation, it is enough to know what happens to the basis vectors."
+        },
+        {
+          "tick": 920,
+          "op": "SET_TEXT",
+          "id": "flow_explanation",
+          "text": "Column 1 is where e₁ lands. Column 2 is where e₂ lands. That is why the columns of a matrix carry geometric meaning."
+        },
+        {
+          "tick": 1400,
+          "op": "ADD",
+          "id": "tr_panel_0_t",
+          "kind": "line",
+          "geom": [
+            136,
+            476,
+            1632,
+            476
+          ],
+          "layer": 104,
+          "style": {
+            "color": "#2563EB",
+            "width": 20
+          }
+        },
+        {
+          "tick": 1400,
+          "op": "REVEAL",
+          "id": "tr_panel_0_t",
+          "duration": 12,
+          "mode": 0
+        },
+        {
+          "tick": 1400,
+          "op": "ADD",
+          "id": "tr_panel_0_r",
+          "kind": "line",
+          "geom": [
+            1632,
+            476,
+            1632,
+            1972
+          ],
+          "layer": 105,
+          "style": {
+            "color": "#2563EB",
+            "width": 20
+          }
+        },
+        {
+          "tick": 1400,
+          "op": "REVEAL",
+          "id": "tr_panel_0_r",
+          "duration": 12,
+          "mode": 0
+        },
+        {
+          "tick": 1400,
+          "op": "ADD",
+          "id": "tr_panel_0_b",
+          "kind": "line",
+          "geom": [
+            1632,
+            1972,
+            136,
+            1972
+          ],
+          "layer": 106,
+          "style": {
+            "color": "#2563EB",
+            "width": 20
+          }
+        },
+        {
+          "tick": 1400,
+          "op": "REVEAL",
+          "id": "tr_panel_0_b",
+          "duration": 12,
+          "mode": 0
+        },
+        {
+          "tick": 1400,
+          "op": "ADD",
+          "id": "tr_panel_0_l",
+          "kind": "line",
+          "geom": [
+            136,
+            1972,
+            136,
+            476
+          ],
+          "layer": 107,
+          "style": {
+            "color": "#2563EB",
+            "width": 20
+          }
+        },
+        {
+          "tick": 1400,
+          "op": "REVEAL",
+          "id": "tr_panel_0_l",
+          "duration": 12,
+          "mode": 0
+        },
+        {
+          "tick": 1400,
+          "op": "ADD",
+          "id": "tr_panel_1_t",
+          "kind": "line",
+          "geom": [
+            2380,
+            476,
+            3876,
+            476
+          ],
+          "layer": 120,
+          "style": {
+            "color": "#16A34A",
+            "width": 20
+          }
+        },
+        {
+          "tick": 1400,
+          "op": "REVEAL",
+          "id": "tr_panel_1_t",
+          "duration": 12,
+          "mode": 0
+        },
+        {
+          "tick": 1400,
+          "op": "ADD",
+          "id": "tr_panel_1_r",
+          "kind": "line",
+          "geom": [
+            3876,
+            476,
+            3876,
+            1972
+          ],
+          "layer": 121,
+          "style": {
+            "color": "#16A34A",
+            "width": 20
+          }
+        },
+        {
+          "tick": 1400,
+          "op": "REVEAL",
+          "id": "tr_panel_1_r",
+          "duration": 12,
+          "mode": 0
+        },
+        {
+          "tick": 1400,
+          "op": "ADD",
+          "id": "tr_panel_1_b",
+          "kind": "line",
+          "geom": [
+            3876,
+            1972,
+            2380,
+            1972
+          ],
+          "layer": 122,
+          "style": {
+            "color": "#16A34A",
+            "width": 20
+          }
+        },
+        {
+          "tick": 1400,
+          "op": "REVEAL",
+          "id": "tr_panel_1_b",
+          "duration": 12,
+          "mode": 0
+        },
+        {
+          "tick": 1400,
+          "op": "ADD",
+          "id": "tr_panel_1_l",
+          "kind": "line",
+          "geom": [
+            2380,
+            1972,
+            2380,
+            476
+          ],
+          "layer": 123,
+          "style": {
+            "color": "#16A34A",
+            "width": 20
+          }
+        },
+        {
+          "tick": 1400,
+          "op": "REVEAL",
+          "id": "tr_panel_1_l",
+          "duration": 12,
+          "mode": 0
+        },
+        {
+          "tick": 1400,
+          "op": "ADD",
+          "id": "tr_panel_2_t",
+          "kind": "line",
+          "geom": [
+            4624,
+            476,
+            6120,
+            476
+          ],
+          "layer": 136,
+          "style": {
+            "color": "#F59E0B",
+            "width": 20
+          }
+        },
+        {
+          "tick": 1400,
+          "op": "REVEAL",
+          "id": "tr_panel_2_t",
+          "duration": 12,
+          "mode": 0
+        },
+        {
+          "tick": 1400,
+          "op": "ADD",
+          "id": "tr_panel_2_r",
+          "kind": "line",
+          "geom": [
+            6120,
+            476,
+            6120,
+            1972
+          ],
+          "layer": 137,
+          "style": {
+            "color": "#F59E0B",
+            "width": 20
+          }
+        },
+        {
+          "tick": 1400,
+          "op": "REVEAL",
+          "id": "tr_panel_2_r",
+          "duration": 12,
+          "mode": 0
+        },
+        {
+          "tick": 1400,
+          "op": "ADD",
+          "id": "tr_panel_2_b",
+          "kind": "line",
+          "geom": [
+            6120,
+            1972,
+            4624,
+            1972
+          ],
+          "layer": 138,
+          "style": {
+            "color": "#F59E0B",
+            "width": 20
+          }
+        },
+        {
+          "tick": 1400,
+          "op": "REVEAL",
+          "id": "tr_panel_2_b",
+          "duration": 12,
+          "mode": 0
+        },
+        {
+          "tick": 1400,
+          "op": "ADD",
+          "id": "tr_panel_2_l",
+          "kind": "line",
+          "geom": [
+            4624,
+            1972,
+            4624,
+            476
+          ],
+          "layer": 139,
+          "style": {
+            "color": "#F59E0B",
+            "width": 20
+          }
+        },
+        {
+          "tick": 1400,
+          "op": "REVEAL",
+          "id": "tr_panel_2_l",
+          "duration": 12,
+          "mode": 0
+        },
+        {
+          "tick": 1400,
+          "op": "SET_VISIBLE",
+          "id": "bR_hy_3",
+          "visible": false
+        },
+        {
+          "tick": 1400,
+          "op": "SET_VISIBLE",
+          "id": "bL_vx_4",
+          "visible": false
+        },
+        {
+          "tick": 1400,
+          "op": "SET_VISIBLE",
+          "id": "e2",
+          "visible": false
+        },
+        {
+          "tick": 1400,
+          "op": "SET_VISIBLE",
+          "id": "bR_vx_0",
+          "visible": false
+        },
+        {
+          "tick": 1400,
+          "op": "SET_VISIBLE",
+          "id": "bL_hy_-3",
+          "visible": false
+        },
+        {
+          "tick": 1400,
+          "op": "SET_VISIBLE",
+          "id": "bL_vx_3",
+          "visible": false
+        },
+        {
+          "tick": 1400,
+          "op": "SET_VISIBLE",
+          "id": "bR_xaxis",
+          "visible": false
+        },
+        {
+          "tick": 1400,
+          "op": "SET_VISIBLE",
+          "id": "bR_hy_0",
+          "visible": false
+        },
+        {
+          "tick": 1400,
+          "op": "SET_VISIBLE",
+          "id": "bR_vx_-2",
+          "visible": false
+        },
+        {
+          "tick": 1400,
+          "op": "SET_VISIBLE",
+          "id": "bR_yaxis",
+          "visible": false
+        },
+        {
+          "tick": 1400,
+          "op": "SET_VISIBLE",
+          "id": "Ae1lab",
+          "visible": false
+        },
+        {
+          "tick": 1400,
+          "op": "SET_VISIBLE",
+          "id": "bR_vx_-3",
+          "visible": false
+        },
+        {
+          "tick": 1400,
+          "op": "SET_VISIBLE",
+          "id": "bR_hy_-1",
+          "visible": false
+        },
+        {
+          "tick": 1400,
+          "op": "SET_VISIBLE",
+          "id": "bL_vx_0",
+          "visible": false
+        },
+        {
+          "tick": 1400,
+          "op": "SET_VISIBLE",
+          "id": "bL_vx_2",
+          "visible": false
+        },
+        {
+          "tick": 1400,
+          "op": "SET_VISIBLE",
+          "id": "bR_vx_4",
+          "visible": false
+        },
+        {
+          "tick": 1400,
+          "op": "SET_VISIBLE",
+          "id": "bL_hy_-4",
+          "visible": false
+        },
+        {
+          "tick": 1400,
+          "op": "SET_VISIBLE",
+          "id": "bR_hy_-3",
+          "visible": false
+        },
+        {
+          "tick": 1400,
+          "op": "SET_VISIBLE",
+          "id": "bL_vx_1",
+          "visible": false
+        },
+        {
+          "tick": 1400,
+          "op": "SET_VISIBLE",
+          "id": "matrixA_r0c0",
+          "visible": false
+        },
+        {
+          "tick": 1400,
+          "op": "SET_VISIBLE",
+          "id": "matrixA_r0c1",
+          "visible": false
+        },
+        {
+          "tick": 1400,
+          "op": "SET_VISIBLE",
+          "id": "matrixA_r1c0",
+          "visible": false
+        },
+        {
+          "tick": 1400,
+          "op": "SET_VISIBLE",
+          "id": "matrixA_r1c1",
+          "visible": false
+        },
+        {
+          "tick": 1400,
+          "op": "SET_VISIBLE",
+          "id": "matrixA_lv",
+          "visible": false
+        },
+        {
+          "tick": 1400,
+          "op": "SET_VISIBLE",
+          "id": "matrixA_lt",
+          "visible": false
+        },
+        {
+          "tick": 1400,
+          "op": "SET_VISIBLE",
+          "id": "matrixA_lb",
+          "visible": false
+        },
+        {
+          "tick": 1400,
+          "op": "SET_VISIBLE",
+          "id": "matrixA_rv",
+          "visible": false
+        },
+        {
+          "tick": 1400,
+          "op": "SET_VISIBLE",
+          "id": "matrixA_rt",
+          "visible": false
+        },
+        {
+          "tick": 1400,
+          "op": "SET_VISIBLE",
+          "id": "matrixA_rb",
+          "visible": false
+        },
+        {
+          "tick": 1400,
+          "op": "SET_VISIBLE",
+          "id": "matrixA_pre",
+          "visible": false
+        },
+        {
+          "tick": 1400,
+          "op": "SET_VISIBLE",
+          "id": "bR_vx_-1",
+          "visible": false
+        },
+        {
+          "tick": 1400,
+          "op": "SET_VISIBLE",
+          "id": "bL_hy_-2",
+          "visible": false
+        },
+        {
+          "tick": 1400,
+          "op": "SET_VISIBLE",
+          "id": "bR_hy_-4",
+          "visible": false
+        },
+        {
+          "tick": 1400,
+          "op": "SET_VISIBLE",
+          "id": "bR_vx_1",
+          "visible": false
+        },
+        {
+          "tick": 1400,
+          "op": "SET_VISIBLE",
+          "id": "bR_hy_-2",
+          "visible": false
+        },
+        {
+          "tick": 1400,
+          "op": "SET_VISIBLE",
+          "id": "bR_vx_2",
+          "visible": false
+        },
+        {
+          "tick": 1400,
+          "op": "SET_VISIBLE",
+          "id": "bR_vx_3",
+          "visible": false
+        },
+        {
+          "tick": 1400,
+          "op": "SET_VISIBLE",
+          "id": "Ae2lab",
+          "visible": false
+        },
+        {
+          "tick": 1400,
+          "op": "SET_VISIBLE",
+          "id": "bR_vx_-4",
+          "visible": false
+        },
+        {
+          "tick": 1400,
+          "op": "SET_VISIBLE",
+          "id": "bL_hy_1",
+          "visible": false
+        },
+        {
+          "tick": 1400,
+          "op": "SET_VISIBLE",
+          "id": "bL_yaxis",
+          "visible": false
+        },
+        {
+          "tick": 1400,
+          "op": "SET_VISIBLE",
+          "id": "bR_hy_2",
+          "visible": false
+        },
+        {
+          "tick": 1400,
+          "op": "SET_VISIBLE",
+          "id": "bL_hy_-1",
+          "visible": false
+        },
+        {
+          "tick": 1400,
+          "op": "SET_VISIBLE",
+          "id": "Ae2",
+          "visible": false
+        },
+        {
+          "tick": 1400,
+          "op": "SET_VISIBLE",
+          "id": "rightlab",
+          "visible": false
+        },
+        {
+          "tick": 1400,
+          "op": "SET_VISIBLE",
+          "id": "bR_hy_1",
+          "visible": false
+        },
+        {
+          "tick": 1400,
+          "op": "SET_VISIBLE",
+          "id": "bL_vx_-4",
+          "visible": false
+        },
+        {
+          "tick": 1400,
+          "op": "SET_VISIBLE",
+          "id": "bL_xaxis",
+          "visible": false
+        },
+        {
+          "tick": 1400,
+          "op": "SET_VISIBLE",
+          "id": "bL_vx_-2",
+          "visible": false
+        },
+        {
+          "tick": 1400,
+          "op": "SET_VISIBLE",
+          "id": "leftlab",
+          "visible": false
+        },
+        {
+          "tick": 1400,
+          "op": "SET_VISIBLE",
+          "id": "bL_hy_3",
+          "visible": false
+        },
+        {
+          "tick": 1400,
+          "op": "SET_VISIBLE",
+          "id": "Ae1",
+          "visible": false
+        },
+        {
+          "tick": 1400,
+          "op": "SET_VISIBLE",
+          "id": "bR_hy_4",
+          "visible": false
+        },
+        {
+          "tick": 1400,
+          "op": "SET_VISIBLE",
+          "id": "bL_vx_-3",
+          "visible": false
+        },
+        {
+          "tick": 1400,
+          "op": "SET_VISIBLE",
+          "id": "e1lab",
+          "visible": false
+        },
+        {
+          "tick": 1400,
+          "op": "SET_VISIBLE",
+          "id": "colnote_l0",
+          "visible": false
+        },
+        {
+          "tick": 1400,
+          "op": "SET_VISIBLE",
+          "id": "colnote_l1",
+          "visible": false
+        },
+        {
+          "tick": 1400,
+          "op": "SET_VISIBLE",
+          "id": "bL_hy_0",
+          "visible": false
+        },
+        {
+          "tick": 1400,
+          "op": "SET_VISIBLE",
+          "id": "bL_hy_4",
+          "visible": false
+        },
+        {
+          "tick": 1400,
+          "op": "SET_VISIBLE",
+          "id": "e1",
+          "visible": false
+        },
+        {
+          "tick": 1400,
+          "op": "SET_VISIBLE",
+          "id": "bL_hy_2",
+          "visible": false
+        },
+        {
+          "tick": 1400,
+          "op": "SET_VISIBLE",
+          "id": "e2lab",
+          "visible": false
+        },
+        {
+          "tick": 1400,
+          "op": "SET_VISIBLE",
+          "id": "bL_vx_-1",
+          "visible": false
+        },
+        {
+          "tick": 1400,
+          "op": "ADD",
+          "id": "tr_lab_0",
+          "kind": "diagramText",
+          "geom": [
+            884,
+            368,
+            "Scale",
+            1
+          ],
+          "layer": 108,
+          "style": {
+            "color": "#2563EB",
+            "fontSize": [
+              1,
+              177
+            ]
+          }
+        },
+        {
+          "tick": 1400,
+          "op": "ADD",
+          "id": "tr_x_0",
+          "kind": "line",
+          "geom": [
+            306,
+            1224,
+            1462,
+            1224
+          ],
+          "layer": 109,
+          "style": {
+            "color": "#9CA3AF",
+            "width": 14
+          }
+        },
+        {
+          "tick": 1400,
+          "op": "ADD",
+          "id": "tr_y_0",
+          "kind": "line",
+          "geom": [
+            884,
+            1734,
+            884,
+            714
+          ],
+          "layer": 110,
+          "style": {
+            "color": "#9CA3AF",
+            "width": 14
+          }
+        },
+        {
+          "tick": 1400,
+          "op": "ADD",
+          "id": "tr_orig_0_t",
+          "kind": "line",
+          "geom": [
+            646,
+            986,
+            1122,
+            986
+          ],
+          "layer": 111,
+          "style": {
+            "color": "#9CA3AF",
+            "width": 14
+          }
+        },
+        {
+          "tick": 1400,
+          "op": "ADD",
+          "id": "tr_orig_0_r",
+          "kind": "line",
+          "geom": [
+            1122,
+            986,
+            1122,
+            1462
+          ],
+          "layer": 112,
+          "style": {
+            "color": "#9CA3AF",
+            "width": 14
+          }
+        },
+        {
+          "tick": 1400,
+          "op": "ADD",
+          "id": "tr_orig_0_b",
+          "kind": "line",
+          "geom": [
+            1122,
+            1462,
+            646,
+            1462
+          ],
+          "layer": 113,
+          "style": {
+            "color": "#9CA3AF",
+            "width": 14
+          }
+        },
+        {
+          "tick": 1400,
+          "op": "ADD",
+          "id": "tr_orig_0_l",
+          "kind": "line",
+          "geom": [
+            646,
+            1462,
+            646,
+            986
+          ],
+          "layer": 114,
+          "style": {
+            "color": "#9CA3AF",
+            "width": 14
+          }
+        },
+        {
+          "tick": 1400,
+          "op": "ADD",
+          "id": "tr_sq_0_t",
+          "kind": "line",
+          "geom": [
+            408,
+            986,
+            1360,
+            986
+          ],
+          "layer": 115,
+          "style": {
+            "color": "#2563EB",
+            "width": 27
+          }
+        },
+        {
+          "tick": 1400,
+          "op": "ADD",
+          "id": "tr_sq_0_r",
+          "kind": "line",
+          "geom": [
+            1360,
+            986,
+            1360,
+            1462
+          ],
+          "layer": 116,
+          "style": {
+            "color": "#2563EB",
+            "width": 27
+          }
+        },
+        {
+          "tick": 1400,
+          "op": "ADD",
+          "id": "tr_sq_0_b",
+          "kind": "line",
+          "geom": [
+            1360,
+            1462,
+            408,
+            1462
+          ],
+          "layer": 117,
+          "style": {
+            "color": "#2563EB",
+            "width": 27
+          }
+        },
+        {
+          "tick": 1400,
+          "op": "ADD",
+          "id": "tr_sq_0_l",
+          "kind": "line",
+          "geom": [
+            408,
+            1462,
+            408,
+            986
+          ],
+          "layer": 118,
+          "style": {
+            "color": "#2563EB",
+            "width": 27
+          }
+        },
+        {
+          "tick": 1400,
+          "op": "ADD",
+          "id": "tr_eq_0",
+          "kind": "diagramText",
+          "geom": [
+            884,
+            2233,
+            "[2 0; 0 1]",
+            1
+          ],
+          "layer": 119,
+          "style": {
+            "color": "#2563EB",
+            "fontSize": [
+              1,
+              163
+            ]
+          }
+        },
+        {
+          "tick": 1400,
+          "op": "ADD",
+          "id": "tr_lab_1",
+          "kind": "diagramText",
+          "geom": [
+            3128,
+            368,
+            "Shear",
+            1
+          ],
+          "layer": 124,
+          "style": {
+            "color": "#15803D",
+            "fontSize": [
+              1,
+              177
+            ]
+          }
+        },
+        {
+          "tick": 1400,
+          "op": "ADD",
+          "id": "tr_x_1",
+          "kind": "line",
+          "geom": [
+            2550,
+            1224,
+            3706,
+            1224
+          ],
+          "layer": 125,
+          "style": {
+            "color": "#9CA3AF",
+            "width": 14
+          }
+        },
+        {
+          "tick": 1400,
+          "op": "ADD",
+          "id": "tr_y_1",
+          "kind": "line",
+          "geom": [
+            3128,
+            1734,
+            3128,
+            714
+          ],
+          "layer": 126,
+          "style": {
+            "color": "#9CA3AF",
+            "width": 14
+          }
+        },
+        {
+          "tick": 1400,
+          "op": "ADD",
+          "id": "tr_orig_1_t",
+          "kind": "line",
+          "geom": [
+            2890,
+            986,
+            3366,
+            986
+          ],
+          "layer": 127,
+          "style": {
+            "color": "#9CA3AF",
+            "width": 14
+          }
+        },
+        {
+          "tick": 1400,
+          "op": "ADD",
+          "id": "tr_orig_1_r",
+          "kind": "line",
+          "geom": [
+            3366,
+            986,
+            3366,
+            1462
+          ],
+          "layer": 128,
+          "style": {
+            "color": "#9CA3AF",
+            "width": 14
+          }
+        },
+        {
+          "tick": 1400,
+          "op": "ADD",
+          "id": "tr_orig_1_b",
+          "kind": "line",
+          "geom": [
+            3366,
+            1462,
+            2890,
+            1462
+          ],
+          "layer": 129,
+          "style": {
+            "color": "#9CA3AF",
+            "width": 14
+          }
+        },
+        {
+          "tick": 1400,
+          "op": "ADD",
+          "id": "tr_orig_1_l",
+          "kind": "line",
+          "geom": [
+            2890,
+            1462,
+            2890,
+            986
+          ],
+          "layer": 130,
+          "style": {
+            "color": "#9CA3AF",
+            "width": 14
+          }
+        },
+        {
+          "tick": 1400,
+          "op": "ADD",
+          "id": "tr_sq_1_s0",
+          "kind": "line",
+          "geom": [
+            2652,
+            1462,
+            3128,
+            1462
+          ],
+          "layer": 131,
+          "style": {
+            "color": "#16A34A",
+            "width": 27
+          }
+        },
+        {
+          "tick": 1400,
+          "op": "ADD",
+          "id": "tr_sq_1_s1",
+          "kind": "line",
+          "geom": [
+            3128,
+            1462,
+            3604,
+            986
+          ],
+          "layer": 132,
+          "style": {
+            "color": "#16A34A",
+            "width": 27
+          }
+        },
+        {
+          "tick": 1400,
+          "op": "ADD",
+          "id": "tr_sq_1_s2",
+          "kind": "line",
+          "geom": [
+            3604,
+            986,
+            3128,
+            986
+          ],
+          "layer": 133,
+          "style": {
+            "color": "#16A34A",
+            "width": 27
+          }
+        },
+        {
+          "tick": 1400,
+          "op": "ADD",
+          "id": "tr_sq_1_s3",
+          "kind": "line",
+          "geom": [
+            3128,
+            986,
+            2652,
+            1462
+          ],
+          "layer": 134,
+          "style": {
+            "color": "#16A34A",
+            "width": 27
+          }
+        },
+        {
+          "tick": 1400,
+          "op": "ADD",
+          "id": "tr_eq_1",
+          "kind": "diagramText",
+          "geom": [
+            3128,
+            2233,
+            "[1 1; 0 1]",
+            1
+          ],
+          "layer": 135,
+          "style": {
+            "color": "#15803D",
+            "fontSize": [
+              1,
+              163
+            ]
+          }
+        },
+        {
+          "tick": 1400,
+          "op": "ADD",
+          "id": "tr_lab_2",
+          "kind": "diagramText",
+          "geom": [
+            5372,
+            368,
+            "Rotate",
+            1
+          ],
+          "layer": 140,
+          "style": {
+            "color": "#B45309",
+            "fontSize": [
+              1,
+              177
+            ]
+          }
+        },
+        {
+          "tick": 1400,
+          "op": "ADD",
+          "id": "tr_x_2",
+          "kind": "line",
+          "geom": [
+            4794,
+            1224,
+            5950,
+            1224
+          ],
+          "layer": 141,
+          "style": {
+            "color": "#9CA3AF",
+            "width": 14
+          }
+        },
+        {
+          "tick": 1400,
+          "op": "ADD",
+          "id": "tr_y_2",
+          "kind": "line",
+          "geom": [
+            5372,
+            1734,
+            5372,
+            714
+          ],
+          "layer": 142,
+          "style": {
+            "color": "#9CA3AF",
+            "width": 14
+          }
+        },
+        {
+          "tick": 1400,
+          "op": "ADD",
+          "id": "tr_orig_2_s0",
+          "kind": "line",
+          "geom": [
+            5372,
+            1224,
+            5848,
+            1224
+          ],
+          "layer": 143,
+          "style": {
+            "color": "#9CA3AF",
+            "width": 14
+          }
+        },
+        {
+          "tick": 1400,
+          "op": "ADD",
+          "id": "tr_orig_2_s1",
+          "kind": "line",
+          "geom": [
+            5848,
+            1224,
+            5848,
+            748
+          ],
+          "layer": 144,
+          "style": {
+            "color": "#9CA3AF",
+            "width": 14
+          }
+        },
+        {
+          "tick": 1400,
+          "op": "ADD",
+          "id": "tr_orig_2_s2",
+          "kind": "line",
+          "geom": [
+            5848,
+            748,
+            5372,
+            748
+          ],
+          "layer": 145,
+          "style": {
+            "color": "#9CA3AF",
+            "width": 14
+          }
+        },
+        {
+          "tick": 1400,
+          "op": "ADD",
+          "id": "tr_orig_2_s3",
+          "kind": "line",
+          "geom": [
+            5372,
+            748,
+            5372,
+            1224
+          ],
+          "layer": 146,
+          "style": {
+            "color": "#9CA3AF",
+            "width": 14
+          }
+        },
+        {
+          "tick": 1400,
+          "op": "ADD",
+          "id": "tr_sq_2_s0",
+          "kind": "line",
+          "geom": [
+            5372,
+            1224,
+            5372,
+            748
+          ],
+          "layer": 147,
+          "style": {
+            "color": "#F59E0B",
+            "width": 27
+          }
+        },
+        {
+          "tick": 1400,
+          "op": "ADD",
+          "id": "tr_sq_2_s1",
+          "kind": "line",
+          "geom": [
+            5372,
+            748,
+            4896,
+            748
+          ],
+          "layer": 148,
+          "style": {
+            "color": "#F59E0B",
+            "width": 27
+          }
+        },
+        {
+          "tick": 1400,
+          "op": "ADD",
+          "id": "tr_sq_2_s2",
+          "kind": "line",
+          "geom": [
+            4896,
+            748,
+            4896,
+            1224
+          ],
+          "layer": 149,
+          "style": {
+            "color": "#F59E0B",
+            "width": 27
+          }
+        },
+        {
+          "tick": 1400,
+          "op": "ADD",
+          "id": "tr_sq_2_s3",
+          "kind": "line",
+          "geom": [
+            4896,
+            1224,
+            5372,
+            1224
+          ],
+          "layer": 150,
+          "style": {
+            "color": "#F59E0B",
+            "width": 27
+          }
+        },
+        {
+          "tick": 1400,
+          "op": "ADD",
+          "id": "tr_eq_2",
+          "kind": "diagramText",
+          "geom": [
+            5372,
+            2233,
+            "[0 -1; 1 0]",
+            1
+          ],
+          "layer": 151,
+          "style": {
+            "color": "#B45309",
+            "fontSize": [
+              1,
+              163
+            ]
+          }
+        },
+        {
+          "tick": 1400,
+          "op": "ADD",
+          "id": "tr_note_l0",
+          "kind": "diagramText",
+          "geom": [
+            4080,
+            2663,
+            "Different matrices create different motions: stretch, slant,",
+            1
+          ],
+          "layer": 152,
+          "style": {
+            "color": "#111111",
+            "fontSize": [
+              1,
+              190
+            ]
+          }
+        },
+        {
+          "tick": 1400,
+          "op": "ADD",
+          "id": "tr_note_l1",
+          "kind": "diagramText",
+          "geom": [
+            4080,
+            2910,
+            "or turn.",
+            1
+          ],
+          "layer": 153,
+          "style": {
+            "color": "#111111",
+            "fontSize": [
+              1,
+              190
+            ]
+          }
+        },
+        {
+          "tick": 1400,
+          "op": "SET_TEXT",
+          "id": "flow_explanation",
+          "text": "Different matrices create different motions. Stretching changes size, shearing slants shape, rotating changes direction."
+        },
+        {
+          "tick": 2080,
+          "op": "SET_TEXT",
+          "id": "flow_explanation",
+          "text": "The numbers are not random symbols; they encode how the plane is remapped. Every vector feels the same transformation rule."
+        },
+        {
+          "tick": 2400,
+          "op": "ADD",
+          "id": "mv_v",
+          "kind": "line",
+          "geom": [
+            2040,
+            1904,
+            2584,
+            1088
+          ],
+          "layer": 174,
+          "style": {
+            "color": "#DB2777",
+            "width": 41
+          }
+        },
+        {
+          "tick": 2400,
+          "op": "REVEAL",
+          "id": "mv_v",
+          "duration": 18,
+          "mode": 0
+        },
+        {
+          "tick": 2400,
+          "op": "SET_VISIBLE",
+          "id": "tr_eq_1",
+          "visible": false
+        },
+        {
+          "tick": 2400,
+          "op": "SET_VISIBLE",
+          "id": "tr_orig_0_t",
+          "visible": false
+        },
+        {
+          "tick": 2400,
+          "op": "SET_VISIBLE",
+          "id": "tr_orig_0_r",
+          "visible": false
+        },
+        {
+          "tick": 2400,
+          "op": "SET_VISIBLE",
+          "id": "tr_orig_0_b",
+          "visible": false
+        },
+        {
+          "tick": 2400,
+          "op": "SET_VISIBLE",
+          "id": "tr_orig_0_l",
+          "visible": false
+        },
+        {
+          "tick": 2400,
+          "op": "SET_VISIBLE",
+          "id": "tr_sq_0_t",
+          "visible": false
+        },
+        {
+          "tick": 2400,
+          "op": "SET_VISIBLE",
+          "id": "tr_sq_0_r",
+          "visible": false
+        },
+        {
+          "tick": 2400,
+          "op": "SET_VISIBLE",
+          "id": "tr_sq_0_b",
+          "visible": false
+        },
+        {
+          "tick": 2400,
+          "op": "SET_VISIBLE",
+          "id": "tr_sq_0_l",
+          "visible": false
+        },
+        {
+          "tick": 2400,
+          "op": "SET_VISIBLE",
+          "id": "tr_orig_2_s0",
+          "visible": false
+        },
+        {
+          "tick": 2400,
+          "op": "SET_VISIBLE",
+          "id": "tr_orig_2_s1",
+          "visible": false
+        },
+        {
+          "tick": 2400,
+          "op": "SET_VISIBLE",
+          "id": "tr_orig_2_s2",
+          "visible": false
+        },
+        {
+          "tick": 2400,
+          "op": "SET_VISIBLE",
+          "id": "tr_orig_2_s3",
+          "visible": false
+        },
+        {
+          "tick": 2400,
+          "op": "SET_VISIBLE",
+          "id": "tr_sq_2_s0",
+          "visible": false
+        },
+        {
+          "tick": 2400,
+          "op": "SET_VISIBLE",
+          "id": "tr_sq_2_s1",
+          "visible": false
+        },
+        {
+          "tick": 2400,
+          "op": "SET_VISIBLE",
+          "id": "tr_sq_2_s2",
+          "visible": false
+        },
+        {
+          "tick": 2400,
+          "op": "SET_VISIBLE",
+          "id": "tr_sq_2_s3",
+          "visible": false
+        },
+        {
+          "tick": 2400,
+          "op": "SET_VISIBLE",
+          "id": "tr_x_2",
+          "visible": false
+        },
+        {
+          "tick": 2400,
+          "op": "SET_VISIBLE",
+          "id": "tr_eq_2",
+          "visible": false
+        },
+        {
+          "tick": 2400,
+          "op": "SET_VISIBLE",
+          "id": "tr_y_1",
+          "visible": false
+        },
+        {
+          "tick": 2400,
+          "op": "SET_VISIBLE",
+          "id": "tr_y_0",
+          "visible": false
+        },
+        {
+          "tick": 2400,
+          "op": "SET_VISIBLE",
+          "id": "tr_lab_0",
+          "visible": false
+        },
+        {
+          "tick": 2400,
+          "op": "SET_VISIBLE",
+          "id": "tr_eq_0",
+          "visible": false
+        },
+        {
+          "tick": 2400,
+          "op": "SET_VISIBLE",
+          "id": "tr_lab_1",
+          "visible": false
+        },
+        {
+          "tick": 2400,
+          "op": "SET_VISIBLE",
+          "id": "tr_y_2",
+          "visible": false
+        },
+        {
+          "tick": 2400,
+          "op": "SET_VISIBLE",
+          "id": "tr_note_l0",
+          "visible": false
+        },
+        {
+          "tick": 2400,
+          "op": "SET_VISIBLE",
+          "id": "tr_note_l1",
+          "visible": false
+        },
+        {
+          "tick": 2400,
+          "op": "SET_VISIBLE",
+          "id": "tr_x_1",
+          "visible": false
+        },
+        {
+          "tick": 2400,
+          "op": "SET_VISIBLE",
+          "id": "tr_lab_2",
+          "visible": false
+        },
+        {
+          "tick": 2400,
+          "op": "SET_VISIBLE",
+          "id": "tr_panel_2_t",
+          "visible": false
+        },
+        {
+          "tick": 2400,
+          "op": "SET_VISIBLE",
+          "id": "tr_panel_2_r",
+          "visible": false
+        },
+        {
+          "tick": 2400,
+          "op": "SET_VISIBLE",
+          "id": "tr_panel_2_b",
+          "visible": false
+        },
+        {
+          "tick": 2400,
+          "op": "SET_VISIBLE",
+          "id": "tr_panel_2_l",
+          "visible": false
+        },
+        {
+          "tick": 2400,
+          "op": "SET_VISIBLE",
+          "id": "tr_x_0",
+          "visible": false
+        },
+        {
+          "tick": 2400,
+          "op": "SET_VISIBLE",
+          "id": "tr_orig_1_t",
+          "visible": false
+        },
+        {
+          "tick": 2400,
+          "op": "SET_VISIBLE",
+          "id": "tr_orig_1_r",
+          "visible": false
+        },
+        {
+          "tick": 2400,
+          "op": "SET_VISIBLE",
+          "id": "tr_orig_1_b",
+          "visible": false
+        },
+        {
+          "tick": 2400,
+          "op": "SET_VISIBLE",
+          "id": "tr_orig_1_l",
+          "visible": false
+        },
+        {
+          "tick": 2400,
+          "op": "SET_VISIBLE",
+          "id": "tr_sq_1_s0",
+          "visible": false
+        },
+        {
+          "tick": 2400,
+          "op": "SET_VISIBLE",
+          "id": "tr_sq_1_s1",
+          "visible": false
+        },
+        {
+          "tick": 2400,
+          "op": "SET_VISIBLE",
+          "id": "tr_sq_1_s2",
+          "visible": false
+        },
+        {
+          "tick": 2400,
+          "op": "SET_VISIBLE",
+          "id": "tr_sq_1_s3",
+          "visible": false
+        },
+        {
+          "tick": 2400,
+          "op": "SET_VISIBLE",
+          "id": "tr_panel_0_t",
+          "visible": false
+        },
+        {
+          "tick": 2400,
+          "op": "SET_VISIBLE",
+          "id": "tr_panel_0_r",
+          "visible": false
+        },
+        {
+          "tick": 2400,
+          "op": "SET_VISIBLE",
+          "id": "tr_panel_0_b",
+          "visible": false
+        },
+        {
+          "tick": 2400,
+          "op": "SET_VISIBLE",
+          "id": "tr_panel_0_l",
+          "visible": false
+        },
+        {
+          "tick": 2400,
+          "op": "SET_VISIBLE",
+          "id": "tr_panel_1_t",
+          "visible": false
+        },
+        {
+          "tick": 2400,
+          "op": "SET_VISIBLE",
+          "id": "tr_panel_1_r",
+          "visible": false
+        },
+        {
+          "tick": 2400,
+          "op": "SET_VISIBLE",
+          "id": "tr_panel_1_b",
+          "visible": false
+        },
+        {
+          "tick": 2400,
+          "op": "SET_VISIBLE",
+          "id": "tr_panel_1_l",
+          "visible": false
+        },
+        {
+          "tick": 2400,
+          "op": "ADD",
+          "id": "mv_v_-4",
+          "kind": "line",
+          "geom": [
+            952,
+            952,
+            952,
+            2856
+          ],
+          "layer": 154,
+          "style": {
+            "color": "#D1D5DB",
+            "width": 7
+          }
+        },
+        {
+          "tick": 2400,
+          "op": "ADD",
+          "id": "mv_h_-4",
+          "kind": "line",
+          "geom": [
+            952,
+            952,
+            3128,
+            952
+          ],
+          "layer": 155,
+          "style": {
+            "color": "#D1D5DB",
+            "width": 7
+          }
+        },
+        {
+          "tick": 2400,
+          "op": "ADD",
+          "id": "mv_v_-3",
+          "kind": "line",
+          "geom": [
+            1224,
+            952,
+            1224,
+            2856
+          ],
+          "layer": 156,
+          "style": {
+            "color": "#D1D5DB",
+            "width": 7
+          }
+        },
+        {
+          "tick": 2400,
+          "op": "ADD",
+          "id": "mv_h_-3",
+          "kind": "line",
+          "geom": [
+            952,
+            1190,
+            3128,
+            1190
+          ],
+          "layer": 157,
+          "style": {
+            "color": "#D1D5DB",
+            "width": 7
+          }
+        },
+        {
+          "tick": 2400,
+          "op": "ADD",
+          "id": "mv_v_-2",
+          "kind": "line",
+          "geom": [
+            1496,
+            952,
+            1496,
+            2856
+          ],
+          "layer": 158,
+          "style": {
+            "color": "#D1D5DB",
+            "width": 7
+          }
+        },
+        {
+          "tick": 2400,
+          "op": "ADD",
+          "id": "mv_h_-2",
+          "kind": "line",
+          "geom": [
+            952,
+            1428,
+            3128,
+            1428
+          ],
+          "layer": 159,
+          "style": {
+            "color": "#D1D5DB",
+            "width": 7
+          }
+        },
+        {
+          "tick": 2400,
+          "op": "ADD",
+          "id": "mv_v_-1",
+          "kind": "line",
+          "geom": [
+            1768,
+            952,
+            1768,
+            2856
+          ],
+          "layer": 160,
+          "style": {
+            "color": "#D1D5DB",
+            "width": 7
+          }
+        },
+        {
+          "tick": 2400,
+          "op": "ADD",
+          "id": "mv_h_-1",
+          "kind": "line",
+          "geom": [
+            952,
+            1666,
+            3128,
+            1666
+          ],
+          "layer": 161,
+          "style": {
+            "color": "#D1D5DB",
+            "width": 7
+          }
+        },
+        {
+          "tick": 2400,
+          "op": "ADD",
+          "id": "mv_v_0",
+          "kind": "line",
+          "geom": [
+            2040,
+            952,
+            2040,
+            2856
+          ],
+          "layer": 162,
+          "style": {
+            "color": "#D1D5DB",
+            "width": 7
+          }
+        },
+        {
+          "tick": 2400,
+          "op": "ADD",
+          "id": "mv_h_0",
+          "kind": "line",
+          "geom": [
+            952,
+            1904,
+            3128,
+            1904
+          ],
+          "layer": 163,
+          "style": {
+            "color": "#D1D5DB",
+            "width": 7
+          }
+        },
+        {
+          "tick": 2400,
+          "op": "ADD",
+          "id": "mv_v_1",
+          "kind": "line",
+          "geom": [
+            2312,
+            952,
+            2312,
+            2856
+          ],
+          "layer": 164,
+          "style": {
+            "color": "#D1D5DB",
+            "width": 7
+          }
+        },
+        {
+          "tick": 2400,
+          "op": "ADD",
+          "id": "mv_h_1",
+          "kind": "line",
+          "geom": [
+            952,
+            2142,
+            3128,
+            2142
+          ],
+          "layer": 165,
+          "style": {
+            "color": "#D1D5DB",
+            "width": 7
+          }
+        },
+        {
+          "tick": 2400,
+          "op": "ADD",
+          "id": "mv_v_2",
+          "kind": "line",
+          "geom": [
+            2584,
+            952,
+            2584,
+            2856
+          ],
+          "layer": 166,
+          "style": {
+            "color": "#D1D5DB",
+            "width": 7
+          }
+        },
+        {
+          "tick": 2400,
+          "op": "ADD",
+          "id": "mv_h_2",
+          "kind": "line",
+          "geom": [
+            952,
+            2380,
+            3128,
+            2380
+          ],
+          "layer": 167,
+          "style": {
+            "color": "#D1D5DB",
+            "width": 7
+          }
+        },
+        {
+          "tick": 2400,
+          "op": "ADD",
+          "id": "mv_v_3",
+          "kind": "line",
+          "geom": [
+            2856,
+            952,
+            2856,
+            2856
+          ],
+          "layer": 168,
+          "style": {
+            "color": "#D1D5DB",
+            "width": 7
+          }
+        },
+        {
+          "tick": 2400,
+          "op": "ADD",
+          "id": "mv_h_3",
+          "kind": "line",
+          "geom": [
+            952,
+            2618,
+            3128,
+            2618
+          ],
+          "layer": 169,
+          "style": {
+            "color": "#D1D5DB",
+            "width": 7
+          }
+        },
+        {
+          "tick": 2400,
+          "op": "ADD",
+          "id": "mv_v_4",
+          "kind": "line",
+          "geom": [
+            3128,
+            952,
+            3128,
+            2856
+          ],
+          "layer": 170,
+          "style": {
+            "color": "#D1D5DB",
+            "width": 7
+          }
+        },
+        {
+          "tick": 2400,
+          "op": "ADD",
+          "id": "mv_h_4",
+          "kind": "line",
+          "geom": [
+            952,
+            2856,
+            3128,
+            2856
+          ],
+          "layer": 171,
+          "style": {
+            "color": "#D1D5DB",
+            "width": 7
+          }
+        },
+        {
+          "tick": 2400,
+          "op": "ADD",
+          "id": "mv_xaxis",
+          "kind": "line",
+          "geom": [
+            952,
+            1904,
+            3128,
+            1904
+          ],
+          "layer": 172,
+          "style": {
+            "color": "#111111",
+            "width": 20
+          }
+        },
+        {
+          "tick": 2400,
+          "op": "ADD",
+          "id": "mv_yaxis",
+          "kind": "line",
+          "geom": [
+            2040,
+            2856,
+            2040,
+            952
+          ],
+          "layer": 173,
+          "style": {
+            "color": "#111111",
+            "width": 20
+          }
+        },
+        {
+          "tick": 2400,
+          "op": "ADD",
+          "id": "mv_vlab",
+          "kind": "diagramText",
+          "geom": [
+            2652,
+            1077,
+            "v = 2e₁ + 3e₂",
+            0
+          ],
+          "layer": 175,
+          "style": {
+            "color": "#DB2777",
+            "fontSize": [
+              1,
+              163
+            ]
+          }
+        },
+        {
+          "tick": 2400,
+          "op": "ADD",
+          "id": "mv_part1",
+          "kind": "line",
+          "geom": [
+            2040,
+            1904,
+            2584,
+            1904
+          ],
+          "layer": 176,
+          "style": {
+            "color": "#2563EB",
+            "width": 27
+          }
+        },
+        {
+          "tick": 2400,
+          "op": "ADD",
+          "id": "mv_p1lab",
+          "kind": "diagramText",
+          "geom": [
+            2074,
+            2130,
+            "2e₁",
+            0
+          ],
+          "layer": 177,
+          "style": {
+            "color": "#2563EB",
+            "fontSize": [
+              1,
+              160
+            ]
+          }
+        },
+        {
+          "tick": 2400,
+          "op": "ADD",
+          "id": "mv_part2",
+          "kind": "line",
+          "geom": [
+            2584,
+            1904,
+            2584,
+            1088
+          ],
+          "layer": 178,
+          "style": {
+            "color": "#F59E0B",
+            "width": 27
+          }
+        },
+        {
+          "tick": 2400,
+          "op": "ADD",
+          "id": "mv_p2lab",
+          "kind": "diagramText",
+          "geom": [
+            2652,
+            1586,
+            "3e₂",
+            0
+          ],
+          "layer": 179,
+          "style": {
+            "color": "#B45309",
+            "fontSize": [
+              1,
+              160
+            ]
+          }
+        },
+        {
+          "tick": 2400,
+          "op": "ADD",
+          "id": "mv_mat",
+          "kind": "diagramText",
+          "geom": [
+            5780,
+            776,
+            "A v = 2(Ae₁) + 3(Ae₂)",
+            1
+          ],
+          "layer": 180,
+          "style": {
+            "color": "#DC2626",
+            "fontSize": [
+              1,
+              177
+            ]
+          }
+        },
+        {
+          "tick": 2400,
+          "op": "ADD",
+          "id": "mv_mat2_l0",
+          "kind": "diagramText",
+          "geom": [
+            5780,
+            2014,
+            "Matrix-vector multiplication",
+            1
+          ],
+          "layer": 181,
+          "style": {
+            "color": "#111111",
+            "fontSize": [
+              1,
+              160
+            ]
+          }
+        },
+        {
+          "tick": 2400,
+          "op": "ADD",
+          "id": "mv_mat2_l1",
+          "kind": "diagramText",
+          "geom": [
+            5780,
+            2191,
+            "is a weighted blend",
+            1
+          ],
+          "layer": 182,
+          "style": {
+            "color": "#111111",
+            "fontSize": [
+              1,
+              160
+            ]
+          }
+        },
+        {
+          "tick": 2400,
+          "op": "ADD",
+          "id": "mv_mat2_l2",
+          "kind": "diagramText",
+          "geom": [
+            5780,
+            2368,
+            "of the matrix columns.",
+            1
+          ],
+          "layer": 183,
+          "style": {
+            "color": "#111111",
+            "fontSize": [
+              1,
+              160
+            ]
+          }
+        },
+        {
+          "tick": 2400,
+          "op": "ADD",
+          "id": "mv_box_t",
+          "kind": "line",
+          "geom": [
+            4692,
+            476,
+            6868,
+            476
+          ],
+          "layer": 184,
+          "style": {
+            "color": "#7C3AED",
+            "width": 20
+          }
+        },
+        {
+          "tick": 2400,
+          "op": "ADD",
+          "id": "mv_box_r",
+          "kind": "line",
+          "geom": [
+            6868,
+            476,
+            6868,
+            2516
+          ],
+          "layer": 185,
+          "style": {
+            "color": "#7C3AED",
+            "width": 20
+          }
+        },
+        {
+          "tick": 2400,
+          "op": "ADD",
+          "id": "mv_box_b",
+          "kind": "line",
+          "geom": [
+            6868,
+            2516,
+            4692,
+            2516
+          ],
+          "layer": 186,
+          "style": {
+            "color": "#7C3AED",
+            "width": 20
+          }
+        },
+        {
+          "tick": 2400,
+          "op": "ADD",
+          "id": "mv_box_l",
+          "kind": "line",
+          "geom": [
+            4692,
+            2516,
+            4692,
+            476
+          ],
+          "layer": 187,
+          "style": {
+            "color": "#7C3AED",
+            "width": 20
+          }
+        },
+        {
+          "tick": 2400,
+          "op": "ADD",
+          "id": "mv_col1",
+          "kind": "diagramText",
+          "geom": [
+            5168,
+            1116,
+            "Column 1 → Ae₁",
+            0
+          ],
+          "layer": 188,
+          "style": {
+            "color": "#2563EB",
+            "fontSize": [
+              1,
+              177
+            ]
+          }
+        },
+        {
+          "tick": 2400,
+          "op": "ADD",
+          "id": "mv_col2",
+          "kind": "diagramText",
+          "geom": [
+            5168,
+            1388,
+            "Column 2 → Ae₂",
+            0
+          ],
+          "layer": 189,
+          "style": {
+            "color": "#B45309",
+            "fontSize": [
+              1,
+              177
+            ]
+          }
+        },
+        {
+          "tick": 2400,
+          "op": "ADD",
+          "id": "mv_col3",
+          "kind": "diagramText",
+          "geom": [
+            5168,
+            1608,
+            "Weights come from v",
+            0
+          ],
+          "layer": 190,
+          "style": {
+            "color": "#7C3AED",
+            "fontSize": [
+              1,
+              163
+            ]
+          }
+        },
+        {
+          "tick": 2400,
+          "op": "SET_TEXT",
+          "id": "flow_explanation",
+          "text": "Now multiply a matrix by a vector. Do not memorize a recipe: think of it as blending the transformed basis vectors."
+        },
+        {
+          "tick": 2860,
+          "op": "SET_TEXT",
+          "id": "flow_explanation",
+          "text": "If v = 2e₁ + 3e₂, then A v = 2(Ae₁) + 3(Ae₂). The weights come from the vector. The directions come from the matrix columns."
+        },
+        {
+          "tick": 3500,
+          "op": "ADD",
+          "id": "mm_boxA_t",
+          "kind": "line",
+          "geom": [
+            884,
+            816,
+            2108,
+            816
+          ],
+          "layer": 191,
+          "style": {
+            "color": "#2563EB",
+            "width": 20
+          }
+        },
+        {
+          "tick": 3500,
+          "op": "REVEAL",
+          "id": "mm_boxA_t",
+          "duration": 10,
+          "mode": 0
+        },
+        {
+          "tick": 3500,
+          "op": "ADD",
+          "id": "mm_boxA_r",
+          "kind": "line",
+          "geom": [
+            2108,
+            816,
+            2108,
+            1904
+          ],
+          "layer": 192,
+          "style": {
+            "color": "#2563EB",
+            "width": 20
+          }
+        },
+        {
+          "tick": 3500,
+          "op": "REVEAL",
+          "id": "mm_boxA_r",
+          "duration": 10,
+          "mode": 0
+        },
+        {
+          "tick": 3500,
+          "op": "ADD",
+          "id": "mm_boxA_b",
+          "kind": "line",
+          "geom": [
+            2108,
+            1904,
+            884,
+            1904
+          ],
+          "layer": 193,
+          "style": {
+            "color": "#2563EB",
+            "width": 20
+          }
+        },
+        {
+          "tick": 3500,
+          "op": "REVEAL",
+          "id": "mm_boxA_b",
+          "duration": 10,
+          "mode": 0
+        },
+        {
+          "tick": 3500,
+          "op": "ADD",
+          "id": "mm_boxA_l",
+          "kind": "line",
+          "geom": [
+            884,
+            1904,
+            884,
+            816
+          ],
+          "layer": 194,
+          "style": {
+            "color": "#2563EB",
+            "width": 20
+          }
+        },
+        {
+          "tick": 3500,
+          "op": "REVEAL",
+          "id": "mm_boxA_l",
+          "duration": 10,
+          "mode": 0
+        },
+        {
+          "tick": 3500,
+          "op": "ADD",
+          "id": "mm_boxB_t",
+          "kind": "line",
+          "geom": [
+            2924,
+            816,
+            4148,
+            816
+          ],
+          "layer": 197,
+          "style": {
+            "color": "#F59E0B",
+            "width": 20
+          }
+        },
+        {
+          "tick": 3500,
+          "op": "REVEAL",
+          "id": "mm_boxB_t",
+          "duration": 10,
+          "mode": 0
+        },
+        {
+          "tick": 3500,
+          "op": "ADD",
+          "id": "mm_boxB_r",
+          "kind": "line",
+          "geom": [
+            4148,
+            816,
+            4148,
+            1904
+          ],
+          "layer": 198,
+          "style": {
+            "color": "#F59E0B",
+            "width": 20
+          }
+        },
+        {
+          "tick": 3500,
+          "op": "REVEAL",
+          "id": "mm_boxB_r",
+          "duration": 10,
+          "mode": 0
+        },
+        {
+          "tick": 3500,
+          "op": "ADD",
+          "id": "mm_boxB_b",
+          "kind": "line",
+          "geom": [
+            4148,
+            1904,
+            2924,
+            1904
+          ],
+          "layer": 199,
+          "style": {
+            "color": "#F59E0B",
+            "width": 20
+          }
+        },
+        {
+          "tick": 3500,
+          "op": "REVEAL",
+          "id": "mm_boxB_b",
+          "duration": 10,
+          "mode": 0
+        },
+        {
+          "tick": 3500,
+          "op": "ADD",
+          "id": "mm_boxB_l",
+          "kind": "line",
+          "geom": [
+            2924,
+            1904,
+            2924,
+            816
+          ],
+          "layer": 200,
+          "style": {
+            "color": "#F59E0B",
+            "width": 20
+          }
+        },
+        {
+          "tick": 3500,
+          "op": "REVEAL",
+          "id": "mm_boxB_l",
+          "duration": 10,
+          "mode": 0
+        },
+        {
+          "tick": 3500,
+          "op": "ADD",
+          "id": "mm_boxC_t",
+          "kind": "line",
+          "geom": [
+            5236,
+            816,
+            6732,
+            816
+          ],
+          "layer": 203,
+          "style": {
+            "color": "#7C3AED",
+            "width": 20
+          }
+        },
+        {
+          "tick": 3500,
+          "op": "REVEAL",
+          "id": "mm_boxC_t",
+          "duration": 10,
+          "mode": 0
+        },
+        {
+          "tick": 3500,
+          "op": "ADD",
+          "id": "mm_boxC_r",
+          "kind": "line",
+          "geom": [
+            6732,
+            816,
+            6732,
+            1904
+          ],
+          "layer": 204,
+          "style": {
+            "color": "#7C3AED",
+            "width": 20
+          }
+        },
+        {
+          "tick": 3500,
+          "op": "REVEAL",
+          "id": "mm_boxC_r",
+          "duration": 10,
+          "mode": 0
+        },
+        {
+          "tick": 3500,
+          "op": "ADD",
+          "id": "mm_boxC_b",
+          "kind": "line",
+          "geom": [
+            6732,
+            1904,
+            5236,
+            1904
+          ],
+          "layer": 205,
+          "style": {
+            "color": "#7C3AED",
+            "width": 20
+          }
+        },
+        {
+          "tick": 3500,
+          "op": "REVEAL",
+          "id": "mm_boxC_b",
+          "duration": 10,
+          "mode": 0
+        },
+        {
+          "tick": 3500,
+          "op": "ADD",
+          "id": "mm_boxC_l",
+          "kind": "line",
+          "geom": [
+            5236,
+            1904,
+            5236,
+            816
+          ],
+          "layer": 206,
+          "style": {
+            "color": "#7C3AED",
+            "width": 20
+          }
+        },
+        {
+          "tick": 3500,
+          "op": "REVEAL",
+          "id": "mm_boxC_l",
+          "duration": 10,
+          "mode": 0
+        },
+        {
+          "tick": 3500,
+          "op": "SET_VISIBLE",
+          "id": "mv_vlab",
+          "visible": false
+        },
+        {
+          "tick": 3500,
+          "op": "SET_VISIBLE",
+          "id": "mv_h_-3",
+          "visible": false
+        },
+        {
+          "tick": 3500,
+          "op": "SET_VISIBLE",
+          "id": "mv_v_-2",
+          "visible": false
+        },
+        {
+          "tick": 3500,
+          "op": "SET_VISIBLE",
+          "id": "mv_v",
+          "visible": false
+        },
+        {
+          "tick": 3500,
+          "op": "SET_VISIBLE",
+          "id": "mv_col2",
+          "visible": false
+        },
+        {
+          "tick": 3500,
+          "op": "SET_VISIBLE",
+          "id": "mv_v_-3",
+          "visible": false
+        },
+        {
+          "tick": 3500,
+          "op": "SET_VISIBLE",
+          "id": "mv_h_-2",
+          "visible": false
+        },
+        {
+          "tick": 3500,
+          "op": "SET_VISIBLE",
+          "id": "mv_v_1",
+          "visible": false
+        },
+        {
+          "tick": 3500,
+          "op": "SET_VISIBLE",
+          "id": "mv_p2lab",
+          "visible": false
+        },
+        {
+          "tick": 3500,
+          "op": "SET_VISIBLE",
+          "id": "mv_yaxis",
+          "visible": false
+        },
+        {
+          "tick": 3500,
+          "op": "SET_VISIBLE",
+          "id": "mv_part1",
+          "visible": false
+        },
+        {
+          "tick": 3500,
+          "op": "SET_VISIBLE",
+          "id": "mv_v_3",
+          "visible": false
+        },
+        {
+          "tick": 3500,
+          "op": "SET_VISIBLE",
+          "id": "mv_v_2",
+          "visible": false
+        },
+        {
+          "tick": 3500,
+          "op": "SET_VISIBLE",
+          "id": "mv_col1",
+          "visible": false
+        },
+        {
+          "tick": 3500,
+          "op": "SET_VISIBLE",
+          "id": "mv_v_-1",
+          "visible": false
+        },
+        {
+          "tick": 3500,
+          "op": "SET_VISIBLE",
+          "id": "mv_h_-1",
+          "visible": false
+        },
+        {
+          "tick": 3500,
+          "op": "SET_VISIBLE",
+          "id": "mv_v_-4",
+          "visible": false
+        },
+        {
+          "tick": 3500,
+          "op": "SET_VISIBLE",
+          "id": "mv_p1lab",
+          "visible": false
+        },
+        {
+          "tick": 3500,
+          "op": "SET_VISIBLE",
+          "id": "mv_mat",
+          "visible": false
+        },
+        {
+          "tick": 3500,
+          "op": "SET_VISIBLE",
+          "id": "mv_box_t",
+          "visible": false
+        },
+        {
+          "tick": 3500,
+          "op": "SET_VISIBLE",
+          "id": "mv_box_r",
+          "visible": false
+        },
+        {
+          "tick": 3500,
+          "op": "SET_VISIBLE",
+          "id": "mv_box_b",
+          "visible": false
+        },
+        {
+          "tick": 3500,
+          "op": "SET_VISIBLE",
+          "id": "mv_box_l",
+          "visible": false
+        },
+        {
+          "tick": 3500,
+          "op": "SET_VISIBLE",
+          "id": "mv_col3",
+          "visible": false
+        },
+        {
+          "tick": 3500,
+          "op": "SET_VISIBLE",
+          "id": "mv_h_2",
+          "visible": false
+        },
+        {
+          "tick": 3500,
+          "op": "SET_VISIBLE",
+          "id": "mv_h_0",
+          "visible": false
+        },
+        {
+          "tick": 3500,
+          "op": "SET_VISIBLE",
+          "id": "mv_v_0",
+          "visible": false
+        },
+        {
+          "tick": 3500,
+          "op": "SET_VISIBLE",
+          "id": "mv_part2",
+          "visible": false
+        },
+        {
+          "tick": 3500,
+          "op": "SET_VISIBLE",
+          "id": "mv_v_4",
+          "visible": false
+        },
+        {
+          "tick": 3500,
+          "op": "SET_VISIBLE",
+          "id": "mv_h_-4",
+          "visible": false
+        },
+        {
+          "tick": 3500,
+          "op": "SET_VISIBLE",
+          "id": "mv_h_4",
+          "visible": false
+        },
+        {
+          "tick": 3500,
+          "op": "SET_VISIBLE",
+          "id": "mv_xaxis",
+          "visible": false
+        },
+        {
+          "tick": 3500,
+          "op": "SET_VISIBLE",
+          "id": "mv_h_3",
+          "visible": false
+        },
+        {
+          "tick": 3500,
+          "op": "SET_VISIBLE",
+          "id": "mv_h_1",
+          "visible": false
+        },
+        {
+          "tick": 3500,
+          "op": "SET_VISIBLE",
+          "id": "mv_mat2_l0",
+          "visible": false
+        },
+        {
+          "tick": 3500,
+          "op": "SET_VISIBLE",
+          "id": "mv_mat2_l1",
+          "visible": false
+        },
+        {
+          "tick": 3500,
+          "op": "SET_VISIBLE",
+          "id": "mv_mat2_l2",
+          "visible": false
+        },
+        {
+          "tick": 3500,
+          "op": "ADD",
+          "id": "mm_A_l0",
+          "kind": "diagramText",
+          "geom": [
+            1496,
+            1151,
+            "A",
+            1
+          ],
+          "layer": 195,
+          "style": {
+            "color": "#2563EB",
+            "fontSize": [
+              1,
+              245
+            ]
+          }
+        },
+        {
+          "tick": 3500,
+          "op": "ADD",
+          "id": "mm_A_l1",
+          "kind": "diagramText",
+          "geom": [
+            1496,
+            1469,
+            "scale",
+            1
+          ],
+          "layer": 196,
+          "style": {
+            "color": "#2563EB",
+            "fontSize": [
+              1,
+              245
+            ]
+          }
+        },
+        {
+          "tick": 3500,
+          "op": "ADD",
+          "id": "mm_B_l0",
+          "kind": "diagramText",
+          "geom": [
+            3536,
+            1151,
+            "B",
+            1
+          ],
+          "layer": 201,
+          "style": {
+            "color": "#B45309",
+            "fontSize": [
+              1,
+              245
+            ]
+          }
+        },
+        {
+          "tick": 3500,
+          "op": "ADD",
+          "id": "mm_B_l1",
+          "kind": "diagramText",
+          "geom": [
+            3536,
+            1469,
+            "rotate",
+            1
+          ],
+          "layer": 202,
+          "style": {
+            "color": "#B45309",
+            "fontSize": [
+              1,
+              245
+            ]
+          }
+        },
+        {
+          "tick": 3500,
+          "op": "ADD",
+          "id": "mm_C_l0",
+          "kind": "diagramText",
+          "geom": [
+            5984,
+            1151,
+            "BA",
+            1
+          ],
+          "layer": 207,
+          "style": {
+            "color": "#7C3AED",
+            "fontSize": [
+              1,
+              245
+            ]
+          }
+        },
+        {
+          "tick": 3500,
+          "op": "ADD",
+          "id": "mm_C_l1",
+          "kind": "diagramText",
+          "geom": [
+            5984,
+            1469,
+            "one matrix",
+            1
+          ],
+          "layer": 208,
+          "style": {
+            "color": "#7C3AED",
+            "fontSize": [
+              1,
+              245
+            ]
+          }
+        },
+        {
+          "tick": 3500,
+          "op": "ADD",
+          "id": "mm_ar1",
+          "kind": "line",
+          "geom": [
+            2108,
+            1360,
+            2856,
+            1360
+          ],
+          "layer": 209,
+          "style": {
+            "color": "#111111",
+            "width": 27
+          }
+        },
+        {
+          "tick": 3500,
+          "op": "ADD",
+          "id": "mm_ar2",
+          "kind": "line",
+          "geom": [
+            4148,
+            1360,
+            5100,
+            1360
+          ],
+          "layer": 210,
+          "style": {
+            "color": "#111111",
+            "width": 27
+          }
+        },
+        {
+          "tick": 3500,
+          "op": "ADD",
+          "id": "mm_t1",
+          "kind": "diagramText",
+          "geom": [
+            1496,
+            533,
+            "First transform",
+            1
+          ],
+          "layer": 211,
+          "style": {
+            "color": "#111111",
+            "fontSize": [
+              1,
+              163
+            ]
+          }
+        },
+        {
+          "tick": 3500,
+          "op": "ADD",
+          "id": "mm_t2",
+          "kind": "diagramText",
+          "geom": [
+            3536,
+            533,
+            "Second transform",
+            1
+          ],
+          "layer": 212,
+          "style": {
+            "color": "#111111",
+            "fontSize": [
+              1,
+              163
+            ]
+          }
+        },
+        {
+          "tick": 3500,
+          "op": "ADD",
+          "id": "mm_t3",
+          "kind": "diagramText",
+          "geom": [
+            5984,
+            533,
+            "Composition",
+            1
+          ],
+          "layer": 213,
+          "style": {
+            "color": "#111111",
+            "fontSize": [
+              1,
+              163
+            ]
+          }
+        },
+        {
+          "tick": 3500,
+          "op": "ADD",
+          "id": "mm_formula",
+          "kind": "diagramText",
+          "geom": [
+            4080,
+            2587,
+            "Applying A then B is the same as applying the product BA.",
+            1
+          ],
+          "layer": 214,
+          "style": {
+            "color": "#111111",
+            "fontSize": [
+              1,
+              204
+            ]
+          }
+        },
+        {
+          "tick": 3500,
+          "op": "ADD",
+          "id": "mm_formula2",
+          "kind": "diagramText",
+          "geom": [
+            4080,
+            2918,
+            "Matrix multiplication composes actions.",
+            1
+          ],
+          "layer": 215,
+          "style": {
+            "color": "#DC2626",
+            "fontSize": [
+              1,
+              177
+            ]
+          }
+        },
+        {
+          "tick": 3500,
+          "op": "SET_TEXT",
+          "id": "flow_explanation",
+          "text": "Matrix-matrix multiplication means composition. Do one transformation, then another; the product is the single transformation that does both."
+        },
+        {
+          "tick": 4000,
+          "op": "SET_TEXT",
+          "id": "flow_explanation",
+          "text": "Order matters: applying A then B usually differs from applying B then A. So matrix multiplication is generally not commutative."
+        },
+        {
+          "tick": 4700,
+          "op": "ADD",
+          "id": "det_para_s0",
+          "kind": "line",
+          "geom": [
+            5148,
+            2101,
+            6297,
+            2101
+          ],
+          "layer": 225,
+          "style": {
+            "color": "#16A34A",
+            "width": 27
+          }
+        },
+        {
+          "tick": 4700,
+          "op": "REVEAL",
+          "id": "det_para_s0",
+          "duration": 12,
+          "mode": 0
+        },
+        {
+          "tick": 4700,
+          "op": "ADD",
+          "id": "det_para_s1",
+          "kind": "line",
+          "geom": [
+            6297,
+            2101,
+            6827,
+            1306
+          ],
+          "layer": 226,
+          "style": {
+            "color": "#16A34A",
+            "width": 27
+          }
+        },
+        {
+          "tick": 4700,
+          "op": "REVEAL",
+          "id": "det_para_s1",
+          "duration": 12,
+          "mode": 0
+        },
+        {
+          "tick": 4700,
+          "op": "ADD",
+          "id": "det_para_s2",
+          "kind": "line",
+          "geom": [
+            6827,
+            1306,
+            5678,
+            1306
+          ],
+          "layer": 227,
+          "style": {
+            "color": "#16A34A",
+            "width": 27
+          }
+        },
+        {
+          "tick": 4700,
+          "op": "REVEAL",
+          "id": "det_para_s2",
+          "duration": 12,
+          "mode": 0
+        },
+        {
+          "tick": 4700,
+          "op": "ADD",
+          "id": "det_para_s3",
+          "kind": "line",
+          "geom": [
+            5678,
+            1306,
+            5148,
+            2101
+          ],
+          "layer": 228,
+          "style": {
+            "color": "#16A34A",
+            "width": 27
+          }
+        },
+        {
+          "tick": 4700,
+          "op": "REVEAL",
+          "id": "det_para_s3",
+          "duration": 12,
+          "mode": 0
+        },
+        {
+          "tick": 4700,
+          "op": "ADD",
+          "id": "det_sq_t",
+          "kind": "line",
+          "geom": [
+            1326,
+            1258,
+            2210,
+            1258
+          ],
+          "layer": 220,
+          "style": {
+            "color": "#2563EB",
+            "width": 27
+          }
+        },
+        {
+          "tick": 4700,
+          "op": "REVEAL",
+          "id": "det_sq_t",
+          "duration": 12,
+          "mode": 0
+        },
+        {
+          "tick": 4700,
+          "op": "ADD",
+          "id": "det_sq_r",
+          "kind": "line",
+          "geom": [
+            2210,
+            1258,
+            2210,
+            2142
+          ],
+          "layer": 221,
+          "style": {
+            "color": "#2563EB",
+            "width": 27
+          }
+        },
+        {
+          "tick": 4700,
+          "op": "REVEAL",
+          "id": "det_sq_r",
+          "duration": 12,
+          "mode": 0
+        },
+        {
+          "tick": 4700,
+          "op": "ADD",
+          "id": "det_sq_b",
+          "kind": "line",
+          "geom": [
+            2210,
+            2142,
+            1326,
+            2142
+          ],
+          "layer": 222,
+          "style": {
+            "color": "#2563EB",
+            "width": 27
+          }
+        },
+        {
+          "tick": 4700,
+          "op": "REVEAL",
+          "id": "det_sq_b",
+          "duration": 12,
+          "mode": 0
+        },
+        {
+          "tick": 4700,
+          "op": "ADD",
+          "id": "det_sq_l",
+          "kind": "line",
+          "geom": [
+            1326,
+            2142,
+            1326,
+            1258
+          ],
+          "layer": 223,
+          "style": {
+            "color": "#2563EB",
+            "width": 27
+          }
+        },
+        {
+          "tick": 4700,
+          "op": "REVEAL",
+          "id": "det_sq_l",
+          "duration": 12,
+          "mode": 0
+        },
+        {
+          "tick": 4700,
+          "op": "SET_VISIBLE",
+          "id": "mm_boxA_t",
+          "visible": false
+        },
+        {
+          "tick": 4700,
+          "op": "SET_VISIBLE",
+          "id": "mm_boxA_r",
+          "visible": false
+        },
+        {
+          "tick": 4700,
+          "op": "SET_VISIBLE",
+          "id": "mm_boxA_b",
+          "visible": false
+        },
+        {
+          "tick": 4700,
+          "op": "SET_VISIBLE",
+          "id": "mm_boxA_l",
+          "visible": false
+        },
+        {
+          "tick": 4700,
+          "op": "SET_VISIBLE",
+          "id": "mm_t1",
+          "visible": false
+        },
+        {
+          "tick": 4700,
+          "op": "SET_VISIBLE",
+          "id": "mm_C_l0",
+          "visible": false
+        },
+        {
+          "tick": 4700,
+          "op": "SET_VISIBLE",
+          "id": "mm_C_l1",
+          "visible": false
+        },
+        {
+          "tick": 4700,
+          "op": "SET_VISIBLE",
+          "id": "mm_B_l0",
+          "visible": false
+        },
+        {
+          "tick": 4700,
+          "op": "SET_VISIBLE",
+          "id": "mm_B_l1",
+          "visible": false
+        },
+        {
+          "tick": 4700,
+          "op": "SET_VISIBLE",
+          "id": "mm_formula2",
+          "visible": false
+        },
+        {
+          "tick": 4700,
+          "op": "SET_VISIBLE",
+          "id": "mm_formula",
+          "visible": false
+        },
+        {
+          "tick": 4700,
+          "op": "SET_VISIBLE",
+          "id": "mm_A_l0",
+          "visible": false
+        },
+        {
+          "tick": 4700,
+          "op": "SET_VISIBLE",
+          "id": "mm_A_l1",
+          "visible": false
+        },
+        {
+          "tick": 4700,
+          "op": "SET_VISIBLE",
+          "id": "mm_ar2",
+          "visible": false
+        },
+        {
+          "tick": 4700,
+          "op": "SET_VISIBLE",
+          "id": "mm_t2",
+          "visible": false
+        },
+        {
+          "tick": 4700,
+          "op": "SET_VISIBLE",
+          "id": "mm_boxC_t",
+          "visible": false
+        },
+        {
+          "tick": 4700,
+          "op": "SET_VISIBLE",
+          "id": "mm_boxC_r",
+          "visible": false
+        },
+        {
+          "tick": 4700,
+          "op": "SET_VISIBLE",
+          "id": "mm_boxC_b",
+          "visible": false
+        },
+        {
+          "tick": 4700,
+          "op": "SET_VISIBLE",
+          "id": "mm_boxC_l",
+          "visible": false
+        },
+        {
+          "tick": 4700,
+          "op": "SET_VISIBLE",
+          "id": "mm_boxB_t",
+          "visible": false
+        },
+        {
+          "tick": 4700,
+          "op": "SET_VISIBLE",
+          "id": "mm_boxB_r",
+          "visible": false
+        },
+        {
+          "tick": 4700,
+          "op": "SET_VISIBLE",
+          "id": "mm_boxB_b",
+          "visible": false
+        },
+        {
+          "tick": 4700,
+          "op": "SET_VISIBLE",
+          "id": "mm_boxB_l",
+          "visible": false
+        },
+        {
+          "tick": 4700,
+          "op": "SET_VISIBLE",
+          "id": "mm_t3",
+          "visible": false
+        },
+        {
+          "tick": 4700,
+          "op": "SET_VISIBLE",
+          "id": "mm_ar1",
+          "visible": false
+        },
+        {
+          "tick": 4700,
+          "op": "ADD",
+          "id": "det_xaxis_300",
+          "kind": "line",
+          "geom": [
+            952,
+            1700,
+            2584,
+            1700
+          ],
+          "layer": 216,
+          "style": {
+            "color": "#9CA3AF",
+            "width": 14
+          }
+        },
+        {
+          "tick": 4700,
+          "op": "ADD",
+          "id": "det_yaxis_300",
+          "kind": "line",
+          "geom": [
+            1768,
+            2516,
+            1768,
+            884
+          ],
+          "layer": 217,
+          "style": {
+            "color": "#9CA3AF",
+            "width": 14
+          }
+        },
+        {
+          "tick": 4700,
+          "op": "ADD",
+          "id": "det_xaxis_920",
+          "kind": "line",
+          "geom": [
+            5100,
+            1700,
+            6868,
+            1700
+          ],
+          "layer": 218,
+          "style": {
+            "color": "#9CA3AF",
+            "width": 14
+          }
+        },
+        {
+          "tick": 4700,
+          "op": "ADD",
+          "id": "det_yaxis_920",
+          "kind": "line",
+          "geom": [
+            5984,
+            2516,
+            5984,
+            884
+          ],
+          "layer": 219,
+          "style": {
+            "color": "#9CA3AF",
+            "width": 14
+          }
+        },
+        {
+          "tick": 4700,
+          "op": "ADD",
+          "id": "det_sq_lab",
+          "kind": "diagramText",
+          "geom": [
+            1768,
+            737,
+            "Area = 1",
+            1
+          ],
+          "layer": 224,
+          "style": {
+            "color": "#2563EB",
+            "fontSize": [
+              1,
+              163
+            ]
+          }
+        },
+        {
+          "tick": 4700,
+          "op": "ADD",
+          "id": "det_para_lab",
+          "kind": "diagramText",
+          "geom": [
+            6154,
+            737,
+            "Area scales by |det(A)|",
+            1
+          ],
+          "layer": 229,
+          "style": {
+            "color": "#15803D",
+            "fontSize": [
+              1,
+              163
+            ]
+          }
+        },
+        {
+          "tick": 4700,
+          "op": "ADD",
+          "id": "det_big",
+          "kind": "diagramText",
+          "geom": [
+            4080,
+            2782,
+            "det(A) tells the area scale factor and whether orientation flips.",
+            1
+          ],
+          "layer": 230,
+          "style": {
+            "color": "#111111",
+            "fontSize": [
+              1,
+              177
+            ]
+          }
+        },
+        {
+          "tick": 4700,
+          "op": "ADD",
+          "id": "det_zero",
+          "kind": "diagramText",
+          "geom": [
+            4080,
+            3161,
+            "If det(A)=0, space collapses into a lower dimension.",
+            1
+          ],
+          "layer": 231,
+          "style": {
+            "color": "#DC2626",
+            "fontSize": [
+              1,
+              190
+            ]
+          }
+        },
+        {
+          "tick": 4700,
+          "op": "SET_TEXT",
+          "id": "flow_explanation",
+          "text": "The determinant measures area scaling in 2D. Its absolute value tells “how much area changes”; its sign tells whether orientation flips."
+        },
+        {
+          "tick": 5200,
+          "op": "SET_TEXT",
+          "id": "flow_explanation",
+          "text": "A determinant near zero means the transformation almost squashes the plane flat. Exactly zero means collapse, and then there is no inverse."
+        },
+        {
+          "tick": 5900,
+          "op": "ADD",
+          "id": "inv_card1_t",
+          "kind": "line",
+          "geom": [
+            1088,
+            816,
+            3264,
+            816
+          ],
+          "layer": 232,
+          "style": {
+            "color": "#2563EB",
+            "width": 20
+          }
+        },
+        {
+          "tick": 5900,
+          "op": "REVEAL",
+          "id": "inv_card1_t",
+          "duration": 10,
+          "mode": 0
+        },
+        {
+          "tick": 5900,
+          "op": "ADD",
+          "id": "inv_card1_r",
+          "kind": "line",
+          "geom": [
+            3264,
+            816,
+            3264,
+            2244
+          ],
+          "layer": 233,
+          "style": {
+            "color": "#2563EB",
+            "width": 20
+          }
+        },
+        {
+          "tick": 5900,
+          "op": "REVEAL",
+          "id": "inv_card1_r",
+          "duration": 10,
+          "mode": 0
+        },
+        {
+          "tick": 5900,
+          "op": "ADD",
+          "id": "inv_card1_b",
+          "kind": "line",
+          "geom": [
+            3264,
+            2244,
+            1088,
+            2244
+          ],
+          "layer": 234,
+          "style": {
+            "color": "#2563EB",
+            "width": 20
+          }
+        },
+        {
+          "tick": 5900,
+          "op": "REVEAL",
+          "id": "inv_card1_b",
+          "duration": 10,
+          "mode": 0
+        },
+        {
+          "tick": 5900,
+          "op": "ADD",
+          "id": "inv_card1_l",
+          "kind": "line",
+          "geom": [
+            1088,
+            2244,
+            1088,
+            816
+          ],
+          "layer": 235,
+          "style": {
+            "color": "#2563EB",
+            "width": 20
+          }
+        },
+        {
+          "tick": 5900,
+          "op": "REVEAL",
+          "id": "inv_card1_l",
+          "duration": 10,
+          "mode": 0
+        },
+        {
+          "tick": 5900,
+          "op": "ADD",
+          "id": "inv_card2_t",
+          "kind": "line",
+          "geom": [
+            4896,
+            816,
+            7072,
+            816
+          ],
+          "layer": 238,
+          "style": {
+            "color": "#F59E0B",
+            "width": 20
+          }
+        },
+        {
+          "tick": 5900,
+          "op": "REVEAL",
+          "id": "inv_card2_t",
+          "duration": 10,
+          "mode": 0
+        },
+        {
+          "tick": 5900,
+          "op": "ADD",
+          "id": "inv_card2_r",
+          "kind": "line",
+          "geom": [
+            7072,
+            816,
+            7072,
+            2244
+          ],
+          "layer": 239,
+          "style": {
+            "color": "#F59E0B",
+            "width": 20
+          }
+        },
+        {
+          "tick": 5900,
+          "op": "REVEAL",
+          "id": "inv_card2_r",
+          "duration": 10,
+          "mode": 0
+        },
+        {
+          "tick": 5900,
+          "op": "ADD",
+          "id": "inv_card2_b",
+          "kind": "line",
+          "geom": [
+            7072,
+            2244,
+            4896,
+            2244
+          ],
+          "layer": 240,
+          "style": {
+            "color": "#F59E0B",
+            "width": 20
+          }
+        },
+        {
+          "tick": 5900,
+          "op": "REVEAL",
+          "id": "inv_card2_b",
+          "duration": 10,
+          "mode": 0
+        },
+        {
+          "tick": 5900,
+          "op": "ADD",
+          "id": "inv_card2_l",
+          "kind": "line",
+          "geom": [
+            4896,
+            2244,
+            4896,
+            816
+          ],
+          "layer": 241,
+          "style": {
+            "color": "#F59E0B",
+            "width": 20
+          }
+        },
+        {
+          "tick": 5900,
+          "op": "REVEAL",
+          "id": "inv_card2_l",
+          "duration": 10,
+          "mode": 0
+        },
+        {
+          "tick": 5900,
+          "op": "SET_VISIBLE",
+          "id": "det_para_lab",
+          "visible": false
+        },
+        {
+          "tick": 5900,
+          "op": "SET_VISIBLE",
+          "id": "det_xaxis_920",
+          "visible": false
+        },
+        {
+          "tick": 5900,
+          "op": "SET_VISIBLE",
+          "id": "det_sq_t",
+          "visible": false
+        },
+        {
+          "tick": 5900,
+          "op": "SET_VISIBLE",
+          "id": "det_sq_r",
+          "visible": false
+        },
+        {
+          "tick": 5900,
+          "op": "SET_VISIBLE",
+          "id": "det_sq_b",
+          "visible": false
+        },
+        {
+          "tick": 5900,
+          "op": "SET_VISIBLE",
+          "id": "det_sq_l",
+          "visible": false
+        },
+        {
+          "tick": 5900,
+          "op": "SET_VISIBLE",
+          "id": "det_xaxis_300",
+          "visible": false
+        },
+        {
+          "tick": 5900,
+          "op": "SET_VISIBLE",
+          "id": "det_sq_lab",
+          "visible": false
+        },
+        {
+          "tick": 5900,
+          "op": "SET_VISIBLE",
+          "id": "det_yaxis_920",
+          "visible": false
+        },
+        {
+          "tick": 5900,
+          "op": "SET_VISIBLE",
+          "id": "det_big",
+          "visible": false
+        },
+        {
+          "tick": 5900,
+          "op": "SET_VISIBLE",
+          "id": "det_zero",
+          "visible": false
+        },
+        {
+          "tick": 5900,
+          "op": "SET_VISIBLE",
+          "id": "det_para_s0",
+          "visible": false
+        },
+        {
+          "tick": 5900,
+          "op": "SET_VISIBLE",
+          "id": "det_para_s1",
+          "visible": false
+        },
+        {
+          "tick": 5900,
+          "op": "SET_VISIBLE",
+          "id": "det_para_s2",
+          "visible": false
+        },
+        {
+          "tick": 5900,
+          "op": "SET_VISIBLE",
+          "id": "det_para_s3",
+          "visible": false
+        },
+        {
+          "tick": 5900,
+          "op": "SET_VISIBLE",
+          "id": "det_yaxis_300",
+          "visible": false
+        },
+        {
+          "tick": 5900,
+          "op": "ADD",
+          "id": "inv_t1",
+          "kind": "diagramText",
+          "geom": [
+            2176,
+            1308,
+            "A",
+            1
+          ],
+          "layer": 236,
+          "style": {
+            "color": "#2563EB",
+            "fontSize": [
+              1,
+              435
+            ]
+          }
+        },
+        {
+          "tick": 5900,
+          "op": "ADD",
+          "id": "inv_t1b",
+          "kind": "diagramText",
+          "geom": [
+            2176,
+            1762,
+            "Do the transformation",
+            1
+          ],
+          "layer": 237,
+          "style": {
+            "color": "#111111",
+            "fontSize": [
+              1,
+              177
+            ]
+          }
+        },
+        {
+          "tick": 5900,
+          "op": "ADD",
+          "id": "inv_t2",
+          "kind": "diagramText",
+          "geom": [
+            5984,
+            1308,
+            "A⁻¹",
+            1
+          ],
+          "layer": 242,
+          "style": {
+            "color": "#B45309",
+            "fontSize": [
+              1,
+              435
+            ]
+          }
+        },
+        {
+          "tick": 5900,
+          "op": "ADD",
+          "id": "inv_t2b",
+          "kind": "diagramText",
+          "geom": [
+            5984,
+            1762,
+            "Undo it exactly",
+            1
+          ],
+          "layer": 243,
+          "style": {
+            "color": "#111111",
+            "fontSize": [
+              1,
+              177
+            ]
+          }
+        },
+        {
+          "tick": 5900,
+          "op": "ADD",
+          "id": "inv_ar",
+          "kind": "line",
+          "geom": [
+            3332,
+            1530,
+            4828,
+            1530
+          ],
+          "layer": 244,
+          "style": {
+            "color": "#111111",
+            "width": 34
+          }
+        },
+        {
+          "tick": 5900,
+          "op": "ADD",
+          "id": "inv_note_l0",
+          "kind": "diagramText",
+          "geom": [
+            4080,
+            2659,
+            "An inverse exists only when the transformation does not",
+            1
+          ],
+          "layer": 245,
+          "style": {
+            "color": "#111111",
+            "fontSize": [
+              1,
+              204
+            ]
+          }
+        },
+        {
+          "tick": 5900,
+          "op": "ADD",
+          "id": "inv_note_l1",
+          "kind": "diagramText",
+          "geom": [
+            4080,
+            2924,
+            "squash space flat.",
+            1
+          ],
+          "layer": 246,
+          "style": {
+            "color": "#111111",
+            "fontSize": [
+              1,
+              204
+            ]
+          }
+        },
+        {
+          "tick": 5900,
+          "op": "SET_TEXT",
+          "id": "flow_explanation",
+          "text": "An inverse transformation undoes the original one. It exists only when the transformation keeps enough information to recover every input."
+        },
+        {
+          "tick": 6300,
+          "op": "SET_TEXT",
+          "id": "flow_explanation",
+          "text": "So: nonzero determinant means invertible in 2D. Zero determinant means not invertible. That link between geometry and algebra is one reason matrices are powerful."
+        },
+        {
+          "tick": 6900,
+          "op": "ADD",
+          "id": "pr_P1",
+          "kind": "circle",
+          "geom": [
+            1224,
+            952,
+            245
+          ],
+          "layer": 247,
+          "style": {
+            "color": "#2563EB",
+            "fill": "#FFFFFF",
+            "width": 27
+          }
+        },
+        {
+          "tick": 6900,
+          "op": "REVEAL",
+          "id": "pr_P1",
+          "duration": 8,
+          "mode": 0
+        },
+        {
+          "tick": 6900,
+          "op": "ADD",
+          "id": "pr_P2",
+          "kind": "circle",
+          "geom": [
+            2584,
+            544,
+            245
+          ],
+          "layer": 249,
+          "style": {
+            "color": "#16A34A",
+            "fill": "#FFFFFF",
+            "width": 27
+          }
+        },
+        {
+          "tick": 6900,
+          "op": "REVEAL",
+          "id": "pr_P2",
+          "duration": 8,
+          "mode": 0
+        },
+        {
+          "tick": 6900,
+          "op": "ADD",
+          "id": "pr_P3",
+          "kind": "circle",
+          "geom": [
+            2584,
+            1632,
+            245
+          ],
+          "layer": 251,
+          "style": {
+            "color": "#F59E0B",
+            "fill": "#FFFFFF",
+            "width": 27
+          }
+        },
+        {
+          "tick": 6900,
+          "op": "REVEAL",
+          "id": "pr_P3",
+          "duration": 8,
+          "mode": 0
+        },
+        {
+          "tick": 6900,
+          "op": "ADD",
+          "id": "pr_P4",
+          "kind": "circle",
+          "geom": [
+            4148,
+            1020,
+            245
+          ],
+          "layer": 253,
+          "style": {
+            "color": "#7C3AED",
+            "fill": "#FFFFFF",
+            "width": 27
+          }
+        },
+        {
+          "tick": 6900,
+          "op": "REVEAL",
+          "id": "pr_P4",
+          "duration": 8,
+          "mode": 0
+        },
+        {
+          "tick": 6900,
+          "op": "ADD",
+          "id": "pr_mbox_t",
+          "kind": "line",
+          "geom": [
+            5304,
+            408,
+            7480,
+            408
+          ],
+          "layer": 270,
+          "style": {
+            "color": "#111111",
+            "width": 20
+          }
+        },
+        {
+          "tick": 6900,
+          "op": "REVEAL",
+          "id": "pr_mbox_t",
+          "duration": 12,
+          "mode": 0
+        },
+        {
+          "tick": 6900,
+          "op": "ADD",
+          "id": "pr_mbox_r",
+          "kind": "line",
+          "geom": [
+            7480,
+            408,
+            7480,
+            1904
+          ],
+          "layer": 271,
+          "style": {
+            "color": "#111111",
+            "width": 20
+          }
+        },
+        {
+          "tick": 6900,
+          "op": "REVEAL",
+          "id": "pr_mbox_r",
+          "duration": 12,
+          "mode": 0
+        },
+        {
+          "tick": 6900,
+          "op": "ADD",
+          "id": "pr_mbox_b",
+          "kind": "line",
+          "geom": [
+            7480,
+            1904,
+            5304,
+            1904
+          ],
+          "layer": 272,
+          "style": {
+            "color": "#111111",
+            "width": 20
+          }
+        },
+        {
+          "tick": 6900,
+          "op": "REVEAL",
+          "id": "pr_mbox_b",
+          "duration": 12,
+          "mode": 0
+        },
+        {
+          "tick": 6900,
+          "op": "ADD",
+          "id": "pr_mbox_l",
+          "kind": "line",
+          "geom": [
+            5304,
+            1904,
+            5304,
+            408
+          ],
+          "layer": 273,
+          "style": {
+            "color": "#111111",
+            "width": 20
+          }
+        },
+        {
+          "tick": 6900,
+          "op": "REVEAL",
+          "id": "pr_mbox_l",
+          "duration": 12,
+          "mode": 0
+        },
+        {
+          "tick": 6900,
+          "op": "SET_VISIBLE",
+          "id": "inv_card1_t",
+          "visible": false
+        },
+        {
+          "tick": 6900,
+          "op": "SET_VISIBLE",
+          "id": "inv_card1_r",
+          "visible": false
+        },
+        {
+          "tick": 6900,
+          "op": "SET_VISIBLE",
+          "id": "inv_card1_b",
+          "visible": false
+        },
+        {
+          "tick": 6900,
+          "op": "SET_VISIBLE",
+          "id": "inv_card1_l",
+          "visible": false
+        },
+        {
+          "tick": 6900,
+          "op": "SET_VISIBLE",
+          "id": "inv_note_l0",
+          "visible": false
+        },
+        {
+          "tick": 6900,
+          "op": "SET_VISIBLE",
+          "id": "inv_note_l1",
+          "visible": false
+        },
+        {
+          "tick": 6900,
+          "op": "SET_VISIBLE",
+          "id": "inv_t1",
+          "visible": false
+        },
+        {
+          "tick": 6900,
+          "op": "SET_VISIBLE",
+          "id": "inv_t2b",
+          "visible": false
+        },
+        {
+          "tick": 6900,
+          "op": "SET_VISIBLE",
+          "id": "inv_ar",
+          "visible": false
+        },
+        {
+          "tick": 6900,
+          "op": "SET_VISIBLE",
+          "id": "inv_t2",
+          "visible": false
+        },
+        {
+          "tick": 6900,
+          "op": "SET_VISIBLE",
+          "id": "inv_t1b",
+          "visible": false
+        },
+        {
+          "tick": 6900,
+          "op": "SET_VISIBLE",
+          "id": "inv_card2_t",
+          "visible": false
+        },
+        {
+          "tick": 6900,
+          "op": "SET_VISIBLE",
+          "id": "inv_card2_r",
+          "visible": false
+        },
+        {
+          "tick": 6900,
+          "op": "SET_VISIBLE",
+          "id": "inv_card2_b",
+          "visible": false
+        },
+        {
+          "tick": 6900,
+          "op": "SET_VISIBLE",
+          "id": "inv_card2_l",
+          "visible": false
+        },
+        {
+          "tick": 6900,
+          "op": "ADD",
+          "id": "pr_P1_lab",
+          "kind": "diagramText",
+          "geom": [
+            1224,
+            1064,
+            "P1",
+            1
+          ],
+          "layer": 248,
+          "style": {
+            "color": "#2563EB",
+            "fontSize": [
+              1,
+              163
+            ]
+          }
+        },
+        {
+          "tick": 6900,
+          "op": "ADD",
+          "id": "pr_P2_lab",
+          "kind": "diagramText",
+          "geom": [
+            2584,
+            656,
+            "P2",
+            1
+          ],
+          "layer": 250,
+          "style": {
+            "color": "#15803D",
+            "fontSize": [
+              1,
+              163
+            ]
+          }
+        },
+        {
+          "tick": 6900,
+          "op": "ADD",
+          "id": "pr_P3_lab",
+          "kind": "diagramText",
+          "geom": [
+            2584,
+            1744,
+            "P3",
+            1
+          ],
+          "layer": 252,
+          "style": {
+            "color": "#B45309",
+            "fontSize": [
+              1,
+              163
+            ]
+          }
+        },
+        {
+          "tick": 6900,
+          "op": "ADD",
+          "id": "pr_P4_lab",
+          "kind": "diagramText",
+          "geom": [
+            4148,
+            1132,
+            "P4",
+            1
+          ],
+          "layer": 254,
+          "style": {
+            "color": "#7C3AED",
+            "fontSize": [
+              1,
+              163
+            ]
+          }
+        },
+        {
+          "tick": 6900,
+          "op": "ADD",
+          "id": "pr_edge_0",
+          "kind": "line",
+          "geom": [
+            1482,
+            877,
+            2326,
+            619
+          ],
+          "layer": 255,
+          "style": {
+            "color": "#9CA3AF",
+            "width": 20
+          }
+        },
+        {
+          "tick": 6900,
+          "op": "ADD",
+          "id": "pr_edge_0_h1",
+          "kind": "line",
+          "geom": [
+            2217,
+            598,
+            2326,
+            619
+          ],
+          "layer": 256,
+          "style": {
+            "color": "#9CA3AF",
+            "width": 20
+          }
+        },
+        {
+          "tick": 6900,
+          "op": "ADD",
+          "id": "pr_edge_0_h2",
+          "kind": "line",
+          "geom": [
+            2251,
+            694,
+            2326,
+            619
+          ],
+          "layer": 257,
+          "style": {
+            "color": "#9CA3AF",
+            "width": 20
+          }
+        },
+        {
+          "tick": 6900,
+          "op": "ADD",
+          "id": "pr_edge_1",
+          "kind": "line",
+          "geom": [
+            1469,
+            1074,
+            2339,
+            1510
+          ],
+          "layer": 258,
+          "style": {
+            "color": "#9CA3AF",
+            "width": 20
+          }
+        },
+        {
+          "tick": 6900,
+          "op": "ADD",
+          "id": "pr_edge_1_h1",
+          "kind": "line",
+          "geom": [
+            2278,
+            1421,
+            2339,
+            1510
+          ],
+          "layer": 259,
+          "style": {
+            "color": "#9CA3AF",
+            "width": 20
+          }
+        },
+        {
+          "tick": 6900,
+          "op": "ADD",
+          "id": "pr_edge_1_h2",
+          "kind": "line",
+          "geom": [
+            2230,
+            1510,
+            2339,
+            1510
+          ],
+          "layer": 260,
+          "style": {
+            "color": "#9CA3AF",
+            "width": 20
+          }
+        },
+        {
+          "tick": 6900,
+          "op": "ADD",
+          "id": "pr_edge_2",
+          "kind": "line",
+          "geom": [
+            2829,
+            680,
+            3869,
+            1000
+          ],
+          "layer": 261,
+          "style": {
+            "color": "#9CA3AF",
+            "width": 20
+          }
+        },
+        {
+          "tick": 6900,
+          "op": "ADD",
+          "id": "pr_edge_2_h1",
+          "kind": "line",
+          "geom": [
+            3794,
+            925,
+            3869,
+            1000
+          ],
+          "layer": 262,
+          "style": {
+            "color": "#9CA3AF",
+            "width": 20
+          }
+        },
+        {
+          "tick": 6900,
+          "op": "ADD",
+          "id": "pr_edge_2_h2",
+          "kind": "line",
+          "geom": [
+            3760,
+            1020,
+            3869,
+            1000
+          ],
+          "layer": 263,
+          "style": {
+            "color": "#9CA3AF",
+            "width": 20
+          }
+        },
+        {
+          "tick": 6900,
+          "op": "ADD",
+          "id": "pr_edge_3",
+          "kind": "line",
+          "geom": [
+            2836,
+            1530,
+            3896,
+            1122
+          ],
+          "layer": 264,
+          "style": {
+            "color": "#9CA3AF",
+            "width": 20
+          }
+        },
+        {
+          "tick": 6900,
+          "op": "ADD",
+          "id": "pr_edge_3_h1",
+          "kind": "line",
+          "geom": [
+            3788,
+            1108,
+            3896,
+            1122
+          ],
+          "layer": 265,
+          "style": {
+            "color": "#9CA3AF",
+            "width": 20
+          }
+        },
+        {
+          "tick": 6900,
+          "op": "ADD",
+          "id": "pr_edge_3_h2",
+          "kind": "line",
+          "geom": [
+            3828,
+            1204,
+            3896,
+            1122
+          ],
+          "layer": 266,
+          "style": {
+            "color": "#9CA3AF",
+            "width": 20
+          }
+        },
+        {
+          "tick": 6900,
+          "op": "ADD",
+          "id": "pr_edge_4",
+          "kind": "line",
+          "geom": [
+            3903,
+            884,
+            2863,
+            564
+          ],
+          "layer": 267,
+          "style": {
+            "color": "#9CA3AF",
+            "width": 20
+          }
+        },
+        {
+          "tick": 6900,
+          "op": "ADD",
+          "id": "pr_edge_4_h1",
+          "kind": "line",
+          "geom": [
+            2938,
+            639,
+            2863,
+            564
+          ],
+          "layer": 268,
+          "style": {
+            "color": "#9CA3AF",
+            "width": 20
+          }
+        },
+        {
+          "tick": 6900,
+          "op": "ADD",
+          "id": "pr_edge_4_h2",
+          "kind": "line",
+          "geom": [
+            2972,
+            544,
+            2863,
+            564
+          ],
+          "layer": 269,
+          "style": {
+            "color": "#9CA3AF",
+            "width": 20
+          }
+        },
+        {
+          "tick": 6900,
+          "op": "ADD",
+          "id": "pr_mtitle",
+          "kind": "diagramText",
+          "geom": [
+            6392,
+            747,
+            "Link matrix",
+            1
+          ],
+          "layer": 274,
+          "style": {
+            "color": "#111111",
+            "fontSize": [
+              1,
+              190
+            ]
+          }
+        },
+        {
+          "tick": 6900,
+          "op": "ADD",
+          "id": "pr_mtxt_r0c0",
+          "kind": "diagramText",
+          "geom": [
+            5753,
+            996,
+            "0",
+            1
+          ],
+          "layer": 275,
+          "style": {
+            "color": "#DC2626",
+            "fontSize": [
+              1,
+              177
+            ]
+          }
+        },
+        {
+          "tick": 6900,
+          "op": "ADD",
+          "id": "pr_mtxt_r0c1",
+          "kind": "diagramText",
+          "geom": [
+            6179,
+            996,
+            "0",
+            1
+          ],
+          "layer": 276,
+          "style": {
+            "color": "#DC2626",
+            "fontSize": [
+              1,
+              177
+            ]
+          }
+        },
+        {
+          "tick": 6900,
+          "op": "ADD",
+          "id": "pr_mtxt_r0c2",
+          "kind": "diagramText",
+          "geom": [
+            6605,
+            996,
+            "0",
+            1
+          ],
+          "layer": 277,
+          "style": {
+            "color": "#DC2626",
+            "fontSize": [
+              1,
+              177
+            ]
+          }
+        },
+        {
+          "tick": 6900,
+          "op": "ADD",
+          "id": "pr_mtxt_r0c3",
+          "kind": "diagramText",
+          "geom": [
+            7031,
+            996,
+            "0",
+            1
+          ],
+          "layer": 278,
+          "style": {
+            "color": "#DC2626",
+            "fontSize": [
+              1,
+              177
+            ]
+          }
+        },
+        {
+          "tick": 6900,
+          "op": "ADD",
+          "id": "pr_mtxt_r1c0",
+          "kind": "diagramText",
+          "geom": [
+            5753,
+            1244,
+            "1/2",
+            1
+          ],
+          "layer": 279,
+          "style": {
+            "color": "#DC2626",
+            "fontSize": [
+              1,
+              177
+            ]
+          }
+        },
+        {
+          "tick": 6900,
+          "op": "ADD",
+          "id": "pr_mtxt_r1c1",
+          "kind": "diagramText",
+          "geom": [
+            6179,
+            1244,
+            "0",
+            1
+          ],
+          "layer": 280,
+          "style": {
+            "color": "#DC2626",
+            "fontSize": [
+              1,
+              177
+            ]
+          }
+        },
+        {
+          "tick": 6900,
+          "op": "ADD",
+          "id": "pr_mtxt_r1c2",
+          "kind": "diagramText",
+          "geom": [
+            6605,
+            1244,
+            "0",
+            1
+          ],
+          "layer": 281,
+          "style": {
+            "color": "#DC2626",
+            "fontSize": [
+              1,
+              177
+            ]
+          }
+        },
+        {
+          "tick": 6900,
+          "op": "ADD",
+          "id": "pr_mtxt_r1c3",
+          "kind": "diagramText",
+          "geom": [
+            7031,
+            1244,
+            "1",
+            1
+          ],
+          "layer": 282,
+          "style": {
+            "color": "#DC2626",
+            "fontSize": [
+              1,
+              177
+            ]
+          }
+        },
+        {
+          "tick": 6900,
+          "op": "ADD",
+          "id": "pr_mtxt_r2c0",
+          "kind": "diagramText",
+          "geom": [
+            5753,
+            1491,
+            "1/2",
+            1
+          ],
+          "layer": 283,
+          "style": {
+            "color": "#DC2626",
+            "fontSize": [
+              1,
+              177
+            ]
+          }
+        },
+        {
+          "tick": 6900,
+          "op": "ADD",
+          "id": "pr_mtxt_r2c1",
+          "kind": "diagramText",
+          "geom": [
+            6179,
+            1491,
+            "0",
+            1
+          ],
+          "layer": 284,
+          "style": {
+            "color": "#DC2626",
+            "fontSize": [
+              1,
+              177
+            ]
+          }
+        },
+        {
+          "tick": 6900,
+          "op": "ADD",
+          "id": "pr_mtxt_r2c2",
+          "kind": "diagramText",
+          "geom": [
+            6605,
+            1491,
+            "0",
+            1
+          ],
+          "layer": 285,
+          "style": {
+            "color": "#DC2626",
+            "fontSize": [
+              1,
+              177
+            ]
+          }
+        },
+        {
+          "tick": 6900,
+          "op": "ADD",
+          "id": "pr_mtxt_r2c3",
+          "kind": "diagramText",
+          "geom": [
+            7031,
+            1491,
+            "0",
+            1
+          ],
+          "layer": 286,
+          "style": {
+            "color": "#DC2626",
+            "fontSize": [
+              1,
+              177
+            ]
+          }
+        },
+        {
+          "tick": 6900,
+          "op": "ADD",
+          "id": "pr_mtxt_r3c0",
+          "kind": "diagramText",
+          "geom": [
+            5753,
+            1739,
+            "0",
+            1
+          ],
+          "layer": 287,
+          "style": {
+            "color": "#DC2626",
+            "fontSize": [
+              1,
+              177
+            ]
+          }
+        },
+        {
+          "tick": 6900,
+          "op": "ADD",
+          "id": "pr_mtxt_r3c1",
+          "kind": "diagramText",
+          "geom": [
+            6179,
+            1739,
+            "1",
+            1
+          ],
+          "layer": 288,
+          "style": {
+            "color": "#DC2626",
+            "fontSize": [
+              1,
+              177
+            ]
+          }
+        },
+        {
+          "tick": 6900,
+          "op": "ADD",
+          "id": "pr_mtxt_r3c2",
+          "kind": "diagramText",
+          "geom": [
+            6605,
+            1739,
+            "1",
+            1
+          ],
+          "layer": 289,
+          "style": {
+            "color": "#DC2626",
+            "fontSize": [
+              1,
+              177
+            ]
+          }
+        },
+        {
+          "tick": 6900,
+          "op": "ADD",
+          "id": "pr_mtxt_r3c3",
+          "kind": "diagramText",
+          "geom": [
+            7031,
+            1739,
+            "0",
+            1
+          ],
+          "layer": 290,
+          "style": {
+            "color": "#DC2626",
+            "fontSize": [
+              1,
+              177
+            ]
+          }
+        },
+        {
+          "tick": 6900,
+          "op": "ADD",
+          "id": "pr_mtxt_lv",
+          "kind": "line",
+          "geom": [
+            5487,
+            811,
+            5487,
+            1801
+          ],
+          "layer": 291,
+          "style": {
+            "color": "#DC2626",
+            "width": 20
+          }
+        },
+        {
+          "tick": 6900,
+          "op": "ADD",
+          "id": "pr_mtxt_lt",
+          "kind": "line",
+          "geom": [
+            5487,
+            811,
+            5540,
+            811
+          ],
+          "layer": 292,
+          "style": {
+            "color": "#DC2626",
+            "width": 20
+          }
+        },
+        {
+          "tick": 6900,
+          "op": "ADD",
+          "id": "pr_mtxt_lb",
+          "kind": "line",
+          "geom": [
+            5487,
+            1801,
+            5540,
+            1801
+          ],
+          "layer": 293,
+          "style": {
+            "color": "#DC2626",
+            "width": 20
+          }
+        },
+        {
+          "tick": 6900,
+          "op": "ADD",
+          "id": "pr_mtxt_rv",
+          "kind": "line",
+          "geom": [
+            7297,
+            811,
+            7297,
+            1801
+          ],
+          "layer": 294,
+          "style": {
+            "color": "#DC2626",
+            "width": 20
+          }
+        },
+        {
+          "tick": 6900,
+          "op": "ADD",
+          "id": "pr_mtxt_rt",
+          "kind": "line",
+          "geom": [
+            7297,
+            811,
+            7244,
+            811
+          ],
+          "layer": 295,
+          "style": {
+            "color": "#DC2626",
+            "width": 20
+          }
+        },
+        {
+          "tick": 6900,
+          "op": "ADD",
+          "id": "pr_mtxt_rb",
+          "kind": "line",
+          "geom": [
+            7297,
+            1801,
+            7244,
+            1801
+          ],
+          "layer": 296,
+          "style": {
+            "color": "#DC2626",
+            "width": 20
+          }
+        },
+        {
+          "tick": 6900,
+          "op": "ADD",
+          "id": "pr_note",
+          "kind": "diagramText",
+          "geom": [
+            4080,
+            2481,
+            "A matrix can represent who points to whom.",
+            1
+          ],
+          "layer": 297,
+          "style": {
+            "color": "#111111",
+            "fontSize": [
+              1,
+              190
+            ]
+          }
+        },
+        {
+          "tick": 6900,
+          "op": "ADD",
+          "id": "pr_note2_l0",
+          "kind": "diagramText",
+          "geom": [
+            4080,
+            2717,
+            "Repeated multiplication moves “importance” through the",
+            1
+          ],
+          "layer": 298,
+          "style": {
+            "color": "#7C3AED",
+            "fontSize": [
+              1,
+              190
+            ]
+          }
+        },
+        {
+          "tick": 6900,
+          "op": "ADD",
+          "id": "pr_note2_l1",
+          "kind": "diagramText",
+          "geom": [
+            4080,
+            2965,
+            "network.",
+            1
+          ],
+          "layer": 299,
+          "style": {
+            "color": "#7C3AED",
+            "fontSize": [
+              1,
+              190
+            ]
+          }
+        },
+        {
+          "tick": 6900,
+          "op": "SET_TEXT",
+          "id": "flow_explanation",
+          "text": "This is the big idea behind PageRank-style ranking. Real-world use: link structure on the web can be stored as a matrix. Google’s original large-scale search paper describes using link structure to improve search quality. Which page do you think becomes most important?"
+        },
+        {
+          "tick": 7440,
+          "op": "SET_TEXT",
+          "id": "flow_explanation",
+          "text": "This is the big idea behind PageRank-style ranking. Repeated matrix updates move importance through the network; with the right rules, a stable ranking can emerge. This is a simple introduction to PageRank-style thinking."
+        },
+        {
+          "tick": 8200,
+          "op": "ADD",
+          "id": "rec_box1_t",
+          "kind": "line",
+          "geom": [
+            476,
+            476,
+            2176,
+            476
+          ],
+          "layer": 301,
+          "style": {
+            "color": "#2563EB",
+            "width": 20
+          }
+        },
+        {
+          "tick": 8200,
+          "op": "REVEAL",
+          "id": "rec_box1_t",
+          "duration": 8,
+          "mode": 0
+        },
+        {
+          "tick": 8200,
+          "op": "ADD",
+          "id": "rec_box1_r",
+          "kind": "line",
+          "geom": [
+            2176,
+            476,
+            2176,
+            2244
+          ],
+          "layer": 302,
+          "style": {
+            "color": "#2563EB",
+            "width": 20
+          }
+        },
+        {
+          "tick": 8200,
+          "op": "REVEAL",
+          "id": "rec_box1_r",
+          "duration": 8,
+          "mode": 0
+        },
+        {
+          "tick": 8200,
+          "op": "ADD",
+          "id": "rec_box1_b",
+          "kind": "line",
+          "geom": [
+            2176,
+            2244,
+            476,
+            2244
+          ],
+          "layer": 303,
+          "style": {
+            "color": "#2563EB",
+            "width": 20
+          }
+        },
+        {
+          "tick": 8200,
+          "op": "REVEAL",
+          "id": "rec_box1_b",
+          "duration": 8,
+          "mode": 0
+        },
+        {
+          "tick": 8200,
+          "op": "ADD",
+          "id": "rec_box1_l",
+          "kind": "line",
+          "geom": [
+            476,
+            2244,
+            476,
+            476
+          ],
+          "layer": 304,
+          "style": {
+            "color": "#2563EB",
+            "width": 20
+          }
+        },
+        {
+          "tick": 8200,
+          "op": "REVEAL",
+          "id": "rec_box1_l",
+          "duration": 8,
+          "mode": 0
+        },
+        {
+          "tick": 8200,
+          "op": "ADD",
+          "id": "rec_box2_t",
+          "kind": "line",
+          "geom": [
+            2414,
+            476,
+            4114,
+            476
+          ],
+          "layer": 309,
+          "style": {
+            "color": "#16A34A",
+            "width": 20
+          }
+        },
+        {
+          "tick": 8200,
+          "op": "REVEAL",
+          "id": "rec_box2_t",
+          "duration": 8,
+          "mode": 0
+        },
+        {
+          "tick": 8200,
+          "op": "ADD",
+          "id": "rec_box2_r",
+          "kind": "line",
+          "geom": [
+            4114,
+            476,
+            4114,
+            2244
+          ],
+          "layer": 310,
+          "style": {
+            "color": "#16A34A",
+            "width": 20
+          }
+        },
+        {
+          "tick": 8200,
+          "op": "REVEAL",
+          "id": "rec_box2_r",
+          "duration": 8,
+          "mode": 0
+        },
+        {
+          "tick": 8200,
+          "op": "ADD",
+          "id": "rec_box2_b",
+          "kind": "line",
+          "geom": [
+            4114,
+            2244,
+            2414,
+            2244
+          ],
+          "layer": 311,
+          "style": {
+            "color": "#16A34A",
+            "width": 20
+          }
+        },
+        {
+          "tick": 8200,
+          "op": "REVEAL",
+          "id": "rec_box2_b",
+          "duration": 8,
+          "mode": 0
+        },
+        {
+          "tick": 8200,
+          "op": "ADD",
+          "id": "rec_box2_l",
+          "kind": "line",
+          "geom": [
+            2414,
+            2244,
+            2414,
+            476
+          ],
+          "layer": 312,
+          "style": {
+            "color": "#16A34A",
+            "width": 20
+          }
+        },
+        {
+          "tick": 8200,
+          "op": "REVEAL",
+          "id": "rec_box2_l",
+          "duration": 8,
+          "mode": 0
+        },
+        {
+          "tick": 8200,
+          "op": "ADD",
+          "id": "rec_box3_t",
+          "kind": "line",
+          "geom": [
+            4352,
+            476,
+            6052,
+            476
+          ],
+          "layer": 317,
+          "style": {
+            "color": "#F59E0B",
+            "width": 20
+          }
+        },
+        {
+          "tick": 8200,
+          "op": "REVEAL",
+          "id": "rec_box3_t",
+          "duration": 8,
+          "mode": 0
+        },
+        {
+          "tick": 8200,
+          "op": "ADD",
+          "id": "rec_box3_r",
+          "kind": "line",
+          "geom": [
+            6052,
+            476,
+            6052,
+            2244
+          ],
+          "layer": 318,
+          "style": {
+            "color": "#F59E0B",
+            "width": 20
+          }
+        },
+        {
+          "tick": 8200,
+          "op": "REVEAL",
+          "id": "rec_box3_r",
+          "duration": 8,
+          "mode": 0
+        },
+        {
+          "tick": 8200,
+          "op": "ADD",
+          "id": "rec_box3_b",
+          "kind": "line",
+          "geom": [
+            6052,
+            2244,
+            4352,
+            2244
+          ],
+          "layer": 319,
+          "style": {
+            "color": "#F59E0B",
+            "width": 20
+          }
+        },
+        {
+          "tick": 8200,
+          "op": "REVEAL",
+          "id": "rec_box3_b",
+          "duration": 8,
+          "mode": 0
+        },
+        {
+          "tick": 8200,
+          "op": "ADD",
+          "id": "rec_box3_l",
+          "kind": "line",
+          "geom": [
+            4352,
+            2244,
+            4352,
+            476
+          ],
+          "layer": 320,
+          "style": {
+            "color": "#F59E0B",
+            "width": 20
+          }
+        },
+        {
+          "tick": 8200,
+          "op": "REVEAL",
+          "id": "rec_box3_l",
+          "duration": 8,
+          "mode": 0
+        },
+        {
+          "tick": 8200,
+          "op": "ADD",
+          "id": "rec_box4_t",
+          "kind": "line",
+          "geom": [
+            6290,
+            476,
+            7684,
+            476
+          ],
+          "layer": 325,
+          "style": {
+            "color": "#7C3AED",
+            "width": 20
+          }
+        },
+        {
+          "tick": 8200,
+          "op": "REVEAL",
+          "id": "rec_box4_t",
+          "duration": 8,
+          "mode": 0
+        },
+        {
+          "tick": 8200,
+          "op": "ADD",
+          "id": "rec_box4_r",
+          "kind": "line",
+          "geom": [
+            7684,
+            476,
+            7684,
+            2244
+          ],
+          "layer": 326,
+          "style": {
+            "color": "#7C3AED",
+            "width": 20
+          }
+        },
+        {
+          "tick": 8200,
+          "op": "REVEAL",
+          "id": "rec_box4_r",
+          "duration": 8,
+          "mode": 0
+        },
+        {
+          "tick": 8200,
+          "op": "ADD",
+          "id": "rec_box4_b",
+          "kind": "line",
+          "geom": [
+            7684,
+            2244,
+            6290,
+            2244
+          ],
+          "layer": 327,
+          "style": {
+            "color": "#7C3AED",
+            "width": 20
+          }
+        },
+        {
+          "tick": 8200,
+          "op": "REVEAL",
+          "id": "rec_box4_b",
+          "duration": 8,
+          "mode": 0
+        },
+        {
+          "tick": 8200,
+          "op": "ADD",
+          "id": "rec_box4_l",
+          "kind": "line",
+          "geom": [
+            6290,
+            2244,
+            6290,
+            476
+          ],
+          "layer": 328,
+          "style": {
+            "color": "#7C3AED",
+            "width": 20
+          }
+        },
+        {
+          "tick": 8200,
+          "op": "REVEAL",
+          "id": "rec_box4_l",
+          "duration": 8,
+          "mode": 0
+        },
+        {
+          "tick": 8200,
+          "op": "SET_VISIBLE",
+          "id": "pr_edge_2",
+          "visible": false
+        },
+        {
+          "tick": 8200,
+          "op": "SET_VISIBLE",
+          "id": "pr_edge_2_h1",
+          "visible": false
+        },
+        {
+          "tick": 8200,
+          "op": "SET_VISIBLE",
+          "id": "pr_edge_2_h2",
+          "visible": false
+        },
+        {
+          "tick": 8200,
+          "op": "SET_VISIBLE",
+          "id": "pr_mtxt_r0c0",
+          "visible": false
+        },
+        {
+          "tick": 8200,
+          "op": "SET_VISIBLE",
+          "id": "pr_mtxt_r0c1",
+          "visible": false
+        },
+        {
+          "tick": 8200,
+          "op": "SET_VISIBLE",
+          "id": "pr_mtxt_r0c2",
+          "visible": false
+        },
+        {
+          "tick": 8200,
+          "op": "SET_VISIBLE",
+          "id": "pr_mtxt_r0c3",
+          "visible": false
+        },
+        {
+          "tick": 8200,
+          "op": "SET_VISIBLE",
+          "id": "pr_mtxt_r1c0",
+          "visible": false
+        },
+        {
+          "tick": 8200,
+          "op": "SET_VISIBLE",
+          "id": "pr_mtxt_r1c1",
+          "visible": false
+        },
+        {
+          "tick": 8200,
+          "op": "SET_VISIBLE",
+          "id": "pr_mtxt_r1c2",
+          "visible": false
+        },
+        {
+          "tick": 8200,
+          "op": "SET_VISIBLE",
+          "id": "pr_mtxt_r1c3",
+          "visible": false
+        },
+        {
+          "tick": 8200,
+          "op": "SET_VISIBLE",
+          "id": "pr_mtxt_r2c0",
+          "visible": false
+        },
+        {
+          "tick": 8200,
+          "op": "SET_VISIBLE",
+          "id": "pr_mtxt_r2c1",
+          "visible": false
+        },
+        {
+          "tick": 8200,
+          "op": "SET_VISIBLE",
+          "id": "pr_mtxt_r2c2",
+          "visible": false
+        },
+        {
+          "tick": 8200,
+          "op": "SET_VISIBLE",
+          "id": "pr_mtxt_r2c3",
+          "visible": false
+        },
+        {
+          "tick": 8200,
+          "op": "SET_VISIBLE",
+          "id": "pr_mtxt_r3c0",
+          "visible": false
+        },
+        {
+          "tick": 8200,
+          "op": "SET_VISIBLE",
+          "id": "pr_mtxt_r3c1",
+          "visible": false
+        },
+        {
+          "tick": 8200,
+          "op": "SET_VISIBLE",
+          "id": "pr_mtxt_r3c2",
+          "visible": false
+        },
+        {
+          "tick": 8200,
+          "op": "SET_VISIBLE",
+          "id": "pr_mtxt_r3c3",
+          "visible": false
+        },
+        {
+          "tick": 8200,
+          "op": "SET_VISIBLE",
+          "id": "pr_mtxt_lv",
+          "visible": false
+        },
+        {
+          "tick": 8200,
+          "op": "SET_VISIBLE",
+          "id": "pr_mtxt_lt",
+          "visible": false
+        },
+        {
+          "tick": 8200,
+          "op": "SET_VISIBLE",
+          "id": "pr_mtxt_lb",
+          "visible": false
+        },
+        {
+          "tick": 8200,
+          "op": "SET_VISIBLE",
+          "id": "pr_mtxt_rv",
+          "visible": false
+        },
+        {
+          "tick": 8200,
+          "op": "SET_VISIBLE",
+          "id": "pr_mtxt_rt",
+          "visible": false
+        },
+        {
+          "tick": 8200,
+          "op": "SET_VISIBLE",
+          "id": "pr_mtxt_rb",
+          "visible": false
+        },
+        {
+          "tick": 8200,
+          "op": "SET_VISIBLE",
+          "id": "pr_P1",
+          "visible": false
+        },
+        {
+          "tick": 8200,
+          "op": "SET_VISIBLE",
+          "id": "pr_P1_lab",
+          "visible": false
+        },
+        {
+          "tick": 8200,
+          "op": "SET_VISIBLE",
+          "id": "pr_P3_lab",
+          "visible": false
+        },
+        {
+          "tick": 8200,
+          "op": "SET_VISIBLE",
+          "id": "pr_edge_1",
+          "visible": false
+        },
+        {
+          "tick": 8200,
+          "op": "SET_VISIBLE",
+          "id": "pr_edge_1_h1",
+          "visible": false
+        },
+        {
+          "tick": 8200,
+          "op": "SET_VISIBLE",
+          "id": "pr_edge_1_h2",
+          "visible": false
+        },
+        {
+          "tick": 8200,
+          "op": "SET_VISIBLE",
+          "id": "pr_mbox_t",
+          "visible": false
+        },
+        {
+          "tick": 8200,
+          "op": "SET_VISIBLE",
+          "id": "pr_mbox_r",
+          "visible": false
+        },
+        {
+          "tick": 8200,
+          "op": "SET_VISIBLE",
+          "id": "pr_mbox_b",
+          "visible": false
+        },
+        {
+          "tick": 8200,
+          "op": "SET_VISIBLE",
+          "id": "pr_mbox_l",
+          "visible": false
+        },
+        {
+          "tick": 8200,
+          "op": "SET_VISIBLE",
+          "id": "pr_P2_lab",
+          "visible": false
+        },
+        {
+          "tick": 8200,
+          "op": "SET_VISIBLE",
+          "id": "pr_P3",
+          "visible": false
+        },
+        {
+          "tick": 8200,
+          "op": "SET_VISIBLE",
+          "id": "pr_P4",
+          "visible": false
+        },
+        {
+          "tick": 8200,
+          "op": "SET_VISIBLE",
+          "id": "pr_note",
+          "visible": false
+        },
+        {
+          "tick": 8200,
+          "op": "SET_VISIBLE",
+          "id": "pr_P2",
+          "visible": false
+        },
+        {
+          "tick": 8200,
+          "op": "SET_VISIBLE",
+          "id": "pr_edge_0",
+          "visible": false
+        },
+        {
+          "tick": 8200,
+          "op": "SET_VISIBLE",
+          "id": "pr_edge_0_h1",
+          "visible": false
+        },
+        {
+          "tick": 8200,
+          "op": "SET_VISIBLE",
+          "id": "pr_edge_0_h2",
+          "visible": false
+        },
+        {
+          "tick": 8200,
+          "op": "SET_VISIBLE",
+          "id": "pr_P4_lab",
+          "visible": false
+        },
+        {
+          "tick": 8200,
+          "op": "SET_VISIBLE",
+          "id": "pr_edge_4",
+          "visible": false
+        },
+        {
+          "tick": 8200,
+          "op": "SET_VISIBLE",
+          "id": "pr_edge_4_h1",
+          "visible": false
+        },
+        {
+          "tick": 8200,
+          "op": "SET_VISIBLE",
+          "id": "pr_edge_4_h2",
+          "visible": false
+        },
+        {
+          "tick": 8200,
+          "op": "SET_VISIBLE",
+          "id": "pr_edge_3",
+          "visible": false
+        },
+        {
+          "tick": 8200,
+          "op": "SET_VISIBLE",
+          "id": "pr_edge_3_h1",
+          "visible": false
+        },
+        {
+          "tick": 8200,
+          "op": "SET_VISIBLE",
+          "id": "pr_edge_3_h2",
+          "visible": false
+        },
+        {
+          "tick": 8200,
+          "op": "SET_VISIBLE",
+          "id": "pr_note2_l0",
+          "visible": false
+        },
+        {
+          "tick": 8200,
+          "op": "SET_VISIBLE",
+          "id": "pr_note2_l1",
+          "visible": false
+        },
+        {
+          "tick": 8200,
+          "op": "SET_VISIBLE",
+          "id": "pr_mtitle",
+          "visible": false
+        },
+        {
+          "tick": 8200,
+          "op": "ADD",
+          "id": "rec_h1",
+          "kind": "diagramText",
+          "geom": [
+            1326,
+            853,
+            "1",
+            1
+          ],
+          "layer": 305,
+          "style": {
+            "color": "#2563EB",
+            "fontSize": [
+              1,
+              299
+            ]
+          }
+        },
+        {
+          "tick": 8200,
+          "op": "ADD",
+          "id": "rec_t1_l0",
+          "kind": "diagramText",
+          "geom": [
+            1326,
+            1179,
+            "A matrix",
+            1
+          ],
+          "layer": 306,
+          "style": {
+            "color": "#111111",
+            "fontSize": [
+              1,
+              190
+            ]
+          }
+        },
+        {
+          "tick": 8200,
+          "op": "ADD",
+          "id": "rec_t1_l1",
+          "kind": "diagramText",
+          "geom": [
+            1326,
+            1427,
+            "can act on",
+            1
+          ],
+          "layer": 307,
+          "style": {
+            "color": "#111111",
+            "fontSize": [
+              1,
+              190
+            ]
+          }
+        },
+        {
+          "tick": 8200,
+          "op": "ADD",
+          "id": "rec_t1_l2",
+          "kind": "diagramText",
+          "geom": [
+            1326,
+            1674,
+            "space.",
+            1
+          ],
+          "layer": 308,
+          "style": {
+            "color": "#111111",
+            "fontSize": [
+              1,
+              190
+            ]
+          }
+        },
+        {
+          "tick": 8200,
+          "op": "ADD",
+          "id": "rec_h2",
+          "kind": "diagramText",
+          "geom": [
+            3264,
+            853,
+            "2",
+            1
+          ],
+          "layer": 313,
+          "style": {
+            "color": "#15803D",
+            "fontSize": [
+              1,
+              299
+            ]
+          }
+        },
+        {
+          "tick": 8200,
+          "op": "ADD",
+          "id": "rec_t2_l0",
+          "kind": "diagramText",
+          "geom": [
+            3264,
+            1179,
+            "Columns show",
+            1
+          ],
+          "layer": 314,
+          "style": {
+            "color": "#111111",
+            "fontSize": [
+              1,
+              190
+            ]
+          }
+        },
+        {
+          "tick": 8200,
+          "op": "ADD",
+          "id": "rec_t2_l1",
+          "kind": "diagramText",
+          "geom": [
+            3264,
+            1427,
+            "where basis",
+            1
+          ],
+          "layer": 315,
+          "style": {
+            "color": "#111111",
+            "fontSize": [
+              1,
+              190
+            ]
+          }
+        },
+        {
+          "tick": 8200,
+          "op": "ADD",
+          "id": "rec_t2_l2",
+          "kind": "diagramText",
+          "geom": [
+            3264,
+            1674,
+            "vectors go.",
+            1
+          ],
+          "layer": 316,
+          "style": {
+            "color": "#111111",
+            "fontSize": [
+              1,
+              190
+            ]
+          }
+        },
+        {
+          "tick": 8200,
+          "op": "ADD",
+          "id": "rec_h3",
+          "kind": "diagramText",
+          "geom": [
+            5202,
+            853,
+            "3",
+            1
+          ],
+          "layer": 321,
+          "style": {
+            "color": "#B45309",
+            "fontSize": [
+              1,
+              299
+            ]
+          }
+        },
+        {
+          "tick": 8200,
+          "op": "ADD",
+          "id": "rec_t3_l0",
+          "kind": "diagramText",
+          "geom": [
+            5202,
+            1179,
+            "Multiplication",
+            1
+          ],
+          "layer": 322,
+          "style": {
+            "color": "#111111",
+            "fontSize": [
+              1,
+              190
+            ]
+          }
+        },
+        {
+          "tick": 8200,
+          "op": "ADD",
+          "id": "rec_t3_l1",
+          "kind": "diagramText",
+          "geom": [
+            5202,
+            1427,
+            "combines or",
+            1
+          ],
+          "layer": 323,
+          "style": {
+            "color": "#111111",
+            "fontSize": [
+              1,
+              190
+            ]
+          }
+        },
+        {
+          "tick": 8200,
+          "op": "ADD",
+          "id": "rec_t3_l2",
+          "kind": "diagramText",
+          "geom": [
+            5202,
+            1674,
+            "composes.",
+            1
+          ],
+          "layer": 324,
+          "style": {
+            "color": "#111111",
+            "fontSize": [
+              1,
+              190
+            ]
+          }
+        },
+        {
+          "tick": 8200,
+          "op": "ADD",
+          "id": "rec_h4",
+          "kind": "diagramText",
+          "geom": [
+            6984,
+            853,
+            "4",
+            1
+          ],
+          "layer": 329,
+          "style": {
+            "color": "#7C3AED",
+            "fontSize": [
+              1,
+              299
+            ]
+          }
+        },
+        {
+          "tick": 8200,
+          "op": "ADD",
+          "id": "rec_t4_l0",
+          "kind": "diagramText",
+          "geom": [
+            6984,
+            1055,
+            "Matrices",
+            1
+          ],
+          "layer": 330,
+          "style": {
+            "color": "#111111",
+            "fontSize": [
+              1,
+              190
+            ]
+          }
+        },
+        {
+          "tick": 8200,
+          "op": "ADD",
+          "id": "rec_t4_l1",
+          "kind": "diagramText",
+          "geom": [
+            6984,
+            1303,
+            "appear in",
+            1
+          ],
+          "layer": 331,
+          "style": {
+            "color": "#111111",
+            "fontSize": [
+              1,
+              190
+            ]
+          }
+        },
+        {
+          "tick": 8200,
+          "op": "ADD",
+          "id": "rec_t4_l2",
+          "kind": "diagramText",
+          "geom": [
+            6984,
+            1550,
+            "real",
+            1
+          ],
+          "layer": 332,
+          "style": {
+            "color": "#111111",
+            "fontSize": [
+              1,
+              190
+            ]
+          }
+        },
+        {
+          "tick": 8200,
+          "op": "ADD",
+          "id": "rec_t4_l3",
+          "kind": "diagramText",
+          "geom": [
+            6984,
+            1798,
+            "systems.",
+            1
+          ],
+          "layer": 333,
+          "style": {
+            "color": "#111111",
+            "fontSize": [
+              1,
+              190
+            ]
+          }
+        },
+        {
+          "tick": 8200,
+          "op": "ADD",
+          "id": "rec_end_l0",
+          "kind": "diagramText",
+          "geom": [
+            4080,
+            2659,
+            "Look for matrices anywhere numbers must organize motion,",
+            1
+          ],
+          "layer": 334,
+          "style": {
+            "color": "#111111",
+            "fontSize": [
+              1,
+              204
+            ]
+          }
+        },
+        {
+          "tick": 8200,
+          "op": "ADD",
+          "id": "rec_end_l1",
+          "kind": "diagramText",
+          "geom": [
+            4080,
+            2924,
+            "relation, or change.",
+            1
+          ],
+          "layer": 335,
+          "style": {
+            "color": "#111111",
+            "fontSize": [
+              1,
+              204
+            ]
+          }
+        },
+        {
+          "tick": 8200,
+          "op": "SET_TEXT",
+          "id": "flow_explanation",
+          "text": "Recap: matrices act on space, their columns show the action, products compose actions, and determinants measure scaling. Matrices are not just arrays of numbers. They are compact descriptions of change."
+        },
+        {
+          "tick": 8600,
+          "op": "SET_TEXT",
+          "id": "flow_explanation",
+          "text": "You are ready for the next step: solving systems, inverses, eigenvectors, or deeper linear algebra. Try these ideas on a new 2 by 2 matrix of your own."
+        }
+      ]
+    }
+  ],
+  "questions": [],
+  "assets": [],
+  "simulations": [],
+  "narration": []
+}

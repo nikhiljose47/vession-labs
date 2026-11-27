@@ -1,0 +1,92 @@
+// Narration script for "Matrices as Motion, Meaning and Real-World Ranking" (class 12, en-IN, balanced density).
+// The lesson is one 900 second scene called "lesson", so every time below is seconds from the start of the lesson.
+// The "//" headings mark the nine teaching sections; their start times come from the lesson timeline.
+
+Scene lesson
+
+// intro (starts at 0 s, 50 s long)
+1-11: How can a small table of numbers describe movement and shape?
+12-23: Images, numerical data and even web pages can be represented using matrices.
+24-35: A matrix is an arrangement of numbers in rows and columns.
+36-49: But its real power appears when those numbers become instructions for changing something.
+
+// basis (starts at 50 s, 90 s long)
+51-62: Look at the coordinate plane. Every position can be described using two directions.
+63-74: We call these fundamental directions basis vectors.
+75-86: The first standard basis vector points right. The second points upwards.
+87-98: A matrix tells us how these two basis vectors are transformed.
+99-110: The first column describes the new position of the first basis vector.
+111-122: The second column describes the new position of the second basis vector.
+123-138: Once we know where both basis vectors go, we can determine the transformation of every vector in the plane.
+
+// transformations (starts at 140 s, 100 s long)
+141-150: Let us explore three different ways to transform space.
+151-162: The first matrix stretches the horizontal direction by a factor of two.
+163-174: The vertical coordinate remains unchanged. This transformation is called scaling.
+175-186: The second matrix adds the vertical coordinate to the horizontal coordinate.
+187-198: This produces a slant called a shear. Notice how it differs from scaling.
+199-210: The third matrix represents a rotation of ninety degrees anticlockwise.
+211-222: Compare the three cards once more: one stretches, one slants and one turns.
+223-238: Three different matrices, three different geometric actions. In every case, the same rule applies throughout the plane.
+
+// matvec (starts at 240 s, 110 s long)
+242-254: Now consider a vector represented using two basic directions.
+255-267: This vector contains two copies of the first basis vector and three of the second.
+268-280: What happens when we apply matrix A to this entire vector?
+281-293: We can transform the individual basis vectors before combining them.
+294-306: Take twice the first column of matrix A and three times its second column.
+307-319: Adding these contributions gives the transformed vector.
+320-332: Notice that changing the weights changes how much of each column we blend.
+333-348: Matrix vector multiplication is therefore a weighted combination of the columns of a matrix.
+
+// matmat (starts at 350 s, 120 s long)
+351-363: So far, we have used one matrix to transform a vector.
+364-376: But what happens when we perform two transformations in succession?
+377-389: Imagine that matrix A first stretches the space.
+390-402: Matrix B then rotates the result of that first transformation.
+403-415: Instead of performing both actions separately, we can combine them.
+416-428: The product B times A represents the complete sequence of transformations.
+429-441: Be careful with the order. The matrix on the right acts first.
+442-454: Rotating and then stretching need not produce the same result as stretching and rotating.
+455-468: This explains why matrix multiplication is generally not commutative. Changing the order can change the result.
+
+// determinant (starts at 470 s, 120 s long)
+471-483: A transformation can change more than the direction of a vector.
+484-496: It can also change the area occupied by an entire region.
+497-509: Begin with a square whose area is one square unit.
+510-522: Under a linear transformation, that square can become a parallelogram.
+523-535: The absolute value of the determinant gives the factor by which area changes.
+536-548: A positive determinant preserves orientation. A negative determinant reverses it.
+549-561: Now consider the special case where the determinant becomes zero.
+562-574: The transformed area disappears because the plane collapses into a lower dimension.
+575-588: This collapse can destroy information about the original vectors, making the transformation impossible to reverse uniquely.
+
+// inverse (starts at 590 s, 100 s long)
+591-600: Can we reverse a transformation and recover the original vector?
+601-612: An inverse matrix performs the opposite action in the mathematical sense.
+613-624: Applying the original matrix and then its inverse restores the input.
+625-636: But this is possible only when the original transformation preserves enough information.
+637-648: For a square matrix, a nonzero determinant guarantees that an inverse exists.
+649-660: When the determinant is zero, different inputs can produce the same output.
+661-672: We cannot uniquely identify which original input produced that output.
+673-688: The determinant therefore connects the geometry of a transformation with the algebraic question of whether it can be reversed.
+
+// pagerank (starts at 690 s, 130 s long)
+691-702: Let us move from geometric transformations to a real application of matrices.
+703-714: Imagine four web pages connected through hyperlinks.
+715-726: Which page might become more important? Make a guess before we compute.
+727-738: Each connection represents a link from one web page to another.
+739-750: We can represent these connections using the rows and columns of a matrix.
+751-762: Each column describes how a particular page distributes its importance.
+763-774: A page with two outgoing links divides its contribution between them.
+775-786: Multiplying the link matrix by a vector of scores produces updated importance scores.
+787-798: Repeating this operation allows importance to travel throughout the network.
+799-818: This illustrates the matrix idea behind PageRank, introduced in Google's early search research. Practical ranking also needs rules that support convergence.
+
+// recap (starts at 820 s, 80 s long)
+821-832: We began by looking at matrices as arrangements of numbers.
+833-844: We discovered that a matrix can describe an entire linear transformation.
+845-856: Its columns tell us where the standard basis vectors are mapped.
+857-868: Multiplication combines vectors or composes transformations, depending on the operands.
+869-880: Determinants describe area scaling and help us determine whether a square matrix is invertible.
+881-898: From changing geometric shapes to distributing importance across web pages, matrices provide a compact mathematical language for describing relationships and change.

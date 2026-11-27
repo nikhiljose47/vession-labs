@@ -103,7 +103,7 @@ export function buildIntake(brief) {
  * or { error }. Timing and overlap are checked again by validatePlan on save.
  */
 export function parseNarrationScript(input, scenes) {
-  const text = typeof input === 'string' ? input.replace(/^﻿/, '').trim() : '';
+  const text = typeof input === 'string' ? (input.charCodeAt(0) === 0xfeff ? input.slice(1) : input).trim() : '';
   if (text === '') return { error: 'The script is empty.' };
   if (text.length > 200_000) return { error: 'The script is too long (limit 200,000 characters).' };
   const find = (ref) => {

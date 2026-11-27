@@ -1,7 +1,9 @@
 # Client distribution boundary (I15)
 
-What an external client application (for example a future Angular app) may receive, and what it must never receive. This documents
-the existing build; no new packaging code was written.
+What an external client application (for example a future Angular app) may receive, and what it must never receive.
+For the v0.9 portable decode-only export, run `npm run pack:client` and see [Client playback](client-playback.md)
+and [ADR 0029](decisions/0029-independent-client-distribution.md). The five-package route below remains available;
+its general-purpose codec includes historical encoder utilities. The strict client export excludes them physically.
 
 ## Receives (client-safe)
 1. **Compiled lessons** (`lesson.ves`) and **content manifests** (`manifest.json`) from `vession compile --manifest` or `audio export`.
@@ -13,7 +15,8 @@ the existing build; no new packaging code was written.
 
 Their only dependencies are each other (no third-party runtime dependency at the time of writing; `release-manifest.json` lists them if
 that changes). They decode, decompress, render, play audio through the browser's `<audio>` element and run interactions. They contain no
-AI, TTS provider client, FFmpeg, encoder or credential. The only speech they can use is the browser's own local speech engine.
+AI, TTS provider client, FFmpeg or credential. The general-purpose codec tarball includes encoder utilities;
+use `dist/client` when those must be absent. Speech generation uses the browser's local speech engine only.
 
 ## Never exported
 The repository, `packages/authoring` (compiler and schema), `tools/build`, `tools/caretaker`, `tools/quality`, `local/` (lesson sources, plans,
@@ -35,5 +38,5 @@ tarballs and fetches `manifest.json`, `lesson.ves`, assets -> player renders. Pu
 ## Gaps
 - The shipped packages are marked `private: true`, so they install from tarballs but cannot be published to a registry as is.
 - The tarballs are not signed; `SHA256SUMS` is the only integrity record, and `release-manifest.json` lists QA as NOT RUN.
-- `pack:runtime` was not run in this phase; nothing here has been rebuilt or re-checked.
+- v0.9 built and inspected `pack:client`; `pack:runtime` was not rerun in that task.
 - Scholo (or any Angular) integration is not done; the existing `angular-adapter` package is the seam.

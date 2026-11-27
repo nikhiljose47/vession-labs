@@ -26,11 +26,13 @@
     "console": "npm run build && node apps/console/server.mjs",
     "caretaker": "node tools/caretaker/dist/cli.js",
     "pack:runtime": "node tools/quality/pack-runtime.mjs",
+    "pack:client": "node tools/quality/pack-client.mjs",
     "check": "npm run typecheck && npm run lint && npm test && npm run audit && npm run smoke"
   },
   "devDependencies": {
     "@eslint/js": "^9.14.0",
     "@types/node": "^22.10.0",
+    "esbuild": "0.21.5",
     "eslint": "^9.14.0",
     "jsdom": "^31.0.1",
     "typescript": "^5.6.0",

@@ -1,0 +1,53 @@
+/** Portable public contracts. Deliberately no dependency on internal runtime types. */
+export interface ClientCache {
+  get(key: string): Promise<Uint8Array | undefined>;
+  put(key: string, bytes: Uint8Array): Promise<void>;
+  delete(key: string): Promise<void>;
+}
+export interface ClientOptions {
+  approvedOrigins: readonly string[];
+  /** Base for relative manifest URLs; defaults to the host document's baseURI. */
+  baseUrl?: string;
+  allowLocalHttp?: boolean;
+  /** Host authorization belongs here. The existing loader still checks origins, sizes and hashes. */
+  fetch?: typeof fetch;
+  cache?: ClientCache;
+  reducedMotion?: boolean;
+  voiceMode?: 'none' | 'recorded';
+  /** Used for byte-loaded lessons; downloaded manifest assets use the verified loader. */
+  resolveAsset?: (id: number, signal: AbortSignal) => Promise<Uint8Array | null>;
+}
+export type ClientSource = { bytes: Uint8Array } | { manifestUrl: string };
+export interface ClientState {
+  status: string;
+  currentSeconds: number;
+  durationSeconds: number;
+  sceneId: number | null;
+  rate: number;
+  muted: boolean;
+  voiceMode: 'none' | 'recorded' | 'tts';
+}
+export type ClientEventType = 'loading' | 'statechange' | 'ready' | 'play' | 'pause' | 'timeupdate'
+  | 'progress' | 'scenechange' | 'interaction' | 'complete'
+  | 'narrationstatus' | 'asseterror' | 'error';
+export interface ClientEvent {
+  type: ClientEventType;
+  state: Readonly<ClientState>;
+  /** Existing player event payload; narrow before reading. */
+  detail: unknown;
+}
+export interface ClientHandle {
+  load(source: ClientSource): Promise<void>;
+  play(): void;
+  pause(): void;
+  seek(seconds: number): Promise<void>;
+  /** Restarts at zero, ready and stopped. */
+  restart(): Promise<void>;
+  setRate(rate: number): void;
+  setMuted(muted: boolean): void;
+  setVoiceMode(mode: 'none' | 'recorded'): void;
+  /** Last rendered position; reading state never advances the playback clock. */
+  getState(): Readonly<ClientState>;
+  subscribe(listener: (event: ClientEvent) => void): () => void;
+  destroy(): void;
+}

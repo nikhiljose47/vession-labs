@@ -8,6 +8,7 @@ import { LazyNarration } from './lazy-narration.js';
 import { ThreeControls } from './three-controls.js';
 import { sampleObject } from '@vession/runtime';
 import { ObjectType, AssetKind, type CborValue } from '@vession/protocol';
+import type { ClientState } from './client-api.js';
 
 let nextPlayerId = 0;
 
@@ -66,6 +67,11 @@ export class VessionPlayer {
   private readonly motionPreference: MediaQueryList | null;
   private readonly reducedMotionOverride: boolean | undefined;
   private readonly narration: LazyNarration;
+  private readonly voiceSelect: HTMLSelectElement;
+  private readonly muteButton: HTMLButtonElement;
+  private muted = false;
+  private voiceMode: VoiceMode = 'none';
+  private stateSignature = '';
   readonly controller: PlaybackController;
   private readonly window: Window;
   private readonly root: HTMLElement;
@@ -168,7 +174,10 @@ export class VessionPlayer {
         const g = this.interactionFrame?.state.objects.get(id)?.geom;
         return Array.isArray(g) && typeof g[0] === 'number' && typeof g[1] === 'number' ? [g[0], g[1]] : null;
       },
-      resolved: (descriptor) => this.onInteractionResolved(descriptor.flags),
+      resolved: (descriptor, how) => {
+        this.dispatch('interaction', { interactionId: descriptor.id, how });
+        this.onInteractionResolved(descriptor.flags);
+      },
     });
 
     this.simulationPanel = host.ownerDocument.createElement('section');
@@ -247,6 +256,7 @@ export class VessionPlayer {
     const voiceLabel = host.ownerDocument.createElement('label');
     voiceLabel.textContent = 'Narration ';
     const voice = host.ownerDocument.createElement('select');
+    this.voiceSelect = voice;
     for (const [value, text] of [['none', 'Text only'], ['recorded', 'Recorded voice'], ['tts', 'Local voice']]) {
       const option = host.ownerDocument.createElement('option');
       option.value = value!;
@@ -254,21 +264,14 @@ export class VessionPlayer {
       voice.append(option);
     }
     voice.addEventListener('change', () => {
-      this.narration.setMode(voice.value as VoiceMode);
-      this.controller.setBuffering(false, this.nowMs());
-      this.scheduleFrame();
+      this.setVoiceMode(voice.value as VoiceMode);
       narrationStatus.textContent = voice.value === 'none' ? 'Text-only mode.' : '';
       this.drawCurrent();
     });
     voiceLabel.append(voice);
     const mute = this.button('Mute', 'Mute narration');
-    let muted = false;
-    mute.addEventListener('click', () => {
-      muted = !muted;
-      this.narration.setMuted(muted);
-      mute.textContent = muted ? 'Unmute' : 'Mute';
-      mute.setAttribute('aria-pressed', String(muted));
-    });
+    this.muteButton = mute;
+    mute.addEventListener('click', () => this.setMuted(!this.muted));
     const volume = host.ownerDocument.createElement('input');
     volume.type = 'range';
     volume.min = '0'; volume.max = '1'; volume.step = '.05'; volume.value = '1';
@@ -359,6 +362,41 @@ export class VessionPlayer {
     this.scheduleFrame();
   }
 
+  setMuted(muted: boolean): void {
+    this.ensureAlive();
+    this.muted = muted;
+    this.narration.setMuted(muted);
+    this.muteButton.textContent = muted ? 'Unmute' : 'Mute';
+    this.muteButton.setAttribute('aria-pressed', String(muted));
+    this.updateControls();
+  }
+
+  setVoiceMode(mode: VoiceMode): void {
+    this.ensureAlive();
+    if (!['none', 'recorded', 'tts'].includes(mode)) throw new RangeError('Unknown voice mode');
+    this.voiceMode = mode;
+    this.voiceSelect.value = mode;
+    this.narration.setMode(mode);
+    this.controller.setBuffering(false, this.nowMs());
+    this.drawCurrent();
+    this.updateControls();
+    this.scheduleFrame();
+  }
+
+  getState(): Readonly<ClientState> {
+    const frame = this.interactionFrame;
+    return Object.freeze({
+      status: this.controller.status, currentSeconds: (frame?.globalTick ?? 0) / 10,
+      durationSeconds: this.controller.totalTicks / 10, sceneId: frame?.sceneId ?? null,
+      rate: this.controller.rate, muted: this.muted, voiceMode: this.voiceMode,
+    });
+  }
+
+  restart(): void {
+    this.ensureAlive();
+    this.onRestart();
+  }
+
   /** Dispose the player and every listener/frame/observer it owns. */
   destroy(): void {
     if (this.destroyed) return;
@@ -400,6 +438,8 @@ export class VessionPlayer {
   };
 
   private readonly onRestart = (): void => {
+    this.interaction.reset();
+    this.narration.stop();
     this.three.clear();
     this.controller.restart(this.nowMs());
     this.completionSent = false;
@@ -997,6 +1037,12 @@ export class VessionPlayer {
     this.playButton.textContent = playing ? 'Pause' : 'Play';
     this.playButton.setAttribute('aria-label', playing ? 'Pause lesson' : 'Play lesson');
     this.statusLabel.textContent = statusText(this.controller.status);
+    const state = this.getState();
+    const signature = `${state.status}:${state.rate}:${state.muted}:${state.voiceMode}`;
+    if (signature !== this.stateSignature) {
+      this.stateSignature = signature;
+      this.dispatch('statechange', state);
+    }
   }
 
   private createTranscript(open: boolean): HTMLDetailsElement {

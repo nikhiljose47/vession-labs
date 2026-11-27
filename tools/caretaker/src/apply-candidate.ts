@@ -4,6 +4,7 @@ import { compile } from '@vession/authoring';
 import { appendEvent, currentStatus, loadFeedback } from './feedback-store.js';
 import { insideFile, isEditableTarget, readSmallUtf8 } from './fs-safe.js';
 import { baseReport, createRunDir, hasFailure, writeReport, type Check, type RunReport } from './report.js';
+import { checkImprovementScope, parseImprovementScope } from './improvement-scope.js';
 
 /**
  * Human action. Apply a candidate lesson source written by `improve`.
@@ -30,7 +31,7 @@ export function runApply(root: string, options: ApplyOptions): { report: RunRepo
   const manifestPath = join(dirname(candidatePath), 'target.json');
   const manifestText = insideFile(root, manifestPath) ? readSmallUtf8(manifestPath) : undefined;
   if (manifestText === undefined) { check('Candidate', 'FAIL', 'no target.json beside the candidate; re-run improve to write a fresh one'); return finish(); }
-  let manifest: { feedbackId?: unknown; lessonId?: unknown; target?: unknown; editableTarget?: unknown; runId?: unknown };
+  let manifest: { feedbackId?: unknown; lessonId?: unknown; target?: unknown; editableTarget?: unknown; runId?: unknown; scope?: unknown };
   try { manifest = JSON.parse(manifestText) as typeof manifest; } catch { check('Candidate', 'FAIL', 'target.json is not valid JSON'); return finish(); }
 
   if (typeof manifest.feedbackId !== 'string' || typeof manifest.lessonId !== 'string' || typeof manifest.target !== 'string' || typeof manifest.runId !== 'string' || manifest.editableTarget !== true) {
@@ -53,6 +54,19 @@ export function runApply(root: string, options: ApplyOptions): { report: RunRepo
   const errs = compiled.diagnostics.filter((d) => d.severity === 'error');
   if (errs.length > 0 || !compiled.bytes) { check('Candidate compiles', 'FAIL', errs.slice(0, 5).map((d) => `${d.path}: ${d.message}`).join('; ')); return finish(); }
   check('Candidate compiles', 'PASS', `${compiled.bytes.length} canonical bytes`);
+  if (manifest.scope !== undefined) {
+    try {
+      const scope = parseImprovementScope(JSON.stringify(manifest.scope));
+      const original = readSmallUtf8(target);
+      if (original === undefined || scope.lessonId !== manifest.lessonId) throw new Error('Scoped source identity is unavailable');
+      const failures = checkImprovementScope(original, JSON.parse(candidateText), scope);
+      if (failures.length) throw new Error(failures.join('; '));
+      check('Assessment scope', 'PASS', 'Original source hash and all unaffected fields preserved');
+    } catch (error) {
+      check('Assessment scope', 'FAIL', error instanceof Error ? error.message : 'Invalid scope');
+      return finish();
+    }
+  }
 
   const { records, events } = loadFeedback(root);
   if (!records.some((r) => r.id === feedbackId)) { check('Feedback record', 'FAIL', `no record "${feedbackId}" in local/feedback/feedback.jsonl`); return finish(); }

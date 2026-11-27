@@ -1,0 +1,175 @@
+# Vession independent playback client 0.9
+
+This folder is a portable ES module package with TypeScript declarations. It contains the existing
+Vession decoder, validator, renderer, player and lazy narration/model adapters. No repository clone,
+Angular, AI service, compiler, encoder, TTS provider, FFmpeg or runtime npm dependency is required.
+Browser JavaScript is inspectable. This is a local candidate, not a production-approved release.
+
+## Build and install
+
+In the private Vession repository: `npm run pack:client`. Copy the **entire** `dist/client/` folder,
+including its `chunks/`, to the consuming repository, for example `vendor/vession-client/`.
+Install locally with `npm install ./vendor/vession-client`. This installs `@vession/client` 0.9.0;
+pin it in the host lockfile. Alternatively, serve the entire folder and import `vession-player.js`
+as a browser ES module. Relative chunk paths must stay together. No import map is needed.
+`npm pack ./dist/client` can produce a local tarball. It publishes nothing.
+
+`npm run pack:runtime` still produces the original five-package distribution under `dist/release/`.
+Those general-purpose packages retain their historical codec exports, including encoding utilities.
+Use **this client export** when a physically decode-only distribution is required.
+
+## Plain JavaScript
+
+```js
+import { createPlayer, CLIENT_VERSION, CLIENT_PROTOCOL } from '@vession/client';
+
+const player = createPlayer(document.querySelector('#lesson'), {
+  approvedOrigins: [location.origin, 'https://content.example.edu'],
+  voiceMode: 'recorded', // default is 'none'; no autoplay
+});
+const unsubscribe = player.subscribe(event => {
+  if (event.type === 'error' || event.type === 'asseterror') console.error(event.detail);
+  if (event.type === 'complete') console.log('Lesson completed');
+  // statechange includes buffering and interaction-paused. Progress is throttled by the existing player.
+});
+try {
+  await player.load({ manifestUrl: '/lessons/selected/r1/manifest.json' });
+} catch (error) {
+  console.error('Lesson loading failed', error);
+}
+// Invoke from a real student click. Browser autoplay restrictions still apply.
+document.querySelector('#play').onclick = () => player.play();
+document.querySelector('#pause').onclick = () => player.pause();
+// On route destruction:
+// unsubscribe(); player.destroy();
+```
+
+The host supplies an actual approved manifest URL, never the example domain above by default.
+Relative manifest URLs resolve against `baseUrl` or the document's baseURI. Canonical/asset URLs in
+the manifest follow the existing root-relative path or HTTPS policy; `./asset` paths are refused.
+Root-relative paths resolve on the manifest origin. HTTPS origins must be allowlisted. For loopback development only, add the
+explicit `http://127.0.0.1:PORT` origin and `allowLocalHttp: true`. Bind development servers to loopback.
+
+## Public API
+
+| API | Contract |
+|---|---|
+| `createPlayer(host, options)` | Mount one existing player; returns a `ClientHandle` |
+| `load({manifestUrl})` | Fetch, bound, verify and decode one manifest and canonical lesson |
+| `load({bytes})` | Validate canonical `.ves` or bounded `.vespack`; no remote origin authenticity implied |
+| `play()` / `pause()` | Control the existing authoritative clock |
+| `seek(seconds)` | Promise; finite seconds, existing seek cancellation and interaction re-arming |
+| `restart()` | Promise; reset at zero, ready and stopped |
+| `setRate(rate)` | Existing rate set: 0.5, 0.75, 1, 1.25, 1.5, 2 |
+| `setMuted(boolean)` | Change narration mute and native button together |
+| `setVoiceMode('none' or 'recorded')` | Recorded narration or text-only; UI also retains local browser voice |
+| `getState()` | Frozen snapshot: status, currentSeconds, durationSeconds, sceneId, rate, muted, voiceMode |
+| `subscribe(listener)` | Returns unsubscribe; events contain type, state and an unknown detail to narrow |
+| `destroy()` | Abort lesson/asset requests, remove listeners, renderer, audio, URLs and frame work; idempotent |
+| `CLIENT_VERSION` | Distribution version; separate from runtime package and wire versions |
+| `CLIENT_PROTOCOL` | Existing protocol major, maxMinor and capability identifiers; not device certification |
+
+Events: loading, statechange, ready, play, pause, timeupdate, progress, scenechange, interaction,
+complete, narrationstatus, asseterror, error. Ready is emitted after configuration.
+Existing timeupdate/progress detail uses **ticks** (10 per second); state uses seconds.
+Interaction detail is `{interactionId, how: 'completed' or 'skipped'}`. It reports completion/skip,
+not every pointer move. `statechange` reports transport state, rate, mute and voice changes; it is not
+a per-frame event. `getState` reads the last rendered position without advancing the clock.
+Subscribers are isolated: exceptions in a host listener do not break playback.
+Loading failures emit error and reject; superseded/destroyed loads settle without mounting stale content.
+Load a lesson before invoking transport/audio controls. One handle owns one selected lesson at a time.
+
+## Assets, authorization and caching
+
+Manifest-loaded assets always use the existing loader's approved-origin, size and SHA-256 checks.
+The player additionally verifies image/audio MIME and signatures and validates model structure.
+Use `fetch: (url, init) => fetch(url, {...init, headers: ...})` for host-owned authorization; preserve
+the supplied AbortSignal and redirect policy. Never put secrets in URLs or lesson content.
+For byte-loaded content provide `resolveAsset(id, signal)`; the player still validates descriptors
+before using bytes. There is no arbitrary content-URL execution.
+
+`cache` optionally accepts the existing `get/put/delete` byte-cache interface. No persistence is
+mandatory. A host can use its own bounded adapter or the existing runtime cache in a five-package
+installation. Downloads are reverified even after a cache hit. Assets are loaded on demand; narration
+retains current/next-cue preloading. Destroy or a new load aborts obsolete manifest/asset requests.
+No class/chapter prefetch, service worker or database is installed. Repeated explicit `load` calls
+revalidate and decode; ordinary play/pause/seek reuses the already decoded lesson.
+
+HTTP gzip/Brotli is decompressed by fetch before verification. Do not decompress it twice.
+Byte input also supports the existing offline `.vespack` envelope. Native Brotli decompression is
+feature-detected; an unsupported browser must receive raw/gzip content instead. No new codec is shipped.
+
+## Angular
+
+The standalone client has no Angular dependency. The host can use this component; replace the manifest
+input with its selected lesson. It uses the same player as plain JavaScript. Angular compilation and SSR
+integration in a real external application are NOT RUN here.
+
+```ts
+import { AfterViewInit, Component, ElementRef, Inject, Input, NgZone,
+  OnDestroy, PLATFORM_ID, ViewChild } from '@angular/core';
+import { isPlatformBrowser } from '@angular/common';
+import type { ClientHandle } from '@vession/client';
+
+@Component({
+  selector: 'app-vession', standalone: true,
+  template: '<div #board></div><p role="status">{{message}}</p>',
+})
+export class VessionComponent implements AfterViewInit, OnDestroy {
+  @Input({required: true}) manifestUrl!: string;
+  @ViewChild('board', {static: true}) board!: ElementRef<HTMLDivElement>;
+  message = '';
+  private player?: ClientHandle;
+  private disposed = false;
+  constructor(private zone: NgZone, @Inject(PLATFORM_ID) private platform: object) {}
+  ngAfterViewInit(): void {
+    if (!isPlatformBrowser(this.platform)) return;
+    void this.zone.runOutsideAngular(async () => {
+      try {
+        const {createPlayer} = await import('@vession/client');
+        if (this.disposed) return;
+        this.player = createPlayer(this.board.nativeElement, {
+          approvedOrigins: [location.origin], voiceMode: 'recorded',
+        });
+        this.player.subscribe(event => {
+          if (event.type === 'complete') this.zone.run(() => this.message = 'Completed');
+          if (event.type === 'error' || event.type === 'asseterror') {
+            this.zone.run(() => this.message = 'Lesson or asset could not be loaded');
+          }
+        });
+        await this.player.load({manifestUrl: this.manifestUrl});
+        // Built-in controls supply play/pause, seeking, voice, mute, speed and supported fullscreen.
+      } catch {
+        if (!this.disposed) this.zone.run(() => this.message = 'Lesson could not be loaded');
+      }
+    });
+  }
+  ngOnDestroy(): void { this.disposed = true; this.player?.destroy(); }
+}
+```
+
+Mount a new component per selection, or call `load` for subsequent selections from the host's own
+input-change handling. Add cross-origin approved origins explicitly. Existing consumers of
+`@vession/angular-adapter` can keep `LessonPlayerController` and the Web Component; that remains
+optional and is not bundled into this framework-independent export. React hosts use createPlayer in
+an effect and destroy it in the effect cleanup; no separate React renderer is needed.
+
+## Limits and verification
+
+Pure white board and black default content, existing animations/cameras, supported question/simulation
+types, OFI tap/reveal/bounded drag/drop, keyboard routes and skip remain in the existing runtime.
+Interactive resize/rotate, pinch zoom and OFI 3D manipulation remain deferred. Freehand answers and
+equation manipulation remain unsupported. Formula rendering is the existing safe readable fallback;
+an approved mathematical typesetter is still a repository gap.
+
+Audio remains cue-level synchronization. Buffering or unavailable recordings expose existing text-only
+fallback and status messages; a person chooses Text only to continue after an unavailable recording.
+Autoplay, codec support, touch/stylus, physical devices, screen readers, cross-browser playback,
+latency, memory, FPS and drift are NOT RUN for this distribution. Browser names are not a certification.
+No scores or performance improvements are claimed.
+
+`distribution.json` records actual raw/gzip/Brotli-Q5 JS sizes (including lazy chunks), protocol,
+runtime version, commit and dirty-tree status. These are local compression measurements, not HTTP
+transfer measurements. Compare the cold-core target of 250,000 Brotli bytes separately from lesson
+and audio transfer. SHA256SUMS is an integrity inventory, not a signature. Preserve the previous
+versioned folder or package pin for rollback. No publishing, uploading or deployment is performed.

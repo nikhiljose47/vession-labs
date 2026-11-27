@@ -11,10 +11,23 @@ import { join } from 'node:path';
  * implements them yet, so callers must treat them as absent.
  */
 export interface GenerateRequest { prompt: string; signal?: AbortSignal }
+/** Owner declarations, not verified model abilities. The command transport currently sends text only. */
+export interface ProviderCapabilities {
+  textReasoning: boolean;
+  structuredOutput: boolean;
+  imageAnalysis: boolean;
+  audioAnalysis: boolean;
+  contextChars: number;
+  estimatedInrPerMillionChars?: number;
+}
+export const TEXT_CAPABILITIES: ProviderCapabilities = {
+  textReasoning: true, structuredOutput: false, imageAnalysis: false, audioAnalysis: false, contextChars: 100_000,
+};
 export interface Provider {
   readonly id: string;
   /** True when chapter material leaves this machine (a configured tool may call a remote model). */
   readonly external: boolean;
+  readonly capabilities?: ProviderCapabilities;
   generate(request: GenerateRequest): Promise<string>;
   review?(evidence: unknown, rubric: string): Promise<string>;
   proposePatch?(task: string): Promise<string>;
@@ -27,6 +40,7 @@ export interface CommandConfig {
   timeoutSeconds: number;
   /** Names of environment variables to hand to the tool, e.g. its own API key. Values are never logged. */
   passEnv: string[];
+  capabilities?: ProviderCapabilities;
 }
 export type ProviderConfig = CommandConfig;
 
@@ -52,7 +66,7 @@ export function loadProviderConfig(root: string): { config?: ProviderConfig; err
   if (!obj(raw) || Object.keys(raw).some((k) => k !== 'provider')) return { error: 'local/caretaker.json must contain only a "provider" object' };
   const p = raw['provider'];
   if (!obj(p)) return { error: 'provider must be an object' };
-  const allowed = ['type', 'command', 'args', 'timeoutSeconds', 'passEnv'];
+  const allowed = ['type', 'command', 'args', 'timeoutSeconds', 'passEnv', 'capabilities'];
   const unknown = Object.keys(p).find((k) => !allowed.includes(k));
   if (unknown) return { error: `provider: unknown field "${unknown}"` };
   if (p['type'] !== 'command') return { error: 'provider.type must be "command"' };
@@ -64,14 +78,29 @@ export function loadProviderConfig(root: string): { config?: ProviderConfig; err
   if (typeof timeoutSeconds !== 'number' || !Number.isInteger(timeoutSeconds) || timeoutSeconds < MIN_TIMEOUT || timeoutSeconds > MAX_TIMEOUT) return { error: `provider.timeoutSeconds must be an integer from ${MIN_TIMEOUT} to ${MAX_TIMEOUT}` };
   const passEnv = p['passEnv'] ?? [];
   if (!Array.isArray(passEnv) || passEnv.length > 20 || passEnv.some((n) => typeof n !== 'string' || !ENV_NAME_RE.test(n))) return { error: 'provider.passEnv must be a list of UPPER_CASE variable names' };
-  return { config: { type: 'command', command, args: args as string[], timeoutSeconds, passEnv: passEnv as string[] } };
+  let capabilities: ProviderCapabilities | undefined;
+  if (p['capabilities'] !== undefined) {
+    const c = p['capabilities'];
+    const keys = ['textReasoning', 'structuredOutput', 'imageAnalysis', 'audioAnalysis', 'contextChars', 'estimatedInrPerMillionChars'];
+    if (!obj(c) || Object.keys(c).some(k => !keys.includes(k)) ||
+        keys.slice(0, 4).some(k => typeof c[k] !== 'boolean') ||
+        !Number.isSafeInteger(c['contextChars']) || Number(c['contextChars']) < 1000 || Number(c['contextChars']) > 500_000 ||
+        (c['estimatedInrPerMillionChars'] !== undefined && (typeof c['estimatedInrPerMillionChars'] !== 'number' ||
+          !Number.isFinite(c['estimatedInrPerMillionChars']) || c['estimatedInrPerMillionChars'] < 0))) {
+      return { error: 'provider.capabilities must declare four booleans, contextChars (1000..500000), and optional nonnegative estimatedInrPerMillionChars' };
+    }
+    capabilities = c as unknown as ProviderCapabilities;
+  }
+  return { config: { type: 'command', command, args: args as string[], timeoutSeconds, passEnv: passEnv as string[], capabilities } };
 }
 
 /** Runs a configured local tool with the prompt on stdin and returns its stdout. */
 export class CommandProvider implements Provider {
   readonly id: string;
   readonly external = true;
+  readonly capabilities: ProviderCapabilities;
   constructor(private readonly config: CommandConfig, private readonly env: NodeJS.ProcessEnv = process.env) {
+    this.capabilities = { ...(config.capabilities ?? TEXT_CAPABILITIES) };
     this.id = `command:${config.command.split(/[\\/]/).pop() ?? config.command}`;
   }
 

@@ -9,6 +9,7 @@ it already plays recorded audio through `resolveAudioAsset`, with Mute and text 
 - `audio voices [--locale en-IN]` lists teaching-suited Sarvam voices (style label edtech or narration, from Sarvam's catalogue). `audio preview --voices a,b,c` auditions up to 3 voices on one cue (paid). The voice's language must fit the locale (checked for free before any request).
 - English math symbols in cue text (`=`, `+`, `×`, `÷`, `π`, `²`, `√`, `°`) are spoken as words in the TTS request; the plan text stays the on-screen transcript. LaTeX-like markup is rejected. Non-English locales: write the spoken words yourself.
 - Pauses: leave gaps between cue windows in the plan (they keep their length) and use punctuation. There is no SSML or emphasis control.
+- `--speed X` (0.5 to 2.0) changes tempo locally with ffmpeg `atempo` after generation. It reuses the cached raw audio, so it makes no API call and costs nothing; pitch is kept. Sarvam's own `--pace` is not linear (pace 1.15 shortened the first lesson's speech by about 24%, not 13%) and every new pace is a full paid regeneration. Prefer `--speed` for tempo; use `--pace` only when you want the provider's own delivery.
 - `--max-cues N` limits generation to the first N cues; `export --folder NAME` names the bundle folder, opened with `?bundle=NAME`.
 
 ## Commands

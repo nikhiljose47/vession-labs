@@ -57,14 +57,14 @@ export function readLimited(path: string): Uint8Array {
 }
 
 /** Encode provider or imported audio; probes the final compressed file, not the original. */
-export function encode(raw: Uint8Array, format: AudioFormat, workRoot: string): Encoded {
+export function encode(raw: Uint8Array, format: AudioFormat, workRoot: string, speed = 1): Encoded {
   const spec = ENCODINGS[format];
   const dir = mkdtempSync(join(workRoot, 'enc-'));
   try {
     const input = join(dir, 'input.bin');
     const output = join(dir, `out.${spec.ext}`);
     writeFileSync(input, raw);
-    run('ffmpeg', ['-nostdin', '-v', 'error', '-i', input, '-vn', '-map', '0:a:0', ...spec.args, output]);
+    run('ffmpeg', ['-nostdin', '-v', 'error', '-i', input, '-vn', '-map', '0:a:0', ...(speed !== 1 ? ['-af', `atempo=${speed}`] : []), ...spec.args, output]);
     const seconds = probeDuration(output);
     const bytes = new Uint8Array(readFileSync(output));
     if (!matchesSignature(bytes, spec.mime)) throw new AudioError('encoded audio failed the container signature check');

@@ -111,6 +111,11 @@ describe.skipIf(!hasFfmpeg)('pipeline (needs ffmpeg)', () => {
     expect(second.cacheHits).toBe(first.generated + first.cacheHits);
     expect(calls).toBe(first.generated);
 
+    const fast = await runPipeline({ ...base, out: join(dir, 'fast'), speed: 1.25 });
+    expect(fast.generated).toBe(0);
+    expect(calls).toBe(first.generated);
+    expect(fast.audioBytes).toBeLessThan(first.audioBytes);
+
     const candidate = JSON.parse(readFileSync(join(dir, 'out', 'candidate.json'), 'utf8')) as { narration: { audio: string }[] };
     expect(candidate.narration.every((n) => n.audio.startsWith('aud-'))).toBe(true);
 

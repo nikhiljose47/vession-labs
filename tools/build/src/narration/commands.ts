@@ -17,8 +17,8 @@ export const AUDIO_USAGE = `Usage: vession audio <command> [options]
   voices [--locale en-IN]                  list languages and teaching-suited voice IDs (no network)
   preview <plan.json> (--voice ID | --voices a,b,c) --allow-paid [--scene ID] [--out dir]   synthesize one cue per voice (max 3) to listen
   generate <lesson.json> --plan plan.json --voice ID --allow-paid --out dir
-           [--scene ID] [--format opus|mp3] [--pace 1.0] [--budget-inr N] [--force] [--style S] [--max-cues N]
-  import <lesson.json> --plan plan.json --files imports.json --out dir [--scene ID] [--format opus|mp3]
+           [--scene ID] [--format opus|mp3] [--pace 1.0] [--speed 1.15] [--budget-inr N] [--force] [--style S] [--max-cues N]
+  import <lesson.json> --plan plan.json --files imports.json --out dir [--scene ID] [--format opus|mp3] [--speed 1.15]
   export <dir/candidate.json> --out dir [--folder NAME] [--base-url /vessions/NAME] [--assets-dir dir]
 
 Needs FFmpeg and ffprobe on PATH. SARVAM_API_KEY comes from the environment. Local cache: local/vession-audio/.
@@ -28,7 +28,7 @@ const OPTIONS = {
   locale: { type: 'string' }, out: { type: 'string', short: 'o' }, style: { type: 'string' }, plan: { type: 'string' },
   voice: { type: 'string' }, voices: { type: 'string' }, folder: { type: 'string' }, scene: { type: 'string' }, files: { type: 'string' }, format: { type: 'string' },
   pace: { type: 'string' }, 'budget-inr': { type: 'string' }, 'allow-paid': { type: 'boolean', default: false },
-  force: { type: 'boolean', default: false }, 'max-cues': { type: 'string' }, 'base-url': { type: 'string' }, 'assets-dir': { type: 'string' },
+  force: { type: 'boolean', default: false }, 'max-cues': { type: 'string' }, speed: { type: 'string' }, 'base-url': { type: 'string' }, 'assets-dir': { type: 'string' },
   help: { type: 'boolean', short: 'h', default: false },
 } as const;
 
@@ -49,6 +49,13 @@ function maxCues(v: string | undefined): number | undefined {
   if (v === undefined) return undefined;
   const n = Number(v);
   if (!Number.isInteger(n) || n < 1) throw new AudioError('--max-cues must be a positive integer');
+  return n;
+}
+
+function speed(v: string | undefined): number | undefined {
+  if (v === undefined) return undefined;
+  const n = Number(v);
+  if (!Number.isFinite(n) || n < 0.5 || n > 2) throw new AudioError('--speed must be between 0.5 and 2.0');
   return n;
 }
 
@@ -87,7 +94,7 @@ export async function audioCommand(argv: readonly string[], io: Io, provider?: T
         const summary = await runPipeline({
           mode: sub, lessonPath: file, planPath: need(v.plan, '--plan'), out: need(v.out, '--out'), cacheRoot: CACHE_ROOT(),
           ...(v.scene ? { scene: v.scene } : {}), ...(v.voice ? { voice: v.voice } : {}),
-          ...(pace(v.pace) !== undefined ? { pace: pace(v.pace)! } : {}), ...(format(v.format) ? { format: format(v.format)! } : {}),
+          ...(pace(v.pace) !== undefined ? { pace: pace(v.pace)! } : {}), ...(speed(v.speed) !== undefined ? { speed: speed(v.speed)! } : {}), ...(format(v.format) ? { format: format(v.format)! } : {}),
           ...(v.style ? { style: v.style } : {}), allowPaid: v['allow-paid'] === true, force: v.force === true,
           budgetCap: budgetCap(v['budget-inr']), ...(v.files ? { filesPath: v.files } : {}), ...(maxCues(v['max-cues']) !== undefined ? { maxCues: maxCues(v['max-cues'])! } : {}), ...(provider ? { provider } : {}),
         });

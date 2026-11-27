@@ -23,6 +23,8 @@ export interface OutputSettings {
   locale: string;
   voice: string | null;
   pace: number;
+  /** Local ffmpeg tempo change applied after generation; costs no API call. Absent means 1. */
+  speed?: number;
   format: AudioFormat;
 }
 

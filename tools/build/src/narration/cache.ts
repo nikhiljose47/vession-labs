@@ -54,9 +54,9 @@ export class AudioCache {
   }
 
   /** Encode raw audio (cached by raw hash + recipe); returns media bytes and metadata. */
-  encodeCached(rawHash: string, rawBytes: Uint8Array, format: AudioFormat): Encoded & { hash: string } {
+  encodeCached(rawHash: string, rawBytes: Uint8Array, format: AudioFormat, speed = 1): Encoded & { hash: string } {
     const spec = ENCODINGS[format];
-    const key = sha256Of(JSON.stringify({ rawHash, format, bitrate: spec.bitrate, rate: spec.sampleRate, ch: spec.channels, recipe: RECIPE_VERSION }));
+    const key = sha256Of(JSON.stringify({ rawHash, format, bitrate: spec.bitrate, rate: spec.sampleRate, ch: spec.channels, recipe: RECIPE_VERSION, ...(speed !== 1 ? { speed } : {}) }));
     const entryPath = join(this.encodings, `${key}.json`);
     const entry = readJson<{ mediaHash: string; durationSeconds: number; durationTicks: number }>(entryPath);
     if (entry) {
@@ -65,7 +65,7 @@ export class AudioCache {
         if (sha256Of(bytes) === entry.mediaHash) return { bytes, mime: spec.mime, ext: spec.ext, durationSeconds: entry.durationSeconds, durationTicks: entry.durationTicks, hash: entry.mediaHash };
       } catch { /* a corrupt or missing entry is a miss */ }
     }
-    const enc = encode(rawBytes, format, this.tmp);
+    const enc = encode(rawBytes, format, this.tmp, speed);
     const hash = sha256Of(enc.bytes);
     putContent(join(this.media, hash), enc.bytes, hash);
     writeAtomic(entryPath, JSON.stringify({ mediaHash: hash, durationSeconds: enc.durationSeconds, durationTicks: enc.durationTicks }));

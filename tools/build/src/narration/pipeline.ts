@@ -21,6 +21,7 @@ export interface RunOptions {
   scene?: string;
   voice?: string;
   pace?: number;
+  speed?: number;
   format?: AudioFormat;
   style?: string;
   allowPaid: boolean;
@@ -49,7 +50,12 @@ export const loadState = (out: string): AudioState | undefined => {
 };
 
 const sameSettings = (a: OutputSettings, b: OutputSettings): boolean =>
-  a.provider === b.provider && a.locale === b.locale && a.voice === b.voice && a.pace === b.pace && a.format === b.format;
+  a.provider === b.provider && a.locale === b.locale && a.voice === b.voice && a.pace === b.pace && (a.speed ?? 1) === (b.speed ?? 1) && a.format === b.format;
+
+function speedOf(o: RunOptions, prior: AudioState | undefined): { speed?: number } {
+  const speed = o.speed ?? prior?.settings.speed;
+  return speed !== undefined && speed !== 1 ? { speed } : {};
+}
 
 export async function runPipeline(o: RunOptions): Promise<RunSummary> {
   const src = readLimitedText(o.lessonPath, MAX_SOURCE_BYTES);
@@ -67,14 +73,16 @@ export async function runPipeline(o: RunOptions): Promise<RunSummary> {
   }
 
   const settings: OutputSettings = o.mode === 'import'
-    ? { provider: 'import', locale: plan.locale, voice: null, pace: 1, format: o.format ?? prior?.settings.format ?? 'opus' }
+    ? { provider: 'import', locale: plan.locale, voice: null, pace: 1, ...speedOf(o, prior), format: o.format ?? prior?.settings.format ?? 'opus' }
     : {
         provider: 'sarvam', locale: plan.locale, voice: o.voice ?? (prior?.settings.provider === 'sarvam' ? prior.settings.voice : null),
-        pace: o.pace ?? (prior?.settings.provider === 'sarvam' ? prior.settings.pace : 1), format: o.format ?? prior?.settings.format ?? 'opus',
+        pace: o.pace ?? (prior?.settings.provider === 'sarvam' ? prior.settings.pace : 1), ...speedOf(o, prior), format: o.format ?? prior?.settings.format ?? 'opus',
       };
   if (o.mode === 'generate' && !settings.voice) throw new AudioError('--voice is required: run "audio voices --locale <locale>" then "audio preview --voices a,b,c"');
   if (o.mode === 'generate') checkVoiceForLocale(settings.voice!, settings.locale);
   if (!(settings.pace >= 0.5 && settings.pace <= 2)) throw new AudioError('--pace must be between 0.5 and 2.0');
+  if (!((settings.speed ?? 1) >= 0.5 && (settings.speed ?? 1) <= 2)) throw new AudioError('--speed must be between 0.5 and 2.0');
+  const speed = settings.speed ?? 1;
   const settingsChanged = prior !== undefined && !sameSettings(prior.settings, settings);
   if (settingsChanged && o.scene !== undefined) {
     throw new AudioError('locale, voice, pace, provider or format changed; regenerate the whole variant (omit --scene) or use a new --out directory');
@@ -115,7 +123,7 @@ export async function runPipeline(o: RunOptions): Promise<RunSummary> {
       if (typeof rel !== 'string' || rel === '') throw new AudioError(`import mapping has no file for cue "${cue.id}"`);
       if (/^[a-z][a-z0-9+.-]*:\/\//i.test(rel)) throw new AudioError('URLs are not supported; download the file and import the local path');
       const raw = readLimited(resolve(dirname(o.filesPath), rel));
-      const enc = cache.encodeCached(cache.putRaw(null, { bytes: raw }), raw, settings.format);
+      const enc = cache.encodeCached(cache.putRaw(null, { bytes: raw }), raw, settings.format, speed);
       results.set(cue.id, resultOf(scene, cue, enc, 'import'));
       imported++;
     }
@@ -143,7 +151,7 @@ export async function runPipeline(o: RunOptions): Promise<RunSummary> {
           hit = { bytes: out.bytes, hash: cache.putRaw(key, out), ...(out.requestId ? { requestId: out.requestId } : {}) };
           generated++;
         }
-        const enc = cache.encodeCached(hit.hash, hit.bytes, settings.format);
+        const enc = cache.encodeCached(hit.hash, hit.bytes, settings.format, speed);
         results.set(cue.id, resultOf(scene, cue, enc, 'sarvam', hit.requestId));
       }
     } finally {

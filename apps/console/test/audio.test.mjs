@@ -49,6 +49,19 @@ describe('Console narration routes', () => {
     invalid.scenes[0].cues.push({ ...invalid.scenes[0].cues[0], id: 'voice-2' });
     expect((await request('POST', '/api/audio-plan', { ref, plan: invalid })).status).toBe(400);
   });
+  it('imports one script file into cues, replacing only the scenes it names', async () => {
+    const { plan, durations } = (await request('GET', `/api/audio-plan?ref=${ref}`)).json();
+    const first = plan.scenes[0].sceneId;
+    const end = durations[first] / 10;
+    const ok = await request('POST', '/api/audio-script-import', { ref, text: `Scene 1\n0-${end / 2}: A radius joins the centre to the circle.\n${end / 2}-${end}: A diameter is two r.` });
+    expect(ok.status).toBe(200);
+    const cues = ok.json().plan.scenes[0].cues;
+    expect(cues.map(c => c.text)).toEqual(['A radius joins the centre to the circle.', 'A diameter is two r.']);
+    expect(new Set(cues.map(c => c.id)).size).toBe(2);
+    const bad = await request('POST', '/api/audio-script-import', { ref, text: `Scene 1\n0-${end + 5}: too long` });
+    expect(bad.status).toBe(400);
+    expect(bad.json().error).toContain('long');
+  });
   it('refuses paid generation without explicit confirmation', async () => {
     const result = await request('POST', '/api/run', { action: 'audio-generate', ref, voice: 'simran_en_edtech', budget: 50 });
     expect(result.status).toBe(400);

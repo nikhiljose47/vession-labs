@@ -78,6 +78,14 @@
       .win-body{flex:1;overflow:auto;padding:10px 12px;min-height:200px}
       .preview-empty{padding:18px;text-align:center;color:var(--muted);font-size:.8rem}
       .win-body #player{margin:0;max-width:100%}
+      /* Controls grouped below the board, inside the popup */
+      .win-body #player .vession-player{display:flex;flex-direction:column}
+      .win-body #player .vp-controls{order:50;margin:10px 0 0;padding:8px;border:1px solid var(--border);border-radius:8px;background:var(--bg);display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center}
+      .win-body #player .vp-controls .pc-group{display:flex;flex-wrap:wrap;align-items:center;gap:4px}
+      .win-body #player .vp-controls .pc-group:first-child{flex:1 1 100%}
+      .win-body #player .vp-controls .vp-seek{flex:1 1 200px}
+      .win-body #player .vp-controls button,.win-body #player .vp-controls select{min-height:30px;padding:2px 8px;font-size:.76rem}
+      .win-body #player .vp-status{order:51}
       .dlg-status{padding:4px 12px;border-top:1px solid var(--border);font-size:.74rem;font-weight:600;flex-shrink:0;background:var(--bg);min-height:24px}
 
       /* Forms */
@@ -195,6 +203,28 @@
         <section id="audio-box" aria-labelledby="h-audio">
           <div class="sec-head"><h2 id="h-audio">Narration Studio</h2><button type="button" class="info-btn" data-info="studio" aria-label="Info: studio" title="Info">i</button></div>
           <div id="audio-assist" class="assist" role="status" aria-live="polite">Choose a lesson to begin.</div>
+          <div id="script-ways" class="notice">
+            <strong>Add the script: pick one way</strong>
+            <div class="row">
+              <button id="script-type" type="button" class="primary">A. Type cue by cue</button>
+              <button id="script-import-open" type="button" class="primary">B. Import one script file (with timing)</button>
+              <button id="script-prompt" type="button" class="primary">C. Get an AI prompt</button>
+            </div>
+            <p class="muted" style="margin:2px 0">A opens a box for every scene. B reads one file or pasted text and makes all the cues for you. C builds a ready prompt for any AI chat; paste its answer into B. Each needs a lesson chosen first.</p>
+            <div id="script-import" hidden>
+              <div class="row">
+                <label class="filebtn" for="script-file">Choose script file (.txt, .md, .json)<input id="script-file" type="file" accept=".txt,.md,.json,text/plain,application/json"></label>
+                <span class="muted">or paste it here:</span>
+              </div>
+              <textarea id="script-text" rows="9" spellcheck="false" placeholder="Scene 1&#10;0-5.5: A circle is the set of points the same distance from the centre.&#10;5.5-11: A chord joins two points on the circle.&#10;&#10;Scene 2&#10;0-6: ..."></textarea>
+              <div class="row"><button id="script-apply" type="button" class="primary">Import script and save</button><span class="muted">Times are seconds from the start of each scene. Scenes you leave out keep what they have.</span></div>
+            </div>
+            <div id="script-prompt-box" hidden>
+              <label for="script-prompt-text">Copy this into an AI chat, add the lesson's on-screen text where it says so, then paste the reply into B.</label>
+              <textarea id="script-prompt-text" rows="12" readonly spellcheck="false"></textarea>
+              <div class="row"><button id="script-prompt-copy" type="button">Copy prompt</button><span id="script-prompt-msg" class="muted"></span></div>
+            </div>
+          </div>
           <div id="audio-state" class="row" style="gap:12px;margin:10px 0">
             <span class="badge" id="audio-chip-lesson">No lesson chosen</span>
             <span class="badge" id="audio-chip-script">Script: unknown</span>
@@ -344,10 +374,10 @@
       <p>The Narration Studio adds a teacher voice to the lesson. The voice reads a <strong>script</strong>, split into cues, each with a start and end second inside a scene. If the lesson file has no narration, the boxes start empty; once you press <em>Save script</em>, your saved version is used from then on.</p>
       <h3>Ways to add the script (the words)</h3>
       <ol>
-        <li><strong>Type it here.</strong> Press <em>Edit narration script</em>, then <em>+ Add cue</em> in each scene. Enter the spoken text and the start and end seconds, then <em>Save script</em>. This is the simplest way.</li>
-        <li><strong>Put it in the lesson file.</strong> If the lesson already has a <code>narration</code> list, the script starts from that. Use <em>Paste or edit the lesson JSON</em> to add one, then open the lesson again.</li>
-        <li><strong>Let an AI draft it.</strong> Use <em>Create a lesson from a brief</em>, then check and edit the narration it gives. A person must read it before use.</li>
-        <li><strong>Copy from a ready-made script.</strong> Paste lines from a script file (for example <code>local/audio/class9-circles-script.md</code>) into the cue boxes, one scene at a time.</li>
+        <li><strong>A. Type cue by cue.</strong> Press <em>A. Type cue by cue</em>, then <em>+ Add cue</em> in each scene. Enter the spoken text and the start and end seconds, then <em>Save script</em>.</li>
+        <li><strong>B. Import one script file.</strong> Press <em>B</em>, choose a .txt, .md or .json file (or paste the text), then <em>Import script and save</em>. All cues and timings are made for you. Format: a line <code>Scene 1</code>, then lines like <code>0-5.5: words to speak</code> (seconds from the start of that scene).</li>
+        <li><strong>C. Get an AI prompt.</strong> Press <em>C</em>, copy the prompt into any AI chat with the lesson text, then paste its reply into B. A person must read the result.</li>
+        <li><strong>Put it in the lesson file.</strong> A lesson with a <code>narration</code> list starts from that; add one with <em>Paste or edit the lesson JSON</em>.</li>
       </ol>
       <p>Write for the ear: no symbols. Say "two r" and "one hundred and eighty degrees". A proposal-format file cannot carry narration, so add the script here instead.</p>
       <h3>Ways to add the audio (after the script)</h3>

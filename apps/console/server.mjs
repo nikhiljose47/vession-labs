@@ -21,7 +21,7 @@ import { convertProposal } from '../../packages/authoring/dist/index.js';
 const narrationLocale = (l) => typeof l !== 'string' ? null : (/^[a-z]{2}$/i.test(l) ? `${l.toLowerCase()}-IN` : l);
 import { makePlan, validatePlan } from '../../tools/build/dist/narration/script.js';
 import { TEACHER_VOICES } from '../../tools/build/dist/narration/voices.js';
-import { SLUG_RE, SOURCE_DIRS, buildIntake, parseRef, readLessonText, reportRunId } from './lib.mjs';
+import { SLUG_RE, SOURCE_DIRS, buildIntake, parseNarrationScript, parseRef, readLessonText, reportRunId } from './lib.mjs';
 
 const ROOT = realpathSync(fileURLToPath(new URL('../..', import.meta.url)));
 const port = Number(process.env.VESSION_CONSOLE_PORT ?? 4175);
@@ -371,6 +371,33 @@ const server = createServer(async (req, res) => {
       mkdirSync(dir, { recursive: true });
       writeFileSync(join(dir, 'plan.json'), JSON.stringify(body.plan, null, 2));
       return send(res, 200, { saved: true });
+    }
+    if (pathname === '/api/audio-script-import') {
+      // Reads a pasted or uploaded script file into cues. Returns the merged plan; the browser saves it.
+      if (running) return fail(res, 409, 'Wait for the current command to finish.');
+      const ref = parseRef(body.ref);
+      const source = ref && inside(ref.rel);
+      if (!source) return fail(res, 400, 'Choose a lesson first.');
+      const bytes = readFileSync(source);
+      const lesson = JSON.parse(bytes.toString('utf8'));
+      const locale = narrationLocale(lesson.metadata?.locale);
+      if (!locale) return fail(res, 400, 'The lesson needs a metadata.locale before planning narration.');
+      const parsed = parseNarrationScript(body.text, lesson.scenes.map(s => ({ id: s.id, durationTicks: s.durationTicks })));
+      if (parsed.error) return fail(res, 400, parsed.error);
+      try {
+        const path = inside(`local/console/audio-${ref.id}/plan.json`);
+        let plan = makePlan(bytes, lesson, locale, 'friendly-classroom');
+        if (path) { try { plan = validatePlan(JSON.parse(readFileSync(path, 'utf8')), bytes, lesson); } catch { /* no saved script yet */ } }
+        const used = new Set(plan.scenes.flatMap(s => s.cues.map(c => c.id)));
+        let n = 1;
+        for (const incoming of parsed.scenes) {
+          const scene = plan.scenes.find(s => s.sceneId === incoming.sceneId);
+          if (!scene) return fail(res, 400, `Scene ${incoming.sceneId} is not in the narration plan.`);
+          scene.cues = incoming.cues.map(c => { while (used.has(`cue-${n}`)) n++; used.add(`cue-${n}`); return { id: `cue-${n}`, text: c.text, fromTick: c.fromTick, toTick: c.toTick }; });
+        }
+        validatePlan(plan, bytes, lesson);
+        return send(res, 200, { plan, notes: parsed.notes });
+      } catch (error) { return fail(res, 400, error instanceof Error ? error.message : 'The script could not be used.'); }
     }
     if (pathname === '/api/audio-recording') {
       if (running) return fail(res, 409, 'Wait for the current command to finish.');

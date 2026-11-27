@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { parseIntake } from '../../../tools/caretaker/dist/intake.js';
-import { buildIntake, parseRef, readLessonText, reportRunId } from '../lib.mjs';
+import { buildIntake, parseNarrationScript, parseRef, readLessonText, reportRunId } from '../lib.mjs';
 
 /**
  * The Vession Console takes every value from a browser, so its helpers must refuse rather than
@@ -106,5 +106,33 @@ describe('reportRunId', () => {
   it('returns null for no report or an unsafe name', () => {
     expect(reportRunId('no report here')).toBeNull();
     expect(reportRunId('Report: reports/a b;c')).toBeNull();
+  });
+});
+
+describe('parseNarrationScript', () => {
+  const scenes = [{ id: 'a', durationTicks: 180 }, { id: 'b', durationTicks: 100 }];
+  it('reads timed text lines by scene number or id', () => {
+    const r = parseNarrationScript('Scene 1\n0-5.5: First line.\n5.5-11: Second line.\n## b\n0 - 4 | Third.', scenes);
+    expect(r.error).toBeUndefined();
+    expect(r.scenes).toEqual([
+      { sceneId: 'a', cues: [{ fromTick: 0, toTick: 55, text: 'First line.' }, { fromTick: 55, toTick: 110, text: 'Second line.' }] },
+      { sceneId: 'b', cues: [{ fromTick: 0, toTick: 40, text: 'Third.' }] },
+    ]);
+  });
+  it('makes one whole-scene cue from untimed lines', () => {
+    const r = parseNarrationScript('Scene 2\nHello there.\nSecond sentence.', scenes);
+    expect(r.scenes[0].cues).toEqual([{ fromTick: 0, toTick: 100, text: 'Hello there. Second sentence.' }]);
+  });
+  it('reads JSON', () => {
+    const r = parseNarrationScript('{"scenes":[{"scene":1,"cues":[{"start":1,"end":2,"text":"Hi"}]}]}', scenes);
+    expect(r.scenes[0].cues[0]).toEqual({ fromTick: 10, toTick: 20, text: 'Hi' });
+  });
+  it('refuses unknown scenes, overruns, bad times and empty input with a plain reason', () => {
+    expect(parseNarrationScript('Scene 9\n0-1: x', scenes).error).toContain('unknown scene');
+    expect(parseNarrationScript('Scene 2\n0-11: x', scenes).error).toContain('only 10s');
+    expect(parseNarrationScript('Scene 1\n5-3: x', scenes).error).toContain('after the start');
+    expect(parseNarrationScript('0-1: x', scenes).error).toContain('scene heading');
+    expect(parseNarrationScript('  ', scenes).error).toContain('empty');
+    expect(parseNarrationScript('{"scenes":[{"scene":1,"cues":[{"start":"a","end":2,"text":"x"}]}]}', scenes).error).toContain('numbers');
   });
 });

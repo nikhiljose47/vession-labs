@@ -107,6 +107,42 @@ function openPlayer() {
   if (!dialog.open) dialog.showModal();
 }
 function closePlayer() { if (dialog.open) dialog.close(); }
+// Closing the popup by any route (X button, backdrop, Esc, another action) must stop playback.
+dialog.addEventListener('close', () => { try { state.player?.pause(); } catch { /* player already destroyed */ } });
+
+/**
+ * Regroup the player's flat control row into labelled groups shown below the board. Existing nodes are
+ * moved, not copied, so every listener the player attached keeps working. Purely presentational.
+ */
+function groupPlayerControls() {
+  const controls = $('player').querySelector('.vp-controls');
+  if (!controls || controls.dataset.grouped) return;
+  controls.dataset.grouped = '1';
+  const kids = [...controls.children];
+  const byText = (t) => kids.find((k) => k.tagName === 'BUTTON' && k.textContent === t);
+  const seek = controls.querySelector('.vp-seek');
+  const time = controls.querySelector('.vp-time');
+  const speed = controls.querySelector('.vp-rate-label');
+  const sel = controls.querySelector('select[aria-label="Playback speed"]');
+  const voice = kids.find((k) => k.tagName === 'LABEL' && k !== speed);
+  const rest = kids.filter((k) => k.tagName === 'INPUT' && k.type === 'range' && k !== seek);
+  const mute = kids.find((k) => k.tagName === 'BUTTON' && /^(Mute|Unmute)/.test(k.textContent));
+  const make = (name, nodes) => {
+    const g = document.createElement('div');
+    g.className = 'pc-group';
+    g.setAttribute('role', 'group');
+    g.setAttribute('aria-label', name);
+    g.append(...nodes.filter(Boolean));
+    return g;
+  };
+  void sel;
+  controls.replaceChildren(
+    make('Timeline', [seek, time]),
+    make('Playback', [byText('Previous scene'), byText('−10 sec'), byText('Play') ?? kids.find((k) => k.tagName === 'BUTTON' && /^(Play|Pause)/.test(k.textContent)), byText('Restart'), byText('+10 sec'), byText('Next scene')]),
+    make('View', [speed, byText('Reset view'), byText('Full screen')]),
+    make('Narration', [voice, mute, ...rest]),
+  );
+}
 $('win-close').addEventListener('click', closePlayer);
 dialog.addEventListener('click', (event) => { if (event.target === dialog) closePlayer(); });
 $('open-player').addEventListener('click', () => { if (ensureLesson()) openPlayer(); });
@@ -384,6 +420,7 @@ async function preview() {
     $('player').replaceChildren();
     showPlayerUI();
     state.player = mountPlayer($('player'), lesson);
+    groupPlayerControls();
     openPlayer();
     say('Player ready. Press Play.', 'ok');
     return true;
@@ -537,15 +574,83 @@ async function saveAudio() {
   refreshAudioStatus().catch(() => { /* informational */ });
 }
 
-$('audio-open').onclick = async () => {
-  const ref = ensureLesson(); if (!ref) return;
+async function loadAudio(message) {
+  const ref = ensureLesson(); if (!ref) return false;
   try {
     audio = await api(`/api/audio-plan?ref=${encodeURIComponent(ref)}`); audioRef = ref;
     $('audio-voice').replaceChildren();
     for (const voice of audio.voices) { const option = document.createElement('option'); option.value = voice; option.textContent = voice.replaceAll('_', ' '); $('audio-voice').append(option); }
-    renderAudio(); audioSay('Write spoken text for each cue, then save.', 'ok');
-    $('audio-box').scrollIntoView({ block: 'start' });
+    renderAudio(); if (message) audioSay(message, 'ok');
+    return true;
+  } catch (error) { audioSay(error.message, 'bad'); return false; }
+}
+$('audio-open').onclick = async () => {
+  if (await loadAudio('Write spoken text for each cue, then save.')) $('audio-box').scrollIntoView({ block: 'start' });
+};
+
+// --- Add the script: A type, B import one file, C AI prompt ---------------------------------------------
+$('script-type').onclick = () => $('audio-open').click();
+$('script-import-open').onclick = async () => {
+  if (!(await loadAudio())) return;
+  $('script-prompt-box').hidden = true;
+  $('script-import').hidden = false;
+  $('script-text').focus();
+};
+$('script-file').onchange = async () => {
+  const file = $('script-file').files?.[0]; if (!file) return;
+  if (file.size > 200_000) { audioSay('Choose a script file under 200 KB.', 'bad'); return; }
+  $('script-text').value = await file.text();
+  audioSay(`Read ${file.name}. Press "Import script and save".`, 'ok');
+};
+$('script-apply').onclick = async () => {
+  try {
+    const ref = ensureLesson(); if (!ref) return;
+    const result = await api('/api/audio-script-import', { ref, text: $('script-text').value });
+    audio = audio && audioRef === ref ? audio : await api(`/api/audio-plan?ref=${encodeURIComponent(ref)}`);
+    audio.plan = result.plan; audioRef = ref;
+    renderAudio();
+    await saveAudio();
+    audioSay(`${result.notes?.[0] ?? 'Script imported.'} Saved. Check each scene below, then upload recordings or generate.`, 'ok');
   } catch (error) { audioSay(error.message, 'bad'); }
+};
+$('script-prompt').onclick = async () => {
+  if (!(await loadAudio())) return;
+  const scenes = audio.plan.scenes.map((s, i) => `- Scene ${i + 1} (id ${s.sceneId}): ${audio.durations[s.sceneId] / 10} seconds long`).join('\n');
+  $('script-prompt-text').value = [
+    'You are writing the spoken narration for a short classroom maths lesson. A teacher voice will read it aloud.',
+    '',
+    'The lesson has these scenes. Times are seconds from the START of each scene:',
+    scenes,
+    '',
+    'Write the narration as one plain-text script in EXACTLY this format, and reply with only the script in a single code block:',
+    '',
+    'Scene 1',
+    '0-5.5: First thing the teacher says.',
+    '5.5-11: Next thing the teacher says.',
+    '',
+    'Scene 2',
+    '0-6: ...',
+    '',
+    'Rules:',
+    '- Use the heading "Scene N" for every scene above, in order, and cover every scene.',
+    '- Each line is "start-end: words", in seconds, with start earlier than end and end no later than the scene length.',
+    '- Cues in a scene must not overlap. Leave about half a second between cues.',
+    '- Speak about 2 words per second, so a 10-second cue is about 20 words. Never write more words than fit.',
+    '- Write for the ear: no symbols, no LaTeX, no brackets. Say "two r", "one hundred and eighty degrees", "A B" for chord AB, "pi" for the Greek letter.',
+    '- Use only the lesson text I paste below. Do not add facts, examples or numbers that are not in it. Check every number you say.',
+    '- Keep it simple and friendly, one idea per cue.',
+    '',
+    'The lesson text (on-screen words, scene by scene) is:',
+    '[PASTE THE LESSON TEXT HERE]',
+  ].join('\n');
+  $('script-import').hidden = true;
+  $('script-prompt-box').hidden = false;
+  $('script-prompt-msg').textContent = '';
+  $('script-prompt-text').focus();
+};
+$('script-prompt-copy').onclick = async () => {
+  try { await window.navigator.clipboard.writeText($('script-prompt-text').value); $('script-prompt-msg').textContent = 'Copied.'; }
+  catch { $('script-prompt-text').select(); $('script-prompt-msg').textContent = 'Press Ctrl+C to copy the selected text.'; }
 };
 $('audio-save').onclick = () => saveAudio().catch(error => audioSay(error.message, 'bad'));
 for (const action of ['audio-estimate', 'audio-generate', 'audio-import', 'audio-export']) {
@@ -585,6 +690,7 @@ $('audio-play').onclick = async () => {
       const hash = Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', bytes)), b => b.toString(16).padStart(2, '0')).join('');
       return hash === asset.sha256 && bytes.length === asset.sizeBytes ? bytes : null;
     } });
+    groupPlayerControls();
     state.player.setVoiceMode('recorded');
     audioSay('Audio lesson loaded. Press Play.', 'ok');
   } catch (error) { audioSay(error.message, 'bad'); } finally { setBusy(false); }

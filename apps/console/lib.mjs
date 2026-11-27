@@ -89,6 +89,94 @@ export function buildIntake(brief) {
   return { lessonId, yaml };
 }
 
+/**
+ * Narration script import. One file, many cues. Text is untrusted: this only reads it, never runs it.
+ *
+ * Plain text (easiest to write by hand or ask an AI for):
+ *   Scene 1                      <- or the scene id, e.g. "Scene s01"
+ *   0-5.5: A circle is ...       <- start-end in seconds from the START OF THAT SCENE, then the words
+ *   5.5-11: A chord joins ...
+ * A scene with plain lines and no times becomes one cue over the whole scene.
+ * JSON: {"scenes":[{"scene":1,"cues":[{"start":0,"end":5.5,"text":"..."}]}]}  (scene = number or id)
+ *
+ * `scenes` is [{ id, durationTicks }] in lesson order. Returns { scenes: [{ sceneId, cues:[{fromTick,toTick,text}] }], notes }
+ * or { error }. Timing and overlap are checked again by validatePlan on save.
+ */
+export function parseNarrationScript(input, scenes) {
+  const text = typeof input === 'string' ? input.replace(/^﻿/, '').trim() : '';
+  if (text === '') return { error: 'The script is empty.' };
+  if (text.length > 200_000) return { error: 'The script is too long (limit 200,000 characters).' };
+  const find = (ref) => {
+    const key = String(ref ?? '').trim();
+    const byId = scenes.find((s) => s.id.toLowerCase() === key.toLowerCase());
+    if (byId) return byId;
+    const n = /^(?:scene\s*)?#?(\d{1,3})$/i.exec(key);
+    return n ? scenes[Number(n[1]) - 1] : undefined;
+  };
+  const sec = (v) => (typeof v === 'number' && Number.isFinite(v) && v >= 0 ? v : null);
+  const groups = new Map();
+  const add = (scene, cue, where) => {
+    const from = Math.round(cue.start * 10), to = Math.round(cue.end * 10);
+    const words = String(cue.text ?? '').replace(/\s+/g, ' ').trim();
+    if (words === '') return `${where}: no spoken text.`;
+    if (!(to > from)) return `${where}: the end time must be after the start time.`;
+    if (to > scene.durationTicks) return `${where}: ends at ${to / 10}s but ${scene.id} is only ${scene.durationTicks / 10}s long.`;
+    if (!groups.has(scene.id)) groups.set(scene.id, []);
+    groups.get(scene.id).push({ fromTick: from, toTick: to, text: words });
+    return null;
+  };
+  let failure = null;
+  if (text.startsWith('{') || text.startsWith('[')) {
+    let data;
+    try { data = JSON.parse(text); } catch { return { error: 'This looks like JSON but could not be read. Check the commas and quotes.' }; }
+    const list = Array.isArray(data) ? data : data?.scenes;
+    if (!Array.isArray(list)) return { error: 'JSON needs a "scenes" list: {"scenes":[{"scene":1,"cues":[{"start":0,"end":5,"text":"..."}]}]}' };
+    for (const entry of list) {
+      const scene = find(entry?.scene ?? entry?.sceneId);
+      if (!scene) return { error: `Unknown scene "${entry?.scene ?? entry?.sceneId}". This lesson has ${scenes.length} scenes: ${scenes.map((s) => s.id).join(', ')}.` };
+      for (const [i, cue] of (Array.isArray(entry.cues) ? entry.cues : []).entries()) {
+        const start = sec(cue?.start), end = sec(cue?.end);
+        if (start === null || end === null) return { error: `${scene.id}, cue ${i + 1}: "start" and "end" must be numbers (seconds).` };
+        failure = add(scene, { start, end, text: cue.text }, `${scene.id}, cue ${i + 1}`);
+        if (failure) return { error: failure };
+      }
+    }
+  } else {
+    let scene = null;
+    const loose = new Map();
+    for (const [index, raw] of text.split(/\r?\n/).entries()) {
+      const line = raw.trim();
+      if (line === '' || line.startsWith('//')) continue;
+      const heading = /^(?:#{1,6}\s*|scene\s+)(.+?)\s*:?$/i.exec(line);
+      if (heading && !/^\d+(\.\d+)?\s*[-–—]\s*\d/.test(line)) {
+        const target = find(heading[1]);
+        if (!target) return { error: `Line ${index + 1}: unknown scene "${heading[1]}". This lesson has ${scenes.length} scenes: ${scenes.map((s) => s.id).join(', ')}.` };
+        scene = target; continue;
+      }
+      if (!scene) return { error: `Line ${index + 1}: put a scene heading first, for example "Scene 1".` };
+      const timed = /^(\d+(?:\.\d+)?)\s*[-–—]\s*(\d+(?:\.\d+)?)\s*[:|]\s*(.+)$/.exec(line);
+      if (timed) {
+        failure = add(scene, { start: Number(timed[1]), end: Number(timed[2]), text: timed[3] }, `Line ${index + 1}`);
+        if (failure) return { error: failure };
+      } else {
+        loose.set(scene.id, `${loose.get(scene.id) ?? ''} ${line}`);
+      }
+    }
+    for (const [id, words] of loose) {
+      if (groups.has(id)) return { error: `${id} mixes timed lines with untimed lines. Time every line, or none.` };
+      failure = add(scenes.find((s) => s.id === id), { start: 0, end: scenes.find((s) => s.id === id).durationTicks / 10, text: words }, id);
+      if (failure) return { error: failure };
+    }
+  }
+  if (groups.size === 0) return { error: 'No cues were found. Write "Scene 1" then lines like "0-5.5: words to speak".' };
+  const out = [];
+  for (const [sceneId, cues] of groups) {
+    cues.sort((a, b) => a.fromTick - b.fromTick);
+    out.push({ sceneId, cues });
+  }
+  return { scenes: out, notes: [`Found ${[...groups.values()].reduce((n, c) => n + c.length, 0)} cues in ${groups.size} scene(s). Scenes not in the file keep their current cues.`] };
+}
+
 /** The last `Report: <dir>` line a Caretaker command prints -> the run folder name. */
 export function reportRunId(output) {
   const match = /^Report: (.+)$/m.exec(output);

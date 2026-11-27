@@ -42,10 +42,55 @@ function feed(text, kind = '') {
   time.textContent = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
   item.append(time, document.createTextNode(text));
   list.append(item);
+  if (kind === 'bad' && $('panel-msgs').hidden) { badCount += 1; updateCount(); }
   while (list.children.length > 50) list.firstElementChild.remove();
   list.scrollTop = list.scrollHeight;
 }
-$('msgs-clear')?.addEventListener('click', () => { $('msgs').replaceChildren(); });
+$('msgs-clear')?.addEventListener('click', () => { $('msgs').replaceChildren(); badCount = 0; updateCount(); });
+
+// --- Sidebar tabs and the "Right now" card -------------------------------------------------------------
+let badCount = 0;
+function updateCount() {
+  const cnt = $('cnt-msgs'); if (!cnt) return;
+  cnt.hidden = badCount === 0;
+  cnt.textContent = String(badCount);
+}
+function showTab(name) {
+  for (const id of ['msgs', 'out', 'ideas']) {
+    const on = id === name;
+    $(`tab-${id}`).setAttribute('aria-selected', String(on));
+    $(`panel-${id}`).hidden = !on;
+  }
+  if (name === 'msgs') { badCount = 0; updateCount(); }
+}
+for (const id of ['msgs', 'out', 'ideas']) $(`tab-${id}`)?.addEventListener('click', () => showTab(id));
+
+/** The card at the top of the sidebar: the one thing that matters now (blocker, running job, or next step). */
+const focusState = { job: null, problem: null, assist: null };
+function renderFocus() {
+  const f = focusState;
+  let main, next = '', kind = '';
+  if (f.job) { main = f.job; kind = 'running'; }
+  else if (f.problem) {
+    kind = 'bad';
+    // Friendly wording for the common cue-timing error; anything else is shown as-is.
+    const m = /^cue "([^"]+)" needs integer ascending non-overlapping ticks inside scene "([^"]+)" \((\d+)\.\.(\d+)\)/.exec(f.problem);
+    if (m) { main = `Cue "${m[1]}" has timing outside its scene`; next = `Use whole-number ticks, in order, never overlapping, between ${m[3]} and ${m[4]} in scene "${m[2]}".`; }
+    else main = f.problem;
+  }
+  else if (f.assist) { main = f.assist.text; kind = f.assist.ok ? 'ok' : 'warn'; }
+  else { main = 'Choose a lesson to begin.'; }
+  // Quoted names are shown bold; text only, never parsed as HTML.
+  const target = $('focus-main');
+  target.replaceChildren();
+  main.split(/("[^"]+")/).forEach((part, i) => {
+    if (!part) return;
+    if (i % 2 === 1) { const b = document.createElement('strong'); b.textContent = part.slice(1, -1); b.className = 'q'; target.append(b); }
+    else target.append(document.createTextNode(part));
+  });
+  $('focus-next').textContent = next;
+  $('focus').className = `focus ${kind}`;
+}
 
 window.addEventListener('error', (e) => feed(`Script error: ${e.message}`, 'bad'));
 window.addEventListener('unhandledrejection', (e) => feed(`Unhandled error: ${e.reason?.message ?? e.reason}`, 'bad'));
@@ -102,8 +147,9 @@ function logClear() {
 function problem(message) {
   const [first, ...rest] = String(message).split('\n');
   say(first, 'bad');
-  if (rest.length > 0) logWrite(message);
+  if (rest.length > 0) { logWrite(message); showTab('out'); }
   logStatus(first, 'bad');
+  focusState.job = null; focusState.problem = first; renderFocus();
 }
 
 function setBusy(busy) {
@@ -112,8 +158,15 @@ function setBusy(busy) {
 
 function setCurrent(ref) {
   state.ref = ref;
+  focusState.problem = null;
   if ($('audio-paid')) $('audio-paid').checked = false;
   $('current').textContent = ref ?? 'none chosen yet';
+  const shortName = ref ? String(ref).split(/[\\/]/).pop().replace(/\.json$/i, '') : '';
+  const nameEl = $('cplay-name');
+  if (nameEl) {
+    nameEl.textContent = shortName ? `· ${shortName.length > 18 ? shortName.slice(0, 17) + '…' : shortName}` : '';
+    nameEl.title = ref ?? '';
+  }
   refreshAudioStatus().catch(() => { /* ignore */ });
 }
 
@@ -127,6 +180,8 @@ function setAssist(text, ok) {
   const el = $('audio-assist'); if (!el) return;
   el.textContent = text;
   el.className = `assist${ok ? ' ok' : ''}`;
+  focusState.assist = { text, ok: Boolean(ok) };
+  renderFocus();
 }
 
 async function refreshAudioStatus() {
@@ -224,6 +279,8 @@ async function runJob(payload) {
   $('result').hidden = true;
   say('Running…');
   logStatus('Running…', 'running');
+  focusState.problem = null; focusState.job = `Running ${payload.action ?? 'command'}…`; renderFocus();
+  showTab('out');
   try {
     let job = await api('/api/run', payload);
     while (job.status === 'running') {
@@ -235,6 +292,9 @@ async function runJob(payload) {
     const ok = job.exitCode === 0;
     say(`${job.label}: ${ok ? 'finished' : `stopped (exit ${job.exitCode})`}`, ok ? 'ok' : 'bad');
     logStatus(`${job.label}: ${ok ? 'finished' : `exit ${job.exitCode}`}`, ok ? 'ok' : 'bad');
+    focusState.job = null;
+    focusState.problem = ok ? null : `${job.label} stopped (exit ${job.exitCode})`;
+    renderFocus();
     await showResult(job);
     return job;
   } catch (error) {
@@ -556,3 +616,23 @@ $('audio-download').onclick = async () => {
     download(zipFiles(files), `${ref.split('/')[1]}-audio-bundle.zip`); audioSay('Bundle downloaded.', 'ok');
   } catch (error) { audioSay(error.message, 'bad'); } finally { setBusy(false); }
 };
+
+// Info dialogs: static help text from <template> elements, cloned (no innerHTML).
+{
+  const infoDialog = $('info-dialog');
+  for (const btn of document.querySelectorAll('.info-btn')) {
+    btn.addEventListener('click', (event) => {
+      event.preventDefault();
+      event.stopPropagation();
+      const tpl = $(`info-${btn.dataset.info}`);
+      if (!tpl) return;
+      const head = btn.closest('section, details')?.querySelector('h2, summary');
+      $('info-title').textContent = head?.firstChild?.textContent?.trim() || 'Info';
+      $('info-body').replaceChildren(tpl.content.cloneNode(true));
+      if (!infoDialog.open) infoDialog.showModal();
+      $('info-close').focus();
+    });
+  }
+  $('info-close').addEventListener('click', () => infoDialog.close());
+  infoDialog.addEventListener('click', (event) => { if (event.target === infoDialog) infoDialog.close(); });
+}

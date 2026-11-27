@@ -25,7 +25,26 @@
       .msg{padding:4px 8px;border-bottom:1px solid var(--border);font-size:.75rem;overflow-wrap:anywhere;border-left:3px solid var(--accent)}
       .msg.ok{border-left-color:var(--ok)}.msg.bad{border-left-color:var(--bad)}.msg.warn{border-left-color:var(--warn)}
       .msg time{color:var(--muted);font-size:.66rem;margin-right:6px}
-      .side .log-body{flex:1 1 40%;max-height:none;min-height:80px}
+      .side .log-body{flex:1 1 auto;max-height:none;min-height:120px}
+      .panel{display:flex;flex-direction:column;gap:6px;flex:1;min-height:0}
+      .panel .msgs{flex:1 1 auto}
+      .focus{border:1px solid var(--border);border-left:4px solid var(--accent);border-radius:6px;background:var(--bg);padding:6px 10px;flex-shrink:0}
+      .focus.bad{border-left-color:var(--bad);background:#fdf0ef}.focus.ok{border-left-color:var(--ok);background:#eef8f2}.focus.warn{border-left-color:var(--warn)}
+      .focus-label{font-size:.64rem;font-weight:700;text-transform:uppercase;letter-spacing:.5px;color:var(--muted)}
+      .focus{padding:10px 12px}
+      .focus-main{font-size:.92rem;font-weight:600;line-height:1.4;overflow-wrap:anywhere}
+      .focus-main .q{font-weight:800;background:rgba(0,0,0,.07);border-radius:4px;padding:0 5px}
+      .focus-next{font-size:.73rem;color:var(--muted);margin-top:2px;overflow-wrap:anywhere}
+      .tabs{display:flex;gap:4px;flex-shrink:0;border-bottom:1px solid var(--border);padding-bottom:6px}
+      .tab-btn{flex:1;justify-content:center;border-radius:999px}
+      .tab-btn[aria-selected=true]{background:var(--accent);border-color:var(--accent);color:#fff}
+      .tab-btn[aria-selected=true]:hover:not(:disabled){background:var(--accent-hover)}
+      .tab-btn .badge{padding:0 6px;font-size:.6rem}
+      .cnt{background:var(--bad);color:#fff;border-radius:9px;padding:0 6px;font-size:.62rem}
+      .ideas{margin:0;padding-left:0;list-style:none;display:flex;flex-direction:column;gap:6px;font-size:.74rem}
+      .ideas li{border:1px solid var(--border);border-radius:6px;padding:5px 8px;background:var(--bg)}
+      .pri{display:inline-block;border-radius:4px;padding:0 6px;font-size:.64rem;font-weight:700;color:#fff;margin-right:4px}
+      .pri.p1{background:var(--bad)}.pri.p2{background:var(--warn)}.pri.p3{background:var(--muted)}
       @media(max-width:900px){.shell{display:block}.side{position:static;width:auto;height:auto;max-height:60vh;border-left:none;border-top:1px solid var(--border)}}
       .content>section,.content>details{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:12px 14px;margin-bottom:12px;box-shadow:var(--shadow)}
 
@@ -116,6 +135,14 @@
       .audio-cue textarea{font:inherit;white-space:pre-wrap}
       #audio-status{font-size:.76rem;color:var(--muted);margin:6px 0}
 
+      /* Info buttons and dialog */
+      .info-btn{min-height:22px;width:22px;padding:0;justify-content:center;border-radius:50%;font-size:.76rem;font-weight:700;color:var(--accent);border-color:var(--accent);flex-shrink:0}
+      summary .info-btn{margin-left:8px;vertical-align:middle;display:inline-flex}
+      dialog.info{max-width:min(560px,94vw)}
+      dialog.info .win-body{font-size:.82rem}
+      dialog.info h3{color:var(--text);margin:10px 0 4px;font-size:.84rem}
+      dialog.info ol,dialog.info ul{margin:4px 0;padding-left:20px}
+      dialog.info li{margin:3px 0}
       @media(max-width:700px){.content{padding:10px}.win-title .hint{display:none}}
 
       /* Chip badges */
@@ -144,13 +171,12 @@
       <h1>Vession Console</h1>
       <span class="muted">Local only. Nothing here publishes, approves or deploys.</span>
       <button id="doctor" type="button">Check setup</button>
-      <button id="cplay" type="button" class="primary big">&#9654; Run selected lesson</button>
+      <button id="cplay" type="button" class="primary big">&#9654; Run selected lesson<span id="cplay-name" class="muted" style="margin-left:6px;font-weight:400"></span></button>
     </header>
     <div class="shell">
       <div class="content">
         <section id="drop" aria-labelledby="h-start">
-          <h2 id="h-start">1. Choose a lesson</h2>
-          <p class="muted">Choose a Vession lesson file (<code>.json</code>), or drop it on this box. The <code>vession.external-source.proposal</code> format is converted automatically.</p>
+          <div class="sec-head"><h2 id="h-start">1. Choose a lesson</h2><button type="button" class="info-btn" data-info="choose" aria-label="Info: choose" title="Info">i</button></div>
           <div class="row">
             <label class="filebtn primary" for="file">Choose file<input id="file" type="file" accept=".json,application/json"></label>
             <span class="muted">or</span>
@@ -158,27 +184,17 @@
             <button id="load" type="button">Open</button>
           </div>
           <p id="current-line" style="margin:10px 0 6px">Lesson: <strong id="current">none chosen yet</strong></p>
-          <div class="row"><span class="muted">Press <strong>Run selected lesson</strong> (top right): it compiles the lesson and opens the player in a popup, with Validate, Inspect, Review and Download tools.</span><button id="open-player" type="button">Reopen player</button></div>
+          <div class="row"><button id="open-player" type="button">Reopen player</button></div>
           <button id="audio-plan" type="button" hidden></button>
           <div id="notes" class="notice" hidden>
             <strong>What the converter did</strong>
             <ul id="notes-list"></ul>
           </div>
-          <div class="notice">Automated checks cannot judge teaching, mathematics or pacing. A person must watch the lesson before it is trusted.</div>
         </section>
 
         <section id="audio-box" aria-labelledby="h-audio">
-          <h2 id="h-audio">Narration Studio</h2>
-          <p class="muted">Add spoken narration to the lesson. The script is the text a teacher-voice reads, cue-by-cue, timed within each scene (seconds).</p>
+          <div class="sec-head"><h2 id="h-audio">Narration Studio</h2><button type="button" class="info-btn" data-info="studio" aria-label="Info: studio" title="Info">i</button></div>
           <div id="audio-assist" class="assist" role="status" aria-live="polite">Choose a lesson to begin.</div>
-          <details id="audio-info" class="notice">
-            <summary>Info: where the script comes from, and where files are saved</summary>
-            <p><strong>Narration script</strong> = the words the teacher voice says, split into cues (each has a start and end time inside a scene).</p>
-            <p>If your lesson file already has narration, the script starts from that. If it has none, the boxes start empty and you write the words yourself. Press <em>Save script</em> once and your saved version is used from then on. The built <code>.ves</code> is not used for this.</p>
-            <p>Steps: 1. Choose a lesson. 2. <em>Edit narration script</em>. 3. Save, then upload recordings or <em>Generate narration</em> (paid). 4. In the player popup: <em>Export audio</em>, then <em>Play audio</em>.</p>
-            <p><strong>Saved here</strong> (git-ignored): <code>local/console/audio-&lt;lesson-id&gt;/</code> holds <code>plan.json</code> (your script), your recordings, <code>out/</code> (generated audio) and <code>bundle/lesson/</code> (the export).</p>
-            <p><strong>Sarvam key:</strong> read from <code>SARVAM_API_KEY</code> or <code>local/sarvam.key</code>, never typed here. Paid calls need the checkbox and a budget each time.</p>
-          </details>
           <div id="audio-state" class="row" style="gap:12px;margin:10px 0">
             <span class="badge" id="audio-chip-lesson">No lesson chosen</span>
             <span class="badge" id="audio-chip-script">Script: unknown</span>
@@ -203,12 +219,11 @@
               <button id="audio-generate" type="button" class="primary">Generate narration</button>
               <button id="audio-import" type="button">Process recordings</button>
             </div>
-            <p class="muted">Upload your own recording beside each cue, or use TTS. Failed requests are never retried automatically.</p>
           </div>
         </section>
 
         <section id="result" aria-labelledby="h-result" hidden>
-          <h2 id="h-result">Review result</h2>
+          <div class="sec-head"><h2 id="h-result">Review result</h2><button type="button" class="info-btn" data-info="review" aria-label="Info: review" title="Info">i</button></div>
           <div id="drafts" class="row" hidden></div>
           <pre id="report" hidden style="max-height:260px;overflow:auto;border:1px solid var(--border);border-radius:6px;padding:10px;background:var(--bg);font:12px/1.4 ui-monospace,Consolas,monospace"></pre>
           <div id="shots" hidden>
@@ -219,17 +234,16 @@
         </section>
 
         <details id="editor">
-          <summary>Paste or edit the lesson JSON</summary>
+          <summary>Paste or edit the lesson JSON<button type="button" class="info-btn" data-info="paste" aria-label="Info: paste" title="Info">i</button></summary>
           <label for="source">Lesson source</label>
           <textarea id="source" rows="14" spellcheck="false" placeholder="Paste a lesson here. A lesson in the proposal format, or an AI reply that wraps the lesson in lessonSource, also works."></textarea>
           <div class="row">
             <button id="save" type="button" class="primary">Save and use this</button>
-            <span class="muted">Saved to <code>local/lessons/&lt;lessonId&gt;.json</code> (git-ignored).</span>
           </div>
         </details>
 
         <details id="create-box">
-          <summary>Create a lesson from a brief (with an AI)</summary>
+          <summary>Create a lesson from a brief (with an AI)<button type="button" class="info-btn" data-info="create" aria-label="Info: create" title="Info">i</button></summary>
           <div class="grid2">
             <div><label for="b-id">Lesson id</label><input id="b-id" type="text" placeholder="class8-circles-01"></div>
             <div><label for="b-chapter">Topic</label><input id="b-chapter" type="text" placeholder="Circles"></div>
@@ -265,15 +279,38 @@
         </details>
       </div>
 
-      <aside id="output" class="side" aria-labelledby="h-out">
-        <div class="sec-head"><h2 id="h-out">Messages</h2><span id="log-badge" class="badge" hidden></span><button id="msgs-clear" type="button" title="Clear messages">Clear</button></div>
-        <ol id="msgs" class="msgs" role="log" aria-live="polite"><li class="msg muted">Nothing yet. Status, errors and command output appear here.</li></ol>
-        <h3>Command output</h3>
-        <div class="log-body" id="log-body">
-          <div class="log-empty" id="log-empty">Run a command to see output here.</div>
-          <pre id="log" aria-label="Command output" hidden></pre>
+      <aside id="output" class="side" aria-label="Status, messages and output">
+        <div id="focus" class="focus" role="status" aria-live="polite">
+          <div id="focus-main" class="focus-main">Choose a lesson to begin.</div>
+          <div id="focus-next" class="focus-next"></div>
         </div>
-        <div class="log-status" id="log-status"></div>
+        <div class="tabs" role="tablist" aria-label="Sidebar view">
+          <button id="tab-msgs" type="button" role="tab" aria-selected="true" aria-controls="panel-msgs" class="tab-btn">Messages <span id="cnt-msgs" class="cnt" hidden></span></button>
+          <button id="tab-out" type="button" role="tab" aria-selected="false" aria-controls="panel-out" class="tab-btn">Output <span id="log-badge" class="badge" hidden></span></button>
+          <button id="tab-ideas" type="button" role="tab" aria-selected="false" aria-controls="panel-ideas" class="tab-btn">Ideas</button>
+        </div>
+        <div id="panel-msgs" class="panel" role="tabpanel" aria-labelledby="tab-msgs">
+          <div class="row"><button id="msgs-clear" type="button" title="Clear messages">Clear</button></div>
+          <ol id="msgs" class="msgs" role="log" aria-live="polite"><li class="msg muted">Nothing yet. Status and errors appear here.</li></ol>
+        </div>
+        <div id="panel-out" class="panel" role="tabpanel" aria-labelledby="tab-out" hidden>
+          <div class="log-body" id="log-body">
+            <div class="log-empty" id="log-empty">Run a command to see output here.</div>
+            <pre id="log" aria-label="Command output" hidden></pre>
+          </div>
+          <div class="log-status" id="log-status"></div>
+        </div>
+        <div id="panel-ideas" class="panel" role="tabpanel" aria-labelledby="tab-ideas" hidden>
+          <p class="muted">Ordered by priority. Ideas only; none is built or run yet.</p>
+          <ol class="ideas">
+            <li><span class="pri p1">P1</span> <strong>Listen to one real sample</strong> &mdash; a person must hear a short paid sample (<code>--max-cues</code>) before any full generation.</li>
+            <li><span class="pri p1">P1</span> <strong>Cue-level sync check</strong> &mdash; play with the player and confirm each cue starts in its window. Word-level sync is not offered.</li>
+            <li><span class="pri p2">P2</span> <strong>Fix spoken text</strong> &mdash; replace symbols with words (&ldquo;two pi r&rdquo;) so the voice does not misread maths.</li>
+            <li><span class="pri p2">P2</span> <strong>Upload your own recording</strong> for cues where TTS sounds wrong; free and needs no key.</li>
+            <li><span class="pri p3">P3</span> <strong>Compare voices</strong> &mdash; choose the teacher voice by listening; this is a human decision.</li>
+            <li><span class="pri p3">P3</span> <strong>Voice modulation</strong> &mdash; only claim a setting changes the voice if it shows as APPLIED.</li>
+          </ol>
+        </div>
       </aside>
     </div>
     <dialog id="player-dialog" class="win" aria-labelledby="win-name">
@@ -292,6 +329,69 @@
         <div id="player"></div>
       </div>
       <div class="dlg-status" id="dlg-status" role="status" aria-live="polite"></div>
+    </dialog>
+    <template id="info-choose">
+      <p>This is where a lesson enters the Console.</p>
+      <ol>
+        <li>Press <strong>Choose file</strong> (or drop a <code>.json</code> file on the box), or pick a saved lesson and press <strong>Open</strong>.</li>
+        <li>Press <strong>Run selected lesson</strong> (top right). It compiles the lesson and plays it in a popup.</li>
+        <li>In the popup, use Validate, Inspect, Review and Download if you need them.</li>
+      </ol>
+      <p>Only <code>.json</code> lesson files are accepted. A lesson in the <code>vession.external-source.proposal</code> format is converted automatically, and the converter lists what it decided. A file that is not a lesson gets a plain explanation. Chosen files are saved in <code>local/lessons/</code>.</p>
+      <p class="muted">Automated checks cannot judge teaching or mathematics. A person must watch the lesson.</p>
+    </template>
+    <template id="info-studio">
+      <p>The Narration Studio adds a teacher voice to the lesson. The voice reads a <strong>script</strong>, split into cues, each with a start and end second inside a scene. If the lesson file has no narration, the boxes start empty; once you press <em>Save script</em>, your saved version is used from then on.</p>
+      <h3>Ways to add the script (the words)</h3>
+      <ol>
+        <li><strong>Type it here.</strong> Press <em>Edit narration script</em>, then <em>+ Add cue</em> in each scene. Enter the spoken text and the start and end seconds, then <em>Save script</em>. This is the simplest way.</li>
+        <li><strong>Put it in the lesson file.</strong> If the lesson already has a <code>narration</code> list, the script starts from that. Use <em>Paste or edit the lesson JSON</em> to add one, then open the lesson again.</li>
+        <li><strong>Let an AI draft it.</strong> Use <em>Create a lesson from a brief</em>, then check and edit the narration it gives. A person must read it before use.</li>
+        <li><strong>Copy from a ready-made script.</strong> Paste lines from a script file (for example <code>local/audio/class9-circles-script.md</code>) into the cue boxes, one scene at a time.</li>
+      </ol>
+      <p>Write for the ear: no symbols. Say "two r" and "one hundred and eighty degrees". A proposal-format file cannot carry narration, so add the script here instead.</p>
+      <h3>Ways to add the audio (after the script)</h3>
+      <ol>
+        <li><strong>Upload your own recording</strong> beside each cue (WAV, MP3, Ogg or M4A, up to 7 MB), then press <em>Process recordings</em>. Free.</li>
+        <li><strong>Generate narration</strong> with Sarvam. Pick a voice, press <em>Estimate cost</em>, set the budget, tick the authorize box, then generate. Paid.</li>
+      </ol>
+      <h3>Then</h3>
+      <p>Open the player, press <em>Export audio</em>, then <em>Play audio</em>. <em>ZIP</em> downloads the files to upload. Everything is saved in <code>local/console/audio-&lt;lesson-id&gt;/</code>.</p>
+      <p><strong>Sarvam key:</strong> read from <code>SARVAM_API_KEY</code> or <code>local/sarvam.key</code>, never typed here. Paid calls need the checkbox and a budget each time, and failed requests are never retried automatically.</p>
+    </template>
+    <template id="info-review">
+      <p>This appears after you press <strong>Review</strong> in the player popup.</p>
+      <ul>
+        <li>A report of the automated checks (layout and contrast).</li>
+        <li>Screenshots at several screen sizes; pick one from the list.</li>
+      </ul>
+      <p>These checks cannot judge teaching, mathematics or whether labels overlap. A person must look at the screenshots and watch the lesson.</p>
+    </template>
+    <template id="info-paste">
+      <p>Use this if you would rather paste the lesson than choose a file.</p>
+      <ol>
+        <li>Paste the lesson JSON into the box. The proposal format, or an AI reply that wraps the lesson, also works.</li>
+        <li>Press <strong>Save and use this</strong>. It is saved to <code>local/lessons/&lt;lessonId&gt;.json</code>.</li>
+        <li>Run it with <strong>Run selected lesson</strong>.</li>
+      </ol>
+      <p>You can also add a <code>narration</code> list here to give the lesson a script.</p>
+    </template>
+    <template id="info-create">
+      <p>Make a first draft of a lesson from a short brief.</p>
+      <ol>
+        <li>Fill in the lesson id, topic, class, subject, length and learning objectives. Notes are optional and treated as data.</li>
+        <li>Choose how to draft: just make the prompt (nothing is sent anywhere), ask your configured AI tool, or check an AI reply you already have.</li>
+        <li>If you choose the AI tool, tick the agreement box first. The brief may reach a remote model.</li>
+        <li>Press <strong>Create</strong>. The result is a draft that a person must review.</li>
+      </ol>
+    </template>
+    <dialog id="info-dialog" class="win info" aria-labelledby="info-title">
+      <div class="win-title">
+        <div class="tab"><span id="info-title">Info</span></div>
+        <span class="hint">Esc to close</span>
+        <button id="info-close" type="button" class="win-close" aria-label="Close info">&#10005;</button>
+      </div>
+      <div class="win-body" id="info-body"></div>
     </dialog>
     <script type="module" src="/apps/console/console.js"></script>
   </body>

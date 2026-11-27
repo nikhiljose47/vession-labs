@@ -6,7 +6,8 @@ import { AudioCache, costInr, UsageLedger, writeAtomic } from './cache.js';
 import { writeManifestFor } from '../delivery.js';
 import { sha256Hex } from '../files.js';
 import { readLimited } from './media.js';
-import { billableChars, checkLocale, parseSource, validatePlan, sha256Of } from './script.js';
+import { checkVoiceForLocale } from './voices.js';
+import { billableChars, checkLocale, parseSource, speechText, validatePlan, sha256Of } from './script.js';
 import { retime, type CueTiming } from './retime.js';
 import { SarvamProvider } from './sarvam.js';
 import { AudioError, type AudioPlan, type AudioState, type CueResult, type OutputSettings, type TtsProvider, type AudioFormat } from './types.js';
@@ -26,6 +27,7 @@ export interface RunOptions {
   force: boolean;
   budgetCap: number;
   filesPath?: string;
+  maxCues?: number;
   provider?: TtsProvider;
 }
 
@@ -70,7 +72,8 @@ export async function runPipeline(o: RunOptions): Promise<RunSummary> {
         provider: 'sarvam', locale: plan.locale, voice: o.voice ?? (prior?.settings.provider === 'sarvam' ? prior.settings.voice : null),
         pace: o.pace ?? (prior?.settings.provider === 'sarvam' ? prior.settings.pace : 1), format: o.format ?? prior?.settings.format ?? 'opus',
       };
-  if (o.mode === 'generate' && !settings.voice) throw new AudioError('--voice is required: choose a provider voice ID (use the provider playground or "audio preview")');
+  if (o.mode === 'generate' && !settings.voice) throw new AudioError('--voice is required: run "audio voices --locale <locale>" then "audio preview --voices a,b,c"');
+  if (o.mode === 'generate') checkVoiceForLocale(settings.voice!, settings.locale);
   if (!(settings.pace >= 0.5 && settings.pace <= 2)) throw new AudioError('--pace must be between 0.5 and 2.0');
   const settingsChanged = prior !== undefined && !sameSettings(prior.settings, settings);
   if (settingsChanged && o.scene !== undefined) {
@@ -81,7 +84,9 @@ export async function runPipeline(o: RunOptions): Promise<RunSummary> {
   if (managed.length === 0) throw new AudioError('the plan has no cues; fill in cue text first');
   if (o.scene !== undefined && !managed.some((s) => s.sceneId === o.scene)) throw new AudioError(`scene "${o.scene}" is not in the plan or has no cues`);
   const selected = managed.filter((s) => o.scene === undefined || s.sceneId === o.scene);
-  const selectedIds = new Set(selected.flatMap((s) => s.cues.map((c) => c.id)));
+  const allSelected = selected.flatMap((s) => s.cues.map((c) => ({ scene: s.sceneId, cue: c })));
+  const picked = o.maxCues === undefined ? allSelected : allSelected.slice(0, o.maxCues);
+  const selectedIds = new Set(picked.map((x) => x.cue.id));
 
   const results = new Map<string, CueResult>();
   if (prior && !settingsChanged) {
@@ -96,7 +101,7 @@ export async function runPipeline(o: RunOptions): Promise<RunSummary> {
   }
 
   const cache = new AudioCache(o.cacheRoot);
-  const cues = selected.flatMap((s) => s.cues.map((c) => ({ scene: s.sceneId, cue: c })));
+  const cues = picked;
   let generated = 0; let cacheHits = 0; let imported = 0; let estimated = 0;
   const ledger = new UsageLedger(cache);
 
@@ -117,10 +122,10 @@ export async function runPipeline(o: RunOptions): Promise<RunSummary> {
   } else {
     if (!o.allowPaid) throw new AudioError('generate calls a paid API: pass --allow-paid to confirm');
     const provider = o.provider;
-    const input = (text: string) => ({ text, locale: settings.locale, voice: settings.voice!, pace: settings.pace });
+    const input = (plain: string) => ({ text: speechText(plain, settings.locale), locale: settings.locale, voice: settings.voice!, pace: settings.pace });
     const keyOf = (text: string) => cache.requestKey(provider ?? PROVIDER_ID, input(text));
     const misses = cues.filter(({ cue }) => o.force || !cache.getRaw(keyOf(cue.text)));
-    estimated = misses.reduce((n, { cue }) => n + costInr(billableChars(cue.text)), 0);
+    estimated = misses.reduce((n, { cue }) => n + costInr(billableChars(input(cue.text).text)), 0);
     ledger.acquire();
     try {
       if (misses.length > 0 && estimated > ledger.remaining(o.budgetCap)) {
@@ -133,7 +138,7 @@ export async function runPipeline(o: RunOptions): Promise<RunSummary> {
         let hit = o.force ? undefined : cache.getRaw(key);
         if (hit) cacheHits++;
         else {
-          ledger.reserve(costInr(billableChars(cue.text)), o.budgetCap);
+          ledger.reserve(costInr(billableChars(input(cue.text).text)), o.budgetCap);
           const out = await live!.synthesize(input(cue.text));
           hit = { bytes: out.bytes, hash: cache.putRaw(key, out), ...(out.requestId ? { requestId: out.requestId } : {}) };
           generated++;
@@ -203,7 +208,7 @@ function resultOf(sceneId: string, cue: { fromTick: number; toTick: number; text
 
 /* ------------------------------------------------------------------ export */
 
-export interface ExportOptions { candidatePath: string; out: string; baseUrl?: string; assetsDir?: string }
+export interface ExportOptions { candidatePath: string; out: string; folder?: string; baseUrl?: string; assetsDir?: string }
 
 export function exportBundle(o: ExportOptions): { dir: string; visualBytes: number; audioBytes: number; assets: number } {
   const dir = dirname(o.candidatePath);
@@ -212,7 +217,9 @@ export function exportBundle(o: ExportOptions): { dir: string; visualBytes: numb
   const text = readLimitedText(o.candidatePath, MAX_SOURCE_BYTES).text;
   const result = compile(text);
   if (!result.bytes || !result.lesson) throw new AudioError('candidate no longer compiles; regenerate it');
-  const dest = join(o.out, state.settings.locale);
+  const folder = o.folder ?? state.settings.locale;
+  if (!/^[A-Za-z0-9._-]{1,64}$/.test(folder)) throw new AudioError('--folder must be 1-64 letters, digits, dot, dash or underscore');
+  const dest = join(o.out, folder);
   mkdirSync(join(dest, 'assets'), { recursive: true });
   const parsed = parseSource(text);
   let audioBytes = 0;
@@ -230,7 +237,7 @@ export function exportBundle(o: ExportOptions): { dir: string; visualBytes: numb
   }
   writeAtomic(join(dest, 'lesson.ves'), result.bytes);
   writeManifestFor(result.lesson, result.bytes, join(dest, 'manifest.json'), {
-    json: false, optimize: false, baseUrl: o.baseUrl ?? `/vessions/${state.settings.locale}`,
+    json: false, optimize: false, baseUrl: o.baseUrl ?? `/vessions/${folder}`,
   });
   return { dir: dest, visualBytes: result.bytes.length, audioBytes, assets: copied.size };
 }

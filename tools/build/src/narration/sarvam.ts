@@ -1,9 +1,16 @@
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { AudioError, MAX_CUE_CHARS, SARVAM_LOCALES, type SynthesizeInput, type SynthesizeOutput, type TtsProvider } from './types.js';
 
 const ENDPOINT = 'https://api.sarvam.ai/text-to-speech';
 const MODEL = 'bulbul:v4-flash';
 const TIMEOUT_MS = 60_000;
 const MAX_RESPONSE_BYTES = 50_000_000;
+
+/** Fallback for a single-line key in git-ignored `local/`; the environment variable wins. */
+function readKeyFile(): string {
+  try { return readFileSync(resolve('local', 'sarvam.key'), 'utf8').trim(); } catch { return ''; }
+}
 
 export class SarvamProvider implements TtsProvider {
   readonly name = 'sarvam';
@@ -12,8 +19,8 @@ export class SarvamProvider implements TtsProvider {
   constructor(private readonly apiKey: string) {}
 
   static fromEnv(): SarvamProvider {
-    const key = process.env['SARVAM_API_KEY'];
-    if (!key) throw new AudioError('SARVAM_API_KEY is not set; export it in the environment (never commit it)');
+    const key = process.env['SARVAM_API_KEY'] || readKeyFile();
+    if (!key) throw new AudioError('SARVAM_API_KEY is not set; export it, or put it alone in git-ignored local/sarvam.key (never commit it)');
     return new SarvamProvider(key);
   }
 
@@ -40,7 +47,14 @@ export class SarvamProvider implements TtsProvider {
         ? 'Sarvam request timed out; it may still have been charged (check the provider dashboard). Not retrying automatically.'
         : 'Sarvam request failed (network error). Not retrying automatically.');
     }
-    if (!response.ok) throw new AudioError(`Sarvam returned HTTP ${response.status}; check the key, voice and locale. Not retrying automatically.`);
+    if (!response.ok) {
+      let detail = '';
+      try {
+        const err = (await response.json()) as { code?: unknown; message?: unknown };
+        detail = [err.code, err.message].filter((x) => typeof x === 'string').join(': ').slice(0, 300);
+      } catch { /* no readable body */ }
+      throw new AudioError(`Sarvam returned HTTP ${response.status}${detail ? ` (${detail})` : ''}. Not retrying automatically.`);
+    }
     const text = await response.text();
     if (text.length > MAX_RESPONSE_BYTES * 1.4) throw new AudioError('Sarvam response is unexpectedly large');
     let body: unknown;

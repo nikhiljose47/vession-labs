@@ -44,3 +44,20 @@ describe('next-cue prefetch', () => {
     expect(resolve).toHaveBeenCalledTimes(2);
   });
 });
+
+describe('cue without a recording', () => {
+  it('plays silently in recorded mode instead of buffering', async () => {
+    const { PlayerStatus } = await import('@vession/runtime');
+    vi.spyOn(HTMLMediaElement.prototype, 'load').mockImplementation(() => undefined);
+    vi.spyOn(HTMLMediaElement.prototype, 'pause').mockImplementation(() => undefined);
+    const buffer = vi.fn();
+    const report = vi.fn();
+    const resolve = vi.fn(async () => new Uint8Array([1]));
+    const n = new Narration(document, lesson, resolve, report, buffer);
+    n.setMode('recorded');
+    n.update({ status: PlayerStatus.PLAYING, sceneId: 1, sceneTick: 31 } as never, 1);
+    n.update({ status: PlayerStatus.PLAYING, sceneId: 1, sceneTick: 33 } as never, 1);
+    expect(buffer).not.toHaveBeenCalledWith(true);
+    expect(report).not.toHaveBeenCalled();
+  });
+});

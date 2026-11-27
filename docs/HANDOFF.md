@@ -32,6 +32,14 @@ Resize, rotate, pinch-zoom and 3D manipulation are **deferred** (they would need
 geometry, which no student-driven path does yet). Freehand answers and equation manipulation are
 **unsupported**. The registry explains each one; keep it truthful.
 
+## Narration audio (Vession Audio v0.2, 2026-11-27)
+
+Implemented and exercised once end to end: plan, voice audition, Sarvam generation, FFmpeg Opus encoding,
+cue-level retiming, export and desktop-browser playback with Mute, prefetch and silent cues. Not done: human
+listening review, other voices and languages beyond a few previews, Angular or hosted-origin resolver, device
+playback, word-level alignment. Reference: [`docs/audio-narration.md`](docs/audio-narration.md) and
+`VESSION_AUDIO_V0.1_IMPLEMENTATION_REPORT.md`. Rules for agents are in `AGENTS.md`.
+
 ## Where things stand
 
 **Committed on `master` (nothing pushed):**

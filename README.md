@@ -256,6 +256,13 @@ Provider setup: copy `tools/caretaker/caretaker.example.json` to `local/caretake
 agent tool. Keys are passed through environment variables, never stored in the repo. Reports go to
 `reports/<runId>/`. Exit codes: `0` ok, `1` a gate failed, `2` usage error.
 
+## Narration audio (local authoring, unverified)
+
+`npm run vession -- audio plan|voices|preview|generate|import|export` adds recorded teacher narration to a
+lesson: Sarvam `bulbul:v4-flash` or imported files, FFmpeg compression, cue-level retiming and a bundle
+the existing player plays (`npm run demo`, then `?bundle=<folder>`). Generation is paid and opt-in; the key
+stays in `SARVAM_API_KEY` or git-ignored `local/sarvam.key`. See [`docs/audio-narration.md`](docs/audio-narration.md).
+
 ## Studio
 
 ```sh

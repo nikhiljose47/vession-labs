@@ -37,7 +37,7 @@
         const geometry = new URLSearchParams(location.search).get('lesson') === 'geometry';
         const graph = new URLSearchParams(location.search).get('lesson') === 'graph';
         const bundle = new URLSearchParams(location.search).get('bundle');
-        if (bundle !== null && !/^[a-z]{2,3}-[A-Z]{2}$/.test(bundle)) throw new Error('bundle must be a locale such as en-IN');
+        if (bundle !== null && !/^[A-Za-z0-9._-]{1,64}$/.test(bundle)) throw new Error('bundle must be an export folder name such as en-IN');
         const bundleRoot = bundle ? `/local/audio/export/${bundle}` : null;
         let resolveAudioAsset;
         if (bundleRoot) {

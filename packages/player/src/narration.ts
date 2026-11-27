@@ -65,6 +65,12 @@ export class Narration {
       item.startTick <= frame.sceneTick && frame.sceneTick < item.startTick + item.durationTicks);
     if (!playing || !cue) { if (this.key) this.stop(); return; }
     const key = `${this.mode}:${cue.sceneId}:${cue.cueId}:${rate}`;
+    if (this.mode === 'recorded' && cue.audioAssetId === null) {
+      // A cue without a recording is silent, never a stall; the lesson clock keeps running.
+      if (key !== this.key) { this.stop(); this.key = key; }
+      this.prefetchAfter(cue.cueId);
+      return;
+    }
     const offset = (cue.offsetTicks + frame.sceneTick - cue.startTick) / 10;
     if (key !== this.key) {
       this.stop();

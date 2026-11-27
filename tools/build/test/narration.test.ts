@@ -7,7 +7,8 @@ import { compile } from '@vession/authoring';
 import { budgetCap, costInr } from '../src/narration/cache.js';
 import { exportBundle, runPipeline } from '../src/narration/pipeline.js';
 import { buildSegments, makeMapper, retime } from '../src/narration/retime.js';
-import { makePlan, parseSource, validatePlan } from '../src/narration/script.js';
+import { checkSpeakable, makePlan, parseSource, speechText, validatePlan } from '../src/narration/script.js';
+import { checkVoiceForLocale, TEACHER_VOICES } from '../src/narration/voices.js';
 import type { TtsProvider } from '../src/narration/types.js';
 
 const LESSON = resolve('lessons/examples/class8-maths-circles-intro-01.json');
@@ -62,6 +63,20 @@ describe('narration retiming', () => {
   });
 });
 
+describe('speech and voices', () => {
+  it('speaks English math symbols and rejects LaTeX', () => {
+    expect(speechText('2 × π × r = 44', 'en-IN')).toBe('2 times pi × r equals 44'.replace('×', 'times'));
+    expect(speechText('x² + 2', 'en-IN')).toBe('x squared plus 2');
+    expect(speechText('a = b', 'hi-IN')).toBe('a = b');
+    expect(() => checkSpeakable('c1', 'x^2 and \frac{a}{b}')).toThrow(/speech/);
+  });
+  it('rejects a voice for the wrong language and lists teacher voices', () => {
+    expect(() => checkVoiceForLocale('simran_en_edtech', 'en-IN')).not.toThrow();
+    expect(() => checkVoiceForLocale('ishita_hi_edtech', 'en-IN')).toThrow(/language/);
+    expect(TEACHER_VOICES['en-IN']!.length).toBeGreaterThan(3);
+  });
+});
+
 describe('usage protection', () => {
   it('validates the budget cap and estimates conservatively', () => {
     expect(budgetCap(undefined)).toBe(500);
@@ -84,6 +99,10 @@ describe.skipIf(!hasFfmpeg)('pipeline (needs ffmpeg)', () => {
     const base = { mode: 'generate' as const, lessonPath: LESSON, planPath, out: join(dir, 'out'), cacheRoot: join(dir, 'cache'), voice: 'test-voice', allowPaid: true, force: false, budgetCap: 500, provider };
 
     await expect(runPipeline({ ...base, allowPaid: false })).rejects.toThrow(/allow-paid/);
+    const sample = await runPipeline({ ...base, out: join(dir, 'sample'), cacheRoot: join(dir, 'cache2'), maxCues: 2 });
+    expect(sample.generated).toBe(2);
+    expect(calls).toBe(2);
+    calls = 0;
     const first = await runPipeline(base);
     expect(first.generated).toBeGreaterThan(0);
     expect(calls).toBe(first.generated);

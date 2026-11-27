@@ -4,6 +4,13 @@ Vession-owned, authoring-time pipeline in `tools/build/src/narration/`. The Care
 propose script text and cue windows; it never calls TTS or touches audio. The player is unchanged:
 it already plays recorded audio through `resolveAudioAsset`, with Mute and text fallback.
 
+## v0.2 additions
+- A cue without a recording plays silently in "recorded" mode; the clock never stalls.
+- `audio voices [--locale en-IN]` lists teaching-suited Sarvam voices (style label edtech or narration, from Sarvam's catalogue). `audio preview --voices a,b,c` auditions up to 3 voices on one cue (paid). The voice's language must fit the locale (checked for free before any request).
+- English math symbols in cue text (`=`, `+`, `×`, `÷`, `π`, `²`, `√`, `°`) are spoken as words in the TTS request; the plan text stays the on-screen transcript. LaTeX-like markup is rejected. Non-English locales: write the spoken words yourself.
+- Pauses: leave gaps between cue windows in the plan (they keep their length) and use punctuation. There is no SSML or emphasis control.
+- `--max-cues N` limits generation to the first N cues; `export --folder NAME` names the bundle folder, opened with `?bundle=NAME`.
+
 ## Commands
 `npm run vession -- audio <command>` (run `audio --help`):
 
@@ -16,7 +23,7 @@ it already plays recorded audio through `resolveAudioAsset`, with Mute and text 
 | `export dir/candidate.json --out local/audio/export [--base-url ...] [--assets-dir dir]` | `<out>/<locale>/{lesson.ves,manifest.json,assets/<sha256>}`. |
 
 ## Setup and behaviour
-- FFmpeg and ffprobe on PATH. `SARVAM_API_KEY` from the environment only. Provider: Sarvam `bulbul:v4-flash` (REST). Choose a real provider voice ID yourself; none is bundled.
+- FFmpeg and ffprobe on PATH. `SARVAM_API_KEY` from the environment, or alone on one line in git-ignored `local/sarvam.key` (never a tracked file). Provider: Sarvam `bulbul:v4-flash` (REST). Choose a real provider voice ID yourself; none is bundled.
 - Default encoding: mono Ogg Opus 24 kbps (`audio/ogg`); `--format mp3` gives mono 32 kbps. One format per variant.
 - Cue-level sync only: each cue's measured duration replaces its planned window; unnarrated gaps keep their length; events and `duration` fields in a managed scene are remapped. Word-level alignment is not provided. Retiming always starts from the original lesson; a plan with a stale `sourceSha256` is rejected.
 - Different language = separate source, plan, output directory and export folder. Serve each export under its own base URL.

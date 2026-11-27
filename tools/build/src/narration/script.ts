@@ -62,6 +62,7 @@ export function validatePlan(value: unknown, sourceBytes: Uint8Array, lesson: So
       if (!isInt(cue.fromTick) || !isInt(cue.toTick) || cue.fromTick < prevEnd || cue.toTick <= cue.fromTick || cue.toTick > total) {
         throw new AudioError(`cue "${cue.id}" needs integer ascending non-overlapping ticks inside scene "${scene.sceneId}" (0..${total})`);
       }
+      checkSpeakable(cue.id, cue.text);
       if (Math.max([...cue.text].length, cue.text.length) > MAX_CUE_CHARS) throw new AudioError(`cue "${cue.id}" exceeds ${MAX_CUE_CHARS} characters; split it`);
       prevEnd = cue.toTick;
     }
@@ -71,6 +72,25 @@ export function validatePlan(value: unknown, sourceBytes: Uint8Array, lesson: So
     if (!sceneSeen.has(n.scene) && cueSeen.has(n.id)) throw new AudioError(`cue id "${n.id}" collides with an unmanaged scene's narration`);
   }
   return plan;
+}
+
+const SPEECH_RULES: ReadonlyArray<readonly [RegExp, string]> = [
+  [/²/g, ' squared'], [/³/g, ' cubed'], [/π/g, ' pi '], [/√/g, ' square root of '], [/°/g, ' degrees'],
+  [/×/g, ' times '], [/÷/g, ' divided by '], [/≈/g, ' is about '], [/=/g, ' equals '], [/\+/g, ' plus '], [/−/g, ' minus '],
+  [/(?<=\s)-(?=\s)/g, 'minus'],
+];
+
+/** Text sent to the TTS provider. English math symbols are spoken; other locales are the author's own words. */
+export function speechText(text: string, locale: string): string {
+  if (locale.split('-')[0] !== 'en') return text;
+  let out = text;
+  for (const [pattern, spoken] of SPEECH_RULES) out = out.replace(pattern, spoken);
+  return out.replace(/ {2,}/g, ' ').replace(/ ([,.;:?!])/g, '$1').trim();
+}
+
+/** Raw markup that no voice reads correctly; the author must write the words instead. */
+export function checkSpeakable(cueId: string, text: string): void {
+  if (/[\\$^{}]/.test(text)) throw new AudioError(`cue "${cueId}" contains LaTeX-like markup; write it as speech (for example "x squared plus two x")`);
 }
 
 /** Unicode characters to bill, using the larger of code-point and code-unit counts. */

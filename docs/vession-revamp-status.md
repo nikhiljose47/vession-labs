@@ -126,6 +126,11 @@ image hotspots, automatic touch-target padding, keyboard and tap-source/tap-targ
 DEFERRED: interactive resize, rotate, pinch-zoom, 3D manipulation, general experiments.
 UNSUPPORTED: freehand or handwriting answers, dragging terms in an equation.
 
+## Narration audio
+
+Recorded narration (Vession Audio v0.1 and v0.2) is tracked in [`audio-narration.md`](audio-narration.md). It is
+authoring-tool and demo-host work; it adds no interaction capability and changes no registry entry.
+
 ## Compatibility and rollback
 
 Additive only: one opcode, one capability, wire minor unchanged at 1.0. No opcode, style flag, palette

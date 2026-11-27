@@ -155,6 +155,29 @@ is an optional provider. Nothing it does reaches students or production.
 - Do not send private or licensed chapter text to a provider without the owner's say-so. `--provider`
   on the command line is that say-so, for that run only.
 
+## Narration audio (Vession Audio v0.2)
+
+Recorded teacher narration is an authoring-time feature owned by Vession's Node tooling
+(`tools/build/src/narration/`, `npm run vession -- audio ...`; reference: [`docs/audio-narration.md`](docs/audio-narration.md)).
+The Caretaker may propose script text and cue windows; it never calls TTS, caches, encodes or plays audio.
+Audio never enters the browser packages, Angular, or the lesson schema.
+
+- **Paid calls need the owner's say-so.** `audio preview` and `audio generate` spend Sarvam credits and
+  require `--allow-paid`. Never run them on your own initiative. Start with a short sample
+  (`--max-cues N`, `--scene`), keep `--budget-inr` at the owner's limit, and report the estimated cost.
+  The ledger is a local estimate, not billing.
+- **The key is a secret.** It comes from `SARVAM_API_KEY` or a one-line git-ignored `local/sarvam.key`.
+  Never write it into a tracked file, command, log, report or commit. A key pasted into chat is exposed:
+  say so and ask for rotation. Provider config and keys follow the Caretaker rule above.
+- **Generated audio is local.** Plans, candidates, caches and exports live under `local/` (git-ignored).
+  Retiming always starts from the original lesson JSON and a plan bound to its SHA-256; never hand-edit
+  `candidate.json` or `state.json`.
+- **Scripts are spoken text.** No LaTeX or symbols a voice would misread; write mathematics as words
+  ("two pi r"). Pauses come from plan gaps and punctuation; there is no SSML or emphasis markup.
+- **Sync is cue-level only.** Do not claim word-level alignment, drift measurements or device playback.
+- **Human gates.** Listening review of the audio, choice of teacher voice, and Sarvam terms and disclosure
+  checks belong to a person. Report them as NOT RUN until done. Do not edit the capability registry for audio.
+
 ## Commands
 
 | Command | Purpose |
@@ -165,6 +188,7 @@ is an optional provider. Nothing it does reaches students or production.
 | `npm run caretaker -- <cmd>` | local AI-assisted authoring CLI (development only) |
 | `npm run studio` / `npm run demo` | local Studio / player demo |
 | `npm run console` | local GUI over the existing CLIs ([ADR 0027](docs/decisions/0027-vession-console.md)); it runs only validate, compile, doctor, create and review, never the human-only steps, and binds `127.0.0.1` |
+| `npm run vession -- audio <plan\|voices\|preview\|generate\|import\|export>` | narration audio authoring ([`docs/audio-narration.md`](docs/audio-narration.md)); preview and generate are paid |
 | `npm run pack:runtime` | runtime release candidate into `dist/release/` (publishes nothing) |
 | `npm test` | unit, golden and fuzz tests |
 | `npm run audit` | dependency-boundary and lockfile audit |

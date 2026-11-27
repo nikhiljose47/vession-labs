@@ -7,7 +7,7 @@ import { mountPlayer } from '@vession/player';
 const TOKEN = document.querySelector('meta[name="console-token"]')?.getAttribute('content') ?? '';
 const $ = (id) => document.getElementById(id);
 const state = { ref: null, player: null, shotUrl: null };
-const BUSY_BUTTONS = ['demo', 'audio-plan', 'inspect', 'doctor', 'validate', 'compile', 'cplay', 'review', 'create', 'load', 'save'];
+const BUSY_BUTTONS = ['audio-plan', 'inspect', 'doctor', 'validate', 'compile', 'cplay', 'rebuild', 'review', 'create', 'load', 'save'];
 
 async function api(path, body) {
   const options = body === undefined
@@ -22,16 +22,88 @@ async function api(path, body) {
   return path.startsWith('/api/shot') || path.startsWith('/api/output') ? response.blob() : response.json();
 }
 
-function say(text, kind = '') {
-  $('status').textContent = text;
-  $('status').className = kind;
+function dlgSay(text, kind = '') {
+  const el = $('dlg-status'); if (!el) return;
+  el.textContent = text;
+  el.className = `dlg-status ${kind}`;
 }
 
-/** A failure: a short headline, and the full multi-line reason in the output box. */
+/** Sidebar message feed: one line per status, error or info message (text only, capped). */
+function feed(text, kind = '') {
+  const list = $('msgs'); if (!list || !text) return;
+  if (list.firstElementChild?.classList.contains('muted')) list.replaceChildren();
+  const last = list.lastElementChild;
+  // A new "running" note replaces the previous one so polling does not flood the list.
+  if (last && last.dataset.text === text && last.dataset.kind === kind) return;
+  const item = document.createElement('li');
+  item.className = `msg ${kind}`;
+  item.dataset.text = text; item.dataset.kind = kind;
+  const time = document.createElement('time');
+  time.textContent = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+  item.append(time, document.createTextNode(text));
+  list.append(item);
+  while (list.children.length > 50) list.firstElementChild.remove();
+  list.scrollTop = list.scrollHeight;
+}
+$('msgs-clear')?.addEventListener('click', () => { $('msgs').replaceChildren(); });
+
+window.addEventListener('error', (e) => feed(`Script error: ${e.message}`, 'bad'));
+window.addEventListener('unhandledrejection', (e) => feed(`Unhandled error: ${e.reason?.message ?? e.reason}`, 'bad'));
+
+function say(text, kind = '') {
+  feed(text, kind);
+  dlgSay(text, kind);
+}
+
+// --- Player popup ------------------------------------------------------------------------------------
+const dialog = $('player-dialog');
+function openPlayer() {
+  $('win-name').textContent = state.ref ? `Player - ${state.ref.split('/').pop()}` : 'Lesson player';
+  if (!dialog.open) dialog.showModal();
+}
+function closePlayer() { if (dialog.open) dialog.close(); }
+$('win-close').addEventListener('click', closePlayer);
+dialog.addEventListener('click', (event) => { if (event.target === dialog) closePlayer(); });
+$('open-player').addEventListener('click', () => { if (ensureLesson()) openPlayer(); });
+
+// --- Log panel ---------------------------------------------------------------------------------
+
+function logWrite(text) {
+  const log = $('log');
+  log.hidden = false;
+  $('log-empty').hidden = true;
+  log.textContent = text;
+  log.scrollTop = log.scrollHeight;
+}
+
+function logStatus(text, kind = '') {
+  const el = $('log-status');
+  el.textContent = text;
+  el.className = `log-status ${kind}`;
+  if (text) dlgSay(text, kind);
+  const badge = $('log-badge');
+  if (kind) {
+    badge.hidden = false;
+    badge.textContent = kind === 'running' ? 'Running' : kind === 'ok' ? 'Done' : 'Error';
+    badge.className = `badge ${kind}`;
+  } else {
+    badge.hidden = true;
+  }
+}
+
+function logClear() {
+  $('log').hidden = true;
+  $('log').textContent = '';
+  $('log-empty').hidden = false;
+  logStatus('');
+}
+
+/** A failure: a short headline, and the full multi-line reason in the log panel. */
 function problem(message) {
   const [first, ...rest] = String(message).split('\n');
   say(first, 'bad');
-  if (rest.length > 0) { $('log').hidden = false; $('log').textContent = message; }
+  if (rest.length > 0) logWrite(message);
+  logStatus(first, 'bad');
 }
 
 function setBusy(busy) {
@@ -42,6 +114,44 @@ function setCurrent(ref) {
   state.ref = ref;
   if ($('audio-paid')) $('audio-paid').checked = false;
   $('current').textContent = ref ?? 'none chosen yet';
+  refreshAudioStatus().catch(() => { /* ignore */ });
+}
+
+function setChip(id, text, kind) {
+  const el = $(id); if (!el) return;
+  el.textContent = text;
+  el.className = `badge${kind ? ' ' + kind : ''}`;
+}
+
+function setAssist(text, ok) {
+  const el = $('audio-assist'); if (!el) return;
+  el.textContent = text;
+  el.className = `assist${ok ? ' ok' : ''}`;
+}
+
+async function refreshAudioStatus() {
+  if (!state.ref) {
+    setAssist('Missing: a lesson. Choose a file or pick a saved lesson above.');
+    setChip('audio-chip-lesson', 'No lesson chosen', 'bad');
+    for (const k of ['script', 'generated', 'bundle']) setChip(`audio-chip-${k}`, `${k[0].toUpperCase()}${k.slice(1)}: —`, '');
+    return;
+  }
+  setChip('audio-chip-lesson', `Lesson: ${state.ref}`, 'ok');
+  try {
+    const s = await api(`/api/audio-status?ref=${encodeURIComponent(state.ref)}`);
+    setChip('audio-chip-script', s.planExists ? `Script: saved (${s.cueCount} cues)` : 'Script: none yet', s.planExists ? 'ok' : 'bad');
+    setChip('audio-chip-generated', s.generatedExists ? 'Generated: yes' : 'Generated: no', s.generatedExists ? 'ok' : '');
+    setChip('audio-chip-bundle', s.bundleExists ? 'Bundle: exported' : 'Bundle: not exported', s.bundleExists ? 'ok' : '');
+    let need;
+    if (!s.planExists && s.sourceCues === 0) need = 'Missing: narration. This lesson has none, so open "Edit narration script" and write it.';
+    else if (!s.planExists) need = `Missing: a saved script. The lesson has ${s.sourceCues} narration cue(s); open "Edit narration script" and save it.`;
+    else if (s.cueCount === 0) need = 'Missing: spoken text. The script has no cues yet; add some and save.';
+    else if (!s.generatedExists) need = 'Missing: audio. Upload recordings or Generate narration (paid), then process.';
+    else if (!s.bundleExists) need = 'Missing: export. Open the player popup and press Export audio.';
+    else need = 'Nothing missing. Open the player popup and press Play audio.';
+    setAssist(need, need.startsWith('Nothing'));
+    setChip('audio-chip-key', s.sarvamKey ? 'Sarvam key: found' : 'Sarvam key: missing', s.sarvamKey ? 'ok' : 'bad');
+  } catch { /* status is informational only */ }
 }
 
 function showNotes(notes) {
@@ -82,10 +192,9 @@ async function saveText(text, from) {
     await refreshLessons(saved.ref);
     setCurrent(saved.ref);
     $('source').value = saved.text;
-    $('log').hidden = true;
     showNotes(saved.notes);
     const how = saved.converted ? ' (converted from the proposal format)' : saved.unwrapped ? ' (taken from the AI reply)' : '';
-    say(`Opened ${from ?? saved.ref}${how}. Now press “Compile and play”.`, 'ok');
+    say(`Opened ${from ?? saved.ref}${how}. Now press "Run selected lesson".`, 'ok');
     return saved;
   } catch (error) {
     showNotes([]);
@@ -111,19 +220,21 @@ async function readFile(file) {
 
 async function runJob(payload) {
   setBusy(true);
-  $('log').hidden = false;
-  $('log').textContent = '';
+  logClear();
   $('result').hidden = true;
   say('Running…');
+  logStatus('Running…', 'running');
   try {
     let job = await api('/api/run', payload);
     while (job.status === 'running') {
-      $('log').textContent = job.output || 'Started…';
+      logWrite(job.output || 'Started…');
       await new Promise((resolve) => setTimeout(resolve, 700));
       job = await api(`/api/job?id=${encodeURIComponent(job.id)}`);
     }
-    $('log').textContent = job.output;
-    say(`${job.label}: ${job.exitCode === 0 ? 'finished' : `stopped (exit ${job.exitCode}); see the output below`}`, job.exitCode === 0 ? 'ok' : 'bad');
+    logWrite(job.output);
+    const ok = job.exitCode === 0;
+    say(`${job.label}: ${ok ? 'finished' : `stopped (exit ${job.exitCode})`}`, ok ? 'ok' : 'bad');
+    logStatus(`${job.label}: ${ok ? 'finished' : `exit ${job.exitCode}`}`, ok ? 'ok' : 'bad');
     await showResult(job);
     return job;
   } catch (error) {
@@ -195,8 +306,12 @@ async function showDrafts(run) {
 
 function ensureLesson() {
   if (state.ref) return state.ref;
-  say('Choose a lesson file first (the big button at the top).', 'bad');
+  say('Choose a lesson file first.', 'bad');
   return null;
+}
+
+function showPlayerUI() {
+  const empty = $('preview-empty'); if (empty) empty.hidden = true;
 }
 
 async function preview() {
@@ -207,10 +322,10 @@ async function preview() {
     const lesson = decodeLessonStrict(new Uint8Array(await blob.arrayBuffer()));
     state.player?.destroy();
     $('player').replaceChildren();
-    $('player-box').hidden = false;
+    showPlayerUI();
     state.player = mountPlayer($('player'), lesson);
-    $('player-box').scrollIntoView({ block: 'nearest' });
-    say('Playing below. Press Play in the player. It makes no network calls.', 'ok');
+    openPlayer();
+    say('Player ready. Press Play.', 'ok');
     return true;
   } catch (error) {
     problem(error.message === 'not compiled yet' ? 'Compile the lesson first.' : error.message);
@@ -221,36 +336,28 @@ async function preview() {
 for (const action of ['validate', 'review', 'audio-plan', 'inspect']) {
   $(action).addEventListener('click', async () => {
     const ref = ensureLesson();
-    if (ref) await runJob({ action, ref });
+    if (!ref) return;
+    closePlayer(); // the result is shown in the Output panel of the main page; "Reopen player" brings the popup back
+    $('output').scrollIntoView({ block: 'nearest' });
+    await runJob({ action, ref });
   });
 }
 
-$('cplay').addEventListener('click', async () => {
+async function runSelected() {
   const ref = ensureLesson();
   if (!ref) return;
   const job = await runJob({ action: 'compile', ref });
   if (job?.exitCode === 0) await preview();
-});
+}
+$('cplay').addEventListener('click', runSelected);
+$('rebuild').addEventListener('click', runSelected);
 
 $('doctor').addEventListener('click', () => runJob({ action: 'doctor' }));
-
-$('demo').addEventListener('click', async () => {
-  setBusy(true);
-  try {
-    const { lessons } = await api('/api/lessons');
-    const demo = lessons.find((lesson) => lesson.id === 'circle-starter') ?? lessons[0];
-    if (!demo) throw new Error('No sample lesson found. Choose a lesson file first.');
-    await openLesson(demo.ref);
-    const job = await runJob({ action: 'compile', ref: demo.ref });
-    if (job?.exitCode === 0 && await preview()) state.player.play();
-  } catch (error) { problem(error.message); }
-  finally { setBusy(false); }
-});
 
 $('load').addEventListener('click', async () => {
   const ref = $('lessons').value;
   if (!ref) { say('There are no saved lessons yet. Choose a file instead.', 'warn'); return; }
-  try { await openLesson(ref); say(`Opened ${ref}. Now press “Compile and play”.`, 'ok'); } catch (error) { problem(error.message); }
+  try { await openLesson(ref); say(`Opened ${ref}. Now press "Run selected lesson".`, 'ok'); } catch (error) { problem(error.message); }
 });
 
 $('file').addEventListener('change', async () => {
@@ -306,7 +413,7 @@ for (const [id, kind, extension] of [['dl-ves', 'ves', 'ves'], ['dl-manifest', '
     const ref = ensureLesson();
     if (!ref) return;
     try { download(await api(`/api/output?ref=${encodeURIComponent(ref)}&kind=${kind}`), `${ref.split('/')[1]}.${extension}`); }
-    catch { say('Press “Compile and play” first, then download.', 'bad'); }
+    catch { say('Run the lesson first, then download.', 'bad'); }
   });
 }
 
@@ -315,54 +422,47 @@ window.addEventListener('pagehide', () => state.player?.destroy(), { once: true 
 
 refreshLessons().catch((error) => problem(error.message));
 
-// Group actions by the teacher's workflow, keeping existing handlers intact.
-const lessonActions = $('cplay').parentElement;
-for (const [title, ids] of [['Build and preview', ['cplay', 'validate']], ['Review and download', ['review', 'inspect', 'dl-ves', 'dl-manifest']]]) {
-  const group = document.createElement('div'); group.className = 'action-group';
-  const heading = document.createElement('h3'); heading.textContent = title;
-  const row = document.createElement('div'); row.className = 'row';
-  group.append(heading, row); lessonActions.before(group);
-  for (const id of ids) row.append($(id));
-}
 $('audio-plan').hidden = true;
-$('cplay').textContent = 'Build and open player';
 let audio = null;
 let audioRef = null;
 const audioButtons = ['audio-open', 'audio-save', 'audio-estimate', 'audio-generate', 'audio-import', 'audio-export', 'audio-play', 'audio-download'];
-BUSY_BUTTONS.push(...audioButtons);
-const audioSay = (text) => { $('audio-status').textContent = text; };
+BUSY_BUTTONS.push(...audioButtons, 'dl-ves', 'dl-manifest');
+const audioSay = (text, kind = '') => {
+  feed(text, kind);
+  dlgSay(text, kind);
+};
 
 function renderAudio() {
   $('audio-scenes').replaceChildren();
   for (const scene of audio.plan.scenes) {
     const box = document.createElement('div'); box.className = 'audio-scene';
-    const heading = document.createElement('h3'); heading.textContent = `${scene.sceneId} (${audio.durations[scene.sceneId] / 10} seconds)`; box.append(heading);
+    const heading = document.createElement('h3'); heading.textContent = `${scene.sceneId} (${audio.durations[scene.sceneId] / 10}s)`; box.append(heading);
     for (const cue of scene.cues) {
       const row = document.createElement('div'); row.className = 'audio-cue';
       const label = document.createElement('label'); label.textContent = `Spoken text · ${cue.id}`;
       const text = document.createElement('textarea'); text.rows = 3; text.value = cue.text; text.setAttribute('aria-label', `Spoken text for ${cue.id}`); text.addEventListener('input', () => { cue.text = text.value; });
       row.append(label, text);
       const timing = document.createElement('div'); timing.className = 'row';
-      for (const [key, name] of [['fromTick', 'Start (seconds)'], ['toTick', 'End (seconds)']]) {
+      for (const [key, name] of [['fromTick', 'Start (s)'], ['toTick', 'End (s)']]) {
         const wrap = document.createElement('label'); wrap.textContent = name;
         const input = document.createElement('input'); input.type = 'number'; input.min = '0'; input.step = '0.1'; input.max = String(audio.durations[scene.sceneId] / 10); input.value = String(cue[key] / 10);
         input.addEventListener('input', () => { cue[key] = Math.round(Number(input.value) * 10); }); wrap.append(input); timing.append(wrap);
       }
-      const remove = document.createElement('button'); remove.textContent = 'Remove cue'; remove.onclick = () => { scene.cues.splice(scene.cues.indexOf(cue), 1); renderAudio(); }; timing.append(remove); row.append(timing);
+      const remove = document.createElement('button'); remove.textContent = 'Remove'; remove.onclick = () => { scene.cues.splice(scene.cues.indexOf(cue), 1); renderAudio(); }; timing.append(remove); row.append(timing);
       const recording = document.createElement('input'); recording.type = 'file'; recording.accept = '.wav,.mp3,.ogg,.m4a'; recording.setAttribute('aria-label', `Recording for ${cue.id}`);
       recording.onchange = async () => {
         const file = recording.files?.[0]; if (!file) return;
-        if (file.size > 7_000_000) { audioSay('Choose a recording under 7 MB.'); return; }
+        if (file.size > 7_000_000) { audioSay('Choose a recording under 7 MB.', 'bad'); return; }
         try {
           await saveAudio();
           const data = await new Promise((resolve, reject) => { const reader = new FileReader(); reader.onload = () => resolve(String(reader.result).split(',')[1]); reader.onerror = reject; reader.readAsDataURL(file); });
           await api('/api/audio-recording', { ref: audioRef, cue: cue.id, extension: file.name.split('.').pop().toLowerCase(), data });
-          audioSay(`Uploaded ${file.name} for ${cue.id}. Process recordings when all cues are ready.`);
-        } catch (error) { audioSay(error.message); }
+          audioSay(`Uploaded ${file.name} for ${cue.id}.`, 'ok');
+        } catch (error) { audioSay(error.message, 'bad'); }
       };
-      const fileLabel = document.createElement('label'); fileLabel.textContent = 'Or upload your recording'; fileLabel.append(recording); row.append(fileLabel); box.append(row);
+      const fileLabel = document.createElement('label'); fileLabel.textContent = 'Upload recording'; fileLabel.append(recording); row.append(fileLabel); box.append(row);
     }
-    const add = document.createElement('button'); add.textContent = 'Add cue'; add.onclick = () => {
+    const add = document.createElement('button'); add.textContent = '+ Add cue'; add.onclick = () => {
       const used = new Set(audio.plan.scenes.flatMap(s => s.cues.map(c => c.id)));
       let n = 1; while (used.has(`cue-${n}`)) n++;
       scene.cues.push({ id: `cue-${n}`, fromTick: scene.cues.at(-1)?.toTick ?? 0, toTick: audio.durations[scene.sceneId], text: '' }); renderAudio();
@@ -373,7 +473,8 @@ function renderAudio() {
 async function saveAudio() {
   if (!audio || audioRef !== state.ref) throw new Error('Load the narration script for the selected lesson first.');
   await api('/api/audio-plan', { ref: audioRef, plan: audio.plan });
-  audioSay('Script saved. Estimate the cost or upload recordings.');
+  audioSay('Script saved.', 'ok');
+  refreshAudioStatus().catch(() => { /* informational */ });
 }
 
 $('audio-open').onclick = async () => {
@@ -382,25 +483,30 @@ $('audio-open').onclick = async () => {
     audio = await api(`/api/audio-plan?ref=${encodeURIComponent(ref)}`); audioRef = ref;
     $('audio-voice').replaceChildren();
     for (const voice of audio.voices) { const option = document.createElement('option'); option.value = voice; option.textContent = voice.replaceAll('_', ' '); $('audio-voice').append(option); }
-    renderAudio(); audioSay('Write spoken text for each cue, then save. Empty scenes can stay silent.');
+    renderAudio(); audioSay('Write spoken text for each cue, then save.', 'ok');
     $('audio-box').scrollIntoView({ block: 'start' });
-  } catch (error) { audioSay(error.message); }
+  } catch (error) { audioSay(error.message, 'bad'); }
 };
-$('audio-save').onclick = () => saveAudio().catch(error => audioSay(error.message));
+$('audio-save').onclick = () => saveAudio().catch(error => audioSay(error.message, 'bad'));
 for (const action of ['audio-estimate', 'audio-generate', 'audio-import', 'audio-export']) {
   $(action).onclick = async () => {
     try {
       await saveAudio();
       const job = await runJob({ action, ref: audioRef, voice: $('audio-voice').value, budget: Number($('audio-budget').value), confirmPaid: $('audio-paid').checked });
       if (action === 'audio-generate') $('audio-paid').checked = false;
-      audioSay(job?.exitCode === 0 ? `${job.label} finished. ${action === 'audio-export' ? 'Play with audio or download the bundle.' : 'See command output above.'}` : 'Command stopped. See output above; no automatic retry.');
-    } catch (error) { audioSay(error.message); }
+      audioSay(job?.exitCode === 0 ? `${job.label} finished.` : 'Command stopped. See the Output panel.', job?.exitCode === 0 ? 'ok' : 'bad');
+      await refreshAudioStatus();
+    } catch (error) { audioSay(error.message, 'bad'); }
   };
 }
 
 async function bundleFile(file, ref = state.ref) {
   const response = await fetch(`/api/audio-bundle?ref=${encodeURIComponent(ref)}&file=${encodeURIComponent(file)}`, { headers: { 'x-console-token': TOKEN } });
-  if (!response.ok) throw new Error('Export the audio bundle first.');
+  if (!response.ok) {
+    let msg = 'Export the audio bundle first.';
+    try { msg = (await response.json()).error ?? msg; } catch { /* not JSON */ }
+    throw new Error(msg);
+  }
   return new Uint8Array(await response.arrayBuffer());
 }
 $('audio-play').onclick = async () => {
@@ -412,16 +518,16 @@ $('audio-play').onclick = async () => {
     const canonicalHash = Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', lessonBytes)), b => b.toString(16).padStart(2, '0')).join('');
     if (canonicalHash !== manifest.canonical.sha256 || lessonBytes.length !== manifest.canonical.sizeBytes) throw new Error('Lesson integrity check failed. Export the bundle again.');
     const lesson = decodeLessonStrict(lessonBytes);
-    state.player?.destroy(); $('player').replaceChildren(); $('player-box').hidden = false;
+    state.player?.destroy(); $('player').replaceChildren(); showPlayerUI(); openPlayer();
     state.player = mountPlayer($('player'), lesson, { resolveAudioAsset: async id => {
       const asset = manifest.assets.find(a => a.id === id); if (!asset) return null;
       const bytes = await bundleFile(`assets/${asset.sha256}`, ref);
       const hash = Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', bytes)), b => b.toString(16).padStart(2, '0')).join('');
       return hash === asset.sha256 && bytes.length === asset.sizeBytes ? bytes : null;
     } });
-    state.player.setVoiceMode('recorded'); $('player-box').scrollIntoView({ block: 'start' });
-    audioSay('Audio lesson loaded. Press Play in the player to listen.');
-  } catch (error) { audioSay(error.message); } finally { setBusy(false); }
+    state.player.setVoiceMode('recorded');
+    audioSay('Audio lesson loaded. Press Play.', 'ok');
+  } catch (error) { audioSay(error.message, 'bad'); } finally { setBusy(false); }
 };
 
 // A standard ZIP with stored entries keeps bundles portable without another dependency.
@@ -447,6 +553,6 @@ $('audio-download').onclick = async () => {
     if (manifest.assets.reduce((total, asset) => total + asset.sizeBytes, manifest.canonical.sizeBytes) > 64_000_000) throw new Error('Bundle exceeds the 64 MB browser download limit. Copy the exported folder from local/console instead.');
     const files = [['manifest.json', manifestBytes], ['lesson.ves', await bundleFile('lesson.ves', ref)]];
     for (const hash of new Set(manifest.assets.map(a => a.sha256))) files.push([`assets/${hash}`, await bundleFile(`assets/${hash}`, ref)]);
-    download(zipFiles(files), `${ref.split('/')[1]}-audio-bundle.zip`); audioSay('Bundle downloaded. Listen and review before distribution.');
-  } catch (error) { audioSay(error.message); } finally { setBusy(false); }
+    download(zipFiles(files), `${ref.split('/')[1]}-audio-bundle.zip`); audioSay('Bundle downloaded.', 'ok');
+  } catch (error) { audioSay(error.message, 'bad'); } finally { setBusy(false); }
 };

@@ -17,6 +17,8 @@ import { createServer } from 'node:http';
 import { extname, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { convertProposal } from '../../packages/authoring/dist/index.js';
+// Lessons may declare a bare language ("en"); narration needs a regional code.
+const narrationLocale = (l) => typeof l !== 'string' ? null : (/^[a-z]{2}$/i.test(l) ? `${l.toLowerCase()}-IN` : l);
 import { makePlan, validatePlan } from '../../tools/build/dist/narration/script.js';
 import { TEACHER_VOICES } from '../../tools/build/dist/narration/voices.js';
 import { SLUG_RE, SOURCE_DIRS, buildIntake, parseRef, readLessonText, reportRunId } from './lib.mjs';
@@ -171,8 +173,8 @@ function argvFor(action, body) {
   if (action === 'audio-plan') {
     mkdirSync(join(ROOT, 'local/console'), { recursive: true });
     const source = JSON.parse(readFileSync(join(ROOT, ref.rel), 'utf8'));
-    const locale = source.metadata?.locale;
-    if (typeof locale !== 'string') return { error: 'The lesson needs a metadata locale before planning narration.' };
+    const locale = narrationLocale(source.metadata?.locale);
+    if (!locale) return { error: 'The lesson needs a metadata locale before planning narration.' };
     return { args: [VESSION_CLI, 'audio', 'plan', ref.rel, '--locale', locale, '--out', `local/console/${ref.id}.audio-plan.json`], label: `Prepare narration plan for ${ref.id}` };
   }
   if (action === 'inspect') return { args: [VESSION_CLI, 'inspect', `local/console/${ref.id}.ves`], label: `Inspect ${ref.id}` };
@@ -253,16 +255,46 @@ const server = createServer(async (req, res) => {
 
     if (req.method === 'GET') {
       if (pathname === '/api/lessons') return send(res, 200, { lessons: listLessons() });
+      if (pathname === '/api/audio-status') {
+        const ref = parseRef(q('ref'));
+        if (!ref) return fail(res, 400, 'bad ref');
+        const audioDir = join(ROOT, `local/console/audio-${ref.id}`);
+        const planPath = join(audioDir, 'plan.json');
+        const statePath = join(audioDir, 'out/state.json');
+        const bundlePath = join(audioDir, 'bundle-binding.json');
+        let cueCount = 0;
+        if (existsSync(planPath)) {
+          try { const p = JSON.parse(readFileSync(planPath, 'utf8')); cueCount = (p.scenes ?? []).reduce((n, s) => n + (s.cues?.length ?? 0), 0); } catch { /* malformed plan */ }
+        }
+        let sourceCues = 0;
+        try { const src = inside(ref.rel); if (src) sourceCues = (JSON.parse(readFileSync(src, 'utf8')).narration ?? []).length; } catch { /* unreadable lesson */ }
+        const sarvamKey = !!process.env['SARVAM_API_KEY'] || existsSync(join(ROOT, 'local/sarvam.key'));
+        return send(res, 200, {
+          planExists: existsSync(planPath),
+          cueCount,
+          sourceCues,
+          generatedExists: existsSync(statePath),
+          bundleExists: existsSync(bundlePath),
+          sarvamKey,
+          paths: { plan: `local/console/audio-${ref.id}/plan.json`, out: `local/console/audio-${ref.id}/out/`, bundle: `local/console/audio-${ref.id}/bundle/lesson/` },
+        });
+      }
       if (pathname === '/api/audio-plan') {
         const ref = parseRef(q('ref'));
         const source = ref && inside(ref.rel);
         if (!source) return fail(res, 404, 'Choose a lesson first.');
         const bytes = readFileSync(source);
         const lesson = JSON.parse(bytes.toString('utf8'));
-        const path = inside(`local/console/audio-${ref.id}/plan.json`);
-        let plan = makePlan(bytes, lesson, lesson.metadata.locale, 'friendly-classroom');
-        if (path) { try { plan = validatePlan(JSON.parse(readFileSync(path, 'utf8')), bytes, lesson); } catch { /* source changed: rebuild */ } }
-        return send(res, 200, { plan, durations: Object.fromEntries(lesson.scenes.map(s => [s.id, s.durationTicks])), voices: TEACHER_VOICES[lesson.metadata.locale] ?? [] });
+        const locale = narrationLocale(lesson.metadata?.locale);
+        if (!locale) return fail(res, 400, 'The lesson needs a metadata.locale before planning narration.');
+        try {
+          const path = inside(`local/console/audio-${ref.id}/plan.json`);
+          let plan = makePlan(bytes, lesson, locale, 'friendly-classroom');
+          if (path) { try { plan = validatePlan(JSON.parse(readFileSync(path, 'utf8')), bytes, lesson); } catch { /* source changed: rebuild */ } }
+          return send(res, 200, { plan, durations: Object.fromEntries(lesson.scenes.map(s => [s.id, s.durationTicks])), voices: TEACHER_VOICES[locale] ?? [] });
+        } catch (error) {
+          return fail(res, 400, error instanceof Error ? error.message : 'Failed to create narration plan.');
+        }
       }
       if (pathname === '/api/audio-bundle') {
         const ref = parseRef(q('ref'));
@@ -394,7 +426,8 @@ const server = createServer(async (req, res) => {
     }
     return fail(res, 404, 'not found');
   } catch (error) {
-    return fail(res, 500, error instanceof Error && /too long/.test(error.message) ? error.message : 'internal error');
+    const msg = error instanceof Error ? error.message : 'internal error';
+    return fail(res, 500, msg);
   }
 });
 

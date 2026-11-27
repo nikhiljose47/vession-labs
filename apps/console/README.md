@@ -1,5 +1,18 @@
 # Vession Console
 
+## Narration studio
+
+Start with `npm run console`, then open `http://127.0.0.1:4175/`.
+
+1. Open a lesson and choose **Edit narration script**. Empty scenes have **Add cue**; enter spoken text and start/end seconds inside the scene. Save the script.
+2. For AI speech, select a teacher voice, **Estimate cost (free)**, set the monthly INR limit, explicitly authorize the paid request and choose **Generate narration**. The server uses the existing local Sarvam configuration; no key is entered in the browser. No paid action happens until that explicit click.
+3. For your own voice, upload a WAV, MP3, Ogg or M4A beside each cue, then choose **Process uploaded recordings**. Each file is limited to 7 MB. This uses the existing import/normalization/compression pipeline.
+4. Choose **Export audio bundle**, then **Play with audio** and press Play. **Download bundle ZIP** includes only lesson.ves, manifest.json and hashed assets. The ZIP limit is 64 MB; larger bundles can be copied from disk.
+
+Working audio files stay in `local/console/audio-<lesson-id>/`; the portable bundle is under `bundle/lesson/`. Publish it manually at the URL recorded in the manifest. Script edits invalidate old exports until narration is processed and exported again. Timing follows the existing cue retimer; listen to the complete output before release.
+
+The Console groups lesson building separately from review/downloads. **Run demo** compiles and opens a local sample without a second demo-server command. The lesson board stays white and black; the Console uses blue primary controls.
+
 A very small local GUI over the existing command-line tools: bring a lesson (paste, upload or create
 it from a brief), check it, and get output. It adds no capability of its own; every button is an
 existing `vession` or `caretaker` command. See [ADR 0027](../../docs/decisions/0027-vession-console.md).

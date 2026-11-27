@@ -1,3 +1,4 @@
+/* global TextDecoder, TextEncoder, crypto */
 // Vession Console page. All text from the server or from a lesson is shown with textContent only;
 // nothing is parsed as HTML or evaluated.
 import { decodeLessonStrict } from '@vession/codec';
@@ -6,7 +7,7 @@ import { mountPlayer } from '@vession/player';
 const TOKEN = document.querySelector('meta[name="console-token"]')?.getAttribute('content') ?? '';
 const $ = (id) => document.getElementById(id);
 const state = { ref: null, player: null, shotUrl: null };
-const BUSY_BUTTONS = ['doctor', 'validate', 'compile', 'cplay', 'review', 'create', 'load', 'save'];
+const BUSY_BUTTONS = ['demo', 'audio-plan', 'inspect', 'doctor', 'validate', 'compile', 'cplay', 'review', 'create', 'load', 'save'];
 
 async function api(path, body) {
   const options = body === undefined
@@ -39,6 +40,7 @@ function setBusy(busy) {
 
 function setCurrent(ref) {
   state.ref = ref;
+  if ($('audio-paid')) $('audio-paid').checked = false;
   $('current').textContent = ref ?? 'none chosen yet';
 }
 
@@ -216,7 +218,7 @@ async function preview() {
   }
 }
 
-for (const action of ['validate', 'review']) {
+for (const action of ['validate', 'review', 'audio-plan', 'inspect']) {
   $(action).addEventListener('click', async () => {
     const ref = ensureLesson();
     if (ref) await runJob({ action, ref });
@@ -231,6 +233,19 @@ $('cplay').addEventListener('click', async () => {
 });
 
 $('doctor').addEventListener('click', () => runJob({ action: 'doctor' }));
+
+$('demo').addEventListener('click', async () => {
+  setBusy(true);
+  try {
+    const { lessons } = await api('/api/lessons');
+    const demo = lessons.find((lesson) => lesson.id === 'circle-starter') ?? lessons[0];
+    if (!demo) throw new Error('No sample lesson found. Choose a lesson file first.');
+    await openLesson(demo.ref);
+    const job = await runJob({ action: 'compile', ref: demo.ref });
+    if (job?.exitCode === 0 && await preview()) state.player.play();
+  } catch (error) { problem(error.message); }
+  finally { setBusy(false); }
+});
 
 $('load').addEventListener('click', async () => {
   const ref = $('lessons').value;
@@ -299,3 +314,139 @@ $('shot-pick').addEventListener('change', () => { showShot().catch((error) => pr
 window.addEventListener('pagehide', () => state.player?.destroy(), { once: true });
 
 refreshLessons().catch((error) => problem(error.message));
+
+// Group actions by the teacher's workflow, keeping existing handlers intact.
+const lessonActions = $('cplay').parentElement;
+for (const [title, ids] of [['Build and preview', ['cplay', 'validate']], ['Review and download', ['review', 'inspect', 'dl-ves', 'dl-manifest']]]) {
+  const group = document.createElement('div'); group.className = 'action-group';
+  const heading = document.createElement('h3'); heading.textContent = title;
+  const row = document.createElement('div'); row.className = 'row';
+  group.append(heading, row); lessonActions.before(group);
+  for (const id of ids) row.append($(id));
+}
+$('audio-plan').hidden = true;
+$('cplay').textContent = 'Build and open player';
+let audio = null;
+let audioRef = null;
+const audioButtons = ['audio-open', 'audio-save', 'audio-estimate', 'audio-generate', 'audio-import', 'audio-export', 'audio-play', 'audio-download'];
+BUSY_BUTTONS.push(...audioButtons);
+const audioSay = (text) => { $('audio-status').textContent = text; };
+
+function renderAudio() {
+  $('audio-scenes').replaceChildren();
+  for (const scene of audio.plan.scenes) {
+    const box = document.createElement('div'); box.className = 'audio-scene';
+    const heading = document.createElement('h3'); heading.textContent = `${scene.sceneId} (${audio.durations[scene.sceneId] / 10} seconds)`; box.append(heading);
+    for (const cue of scene.cues) {
+      const row = document.createElement('div'); row.className = 'audio-cue';
+      const label = document.createElement('label'); label.textContent = `Spoken text · ${cue.id}`;
+      const text = document.createElement('textarea'); text.rows = 3; text.value = cue.text; text.setAttribute('aria-label', `Spoken text for ${cue.id}`); text.addEventListener('input', () => { cue.text = text.value; });
+      row.append(label, text);
+      const timing = document.createElement('div'); timing.className = 'row';
+      for (const [key, name] of [['fromTick', 'Start (seconds)'], ['toTick', 'End (seconds)']]) {
+        const wrap = document.createElement('label'); wrap.textContent = name;
+        const input = document.createElement('input'); input.type = 'number'; input.min = '0'; input.step = '0.1'; input.max = String(audio.durations[scene.sceneId] / 10); input.value = String(cue[key] / 10);
+        input.addEventListener('input', () => { cue[key] = Math.round(Number(input.value) * 10); }); wrap.append(input); timing.append(wrap);
+      }
+      const remove = document.createElement('button'); remove.textContent = 'Remove cue'; remove.onclick = () => { scene.cues.splice(scene.cues.indexOf(cue), 1); renderAudio(); }; timing.append(remove); row.append(timing);
+      const recording = document.createElement('input'); recording.type = 'file'; recording.accept = '.wav,.mp3,.ogg,.m4a'; recording.setAttribute('aria-label', `Recording for ${cue.id}`);
+      recording.onchange = async () => {
+        const file = recording.files?.[0]; if (!file) return;
+        if (file.size > 7_000_000) { audioSay('Choose a recording under 7 MB.'); return; }
+        try {
+          await saveAudio();
+          const data = await new Promise((resolve, reject) => { const reader = new FileReader(); reader.onload = () => resolve(String(reader.result).split(',')[1]); reader.onerror = reject; reader.readAsDataURL(file); });
+          await api('/api/audio-recording', { ref: audioRef, cue: cue.id, extension: file.name.split('.').pop().toLowerCase(), data });
+          audioSay(`Uploaded ${file.name} for ${cue.id}. Process recordings when all cues are ready.`);
+        } catch (error) { audioSay(error.message); }
+      };
+      const fileLabel = document.createElement('label'); fileLabel.textContent = 'Or upload your recording'; fileLabel.append(recording); row.append(fileLabel); box.append(row);
+    }
+    const add = document.createElement('button'); add.textContent = 'Add cue'; add.onclick = () => {
+      const used = new Set(audio.plan.scenes.flatMap(s => s.cues.map(c => c.id)));
+      let n = 1; while (used.has(`cue-${n}`)) n++;
+      scene.cues.push({ id: `cue-${n}`, fromTick: scene.cues.at(-1)?.toTick ?? 0, toTick: audio.durations[scene.sceneId], text: '' }); renderAudio();
+    }; box.append(add); $('audio-scenes').append(box);
+  }
+}
+
+async function saveAudio() {
+  if (!audio || audioRef !== state.ref) throw new Error('Load the narration script for the selected lesson first.');
+  await api('/api/audio-plan', { ref: audioRef, plan: audio.plan });
+  audioSay('Script saved. Estimate the cost or upload recordings.');
+}
+
+$('audio-open').onclick = async () => {
+  const ref = ensureLesson(); if (!ref) return;
+  try {
+    audio = await api(`/api/audio-plan?ref=${encodeURIComponent(ref)}`); audioRef = ref;
+    $('audio-voice').replaceChildren();
+    for (const voice of audio.voices) { const option = document.createElement('option'); option.value = voice; option.textContent = voice.replaceAll('_', ' '); $('audio-voice').append(option); }
+    renderAudio(); audioSay('Write spoken text for each cue, then save. Empty scenes can stay silent.');
+    $('audio-box').scrollIntoView({ block: 'start' });
+  } catch (error) { audioSay(error.message); }
+};
+$('audio-save').onclick = () => saveAudio().catch(error => audioSay(error.message));
+for (const action of ['audio-estimate', 'audio-generate', 'audio-import', 'audio-export']) {
+  $(action).onclick = async () => {
+    try {
+      await saveAudio();
+      const job = await runJob({ action, ref: audioRef, voice: $('audio-voice').value, budget: Number($('audio-budget').value), confirmPaid: $('audio-paid').checked });
+      if (action === 'audio-generate') $('audio-paid').checked = false;
+      audioSay(job?.exitCode === 0 ? `${job.label} finished. ${action === 'audio-export' ? 'Play with audio or download the bundle.' : 'See command output above.'}` : 'Command stopped. See output above; no automatic retry.');
+    } catch (error) { audioSay(error.message); }
+  };
+}
+
+async function bundleFile(file, ref = state.ref) {
+  const response = await fetch(`/api/audio-bundle?ref=${encodeURIComponent(ref)}&file=${encodeURIComponent(file)}`, { headers: { 'x-console-token': TOKEN } });
+  if (!response.ok) throw new Error('Export the audio bundle first.');
+  return new Uint8Array(await response.arrayBuffer());
+}
+$('audio-play').onclick = async () => {
+  const ref = ensureLesson(); if (!ref) return;
+  setBusy(true);
+  try {
+    const manifest = JSON.parse(new TextDecoder().decode(await bundleFile('manifest.json', ref)));
+    const lessonBytes = await bundleFile('lesson.ves', ref);
+    const canonicalHash = Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', lessonBytes)), b => b.toString(16).padStart(2, '0')).join('');
+    if (canonicalHash !== manifest.canonical.sha256 || lessonBytes.length !== manifest.canonical.sizeBytes) throw new Error('Lesson integrity check failed. Export the bundle again.');
+    const lesson = decodeLessonStrict(lessonBytes);
+    state.player?.destroy(); $('player').replaceChildren(); $('player-box').hidden = false;
+    state.player = mountPlayer($('player'), lesson, { resolveAudioAsset: async id => {
+      const asset = manifest.assets.find(a => a.id === id); if (!asset) return null;
+      const bytes = await bundleFile(`assets/${asset.sha256}`, ref);
+      const hash = Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', bytes)), b => b.toString(16).padStart(2, '0')).join('');
+      return hash === asset.sha256 && bytes.length === asset.sizeBytes ? bytes : null;
+    } });
+    state.player.setVoiceMode('recorded'); $('player-box').scrollIntoView({ block: 'start' });
+    audioSay('Audio lesson loaded. Press Play in the player to listen.');
+  } catch (error) { audioSay(error.message); } finally { setBusy(false); }
+};
+
+// A standard ZIP with stored entries keeps bundles portable without another dependency.
+function zipFiles(files) {
+  const chunks = [], directory = []; let offset = 0;
+  const crc32 = bytes => { let crc = -1; for (const byte of bytes) { crc ^= byte; for (let bit = 0; bit < 8; bit++) crc = (crc >>> 1) ^ (0xedb88320 & -(crc & 1)); } return (crc ^ -1) >>> 0; };
+  for (const [name, data] of files) {
+    const encoded = new TextEncoder().encode(name), crc = crc32(data);
+    const local = new Uint8Array(30 + encoded.length), l = new DataView(local.buffer);
+    l.setUint32(0, 0x04034b50, true); l.setUint16(4, 20, true); l.setUint32(14, crc, true); l.setUint32(18, data.length, true); l.setUint32(22, data.length, true); l.setUint16(26, encoded.length, true); local.set(encoded, 30);
+    const central = new Uint8Array(46 + encoded.length), c = new DataView(central.buffer);
+    c.setUint32(0, 0x02014b50, true); c.setUint16(4, 20, true); c.setUint16(6, 20, true); c.setUint32(16, crc, true); c.setUint32(20, data.length, true); c.setUint32(24, data.length, true); c.setUint16(28, encoded.length, true); c.setUint32(42, offset, true); central.set(encoded, 46);
+    chunks.push(local, data); directory.push(central); offset += local.length + data.length;
+  }
+  const end = new Uint8Array(22), e = new DataView(end.buffer), size = directory.reduce((n, d) => n + d.length, 0);
+  e.setUint32(0, 0x06054b50, true); e.setUint16(8, files.length, true); e.setUint16(10, files.length, true); e.setUint32(12, size, true); e.setUint32(16, offset, true);
+  return new Blob([...chunks, ...directory, end], { type: 'application/zip' });
+}
+$('audio-download').onclick = async () => {
+  const ref = ensureLesson(); if (!ref) return; setBusy(true);
+  try {
+    const manifestBytes = await bundleFile('manifest.json', ref), manifest = JSON.parse(new TextDecoder().decode(manifestBytes));
+    if (manifest.assets.reduce((total, asset) => total + asset.sizeBytes, manifest.canonical.sizeBytes) > 64_000_000) throw new Error('Bundle exceeds the 64 MB browser download limit. Copy the exported folder from local/console instead.');
+    const files = [['manifest.json', manifestBytes], ['lesson.ves', await bundleFile('lesson.ves', ref)]];
+    for (const hash of new Set(manifest.assets.map(a => a.sha256))) files.push([`assets/${hash}`, await bundleFile(`assets/${hash}`, ref)]);
+    download(zipFiles(files), `${ref.split('/')[1]}-audio-bundle.zip`); audioSay('Bundle downloaded. Listen and review before distribution.');
+  } catch (error) { audioSay(error.message); } finally { setBusy(false); }
+};

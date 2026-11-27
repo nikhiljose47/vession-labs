@@ -27,6 +27,8 @@ Profiles guide script writing. Only settings reported as `APPLIED` by `audio mod
 
 ## 3. Generate or import narration
 
+GUI route: `npm run console` → open a lesson → **Edit narration script** → **Add cue** where needed → **Save script**. Choose a teacher voice and **Estimate cost (free)**, then explicitly authorize **Generate narration**; or upload recordings beside the cues and **Process uploaded recordings**. Finish with **Export audio bundle**, **Play with audio**, and **Download bundle ZIP**. No extra terminal command is needed for these steps. Listening review remains the owner's step.
+
 Create the cue plan without a network call:
 
 ```powershell

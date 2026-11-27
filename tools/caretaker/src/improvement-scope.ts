@@ -36,7 +36,7 @@ export function checkImprovementScope(originalText: string, candidate: unknown, 
     for (const before of original['narration']) {
       if (!obj(before)) continue;
       const after = candidate['narration'].find((v: unknown) => obj(v) && v['id'] === before['id']);
-      if (obj(after) && before['text'] !== after['text'] && before['audio'] != null && after['audio'] != null) {
+      if (obj(after) && before['text'] !== after['text'] && before['audio'] !== null && before['audio'] !== undefined && after['audio'] !== null && after['audio'] !== undefined) {
         errors.push(`Changed narration ${String(before['id'])} must clear its stale audio reference before regeneration`);
       }
     }

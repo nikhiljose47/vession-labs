@@ -39,6 +39,24 @@
       #notes ul{margin:4px 0;padding-left:20px}
       #drop.over{outline:3px dashed #0057B8;outline-offset:-3px;background:#f2f7ff}
       [hidden]{display:none!important}
+      header{position:sticky;top:0;background:#fff;z-index:2;padding:16px 24px}
+      main{max-width:1180px;padding:24px}section,details{border-radius:12px;padding:20px;margin-bottom:20px}
+      button,.filebtn{border-radius:7px;min-height:44px}button:focus-visible{outline:3px solid #000;outline-offset:3px}
+      #dl-ves{margin-left:auto}#player-box{scroll-margin-top:100px}
+      body{background:#f3f6fb;font-family:'Segoe UI',sans-serif;color:#152239}
+      header{border-bottom:1px solid #d8e0ec;gap:14px}header h1{font-size:1.4rem;margin-right:auto}
+      main{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:20px;align-items:start}
+      main>section,main>details{margin:0;background:#fff;border:1px solid #d8e0ec;border-radius:14px}
+      #drop,#player-box,#result,#audio-box{grid-column:1/-1}
+      button,.filebtn{border-color:#b7c5d8;color:#203652;background:#fff;font-weight:600}
+      button.primary,.filebtn.primary{background:#1559d1;border-color:#1559d1;color:#fff}
+      button:hover:not(:disabled){filter:brightness(.94)}input[type=text],input[type=number],select,textarea{border:1px solid #bac7da;border-radius:6px;padding:8px}
+      .action-group{border-top:1px solid #e1e7f0;padding-top:12px;margin-top:14px}.action-group h3{font-size:.95rem;margin:0 0 8px}
+      #audio-scenes{display:grid;gap:12px}.audio-scene{border:1px solid #d8e0ec;padding:14px;border-radius:8px}
+      .audio-cue{border-top:1px solid #e1e7f0;margin-top:10px;padding-top:10px}.audio-cue textarea{font:inherit;white-space:pre-wrap}
+      #audio-box h2{font-size:1.3rem}.notice{background:#f5f8fd;border-color:#1559d1;color:#203652}
+      #player{background:#fff;color:#000}#status{padding:10px;background:#f5f8fd;border-radius:6px}
+      @media(max-width:760px){main{display:block;padding:12px}main>section,main>details{margin-bottom:16px}header{position:static}#dl-ves{margin-left:0}}
     </style>
     <script type="importmap">
       {
@@ -56,10 +74,11 @@
       <h1>Vession Console</h1>
       <span class="muted">Local only. Nothing here publishes, approves or deploys.</span>
       <button id="doctor" type="button">Check setup</button>
+      <button id="demo" type="button" class="primary">Run demo</button>
     </header>
     <main>
       <section id="drop" aria-labelledby="h-start">
-        <h2 id="h-start">Open a lesson, compile it, play it</h2>
+        <h2 id="h-start">1. Choose a lesson, then build and play</h2>
         <p class="muted">Choose a Vession lesson file (<code>.json</code>), or drop it on this box. A file in the
           <code>vession.external-source.proposal</code> format is converted for you.</p>
         <div class="row">
@@ -71,7 +90,9 @@
         <p id="current-line">Lesson: <strong id="current">none chosen yet</strong></p>
         <div class="row">
           <button id="cplay" type="button" class="primary big">Compile and play ▶</button>
-          <button id="validate" type="button">Validate only</button>
+          <button id="validate" type="button">Check lesson</button>
+          <button id="audio-plan" type="button">Prepare narration plan</button>
+          <button id="inspect" type="button">Inspect compiled lesson</button>
           <button id="review" type="button">Review in a browser</button>
           <button id="dl-ves" type="button">Download .ves</button>
           <button id="dl-manifest" type="button">Download manifest</button>
@@ -86,8 +107,25 @@
       </section>
 
       <section id="player-box" aria-labelledby="h-player" hidden>
-        <h2 id="h-player">Player</h2>
+        <h2 id="h-player">2. Play and explore</h2>
+        <p class="muted">Play / Pause, seek and Mute are below. Keyboard: Space to play or pause; arrow keys to seek.</p>
         <div id="player"></div>
+      </section>
+
+      <section id="audio-box" aria-labelledby="h-audio">
+        <h2 id="h-audio">Narration studio</h2>
+        <p class="muted">Open a lesson, then write what the teacher should say. Timing is in seconds within each scene. Save your script before estimating or adding audio.</p>
+        <div class="row"><button id="audio-open" type="button" class="primary">Edit narration script</button><button id="audio-save" type="button">Save script</button></div>
+        <div id="audio-scenes"></div>
+        <div class="action-group">
+          <h3>Choose a voice and check the cost</h3>
+          <div class="grid2"><div><label for="audio-voice">Teacher voice</label><select id="audio-voice"></select></div><div><label for="audio-budget">Monthly budget limit (INR)</label><input id="audio-budget" type="number" min="1" max="2000" value="50"></div></div>
+          <div class="row"><button id="audio-estimate" type="button">Estimate cost (free)</button></div>
+          <label class="inline"><input id="audio-paid" type="checkbox"> I authorize a paid Sarvam request within this budget.</label>
+          <div class="row"><button id="audio-generate" type="button" class="primary">Generate narration</button><button id="audio-import" type="button">Process uploaded recordings</button></div>
+          <p class="muted">For your own voice, select a recording beside each cue, then process the uploads. No provider charge. Failed provider requests are never retried automatically.</p>
+        </div>
+        <div class="action-group"><h3>Listen and export</h3><div class="row"><button id="audio-export" type="button">Export audio bundle</button><button id="audio-play" type="button" class="primary">Play with audio</button><button id="audio-download" type="button">Download bundle ZIP</button></div><p id="audio-status" role="status" aria-live="polite">No script loaded. Choose a lesson above.</p></div>
       </section>
 
       <section id="result" aria-labelledby="h-result" hidden>

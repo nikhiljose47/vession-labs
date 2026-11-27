@@ -24,5 +24,8 @@ it already plays recorded audio through `resolveAudioAsset`, with Mute and text 
 - Output dir holds `candidate.json`, `state.json` (settings, provenance, hashes), `plan.snapshot.json`, `assets/`. Provenance stays out of the lesson schema.
 - Local playback: `npm run demo`, then `?bundle=en-IN` (see `apps/demo/README.md`).
 
+## Prefetch
+While a recorded cue plays, the player fetches the next cue's bytes through the same resolver (one at a time, dropped on destroy). They pass the same size, signature and SHA-256 checks before use. Seeking does not cancel an in-flight fetch; its result is used only if that cue is reached.
+
 ## Rights and limits
 Check Sarvam pricing, commercial-licensing terms and required synthetic-audio disclosures before public distribution. Imported files need redistribution rights. A person must listen to the audio before release. Not done: other providers, Studio UI, R2, word alignment, translation, hot language switching, prefetch, account-level budget enforcement, device measurements.

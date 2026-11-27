@@ -17,6 +17,8 @@ export class Narration {
   private muted = false;
   private volume = 1;
   private cancelMetadata: (() => void) | null = null;
+  /** At most one prefetched recording (the next cue's); verified like any other when used. */
+  private pre: { id: number; done: boolean; promise: Promise<Uint8Array | null> } | null = null;
 
   constructor(private readonly doc: Document, private readonly lesson: IrLesson,
     private readonly resolve: AudioResolver | undefined, private readonly report: (message: string) => void,
@@ -53,7 +55,7 @@ export class Narration {
     if (this.speech) this.doc.defaultView?.speechSynthesis?.cancel();
     this.speech = null;
   }
-  destroy(): void { this.stop(); this.disposed = true; }
+  destroy(): void { this.stop(); this.disposed = true; this.pre = null; }
 
   update(frame: PlaybackFrame, rate: number): void {
     if (this.disposed || this.mode === 'none') return;
@@ -75,6 +77,25 @@ export class Narration {
     } else if (this.mode === 'recorded' && this.playing && Math.abs(this.audio.currentTime - offset) > .2) {
       try { this.audio.currentTime = offset; } catch { /* Metadata is still loading. */ }
     }
+    if (this.mode === 'recorded' && this.playing) this.prefetchAfter(cue.cueId);
+  }
+  /** Fetch the next cue's bytes once the current cue is playing; never a second media element. */
+  private prefetchAfter(cueId: number): void {
+    if (!this.resolve) return;
+    const list = this.lesson.narration;
+    const at = list.findIndex(item => item.cueId === cueId);
+    const id = list[at + 1]?.audioAssetId ?? null;
+    if (this.pre && this.pre.done && this.pre.id !== id) this.pre = null;
+    if (id === null || this.pre || id === list[at]?.audioAssetId) return;
+    const entry = { id, done: false, promise: Promise.resolve(this.resolve(id)).catch(() => null) as Promise<Uint8Array | null> };
+    entry.promise = entry.promise.then(bytes => { entry.done = true; return bytes; });
+    this.pre = entry;
+  }
+  private async takeBytes(assetId: number): Promise<Uint8Array | null> {
+    const pre = this.pre?.id === assetId ? this.pre : null;
+    if (pre) this.pre = null;
+    const early = pre ? await pre.promise : null;
+    return early ?? this.resolve!(assetId);
   }
   private async loadRecorded(assetId: number | null, offset: number, rate: number, generation: number): Promise<void> {
     try {
@@ -83,7 +104,7 @@ export class Narration {
       const mime = this.lesson.strings[asset.mimeStringId] ?? '';
       if (!['audio/ogg', 'audio/opus', 'audio/mp4', 'audio/mpeg', 'audio/wav', 'audio/webm'].includes(mime) ||
         asset.sizeBytes > 10000000 || !this.audio.canPlayType(mime)) throw new Error('This recording format is unavailable on this device.');
-      const bytes = await this.resolve(asset.id);
+      const bytes = await this.takeBytes(asset.id);
       if (generation !== this.generation || this.disposed) return;
       if (!bytes || bytes.byteLength !== asset.sizeBytes) throw new Error('Recording size does not match its descriptor.');
       if (!matchesAudioSignature(bytes, mime)) throw new Error('Recording signature does not match its MIME type.');

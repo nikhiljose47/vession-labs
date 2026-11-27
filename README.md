@@ -256,6 +256,10 @@ Provider setup: copy `tools/caretaker/caretaker.example.json` to `local/caretake
 agent tool. Keys are passed through environment variables, never stored in the repo. Reports go to
 `reports/<runId>/`. Exit codes: `0` ok, `1` a gate failed, `2` usage error.
 
+## Content Factory
+
+`npm run vession -- factory plan|run|status|estimate|regenerate|export|catalogue` turns a curriculum file into lesson bundles under `output/`, reusing the compiler and the narration pipeline ([`docs/content-factory.md`](docs/content-factory.md)). Generation is local, resumable and never publishes.
+
 ## Interaction rules and client boundary
 
 Interactive authoring rules are in [`docs/interaction/`](docs/interaction/interactive-classroom-direction.md) with templates in [`lessons/templates/interactive/`](lessons/templates/interactive/README.md); what a client app may receive is in [`docs/client-distribution.md`](docs/client-distribution.md).

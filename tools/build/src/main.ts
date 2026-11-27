@@ -2,6 +2,7 @@ import { parseArgs } from 'node:util';
 import { benchCommand } from './bench.js';
 import { compressCommand, unpackCommand, verifyManifestCommand } from './delivery.js';
 import { ContentError, UsageError } from './files.js';
+import { factoryCommand } from './factory/commands.js';
 import { audioCommand } from './narration/commands.js';
 import { compileCommand, inspectCommand, statsCommand, validateCommand } from './lesson-commands.js';
 import { emit, ExitCode, type CommandOptions, type Io } from './output.js';
@@ -24,6 +25,9 @@ Delivery commands
 
 Audio (run: vession audio --help)
   audio plan|preview|generate|import|export   authoring-time narration audio
+
+Content factory (run: vession factory --help)
+  factory plan|status|estimate|run|regenerate|export|catalogue   bulk curriculum generation
 
 Measurement
   bench    <source.json>... [--reps 5] [--out dir]   compression and timing report (default dir: reports/)
@@ -72,6 +76,7 @@ function parse(argv: readonly string[]) {
 /** Run the CLI. Never throws for expected failures; resolves to the exit status. */
 export async function main(argv: readonly string[], io: Io): Promise<number> {
   if (argv[0] === 'audio') return audioCommand(argv.slice(1), io);
+  if (argv[0] === 'factory') return factoryCommand(argv.slice(1), io);
   let parsed: ReturnType<typeof parse>;
   try {
     parsed = parse(argv);

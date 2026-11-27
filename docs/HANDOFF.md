@@ -32,6 +32,14 @@ Resize, rotate, pinch-zoom and 3D manipulation are **deferred** (they would need
 geometry, which no student-driven path does yet). Freehand answers and equation manipulation are
 **unsupported**. The registry explains each one; keep it truthful.
 
+## Content Factory v0.7 (2026-11-27)
+
+`tools/build/src/factory/` (types, curriculum, job, run, commands) plus `docs/content-factory.md` and an example curriculum.
+Smoke-tested locally: plan (5 lessons from 3 topics with a session split and a revision lesson), run with one real source
+(compiled and exported, portable manifest, no absolute paths), resume (skips finished work), status. NOT exercised: the audio
+path, multi-language, regenerate, budget stop, approve. Fixed a real bug: `withTeachingRules` in `tools/caretaker/src/main.ts`
+had been syntactically broken since v0.5, so the whole repo failed to build.
+
 ## Interactive classroom direction v0.6 (2026-11-27)
 
 Two guidance files in `docs/interaction/`, nine interactive templates in `lessons/templates/interactive/` (validate OK; not rendered or tried with a pointer),

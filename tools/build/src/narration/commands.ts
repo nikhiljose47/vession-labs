@@ -93,7 +93,7 @@ export async function audioCommand(argv: readonly string[], io: Io, provider?: T
   const [sub, file, ...extra] = positionals;
   try {
     const handled = sub && ['profile', 'voice', 'modulation', 'guide'].includes(sub)
-      ? await adminCommand(sub, positionals.slice(1), { config: v.config, name: v.name, language: v.language, from: v.from, set: v.set, consent: v.consent, confirm: v.confirm, remote: v.remote, 'keep-noise': v['keep-noise'] }, CACHE_ROOT(), io)
+      ? await adminCommand(sub, positionals.slice(1), { config: v.config, name: v.name, language: v.language, from: v.from, set: v.set, consent: v.consent, confirm: v.confirm, remote: v.remote, 'keep-noise': v['keep-noise'], 'budget-inr': v['budget-inr'] }, CACHE_ROOT(), io)
       : undefined;
     if (handled !== undefined) return handled;
     if (sub === 'voices') {

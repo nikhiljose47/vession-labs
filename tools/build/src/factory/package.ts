@@ -1,0 +1,173 @@
+import { copyFileSync, existsSync, mkdirSync, rmSync } from 'node:fs';
+import { dirname, join, relative, sep } from 'node:path';
+import { writeAtomic } from '../narration/cache.js';
+import { AudioError } from '../narration/types.js';
+import { copyBundle, verifyBundle, type BundleFacts } from './bundle.js';
+import { allRevisions, conceptIdOf, currentRevision, isApproved, revisionDir, writeJob } from './job.js';
+import { publish } from './run.js';
+import type { Catalogue, CatalogueEntry, FactoryPlan, Job, PlannedLesson, RevisionRecord } from './types.js';
+
+const SIZE_BUDGET_BYTES = 100_000;
+
+export interface PackageOptions {
+  outputRoot: string;
+  exportRoot: string;
+  /** Include unapproved revisions. They go to a separate folder, never into the distribution one. */
+  drafts: boolean;
+  /** An explicit revision; otherwise the latest approved one (the latest of any status with --drafts). */
+  revision?: number;
+}
+
+export interface PackagedLesson { lessonId: string; conceptId: string; locale: string; revision: number; approved: boolean; path: string; facts: BundleFacts }
+export interface Problem { lessonId: string; reason: string }
+
+export interface PackageSummary {
+  exportRoot: string;
+  lessons: number;
+  durationTicks: number;
+  lessonBytes: number;
+  audioBytes: number;
+  otherAssetBytes: number;
+  totalBytes: number;
+  languages: string[];
+  missing: Problem[];
+  overBudget: string[];
+  codecs: string[];
+  capabilities: string[];
+  catalogues: string[];
+}
+
+/** Where a revision's bundle sits on disk. */
+const bundleDirOf = (lesson: PlannedLesson, r: RevisionRecord): string => r.outputDir ?? revisionDir(lesson, r.revision);
+
+/** Choose which revision of a lesson to package, or say why there is none. */
+function choose(lesson: PlannedLesson, job: Job, o: PackageOptions): { record?: RevisionRecord; reason?: string } {
+  const revisions = allRevisions(lesson, job.lessons[lesson.lessonId]).filter((r) => r.outputDir || r.status === 'exported' || r.status === 'awaiting-review' || r.status === 'approved');
+  if (revisions.length === 0) return { reason: 'nothing has been exported yet' };
+  if (o.revision !== undefined) {
+    const r = revisions.find((x) => x.revision === o.revision);
+    if (!r) return { reason: `revision ${o.revision} does not exist (have ${revisions.map((x) => x.revision).join(', ')})` };
+    if (!o.drafts && !isApproved(r)) return { reason: `revision ${o.revision} is not approved (use --drafts for a local preview)` };
+    return { record: r };
+  }
+  const pool = o.drafts ? revisions : revisions.filter(isApproved);
+  const latest = pool[pool.length - 1];
+  return latest ? { record: latest } : { reason: 'no approved revision yet (approve it after review, or use --drafts for a local preview)' };
+}
+
+const relOf = (outputRoot: string, dir: string): string => relative(outputRoot, dir).split(sep).join('/');
+
+function entryFor(plan: FactoryPlan, lesson: PlannedLesson, job: Job, p: PackagedLesson): CatalogueEntry {
+  const revs = allRevisions(lesson, job.lessons[lesson.lessonId]);
+  return {
+    lessonId: lesson.lessonId, conceptId: p.conceptId, board: plan.board, syllabusEdition: plan.syllabusEdition, classLevel: plan.classLevel,
+    subject: plan.subject, chapterId: lesson.chapterId, chapterTitle: lesson.chapterTitle, order: lesson.order, title: lesson.title, locale: lesson.locale,
+    status: p.approved ? 'approved' : 'awaiting-review', approved: p.approved, revision: p.revision,
+    approvedRevisions: revs.filter(isApproved).map((r) => r.revision),
+    durationTicks: p.facts.durationTicks, visualBytes: p.facts.lessonBytes, audioBytes: p.facts.audioBytes, path: p.path,
+  };
+}
+
+/** One catalogue per level, each holding paths relative to its own folder. Reuses the v0.7 catalogue shape. */
+function writeCatalogues(root: string, packaged: Array<{ entry: CatalogueEntry; segments: string[] }>): string[] {
+  const written: string[] = [];
+  const levels = new Map<string, CatalogueEntry[]>();
+  for (const { entry, segments } of packaged) {
+    // segments: curriculum, class, subject, chapter, lesson folder, locale, revision
+    for (const depth of [1, 2, 3, 4]) {
+      const dir = segments.slice(0, depth).join('/');
+      const rest = segments.slice(depth).join('/');
+      levels.set(dir, [...(levels.get(dir) ?? []), { ...entry, path: rest }]);
+    }
+  }
+  for (const [dir, lessons] of [...levels].sort(([a], [b]) => a.localeCompare(b))) {
+    lessons.sort((a, b) => a.chapterId.localeCompare(b.chapterId) || a.order - b.order || a.locale.localeCompare(b.locale) || (a.revision ?? 0) - (b.revision ?? 0));
+    const catalogue: Catalogue = { version: 1, updatedAt: new Date().toISOString(), lessons };
+    writeAtomic(join(root, dir, 'catalogue.json'), `${JSON.stringify(catalogue, null, 2)}\n`);
+    written.push(`${dir}/catalogue.json`);
+  }
+  return written;
+}
+
+/**
+ * Package the selected lessons into a portable folder. Nothing is regenerated and nothing is paid: bundles already on disk
+ * are verified, then copied by whitelist. The whole export is built beside the destination and swapped in only when it is
+ * complete, so a failure leaves the previous export untouched.
+ */
+export interface PackageSource { plan: FactoryPlan; job: Job; lessons: readonly PlannedLesson[] }
+
+export function packageLessons(sources: readonly PackageSource[], o: PackageOptions): PackageSummary {
+  const exportRoot = o.drafts ? `${o.exportRoot}-drafts` : o.exportRoot;
+  const staging = `${exportRoot}.staging-${process.pid}`;
+  rmSync(staging, { recursive: true, force: true });
+  mkdirSync(staging, { recursive: true });
+
+  const missing: Problem[] = [];
+  const packaged: Array<{ entry: CatalogueEntry; segments: string[] }> = [];
+  const facts: BundleFacts[] = [];
+  const overBudget: string[] = [];
+  const languages = new Set<string>();
+  let totalBytes = 0;
+
+  try {
+    for (const { plan, job, lessons } of sources) for (const lesson of lessons) {
+      const picked = choose(lesson, job, o);
+      if (!picked.record) { missing.push({ lessonId: lesson.lessonId, reason: picked.reason ?? 'unavailable' }); continue; }
+      const dir = bundleDirOf(lesson, picked.record);
+      let f: BundleFacts;
+      try { f = verifyBundle(dir); } catch (e) { missing.push({ lessonId: lesson.lessonId, reason: e instanceof Error ? e.message : String(e) }); continue; }
+      const rel = relOf(o.outputRoot, dir);
+      if (rel.startsWith('..') || rel.split('/').length !== 7) { missing.push({ lessonId: lesson.lessonId, reason: `bundle folder ${rel} is outside the expected output layout` }); continue; }
+      const copied = copyBundle(dir, join(staging, rel));
+      void copied;
+      const item: PackagedLesson = { lessonId: lesson.lessonId, conceptId: conceptIdOf(lesson), locale: lesson.locale, revision: picked.record.revision, approved: isApproved(picked.record), path: rel, facts: f };
+      packaged.push({ entry: entryFor(plan, lesson, job, item), segments: rel.split('/') });
+      facts.push(f);
+      languages.add(lesson.locale);
+      totalBytes += f.lessonBytes + f.manifestBytes + f.audioBytes + f.otherAssetBytes;
+      if (f.lessonBytes > SIZE_BUDGET_BYTES) overBudget.push(`${lesson.lessonId} (${f.lessonBytes} B)`);
+    }
+    if (packaged.length === 0) throw new AudioError(`nothing to package: ${missing.length} lesson(s) unavailable (${missing[0]?.reason ?? 'none selected'})`);
+
+    const catalogues = writeCatalogues(staging, packaged);
+    publish(staging, exportRoot);
+    return {
+      exportRoot, lessons: packaged.length, durationTicks: facts.reduce((n, f) => n + f.durationTicks, 0),
+      lessonBytes: facts.reduce((n, f) => n + f.lessonBytes, 0), audioBytes: facts.reduce((n, f) => n + f.audioBytes, 0),
+      otherAssetBytes: facts.reduce((n, f) => n + f.otherAssetBytes, 0), totalBytes, languages: [...languages].sort(),
+      missing, overBudget, codecs: [...new Set(facts.flatMap((f) => f.codecs))].sort(),
+      capabilities: [...new Set(facts.flatMap((f) => f.requiredCapabilities))].sort(), catalogues,
+    };
+  } catch (e) {
+    rmSync(staging, { recursive: true, force: true });
+    throw e;
+  }
+}
+
+/**
+ * Start a new revision. The current revision is closed into history with its own folder, which is never touched again;
+ * the source is archived (it stays out of every bundle); the working revision moves to N + 1 and waits for a new source.
+ */
+export function reviseLesson(jobDir: string, job: Job, lesson: PlannedLesson, note: string | undefined): number {
+  const state = job.lessons[lesson.lessonId];
+  if (!state || !['exported', 'awaiting-review', 'approved'].includes(state.status)) {
+    throw new AudioError(`${lesson.lessonId} is ${state?.status ?? 'planned'}: only an exported lesson can be revised. Re-run it instead.`);
+  }
+  const revision = currentRevision(state);
+  const archive = join(dirname(lesson.sourcePath), 'archive', `${lesson.lessonId}.r${revision}.json`);
+  if (existsSync(lesson.sourcePath)) {
+    if (existsSync(archive)) throw new AudioError(`${archive} already exists; refusing to overwrite an archived source`);
+    mkdirSync(dirname(archive), { recursive: true });
+    copyFileSync(lesson.sourcePath, archive);
+  }
+  const closed = allRevisions(lesson, state).at(-1)!;
+  const history = [...(state.history ?? []), { ...closed, closedAt: new Date().toISOString(), ...(note ? { note } : {}) }];
+  const next = revision + 1;
+  job.lessons[lesson.lessonId] = {
+    status: 'awaiting-source', updatedAt: new Date().toISOString(), revision: next, history,
+    ...(state.briefSha256 ? { briefSha256: state.briefSha256 } : {}), ...(state.briefConfigSha256 ? { briefConfigSha256: state.briefConfigSha256 } : {}),
+    error: `revision ${next}: update ${lesson.sourcePath} (set metadata.revision to ${next}), then run`,
+  };
+  writeJob(jobDir, job);
+  return next;
+}

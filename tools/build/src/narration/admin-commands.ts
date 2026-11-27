@@ -1,4 +1,6 @@
+import { AudioCache, budgetCap, UsageLedger } from './cache.js';
 import { CONTROLS, describeModulation } from './capabilities.js';
+import { enrollmentCostInr } from './estimate.js';
 import { CONSENT_NOTICE, deleteVoice, enrollVoice, listPersonalVoices, listRemoteVoices, renameVoice } from './clone.js';
 import { loadConfig, profileFor } from './config.js';
 import { ACADEMIC_PROFILES, EXAMS, PERSONALITIES, SUBJECTS, findProfile, listUserProfiles, resetProfile, saveProfile } from './profiles.js';
@@ -8,6 +10,7 @@ import { ExitCode, type Io } from '../output.js';
 export interface AdminFlags {
   config?: string | undefined; name?: string | undefined; language?: string | undefined; from?: string | undefined;
   set?: string[] | undefined; consent?: boolean | undefined; confirm?: boolean | undefined; remote?: boolean | undefined; 'keep-noise'?: boolean | undefined;
+  'budget-inr'?: string | undefined;
 }
 
 const row = (p: { id: string; label: string; speakingPace: number; personality: string; teachingPauseTicks: number }): string =>
@@ -79,8 +82,17 @@ export async function adminCommand(sub: string, args: readonly string[], f: Admi
     }
     if (action === 'add') {
       if (!target) throw new AudioError('audio voice add <reference-recording> --name N --language en-IN --consent');
+      // Enrollment goes through the same monthly ledger as speech: reserved before the request, never auto-refunded.
+      const enrollment = enrollmentCostInr();
+      if (enrollment > 0) {
+        const ledger = new UsageLedger(new AudioCache(root));
+        ledger.acquire();
+        try { ledger.reserve(enrollment, budgetCap(f['budget-inr'])); } finally { ledger.release(); }
+      }
       const v = await enrollVoice(root, { file: target, name: f.name ?? '', language: f.language ?? '', consent: f.consent === true, removeNoise: f['keep-noise'] !== true });
-      io.out(`enrolled ${v.id} ("${v.name}", ${v.language}). The recording itself was not copied; only its hash is kept locally.\nUse it with --voice ${v.id} (or "voice" in a config scene or cue).\n`);
+      io.out(`enrolled ${v.id} ("${v.name}", ${v.language}). The recording itself was not copied; only its hash is kept locally.\nUse it with --voice ${v.id} (or "voice" in a config scene or cue).\n${enrollment > 0
+        ? `  reserved INR ${enrollment.toFixed(2)} for enrollment in this month's ledger (local estimate, not billing)\n`
+        : `  Sarvam's pricing page states no enrollment fee, so nothing was reserved. Set VESSION_CLONE_ENROLL_INR if your account is charged one.\n`}`);
       return ExitCode.OK;
     }
     if (action === 'rename') {

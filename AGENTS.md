@@ -155,6 +155,25 @@ is an optional provider. Nothing it does reaches students or production.
 - Do not send private or licensed chapter text to a provider without the owner's say-so. `--provider`
   on the command line is that say-so, for that run only.
 
+## Content Factory (v0.7)
+
+Bulk curriculum generation is `npm run vession -- factory ...` ([`docs/content-factory.md`](docs/content-factory.md), code in
+`tools/build/src/factory/`). It orchestrates the existing compiler, narration pipeline and budget ledger; never add a second
+encoder, narration engine or scheduler. Rules for an agent:
+
+- **Packaging is free of generation:** `factory package` only copies verified, finished bundles. Distribution folders hold approved
+  revisions only; `--drafts` writes to a separate `-drafts` folder and is for local preview. Never copy sources, logs, plans, keys or
+  voice recordings into an export, never edit a bundle by hand, and never overwrite an approved revision (use `factory revise`).
+- **Never call `factory approve`**: approval is the owner's, after a person has watched and listened to the lesson. Generated
+  content stops at `awaiting-review`.
+- **Paid narration needs the owner's say-so**: `--with-audio` plus `--allow-paid`, inside `--job-budget-inr`. Report estimates
+  as estimates. Never re-run a request after an ambiguous provider failure.
+- **Never fabricate curriculum facts.** Board, syllabus edition, chapter and topic names come from the owner's file; cite
+  supplied references only.
+- The factory writes lesson sources nowhere: it writes briefs and waits. Sources live under the job's `sources/` (git-ignored).
+- Exported bundles carry only `lesson.ves`, `manifest.json` and hashed assets. Never let a credential, absolute path, log or
+  authoring file into `output/`.
+
 ## Teaching intelligence (v0.4)
 
 Lesson-generation agents and the Caretaker follow the authoring rules in [`docs/teaching/`](docs/teaching/teaching-intelligence.md)

@@ -89,13 +89,8 @@ function withTeachingRules(template: string, root: string): string {
 ${readFileSync(join(root, 'docs', ...file.split('/')), 'utf8')}`);
     } catch { /* a missing file leaves the prompt unchanged */ }
   }
-  return parts.length === 0 ? template : `${template}
-
----
-${parts.join('
-
----
-')}`;
+  const separator = '\n\n---\n';
+  return parts.length === 0 ? template : `${template}${separator}${parts.join(separator)}`;
 }
 
 export async function main(argv: readonly string[], io: Io, root = fileURLToPath(new URL('../../..', import.meta.url))): Promise<number> {

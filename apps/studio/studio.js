@@ -125,10 +125,6 @@ function mount(resumeTick) {
   const total = lesson.metadata.durationTicks;
   $('scrub').max = String(total); $('tick').max = String(total);
   buildSceneButtons();
-  $('player').addEventListener('timeupdate', (event) => { state.tick = Math.floor(event.detail.currentTick); syncScrubber(); });
-  $('player').addEventListener('scenechange', (event) => { state.sceneIndex = event.detail.sceneIndex; state.selected = null; });
-  $('player').addEventListener('error', (event) => say(event.detail?.message ?? 'Player error'));
-  $('player').addEventListener('click', inspect);
   state.tick = 0; state.sceneIndex = 0;
   if (resumeTick > 0 && resumeTick <= total) goTo(resumeTick); else syncScrubber();
 }
@@ -184,6 +180,13 @@ function inspect(event) {
   state.selected = { id, sceneIndex, ...info };
   $('inspector').textContent = `${info.object ?? 'object'} (id ${id}${info.kind ? `, ${info.kind}` : ''}) in scene ${info.scene ?? sceneIndex + 1} at tick ${state.tick}`;
 }
+
+// The Studio host survives preview remounts, so register its listeners once.
+const previewHost = $('player');
+previewHost.addEventListener('timeupdate', (event) => { state.tick = Math.floor(event.detail.currentTick); syncScrubber(); });
+previewHost.addEventListener('scenechange', (event) => { state.sceneIndex = event.detail.sceneIndex; state.selected = null; });
+previewHost.addEventListener('error', (event) => say(event.detail?.message ?? 'Player error'));
+previewHost.addEventListener('click', inspect);
 
 /* ---------- viewport presets ---------- */
 for (const button of document.querySelectorAll('[data-w]')) {

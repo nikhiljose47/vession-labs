@@ -27,6 +27,8 @@ export interface PlayerOptions {
   environment?: PlayerEnvironment;
   /** Start with the transcript disclosure expanded. */
   transcriptOpen?: boolean;
+  /** Host container to fullscreen when the transport is outside the player root. */
+  fullscreenTarget?: HTMLElement;
   /** Host-owned asset bytes keyed by validated protocol asset id; never receives lesson URLs. */
   resolveImageAsset?: (assetId: number) => Promise<Uint8Array | ArrayBuffer | Blob | null>;
 }
@@ -75,6 +77,7 @@ export class VessionPlayer {
   readonly controller: PlaybackController;
   private readonly window: Window;
   private readonly root: HTMLElement;
+  private readonly fullscreenTarget: HTMLElement;
   private readonly stage: HTMLElement;
   private readonly renderer: SvgRenderer;
   private readonly environment: PlayerEnvironment;
@@ -146,6 +149,7 @@ export class VessionPlayer {
     this.imageResolver = options.resolveImageAsset;
 
     this.root = host.ownerDocument.createElement('section');
+    this.fullscreenTarget = options.fullscreenTarget ?? this.root;
     this.root.className = 'vession-player';
     this.root.tabIndex = 0;
     this.root.setAttribute('role', 'region');
@@ -493,10 +497,10 @@ export class VessionPlayer {
 
   private readonly onFullscreen = (): void => {
     const doc = this.host.ownerDocument;
-    if (doc.fullscreenElement === this.root) {
+    if (doc.fullscreenElement === this.fullscreenTarget) {
       void doc.exitFullscreen().catch((error: unknown) => this.reportError(error));
-    } else if (this.root.requestFullscreen) {
-      void this.root.requestFullscreen().catch((error: unknown) => this.reportError(error));
+    } else if (this.fullscreenTarget.requestFullscreen) {
+      void this.fullscreenTarget.requestFullscreen().catch((error: unknown) => this.reportError(error));
     }
   };
 

@@ -14,7 +14,7 @@ import { spawn } from 'node:child_process';
 import { createHash, randomBytes, randomUUID, timingSafeEqual } from 'node:crypto';
 import { createReadStream, existsSync, mkdirSync, readFileSync, readdirSync, realpathSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
-import { extname, join, relative, resolve, sep } from 'node:path';
+import { dirname, extname, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { convertProposal } from '../../packages/authoring/dist/index.js';
 // Lessons may declare a bare language ("en"); narration needs a regional code.
@@ -81,6 +81,20 @@ function inside(rel) {
     const back = relative(ROOT, actual);
     return back === '..' || back.startsWith(`..${sep}`) ? null : actual;
   } catch { return null; }
+}
+
+/** Scope artifacts to the source folder and exact input bytes. */
+function compiledStem(ref) {
+  const source = inside(ref.rel);
+  return source ? `local/console/compiled/${ref.dir}/${ref.id}-${sha256File(source)}` : null;
+}
+
+function compiledOutput(ref, kind) {
+  const stem = compiledStem(ref);
+  if (!stem) return null;
+  const ves = inside(`${stem}.ves`);
+  const manifest = inside(`${stem}.manifest.json`);
+  return ves && manifest ? (kind === 'manifest' ? manifest : ves) : null;
 }
 
 function listLessons() {
@@ -223,10 +237,16 @@ function argvFor(action, body) {
     if (!locale) return { error: 'The lesson needs a metadata locale before planning narration.' };
     return { args: [VESSION_CLI, 'audio', 'plan', ref.rel, '--locale', locale, '--out', `local/console/${ref.id}.audio-plan.json`], label: `Prepare narration plan for ${ref.id}` };
   }
-  if (action === 'inspect') return { args: [VESSION_CLI, 'inspect', `local/console/${ref.id}.ves`], label: `Inspect ${ref.id}` };
+  if (action === 'inspect') {
+    const path = compiledOutput(ref, 'ves');
+    return path ? { args: [VESSION_CLI, 'inspect', path], label: `Inspect ${ref.id}` }
+      : { error: 'Compile this version of the lesson first.' };
+  }
   if (action === 'compile') {
-    mkdirSync(join(ROOT, 'local/console'), { recursive: true });
-    return { args: [VESSION_CLI, 'compile', ref.rel, '--out', `local/console/${ref.id}.ves`, '--manifest', `local/console/${ref.id}.manifest.json`], label: `Compile ${ref.id}` };
+    const stem = compiledStem(ref);
+    if (!stem) return { error: 'Choose a lesson first.' };
+    mkdirSync(join(ROOT, dirname(stem)), { recursive: true });
+    return { args: [VESSION_CLI, 'compile', ref.rel, '--out', `${stem}.ves`, '--manifest', `${stem}.manifest.json`], label: `Compile ${ref.id}` };
   }
   if (action === 'review') return { args: [CARETAKER_CLI, 'review', '--lesson', ref.id, '--source', ref.rel], label: `Review ${ref.id}` };
   return { error: 'Unknown action.' };
@@ -401,8 +421,7 @@ const server = createServer(async (req, res) => {
       }
       if (pathname === '/api/output') {
         const ref = parseRef(q('ref'));
-        const kind = q('kind') === 'manifest' ? 'manifest.json' : 'ves';
-        const path = ref ? inside(`local/console/${ref.id}.${kind}`) : null;
+        const path = ref ? compiledOutput(ref, q('kind')) : null;
         return path ? send(res, 200, readFileSync(path), 'application/octet-stream') : fail(res, 404, 'not compiled yet');
       }
       if (pathname === '/api/draft') {

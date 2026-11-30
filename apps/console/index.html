@@ -142,6 +142,16 @@
       .ok{color:var(--ok)}.bad{color:var(--bad)}.warn{color:var(--warn)}
       #current{font-size:.82rem;font-weight:700}
       .notice{border-left:3px solid var(--accent);padding:6px 10px;background:#f0f4fc;font-size:.76rem;margin:8px 0;border-radius:0 6px 6px 0;color:var(--muted)}
+      .welcome-card{position:relative;overflow:hidden;border:1px solid #b9ccef;border-radius:14px;padding:16px 18px;margin:4px 0 14px;background:linear-gradient(120deg,#eef4ff 0%,#fff 56%,#f3fbf7 100%);box-shadow:0 8px 22px rgba(21,89,209,.09)}
+      .welcome-card::after{content:"✦";position:absolute;right:22px;top:8px;color:#9ab7f3;font-size:4rem;line-height:1;transform:rotate(15deg);opacity:.55}
+      .welcome-kicker{color:var(--accent);font-size:.65rem;font-weight:800;letter-spacing:1.2px;text-transform:uppercase}
+      .welcome-card h3{color:var(--text);font-size:1.16rem;line-height:1.25;margin:4px 80px 5px 0}
+      .welcome-card p{max-width:700px;margin:0;color:var(--muted);font-size:.8rem}
+      .welcome-pills{display:flex;flex-wrap:wrap;gap:6px;margin-top:11px;position:relative;z-index:1}
+      .welcome-pill{border:1px solid #c9d8f5;border-radius:999px;padding:3px 9px;background:rgba(255,255,255,.82);color:#31548d;font-size:.7rem;font-weight:700}
+      .sample-showcase{display:flex;flex-wrap:wrap;gap:8px;margin-top:13px;position:relative;z-index:1}
+      .sample-card{display:flex;flex-direction:column;align-items:flex-start;gap:1px;min-width:170px;max-width:270px;text-align:left;border:1px solid #c9d8f5;border-radius:9px;padding:7px 10px;background:rgba(255,255,255,.9);color:var(--text)}
+      .sample-card strong{font-size:.76rem}.sample-card span{color:var(--muted);font-size:.68rem}.sample-card:hover:not(:disabled){border-color:var(--accent);background:#fff;transform:translateY(-1px)}
 
       /* Sections */
       #shot{max-width:100%;border:1px solid var(--border);display:block;margin:6px 0;border-radius:6px}
@@ -156,7 +166,9 @@
       .action-group h3{font-size:.88rem;margin:0 0 8px;text-transform:uppercase;letter-spacing:.5px}
 
       /* Audio */
-      #audio-scenes{display:grid;gap:10px}
+      #audio-scenes{display:grid;gap:10px;max-height:470px;overflow:auto;padding:2px 8px 8px 2px;border:1px solid var(--border);border-radius:9px;background:#f8faff;scrollbar-gutter:stable}
+      #audio-scenes:empty{display:none}
+      #audio-scenes::-webkit-scrollbar{width:8px}#audio-scenes::-webkit-scrollbar-thumb{background:#b9c7dd;border-radius:8px}
       .audio-scene{border:1px solid var(--border);padding:10px;border-radius:8px;background:var(--bg)}
       .audio-scene h3{color:var(--text);text-transform:none;letter-spacing:0}
       .audio-cue{border-top:1px solid var(--border);margin-top:8px;padding-top:8px}
@@ -204,13 +216,21 @@
     <div class="shell">
       <div class="content">
         <section id="drop" aria-labelledby="h-start">
-          <div class="sec-head"><h2 id="h-start">1. Choose a lesson</h2><button type="button" class="info-btn" data-info="choose" aria-label="Info: choose" title="Info">i</button></div>
+          <div class="sec-head"><h2 id="h-start">1. Load a lesson or create new content</h2><button type="button" class="info-btn" data-info="choose" aria-label="Info: choose" title="Info">i</button></div>
           <div class="row">
             <label class="filebtn primary" for="file">Choose file<input id="file" type="file" accept=".json,application/json"></label>
             <span class="muted">or</span>
             <select id="lessons" aria-label="Saved lessons" style="width:auto;min-width:200px"></select>
-            <button id="load" type="button">Open</button>
+            <button id="load" type="button" hidden>Open</button>
           </div>
+          <div class="welcome-card">
+            <div class="welcome-kicker">Vession Content Lab</div>
+            <h3>Turn an idea into a lesson students can see, hear, and explore.</h3>
+            <p>Start with one of our ready-made demos, load your own lesson, or use a pre-prompt to create a new video sequence, audio track, lesson, or full course.</p>
+            <div class="welcome-pills"><span class="welcome-pill">Visual teaching</span><span class="welcome-pill">Teacher audio</span><span class="welcome-pill">Interactive lessons</span><span class="welcome-pill">Course-ready</span></div>
+            <div id="sample-showcase" class="sample-showcase" aria-label="Ready-made demo lessons"></div>
+          </div>
+          <p class="notice" style="margin:8px 0 0"><strong>Two ways to load:</strong> choose a lesson file from your computer, or select an existing lesson from the list. The first available lesson loads automatically when the Console opens, and changing the selection loads it immediately. To create new content, open the <a id="prompt-folder" href="https://drive.google.com/drive/folders/1eOpLPHqU5cZouj30hQi1YA8DD3veiCQf" target="_blank" rel="noopener noreferrer">Vession prompt folder</a>, choose the relevant pre-prompt, and bring the generated lesson back here with <strong>Choose file</strong>.</p>
           <p id="current-line" style="margin:10px 0 6px">Lesson: <strong id="current">none chosen yet</strong></p>
           <div class="row"><button id="open-player" type="button" disabled>Reopen player</button></div>
           <button id="audio-plan" type="button" hidden></button>
@@ -221,7 +241,7 @@
         </section>
 
         <section id="audio-box" aria-labelledby="h-audio">
-          <div class="sec-head"><h2 id="h-audio">Narration Studio</h2><button type="button" class="info-btn" data-info="studio" aria-label="Info: studio" title="Info">i</button></div>
+          <div class="sec-head"><h2 id="h-audio">2. Add audio <span id="audio-cue-count" class="badge">0 cues</span></h2><button type="button" class="info-btn" data-info="studio" aria-label="Info: studio" title="Info">i</button></div>
           <div id="audio-assist" class="assist" role="status" aria-live="polite">Choose a lesson to begin.</div>
           <div id="script-ways" class="notice">
             <strong>Add the script: pick one way</strong>
@@ -253,7 +273,7 @@
             <span class="badge" id="audio-chip-key">Sarvam key: unknown</span>
           </div>
           <div class="row">
-            <button id="audio-open" type="button" class="primary">Edit narration script</button>
+              <button id="audio-open" type="button" class="primary">Add audio / edit script</button>
             <button id="audio-save" type="button">Save script</button>
           </div>
           <div id="audio-scenes"></div>
@@ -267,7 +287,7 @@
             <label class="inline"><input id="audio-paid" type="checkbox"> I authorize a paid Sarvam request within this budget.</label>
             <label class="inline"><input id="audio-regen" type="checkbox"> Regenerate even if this script already has audio (pays again).</label>
             <div class="row">
-              <button id="audio-generate" type="button" class="primary">Generate narration</button>
+              <button id="audio-generate" type="button" class="primary">Generate audio</button>
               <button id="audio-import" type="button">Process recordings</button>
             </div>
           </div>

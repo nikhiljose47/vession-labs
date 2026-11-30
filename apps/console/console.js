@@ -217,13 +217,14 @@ function setBusy(busy) {
   for (const id of BUSY_BUTTONS) { const button = $(id); if (button) button.disabled = busy; }
 }
 
-function setCurrent(ref) {
-  state.selection++;
+function setCurrent(ref, bump = true) {
+  if (bump) state.selection++;
   closePlayer();
   clearPreview();
   state.ref = ref;
   audio = null;
   audioRef = null;
+  setCueCount(0);
   $('audio-scenes').replaceChildren();
   $('audio-voice').replaceChildren();
   $('script-import').hidden = true;
@@ -295,7 +296,7 @@ function showNotes(notes) {
   $('notes').hidden = !notes || notes.length === 0;
 }
 
-async function refreshLessons(select) {
+async function refreshLessons(select, autoLoad = false) {
   const { lessons } = await api('/api/lessons');
   const pick = $('lessons');
   pick.replaceChildren();
@@ -306,13 +307,31 @@ async function refreshLessons(select) {
     option.textContent = `${lesson.id}  (${where})`;
     pick.append(option);
   }
-  if (select) pick.value = select;
+  const showcase = $('sample-showcase');
+  if (showcase) {
+    showcase.replaceChildren();
+    for (const lesson of lessons.filter(item => item.dir === 'samples')) {
+      const card = document.createElement('button');
+      card.type = 'button'; card.className = 'sample-card';
+      const title = document.createElement('strong'); title.textContent = lesson.id.replaceAll('-', ' ');
+      const detail = document.createElement('span'); detail.textContent = `${lesson.audio ? 'Audio included' : 'Visual demo'} · Click to load`;
+      card.append(title, detail);
+      card.addEventListener('click', () => { pick.value = lesson.ref; pick.dispatchEvent(new Event('change')); });
+      showcase.append(card);
+    }
+  }
+  const first = select || lessons[0]?.ref || '';
+  if (first) pick.value = first;
+  if (autoLoad && first) await openLesson(first);
 }
 
 async function openLesson(ref) {
+  // Invalidate any slower initial-load or previous-selection request immediately.
+  const requestSelection = ++state.selection;
   const { text } = await api(`/api/lesson?ref=${encodeURIComponent(ref)}`);
+  if (requestSelection !== state.selection) return;
   $('source').value = text;
-  setCurrent(ref);
+  setCurrent(ref, false);
   showNotes([]);
   if (ref.startsWith('samples/')) {
     // A sample is a folder: the lesson, its narration.txt and any shipped audio load together.
@@ -484,6 +503,7 @@ for (const action of ['validate', 'review', 'audio-plan', 'inspect']) {
 async function runSelected() {
   const ref = ensureLesson();
   if (!ref) return;
+  const selection = state.selection;
   try {
     const status = await api(`/api/audio-status?ref=${encodeURIComponent(ref)}`);
     if (status.bundleExists) {
@@ -501,6 +521,14 @@ $('cplay').addEventListener('click', runSelected);
 $('rebuild').addEventListener('click', runSelected);
 
 $('doctor').addEventListener('click', () => runJob({ action: 'doctor' }));
+
+// Existing lessons load as soon as the dropdown selection changes.
+$('lessons').addEventListener('change', async () => {
+  const ref = $('lessons').value;
+  if (!ref) return;
+  try { await openLesson(ref); say(`Loaded ${ref}. Press "Run selected lesson" to play it.`, 'ok'); }
+  catch (error) { problem(error.message); }
+});
 
 $('load').addEventListener('click', async () => {
   const ref = $('lessons').value;
@@ -568,11 +596,9 @@ for (const [id, kind, extension] of [['dl-ves', 'ves', 'ves'], ['dl-manifest', '
 $('shot-pick').addEventListener('change', () => { showShot().catch((error) => problem(error.message)); });
 window.addEventListener('pagehide', () => state.player?.destroy(), { once: true });
 
-refreshLessons().catch((error) => problem(error.message));
+refreshLessons(undefined, true).catch((error) => problem(error.message));
 
 $('audio-plan').hidden = true;
-let audio = null;
-let audioRef = null;
 const audioButtons = ['audio-open', 'audio-save', 'audio-estimate', 'audio-generate', 'audio-import', 'audio-export', 'audio-download'];
 BUSY_BUTTONS.push(...audioButtons, 'dl-ves', 'dl-manifest');
 const audioSay = (text, kind = '') => {
@@ -580,8 +606,15 @@ const audioSay = (text, kind = '') => {
   dlgSay(text, kind);
 };
 
+function setCueCount(count) {
+  const el = $('audio-cue-count');
+  if (el) el.textContent = `${count} cue${count === 1 ? '' : 's'}`;
+}
+
 function renderAudio() {
   $('audio-scenes').replaceChildren();
+  const cueCount = audio?.plan?.scenes?.reduce((n, scene) => n + scene.cues.length, 0) ?? 0;
+  setCueCount(cueCount);
   for (const scene of audio.plan.scenes) {
     const box = document.createElement('div'); box.className = 'audio-scene';
     const heading = document.createElement('h3'); heading.textContent = `${scene.sceneId} (${audio.durations[scene.sceneId] / 10}s)`; box.append(heading);
@@ -751,14 +784,12 @@ async function loadExportedAudio(ref, message) {
   const canonicalHash = Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', lessonBytes)), b => b.toString(16).padStart(2, '0')).join('');
   if (canonicalHash !== manifest.canonical.sha256 || lessonBytes.length !== manifest.canonical.sizeBytes) throw new Error('Lesson integrity check failed. Export the bundle again.');
   const lesson = decodeLessonStrict(lessonBytes);
-  state.player?.destroy(); $('player').replaceChildren(); clearPlayerFooter(); showPlayerUI(); openPlayer();
-  state.player = mountPlayer($('player'), lesson, { resolveAudioAsset: async id => {
+  mountPreview(lesson, { resolveAudioAsset: async id => {
     const asset = manifest.assets.find(a => a.id === id); if (!asset) return null;
     const bytes = await bundleFile(`assets/${asset.sha256}`, ref);
     const hash = Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', bytes)), b => b.toString(16).padStart(2, '0')).join('');
     return hash === asset.sha256 && bytes.length === asset.sizeBytes ? bytes : null;
   } });
-  groupPlayerControls();
   state.player.setVoiceMode('recorded');
   audioSay(message, 'ok');
 }

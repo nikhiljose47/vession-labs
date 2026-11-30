@@ -64,6 +64,16 @@ beforeAll(async () => {
   await vi.waitFor(() => expect(byId('lessons').options).toHaveLength(2));
 });
 
+it('loads the console script without duplicate top-level audio declarations', async () => {
+  const source = readFileSync('apps/console/console.js', 'utf8');
+  expect((source.match(/\blet audio = null;/g) ?? [])).toHaveLength(1);
+  expect((source.match(/\blet audioRef = null;/g) ?? [])).toHaveLength(1);
+  expect(byId('prompt-folder').href).toBe('https://drive.google.com/drive/folders/1eOpLPHqU5cZouj30hQi1YA8DD3veiCQf');
+  expect(byId('load').hidden).toBe(true);
+  expect(byId('h-audio').textContent).toContain('2. Add audio');
+  expect(byId('sample-showcase')).toBeTruthy();
+});
+
 afterAll(() => {
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
@@ -71,7 +81,7 @@ afterAll(() => {
 
 async function select(ref) {
   byId('lessons').value = ref;
-  byId('load').click();
+  byId('lessons').dispatchEvent(new document.defaultView.Event('change'));
   await vi.waitFor(() => expect(byId('current').textContent).toBe(ref));
 }
 

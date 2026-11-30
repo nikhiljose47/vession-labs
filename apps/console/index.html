@@ -371,7 +371,7 @@
       <div class="win-tools" id="win-tools">
         <div class="tool-group"><span class="gl">Build</span><button id="rebuild" type="button" class="primary" title="Rebuild" aria-label="Rebuild">&#8635;</button><button id="validate" type="button" title="Validate" aria-label="Validate">&#10003;</button><button id="inspect" type="button" title="Inspect" aria-label="Inspect">&#128269;</button><button id="review" type="button" title="Review" aria-label="Review">&#128065;</button></div>
         <div class="tool-group"><span class="gl">Download</span><button id="dl-ves" type="button" title="Download .ves" aria-label="Download .ves">&#11015; .ves</button><button id="dl-manifest" type="button" title="Download manifest" aria-label="Download manifest">&#11015; JSON</button></div>
-        <div class="tool-group"><span class="gl">Audio</span><button id="audio-export" type="button" title="Export audio" aria-label="Export audio">&#127908;</button><button id="audio-play" type="button" title="Play audio" aria-label="Play audio">&#128266;</button><button id="audio-download" type="button" title="Download audio ZIP" aria-label="Download audio ZIP">&#11015; ZIP</button></div>
+        <div class="tool-group"><span class="gl">Audio</span><button id="audio-export" type="button" title="Export audio and load it" aria-label="Export audio and load it">&#127908; Export</button><button id="audio-download" type="button" title="Download audio ZIP" aria-label="Download audio ZIP">&#11015; ZIP</button></div>
       </div>
       <div class="win-body">
         <div class="preview-empty" id="preview-empty">Press <strong>Run selected lesson</strong> to compile and mount the player here.</div>
@@ -394,7 +394,7 @@
         <li><code>samples/&lt;lesson-id&gt;/narration.txt</code>: its script (optional). It is loaded together with the lesson the first time you open the sample.</li>
         <li><code>samples/&lt;lesson-id&gt;/audio/</code>: the exported audio (<code>lesson.ves</code>, <code>manifest.json</code>, <code>assets/</code>), if the sample has any. The list says <em>+ audio</em> or <em>no audio</em>.</li>
       </ul>
-      <p>When a sample has audio, <em>Play audio</em> uses it directly and <em>Generate narration</em> refuses to spend again unless you tick <em>Regenerate</em>. To add your own sample, copy a folder like this one into <code>samples/</code>; the browser cannot pick a folder from your disk, so choose the lesson with <em>Choose file</em> and import the script in the Narration Studio.</p>
+      <p>When a sample has audio, <em>Run selected lesson</em> loads it automatically and <em>Generate narration</em> refuses to spend again unless you tick <em>Regenerate</em>. To add your own sample, copy a folder like this one into <code>samples/</code>; the browser cannot pick a folder from your disk, so choose the lesson with <em>Choose file</em> and import the script in the Narration Studio.</p>
       <p>Only <code>.json</code> lesson files are accepted. A lesson in the <code>vession.external-source.proposal</code> format is converted automatically, and the converter lists what it decided. A file that is not a lesson gets a plain explanation. Chosen files are saved in <code>local/lessons/</code>.</p>
       <p class="muted">Automated checks cannot judge teaching or mathematics. A person must watch the lesson.</p>
     </template>
@@ -414,7 +414,7 @@
         <li><strong>Generate narration</strong> with Sarvam. Pick a voice, press <em>Estimate cost</em>, set the budget, tick the authorize box, then generate. Paid.</li>
       </ol>
       <h3>Then</h3>
-      <p>Open the player, press <em>Export audio</em>, then <em>Play audio</em>. <em>ZIP</em> downloads the files to upload. Working files (script, generated audio) are kept in <code>local/console/audio-&lt;lesson-id&gt;/</code>. For a sample, <em>Export audio</em> also saves the finished bundle in <code>samples/&lt;lesson-id&gt;/audio/</code>, so it can be committed and played by anyone who clones the repository.</p>
+      <p>Open the player and press <em>Export audio</em>. The console shows the exact output folder and immediately loads that audio lesson; later, <em>Run selected lesson</em> reuses it automatically. <em>ZIP</em> downloads the files to upload. Working files (script, generated audio) are kept in <code>local/console/audio-&lt;lesson-id&gt;/</code>. A regular lesson is exported to <code>local/console/audio-&lt;lesson-id&gt;/bundle/lesson/</code>. For a sample, it is exported to <code>samples/&lt;lesson-id&gt;/audio/</code>, so it can be committed and played by anyone who clones the repository.</p>
       <p><strong>Sarvam key:</strong> read from <code>SARVAM_API_KEY</code> or <code>local/sarvam.key</code>, never typed here. Paid calls need the checkbox and a budget each time, and failed requests are never retried automatically.</p>
     </template>
     <template id="info-review">

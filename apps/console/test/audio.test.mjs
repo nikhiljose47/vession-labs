@@ -51,6 +51,14 @@ describe('Console page security policy', () => {
     const hash = createHash('sha256').update(block).digest('base64');
     expect(page.headers['Content-Security-Policy']).toContain(`'sha256-${hash}'`);
   });
+  it('uses one automatic playback path for an exported audio bundle', async () => {
+    const page = await request('GET', '/');
+    expect(page.text).not.toContain('id="audio-play"');
+    expect(page.text).toContain('Run selected lesson</em> loads it automatically');
+    const client = readFileSync('apps/console/console.js', 'utf8');
+    expect(client).toContain('if (status.bundleExists)');
+    expect(client).toContain('Audio exported to ${status.paths.bundle}');
+  });
 });
 
 describe('Console samples', () => {
@@ -93,7 +101,7 @@ describe('Console samples', () => {
     writeFileSync(`${sampleDir}/audio/lesson.ves`, 'ves');
     writeFileSync(`${sampleDir}/audio/binding.json`, JSON.stringify({ source: sha(`${sampleDir}/lesson.json`) }));
     const status = (await request('GET', `/api/audio-status?ref=${sampleRef}`)).json();
-    expect(status).toMatchObject({ sample: true, sampleAudio: true, bundleExists: true, scriptFile: true });
+    expect(status).toMatchObject({ sample: true, sampleAudio: true, bundleExists: true, scriptFile: true, paths: { bundle: `${sampleDir}/audio/` } });
     expect((await request('GET', `/api/audio-bundle?ref=${sampleRef}&file=lesson.ves`)).status).toBe(200);
     // Paid generation is refused while audio exists and "Regenerate" is not set; nothing is spent.
     const refused = await request('POST', '/api/run', { action: 'audio-generate', ref: sampleRef, voice: 'simran_en_edtech', budget: 50, confirmPaid: true });

@@ -238,13 +238,13 @@ async function refreshAudioStatus() {
     setChip('audio-chip-generated', s.generatedExists ? 'Generated: yes' : 'Generated: no', s.generatedExists ? 'ok' : '');
     setChip('audio-chip-bundle', s.sampleAudio ? 'Audio: included in this sample' : s.bundleExists ? 'Bundle: exported' : 'Bundle: not exported', s.bundleExists ? 'ok' : '');
     let need;
-    if (s.sampleAudio) need = 'Nothing missing. This sample ships with its audio: open the player popup and press Play audio. Nothing needs generating.';
+    if (s.sampleAudio) need = 'Nothing missing. This sample ships with audio, so Run selected lesson loads it automatically. Nothing needs generating or exporting.';
     else if (!s.planExists && s.sourceCues === 0) need = 'Missing: narration. This lesson has none, so open "Edit narration script" and write it.';
     else if (!s.planExists) need = `Missing: a saved script. The lesson has ${s.sourceCues} narration cue(s); open "Edit narration script" and save it.`;
     else if (s.cueCount === 0) need = 'Missing: spoken text. The script has no cues yet; add some and save.';
     else if (!s.generatedExists) need = 'Missing: audio. Upload recordings or Generate narration (paid), then process.';
-    else if (!s.bundleExists) need = 'Missing: export. Open the player popup and press Export audio.';
-    else need = 'Nothing missing. Open the player popup and press Play audio.';
+    else if (!s.bundleExists) need = 'Missing: export. Open the player popup and press Export audio; the exported lesson will load there automatically.';
+    else need = 'Nothing missing. Run selected lesson loads the exported audio automatically.';
     setAssist(need, need.startsWith('Nothing'));
     setChip('audio-chip-key', s.sarvamKey ? 'Sarvam key: found' : 'Sarvam key: missing', s.sarvamKey ? 'ok' : 'bad');
   } catch { /* status is informational only */ }
@@ -459,6 +459,16 @@ for (const action of ['validate', 'review', 'audio-plan', 'inspect']) {
 async function runSelected() {
   const ref = ensureLesson();
   if (!ref) return;
+  try {
+    const status = await api(`/api/audio-status?ref=${encodeURIComponent(ref)}`);
+    if (status.bundleExists) {
+      setBusy(true);
+      try { await loadExportedAudio(ref, 'Exported audio loaded automatically. Press Play.'); }
+      catch (error) { audioSay(error.message, 'bad'); }
+      finally { setBusy(false); }
+      return;
+    }
+  } catch { /* audio status is optional; compile the ordinary lesson below */ }
   const job = await runJob({ action: 'compile', ref });
   if (job?.exitCode === 0) await preview();
 }
@@ -538,7 +548,7 @@ refreshLessons().catch((error) => problem(error.message));
 $('audio-plan').hidden = true;
 let audio = null;
 let audioRef = null;
-const audioButtons = ['audio-open', 'audio-save', 'audio-estimate', 'audio-generate', 'audio-import', 'audio-export', 'audio-play', 'audio-download'];
+const audioButtons = ['audio-open', 'audio-save', 'audio-estimate', 'audio-generate', 'audio-import', 'audio-export', 'audio-download'];
 BUSY_BUTTONS.push(...audioButtons, 'dl-ves', 'dl-manifest');
 const audioSay = (text, kind = '') => {
   feed(text, kind);
@@ -675,7 +685,13 @@ for (const action of ['audio-estimate', 'audio-generate', 'audio-import', 'audio
       await saveAudio();
       const job = await runJob({ action, ref: audioRef, voice: $('audio-voice').value, budget: Number($('audio-budget').value), confirmPaid: $('audio-paid').checked, force: $('audio-regen').checked });
       if (action === 'audio-generate') { $('audio-paid').checked = false; $('audio-regen').checked = false; }
-      audioSay(job?.exitCode === 0 ? `${job.label} finished.` : 'Command stopped. See the Output panel.', job?.exitCode === 0 ? 'ok' : 'bad');
+      if (job?.exitCode === 0 && action === 'audio-export') {
+        const status = await api(`/api/audio-status?ref=${encodeURIComponent(audioRef)}`);
+        audioSay(`Audio exported to ${status.paths.bundle} and loaded in the player. Press Play.`, 'ok');
+        await loadExportedAudio(audioRef, 'Exported audio loaded. Press Play.');
+      } else {
+        audioSay(job?.exitCode === 0 ? `${job.label} finished.` : 'Command stopped. See the Output panel.', job?.exitCode === 0 ? 'ok' : 'bad');
+      }
       await refreshAudioStatus();
     } catch (error) { audioSay(error.message, 'bad'); }
   };
@@ -690,27 +706,23 @@ async function bundleFile(file, ref = state.ref) {
   }
   return new Uint8Array(await response.arrayBuffer());
 }
-$('audio-play').onclick = async () => {
-  const ref = ensureLesson(); if (!ref) return;
-  setBusy(true);
-  try {
-    const manifest = JSON.parse(new TextDecoder().decode(await bundleFile('manifest.json', ref)));
-    const lessonBytes = await bundleFile('lesson.ves', ref);
-    const canonicalHash = Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', lessonBytes)), b => b.toString(16).padStart(2, '0')).join('');
-    if (canonicalHash !== manifest.canonical.sha256 || lessonBytes.length !== manifest.canonical.sizeBytes) throw new Error('Lesson integrity check failed. Export the bundle again.');
-    const lesson = decodeLessonStrict(lessonBytes);
-    state.player?.destroy(); $('player').replaceChildren(); clearPlayerFooter(); showPlayerUI(); openPlayer();
-    state.player = mountPlayer($('player'), lesson, { resolveAudioAsset: async id => {
-      const asset = manifest.assets.find(a => a.id === id); if (!asset) return null;
-      const bytes = await bundleFile(`assets/${asset.sha256}`, ref);
-      const hash = Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', bytes)), b => b.toString(16).padStart(2, '0')).join('');
-      return hash === asset.sha256 && bytes.length === asset.sizeBytes ? bytes : null;
-    } });
-    groupPlayerControls();
-    state.player.setVoiceMode('recorded');
-    audioSay('Audio lesson loaded. Press Play.', 'ok');
-  } catch (error) { audioSay(error.message, 'bad'); } finally { setBusy(false); }
-};
+async function loadExportedAudio(ref, message) {
+  const manifest = JSON.parse(new TextDecoder().decode(await bundleFile('manifest.json', ref)));
+  const lessonBytes = await bundleFile('lesson.ves', ref);
+  const canonicalHash = Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', lessonBytes)), b => b.toString(16).padStart(2, '0')).join('');
+  if (canonicalHash !== manifest.canonical.sha256 || lessonBytes.length !== manifest.canonical.sizeBytes) throw new Error('Lesson integrity check failed. Export the bundle again.');
+  const lesson = decodeLessonStrict(lessonBytes);
+  state.player?.destroy(); $('player').replaceChildren(); clearPlayerFooter(); showPlayerUI(); openPlayer();
+  state.player = mountPlayer($('player'), lesson, { resolveAudioAsset: async id => {
+    const asset = manifest.assets.find(a => a.id === id); if (!asset) return null;
+    const bytes = await bundleFile(`assets/${asset.sha256}`, ref);
+    const hash = Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', bytes)), b => b.toString(16).padStart(2, '0')).join('');
+    return hash === asset.sha256 && bytes.length === asset.sizeBytes ? bytes : null;
+  } });
+  groupPlayerControls();
+  state.player.setVoiceMode('recorded');
+  audioSay(message, 'ok');
+}
 
 // A standard ZIP with stored entries keeps bundles portable without another dependency.
 function zipFiles(files) {

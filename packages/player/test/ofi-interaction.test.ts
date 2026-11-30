@@ -31,7 +31,7 @@ const descriptor = (over: Partial<InteractionDescriptor> = {}): InteractionDescr
 const STRINGS = ['Move the chord', 'Well done', 'That is outside the circle'];
 
 let stage: HTMLElement;
-let resolved: ReturnType<typeof vi.fn>;
+const resolved = vi.fn<(id: number, how: string) => void>();
 let controller: InteractionController;
 
 /** Give an SVG element the geometry jsdom does not implement. */
@@ -76,7 +76,7 @@ beforeEach(() => {
   stage = document.createElement('div');
   stage.append(document.createElementNS(SVG_NS, 'svg'));
   document.body.append(stage);
-  resolved = vi.fn();
+  resolved.mockClear();
   const host: InteractionHost = {
     stage,
     text: (id) => STRINGS[id] ?? '',

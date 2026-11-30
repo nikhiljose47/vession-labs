@@ -64,6 +64,9 @@ export class PlaybackController {
   get status(): Status { return this.machine.status; }
   get rate(): PlaybackRate { return this.clock.rate; }
   get activeBranchQuestionId(): number | null { return this.branchQuestionId; }
+  get canResumeBranch(): boolean {
+    return this.status === PlayerStatus.INTERACTION_PAUSED && this.branchScene !== null && !this.branchCompleted;
+  }
   /** Id of the blocking interaction that currently holds the clock, or null. */
   get activeInteractionId(): number | null { return this.pausedInteractionId; }
 

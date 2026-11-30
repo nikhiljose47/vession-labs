@@ -6,7 +6,9 @@ import { mountPlayer } from '@vession/player';
 
 const TOKEN = document.querySelector('meta[name="console-token"]')?.getAttribute('content') ?? '';
 const $ = (id) => document.getElementById(id);
-const state = { ref: null, player: null, shotUrl: null };
+const state = { ref: null, selection: 0, player: null, shotUrl: null };
+let audio = null;
+let audioRef = null;
 const BUSY_BUTTONS = ['audio-plan', 'inspect', 'doctor', 'validate', 'compile', 'cplay', 'rebuild', 'review', 'create', 'load', 'save'];
 
 async function api(path, body) {
@@ -19,7 +21,8 @@ async function api(path, body) {
     try { message = (await response.json()).error ?? message; } catch { /* not JSON */ }
     throw new Error(message);
   }
-  return path.startsWith('/api/shot') || path.startsWith('/api/output') ? response.blob() : response.json();
+  const [route] = path.split('?', 1);
+  return route === '/api/shot' || route === '/api/output' ? response.blob() : response.json();
 }
 
 function dlgSay(text, kind = '') {
@@ -102,13 +105,17 @@ function say(text, kind = '') {
 
 // --- Player popup ------------------------------------------------------------------------------------
 const dialog = $('player-dialog');
+const playerWindow = $('player-window');
 function openPlayer() {
   $('win-name').textContent = state.ref ? `Player - ${state.ref.split('/').pop()}` : 'Lesson player';
   if (!dialog.open) dialog.showModal();
 }
 function closePlayer() { if (dialog.open) dialog.close(); }
 // Closing the popup by any route (X button, backdrop, Esc, another action) must stop playback.
-dialog.addEventListener('close', () => { try { state.player?.pause(); } catch { /* player already destroyed */ } });
+dialog.addEventListener('close', () => {
+  if (document.fullscreenElement === playerWindow) void document.exitFullscreen().catch(error => problem(error.message));
+  state.player?.pause();
+});
 
 /**
  * Regroup the player's flat control row into labelled groups shown below the board. Existing nodes are
@@ -123,7 +130,6 @@ function groupPlayerControls() {
   const seek = controls.querySelector('.vp-seek');
   const time = controls.querySelector('.vp-time');
   const speed = controls.querySelector('.vp-rate-label');
-  const sel = controls.querySelector('select[aria-label="Playback speed"]');
   const voice = kids.find((k) => k.tagName === 'LABEL' && k !== speed);
   const rest = kids.filter((k) => k.tagName === 'INPUT' && k.type === 'range' && k !== seek);
   const mute = kids.find((k) => k.tagName === 'BUTTON' && /^(Mute|Unmute)/.test(k.textContent));
@@ -135,7 +141,6 @@ function groupPlayerControls() {
     g.append(...nodes.filter(Boolean));
     return g;
   };
-  void sel;
   controls.replaceChildren(
     make('Timeline', [seek, time]),
     make('Playback', [byText('Previous scene'), byText('−10 sec'), byText('Play') ?? kids.find((k) => k.tagName === 'BUTTON' && /^(Play|Pause)/.test(k.textContent)), byText('Restart'), byText('+10 sec'), byText('Next scene')]),
@@ -145,10 +150,27 @@ function groupPlayerControls() {
   // Footer: the controls live in the dialog footer, not over the board. Moved, so listeners survive.
   $('win-foot').replaceChildren(controls);
 }
-function clearPlayerFooter() { $('win-foot').replaceChildren(); }
+function clearPreview() {
+  state.player?.destroy();
+  state.player = null;
+  $('player').replaceChildren();
+  $('win-foot').replaceChildren();
+  $('preview-empty').hidden = false;
+  $('open-player').disabled = true;
+}
+
+function mountPreview(lesson, options = {}) {
+  clearPreview();
+  state.player = mountPlayer($('player'), lesson, { ...options, fullscreenTarget: playerWindow });
+  groupPlayerControls();
+  $('preview-empty').hidden = true;
+  $('open-player').disabled = false;
+  openPlayer();
+}
+
 $('win-close').addEventListener('click', closePlayer);
 dialog.addEventListener('click', (event) => { if (event.target === dialog) closePlayer(); });
-$('open-player').addEventListener('click', () => { if (ensureLesson()) openPlayer(); });
+$('open-player').addEventListener('click', () => { if (state.player) openPlayer(); });
 
 // --- Log panel ---------------------------------------------------------------------------------
 
@@ -196,7 +218,17 @@ function setBusy(busy) {
 }
 
 function setCurrent(ref) {
+  state.selection++;
+  closePlayer();
+  clearPreview();
   state.ref = ref;
+  audio = null;
+  audioRef = null;
+  $('audio-scenes').replaceChildren();
+  $('audio-voice').replaceChildren();
+  $('script-import').hidden = true;
+  $('script-prompt-box').hidden = true;
+  $('result').hidden = true;
   focusState.problem = null;
   if ($('audio-paid')) $('audio-paid').checked = false;
   if ($('audio-regen')) $('audio-regen').checked = false;
@@ -232,8 +264,10 @@ async function refreshAudioStatus() {
     return;
   }
   setChip('audio-chip-lesson', `Lesson: ${state.ref}`, 'ok');
+  const selection = state.selection;
   try {
     const s = await api(`/api/audio-status?ref=${encodeURIComponent(state.ref)}`);
+    if (selection !== state.selection) return;
     setChip('audio-chip-script', s.planExists ? `Script: saved (${s.cueCount} cues)` : 'Script: none yet', s.planExists ? 'ok' : 'bad');
     setChip('audio-chip-generated', s.generatedExists ? 'Generated: yes' : 'Generated: no', s.generatedExists ? 'ok' : '');
     setChip('audio-chip-bundle', s.sampleAudio ? 'Audio: included in this sample' : s.bundleExists ? 'Bundle: exported' : 'Bundle: not exported', s.bundleExists ? 'ok' : '');
@@ -282,9 +316,11 @@ async function openLesson(ref) {
   showNotes([]);
   if (ref.startsWith('samples/')) {
     // A sample is a folder: the lesson, its narration.txt and any shipped audio load together.
+    const selection = state.selection;
     try {
-      audio = await api(`/api/audio-plan?ref=${encodeURIComponent(ref)}`); audioRef = ref;
-      renderAudio();
+      const loaded = await api(`/api/audio-plan?ref=${encodeURIComponent(ref)}`);
+      if (selection !== state.selection) return;
+      openAudioEditor(loaded, ref);
       const cues = audio.plan.scenes.reduce((n, s) => n + s.cues.length, 0);
       if (cues > 0) audioSay(`Loaded the lesson and its script${audio.loadedFrom ? ` (${audio.loadedFrom})` : ''}: ${cues} cues.`, 'ok');
     } catch { /* the script is optional; the lesson still opens */ }
@@ -422,27 +458,16 @@ function ensureLesson() {
   return null;
 }
 
-function showPlayerUI() {
-  const empty = $('preview-empty'); if (empty) empty.hidden = true;
-}
-
-async function preview() {
-  const ref = ensureLesson();
-  if (!ref) return false;
+async function preview(ref, selection) {
+  if (selection !== state.selection) return;
   try {
     const blob = await api(`/api/output?ref=${encodeURIComponent(ref)}&kind=ves`);
     const lesson = decodeLessonStrict(new Uint8Array(await blob.arrayBuffer()));
-    state.player?.destroy();
-    $('player').replaceChildren(); clearPlayerFooter();
-    showPlayerUI();
-    state.player = mountPlayer($('player'), lesson);
-    groupPlayerControls();
-    openPlayer();
+    if (selection !== state.selection) return;
+    mountPreview(lesson);
     say('Player ready. Press Play.', 'ok');
-    return true;
   } catch (error) {
-    problem(error.message === 'not compiled yet' ? 'Compile the lesson first.' : error.message);
-    return false;
+    if (selection === state.selection) problem(error.message === 'not compiled yet' ? 'Compile the lesson first.' : error.message);
   }
 }
 
@@ -470,7 +495,7 @@ async function runSelected() {
     }
   } catch { /* audio status is optional; compile the ordinary lesson below */ }
   const job = await runJob({ action: 'compile', ref });
-  if (job?.exitCode === 0) await preview();
+  if (job?.exitCode === 0) await preview(ref, selection);
 }
 $('cplay').addEventListener('click', runSelected);
 $('rebuild').addEventListener('click', runSelected);
@@ -600,13 +625,27 @@ async function saveAudio() {
   refreshAudioStatus().catch(() => { /* informational */ });
 }
 
+function openAudioEditor(loaded, ref) {
+  audio = loaded;
+  audioRef = ref;
+  $('audio-voice').replaceChildren();
+  for (const voice of audio.voices) {
+    const option = document.createElement('option');
+    option.value = voice;
+    option.textContent = voice.replaceAll('_', ' ');
+    $('audio-voice').append(option);
+  }
+  renderAudio();
+}
+
 async function loadAudio(message) {
   const ref = ensureLesson(); if (!ref) return false;
+  const selection = state.selection;
   try {
-    audio = await api(`/api/audio-plan?ref=${encodeURIComponent(ref)}`); audioRef = ref;
-    $('audio-voice').replaceChildren();
-    for (const voice of audio.voices) { const option = document.createElement('option'); option.value = voice; option.textContent = voice.replaceAll('_', ' '); $('audio-voice').append(option); }
-    renderAudio(); if (message) audioSay(message, 'ok');
+    const loaded = await api(`/api/audio-plan?ref=${encodeURIComponent(ref)}`);
+    if (selection !== state.selection) return false;
+    openAudioEditor(loaded, ref);
+    if (message) audioSay(message, 'ok');
     return true;
   } catch (error) { audioSay(error.message, 'bad'); return false; }
 }

@@ -27,6 +27,8 @@ export interface PlayerOptions {
   environment?: PlayerEnvironment;
   /** Start with the transcript disclosure expanded. */
   transcriptOpen?: boolean;
+  /** Host container to fullscreen when the transport is outside the player root. */
+  fullscreenTarget?: HTMLElement;
   /** Host-owned asset bytes keyed by validated protocol asset id; never receives lesson URLs. */
   resolveImageAsset?: (assetId: number) => Promise<Uint8Array | ArrayBuffer | Blob | null>;
 }
@@ -75,10 +77,15 @@ export class VessionPlayer {
   readonly controller: PlaybackController;
   private readonly window: Window;
   private readonly root: HTMLElement;
+  private readonly fullscreenTarget: HTMLElement;
   private readonly stage: HTMLElement;
   private readonly renderer: SvgRenderer;
   private readonly environment: PlayerEnvironment;
   private readonly playButton: HTMLButtonElement;
+  private readonly previousButton: HTMLButtonElement;
+  private readonly nextButton: HTMLButtonElement;
+  private readonly backButton: HTMLButtonElement;
+  private readonly forwardButton: HTMLButtonElement;
   private readonly seekBar: HTMLInputElement;
   private readonly rateSelect: HTMLSelectElement;
   private readonly captionsToggle: HTMLInputElement;
@@ -142,6 +149,7 @@ export class VessionPlayer {
     this.imageResolver = options.resolveImageAsset;
 
     this.root = host.ownerDocument.createElement('section');
+    this.fullscreenTarget = options.fullscreenTarget ?? this.root;
     this.root.className = 'vession-player';
     this.root.tabIndex = 0;
     this.root.setAttribute('role', 'region');
@@ -214,12 +222,12 @@ export class VessionPlayer {
     controls.setAttribute('role', 'group');
     controls.setAttribute('aria-label', 'Playback controls');
 
-    this.playButton = this.button('Play', 'Play or pause lesson');
+    this.playButton = this.button('Play', 'Play lesson');
     const restart = this.button('Restart', 'Restart lesson');
-    const previous = this.button('Previous scene', 'Go to previous scene');
-    const back = this.button('−10 sec', 'Go back ten seconds');
-    const forward = this.button('+10 sec', 'Go forward ten seconds');
-    const next = this.button('Next scene', 'Go to next scene');
+    this.previousButton = this.button('Previous scene', 'Go to previous scene');
+    this.backButton = this.button('−10 sec', 'Go back ten seconds');
+    this.forwardButton = this.button('+10 sec', 'Go forward ten seconds');
+    this.nextButton = this.button('Next scene', 'Go to next scene');
     const resetCamera = this.button('Reset view', 'Reset camera view');
     const fullscreen = this.button('Full screen', 'Toggle full screen');
 
@@ -279,18 +287,18 @@ export class VessionPlayer {
     volume.addEventListener('input', () => this.narration.setVolume(Number(volume.value)));
     const narrationStatus = host.ownerDocument.createElement('p');
     narrationStatus.setAttribute('role', 'status');
-    controls.append(previous, back, this.playButton, restart, forward, next, resetCamera, this.seekBar, this.timeLabel, rateLabel, fullscreen, voiceLabel, mute, volume);
+    controls.append(this.previousButton, this.backButton, this.playButton, restart, this.forwardButton, this.nextButton, resetCamera, this.seekBar, this.timeLabel, rateLabel, fullscreen, voiceLabel, mute, volume);
     this.root.append(narrationStatus);
-    this.root.append(controls, this.statusLabel);
     this.root.insertBefore(controls, this.stage);
+    this.root.insertBefore(this.statusLabel, this.stage);
     host.append(this.root);
 
     this.playButton.addEventListener('click', this.onPlayClick);
     restart.addEventListener('click', this.onRestart);
-    previous.addEventListener('click', () => this.seekScene(-1));
-    next.addEventListener('click', () => this.seekScene(1));
-    back.addEventListener('click', () => this.seekRelative(-100));
-    forward.addEventListener('click', () => this.seekRelative(100));
+    this.previousButton.addEventListener('click', () => this.seekScene(-1));
+    this.nextButton.addEventListener('click', () => this.seekScene(1));
+    this.backButton.addEventListener('click', () => this.seekRelative(-100));
+    this.forwardButton.addEventListener('click', () => this.seekRelative(100));
     fullscreen.addEventListener('click', this.onFullscreen);
     resetCamera.addEventListener('click', this.onCameraReset);
     this.captionsToggle.addEventListener('change', this.onCaptionsToggle);
@@ -327,7 +335,7 @@ export class VessionPlayer {
 
   play(): void {
     this.ensureAlive();
-    if (this.controller.status === PlayerStatus.ENDED) this.controller.restart(this.nowMs());
+    if (this.controller.status === PlayerStatus.ENDED) this.resetPlayback();
     this.controller.play(this.nowMs());
     this.updateControls();
     this.dispatch('play', { lessonId: this.lesson.metadata.lessonId });
@@ -428,25 +436,30 @@ export class VessionPlayer {
   }
 
   private readonly onPlayClick = (): void => {
-    if (this.controller.activeInteractionId !== null) return; // finish or skip the activity on the board first
+    if (this.playButton.disabled) return; // also used by the keyboard shortcut
     if ([PlayerStatus.PLAYING, PlayerStatus.BRANCH_PLAYING, PlayerStatus.BUFFERING].some(status => status === this.controller.status)) this.pause();
-    else if (this.controller.status === PlayerStatus.INTERACTION_PAUSED && this.controller.activeBranchQuestionId !== null) {
+    else if (this.controller.canResumeBranch) {
       this.controller.continueMain(this.nowMs());
+      this.updateControls();
       this.scheduleFrame();
     }
     else this.play();
   };
 
   private readonly onRestart = (): void => {
+    this.resetPlayback();
+    this.draw(this.controller.frame(this.nowMs()));
+    this.updateControls();
+  };
+
+  private resetPlayback(): void {
     this.interaction.reset();
     this.narration.stop();
     this.three.clear();
     this.controller.restart(this.nowMs());
     this.completionSent = false;
     this.cancelFrame();
-    this.draw(this.controller.frame(this.nowMs()));
-    this.updateControls();
-  };
+  }
 
   private readonly onRateChange = (event: Event): void => {
     const select = event.currentTarget as HTMLSelectElement;
@@ -469,7 +482,7 @@ export class VessionPlayer {
     const target = event.target;
     const ElementConstructor = this.host.ownerDocument.defaultView?.Element;
     if (ElementConstructor && target instanceof ElementConstructor
-      && target.closest('button,input,select,textarea,[contenteditable="true"]')) return;
+      && target.closest('button,input,select,textarea,summary,[contenteditable="true"]')) return;
     if (event.key === ' ' || event.key === 'k') {
       event.preventDefault();
       this.onPlayClick();
@@ -484,10 +497,10 @@ export class VessionPlayer {
 
   private readonly onFullscreen = (): void => {
     const doc = this.host.ownerDocument;
-    if (doc.fullscreenElement === this.root) {
+    if (doc.fullscreenElement === this.fullscreenTarget) {
       void doc.exitFullscreen().catch((error: unknown) => this.reportError(error));
-    } else if (this.root.requestFullscreen) {
-      void this.root.requestFullscreen().catch((error: unknown) => this.reportError(error));
+    } else if (this.fullscreenTarget.requestFullscreen) {
+      void this.fullscreenTarget.requestFullscreen().catch((error: unknown) => this.reportError(error));
     }
   };
 
@@ -553,14 +566,16 @@ export class VessionPlayer {
   }
 
   private seekRelative(delta: number): void {
-    const tick = Number(this.seekBar.value) + delta;
-    void this.seekTo(Math.max(0, Math.min(this.controller.totalTicks, tick)));
+    const currentTick = Number(this.seekBar.value);
+    const targetTick = Math.max(0, Math.min(this.controller.totalTicks, currentTick + delta));
+    if (targetTick !== currentTick) void this.seekTo(targetTick);
   }
 
   private seekScene(delta: -1 | 1): void {
-    const current = this.controller.timeline.locate(Number(this.seekBar.value));
-    const targetIndex = Math.max(0, Math.min(this.controller.timeline.entries.length - 1, current.entry.index + delta));
-    void this.seekTo(this.controller.timeline.entries[targetIndex]!.startTick);
+    const timeline = this.controller.timeline;
+    const current = timeline.locate(Number(this.seekBar.value));
+    const target = timeline.entries[current.entry.index + delta];
+    if (target) void this.seekTo(target.startTick);
   }
 
   private scheduleFrame(): void {
@@ -637,6 +652,11 @@ export class VessionPlayer {
     this.updateSimulations(frame);
     this.updateAssessment(frame);
     if (!this.seekingControl) this.seekBar.value = String(frame.globalTick);
+    const index = frame.branch ? this.controller.timeline.locate(frame.globalTick).entry.index : frame.sceneIndex;
+    this.previousButton.disabled = index === 0;
+    this.nextButton.disabled = index === this.controller.timeline.entries.length - 1;
+    this.backButton.disabled = frame.globalTick <= 0;
+    this.forwardButton.disabled = frame.globalTick >= frame.totalTicks;
     this.seekBar.setAttribute('aria-valuetext', `${formatTime(frame.globalTick)} of ${formatTime(frame.totalTicks)}`);
     this.timeLabel.textContent = `${formatTime(frame.globalTick)} / ${formatTime(frame.totalTicks)}`;
     this.updateCaption(frame);
@@ -1031,12 +1051,14 @@ export class VessionPlayer {
   }
 
   private updateControls(): void {
-    const playing = this.controller.status === PlayerStatus.PLAYING || this.controller.status === PlayerStatus.BRANCH_PLAYING || this.controller.status === PlayerStatus.BUFFERING;
-    this.playButton.disabled = this.controller.status === PlayerStatus.SEEKING;
+    const status = this.controller.status;
+    const playing = status === PlayerStatus.PLAYING || status === PlayerStatus.BRANCH_PLAYING || status === PlayerStatus.BUFFERING;
+    const waitingForActivity = status === PlayerStatus.INTERACTION_PAUSED && !this.controller.canResumeBranch;
+    this.playButton.disabled = status === PlayerStatus.SEEKING || waitingForActivity;
     this.rateSelect.value = String(this.controller.rate);
     this.playButton.textContent = playing ? 'Pause' : 'Play';
     this.playButton.setAttribute('aria-label', playing ? 'Pause lesson' : 'Play lesson');
-    this.statusLabel.textContent = statusText(this.controller.status);
+    this.statusLabel.textContent = waitingForActivity ? 'Paused for interaction. Use the activity controls to continue.' : statusText(status);
     const state = this.getState();
     const signature = `${state.status}:${state.rate}:${state.muted}:${state.voiceMode}`;
     if (signature !== this.stateSignature) {
@@ -1087,7 +1109,7 @@ export class VessionPlayer {
       .vp-assessment{display:grid;gap:12px;margin-top:16px}.vp-question{min-width:0;border:1px solid #555;padding:12px}.vp-question label{display:inline-block;margin:4px 0}.vp-question input[type=number]{min-height:40px;font:inherit}.vp-question button{min-height:40px;padding:6px 10px;margin:4px;border:1px solid #222;background:#fff;color:#000;font:inherit}
       .vp-simulations{display:grid;gap:12px;margin-top:16px}.vp-simulation{border:1px solid #555;padding:12px}.vp-simulation-variable{display:grid;grid-template-columns:minmax(8rem,1fr) minmax(8rem,2fr) 4rem;align-items:center;gap:10px;margin:8px 0}.vp-simulation input[type=range]{width:100%;accent-color:#000}.vp-simulation button,.vp-simulations>button{min-height:40px;padding:6px 10px;margin:4px;border:1px solid #222;background:#fff;color:#000;font:inherit}.vp-simulation-error{color:#8b0000;margin:0}
       .vp-simulations[hidden]{display:none}.vp-simulation{min-width:0}.vp-simulation input[type=number]{width:100%;font:inherit}.vp-geometry svg{display:block;width:100%;height:200px}.vp-geometry p{margin:4px 0 12px}.vp-geometry-handle.is-editable{cursor:grab;touch-action:none}.vp-geometry-handle.is-editable:active{cursor:grabbing}
-      .vp-controls{margin-bottom:12px}.vp-question select,.vp-controls select{font:inherit;max-width:100%;min-height:44px}.vp-question,.vp-simulation,.vp-caption{overflow-wrap:anywhere}.vp-controls input[type=range]{min-height:44px;max-width:100%}.vp-question label{padding:6px 0}.vp-question input[type=radio],.vp-question input[type=checkbox]{width:20px;height:20px;vertical-align:middle;accent-color:#000}
+      .vp-controls{margin-bottom:12px}.vp-controls button:disabled{opacity:.5}.vp-question select,.vp-controls select{font:inherit;max-width:100%;min-height:44px}.vp-question,.vp-simulation,.vp-caption{overflow-wrap:anywhere}.vp-controls input[type=range]{min-height:44px;max-width:100%}.vp-question label{padding:6px 0}.vp-question input[type=radio],.vp-question input[type=checkbox]{width:20px;height:20px;vertical-align:middle;accent-color:#000}
       @media(max-width:480px){.vp-simulation-variable{grid-template-columns:minmax(0,1fr) 5rem}.vp-simulation-variable span{grid-column:1/-1}}
       .vp-seek{flex:1 1 180px;min-width:140px;accent-color:#000}.vp-time{white-space:nowrap;font-variant-numeric:tabular-nums}.vp-status{display:block;margin-top:6px;min-height:1.5em}.vp-transcript{margin-top:8px}.vp-transcript-list{max-height:14rem;overflow:auto}.vp-transcript-list button{text-align:left;background:transparent;border:0;color:#000;text-decoration:underline;padding:4px}
       .vession-player :focus-visible{outline:3px solid #0057b8;outline-offset:2px}@media(max-width:600px){.vession-player{padding:10px}.vp-stage{height:50vh;min-height:280px}.vp-controls button{flex:1 1 auto}}

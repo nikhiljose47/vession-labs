@@ -212,6 +212,7 @@ npm run check
 | `npm run typecheck` | builds sources, then typechecks tests and fixtures (`tsconfig.test.json`) |
 | `npm run lint` | ESLint, including no-eval / no-dynamic-code rules on lesson-data packages |
 | `npm test` | unit, golden-byte, regression and deterministic fuzz tests (vitest) |
+| `npm run test:e2e` | local Console and Studio smoke tests in Chrome or Edge, including compile, playback, review screenshots and preview cleanup |
 | `npm run audit` | dependency-boundary and lockfile audit across every workspace (`tools/quality/check-boundaries.mjs`) |
 | `npm run smoke` | runs the built `vession` binary end to end and checks exit codes and the pinned compile hash |
 | `npm run caretaker -- <command>` | the local AI-assisted authoring CLI; see [The Caretaker](#the-caretaker-local-ai-assisted-authoring) |

@@ -96,6 +96,36 @@ describe('Console samples', () => {
     expect(again.loadedFrom).toBe(`${sampleDir}/narration.txt`);
     expect(again.plan.scenes[0].cues).toHaveLength(1);
   });
+  it('only returns compiled output for the selected source and its current bytes', async () => {
+    const sampleSource = `${sampleDir}/lesson.json`;
+    const original = readFileSync(sampleSource);
+    const localSource = `local/lessons/${sampleId}.json`;
+    const stem = `local/console/compiled/samples/${sampleId}-${sha(sampleSource)}`;
+    const output = (selected) => request('GET', `/api/output?ref=${selected}&kind=manifest`);
+    try {
+      const started = await request('POST', '/api/run', { action: 'compile', ref: sampleRef });
+      expect(started.status).toBe(200);
+      const { id: jobId } = started.json();
+      await vi.waitFor(async () => {
+        const job = (await request('GET', `/api/job?id=${jobId}`)).json();
+        expect(job.status).toBe('done');
+        expect(job.exitCode, job.output).toBe(0);
+      }, { timeout: 5000 });
+      expect((await output(sampleRef)).status).toBe(200);
+
+      writeFileSync(localSource, original);
+      expect((await output(`local/${sampleId}`)).status).toBe(404);
+
+      writeFileSync(sampleSource, `${original.toString('utf8')}\n`);
+      expect((await output(sampleRef)).status).toBe(404);
+    } finally {
+      writeFileSync(sampleSource, original);
+      rmSync(localSource, { force: true });
+      rmSync(`${stem}.ves`, { force: true });
+      rmSync(`${stem}.manifest.json`, { force: true });
+    }
+  });
+
   it('plays audio that ships in the sample, and stops when the lesson changes', async () => {
     mkdirSync(`${sampleDir}/audio`, { recursive: true });
     writeFileSync(`${sampleDir}/audio/lesson.ves`, 'ves');

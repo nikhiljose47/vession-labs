@@ -66,6 +66,8 @@
       dialog.win{padding:0;border:1px solid #8896ab;border-radius:8px;box-shadow:0 12px 40px rgba(0,0,0,.35);width:min(1000px,96vw);max-height:92vh;margin:3vh auto 0;overflow:hidden;color:var(--text);background:var(--surface)}
       dialog.win[open]{display:flex;flex-direction:column}
       dialog.win::backdrop{background:rgba(15,25,45,.35)}
+      .player-window{display:flex;flex-direction:column;min-height:0;max-height:inherit}
+      .player-window:fullscreen{width:100%;height:100%;max-height:none;color:var(--text);background:var(--surface)}
       .win-title{display:flex;align-items:stretch;background:#e7ecf4;border-bottom:1px solid var(--border);flex-shrink:0;user-select:none}
       .win-title .tab{display:flex;align-items:center;gap:8px;padding:5px 12px;background:var(--surface);border-right:1px solid var(--border);font-size:.78rem;font-weight:600;max-width:60%}
       .win-title .tab span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -100,7 +102,7 @@
       .win-foot button[aria-label="Reset camera view"]::before{content:"⌖"}
       .win-foot button[aria-label="Toggle full screen"]::before{content:"⛶"}
       .win-foot button[aria-label="Mute narration"]::before{content:"🔊"}
-      .win-foot button[aria-label="Unmute narration"]::before{content:"🔇"}
+      .win-foot button[aria-label="Mute narration"][aria-pressed="true"]::before{content:"🔇"}
       .win-foot button[aria-label="Play lesson"],.win-foot button[aria-label="Pause lesson"]{background:var(--accent);color:#fff;border-color:var(--accent);width:38px;min-width:38px;min-height:38px}
       .win-tools button{min-height:26px;padding:2px 8px;font-size:.72rem}
       .win-tools .gl{display:none}
@@ -210,7 +212,7 @@
             <button id="load" type="button">Open</button>
           </div>
           <p id="current-line" style="margin:10px 0 6px">Lesson: <strong id="current">none chosen yet</strong></p>
-          <div class="row"><button id="open-player" type="button">Reopen player</button></div>
+          <div class="row"><button id="open-player" type="button" disabled>Reopen player</button></div>
           <button id="audio-plan" type="button" hidden></button>
           <div id="notes" class="notice" hidden>
             <strong>What the converter did</strong>
@@ -363,6 +365,7 @@
       </aside>
     </div>
     <dialog id="player-dialog" class="win" aria-labelledby="win-name">
+      <div id="player-window" class="player-window">
       <div class="win-title">
         <div class="tab"><span id="win-name">Lesson player</span></div>
         <span class="hint">Space play &middot; &larr;/&rarr; seek &middot; Esc close</span>
@@ -379,6 +382,7 @@
       </div>
       <div class="win-foot" id="win-foot"></div>
       <div class="dlg-status" id="dlg-status" role="status" aria-live="polite"></div>
+      </div>
     </dialog>
     <template id="info-choose">
       <p>This is where a lesson enters the Console.</p>

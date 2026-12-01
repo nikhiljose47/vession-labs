@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 360" role="img" aria-labelledby="title desc">
+<title id="title">Vession architecture</title><desc id="desc">Local authoring and encoding produces a compact binary lesson. The client decodes it and renders interactive visuals, mathematics and motion. AI stays outside production.</desc>
+<rect width="800" height="360" fill="#fff"/>
+<g font-family="system-ui,Arial,sans-serif" fill="#000">
+<text x="32" y="37" font-size="24" font-weight="700">One lesson. Local rendering.</text>
+<text x="32" y="61" font-size="14" fill="#555">Instruction-based media, not a stream of recorded frames</text>
+<g stroke="#000" stroke-width="1.5" fill="#fff"><rect x="32" y="89" width="342" height="205" rx="8" stroke-dasharray="5 5"/><rect x="426" y="89" width="342" height="205" rx="8" stroke-dasharray="5 5"/><rect x="53" y="140" width="300" height="50" rx="5"/><rect x="53" y="217" width="300" height="50" rx="5"/><rect x="447" y="140" width="300" height="50" rx="5"/><rect x="447" y="217" width="300" height="50" rx="5"/></g>
+<g font-size="12" font-weight="700" letter-spacing="1"><text x="53" y="116">LOCAL CREATION</text><text x="447" y="116">STUDENT APPLICATION</text></g>
+<g font-size="16" font-weight="600" text-anchor="middle"><text x="203" y="161">Authoring + Caretaker</text><text x="203" y="238">Protocol + Codec</text><text x="597" y="161">Client decoder</text><text x="597" y="238">Engine + Player</text></g>
+<g font-size="12" text-anchor="middle" fill="#555"><text x="203" y="178">Plan, illustrate, narrate, review</text><text x="203" y="255">Validate, encode, compress</text><text x="597" y="178">Decode versioned instructions</text><text x="597" y="255">Draw, animate, interact</text></g>
+<g stroke="#000" stroke-width="1.6" fill="none"><path d="M203 190v27m-5-6 5 6 5-6"/><path d="M353 242h47v-77h47m-6-5 6 5-6 5"/><path d="M597 190v27m-5-6 5 6 5-6"/></g>
+<rect x="384" y="187" width="32" height="35" rx="3" fill="#fff" stroke="#000"/><path d="M391 195h18m-18 7h18m-18 7h12" stroke="#000" stroke-width="1.5"/><text x="400" y="315" text-anchor="middle" font-size="14" font-weight="600">Compact lesson + optional assets</text><text x="400" y="336" text-anchor="middle" font-size="12" fill="#555">AI remains outside the production player.</text>
+</g></svg>

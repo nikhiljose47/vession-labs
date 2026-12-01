@@ -71,7 +71,7 @@ Recorded here so that the capability registry, the authoring docs and this file 
 | Linked-part kinematics (linkage/gear ratio, lever, pendulum, piston, airfoil) | 05 item 4 | Needs a bounded constraint pattern or authoring-generated formulas through the evaluator. Now expressible with ADR 0036 scene time plus `DRAG_PARAM`, so it is an **authoring** exercise first: try it in a lesson before adding anything to the runtime. |
 | `FLOW` particles | 05 item 4 | The brief itself says only if B01-c path motion plus authoring reuse cannot satisfy a concrete scene. Path following now exists; no scene has been attempted. |
 | Pinch/zoom gesture | 05 item 5 | Still single-pointer only. A multi-touch layer is a separate decision, and the brief marks it optional. |
-| Interaction-state leakage across seek, branch and scene exit | 05 item 3 | Partly inherited from ADR 0035. **Not re-verified** against `DRAG_PARAM`: a simulation variable a student dragged is persistent state and will survive a seek, which may or may not be the wanted behaviour per lesson. Needs a decision and a test. |
+| Interaction-state leakage across seek, branch and scene exit | 05 item 3 | Learner changes to simulation variables are transient for the current playback pass. A main-playlist seek reconstructs authored values; a remediation branch owns a separate `SceneState` and is discarded on exit; moving to another main scene creates fresh state. This matches the existing `PlaybackController` contract. A regression test now pins seek reconstruction; branch disposal and scene-entry isolation follow the same explicit state boundaries. |
 | Vector effects: fill-rule, independent fill/stroke opacity, gradients, clipping | 06 C01 | A style-flag and palette change, i.e. the most wire-sensitive area in the repo. Deserves its own ADR and its own increment; nothing here touches it. |
 | Typeset formulas | 06 C02 | **Blocked on the owner.** It needs a maths-renderer dependency, and the brief requires bundle and cold-start impact to be measured before adoption. Until then the existing `FORMULA` plain-text fallback stands. |
 | Projected part assemblies with part ids, picking and exploded views | 06 C03 | `solids.ts` and ADR 0034 give shaded projected solids, not a part hierarchy with a mesh descriptor. It also inherits the ADR 0036 derived layer for orientation. Large enough to need its own design note and ADR. |
@@ -83,8 +83,9 @@ Recorded here so that the capability registry, the authoring docs and this file 
 
 **NOT RUN**, and not to be reported otherwise:
 
-* No new test covers `ANIMATE_REPEAT`, `PATH_FOLLOW` or `DRAG_PARAM`. Existing tests show no
-  regression; they say nothing about whether the new code is correct.
+* No new test covers the motion sampling behavior of `ANIMATE_REPEAT`, `PATH_FOLLOW` or the pointer
+  mapping of `DRAG_PARAM`. A simulation playback regression test now confirms learner-edited values
+  are reconstructed from authored events after seek.
 * Nothing here has been watched in a browser. jsdom cannot hit-test, so `DRAG_PARAM` in particular
   is unverified where it matters most: `npm run build && npm run demo` is the only honest check.
 * No lesson uses any of the four features added by ADR 0036 and this one, so no byte-count or

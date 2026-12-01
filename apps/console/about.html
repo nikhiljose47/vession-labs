@@ -19,7 +19,8 @@
             <li><a href="#teaching">Visual teaching</a></li>
             <li><a href="#touch">Learn by touching</a></li>
             <li><a href="#screens">Many screens</a></li>
-            <li><a href="#data">Small data</a></li>
+            <li><a href="#data">Performance</a></li>
+            <li><a href="#roadmap">Roadmap</a></li>
             <li><a href="#compare">vs video</a></li>
             <li><a href="#subjects">Subjects</a></li>
             <li><a href="#caretaker">Caretaker</a></li>
@@ -79,16 +80,16 @@
             <figcaption><strong>The same lesson at 390 px wide.</strong> Solids tilted to show their undersides. Emulated, not a real phone. Frame at 1:19.</figcaption>
           </figure>
         </div>
-        <p class="note"><strong>In progress:</strong> the free-angle chord and tap-a-face questions run in the demo today, but they are not yet recorded in the capability registry (<code>knowledge/interaction-capabilities.json</code>), which still lists face picking as not implemented, and they are not committed. Treat them as work in progress until that file says IMPLEMENTED.</p>
-        <p class="note">Captured 2026-12-01 by <code>caretaker review</code> and the Console player from the working tree, which includes changes that are not yet committed or approved. Frames are chosen moments, not video. The review also reports no horizontal overflow, round circles and AA text contrast at five sizes; teaching quality and mathematics still need a person to watch the lesson.</p>
+        <p class="note">The capability registry is the current source of truth for implemented interactions. This page shows captured examples; touch, stylus, physical-device and screen-reader review remain <strong>NOT RUN</strong>.</p>
+        <p class="note">Frame captures are selected moments, not video. Automated layout checks do not verify teaching quality or mathematical correctness.</p>
       </section>
 
       <!-- 2. How it works -->
       <section id="how" class="reveal" aria-labelledby="h-how">
         <h2 id="h-how">How it works</h2>
         <figure class="wide">
-          <img src="/apps/console/assets/02-pipeline.svg" width="800" height="260" alt="Authoring to compact encoding to local playback" loading="lazy">
-          <figcaption>Four steps from a chapter to a lesson that plays on the device.</figcaption>
+          <img src="/apps/console/assets/09-engine-pipeline.svg" width="800" height="360" alt="Vession architecture: local authoring and encoding produces compact lesson data, then the client decodes and renders it with no AI in the production player" loading="lazy">
+          <figcaption>Authoring and the optional Caretaker stay on the creation side; the student player decodes and renders locally.</figcaption>
         </figure>
         <ol class="steps">
           <li><strong>Author.</strong> A lesson is written in one JSON format (<code>schemaVersion: 1</code>) and checked by the validator. Lesson text is always treated as untrusted data.</li>
@@ -184,35 +185,50 @@
 
       <!-- 6. Small data -->
       <section id="data" class="reveal" aria-labelledby="h-data">
-        <h2 id="h-data">Small data, rich lessons</h2>
+        <h2 id="h-data">Measured performance and payload</h2>
         <div class="split">
           <figure>
-            <img src="/apps/console/assets/07-payload.svg" width="800" height="300" alt="Historical 61-second demo: 2,719 binary bytes and 1,516 gzip bytes, no assets or audio" loading="lazy">
-            <figcaption>Reported December 1 baseline. Not a 15-minute benchmark.</figcaption>
+            <img src="/apps/console/assets/10-performance-snapshot.svg" width="800" height="340" alt="Reported desktop results: about 60 frames per second capped, 15 to 36 milliseconds to first frame, 18.1 millisecond highest seek p95, and zero frames over 33 milliseconds in 12,721 frames" loading="lazy">
+            <figcaption>Reported December 1, 2026. Desktop headless Chromium, software rendering capped at 60 FPS.</figcaption>
           </figure>
           <div>
             <table class="facts">
-              <caption>Reported 2026-12-01 baseline (historical)</caption>
+              <caption>Reported desktop playback baseline</caption>
               <tbody>
-                <tr><th scope="row">Duration</th><td>61.0 seconds</td></tr>
-                <tr><th scope="row">Content</th><td>2 scenes, 42 events, 610 ticks</td></tr>
-                <tr><th scope="row">Binary</th><td>2,719 bytes</td></tr>
-                <tr><th scope="row">Gzip</th><td>1,516 bytes</td></tr>
-                <tr><th scope="row">Excluded</th><td>no assets, no audio</td></tr>
+                <tr><th scope="row">Cadence</th><td>about 60 FPS (capped)</td></tr>
+                <tr><th scope="row">First frame</th><td>15–36 ms</td></tr>
+                <tr><th scope="row">Seek p95</th><td>18.1 ms highest reported</td></tr>
+                <tr><th scope="row">Slow frames</th><td>0 / 12,721 over 33 ms</td></tr>
               </tbody>
             </table>
             <table class="facts">
-              <caption>Current demo, measured 2026-12-01 (working tree)</caption>
+              <caption>Reported lesson payloads</caption>
               <tbody>
-                <tr><th scope="row">Duration</th><td>91.0 seconds (910 ticks)</td></tr>
-                <tr><th scope="row">Content</th><td>3 scenes, 83 events</td></tr>
-                <tr><th scope="row">Binary</th><td>4,734 bytes</td></tr>
-                <tr><th scope="row">Gzip</th><td>2,384 bytes</td></tr>
-                <tr><th scope="row">Excluded</th><td>no assets, no audio</td></tr>
+                <tr><th scope="row">Short demos</th><td>867–2,507 B raw</td></tr>
+                <tr><th scope="row">91-second demo</th><td>4,734 B raw / 2,384 B gzip</td></tr>
+                <tr><th scope="row">Playback scope</th><td>Two 91 s demos fully at 2×; first 240 s of a 900 s fixture at 2×</td></tr>
+                <tr><th scope="row">15-minute target</th><td>Under 100,000 B; not yet demonstrated</td></tr>
               </tbody>
             </table>
-            <p class="note">The demo has since grown from two scenes to three, so the two tables describe different lessons and cannot be compared. The second was taken from <code>vession compile</code> and <code>vession stats</code> on this machine. Still not a 15-minute benchmark.</p>
-            <p class="note"><strong>Target, not a guarantee:</strong> under 100 KB for a typical 15-minute visual lesson, excluding audio and heavy assets. This is <strong>unverified</strong>; the figures above are for one minute and must not be scaled up. No newer measurement of this demo exists in the project log, so none is shown here.</p>
+            <p class="note">These are reported figures, not a new run. The 900-second fixture was played for only its first four minutes. Measurements exclude runtime, narration and heavy assets unless stated otherwise; do not extrapolate short lessons to 15 minutes.</p>
+          </div>
+        </div>
+      </section>
+
+      <section id="roadmap" class="reveal" aria-labelledby="h-roadmap">
+        <h2 id="h-roadmap">What we are improving next</h2>
+        <div class="split">
+          <figure>
+            <img src="/apps/console/assets/11-roadmap.svg" width="800" height="360" alt="Roadmap: engine capabilities implemented with limits, performance evidence partial, teaching quality and reliable AI authoring next, production readiness pending" loading="lazy">
+            <figcaption>Engine breadth is the starting point; complete teaching experiences and review evidence are next.</figcaption>
+          </figure>
+          <div>
+            <ul>
+              <li><strong>Teaching quality:</strong> complete native references for heart and circulation, aircraft and flight, and crystal structure, with one full 15-minute lesson.</li>
+              <li><strong>Reliable authoring:</strong> keep prompts aligned with the runtime, render drafts in the real player, and use vision critique only when a compatible provider exists.</li>
+              <li><strong>Release readiness:</strong> subject-expert, accessibility, device, narration-sync and integration review remain required.</li>
+            </ul>
+            <p><a class="btn" href="/docs/roadmap.md">Read the roadmap</a> <a class="btn" href="/docs/performance.md">Read performance details</a></p>
           </div>
         </div>
       </section>

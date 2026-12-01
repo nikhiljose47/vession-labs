@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 340" role="img" aria-labelledby="title desc">
+<title id="title">Vession desktop benchmark snapshot</title><desc id="desc">Reported December 1 2026, Windows headless Chromium capped at 60 frames per second. First frame 15 to 36 milliseconds, highest seek p95 18.1 milliseconds, zero frames over 33 milliseconds out of 12721 in three runs. The 15 minute fixture was played only for its first four minutes.</desc>
+<rect width="800" height="340" fill="#fff"/><g fill="#000" font-family="system-ui,Arial,sans-serif">
+<text x="32" y="35" font-size="23" font-weight="700">Desktop performance snapshot</text><text x="32" y="58" font-size="13" fill="#555">Reported 2026-12-01 · Windows · headless Chromium · software rendering</text>
+<g stroke="#bbb" fill="none"><rect x="32" y="80" width="354" height="84" rx="5"/><rect x="414" y="80" width="354" height="84" rx="5"/><rect x="32" y="180" width="354" height="84" rx="5"/><rect x="414" y="180" width="354" height="84" rx="5"/></g>
+<g font-size="28" font-weight="700"><text x="52" y="120">~60 FPS</text><text x="434" y="120">15–36 ms</text><text x="52" y="220">18.1 ms</text><text x="434" y="220">0 / 12,721</text></g>
+<g font-size="14" fill="#555"><text x="52" y="145">Benchmark capped at 60 FPS</text><text x="434" y="145">Mount to first frame</text><text x="52" y="245">Highest reported seek p95</text><text x="434" y="245">Frames over 33 ms in main runs</text></g>
+<text x="32" y="290" font-size="13">Two full 91 s demos + first 240 s of a 900 s fixture, all at 2× speed.</text><text x="32" y="312" font-size="13" fill="#555">Not a phone, heavy-scene, or full 15-minute playback benchmark.</text>
+</g></svg>

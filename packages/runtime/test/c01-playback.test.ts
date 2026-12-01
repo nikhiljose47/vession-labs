@@ -41,4 +41,16 @@ describe('C01 simulation playback policies', () => {
     player.frame(0);
     expect(player.frame(0).state.objects.get(1)?.geom).toEqual([500, 350, 2]);
   });
+
+  it('rebuilds learner-edited values from authored events after seeking', async () => {
+    const player = controller(2);
+    player.play(0);
+    player.frame(0);
+    expect(player.setSimulationVariable(1, 1, 2000, 1)).toBe(true);
+    expect(player.frame(1).state.simulations.get(1)?.values.get(1)).toBe(2000);
+
+    const frame = await player.seek(50, () => 10);
+    expect(frame.state.simulations.get(1)?.values.get(1)).toBe(1000);
+    expect(frame.state.objects.get(1)?.geom).toEqual([500, 350, 2]);
+  });
 });

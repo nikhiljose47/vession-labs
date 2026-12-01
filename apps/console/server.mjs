@@ -313,9 +313,11 @@ function aboutMeta() {
 function allowedStatic(pathname) {
   if (pathname === '/node_modules/katex/dist/katex.mjs') return pathname.slice(1);
   if (['/apps/console/console.js', '/apps/console/about.js', '/apps/console/about.css'].includes(pathname)) return pathname.slice(1);
-  if (/^\/apps\/console\/assets\/0[1-8]-[a-z]+\.svg$/.test(pathname)) return pathname.slice(1);
+  if (/^\/apps\/console\/assets\/(?:0[1-8]-[a-z]+|09-engine-pipeline|10-performance-snapshot|11-roadmap)\.svg$/.test(pathname)) return pathname.slice(1);
   if (/^\/apps\/console\/prompt-kit\/(index\.json|0[1-3]-[A-Z-]+\.md|subjects\/[0-5][0-9]-[a-z-]+\.md)$/.test(pathname)) return pathname.slice(1);
   if (pathname === '/docs/external-authoring/authoring-reference.md') return pathname.slice(1);
+  if (/^\/docs\/(about-engine|performance|roadmap)\.md$/.test(pathname)) return pathname.slice(1);
+  if (/^\/docs\/assets\/vession\/(engine-pipeline|performance-snapshot|roadmap)\.svg$/.test(pathname)) return pathname.slice(1);
   if (/^\/apps\/console\/assets\/shots\/[a-z-]+\.(png|jpg)$/.test(pathname)) return pathname.slice(1);
   const match = /^\/packages\/(protocol|codec|runtime|player)\/dist\/[A-Za-z0-9_./-]+\.m?js$/.exec(pathname);
   return match ? pathname.slice(1) : null;

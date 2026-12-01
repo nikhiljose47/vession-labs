@@ -1,8 +1,15 @@
 import { MANDATORY_CAPABILITIES } from '../capabilities.js';
+import type { CborValue } from '../cbor.js';
 import type { IrLesson } from '../ir.js';
 import { AssetKind, InteractionFlag, InteractionMode, ObjectType } from '../objects.js';
 import { Op } from '../opcodes.js';
 import { isArr } from './context.js';
+
+/** Expression op 12, scene-local playback time (ADR 0036). */
+const EXPR_SCENE_TIME = 12;
+
+const readsSceneTime = (expr: CborValue): boolean =>
+  isArr(expr) && (expr[0] === EXPR_SCENE_TIME || expr.some((node) => readsSceneTime(node)));
 
 /** Derive the required capability list from what the lesson actually uses (spec 02 section 8). */
 export function deriveCapabilities(lesson: IrLesson): string[] {
@@ -13,6 +20,12 @@ export function deriveCapabilities(lesson: IrLesson): string[] {
     if (a.kind === AssetKind.MODEL) caps.add('model3d');
   }
   if (lesson.narration.some((n) => n.audioAssetId !== null)) caps.add('audio-recorded');
+  /*
+   * `motion2` covers what a player built before B01 cannot read (ADR 0036): a binding driven by
+   * scene time, which such a player would evaluate as an error and leave frozen at its baseline.
+   * A simulation with no time-dependent binding declares `simulations` alone and plays anywhere.
+   */
+  if (lesson.simulations.some((sim) => sim.bindings.some((b) => readsSceneTime(b.expr)))) caps.add('motion2');
 
   for (const scene of lesson.scenes) {
     for (const e of scene.events) {
@@ -39,6 +52,8 @@ export function deriveCapabilities(lesson: IrLesson): string[] {
           break;
         }
         case Op.SIM_START: caps.add('simulations'); break;
+        // B01-b/B01-c: an older player rejects these opcodes outright, so they join `motion2`.
+        case Op.ANIMATE_REPEAT: case Op.PATH_FOLLOW: caps.add('motion2'); break;
         case Op.BRANCH: caps.add('branches'); break;
         case Op.FOCUS: caps.add('focus'); break;
         case Op.MORPH: caps.add('morph'); break;

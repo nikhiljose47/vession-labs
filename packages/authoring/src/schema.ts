@@ -116,6 +116,14 @@ const EVENTS: Schema[] = [
   event('ANIMATE', {
     id: slug, property: between(1, 5), to: { anyOf: [int, tuple(int, int)] }, duration: nonNeg, easing: between(0, 3),
   }, ['id', 'property', 'to', 'duration', 'easing']),
+  event('ANIMATE_REPEAT', {
+    id: slug, property: between(1, 5), to: { anyOf: [int, tuple(int, int)] }, duration: nonNeg,
+    easing: between(0, 3), repeat: between(1, 1024), mode: between(0, 1), delay: nonNeg,
+  }, ['id', 'property', 'to', 'duration', 'easing', 'repeat', 'mode', 'delay']),
+  event('PATH_FOLLOW', {
+    id: slug, path: slug, start: between(0, 1000), end: between(0, 1000), duration: nonNeg,
+    easing: between(0, 3), flags: between(0, 7), repeat: between(1, 1024),
+  }, ['id', 'path', 'start', 'end', 'duration', 'easing', 'flags', 'repeat']),
   event('REVEAL', { id: slug, duration: nonNeg, mode: between(0, 2) }, ['id', 'duration', 'mode']),
   event('MORPH', { id: slug, geom: geomArray, duration: nonNeg, easing: between(0, 3) }, ['id', 'geom', 'duration', 'easing']),
   event('FOCUS', { id: orNull(slug), duration: nonNeg, dim: between(0, 1000) }, ['id', 'duration', 'dim']),
@@ -137,7 +145,7 @@ const EVENTS: Schema[] = [
   event('SET_TEXT', { id: slug, text }, ['id', 'text']),
   event('INTERACT', {
     // `target` names another object, or for PICK_FACE is the one-based face index (ADR 0035).
-    interaction: pos, mode: between(1, 7), object: slug, target: { anyOf: [nil, slug, pos] }, prompt: text,
+    interaction: pos, mode: between(1, 8), object: slug, target: { anyOf: [nil, slug, pos] }, prompt: text,
     flags: between(0, 31), snap: nonNeg, bounds: { type: 'array', maxItems: 4, items: int }, success: text, retry: text,
   }, ['interaction', 'mode', 'object', 'target', 'prompt', 'flags', 'snap', 'bounds', 'success', 'retry']),
   event('END', {}),

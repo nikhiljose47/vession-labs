@@ -87,6 +87,8 @@ beforeEach(() => {
     geometry: (id) => (id === 5 ? [100, 100, 50] : id === 1 ? [50, 80, 150, 80] : null),
     orientation: () => orientation,
     setOrientation: (_id, value) => { orientation = value ?? [0, 0]; },
+    simVariable: () => null,
+    setSimVariable: () => false,
   };
   controller = new InteractionController(host);
 });

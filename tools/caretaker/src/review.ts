@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { existsSync, lstatSync, mkdirSync, readFileSync, readdirSync, realpathSync, writeFileSync } from 'node:fs';
 import { isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { compile } from '@vession/authoring';
@@ -261,6 +262,19 @@ export async function runReview(root: string, options: ReviewOptions): Promise<{
     '', '| Dimension | Weight | Score | Status | Automated evidence |', '|---|---|---|---|---|',
     ...vqi.dimensions.map((d) => `| ${d.label} | ${d.weight} | ${d.score ?? '-'} | ${d.status} | ${d.automatedEvidence.join(', ') || '-'} |`),
   ] });
+
+  // Critique pack: the actual rendered frames, listed for a vision-capable reviewer. Nothing is sent anywhere from here.
+  try {
+    const shots = readdirSync(join(evidence, 'screens')).filter((f) => f.endsWith('.png')).sort();
+    writeFileSync(join(evidence, 'critique-request.md'), [
+      '# Rendered-frame critique request (not yet answered)', '',
+      `Lesson: ${options.lesson}. Source revision (sha256 prefix of the source file): ${createHash('sha256').update(text).digest('hex').slice(0, 12)}. Frames below are files in evidence/screens/, named scene-tTICK-WIDTHxHEIGHT.`, '',
+      ...shots.map((f) => `- screens/${f}`), '',
+      'Judge the IMAGES, not the source, on observable criteria: correctness (hard gate; stop and report if a fact or geometry is wrong), recognisability and composition, progressive explanation, useful motion, meaningful direct interaction, legibility at 320 px, clipped or overlapping labels. One critique pass, then at most one targeted repair pass; preserve approved scenes and narration. Do not invent scores.',
+    ].join(String.fromCharCode(10)) + String.fromCharCode(10));
+    report.artifacts.push('evidence/critique-request.md');
+  } catch { /* the pack is optional evidence */ }
+  add('Vision critique', 'NOT RUN', 'no vision-capable provider reviewed the frames; evidence/critique-request.md lists them for one (the command provider is text-only). Visual review is UNVERIFIED by a model.');
 
   report.findings = { automated, human: [], modelJudged: [] };
   report.extra = extra;

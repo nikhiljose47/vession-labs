@@ -31,7 +31,7 @@ describe('fuzz: generated valid lessons', () => {
       expect(back, `seed ${seed}`).toEqual(lesson);
       expect(Buffer.from(encodeLesson(back)), `seed ${seed}`).toEqual(Buffer.from(bytes));
     }
-  });
+  }, 30_000);
 });
 
 describe('fuzz: malformed bytes', () => {

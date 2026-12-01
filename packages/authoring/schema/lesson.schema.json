@@ -1454,6 +1454,142 @@
                     "tick",
                     "op",
                     "id",
+                    "property",
+                    "to",
+                    "duration",
+                    "easing",
+                    "repeat",
+                    "mode",
+                    "delay"
+                  ],
+                  "properties": {
+                    "tick": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "op": {
+                      "const": "ANIMATE_REPEAT"
+                    },
+                    "id": {
+                      "$ref": "#/$defs/slug"
+                    },
+                    "property": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 5
+                    },
+                    "to": {
+                      "anyOf": [
+                        {
+                          "type": "integer"
+                        },
+                        {
+                          "type": "array",
+                          "prefixItems": [
+                            {
+                              "type": "integer"
+                            },
+                            {
+                              "type": "integer"
+                            }
+                          ],
+                          "minItems": 2,
+                          "items": false
+                        }
+                      ]
+                    },
+                    "duration": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "easing": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 3
+                    },
+                    "repeat": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 1024
+                    },
+                    "mode": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 1
+                    },
+                    "delay": {
+                      "type": "integer",
+                      "minimum": 0
+                    }
+                  }
+                },
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "tick",
+                    "op",
+                    "id",
+                    "path",
+                    "start",
+                    "end",
+                    "duration",
+                    "easing",
+                    "flags",
+                    "repeat"
+                  ],
+                  "properties": {
+                    "tick": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "op": {
+                      "const": "PATH_FOLLOW"
+                    },
+                    "id": {
+                      "$ref": "#/$defs/slug"
+                    },
+                    "path": {
+                      "$ref": "#/$defs/slug"
+                    },
+                    "start": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 1000
+                    },
+                    "end": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 1000
+                    },
+                    "duration": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "easing": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 3
+                    },
+                    "flags": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 7
+                    },
+                    "repeat": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 1024
+                    }
+                  }
+                },
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "tick",
+                    "op",
+                    "id",
                     "duration",
                     "mode"
                   ],
@@ -1983,7 +2119,7 @@
                     "mode": {
                       "type": "integer",
                       "minimum": 1,
-                      "maximum": 7
+                      "maximum": 8
                     },
                     "object": {
                       "$ref": "#/$defs/slug"

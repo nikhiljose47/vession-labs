@@ -27,6 +27,8 @@ export const LIMITS = {
   maxSimulations: 50,
   maxSimVariables: 32,
   maxSimBindings: 128,
+  /** Bounded iteration count for ANIMATE_REPEAT and PATH_FOLLOW (B01). */
+  maxMotionRepeats: 1024,
   maxExprDepth: 16,
   maxExprNodes: 128,
   maxCborNesting: 32,

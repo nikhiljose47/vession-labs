@@ -4,6 +4,8 @@ import {
   type CborValue, type IrEvent, type IrLesson, type IrScene,
 } from '@vession/protocol';
 import { ease, lerp, progress } from './easing.js';
+import { trackEnd, trackRestingProgress } from './motion.js';
+import { followerOrigin, pathPolyline, samplePolyline } from './path-motion.js';
 import type { Camera, CameraView, SceneObject, SceneState } from './state.js';
 import { startSimulation, setSimulationValues } from './simulation.js';
 
@@ -88,16 +90,25 @@ function removeObjects(state: SceneState, roots: readonly number[]): void {
 
 /** Drop tracks and highlights that have finished by `tick`; their end values are already applied. */
 function pruneFinished(state: SceneState, tick: number): void {
-  if (state.tracks.some((t) => t.startTick + t.durationTicks <= tick)) {
-    state.tracks = state.tracks.filter((t) => t.startTick + t.durationTicks > tick);
+  if (state.tracks.some((t) => trackEnd(t) <= tick)) {
+    state.tracks = state.tracks.filter((t) => trackEnd(t) > tick);
   }
   if (state.highlights.some((h) => h.startTick + h.durationTicks <= tick)) {
     state.highlights = state.highlights.filter((h) => h.startTick + h.durationTicks > tick);
   }
 }
 
-const dropTracks = (state: SceneState, objectId: number, kind: 'animate' | 'morph', property: number): void => {
+const dropTracks = (state: SceneState, objectId: number, kind: 'animate' | 'morph' | 'path', property: number): void => {
   state.tracks = state.tracks.filter((t) => !(t.objectId === objectId && t.kind === kind && t.property === property));
+};
+
+/**
+ * Path motion writes the same transient channels as ANIMATE translation and rotation, so a later
+ * ANIMATE of either replaces it (B01-c). Validation already rejects an authored overlap.
+ */
+const dropPathTracks = (state: SceneState, objectId: number, property: number): void => {
+  if (property !== AnimProperty.TRANSLATION && property !== AnimProperty.ROTATION) return;
+  state.tracks = state.tracks.filter((t) => !(t.objectId === objectId && t.kind === 'path'));
 };
 
 /**
@@ -246,7 +257,72 @@ export function applyEvent(state: SceneState, e: IrEvent, ctx: ReducerContext): 
         default: return fail(`unknown ANIMATE property ${property}`);
       }
       dropTracks(state, o.id, 'animate', property);
+      dropPathTracks(state, o.id, property);
       if (duration > 0) state.tracks.push({ objectId: o.id, kind: 'animate', property, from, to: copy(to), startTick: e.tick, durationTicks: duration, easing });
+      return;
+    }
+
+    case Op.ANIMATE_REPEAT: {
+      const o = object(state, f[0]);
+      const [, property, to, duration, easing, repeatCount, repeatMode, startDelayTicks] =
+        f as [number, number, CborValue, number, number, number, number, number];
+      const m = o.motion;
+      let from: CborValue;
+      switch (property) {
+        case AnimProperty.TRANSLATION: from = [...m.translate]; break;
+        case AnimProperty.ROTATION: from = m.rotation ?? o.style.rotation; break;
+        case AnimProperty.SCALE: from = m.scale; break;
+        case AnimProperty.OPACITY: from = m.opacity ?? o.style.opacity; break;
+        case AnimProperty.ORIENTATION_3D: from = [...m.orientation]; break;
+        default: return fail(`unknown ANIMATE_REPEAT property ${property}`);
+      }
+      // The resting pose is applied at once, exactly as ANIMATE applies its end value: a
+      // ping-pong with an even iteration count comes back to where it started.
+      const resting = trackRestingProgress({ objectId: o.id, kind: 'animate', property, from, to, startTick: e.tick, durationTicks: duration, easing, repeatCount, repeatMode });
+      const end = resting === 1 ? to : from;
+      switch (property) {
+        case AnimProperty.TRANSLATION: m.translate = [...(end as [number, number])]; break;
+        case AnimProperty.ROTATION: m.rotation = end as number; break;
+        case AnimProperty.SCALE: m.scale = end as number; break;
+        case AnimProperty.OPACITY: m.opacity = end as number; break;
+        case AnimProperty.ORIENTATION_3D: m.orientation = [...(end as [number, number])]; break;
+      }
+      dropTracks(state, o.id, 'animate', property);
+      dropPathTracks(state, o.id, property);
+      if (duration > 0 && repeatCount > 0) {
+        state.tracks.push({
+          objectId: o.id, kind: 'animate', property, from, to: copy(to), startTick: e.tick,
+          durationTicks: duration, easing, repeatCount, repeatMode, startDelayTicks,
+        });
+      }
+      return;
+    }
+
+    case Op.PATH_FOLLOW: {
+      const o = object(state, f[0]);
+      const path = object(state, f[1]);
+      const [, , fromProgress, toProgress, duration, easing, flags, repeatCount] =
+        f as [number, number, number, number, number, number, number, number];
+      // The path geometry is snapshotted here: moving the path afterwards does not move the
+      // follower, and nothing in the track refers back to a live object.
+      const pathGeom = copy(path.geom);
+      const origin = followerOrigin(o.type, o.geom);
+      const track = {
+        objectId: o.id, kind: 'path' as const, property: AnimProperty.TRANSLATION,
+        from: fromProgress, to: toProgress, startTick: e.tick, durationTicks: duration, easing,
+        repeatCount, repeatMode: (flags & 4) !== 0 ? 1 : 0, startDelayTicks: 0,
+        pathGeom, pathType: path.type, pathFlags: flags, origin,
+      };
+      // Resting pose first, so a finished or zero-length motion still leaves the object in place.
+      const restProgress = trackRestingProgress(track);
+      let milli = fromProgress + (toProgress - fromProgress) * restProgress;
+      if ((flags & 2) !== 0) milli = 1000 - milli;
+      const sample = samplePolyline(pathPolyline(path.type, pathGeom), milli / 1000);
+      o.motion.translate = [Math.round(sample.x - origin[0]), Math.round(sample.y - origin[1])];
+      if ((flags & 1) !== 0) o.motion.rotation = sample.angleTenths;
+      dropTracks(state, o.id, 'animate', AnimProperty.TRANSLATION);
+      dropPathTracks(state, o.id, AnimProperty.TRANSLATION);
+      if (duration > 0 && repeatCount > 0) state.tracks.push(track);
       return;
     }
 

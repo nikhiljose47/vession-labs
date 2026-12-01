@@ -20,7 +20,9 @@ describe('C01 bounded expression evaluation', () => {
     expect(() => evaluateExpression([1, 5], vars)).toThrow(ExpressionError);
     expect(() => evaluateExpression([5, [0, 1000], [0, 0]], vars)).toThrow(/zero/);
     expect(() => evaluateExpression([6, [0, -1]], vars)).toThrow(/nonnegative/);
-    expect(() => evaluateExpression([12], vars)).toThrow(/Unknown/);
+    expect(() => evaluateExpression([14], vars)).toThrow(/Unknown/);
+    // Op 12 exists since ADR 0036 but is an error wherever no scene clock was supplied.
+    expect(() => evaluateExpression([12], vars)).toThrow(/Scene time is not available/);
     let deep: unknown = [0, 1];
     for (let i = 0; i < 17; i++) deep = [11, deep];
     expect(() => evaluateExpression(deep as never, vars)).toThrow(/limits/);

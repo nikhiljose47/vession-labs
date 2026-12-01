@@ -1,6 +1,8 @@
 # Exact output contract for the authoring agent
 
 ## Native mode (preferred)
+If a "Vession authoring bundle" accompanies this prompt, native mode is mandatory: author `schemaVersion: 1` from the bundle's reference and examples, copy geometry from the embedded catalog entries instead of re-drawing it, and do not use the proposal envelope below.
+
 Use the existing repository's real schema/version and naming convention. Deliver the complete source file (e.g. `lesson.json` only if that is the actual convention), required reusable assets/references, optional narration plan and questions in the native locations, and a concise authoring report. A course uses the existing manifest if one exists; otherwise provide a separate planning manifest, not a falsely native format. Do not modify approved lessons or embed third-party API keys. Encode/export only with actual tools and only when requested/available.
 
 Authoring report fields: lesson ID, title, class/level, locale, learning objectives, estimated authored duration, scenes, interaction count and completion rules, requested vs implemented capabilities, schema/version and provenance, validator result (pass/fail/not run), compile result, playback status, visual payload bytes measured or unknown, asset/audio bytes separately, assumptions and scientific sources, adaptation gaps. Specify exact run/load path when known. Distinguish authored timeline from extra wall-clock interaction time.

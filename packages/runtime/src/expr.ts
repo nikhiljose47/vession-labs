@@ -5,8 +5,27 @@ export class ExpressionError extends Error {
   constructor(message: string) { super(message); this.name = 'ExpressionError'; }
 }
 
-/** Evaluate protocol AST ops 0-11. Constants/variables use milli units; trig input is degrees. */
-export function evaluateExpression(expression: CborValue, variables: ReadonlyMap<number, number>): number {
+/** AST op that reads scene-local playback time; only valid inside a simulation binding (ADR 0036). */
+export const EXPR_SCENE_TIME = 12;
+/** AST op for a non-negative remainder, so a sawtooth needs no loop construct (ADR 0036). */
+export const EXPR_MOD = 13;
+
+/**
+ * True when an expression reads scene time anywhere. A binding for which this holds is evaluated
+ * in the derived sampling pass, never written into persistent scene state (ADR 0036 section 3).
+ */
+export function readsSceneTime(expression: CborValue): boolean {
+  if (!Array.isArray(expression)) return false;
+  if (expression[0] === EXPR_SCENE_TIME) return true;
+  return expression.some((node) => readsSceneTime(node));
+}
+
+/**
+ * Evaluate protocol AST ops 0-13. Constants/variables use milli units; trig input is degrees.
+ * `timeMilli` is scene-local playback time in milli ticks; leaving it undefined makes op 12 an
+ * error, so a time-dependent expression can never be evaluated in a context that has no clock.
+ */
+export function evaluateExpression(expression: CborValue, variables: ReadonlyMap<number, number>, timeMilli?: number): number {
   let nodes = 0;
   const visit = (node: CborValue, depth: number): number => {
     if (depth > 16 || ++nodes > 128 || !Array.isArray(node) || typeof node[0] !== 'number') {
@@ -38,6 +57,15 @@ export function evaluateExpression(expression: CborValue, variables: ReadonlyMap
       case 9: result = Math.min(arg(1), arg(2)); break;
       case 10: result = Math.max(arg(1), arg(2)); break;
       case 11: result = Math.abs(arg(1)); break;
+      case EXPR_SCENE_TIME:
+        if (node.length !== 1) throw new ExpressionError('Scene time takes no operands');
+        if (timeMilli === undefined) throw new ExpressionError('Scene time is not available in this expression');
+        result = timeMilli; break;
+      case EXPR_MOD: {
+        const value = arg(1), period = arg(2);
+        if (period <= 0) throw new ExpressionError('Modulo requires a positive divisor');
+        result = ((value % period) + period) % period; break;
+      }
       default: throw new ExpressionError(`Unknown expression operation ${op}`);
     }
     if (!Number.isFinite(result) || Math.abs(result) > Number.MAX_SAFE_INTEGER) throw new ExpressionError('Expression result is outside the safe numeric range');

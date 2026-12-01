@@ -21,6 +21,10 @@ export interface InteractionHost {
   orientation(objectId: number): readonly [number, number];
   /** Set (or with null clear) the learner's orientation override for a solid, then redraw. */
   setOrientation(objectId: number, value: readonly [number, number] | null): void;
+  /** The bounded definition of a simulation variable, for DRAG_PARAM (B02). */
+  simVariable(simId: number, varId: number): { minMilli: number; maxMilli: number; stepMilli: number; valueMilli: number } | null;
+  /** Drive a simulation variable from a parameter drag; false if the evaluator rejected it. */
+  setSimVariable(simId: number, varId: number, valueMilli: number): boolean;
 }
 
 const KEY_STEP = 10;
@@ -42,6 +46,8 @@ const MIN_SNAP_PX = 6;
 const CHORD_D_LIMIT = 1;
 /** Keyboard step when turning a free-angle chord: 5 degrees. */
 const CHORD_KEY_RADIANS = Math.PI / 36;
+/** DRAG_PARAM: one arrow-key press moves the variable by this fraction of its range. */
+const PARAM_KEY_FRACTION = 0.05;
 
 interface Matrix { a: number; d: number; e: number; f: number; inverse(): Matrix }
 
@@ -448,7 +454,8 @@ export class InteractionController {
   private movable(): boolean {
     const d = this.current;
     return !!d && (d.mode === InteractionMode.DRAG_MOVE || d.mode === InteractionMode.DRAG_DROP
-      || d.mode === InteractionMode.CHORD_DRAG || d.mode === InteractionMode.ROTATE_SOLID) && this.isSvgObject();
+      || d.mode === InteractionMode.CHORD_DRAG || d.mode === InteractionMode.ROTATE_SOLID
+      || d.mode === InteractionMode.DRAG_PARAM) && this.isSvgObject();
   }
 
   private readonly onDown = (e: PointerEvent): void => {
@@ -483,6 +490,9 @@ export class InteractionController {
     const local = this.toLocal(e.clientX, e.clientY);
     if (!local) return;
     if (d?.mode === InteractionMode.CHORD_DRAG) { this.setChordFromPoint(local); return; }
+    // B02: the object itself is not offset. The drag sets a bounded simulation variable and the
+    // existing evaluator re-derives every bound geometry and label from it.
+    if (d?.mode === InteractionMode.DRAG_PARAM) { this.setParamFromPoint(d, local); return; }
     this.offset = this.clamp(local.x - this.startLocal.x, local.y - this.startLocal.y);
     this.applyOffset(); // only this element changes; no board re-render per move
   };
@@ -561,7 +571,7 @@ export class InteractionController {
       if (d.mode === InteractionMode.TAP_REVEAL || d.mode === InteractionMode.TAP_SELECT) { this.onClick(); return; }
       if (d.mode === InteractionMode.PICK_FACE) { this.judgeFace(); return; }
       if (d.mode === InteractionMode.DRAG_DROP) { this.toggleSelect(); return; }
-      if (d.mode === InteractionMode.DRAG_MOVE) this.finish('completed', d.successStringId);
+      if (d.mode === InteractionMode.DRAG_MOVE || d.mode === InteractionMode.DRAG_PARAM) this.finish('completed', d.successStringId);
       if (d.mode === InteractionMode.CHORD_DRAG) this.evaluateChord();
       if (d.mode === InteractionMode.ROTATE_SOLID) this.evaluateSolid(true);
       return;
@@ -573,6 +583,15 @@ export class InteractionController {
       const dpitch = e.key === 'ArrowUp' ? -ROTATE_KEY_TENTHS : e.key === 'ArrowDown' ? ROTATE_KEY_TENTHS : 0;
       this.rotateTo(o[0] + dyaw, o[1] + dpitch);
       this.evaluateSolid(false);
+      return;
+    }
+    if (d.mode === InteractionMode.DRAG_PARAM && this.movable() && e.key.startsWith('Arrow')) {
+      const variable = this.host.simVariable(d.targetId, d.snapRadius);
+      if (!variable) return;
+      consume();
+      const step = Math.max(variable.stepMilli, Math.round((variable.maxMilli - variable.minMilli) * PARAM_KEY_FRACTION));
+      const delta = e.key === 'ArrowRight' || e.key === 'ArrowUp' ? step : -step;
+      this.host.setSimVariable(d.targetId, d.snapRadius, variable.valueMilli + delta);
       return;
     }
     if (d.mode === InteractionMode.CHORD_DRAG && this.movable() && e.key.startsWith('Arrow')) {
@@ -605,6 +624,34 @@ export class InteractionController {
 
   /* ------------------------------------------------------------- outcomes */
 
+  /**
+   * Map a pointer position to a bounded simulation variable (B02). The authored `bounds` rectangle
+   * is the drag extent in logical units; the axis flag picks x or y, the free-angle flag maps the
+   * angle about the rectangle's centre, and with neither the radius from that centre is used.
+   * Clamping, the step grid and every dependent geometry come from the existing evaluator.
+   */
+  private setParamFromPoint(d: InteractionDescriptor, local: { x: number; y: number }): void {
+    const variable = this.host.simVariable(d.targetId, d.snapRadius);
+    const b = d.bounds;
+    if (!variable || b.length !== 4) return;
+    const [x0, y0, x1, y1] = b as [number, number, number, number];
+    const cx = (x0 + x1) / 2, cy = (y0 + y1) / 2;
+    const axis = (d.flags & InteractionFlag.AXIS_MASK) >> InteractionFlag.AXIS_SHIFT;
+    let t: number;
+    if ((d.flags & InteractionFlag.FREE_ANGLE) !== 0) {
+      const degrees = (Math.atan2(local.y - cy, local.x - cx) * 180 / Math.PI + 360) % 360;
+      t = degrees / 360;
+    } else if (axis === InteractionAxis.X) t = (local.x - x0) / (x1 - x0);
+    else if (axis === InteractionAxis.Y) t = (local.y - y0) / (y1 - y0);
+    else {
+      const reach = Math.max(1e-6, Math.min(x1 - x0, y1 - y0) / 2);
+      t = Math.hypot(local.x - cx, local.y - cy) / reach;
+    }
+    const clamped = Math.max(0, Math.min(1, t));
+    const value = Math.round(variable.minMilli + (variable.maxMilli - variable.minMilli) * clamped);
+    this.host.setSimVariable(d.targetId, d.snapRadius, value);
+  }
+
   private evaluate(clientX: number, clientY: number): void {
     const d = this.current;
     if (!d) return;
@@ -615,6 +662,7 @@ export class InteractionController {
     }
     if (d.mode === InteractionMode.CHORD_DRAG) { this.evaluateChord(); return; }
     if (d.mode === InteractionMode.ROTATE_SOLID) { this.evaluateSolid(false); return; }
+    if (d.mode === InteractionMode.DRAG_PARAM) { this.finish('completed', d.successStringId); return; }
     if (d.mode !== InteractionMode.DRAG_DROP) return;
     const m = this.parentMatrix();
     const target = this.targetEl;

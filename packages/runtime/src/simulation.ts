@@ -1,5 +1,5 @@
 import { BindableProperty as P, ObjectType as T, type CborValue, type IrLesson, type IrSimulation } from '@vession/protocol';
-import { evaluateExpression, ExpressionError } from './expr.js';
+import { evaluateExpression, ExpressionError, readsSceneTime } from './expr.js';
 import type { SceneObject, SceneState, SimulationState } from './state.js';
 import { geometryTemplateError } from './template-geometry.js';
 
@@ -62,6 +62,9 @@ function recalculate(state: SceneState, lesson: IrLesson, replacements: Readonly
       if (error) fail(error);
     }
     for (const binding of state.simulationBindings.get(simId) ?? []) {
+      // A time-driven binding belongs to the derived layer (ADR 0036): evaluating it here would
+      // write a single tick's value into persistent state and a seek snapshot would carry it.
+      if (readsSceneTime(binding.expr)) continue;
       const object = state.objects.get(binding.objectId)!;
       const value = evaluateExpression(binding.expr, values);
       if (binding.propertyId === P.ROTATION_TENTHS) rotations.set(object.id, Math.round(value / 100));
@@ -131,4 +134,40 @@ export function resetSimulation(state: SceneState, lesson: IrLesson, simId: numb
   const sim = lesson.simulations.find((item) => item.id === simId);
   if (!sim) return false;
   return setSimulationValues(state, lesson, simId, new Map(sim.variables.map((variable) => [variable.varId, variable.initialMilli])));
+}
+
+/** One object's derived, time-driven simulation output at a tick. Never persisted. */
+export interface SampledSimulation { geom: CborValue | null; rotationTenths: number | null }
+
+/**
+ * Evaluate every time-driven binding at a (possibly fractional) scene tick, on top of the
+ * persistent values already in `state` (ADR 0036 section 3). Pure: it reads scene state and the
+ * tick and mutates nothing, so a seek to the same tick reproduces the same frame exactly.
+ * A binding that fails to evaluate is skipped, leaving that object at its persistent geometry.
+ */
+export function sampleSimulations(state: SceneState, tick: number): Map<number, SampledSimulation> {
+  const out = new Map<number, SampledSimulation>();
+  if (state.simulations.size === 0) return out;
+  const timeMilli = Math.round(Math.max(0, Math.min(state.durationTicks, tick)) * 1000);
+  for (const [simId, run] of state.simulations) {
+    for (const binding of state.simulationBindings.get(simId) ?? []) {
+      if (!readsSceneTime(binding.expr)) continue;
+      const object = state.objects.get(binding.objectId);
+      if (!object) continue;
+      try {
+        const value = evaluateExpression(binding.expr, run.values, timeMilli);
+        const entry = out.get(object.id) ?? { geom: null, rotationTenths: null };
+        if (binding.propertyId === P.ROTATION_TENTHS) entry.rotationTenths = Math.round(value / 100);
+        else {
+          const target = { ...object, geom: structuredClone(entry.geom ?? object.geom) } as SceneObject;
+          setGeometry(target, binding.propertyId, value);
+          entry.geom = target.geom;
+        }
+        out.set(object.id, entry);
+      } catch {
+        // Derived sampling never mutates state, so an unevaluable binding is simply not applied.
+      }
+    }
+  }
+  return out;
 }

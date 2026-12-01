@@ -20,6 +20,7 @@ import { convertProposal } from '../../packages/authoring/dist/index.js';
 // Lessons may declare a bare language ("en"); narration needs a regional code.
 const narrationLocale = (l) => typeof l !== 'string' ? null : (/^[a-z]{2}$/i.test(l) ? `${l.toLowerCase()}-IN` : l);
 import { makePlan, validatePlan } from '../../tools/build/dist/narration/script.js';
+import { buildBundle, bundleManifest, renderBundle } from '../../tools/caretaker/dist/authoring-bundle.js';
 import { TEACHER_VOICES } from '../../tools/build/dist/narration/voices.js';
 import { SAMPLES_DIR, SLUG_RE, SOURCE_DIRS, audioPaths, buildIntake, parseNarrationScript, parseRef, readLessonText, reportRunId } from './lib.mjs';
 
@@ -453,6 +454,14 @@ const server = createServer(async (req, res) => {
         const ref = parseRef(q('ref'));
         const path = ref ? compiledOutput(ref, q('kind')) : null;
         return path ? send(res, 200, readFileSync(path), 'application/octet-stream') : fail(res, 404, 'not compiled yet');
+      }
+      if (pathname === '/api/authoring-bundle') {
+        // Fixed allowlist in the builder; the browser can only name a topic and catalog ids, never a path.
+        const entries = q('entries').split(',').map((x) => x.trim()).filter(Boolean).slice(0, 3);
+        const bundle = buildBundle(ROOT, { subject: q('subject').slice(0, 120), topic: q('topic').slice(0, 300), entries });
+        if (q('format') === 'manifest') return send(res, 200, bundleManifest(bundle));
+        res.writeHead(200, { 'Content-Type': 'text/markdown; charset=utf-8', 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff', 'Content-Disposition': 'attachment; filename="vession-authoring-bundle.md"', 'X-Bundle-Manifest': bundle.manifestId });
+        return res.end(renderBundle(bundle, 'full'));
       }
       if (pathname === '/api/draft') {
         const run = q('run');

@@ -191,6 +191,17 @@ export class VessionPlayer {
         const object = frame?.state.objects.get(id);
         return this.three.orientations.get(id) ?? (frame && object ? sampleObject(frame.state, object, frame.sceneTick).motion.orientation : [0, 0]);
       },
+      simVariable: (simId, varId) => {
+        const sim = this.lesson.simulations.find((s) => s.id === simId);
+        const variable = sim?.variables.find((v) => v.varId === varId);
+        if (!variable) return null;
+        const run = this.interactionFrame?.state.simulations.get(simId);
+        return {
+          minMilli: variable.minMilli, maxMilli: variable.maxMilli, stepMilli: variable.stepMilli,
+          valueMilli: run?.values.get(varId) ?? variable.initialMilli,
+        };
+      },
+      setSimVariable: (simId, varId, valueMilli) => this.controller.setSimulationVariable(simId, varId, valueMilli, this.nowMs()),
       setOrientation: (id, value) => {
         if (value) this.three.orientations.set(id, value); else this.three.orientations.delete(id);
         this.drawCurrent();

@@ -1,7 +1,9 @@
 import { AnimProperty, ObjectType, REFLOW_TYPES } from '@vession/protocol';
 import type { CborValue } from '@vession/protocol';
 import { ease, lerp, progress } from './easing.js';
-import type { Highlight, Motion, SceneObject, SceneState } from './state.js';
+import { pathPolyline, samplePolyline } from './path-motion.js';
+import type { SampledSimulation } from './simulation.js';
+import type { Highlight, Motion, SceneObject, SceneState, Track } from './state.js';
 
 export interface SampledObject {
   geom: CborValue;
@@ -15,6 +17,46 @@ export interface SampledObject {
 }
 
 const clone = <T>(value: T): T => structuredClone(value);
+
+/** The tick a track finishes, counting its start delay and every iteration (B01-b). */
+export function trackEnd(track: Track): number {
+  return track.startTick + (track.startDelayTicks ?? 0) + track.durationTicks * (track.repeatCount ?? 1);
+}
+
+/**
+ * Eased progress within the current iteration, evaluated analytically at any fractional tick:
+ * nothing accumulates, so a seek into iteration 7 is exact. Easing applies within an iteration
+ * and is mirrored on a ping-pong return leg. After the last iteration the value is held.
+ */
+export function trackProgress(track: Track, tick: number): number {
+  const count = track.repeatCount ?? 1;
+  const local = tick - track.startTick - (track.startDelayTicks ?? 0);
+  if (local <= 0) return 0;
+  if (track.durationTicks <= 0) return 1;
+  const raw = local / track.durationTicks;
+  const finished = raw >= count;
+  const iteration = finished ? count - 1 : Math.floor(raw);
+  const p = ease(track.easing, finished ? 1 : raw - iteration);
+  return track.repeatMode === 1 && iteration % 2 === 1 ? 1 - p : p;
+}
+
+/** Where a track rests: the end of its last iteration, which a ping-pong may return to its start. */
+export const trackRestingProgress = (track: Track): number =>
+  track.repeatMode === 1 && (track.repeatCount ?? 1) % 2 === 0 ? 0 : 1;
+
+/** B01-c: place a follower along its snapshot of the path, as a translation offset. */
+function applyPathMotion(track: Track, p: number, motion: Motion): void {
+  const flags = track.pathFlags ?? 0;
+  const from = typeof track.from === 'number' ? track.from : 0;
+  const to = typeof track.to === 'number' ? track.to : 1000;
+  let progressMilli = from + (to - from) * p;
+  if ((flags & 2) !== 0) progressMilli = 1000 - progressMilli;
+  const points = pathPolyline(track.pathType ?? 0, track.pathGeom ?? null);
+  const sample = samplePolyline(points, progressMilli / 1000);
+  const origin = track.origin ?? [0, 0];
+  motion.translate = [Math.round(sample.x - origin[0]), Math.round(sample.y - origin[1])];
+  if ((flags & 1) !== 0) motion.rotation = sample.angleTenths;
+}
 
 /** Interpolate matching numeric leaves; retain discrete fields from the source until completion. */
 export function interpolateGeometry(from: CborValue, to: CborValue, t: number): CborValue {
@@ -34,13 +76,20 @@ function graphemes(text: string): string[] {
   return Array.from(text.normalize('NFC'));
 }
 
-/** Sample every transient visual property at an exact (possibly fractional) scene tick. */
-export function sampleObject(state: SceneState, object: SceneObject, tick: number, strings: readonly string[] = [], reducedMotion = false): SampledObject {
-  let geom = clone(object.geom);
+/**
+ * Sample every transient visual property at an exact (possibly fractional) scene tick.
+ * `simulation` carries the derived, time-driven simulation output for this tick (ADR 0036); it is
+ * applied before tracks, so an authored ANIMATE still wins over a time-driven binding.
+ */
+export function sampleObject(state: SceneState, object: SceneObject, tick: number, strings: readonly string[] = [], reducedMotion = false, simulation?: ReadonlyMap<number, SampledSimulation>): SampledObject {
+  const derived = simulation?.get(object.id);
+  let geom = clone(derived?.geom ?? object.geom);
   const motion = clone(object.motion);
+  if (derived?.rotationTenths !== undefined && derived.rotationTenths !== null) motion.rotation = derived.rotationTenths;
   for (const track of state.tracks) {
     if (track.objectId !== object.id) continue;
-    const p = reducedMotion ? 1 : ease(track.easing, progress(track.startTick, track.durationTicks, tick));
+    const p = reducedMotion ? trackRestingProgress(track) : trackProgress(track, tick);
+    if (track.kind === 'path') { applyPathMotion(track, p, motion); continue; }
     const value = interpolateGeometry(track.from, track.to, p);
     if (track.kind === 'morph') geom = value;
     else switch (track.property) {

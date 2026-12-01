@@ -194,7 +194,7 @@ export function checkSimulations(ctx: Ctx): void {
     s.bindings.forEach((b, j) => {
       const bp = `${p}/bindings/${j}`;
       if (!isInt(b.propertyId) || b.propertyId < 1 || b.propertyId > 13) ctx.err('SCHEMA_INVALID', `${bp}/propertyId`, 'bindable property must be 1..13');
-      checkExpr(ctx, b.expr, vids, `${bp}/expr`);
+      checkExpr(ctx, b.expr, vids, `${bp}/expr`, true);
     });
   });
 }

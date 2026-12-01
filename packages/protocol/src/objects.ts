@@ -41,7 +41,13 @@ export const QuestionKind = { MCQ: 1, MULTI_SELECT: 2, NUMERIC: 3 } as const;
  * Object-First Interaction modes (ADR 0025). TAP_REVEAL shows `successStringId` on the object.
  * `INTERACT` flags: bit 0 blocking, bits 1-2 movement axis (0 free, 1 x only, 2 y only), bit 3 persist outcome.
  */
-export const InteractionMode = { TAP_SELECT: 1, DRAG_MOVE: 2, DRAG_DROP: 3, TAP_REVEAL: 4, CHORD_DRAG: 5, ROTATE_SOLID: 6, PICK_FACE: 7 } as const;
+/**
+ * `DRAG_PARAM` (8, B02) drags a teaching object to drive a bounded simulation variable: the
+ * object's own geometry is derived from that variable by the existing evaluator, so nothing
+ * writes student movement into scene geometry. It reuses `targetId` as the simulation id and
+ * `snapRadius` as the variable id, as `ROTATE_SOLID` already reuses `snapRadius` for degrees.
+ */
+export const InteractionMode = { TAP_SELECT: 1, DRAG_MOVE: 2, DRAG_DROP: 3, TAP_REVEAL: 4, CHORD_DRAG: 5, ROTATE_SOLID: 6, PICK_FACE: 7, DRAG_PARAM: 8 } as const;
 /**
  * `FREE_ANGLE` (bit 4, ADR 0035) applies to `CHORD_DRAG` alone. Without it a chord stays
  * horizontal, which is what every lesson written before R2-03 expects; with it the student drags
@@ -123,3 +129,10 @@ export const BINDING_TARGET_TYPES: Readonly<Record<number, readonly number[]>> =
   [BindableProperty.ANGLE_SWEEP_TENTHS]: [T.ARC],
   [BindableProperty.NUMERIC_VALUE_MILLI]: [T.NUMERIC_LABEL],
 };
+
+/** `ANIMATE_REPEAT` iteration shape (B01-b). */
+export const RepeatMode = { RESTART: 0, PING_PONG: 1 } as const;
+
+/** `PATH_FOLLOW` flag bits (B01-c). Unknown bits are rejected by validation. */
+export const PathFollowFlag = { TANGENT: 1, REVERSE: 2, PING_PONG: 4 } as const;
+export const PATH_FOLLOW_FLAG_MASK = 0b111;

@@ -6,6 +6,7 @@ import { cameraTransform, fitViewBox, type Rect, type Transform } from '../layou
 import { drawOrder } from '../replay.js';
 import type { CameraView, SceneObject, SceneState } from '../state.js';
 import { sampleObject, revealedText, type SampledObject } from '../motion.js';
+import { sampleSimulations } from '../simulation.js';
 import { rotationPivot, elementFor, type ElementSpec } from './elements.js';
 import { cameraAt } from '../reducer.js';
 
@@ -180,8 +181,10 @@ function textBlock(object: SceneObject, geom: CborValue, strings: readonly strin
  */
 export function buildRenderPlan(state: SceneState, options: PlanOptions): RenderPlan {
   const { width, height, strings } = options;
+  // Time-driven simulation output is derived once per plan and never written back (ADR 0036).
+  const derivedSimulation = sampleSimulations(state, state.tick);
   const samplesFor = (o: SceneObject) => {
-    const result = sampleObject(state, o, state.tick, strings, options.reducedMotion);
+    const result = sampleObject(state, o, state.tick, strings, options.reducedMotion, derivedSimulation);
     const orientation = options.orientationOverrides?.get(o.id);
     if (orientation) result.motion.orientation = [...orientation];
     return result;

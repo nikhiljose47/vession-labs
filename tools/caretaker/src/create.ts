@@ -2,6 +2,7 @@ import { lstatSync, mkdirSync, readdirSync, readFileSync, realpathSync, writeFil
 import { isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { AUTHORING_OPS, compile, type SourceLesson } from '@vession/authoring';
 import { formatFindings, reviewInteractions } from './ofi-check.js';
+import { buildBundle, bundleManifest, renderBundle } from './authoring-bundle.js';
 import { PROTOCOL_SUPPORT } from '@vession/protocol';
 import { parseIntake, type Intake } from './intake.js';
 import { generateDraft } from './generate.js';
@@ -162,9 +163,14 @@ export async function runCreate(root: string, options: CreateOptions): Promise<{
   mkdirSync(draftDir, { recursive: true });
   writeFileSync(join(draftDir, `${intake.lessonId}.json`), JSON.stringify(built.source, null, 2) + '\n');
   writeFileSync(join(draftDir, `${intake.lessonId}.ves`), result.bytes);
-  const prompt = renderHandoffPrompt(options.promptTemplate, intake, material, report.runId);
+  // The bundle carries the real schema reference, capability manifest and the catalog entries that match the brief.
+  const bundle = buildBundle(root, { subject: intake.subject, topic: `${intake.chapter} ${intake.objectives.join(' ')}` });
+  const prompt = renderHandoffPrompt(options.promptTemplate, intake, material, report.runId) + '\n\n---\n' + renderBundle(bundle, 'prompt');
   writeFileSync(join(dir, 'handoff-prompt.md'), prompt);
-  report.artifacts.push(`draft/${intake.lessonId}.json`, `draft/${intake.lessonId}.ves`, 'handoff-prompt.md');
+  writeFileSync(join(dir, 'bundle-manifest.json'), JSON.stringify(bundleManifest(bundle), null, 2) + '\n');
+  report.artifacts.push(`draft/${intake.lessonId}.json`, `draft/${intake.lessonId}.ves`, 'handoff-prompt.md', 'bundle-manifest.json');
+  add('Authoring bundle', bundle.missing.length === 0 ? 'PASS' : 'FAIL',
+    `manifest ${bundle.manifestId}, protocol ${bundle.protocol}, catalog entries: ${bundle.selectedEntries.join(', ') || 'none matched'}, ${Buffer.byteLength(prompt)} prompt bytes${bundle.missing.length ? `; MISSING ${bundle.missing.join(', ')}` : ''}`);
 
   if (options.provider) {
     const provider = options.provider;

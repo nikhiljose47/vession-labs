@@ -314,6 +314,19 @@ that ends on Enter or Skip.
 
 ---
 
+## 8b. Looping motion and path following (ADR 0037; rendered once in a demo, not yet in a reviewed lesson)
+
+- `ANIMATE_REPEAT`: `{"op":"ANIMATE_REPEAT","id":"head","property":1,"to":[-120,0],"duration":20,"easing":3,"repeat":8,"mode":1,"delay":0}`.
+  `repeat` 1–1024 (no infinite loop; compute the count from the scene length), `mode` 0 restart, 1 ping-pong, `delay` in ticks.
+  The whole motion `delay + duration × repeat` must fit inside the scene. An even ping-pong count ends where it began.
+- `PATH_FOLLOW`: `{"op":"PATH_FOLLOW","id":"pin","path":"orbit","start":0,"end":1000,"duration":40,"easing":0,"flags":0,"repeat":4}`.
+  `start`/`end` are 0–1000 by arc length; `flags` 1 face the tangent, 2 reverse, 4 ping-pong. The path is an ordinary `path` object,
+  copied when the event runs (moving it later does not move the follower); only its **first subpath** is followed. The follower starts
+  at its own position, so author it at the path's start point (for `ellipsePath`, the rightmost point).
+- **Known limit (seen in a render):** an `ANCHOR`ed line does **not** follow an object that is being animated or path-followed; the
+  anchor uses the base geometry. Do not draw a connecting rod this way; omit it or use `MORPH` steps and say so.
+- Events must stay in tick order, and text needs a higher `layer` than the shapes under it.
+
 ## 9. Simulations
 
 A simulation gives the student live, bounded control over named variables, which drive authored object
@@ -335,8 +348,16 @@ geometry through expressions. The runtime, not the lesson, does the arithmetic.
   simulation, and its type must accept that property.
 - **Expression AST** (all operands milli): `[0,constant]`, `[1,varId]`, `[2,a,b]` add, `[3,a,b]`
   subtract, `[4,a,b]` multiply, `[5,a,b]` divide, `[6,a]` sqrt, `[7,a]` sin (degrees), `[8,a]` cos
-  (degrees), `[9,a,b]` min, `[10,a,b]` max, `[11,a]` abs. Depth ≤ 16, nodes ≤ 128. Nothing else is
+  (degrees), `[9,a,b]` min, `[10,a,b]` max, `[11,a]` abs, `[12]` scene time, `[13,a,b]` remainder.
+  Depth ≤ 16, nodes ≤ 128. Nothing else is
   allowed; there is no variable-to-variable reference and no cycles.
+- **Scene time** (`[12]`, ADR 0036) is scene-local playback time in milli ticks — tick 3 is `3000` —
+  clamped to the scene duration. It is valid **only inside a simulation binding**; in a graph plot
+  expression it is rejected. `[13,a,b]` is a non-negative remainder and needs a positive `b`, so
+  `[13,[12],[0,20000]]` is a 2-second sawtooth. A binding that reads scene time is re-evaluated every
+  frame and never stored, so it drives continuous motion without a `SET_GEOM` keyframe staircase; an
+  `ANIMATE` on the same property overrides it. Any lesson using `[12]` requires the `motion2`
+  capability and will not play on an older runtime.
 - A simulation must be started in exactly one scene.
 
 Templates 1 and 4 also render their own small diagram with a draggable handle **when the simulation
@@ -359,7 +380,7 @@ A student acts on the real object on the board, not on a control beside it. All 
 | Field | Value |
 |---|---|
 | `interaction` | integer ≥ 1, unique across the whole lesson |
-| `mode` | 1 tap-select, 2 drag-move, 3 drag-drop, 4 tap-reveal, 5 chord-drag, 6 rotate-solid, 7 pick-face (a convex `primitive3d` only: `target` is the **one-based** index into its face list, cube/cuboid `x+ x- y+ y- z+ z-`, square pyramid `base side0 side1 side2 side3`; only a visible face can be picked; a sphere, cylinder or cone is rejected) |
+| `mode` | 1 tap-select, 2 drag-move, 3 drag-drop, 4 tap-reveal, 5 chord-drag, 6 rotate-solid, 8 drag-param (drag the object to set a bounded simulation variable; see ADR 0037 §3 and the registry; not yet shown in a reviewed lesson), 7 pick-face (a convex `primitive3d` only: `target` is the **one-based** index into its face list, cube/cuboid `x+ x- y+ y- z+ z-`, square pyramid `base side0 side1 side2 side3`; only a visible face can be picked; a sphere, cylinder or cone is rejected) |
 | `object` | the slug of an object already visible on the board |
 | `target` | drag-drop and chord-drag (the circle); `null` otherwise |
 | `prompt` | the on-board instruction (required, non-empty) |

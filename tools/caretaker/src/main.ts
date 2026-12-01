@@ -1,5 +1,6 @@
-import { existsSync, lstatSync, readFileSync, realpathSync } from 'node:fs';
-import { isAbsolute, join, relative, resolve, sep } from 'node:path';
+import { existsSync, lstatSync, mkdirSync, readFileSync, realpathSync, writeFileSync } from 'node:fs';
+import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
+import { buildBundle, bundleManifest, renderBundle } from './authoring-bundle.js';
 import { fileURLToPath } from 'node:url';
 import { runReview } from './review.js';
 import { runImprove } from './improve.js';
@@ -23,6 +24,8 @@ export interface Io { out(text: string): void; err(text: string): void }
 
 const USAGE = `Usage: caretaker <command>
 
+  bundle [--subject S] [--topic T] [--entries a,b] [--full] [--out local/x.md]
+                                          authoring bundle: reference, capabilities, examples, matching catalog entries
   doctor                                  check toolchain, build, secrets and paths
   assess --lesson ID [--source FILE]       source-level quality checks and bounded manual review prompt (no browser/audio)
          --plan FILE                     alternatively select from an existing Factory v1 plan
@@ -139,6 +142,24 @@ export async function main(argv: readonly string[], io: Io, root = fileURLToPath
     if (!given || (!given.has('--lesson') && !given.has('--source')) || [...given.keys()].some(k => !known.includes(k))) { io.err(USAGE); return 2; }
     const { report, dir } = runAnalyze(root, { lesson: given.get('--lesson'), source: given.get('--source'), brief: given.get('--brief'), reference: given.get('--reference'), compare: given.get('--compare') });
     return summarise(report, dir, io);
+  }
+  if (command === 'bundle') {
+    const given = flags(rest, ['--full']);
+    const known = ['--subject', '--topic', '--entries', '--out', '--full'];
+    if (!given || [...given.keys()].some((k) => !known.includes(k))) { io.err(USAGE); return 2; }
+    const entries = (given.get('--entries') ?? '').split(',').map((x) => x.trim()).filter(Boolean);
+    const b = buildBundle(root, { subject: given.get('--subject'), topic: given.get('--topic'), entries });
+    const text = renderBundle(b, given.has('--full') ? 'full' : 'prompt');
+    const out = given.get('--out');
+    if (out) {
+      const target = resolve(root, out);
+      const rel = relative(root, target).split(sep).join('/');
+      if (!/^local\/[A-Za-z0-9._/-]+\.md$/.test(rel) || rel.includes('..')) { io.err('--out must be a .md file under local/\n'); return 2; }
+      mkdirSync(dirname(target), { recursive: true });
+      writeFileSync(target, text);
+    }
+    io.out(JSON.stringify(bundleManifest(b), null, 1) + '\n');
+    return b.missing.length ? 1 : 0;
   }
   if (command === 'doctor' && rest.length === 0) {
     const { report, dir } = runDoctor(root);

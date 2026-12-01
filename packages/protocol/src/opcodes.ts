@@ -8,6 +8,7 @@ export const Op = {
   HIGHLIGHT: 0x10, LAYOUT: 0x11, SIM_START: 0x12, SIM_END: 0x13, QUESTION_SHOW: 0x14,
   BRANCH: 0x15, NARRATE: 0x16, STOP_NARRATION: 0x17, CHECKPOINT: 0x18, EXPLAIN: 0x19,
   SET_VAR: 0x1a, RESET_CAMERA: 0x1b, SET_TEXT: 0x1c, END: 0x1d, INTERACT: 0x1e,
+  ANIMATE_REPEAT: 0x1f, PATH_FOLLOW: 0x20,
 } as const;
 export type OpName = keyof typeof Op;
 
@@ -48,6 +49,8 @@ export const OP_FIELD_NAMES: Readonly<Record<number, readonly string[]>> = {
   [Op.SET_TEXT]: ['id', 'stringId'],
   [Op.END]: [],
   [Op.INTERACT]: ['interactionId', 'mode', 'objectId', 'targetId', 'promptStringId', 'flags', 'snapRadius', 'bounds', 'successStringId', 'retryStringId'],
+  [Op.ANIMATE_REPEAT]: ['id', 'property', 'to', 'durationTicks', 'easing', 'repeatCount', 'repeatMode', 'startDelayTicks'],
+  [Op.PATH_FOLLOW]: ['objectId', 'pathId', 'fromProgressMilli', 'toProgressMilli', 'durationTicks', 'easing', 'flags', 'repeatCount'],
 };
 
 /** Exact payload array length per opcode (spec 02 section 6). */
@@ -59,6 +62,7 @@ export const OP_ARITY: Record<number, number> = {
   [Op.BRANCH]: 3, [Op.NARRATE]: 1, [Op.STOP_NARRATION]: 0, [Op.CHECKPOINT]: 1, [Op.EXPLAIN]: 2,
   [Op.SET_VAR]: 3, [Op.RESET_CAMERA]: 1, [Op.SET_TEXT]: 2, [Op.END]: 0,
   [Op.INTERACT]: 10,
+  [Op.ANIMATE_REPEAT]: 8, [Op.PATH_FOLLOW]: 8,
 };
 
 export interface EventPayload {

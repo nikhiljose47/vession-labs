@@ -44,14 +44,29 @@ export interface SceneObject {
 /** A continuous change recorded at its start tick; sampled at fractional ticks by the timeline (B03). */
 export interface Track {
   objectId: number;
-  kind: 'animate' | 'morph';
+  kind: 'animate' | 'morph' | 'path';
   /** ANIMATE property id (1-5); 0 for MORPH. */
   property: number;
   from: CborValue;
   to: CborValue;
   startTick: number;
+  /** The length of ONE iteration. The whole track lasts delay + duration * repeatCount. */
   durationTicks: number;
   easing: number;
+  /** B01-b: finite iteration count; absent means a single pass. */
+  repeatCount?: number;
+  /** B01-b: 0 restart, 1 ping-pong. */
+  repeatMode?: number;
+  /** B01-b: ticks to wait before the first iteration. */
+  startDelayTicks?: number;
+  /** B01-c: the followed geometry as it was when the event applied (snapshot, never live). */
+  pathGeom?: CborValue;
+  /** B01-c: the followed object's type, so the polyline is read the right way. */
+  pathType?: number;
+  /** B01-c: PATH_FOLLOW flag bits. */
+  pathFlags?: number;
+  /** B01-c: the follower's reference point, so path motion stays a translation offset. */
+  origin?: [number, number];
 }
 
 export interface Highlight {

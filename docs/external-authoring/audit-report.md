@@ -31,7 +31,7 @@ No opcode, codec, renderer or compiler behaviour was changed.
 
 Scale of the format as it stands: 30 wire opcodes (29 authorable; `SCENE_INIT` is generated),
 16 object kinds, 15 capability identifiers, 7 board regions, 8 palette colours, 5 simulation
-templates, 12 bounded expression operations, 4 interaction modes.
+templates, 14 bounded expression operations (12 before ADR 0036), 4 interaction modes.
 
 **Decision, per the proposal's own §3:** a stable external authoring format exists, so it is published
 as-is. The supplied sample was converted into it. No competing dialect, no adapter layer, no second

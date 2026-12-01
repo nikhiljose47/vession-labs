@@ -1,0 +1,475 @@
+{
+ "key": "aircraft-top-view",
+ "domain": "aerospace",
+ "purpose": "Generic swept-wing transport aircraft seen from above: fuselage, wings, tailplane and the roll (aileron) and pitch (elevator) control surfaces.",
+ "units": "logical units, y down; nose up at (300,40), tail at (300,430), wingspan x 90..510",
+ "regions": {
+  "fuselage": [
+   "fuselage"
+  ],
+  "wings": [
+   "wing-left",
+   "wing-right"
+  ],
+  "tail": [
+   "tailplane-left",
+   "tailplane-right"
+  ],
+  "control-surfaces": [
+   "aileron-left",
+   "aileron-right",
+   "elevator-left",
+   "elevator-right"
+  ]
+ },
+ "idMap": "fuselage (closed cubic path, layer 2) over wings and tailplanes (layer 1); control surfaces are separate semi-transparent orange paths (layer 3) so each can be tapped or highlighted. Left/right are the pilot's left/right, which is the viewer's left/right when the nose points up.",
+ "ports": {
+  "nose": [
+   300,
+   40
+  ],
+  "tail": [
+   300,
+   430
+  ],
+  "wingTipLeft": [
+   90,
+   275
+  ],
+  "wingTipRight": [
+   510,
+   275
+  ]
+ },
+ "pivot": "Control surfaces are NOT hinged here: ANIMATE rotation of a path turns it about the centre of its bounding box, not its hinge. Show deflection by highlighting or recolouring the surface with an arrow, or with a second same-topology state; do not claim a hinged deflection.",
+ "simplifications": [
+  "Rudder and vertical fin are not visible from above and are omitted; add a side view for yaw.",
+  "Generic planform without engines, flaps, slats or spoilers; wing area and aspect ratio are illustrative.",
+  "Ailerons and elevators occupy roughly the trailing 35-45% of local chord on the outer wing and tailplane."
+ ],
+ "reference": "Standard primary-flight-control layout (ailerons roll, elevators pitch, rudder yaw). Original authored geometry; no imported artwork; no licence carried.",
+ "reviewStatus": "NOT reviewed by an aerospace expert.",
+ "parts": [
+  {
+   "id": "wing-left",
+   "region": "wings",
+   "kind": "path",
+   "layer": 1,
+   "style": {
+    "color": "black",
+    "fill": "#E8E8E8",
+    "width": 3
+   },
+   "geom": [
+    [
+     [
+      0,
+      286,
+      170
+     ],
+     [
+      1,
+      90,
+      262
+     ],
+     [
+      1,
+      90,
+      288
+     ],
+     [
+      1,
+      286,
+      232
+     ],
+     [
+      4
+     ]
+    ]
+   ]
+  },
+  {
+   "id": "wing-right",
+   "region": "wings",
+   "kind": "path",
+   "layer": 1,
+   "style": {
+    "color": "black",
+    "fill": "#E8E8E8",
+    "width": 3
+   },
+   "geom": [
+    [
+     [
+      0,
+      314,
+      170
+     ],
+     [
+      1,
+      510,
+      262
+     ],
+     [
+      1,
+      510,
+      288
+     ],
+     [
+      1,
+      314,
+      232
+     ],
+     [
+      4
+     ]
+    ]
+   ]
+  },
+  {
+   "id": "tailplane-left",
+   "region": "tail",
+   "kind": "path",
+   "layer": 1,
+   "style": {
+    "color": "black",
+    "fill": "#E8E8E8",
+    "width": 3
+   },
+   "geom": [
+    [
+     [
+      0,
+      286,
+      360
+     ],
+     [
+      1,
+      210,
+      395
+     ],
+     [
+      1,
+      210,
+      410
+     ],
+     [
+      1,
+      286,
+      398
+     ],
+     [
+      4
+     ]
+    ]
+   ]
+  },
+  {
+   "id": "tailplane-right",
+   "region": "tail",
+   "kind": "path",
+   "layer": 1,
+   "style": {
+    "color": "black",
+    "fill": "#E8E8E8",
+    "width": 3
+   },
+   "geom": [
+    [
+     [
+      0,
+      314,
+      360
+     ],
+     [
+      1,
+      390,
+      395
+     ],
+     [
+      1,
+      390,
+      410
+     ],
+     [
+      1,
+      314,
+      398
+     ],
+     [
+      4
+     ]
+    ]
+   ]
+  },
+  {
+   "id": "fuselage",
+   "region": "fuselage",
+   "kind": "path",
+   "layer": 2,
+   "style": {
+    "color": "black",
+    "fill": "#D9D9D9",
+    "width": 3
+   },
+   "geom": [
+    [
+     [
+      0,
+      300,
+      40
+     ],
+     [
+      3,
+      305,
+      40,
+      312,
+      53,
+      316,
+      70
+     ],
+     [
+      3,
+      320,
+      87,
+      321,
+      102,
+      322,
+      140
+     ],
+     [
+      3,
+      323,
+      178,
+      322,
+      257,
+      320,
+      300
+     ],
+     [
+      3,
+      318,
+      343,
+      315,
+      378,
+      312,
+      400
+     ],
+     [
+      3,
+      309,
+      422,
+      304,
+      430,
+      300,
+      430
+     ],
+     [
+      3,
+      296,
+      430,
+      291,
+      422,
+      288,
+      400
+     ],
+     [
+      3,
+      285,
+      378,
+      282,
+      343,
+      280,
+      300
+     ],
+     [
+      3,
+      278,
+      257,
+      277,
+      178,
+      278,
+      140
+     ],
+     [
+      3,
+      279,
+      102,
+      280,
+      87,
+      284,
+      70
+     ],
+     [
+      3,
+      288,
+      53,
+      295,
+      40,
+      300,
+      40
+     ],
+     [
+      4
+     ]
+    ]
+   ]
+  },
+  {
+   "id": "aileron-left",
+   "region": "control-surfaces",
+   "kind": "path",
+   "layer": 3,
+   "style": {
+    "color": "black",
+    "fill": "#B84D00",
+    "width": 2,
+    "opacity": 600
+   },
+   "geom": [
+    [
+     [
+      0,
+      90,
+      278
+     ],
+     [
+      1,
+      90,
+      288
+     ],
+     [
+      1,
+      170,
+      265
+     ],
+     [
+      1,
+      170,
+      249
+     ],
+     [
+      4
+     ]
+    ]
+   ]
+  },
+  {
+   "id": "aileron-right",
+   "region": "control-surfaces",
+   "kind": "path",
+   "layer": 3,
+   "style": {
+    "color": "black",
+    "fill": "#B84D00",
+    "width": 2,
+    "opacity": 600
+   },
+   "geom": [
+    [
+     [
+      0,
+      510,
+      278
+     ],
+     [
+      1,
+      510,
+      288
+     ],
+     [
+      1,
+      430,
+      265
+     ],
+     [
+      1,
+      430,
+      249
+     ],
+     [
+      4
+     ]
+    ]
+   ]
+  },
+  {
+   "id": "elevator-left",
+   "region": "control-surfaces",
+   "kind": "path",
+   "layer": 3,
+   "style": {
+    "color": "black",
+    "fill": "#B84D00",
+    "width": 2,
+    "opacity": 600
+   },
+   "geom": [
+    [
+     [
+      0,
+      210,
+      403
+     ],
+     [
+      1,
+      210,
+      410
+     ],
+     [
+      1,
+      250,
+      404
+     ],
+     [
+      1,
+      250,
+      392
+     ],
+     [
+      4
+     ]
+    ]
+   ]
+  },
+  {
+   "id": "elevator-right",
+   "region": "control-surfaces",
+   "kind": "path",
+   "layer": 3,
+   "style": {
+    "color": "black",
+    "fill": "#B84D00",
+    "width": 2,
+    "opacity": 600
+   },
+   "geom": [
+    [
+     [
+      0,
+      390,
+      403
+     ],
+     [
+      1,
+      390,
+      410
+     ],
+     [
+      1,
+      350,
+      404
+     ],
+     [
+      1,
+      350,
+      392
+     ],
+     [
+      4
+     ]
+    ]
+   ]
+  }
+ ]
+}

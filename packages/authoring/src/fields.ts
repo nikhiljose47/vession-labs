@@ -29,6 +29,8 @@ export const OP_FIELD_KEYS: Readonly<Record<number, readonly string[]>> = {
   [Op.ANCHOR]: ['id', 'property', 'anchor'],
   [Op.REPARENT]: ['id', 'parent', 'layer'],
   [Op.ANIMATE]: ['id', 'property', 'to', 'duration', 'easing'],
+  [Op.ANIMATE_REPEAT]: ['id', 'property', 'to', 'duration', 'easing', 'repeat', 'mode', 'delay'],
+  [Op.PATH_FOLLOW]: ['id', 'path', 'start', 'end', 'duration', 'easing', 'flags', 'repeat'],
   [Op.REVEAL]: ['id', 'duration', 'mode'],
   [Op.MORPH]: ['id', 'geom', 'duration', 'easing'],
   [Op.FOCUS]: ['id', 'duration', 'dim'],

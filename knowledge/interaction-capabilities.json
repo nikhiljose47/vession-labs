@@ -1,102 +1,352 @@
 {
   "note": "The Caretaker's single source of truth for what the installed runtime can actually do. Hand-maintained to match the code (ADR 0025). `status` is IMPLEMENTED / DEFERRED / UNSUPPORTED and is independent of `tested`, which records whether a check has actually been run. Never author an operation that is not IMPLEMENTED here, and never advertise a DEFERRED or UNSUPPORTED capability to a user.",
-  "protocol": { "major": 1, "minor": 0, "capability": "interaction", "op": "INTERACT", "requiredFeature": true },
-  "limits": { "maxInteractionsPerScene": 32, "simultaneousActive": 1, "pointers": 1, "minTouchTargetPx": 44 },
-  "sourceFields": ["interaction (int >= 1)", "mode (1-6)", "object", "target (slug or null)", "prompt", "flags (0-15)", "snap", "bounds ([] or 4 ints)", "success", "retry"],
-  "flags": { "1": "blocking: pause the authored clock and narration until completed or skipped", "2": "axis x only (DRAG_MOVE)", "4": "axis y only (DRAG_MOVE)", "8": "keep the offset until the next redraw (solid: until a seek or scene change)" },
-
+  "protocol": {
+    "major": 1,
+    "minor": 0,
+    "capability": "interaction",
+    "op": "INTERACT",
+    "requiredFeature": true
+  },
+  "limits": {
+    "maxInteractionsPerScene": 32,
+    "simultaneousActive": 1,
+    "pointers": 1,
+    "minTouchTargetPx": 44
+  },
+  "sourceFields": [
+    "interaction (int >= 1)",
+    "mode (1-6)",
+    "object",
+    "target (slug or null)",
+    "prompt",
+    "flags (0-15)",
+    "snap",
+    "bounds ([] or 4 ints)",
+    "success",
+    "retry"
+  ],
+  "flags": {
+    "1": "blocking: pause the authored clock and narration until completed or skipped",
+    "2": "axis x only (DRAG_MOVE)",
+    "4": "axis y only (DRAG_MOVE)",
+    "8": "keep the offset until the next redraw (solid: until a seek or scene change)",
+    "16": "free angle (CHORD_DRAG only, ADR 0035)"
+  },
   "modes": [
     {
-      "mode": "TAP_SELECT", "code": 1, "status": "IMPLEMENTED", "tested": "unit",
-      "needs": ["object", "prompt", "success", "retry"],
+      "mode": "TAP_SELECT",
+      "code": 1,
+      "status": "IMPLEMENTED",
+      "tested": "unit",
+      "needs": [
+        "object",
+        "prompt",
+        "success",
+        "retry"
+      ],
       "behaviour": "Tap the visible object to complete. Non-blocking unless flag 1 is set.",
       "fallback": "Keyboard Enter/Space; Skip control"
     },
     {
-      "mode": "DRAG_MOVE", "code": 2, "status": "IMPLEMENTED", "tested": "unit",
-      "needs": ["object", "prompt", "success", "retry"],
-      "optional": ["bounds [minX,minY,maxX,maxY]", "flags axis (2 = x only, 4 = y only)"],
+      "mode": "DRAG_MOVE",
+      "code": 2,
+      "status": "IMPLEMENTED",
+      "tested": "unit",
+      "needs": [
+        "object",
+        "prompt",
+        "success",
+        "retry"
+      ],
+      "optional": [
+        "bounds [minX,minY,maxX,maxY]",
+        "flags axis (2 = x only, 4 = y only)"
+      ],
       "behaviour": "Drag the SVG object inside optional logical bounds; completes on release.",
       "fallback": "Arrow keys (10 logical units) then Enter; Skip control"
     },
     {
-      "mode": "DRAG_DROP", "code": 3, "status": "IMPLEMENTED", "tested": "unit",
-      "needs": ["object", "target", "prompt", "success", "retry"], "optional": ["snap radius (logical units)"],
+      "mode": "DRAG_DROP",
+      "code": 3,
+      "status": "IMPLEMENTED",
+      "tested": "unit",
+      "needs": [
+        "object",
+        "target",
+        "prompt",
+        "success",
+        "retry"
+      ],
+      "optional": [
+        "snap radius (logical units)"
+      ],
       "behaviour": "Drop the object on the target; a miss restores the last valid position and keeps the activity open for a free retry.",
       "fallback": "Tap or Enter the object, then the target; Skip control"
     },
     {
-      "mode": "TAP_REVEAL", "code": 4, "status": "IMPLEMENTED", "tested": "unit",
-      "needs": ["object", "prompt", "success (the revealed explanation)", "retry"],
+      "mode": "TAP_REVEAL",
+      "code": 4,
+      "status": "IMPLEMENTED",
+      "tested": "unit",
+      "needs": [
+        "object",
+        "prompt",
+        "success (the revealed explanation)",
+        "retry"
+      ],
       "behaviour": "Tap the object to show or hide the explanation text near it.",
       "fallback": "Keyboard Enter/Space; also put the explanation in narration"
     },
     {
-      "mode": "CHORD_DRAG", "code": 5, "status": "IMPLEMENTED", "tested": "unit + one browser pass (mouse)",
-      "needs": ["object (a line)", "target (the circle)", "snap > 0", "prompt", "success", "retry"],
+      "mode": "CHORD_DRAG",
+      "code": 5,
+      "status": "IMPLEMENTED",
+      "tested": "unit + one browser pass (mouse)",
+      "needs": [
+        "object (a line)",
+        "target (the circle)",
+        "snap > 0",
+        "prompt",
+        "success",
+        "retry"
+      ],
       "behaviour": "Drag the chord itself, in the circle's own local coordinates. The player keeps it a true chord: it is a unit normal n and a signed distance d, clamped to [-r, r], with midpoint c + d*n, direction t = (n.y, -n.x) and half-length h = sqrt(max(0, r^2 - d^2)), so the endpoints are c + d*n -/+ h*t. Live text gives the length as a share of the diameter. Degenerate case: at |d| = r the chord becomes the tangent point and its endpoints coincide; it is recoverable, because dragging reads the pointer through the parent matrix and never the chord's own box. snap is the tolerance in logical units for the longest chord, floored at the logical equivalent of 6 screen pixels so the activity stays winnable at a small view scale; releasing within it snaps to the diameter and completes, any other release shows retry and stays active. The chord is the control, not a slider.",
       "freeAngle": "By default the chord stays HORIZONTAL, which is what every lesson written before R2-03 expects. Add flag 16 (FREE_ANGLE, CHORD_DRAG only) and the student drags the chord's midpoint anywhere inside the circle, setting its angle and its distance from the centre in one gesture; the keyboard then uses Up/Down to move it and Left/Right to turn it by 5 degrees. A lesson that uses the flag requires the 'interaction2' capability.",
       "fallback": "Arrow Up/Down (10 logical units), Left/Right to tilt when FREE_ANGLE is set, Enter to submit; Skip control. Author the answer in words afterwards so a skipped student still learns it."
     },
     {
-      "mode": "ROTATE_SOLID", "code": 6, "status": "IMPLEMENTED", "tested": "unit + browser pass (mouse and keyboard): retry path, measured progress, completion and a single resume",
-      "needs": ["object (a primitive3d)", "prompt", "success", "retry"], "optional": ["snap = total degrees of turning that completes it; 0 = exploration"],
+      "mode": "ROTATE_SOLID",
+      "code": 6,
+      "status": "IMPLEMENTED",
+      "tested": "unit + browser pass (mouse and keyboard): retry path, measured progress, completion and a single resume",
+      "needs": [
+        "object (a primitive3d)",
+        "prompt",
+        "success",
+        "retry"
+      ],
+      "optional": [
+        "snap = total degrees of turning that completes it; 0 = exploration"
+      ],
       "behaviour": "Drag the solid to change yaw (free) and pitch (limited to +/-85 degrees), 0.6 degrees per screen pixel. Completes after the authored amount of turning; with snap 0 it is optional exploration that ends on Enter or Skip. The turn is a transient orientation override, never lesson state.",
       "fallback": "Arrow keys turn by 15 degrees, Enter confirms; the existing yaw/pitch sliders; Skip control. The retry message names the progress so far ('Turned 45 of 90 degrees'). Pressing on the object takes keyboard focus, because clicking an SVG element does not focus it the way clicking a button does."
     },
     {
-      "mode": "PICK_FACE", "code": 7, "status": "IMPLEMENTED", "tested": "unit + browser pass (mouse and keyboard): wrong pick, right pick, keyboard cycle, single resume",
-      "needs": ["object (a primitive3d that is a cube, cuboid or square pyramid)", "target = the ONE-BASED face index", "prompt", "success", "retry"],
+      "mode": "PICK_FACE",
+      "code": 7,
+      "status": "IMPLEMENTED",
+      "tested": "unit + browser pass (mouse and keyboard): wrong pick, right pick, keyboard cycle, single resume",
+      "needs": [
+        "object (a primitive3d that is a cube, cuboid or square pyramid)",
+        "target = the ONE-BASED face index",
+        "prompt",
+        "success",
+        "retry"
+      ],
       "shapes": "Convex polyhedra only. Face indices follow SOLID_FACE_IDS: a cube or cuboid is 1 x+, 2 x-, 3 y+, 4 y-, 5 z+, 6 z-; a square pyramid is 1 base, 2 side0, 3 side1, 4 side2, 5 side3. A cylinder, cone or sphere is NOT pickable and the validator rejects it: its curved surface has no semantic face to name.",
       "behaviour": "Tap a face of the solid. The player maps the pointer through the parent matrix into the solid's own coordinates and tests point-in-polygon against the drawn faces in reverse draw order, so the nearest VISIBLE face wins. Only front-facing faces are drawn, so hidden geometry can never be picked. The chosen face is outlined and the result is said in words as well as shown in colour. A wrong pick keeps the pose, shows the authored retry string and leaves the activity open. Requires the 'interaction2' capability.",
       "fallback": "Arrow keys step through the visible faces, naming each one, and Enter chooses the highlighted face; Skip control."
+    },
+    {
+      "mode": "DRAG_PARAM",
+      "code": 8,
+      "status": "IMPLEMENTED",
+      "tested": "NOT TESTED - no unit test and never tried with a pointer in a browser",
+      "adr": "0037",
+      "needs": [
+        "object (the handle the student drags)",
+        "target = the SIMULATION id",
+        "snap = the VARIABLE id inside that simulation",
+        "bounds [minX,minY,maxX,maxY] = the drag extent in logical units",
+        "prompt",
+        "success",
+        "retry"
+      ],
+      "optional": [
+        "flags axis (2 = x, 4 = y; neither = radius from the extent centre)",
+        "flags 16 = map the angle about the extent centre"
+      ],
+      "behaviour": "Drag the teaching object to set a bounded simulation variable. The object is NOT offset: its geometry, and every other bound geometry and label, is re-derived by the simulation evaluator. Range, step and clamping come from the variable's own definition. Completes on release.",
+      "fallback": "Arrow keys step the variable by 5% of its range, then Enter; Skip control",
+      "rules": [
+        "This is how a student-driven resize or 2D rotation is authored: bind the size or angle to a simulation variable and drag the object. Direct RESIZE and 2D ROTATE of scene geometry remain DEFERRED",
+        "A variable the student dragged is persistent simulation state and survives a seek. Whether that is right for a given lesson has NOT been decided or tested (ADR 0037 section 4)",
+        "Do not hardcode organs or physics: the binding is generic and every dependent value comes from the authored expression"
+      ]
     }
   ],
-
   "patterns": [
     {
-      "name": "Image hotspot", "status": "IMPLEMENTED", "tested": "none",
+      "name": "Image hotspot",
+      "status": "IMPLEMENTED",
+      "tested": "none",
       "how": "Add a normal rect/circle/polygon over the image region with style opacity 0 and a stable id, then target it with TAP_SELECT or TAP_REVEAL. The interaction controller sets pointer-events:all, so an unfilled or fully transparent shape is still tappable.",
       "why": "A bitmap has no semantic object boundaries. Never guess image semantics at playback; the author declares every region explicitly."
     },
     {
-      "name": "Small-object touch target", "status": "IMPLEMENTED", "tested": "none",
+      "name": "Small-object touch target",
+      "status": "IMPLEMENTED",
+      "tested": "none",
       "how": "Automatic. An interactive object whose shortest on-screen side is under 44 px gets an invisible sibling with a wide transparent stroke. Authored geometry and the visible drawing are unchanged."
     },
     {
-      "name": "Classify by dragging into categories", "status": "IMPLEMENTED", "tested": "none",
+      "name": "Classify by dragging into categories",
+      "status": "IMPLEMENTED",
+      "tested": "none",
       "how": "One DRAG_DROP per token, each naming its correct target region. Deterministic: a token only completes on its declared target."
     }
   ],
-
   "notAvailable": [
-    { "capability": "RESIZE (interactive)", "status": "DEFERRED", "why": "Would change semantic geometry (radius, width, height), not just a visual offset. Needs a result-write path into scene state plus seek reconciliation. Use DRAG_MOVE of a boundary object, or an authored ANIMATE demonstration." },
-    { "capability": "ROTATE (interactive) of a 2D object", "status": "DEFERRED", "why": "Same reason as resize. The rotation style property and the ANIMATE rotation track exist for authored motion, but no student-driven path writes them. Use ROTATE_SOLID for 3D solids and an authored ANIMATE rotation for 2D objects." },
-    { "capability": "Pinch to zoom / pan by gesture", "status": "DEFERRED", "why": "CAMERA and RESET_CAMERA exist for authored camera moves. No multi-touch gesture layer; v0.1 captures a single pointer only." },
-    { "capability": "Freehand drawing or handwriting answers", "status": "UNSUPPORTED", "why": "No stroke capture, no recognition model, and recognition would need a model at playback, which the architecture forbids." },
-    { "capability": "Manipulate equations by dragging terms", "status": "UNSUPPORTED", "why": "No symbolic algebra layer. FORMULA objects render LaTeX; they carry no term structure to rearrange." },
-    { "capability": "Interactive 3D object manipulation", "status": "IMPLEMENTED", "tested": "unit + browser pass (mouse and keyboard)", "why": "ROTATE_SOLID turns a primitive3d (cube, cuboid, sphere, cylinder, cone, pyramid) by dragging, and PICK_FACE selects a named face of a cube, cuboid or square pyramid. Free camera, dragging in 3D, picking an edge or vertex, picking on a curved solid, and model3d manipulation remain unsupported." },
-    { "capability": "Student-driven simulation variables", "status": "IMPLEMENTED", "why": "Pre-existing and separate from OFI: SIM_START with an interaction policy plus the player's simulation panel. These are detached controls, so prefer an object-first mode where one fits the concept." },
-    { "capability": "Interactive science experiments", "status": "DEFERRED", "why": "Only as far as the existing allowlisted simulation templates reach. There is no general experiment engine and none is planned here." },
-    { "capability": "Automatic pause and resume", "status": "IMPLEMENTED", "tested": "unit", "why": "Flag 1 holds the authored clock and narration at the cue; completion or skip resumes exactly once." },
-    { "capability": "Immediate visual feedback", "status": "IMPLEMENTED", "tested": "unit", "why": "Authored success and retry strings shown in the board, near the object, with text and outline rather than colour alone." }
+    {
+      "capability": "RESIZE (interactive)",
+      "status": "DEFERRED",
+      "why": "Would change semantic geometry (radius, width, height), not just a visual offset. Needs a result-write path into scene state plus seek reconciliation. Use DRAG_MOVE of a boundary object, or an authored ANIMATE demonstration. Since ADR 0037 the supported route is INTERACT mode 8 DRAG_PARAM: bind the size to a simulation variable and let the student drag the object."
+    },
+    {
+      "capability": "ROTATE (interactive) of a 2D object",
+      "status": "DEFERRED",
+      "why": "Same reason as resize. The rotation style property and the ANIMATE rotation track exist for authored motion, but no student-driven path writes them. Use ROTATE_SOLID for 3D solids and an authored ANIMATE rotation for 2D objects. Since ADR 0037 the supported route is INTERACT mode 8 DRAG_PARAM with the angle bound to a simulation variable."
+    },
+    {
+      "capability": "Pinch to zoom / pan by gesture",
+      "status": "DEFERRED",
+      "why": "CAMERA and RESET_CAMERA exist for authored camera moves. No multi-touch gesture layer; v0.1 captures a single pointer only."
+    },
+    {
+      "capability": "Freehand drawing or handwriting answers",
+      "status": "UNSUPPORTED",
+      "why": "No stroke capture, no recognition model, and recognition would need a model at playback, which the architecture forbids."
+    },
+    {
+      "capability": "Manipulate equations by dragging terms",
+      "status": "UNSUPPORTED",
+      "why": "No symbolic algebra layer. FORMULA objects render LaTeX; they carry no term structure to rearrange."
+    },
+    {
+      "capability": "Interactive 3D object manipulation",
+      "status": "IMPLEMENTED",
+      "tested": "unit + browser pass (mouse and keyboard)",
+      "why": "ROTATE_SOLID turns a primitive3d (cube, cuboid, sphere, cylinder, cone, pyramid) by dragging, and PICK_FACE selects a named face of a cube, cuboid or square pyramid. Free camera, dragging in 3D, picking an edge or vertex, picking on a curved solid, and model3d manipulation remain unsupported."
+    },
+    {
+      "capability": "Student-driven simulation variables",
+      "status": "IMPLEMENTED",
+      "why": "Pre-existing and separate from OFI: SIM_START with an interaction policy plus the player's simulation panel. These are detached controls, so prefer an object-first mode where one fits the concept."
+    },
+    {
+      "capability": "Interactive science experiments",
+      "status": "DEFERRED",
+      "why": "Only as far as the existing allowlisted simulation templates reach. There is no general experiment engine and none is planned here."
+    },
+    {
+      "capability": "Automatic pause and resume",
+      "status": "IMPLEMENTED",
+      "tested": "unit",
+      "why": "Flag 1 holds the authored clock and narration at the cue; completion or skip resumes exactly once."
+    },
+    {
+      "capability": "Immediate visual feedback",
+      "status": "IMPLEMENTED",
+      "tested": "unit",
+      "why": "Authored success and retry strings shown in the board, near the object, with text and outline rather than colour alone."
+    },
+    {
+      "capability": "Typeset formulas (LaTeX layout)",
+      "status": "DEFERRED",
+      "why": "Needs a maths-renderer dependency whose bundle and cold-start cost the owner has not approved (ADR 0037 section 4). FORMULA objects keep their plain-text fallback."
+    },
+    {
+      "capability": "Projected part assemblies (part ids, picking, exploded view)",
+      "status": "DEFERRED",
+      "why": "Shaded projected solids exist (ADR 0034) but there is no mesh descriptor, part hierarchy or part picking. Needs its own design note (ADR 0037 section 4)."
+    },
+    {
+      "capability": "Vector effects (fill-rule, gradients, clipping, independent fill/stroke opacity)",
+      "status": "DEFERRED",
+      "why": "A style-flag and palette change, the most wire-sensitive area in the repo. Not started; needs its own ADR (ADR 0037 section 4)."
+    }
   ],
-
   "motion": {
     "note": "Authored 2D motion already exists and is reused unchanged. 1 tick = 100 ms; the player samples it at fractional ticks every animation frame.",
-    "ops": ["ANIMATE property 1 translation [x,y] offset, 2 rotation tenths of a degree (clockwise), 3 scale permille, 4 opacity permille, 5 orientation [yawTenths, pitchTenths]; easing 0 linear, 1 ease-in, 2 ease-out, 3 ease-in-out", "REVEAL mode 0 stroke drawing, 1 text, 2 fade", "MORPH same-topology geometry", "CAMERA / RESET_CAMERA", "HIGHLIGHT / FOCUS", "group objects: ANIMATE a group to move its children together"],
-    "rules": ["Translation values are offsets from the base geometry, not absolute positions", "Rotation turns an object about its own pivot, and scale grows it from the same point: a circle, ellipse, arc, text or numeric label about its anchor point; a rectangle about its centre; a path or polygon about the centre of its point bounding box; a line or arrow about its FIRST endpoint, the tail. Draw a radius as a line from the centre outwards and ANIMATE its rotation, and it sweeps about the centre: the old arc-with-a-one-degree-sweep workaround is no longer needed (ADR 0033)", "A group rotates about the centre of its own rectangle and carries its children with it; children are not transformed twice (ADR 0032)", "An anchored label does NOT follow a rotation, translation or scale: anchors are solved on geometry before these transforms are applied. Put a label that must travel with an object inside the same group, or leave it still", "Two ANIMATEs may not overlap on the same property of one object; a duration of 0 sets the value immediately, and a later ANIMATE of the same property replaces any unfinished earlier one", "Rotation interpolates linearly from the current angle to the authored one, in signed tenths of a degree: to turn the long way round or more than once, author the angle you mean (3600 is one full clockwise turn). There is no shortest-path rule", "No looping and no repeat or ping-pong opcode: author a bounded oscillation as a short chain of finite ANIMATE segments that settles on an end pose", "Under reduced motion every animation shows its end pose immediately; no teaching step may depend on the movement itself being watched"]
+    "timeDrivenBindings": {
+      "status": "IMPLEMENTED",
+      "tested": "unit tests only (packages/runtime/test/b01-scene-time.test.ts); never watched in a browser",
+      "capability": "motion2",
+      "adr": "0036",
+      "what": "A simulation binding may read scene-local playback time with expression op 12 (milli ticks, clamped to the scene duration) and bound it with op 13, a non-negative remainder. With ops 7/8 (sin/cos in degrees) this expresses a ramp, a sawtooth or an oscillation in closed form, replacing a staircase of SET_GEOM keyframes.",
+      "rules": [
+        "Op 12 is valid ONLY inside a simulation binding. In a graph plot expression it is a validation error, because there is no clock there",
+        "A time-driven binding is evaluated every frame and is never written into lesson state: it cannot be read back, persisted, or used as a student answer",
+        "An authored ANIMATE on the same property wins over a time-driven binding",
+        "Any lesson using op 12 derives the motion2 capability and will not play on a runtime built before ADR 0036",
+        "Scene time replaces a SET_GEOM staircase for continuous motion; it is not a looping opcode"
+      ]
+    },
+    "looping": {
+      "status": "IMPLEMENTED",
+      "tested": "NOT TESTED - no unit test and never watched in a browser",
+      "capability": "motion2",
+      "adr": "0037",
+      "what": "ANIMATE_REPEAT (0x1f): id, property, to, duration, easing, repeat 1-1024, mode 0 restart / 1 ping-pong, delay. One iteration lasts `duration`; the whole motion lasts delay + duration * repeat and must fit inside the scene.",
+      "rules": [
+        "The iteration count is finite on the wire: there is no infinite loop. Author the count you mean",
+        "Easing applies within one iteration and is mirrored on a ping-pong return leg",
+        "A ping-pong with an even count rests where it started; any other repeat rests on `to`. The resting pose is applied immediately at the event tick, as ANIMATE does",
+        "A later ANIMATE or ANIMATE_REPEAT on the same property replaces it; overlapping ones are a validation error",
+        "Under reduced motion the resting pose is shown at once"
+      ]
+    },
+    "pathFollowing": {
+      "status": "IMPLEMENTED",
+      "tested": "NOT TESTED - no unit test and never watched in a browser",
+      "capability": "motion2",
+      "adr": "0037",
+      "what": "PATH_FOLLOW (0x20): id, path, from/to progress 0-1000 by ARC LENGTH, duration, easing, flags (1 tangent-facing rotation, 2 reverse, 4 ping-pong), repeat 1-1024. The followed object must be a path or polygon.",
+      "rules": [
+        "The path geometry is SNAPSHOTTED when the event applies: moving or morphing the path afterwards does not move the follower",
+        "Only the FIRST subpath is followed - a second move command ends the followed polyline. Author one subpath per path meant to be followed",
+        "Motion is written as a translation offset from the follower's own reference point, so anchors and groups keep their existing behaviour. An anchored label still does not follow it",
+        "Curves are flattened at a fixed 16 samples per command, so arc length is an approximation, not exact",
+        "A zero-length or empty path leaves the follower at the path start"
+      ]
+    },
+    "ops": [
+      "ANIMATE property 1 translation [x,y] offset, 2 rotation tenths of a degree (clockwise), 3 scale permille, 4 opacity permille, 5 orientation [yawTenths, pitchTenths]; easing 0 linear, 1 ease-in, 2 ease-out, 3 ease-in-out",
+      "REVEAL mode 0 stroke drawing, 1 text, 2 fade",
+      "MORPH same-topology geometry",
+      "CAMERA / RESET_CAMERA",
+      "HIGHLIGHT / FOCUS",
+      "group objects: ANIMATE a group to move its children together"
+    ],
+    "rules": [
+      "Translation values are offsets from the base geometry, not absolute positions",
+      "Rotation turns an object about its own pivot, and scale grows it from the same point: a circle, ellipse, arc, text or numeric label about its anchor point; a rectangle about its centre; a path or polygon about the centre of its point bounding box; a line or arrow about its FIRST endpoint, the tail. Draw a radius as a line from the centre outwards and ANIMATE its rotation, and it sweeps about the centre: the old arc-with-a-one-degree-sweep workaround is no longer needed (ADR 0033)",
+      "A group rotates about the centre of its own rectangle and carries its children with it; children are not transformed twice (ADR 0032)",
+      "An anchored label does NOT follow a rotation, translation or scale: anchors are solved on geometry before these transforms are applied. Put a label that must travel with an object inside the same group, or leave it still",
+      "Two ANIMATEs may not overlap on the same property of one object; a duration of 0 sets the value immediately, and a later ANIMATE of the same property replaces any unfinished earlier one",
+      "Rotation interpolates linearly from the current angle to the authored one, in signed tenths of a degree: to turn the long way round or more than once, author the angle you mean (3600 is one full clockwise turn). There is no shortest-path rule",
+      "No looping and no repeat or ping-pong opcode: author a bounded oscillation as a short chain of finite ANIMATE segments that settles on an end pose",
+      "Under reduced motion every animation shows its end pose immediately; no teaching step may depend on the movement itself being watched"
+    ]
   },
   "solids": {
-    "shapes": { "1": "cube [edge] or cuboid [width, height, depth]", "2": "sphere [r]", "3": "cylinder [r, h]", "4": "cone [r, h]", "7": "square pyramid [base, height]", "5": "molecule [atoms, bonds] (wireframe, unchanged)", "6": "approved model asset (wireframe, unchanged)" },
+    "shapes": {
+      "1": "cube [edge] or cuboid [width, height, depth]",
+      "2": "sphere [r]",
+      "3": "cylinder [r, h]",
+      "4": "cone [r, h]",
+      "7": "square pyramid [base, height]",
+      "5": "molecule [atoms, bonds] (wireframe, unchanged)",
+      "6": "approved model asset (wireframe, unchanged)"
+    },
     "geometry": "primitive3d geom is [x, y, w, h, shape, params] with an OPTIONAL seventh value, the render-options integer (ADR 0034). The solid is centred in the box and scaled to fit it. The initial pose is set with ANIMATE property 5 and duration 0 at the tick the solid appears (the pose starts at [0,0], a straight-on view); a standard teaching view is yaw 350, pitch 250 (35 and 25 degrees). A lesson that omits the options value gets the defaults and encodes to the same bytes as before R2-02.",
     "options": "The seventh geometry value, 0..511. Bit 0 (1) draws a wireframe with no face fills. Bit 1 (2) drops the dashed hidden edges, for an opaque solid. Bit 2 (4) is RESERVED and must be zero; the validator rejects it. Bits 3-8 are the perspective camera distance in half-extents of the solid, so the value is (halfExtents << 3): 0 keeps parallel projection, 8 is a very near camera and 64 (camera 8) is a gentle perspective. Using the slot, the square pyramid, or a three-dimension cuboid adds the 'solids2' capability, so a player that predates R2-02 rejects the lesson instead of misreading it.",
     "drawing": "Parallel (orthographic) projection by default, drawn from ordinary vector paths: no WebGL, textures or shadow assets. Visible edges solid, hidden edges dashed grey OVER the filled faces unless bit 1 says otherwise. Faces are filled and flat-shaded from one fixed light in view space, quantised to six steps, and visible faces are depth-sorted far to near (exact for these convex solids only, not a general mesh sort). The lesson's own style drives it: style.color and style.width draw the edges, and style.fill is the teaching tint, mixed with white into the shade ramp. With no fill set, the ramp is neutral grey, which is what every lesson written before R2-02 gets. A cylinder and cone fill their curved side as bounded angular strips plus the facing cap; a sphere is a circular silhouette with discs stepping toward the light. Sphere shows an equator, two latitudes, three meridians and two marked points so that a turn is visible.",
     "perspective": "Flat-faced solids only (cube, cuboid, square pyramid). A curved solid ignores the camera and stays parallel, because a perspective image of its rim is a conic that the rim samples do not describe; drawing it from these samples would be an approximation presented as exact. If the chosen camera would bring a vertex through the near plane, the solid falls back to parallel projection for that pose rather than flinging a vertex to infinity, and its aria-label then says 'parallel projection', not 'perspective'.",
     "anchorsAndPicking": "Faces, edges and vertices have stable ids taken from the shape's topology, not from draw order (a box face is 'x+'..'z-' and a corner is 'x+y-z+'; a pyramid has 'base' and 'side0'..'side3'; a cylinder has 'side', 'top' and 'base'). Each filled face carries its id as a data-solid-face attribute on the drawn element. Interactive face, edge and vertex PICKING is NOT implemented and is not advertised: only ROTATE_SOLID turns a solid. Labels anchored to a projected vertex are also NOT implemented; label with text beside the solid.",
-    "status": "IMPLEMENTED", "tested": "unit + browser pass (mouse): six solids turned and tilted, perspective and near-plane fallback checked"
+    "status": "IMPLEMENTED",
+    "tested": "unit + browser pass (mouse): six solids turned and tilted, perspective and near-plane fallback checked"
   },
-
   "limitations": [
     "CHORD_DRAG is horizontal unless the lesson sets flag 16 (FREE_ANGLE); the chord line and circle must share a parent either way.",
     "PICK_FACE picks a whole face of a convex polyhedron. There is no edge picking, no vertex picking, no picking on a curved solid, and no label anchored to a projected vertex.",

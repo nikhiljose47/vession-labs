@@ -4,7 +4,8 @@ import { LIMITS } from '../limits.js';
 import {
   AnchorKind, AnchorTarget, AnimProperty, BINDING_TARGET_TYPES, CLEAR_SCOPE_REGIONS,
   InteractionFlag, InteractionMode, isPickableSolid, LINE_TYPES, MORPHABLE_TYPES,
-  ObjectType as T, Region, REFLOW_TYPES, SOLID_FACE_IDS, TEXT_TYPES, VIEWPORT_REGIONS,
+  ObjectType as T, PATH_FOLLOW_FLAG_MASK, Region, REFLOW_TYPES, SOLID_FACE_IDS, TEXT_TYPES,
+  VIEWPORT_REGIONS,
 } from '../objects.js';
 import { Op, OP_ARITY } from '../opcodes.js';
 import { ExtendedStyle, isWireColor, styleFromWire } from '../style.js';
@@ -136,6 +137,8 @@ class SceneChecker {
     [Op.SET_TEXT]: () => this.setText(),
     [Op.END]: () => undefined,
     [Op.INTERACT]: () => this.interact(),
+    [Op.ANIMATE_REPEAT]: () => this.animate(true),
+    [Op.PATH_FOLLOW]: () => this.pathFollow(),
   };
 
   run(): void {
@@ -471,7 +474,7 @@ class SceneChecker {
     }
   }
 
-  private animate(): void {
+  private animate(repeat = false): void {
     const o = this.obj(0);
     // Duration 0 is an instant change; only HIGHLIGHT requires a positive duration (spec 02 section 6).
     if (!this.intIn(1, 1, 5, 'property') || !this.intIn(4, 0, 3, 'easing') || !this.intIn(3, 0, U32_MAX, 'duration')) return;
@@ -488,8 +491,42 @@ class SceneChecker {
     if (prop === AnimProperty.ORIENTATION_3D && o && o.type !== T.PRIMITIVE_3D) {
       this.ctx.err('SEMANTIC_INVALID', this.p, '3D orientation applies to 3D primitives only');
     }
-    const duration = this.transitionEnd(3);
+    let duration: number;
+    if (repeat) {
+      // B01-b: the iteration count is finite on the wire, so the runtime has no unbounded loop.
+      if (!this.intIn(5, 1, LIMITS.maxMotionRepeats, 'repeat count')
+        || !this.intIn(6, 0, 1, 'repeat mode') || !this.intIn(7, 0, U32_MAX, 'start delay')) return;
+      duration = (this.fld(7) as number) + (this.fld(3) as number) * (this.fld(5) as number);
+      if (this.e.tick + duration > this.scene.durationTicks) {
+        this.ctx.err('SEMANTIC_INVALID', this.at(3), 'repeated animation extends beyond scene end');
+      }
+    } else duration = this.transitionEnd(3);
     if (o) this.track(this.fld(0) as number, `animate:${prop}`, duration);
+  }
+
+  /** B01-c: a target object driven along a native path or polygon by arc length. */
+  private pathFollow(): void {
+    const o = this.obj(0);
+    const path = this.obj(1);
+    if (path && path.type !== T.PATH && path.type !== T.POLYGON) {
+      this.ctx.err('SEMANTIC_INVALID', this.at(1), 'path following needs a path or polygon object');
+    }
+    if (o && path && this.fld(0) === this.fld(1)) {
+      this.ctx.err('SEMANTIC_INVALID', this.p, 'an object cannot follow itself');
+    }
+    if (!this.intIn(2, 0, 1000, 'start progress') || !this.intIn(3, 0, 1000, 'end progress')) return;
+    if (!this.intIn(4, 0, U32_MAX, 'duration') || !this.intIn(5, 0, 3, 'easing')) return;
+    if (!this.intIn(6, 0, PATH_FOLLOW_FLAG_MASK, 'flags')
+      || !this.intIn(7, 1, LIMITS.maxMotionRepeats, 'repeat count')) return;
+    const duration = (this.fld(4) as number) * (this.fld(7) as number);
+    if (this.e.tick + duration > this.scene.durationTicks) {
+      this.ctx.err('SEMANTIC_INVALID', this.at(4), 'path motion extends beyond scene end');
+    }
+    if (!o) return;
+    const id = this.fld(0) as number;
+    // Path following writes the same transient channels as ANIMATE, so an overlap is an error.
+    this.track(id, `animate:${AnimProperty.TRANSLATION}`, duration);
+    if (((this.fld(6) as number) & 1) !== 0) this.track(id, `animate:${AnimProperty.ROTATION}`, duration);
   }
 
   private reveal(): void {
@@ -617,7 +654,7 @@ class SceneChecker {
     if (!isInt(id) || id < 1 || id > U32_MAX) this.ctx.err('SCHEMA_INVALID', this.at(0), 'interaction id must be >=1');
     else if (this.interactionIds.has(id)) this.ctx.err('SEMANTIC_INVALID', this.at(0), 'duplicate interaction id in scene');
     else this.interactionIds.add(id);
-    const modeOk = this.intIn(1, 1, 7, 'mode');
+    const modeOk = this.intIn(1, 1, 8, 'mode');
     const mode = this.fld(1);
     const subject = this.obj(2);
     const target = this.fld(3);
@@ -640,17 +677,30 @@ class SceneChecker {
           this.ctx.err('SCHEMA_INVALID', this.at(3), `PICK_FACE face index must be 1..${faces.length} (${faces.join(', ')})`);
         }
       }
-    } else if (modeOk && target !== 0) this.ctx.err('SEMANTIC_INVALID', this.at(3), 'only DRAG_DROP, CHORD_DRAG and PICK_FACE take a target');
+    } else if (mode === InteractionMode.DRAG_PARAM) {
+      // B02: targetId names the simulation and snapRadius the variable inside it. The variable's
+      // own min/max/step bound the drag, so no range travels on the wire.
+      const sim = this.ctx.lesson.simulations.find((s) => s.id === target);
+      if (!sim) this.ctx.err('REFERENCE_INVALID', this.at(3), 'DRAG_PARAM needs an existing simulation id');
+      else if (!sim.variables.some((v) => v.varId === this.fld(6))) {
+        this.ctx.err('REFERENCE_INVALID', this.at(6), 'DRAG_PARAM needs a variable of that simulation');
+      }
+      const bounds = this.fld(7);
+      if (!isArr(bounds) || bounds.length !== 4 || !bounds.every(isInt)
+        || (bounds[2] as number) <= (bounds[0] as number) || (bounds[3] as number) <= (bounds[1] as number)) {
+        this.ctx.err('SCHEMA_INVALID', this.at(7), 'DRAG_PARAM needs a non-degenerate drag extent [minX,minY,maxX,maxY]');
+      }
+    } else if (modeOk && target !== 0) this.ctx.err('SEMANTIC_INVALID', this.at(3), 'only DRAG_DROP, CHORD_DRAG, PICK_FACE and DRAG_PARAM take a target');
     if (subject && mode === 5 && subject.type !== T.LINE) this.ctx.err('SEMANTIC_INVALID', this.at(2), 'CHORD_DRAG moves a line object');
     if (subject && mode === 6 && subject.type !== T.PRIMITIVE_3D) this.ctx.err('SEMANTIC_INVALID', this.at(2), 'ROTATE_SOLID needs a primitive3d object');
     this.ctx.strRef(this.fld(4), this.at(4));
     const flags = this.fld(5);
     if (!isInt(flags) || flags < 0 || flags > 31 || ((flags >> 1) & 3) === 3) this.ctx.err('SCHEMA_INVALID', this.at(5), 'invalid interaction flags');
-    else if (((flags >> 1) & 3) !== 0 && mode !== 2) this.ctx.err('SEMANTIC_INVALID', this.at(5), 'axis applies only to DRAG_MOVE');
-    else if ((flags & InteractionFlag.FREE_ANGLE) !== 0 && mode !== 5) this.ctx.err('SEMANTIC_INVALID', this.at(5), 'the free-angle flag applies only to CHORD_DRAG');
+    else if (((flags >> 1) & 3) !== 0 && mode !== 2 && mode !== InteractionMode.DRAG_PARAM) this.ctx.err('SEMANTIC_INVALID', this.at(5), 'axis applies only to DRAG_MOVE and DRAG_PARAM');
+    else if ((flags & InteractionFlag.FREE_ANGLE) !== 0 && mode !== 5 && mode !== InteractionMode.DRAG_PARAM) this.ctx.err('SEMANTIC_INVALID', this.at(5), 'the free-angle flag applies only to CHORD_DRAG and DRAG_PARAM');
     const snap = this.fld(6);
     if (!isInt(snap) || snap < 0 || snap > COORD_LIMIT) this.ctx.err('SCHEMA_INVALID', this.at(6), 'snap radius must be 0..32768');
-    else if (snap > 0 && mode !== 3 && mode !== 5 && mode !== 6) this.ctx.err('SEMANTIC_INVALID', this.at(6), 'snap applies only to DRAG_DROP, CHORD_DRAG and ROTATE_SOLID');
+    else if (snap > 0 && mode !== 3 && mode !== 5 && mode !== 6 && mode !== InteractionMode.DRAG_PARAM) this.ctx.err('SEMANTIC_INVALID', this.at(6), 'snap applies only to DRAG_DROP, CHORD_DRAG, ROTATE_SOLID and DRAG_PARAM');
     else if (mode === 5 && snap === 0) this.ctx.err('SEMANTIC_INVALID', this.at(6), 'CHORD_DRAG needs a snap tolerance above 0 (the longest-chord tolerance)');
     else if (mode === 6 && snap > 3600) this.ctx.err('SEMANTIC_INVALID', this.at(6), 'ROTATE_SOLID snap is degrees of required turning, at most 3600');
     const bounds = this.fld(7);
@@ -659,7 +709,9 @@ class SceneChecker {
       const [x0, y0, x1, y1] = bounds;
       if (![x0, y0, x1, y1].every(isCoord) || (x0 as number) > (x1 as number) || (y0 as number) > (y1 as number)) {
         this.ctx.err('SEMANTIC_INVALID', this.at(7), 'bounds must be finite coordinates with min <= max');
-      } else if (mode !== 2) this.ctx.err('SEMANTIC_INVALID', this.at(7), 'bounds apply only to DRAG_MOVE');
+      } else if (mode !== 2 && mode !== InteractionMode.DRAG_PARAM) {
+        this.ctx.err('SEMANTIC_INVALID', this.at(7), 'bounds apply only to DRAG_MOVE and DRAG_PARAM');
+      }
     }
     this.ctx.strRef(this.fld(8), this.at(8));
     this.ctx.strRef(this.fld(9), this.at(9));

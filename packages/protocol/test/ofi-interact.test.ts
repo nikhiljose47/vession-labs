@@ -64,7 +64,7 @@ describe('H02 INTERACT validation', () => {
   });
 
   it('rejects an illegal mode and a duplicate interaction id in one scene', () => {
-    expect(hasError(lesson({ 1: 9 }), /mode must be 1\.\.7/)).toBe(true);
+    expect(hasError(lesson({ 1: 9 }), /mode must be 1\.\.8/)).toBe(true);
     expect(hasError(withInteraction([circle(0, 1), interact(1), interact(2)]), /duplicate interaction id/)).toBe(true);
   });
 
@@ -76,8 +76,8 @@ describe('H02 INTERACT validation', () => {
 
   it('rejects a negative snap radius, and a snap or bounds on a mode that cannot use them', () => {
     expect(hasError(lesson({ 6: -1 }), /snap radius must be/)).toBe(true);
-    expect(hasError(lesson({ 6: 10 }), /snap applies only to DRAG_DROP, CHORD_DRAG and ROTATE_SOLID/)).toBe(true);
-    expect(hasError(lesson({ 7: [0, 0, 10, 10] }), /bounds apply only to DRAG_MOVE/)).toBe(true);
+    expect(hasError(lesson({ 6: 10 }), /snap applies only to DRAG_DROP, CHORD_DRAG, ROTATE_SOLID and DRAG_PARAM/)).toBe(true);
+    expect(hasError(lesson({ 7: [0, 0, 10, 10] }), /bounds apply only to DRAG_MOVE and DRAG_PARAM/)).toBe(true);
   });
 
   it('rejects an out-of-range string reference and impossible flags', () => {
@@ -114,6 +114,6 @@ describe('ADR 0031 built-in bindings', () => {
 
   it('accepts ROTATE_SOLID only on a 3D primitive and never with a target', () => {
     expect(hasError(withInteraction([circle(0, 1), interact(1, { 1: InteractionMode.ROTATE_SOLID })]), /needs a primitive3d object/)).toBe(true);
-    expect(hasError(withInteraction([circle(0, 1), circle(0, 2), interact(1, { 1: InteractionMode.ROTATE_SOLID, 3: 2 })]), /only DRAG_DROP, CHORD_DRAG and PICK_FACE take a target/)).toBe(true);
+    expect(hasError(withInteraction([circle(0, 1), circle(0, 2), interact(1, { 1: InteractionMode.ROTATE_SOLID, 3: 2 })]), /only DRAG_DROP, CHORD_DRAG, PICK_FACE and DRAG_PARAM take a target/)).toBe(true);
   });
 });

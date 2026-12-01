@@ -43,8 +43,8 @@ provide a keyboard route and a skip path. Correctness is decided by the authored
 Rules that bind an agent:
 
 - **Never advertise a capability the registry does not mark IMPLEMENTED.** It carries IMPLEMENTED /
-  DEFERRED / UNSUPPORTED and a separate `tested` field. Resize, rotate, pinch-zoom and 3D manipulation are
-  deferred; freehand answers and equation manipulation are unsupported. Say so plainly instead of implying
+  DEFERRED / UNSUPPORTED and a separate `tested` field. Resize, 2D rotate and pinch-zoom are
+  deferred (3D solid rotation is IMPLEMENTED as ROTATE_SOLID, ADR 0031); freehand answers and equation manipulation are unsupported. Say so plainly instead of implying
   they nearly work. When a concept needs an unsupported mode, author a passive sequence and record the gap.
 - **Keep the registry equal to the code.** It is hand-maintained; change it in the same commit as the code.
 - **One opcode, one controller, one clock.** Extend `INTERACT`, `InteractionController` and

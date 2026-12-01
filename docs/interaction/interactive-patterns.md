@@ -8,6 +8,8 @@ student's movement is a visual offset only, and the lesson states the relationsh
   invariant afterwards (AC + CB = AB). Labels do not follow a dragged point (no anchor follows an offset), so label fixed points only.
 - **Radius and diameter:** `TAP_SELECT` the radius among unlabeled lines; `DRAG_DROP` a word onto a line (needs snap 40-60).
 - **Compare shapes:** two drawn shapes at a shared scale, `TAP_SELECT` the one that answers a question.
+- **Longest chord:** `CHORD_DRAG` the chord itself (target the circle, `snap` a small tolerance, blocking + persist), then `MORPH` it to the diameter.
+- **Explore a solid:** `ROTATE_SOLID` a cube or sphere; `snap` 90 requires a quarter turn, `0` is optional exploration.
 - **Change lengths and angles:** not student-driven (resize and rotate are deferred). Use the circle-chord or triangle-angle simulation
   (`SIM_START`, two variables), or an authored `MORPH`, and state what changed.
 

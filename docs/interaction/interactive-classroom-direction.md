@@ -10,7 +10,7 @@ clock, input framework or AI at playback. They extend `AGENTS.md` (Object-First 
 
 ## Object first (I01)
 The student acts on the teaching object, not a button beside it. Supported modes: tap-select (1), bounded drag-move (2), drag-drop
-with snap (3), tap-reveal (4). Drag modes need an SVG object (`circle`, `line`, `rect`, `diagramText`, ...); `reflowText` and `formula`
+with snap (3), tap-reveal (4), chord-drag (5, a horizontal chord kept inside its circle) and rotate-solid (6, turning a `primitive3d`). Drag modes need an SVG object (`circle`, `line`, `rect`, `diagramText`, ...); `reflowText` and `formula`
 are HTML and support only tap modes. Add an interaction only where it advances the objective. Student-driven simulation variables
 exist (`SIM_START` policy 2) but are detached controls: prefer an object mode when one fits.
 
@@ -49,7 +49,7 @@ Few objects, no per-frame loops, no external dependencies, vector only. At most 
 non-interactive lessons are unaffected. Stay within the 9000-tick limit and the 100 KB `.ves` target (report exceptions).
 
 ## Not available: author a passive alternative and record the gap
-Interactive resize, rotate, pinch-zoom, 3D manipulation (deferred); freehand answers, dragging terms in an equation (unsupported); a computer
+Interactive resize, 2D rotate and pinch-zoom (deferred); picking a face or point of a solid (unsupported); freehand answers, dragging terms in an equation (unsupported); a computer
 algebra system, general geometry engine or experiment engine (not planned). Dragging a boundary object (`DRAG_MOVE`) or an authored
 `MORPH` stands in for resize; an authored derivation stands in for equation manipulation.
 

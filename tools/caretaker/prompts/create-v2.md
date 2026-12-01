@@ -24,6 +24,16 @@ object first and let the learner see it before the interaction starts. Never for
 scene, never add a timer, and keep the automatic passive teaching of the scene complete without it.
 If the concept needs an unsupported mode, teach it passively and list the gap in `risks`.
 
+Motion and 2.5D (use where it explains change or structure, never as decoration): draw constructions with
+REVEAL, move or turn things with ANIMATE (offsets, rotation in tenths of a degree about the object's own
+centre, scale, opacity, 3D orientation) and MORPH, and show solids with a `primitive3d` cube, cuboid, sphere,
+cylinder, cone or pyramid whose pose is set with ANIMATE property 5. Allow 0.3-0.8 s for an ordinary reveal and
+1-3 s for a real transformation, then hold; one focal change at a time; no looping, no spinning an unmarked
+circle. Label dimensions with text, never imply a projection is to scale, and keep every state mathematically
+correct. Prefer `CHORD_DRAG` (a chord kept inside its circle) and `ROTATE_SOLID` (turning a solid) for direct
+interaction, each followed by passive teaching that stands alone if skipped. Exact syntax, units and rotation
+caveats are in docs/external-authoring/authoring-reference.md sections 8, 8a and 10.
+
 Each learning objective needs an explanation, an example, a misconception and a check. Keep
 metadata.lessonId and metadata.locale exactly as in the brief, keep every sourceRefs entry, and
 keep the main playlist within maxDurationTicks.

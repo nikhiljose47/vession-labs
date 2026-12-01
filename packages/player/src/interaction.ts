@@ -15,9 +15,19 @@ export interface InteractionHost {
   position(objectId: number): [number, number] | null;
   /** Called once when the student completes or skips; the player resumes the clock for blocking cues. */
   resolved(descriptor: InteractionDescriptor, how: 'completed' | 'skipped'): void;
+  /** Authored geometry of an object (circle [cx,cy,r], line [x1,y1,x2,y2]), for the built-in bindings. */
+  geometry(objectId: number): readonly unknown[] | null;
+  /** Current [yawTenths, pitchTenths] of a 3D solid, including any learner override. */
+  orientation(objectId: number): readonly [number, number];
+  /** Set (or with null clear) the learner's orientation override for a solid, then redraw. */
+  setOrientation(objectId: number, value: readonly [number, number] | null): void;
 }
 
 const KEY_STEP = 10;
+/** Solid rotation: tenths of a degree per screen pixel, key step, and the usable pitch range. */
+const ROTATE_TENTHS_PER_PX = 6;
+const ROTATE_KEY_TENTHS = 150;
+const PITCH_LIMIT = 850;
 const SVG_NS = 'http://www.w3.org/2000/svg';
 /** Comfortable touch target (R03/H07). Smaller objects get an invisible halo, not bigger geometry. */
 const MIN_TOUCH_PX = 44;
@@ -46,6 +56,11 @@ export class InteractionController {
   private applied: string | null = null;
   private revealed = false;
   private destroyed = false;
+  /** CHORD_DRAG: signed offset of the chord from the circle centre, in logical units. */
+  private chordD: number | null = null;
+  /** ROTATE_SOLID: pointer start and orientation at the start, plus total turning so far (tenths of a degree). */
+  private spin: { x: number; y: number; yaw: number; pitch: number } | null = null;
+  private turned = 0;
 
   constructor(private readonly host: InteractionHost) {
     const doc = host.stage.ownerDocument;
@@ -107,6 +122,9 @@ export class InteractionController {
     this.lastValid = { x: 0, y: 0 };
     this.selected = false;
     this.revealed = false;
+    this.chordD = null;
+    this.spin = null;
+    this.turned = 0;
     this.bar.hidden = false;
     this.skip.hidden = (d.flags & InteractionFlag.BLOCKING) === 0 && d.mode === InteractionMode.TAP_REVEAL;
     this.say(this.host.text(d.promptStringId));
@@ -116,6 +134,7 @@ export class InteractionController {
   private deactivate(): void {
     this.releasePointer();
     this.restore();
+    this.dropBuiltIn(false);
     this.unbind();
     this.current = null;
     this.selected = false;
@@ -313,6 +332,7 @@ export class InteractionController {
   }
 
   private reapplyOffset(): void {
+    if (this.current?.mode === InteractionMode.CHORD_DRAG && this.chordD !== null) { this.paintChord(this.chordD); return; }
     const el = this.el;
     if (!el || (this.offset.x === 0 && this.offset.y === 0)) return;
     if (this.applied !== null && el.getAttribute('transform') === this.applied) return;
@@ -347,7 +367,8 @@ export class InteractionController {
 
   private movable(): boolean {
     const d = this.current;
-    return !!d && (d.mode === InteractionMode.DRAG_MOVE || d.mode === InteractionMode.DRAG_DROP) && this.isSvgObject();
+    return !!d && (d.mode === InteractionMode.DRAG_MOVE || d.mode === InteractionMode.DRAG_DROP
+      || d.mode === InteractionMode.CHORD_DRAG || d.mode === InteractionMode.ROTATE_SOLID) && this.isSvgObject();
   }
 
   private readonly onDown = (e: PointerEvent): void => {
@@ -357,6 +378,10 @@ export class InteractionController {
     const local = this.toLocal(e.clientX, e.clientY);
     if (!local) return;
     this.pointerId = e.pointerId;
+    if (d.mode === InteractionMode.ROTATE_SOLID) {
+      const o = this.host.orientation(d.objectId);
+      this.spin = { x: e.clientX, y: e.clientY, yaw: o[0], pitch: o[1] };
+    }
     this.startLocal = { x: local.x - this.offset.x, y: local.y - this.offset.y };
     this.lastValid = { ...this.offset };
     try { (this.el as Element).setPointerCapture(e.pointerId); } catch { /* capture is best effort */ }
@@ -365,8 +390,14 @@ export class InteractionController {
 
   private readonly onMove = (e: PointerEvent): void => {
     if (e.pointerId !== this.pointerId || !this.startLocal) return;
+    const d = this.current;
+    if (d?.mode === InteractionMode.ROTATE_SOLID && this.spin) {
+      this.rotateTo(this.spin.yaw + (e.clientX - this.spin.x) * ROTATE_TENTHS_PER_PX, this.spin.pitch + (e.clientY - this.spin.y) * ROTATE_TENTHS_PER_PX);
+      return;
+    }
     const local = this.toLocal(e.clientX, e.clientY);
     if (!local) return;
+    if (d?.mode === InteractionMode.CHORD_DRAG) { this.setChord(local.y - this.circle().cy); return; }
     this.offset = this.clamp(local.x - this.startLocal.x, local.y - this.startLocal.y);
     this.applyOffset(); // only this element changes; no board re-render per move
   };
@@ -381,6 +412,7 @@ export class InteractionController {
   private readonly onCancel = (e: PointerEvent): void => {
     if (e.pointerId !== this.pointerId) return;
     this.releasePointer();
+    if (this.current?.mode === InteractionMode.CHORD_DRAG || this.current?.mode === InteractionMode.ROTATE_SOLID) return; // the pose already shown is valid
     this.offset = { ...this.lastValid };
     this.applyOffset();
   };
@@ -391,6 +423,7 @@ export class InteractionController {
     }
     this.pointerId = null;
     this.startLocal = null;
+    this.spin = null;
   }
 
   private readonly onClick = (): void => {
@@ -438,6 +471,22 @@ export class InteractionController {
       if (d.mode === InteractionMode.TAP_REVEAL || d.mode === InteractionMode.TAP_SELECT) { this.onClick(); return; }
       if (d.mode === InteractionMode.DRAG_DROP) { this.toggleSelect(); return; }
       if (d.mode === InteractionMode.DRAG_MOVE) this.finish('completed', d.successStringId);
+      if (d.mode === InteractionMode.CHORD_DRAG) this.evaluateChord();
+      if (d.mode === InteractionMode.ROTATE_SOLID) this.evaluateSolid(true);
+      return;
+    }
+    if (d.mode === InteractionMode.ROTATE_SOLID && this.movable() && e.key.startsWith('Arrow')) {
+      consume();
+      const o = this.host.orientation(d.objectId);
+      const dyaw = e.key === 'ArrowLeft' ? -ROTATE_KEY_TENTHS : e.key === 'ArrowRight' ? ROTATE_KEY_TENTHS : 0;
+      const dpitch = e.key === 'ArrowUp' ? -ROTATE_KEY_TENTHS : e.key === 'ArrowDown' ? ROTATE_KEY_TENTHS : 0;
+      this.rotateTo(o[0] + dyaw, o[1] + dpitch);
+      this.evaluateSolid(false);
+      return;
+    }
+    if (d.mode === InteractionMode.CHORD_DRAG && this.movable() && (e.key === 'ArrowUp' || e.key === 'ArrowDown')) {
+      consume();
+      this.setChord((this.chordD ?? this.startChordD()) + (e.key === 'ArrowDown' ? KEY_STEP : -KEY_STEP));
       return;
     }
     if (onTarget || !this.movable() || !e.key.startsWith('Arrow')) return;
@@ -460,6 +509,8 @@ export class InteractionController {
       this.finish('completed', d.successStringId);
       return;
     }
+    if (d.mode === InteractionMode.CHORD_DRAG) { this.evaluateChord(); return; }
+    if (d.mode === InteractionMode.ROTATE_SOLID) { this.evaluateSolid(false); return; }
     if (d.mode !== InteractionMode.DRAG_DROP) return;
     const m = this.parentMatrix();
     const target = this.targetEl;
@@ -497,6 +548,81 @@ export class InteractionController {
     this.say(this.host.text(d.retryStringId));
   }
 
+  /* -------------------------------------------------- built-in bindings (ADR 0031) */
+
+  private circle(): { cx: number; cy: number; r: number } {
+    const g = this.host.geometry(this.current?.targetId ?? 0) ?? [];
+    return { cx: Number(g[0]) || 0, cy: Number(g[1]) || 0, r: Math.max(1, Number(g[2]) || 1) };
+  }
+
+  /** The chord's authored offset from the centre, used until the student has moved it. */
+  private startChordD(): number {
+    const g = this.host.geometry(this.current?.objectId ?? 0) ?? [];
+    return (Number(g[1]) || 0) - this.circle().cy;
+  }
+
+  /** Write the chord endpoints from the circle equation: h = sqrt(r^2 - d^2), ends (cx -/+ h, cy + d). */
+  private paintChord(d: number): void {
+    const el = this.el;
+    if (!el) return;
+    const { cx, cy, r } = this.circle();
+    const h = Math.sqrt(Math.max(0, r * r - d * d));
+    const set = (k: string, v: number): void => { el.setAttribute(k, String(Math.round(v * 100) / 100)); };
+    set('x1', cx - h); set('x2', cx + h); set('y1', cy + d); set('y2', cy + d);
+  }
+
+  private chordShare(d: number): number {
+    const { r } = this.circle();
+    return Math.round(Math.sqrt(Math.max(0, r * r - d * d)) / r * 100);
+  }
+
+  private setChord(raw: number): void {
+    const { r } = this.circle();
+    const d = Math.min(r, Math.max(-r, raw));
+    this.chordD = d;
+    this.paintChord(d);
+    this.say(`Chord length: ${this.chordShare(d)}% of the diameter. Distance from the centre: ${Math.round(Math.abs(d) / r * 100)}% of the radius.`);
+  }
+
+  private evaluateChord(): void {
+    const d = this.current;
+    if (!d) return;
+    const offset = this.chordD ?? this.startChordD();
+    if (Math.abs(offset) <= d.snapRadius) {
+      this.setChord(0);
+      this.finish('completed', d.successStringId);
+    } else {
+      this.say(`${this.host.text(d.retryStringId)} (Chord length: ${this.chordShare(offset)}% of the diameter.)`);
+    }
+  }
+
+  private rotateTo(yaw: number, pitch: number): void {
+    const d = this.current;
+    if (!d) return;
+    const before = this.host.orientation(d.objectId);
+    const nextPitch = Math.min(PITCH_LIMIT, Math.max(-PITCH_LIMIT, pitch));
+    this.turned += Math.abs(yaw - before[0]) + Math.abs(nextPitch - before[1]);
+    this.host.setOrientation(d.objectId, [Math.round(yaw), Math.round(nextPitch)]);
+  }
+
+  /** Complete once the solid has been turned by the authored amount; exploration (snap 0) ends on Enter. */
+  private evaluateSolid(confirm: boolean): void {
+    const d = this.current;
+    if (!d) return;
+    const needed = d.snapRadius * 10;
+    if (needed === 0 ? confirm : this.turned >= needed) { this.finish('completed', d.successStringId); return; }
+    if (needed > 0) this.say(this.host.text(d.retryStringId));
+  }
+
+  /** Clear the transient pose of a built-in binding unless the authored persist flag keeps it. */
+  private dropBuiltIn(keep: boolean): void {
+    const d = this.current;
+    if (d?.mode === InteractionMode.ROTATE_SOLID && !keep) this.host.setOrientation(d.objectId, null);
+    if (d?.mode === InteractionMode.CHORD_DRAG && !keep && this.chordD !== null && this.el) this.paintChord(this.startChordD());
+    if (d?.mode !== InteractionMode.CHORD_DRAG || !keep) this.chordD = null;
+    this.turned = 0;
+  }
+
   private readonly onSkip = (): void => { this.finish('skipped', null); };
 
   private finish(how: 'completed' | 'skipped', messageId: number | null): void {
@@ -505,6 +631,7 @@ export class InteractionController {
     const blocking = (d.flags & InteractionFlag.BLOCKING) !== 0;
     const keep = how === 'completed' && (d.flags & InteractionFlag.PERSIST) !== 0;
     if (!keep) { this.offset = { x: 0, y: 0 }; this.restore(); }
+    this.dropBuiltIn(keep);
     this.done.add(`${this.currentScene}:${d.id}`);
     if (messageId !== null && how === 'completed' && d.mode !== InteractionMode.TAP_REVEAL) this.say(this.host.text(messageId));
     this.releasePointer();

@@ -1,0 +1,90 @@
+{
+  "$schema": "../../packages/authoring/schema/lesson.schema.json",
+  "schemaVersion": 1,
+  "metadata": {
+    "lessonId": "class8-maths-motion-solids-demo-01",
+    "revision": 1,
+    "title": "Explore circles and solids",
+    "locale": "en-IN",
+    "classLevel": 8,
+    "subject": "Mathematics",
+    "chapter": "Circles and solids",
+    "division": "A",
+    "objectives": [
+      "Describe how the centre and a radius define a circle and that a radius keeps its length wherever it points",
+      "Find by dragging that the longest chord passes through the centre and is the diameter, d = 2r",
+      "Recognise the faces and edges of a cube and tell it from a sphere by turning each one"
+    ],
+    "sourceRefs": ["Vession motion, 2.5D and interaction demonstration (internal, no curriculum claim)"],
+    "layout": 0
+  },
+  "main": ["circle-motion", "solids-2p5d"],
+  "scenes": [
+    {
+      "id": "circle-motion",
+      "title": "Explore circles and solids",
+      "durationTicks": 330,
+      "view": [600, 360],
+      "events": [
+        {"tick": 0, "op": "ADD", "id": "heading", "kind": "reflowText", "geom": [1, 0, "Explore circles and solids"]},
+        {"tick": 0, "op": "ADD", "id": "explain", "kind": "reflowText", "geom": [2, 0, "A circle is drawn point by point. Every point is the same distance from the centre."]},
+        {"tick": 0, "op": "ADD", "id": "figure", "kind": "group", "geom": [0, 0, 600, 360, 0, 600, 360]},
+        {"tick": 0, "op": "ADD", "id": "rim", "kind": "circle", "parent": "figure", "geom": [300, 180, 100], "style": {"width": 3}},
+        {"tick": 0, "op": "REVEAL", "id": "rim", "duration": 30, "mode": 0},
+        {"tick": 30, "op": "ADD", "id": "centre", "kind": "circle", "parent": "figure", "geom": [300, 180, 5], "style": {"fill": "black"}},
+        {"tick": 30, "op": "REVEAL", "id": "centre", "duration": 5, "mode": 2},
+        {"tick": 30, "op": "ADD", "id": "centre-label", "kind": "diagramText", "parent": "figure", "geom": [300, 206, "O", 1], "style": {"fontSize": [1, 26]}},
+        {"tick": 30, "op": "SET_TEXT", "id": "explain", "text": "O is the centre. A radius joins O to any point on the circle."},
+        {"tick": 45, "op": "ADD", "id": "spoke", "kind": "arc", "parent": "figure", "geom": [300, 180, 100, 0, 10, true], "style": {"color": "blue", "width": 3}},
+        {"tick": 45, "op": "REVEAL", "id": "spoke", "duration": 15, "mode": 0},
+        {"tick": 45, "op": "ADD", "id": "spoke-label", "kind": "diagramText", "parent": "figure", "geom": [352, 168, "r", 1], "style": {"fontSize": [1, 26], "color": "blue"}},
+        {"tick": 80, "op": "SET_TEXT", "id": "explain", "text": "Move the whole figure along x, then along y. Its shape and size do not change."},
+        {"tick": 80, "op": "ANIMATE", "id": "figure", "property": 1, "to": [70, 0], "duration": 20, "easing": 3},
+        {"tick": 101, "op": "ANIMATE", "id": "figure", "property": 1, "to": [70, -30], "duration": 20, "easing": 3},
+        {"tick": 125, "op": "ANIMATE", "id": "figure", "property": 1, "to": [0, 0], "duration": 20, "easing": 3},
+        {"tick": 150, "op": "SET_VISIBLE", "id": "spoke-label", "visible": false},
+        {"tick": 150, "op": "SET_TEXT", "id": "explain", "text": "Turn the radius a full circle about O. It always has the same length, r."},
+        {"tick": 150, "op": "ANIMATE", "id": "spoke", "property": 2, "to": 3600, "duration": 40, "easing": 3},
+        {"tick": 200, "op": "SET_TEXT", "id": "explain", "text": "A chord joins two points on the circle. The nearer a chord is to the centre, the longer it is."},
+        {"tick": 200, "op": "ADD", "id": "chord", "kind": "line", "parent": "figure", "geom": [220, 120, 380, 120], "style": {"color": "blue", "width": 4}},
+        {"tick": 200, "op": "REVEAL", "id": "chord", "duration": 10, "mode": 0},
+        {"tick": 215, "op": "INTERACT", "interaction": 1, "mode": 5, "object": "chord", "target": "rim",
+         "prompt": "Drag the blue chord up or down to find the longest chord.", "flags": 9, "snap": 6, "bounds": [],
+         "success": "It passes through the centre, so it is a diameter, the longest chord.",
+         "retry": "Not yet. Keep moving the chord towards the centre O."},
+        {"tick": 225, "op": "MORPH", "id": "chord", "geom": [200, 180, 400, 180], "duration": 20, "easing": 3},
+        {"tick": 250, "op": "ADD", "id": "diameter-label", "kind": "diagramText", "parent": "figure", "geom": [300, 168, "d = 2r", 1], "style": {"fontSize": [1, 26], "color": "blue"}},
+        {"tick": 250, "op": "SET_TEXT", "id": "explain", "text": "The longest chord passes through the centre. It is the diameter, and d = 2r."}
+      ]
+    },
+    {
+      "id": "solids-2p5d",
+      "title": "A cube and a sphere",
+      "durationTicks": 280,
+      "view": [600, 360],
+      "events": [
+        {"tick": 0, "op": "ADD", "id": "heading", "kind": "reflowText", "geom": [1, 0, "A cube and a sphere"]},
+        {"tick": 0, "op": "ADD", "id": "explain", "kind": "reflowText", "geom": [2, 0, "A cube drawn on a flat board. Solid lines are edges you can see. Dashed lines are hidden behind it."]},
+        {"tick": 0, "op": "ADD", "id": "cube", "kind": "primitive3d", "geom": [20, 50, 260, 260, 1, [130]]},
+        {"tick": 0, "op": "ANIMATE", "id": "cube", "property": 5, "to": [350, 250], "duration": 0, "easing": 0},
+        {"tick": 30, "op": "SET_TEXT", "id": "explain", "text": "A cube has 6 equal square faces, 12 edges and 8 corners. Watch it turn once."},
+        {"tick": 30, "op": "ANIMATE", "id": "cube", "property": 5, "to": [3950, 250], "duration": 40, "easing": 3},
+        {"tick": 80, "op": "SET_TEXT", "id": "explain", "text": "Now you turn it. Drag the cube, or focus it and use the arrow keys, to see every face."},
+        {"tick": 85, "op": "INTERACT", "interaction": 2, "mode": 6, "object": "cube", "target": null,
+         "prompt": "Drag the cube to turn it and look at every face.", "flags": 9, "snap": 90, "bounds": [],
+         "success": "Every face is the same square. A cube looks alike from every side.",
+         "retry": "Keep turning. Drag across the cube to bring the hidden faces round."},
+        {"tick": 100, "op": "ADD", "id": "sphere", "kind": "primitive3d", "geom": [320, 50, 260, 260, 2, [110]]},
+        {"tick": 100, "op": "ANIMATE", "id": "sphere", "property": 5, "to": [0, 200], "duration": 0, "easing": 0},
+        {"tick": 100, "op": "SET_TEXT", "id": "explain", "text": "A sphere has no flat face, edge or corner. Its outline is a circle."},
+        {"tick": 110, "op": "ANIMATE", "id": "sphere", "property": 5, "to": [3600, 200], "duration": 60, "easing": 3},
+        {"tick": 110, "op": "SET_TEXT", "id": "explain", "text": "Turn the sphere. The marked points move round, but the outline stays the same circle."},
+        {"tick": 200, "op": "SET_TEXT", "id": "explain", "text": "A cube is made of flat faces and edges. A sphere is one smooth curved surface, and from every side its outline is a circle."}
+      ]
+    }
+  ],
+  "questions": [],
+  "assets": [],
+  "simulations": [],
+  "narration": []
+}

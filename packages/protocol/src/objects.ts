@@ -41,7 +41,7 @@ export const QuestionKind = { MCQ: 1, MULTI_SELECT: 2, NUMERIC: 3 } as const;
  * Object-First Interaction modes (ADR 0025). TAP_REVEAL shows `successStringId` on the object.
  * `INTERACT` flags: bit 0 blocking, bits 1-2 movement axis (0 free, 1 x only, 2 y only), bit 3 persist outcome.
  */
-export const InteractionMode = { TAP_SELECT: 1, DRAG_MOVE: 2, DRAG_DROP: 3, TAP_REVEAL: 4 } as const;
+export const InteractionMode = { TAP_SELECT: 1, DRAG_MOVE: 2, DRAG_DROP: 3, TAP_REVEAL: 4, CHORD_DRAG: 5, ROTATE_SOLID: 6 } as const;
 export const InteractionFlag = { BLOCKING: 1, AXIS_SHIFT: 1, AXIS_MASK: 0b110, PERSIST: 8 } as const;
 export const InteractionAxis = { FREE: 0, X: 1, Y: 2 } as const;
 

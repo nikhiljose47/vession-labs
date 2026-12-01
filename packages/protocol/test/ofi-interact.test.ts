@@ -3,7 +3,7 @@ import {
   deriveCapabilities, decodeEventPayload, encodeEventPayload, InteractionMode, Op,
   type IrEvent, type IrLesson,
 } from '@vession/protocol';
-import { circle, ev, errorsOf, hasError, isValid, oneScene } from '@vession/test-fixtures';
+import { circle, ev, errorsOf, hasError, isValid, line, oneScene } from '@vession/test-fixtures';
 
 /**
  * H02: the INTERACT descriptor survives a byte round trip, the validator refuses malformed or
@@ -64,7 +64,7 @@ describe('H02 INTERACT validation', () => {
   });
 
   it('rejects an illegal mode and a duplicate interaction id in one scene', () => {
-    expect(hasError(lesson({ 1: 9 }), /mode must be 1\.\.4/)).toBe(true);
+    expect(hasError(lesson({ 1: 9 }), /mode must be 1\.\.6/)).toBe(true);
     expect(hasError(withInteraction([circle(0, 1), interact(1), interact(2)]), /duplicate interaction id/)).toBe(true);
   });
 
@@ -76,7 +76,7 @@ describe('H02 INTERACT validation', () => {
 
   it('rejects a negative snap radius, and a snap or bounds on a mode that cannot use them', () => {
     expect(hasError(lesson({ 6: -1 }), /snap radius must be/)).toBe(true);
-    expect(hasError(lesson({ 6: 10 }), /snap applies only to DRAG_DROP/)).toBe(true);
+    expect(hasError(lesson({ 6: 10 }), /snap applies only to DRAG_DROP, CHORD_DRAG and ROTATE_SOLID/)).toBe(true);
     expect(hasError(lesson({ 7: [0, 0, 10, 10] }), /bounds apply only to DRAG_MOVE/)).toBe(true);
   });
 
@@ -94,5 +94,26 @@ describe('H02 INTERACT validation', () => {
     const passive = oneScene([circle(0, 1), ev(1, Op.HIGHLIGHT, [1, 0, 4, 10])]);
     expect(errorsOf(passive)).toEqual([]);
     expect(deriveCapabilities(passive)).not.toContain('interaction');
+  });
+});
+
+describe('ADR 0031 built-in bindings', () => {
+  const chord = (over: Partial<Record<number, unknown>> = {}): IrLesson =>
+    withInteraction([circle(0, 1), line(0, 2), interact(1, { 1: InteractionMode.CHORD_DRAG, 2: 2, 3: 1, 6: 6, ...over })]);
+
+  it('accepts a chord drag on a line with a circle target and a tolerance', () => {
+    expect(isValid(chord())).toBe(true);
+  });
+
+  it('requires the chord to be a line, the target a different circle, and a tolerance above zero', () => {
+    expect(hasError(chord({ 2: 1, 3: 2 }), /moves a line object/)).toBe(true);
+    expect(hasError(chord({ 3: 0 }), /needs an existing target/)).toBe(true);
+    expect(hasError(chord({ 3: 2 }), /must differ/)).toBe(true);
+    expect(hasError(chord({ 6: 0 }), /needs a snap tolerance above 0/)).toBe(true);
+  });
+
+  it('accepts ROTATE_SOLID only on a 3D primitive and never with a target', () => {
+    expect(hasError(withInteraction([circle(0, 1), interact(1, { 1: InteractionMode.ROTATE_SOLID })]), /needs a primitive3d object/)).toBe(true);
+    expect(hasError(withInteraction([circle(0, 1), circle(0, 2), interact(1, { 1: InteractionMode.ROTATE_SOLID, 3: 2 })]), /only DRAG_DROP and CHORD_DRAG take a target/)).toBe(true);
   });
 });

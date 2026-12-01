@@ -616,21 +616,27 @@ class SceneChecker {
     if (!isInt(id) || id < 1 || id > U32_MAX) this.ctx.err('SCHEMA_INVALID', this.at(0), 'interaction id must be >=1');
     else if (this.interactionIds.has(id)) this.ctx.err('SEMANTIC_INVALID', this.at(0), 'duplicate interaction id in scene');
     else this.interactionIds.add(id);
-    const modeOk = this.intIn(1, 1, 4, 'mode');
+    const modeOk = this.intIn(1, 1, 6, 'mode');
     const mode = this.fld(1);
-    this.obj(2);
+    const subject = this.obj(2);
     const target = this.fld(3);
-    if (mode === 3) {
-      if (!isInt(target) || target === 0 || !this.objs.has(target)) this.ctx.err('REFERENCE_INVALID', this.at(3), 'DRAG_DROP needs an existing target object');
+    if (mode === 3 || mode === 5) {
+      const what = mode === 3 ? 'DRAG_DROP' : 'CHORD_DRAG';
+      if (!isInt(target) || target === 0 || !this.objs.has(target)) this.ctx.err('REFERENCE_INVALID', this.at(3), `${what} needs an existing target object`);
       else if (target === this.fld(2)) this.ctx.err('SEMANTIC_INVALID', this.at(3), 'target must differ from the dragged object');
-    } else if (modeOk && target !== 0) this.ctx.err('SEMANTIC_INVALID', this.at(3), 'only DRAG_DROP takes a target');
+      else if (mode === 5 && this.objs.get(target)?.type !== T.CIRCLE) this.ctx.err('SEMANTIC_INVALID', this.at(3), 'CHORD_DRAG target must be a circle');
+    } else if (modeOk && target !== 0) this.ctx.err('SEMANTIC_INVALID', this.at(3), 'only DRAG_DROP and CHORD_DRAG take a target');
+    if (subject && mode === 5 && subject.type !== T.LINE) this.ctx.err('SEMANTIC_INVALID', this.at(2), 'CHORD_DRAG moves a line object');
+    if (subject && mode === 6 && subject.type !== T.PRIMITIVE_3D) this.ctx.err('SEMANTIC_INVALID', this.at(2), 'ROTATE_SOLID needs a primitive3d object');
     this.ctx.strRef(this.fld(4), this.at(4));
     const flags = this.fld(5);
     if (!isInt(flags) || flags < 0 || flags > 15 || ((flags >> 1) & 3) === 3) this.ctx.err('SCHEMA_INVALID', this.at(5), 'invalid interaction flags');
     else if (((flags >> 1) & 3) !== 0 && mode !== 2) this.ctx.err('SEMANTIC_INVALID', this.at(5), 'axis applies only to DRAG_MOVE');
     const snap = this.fld(6);
     if (!isInt(snap) || snap < 0 || snap > COORD_LIMIT) this.ctx.err('SCHEMA_INVALID', this.at(6), 'snap radius must be 0..32768');
-    else if (snap > 0 && mode !== 3) this.ctx.err('SEMANTIC_INVALID', this.at(6), 'snap applies only to DRAG_DROP');
+    else if (snap > 0 && mode !== 3 && mode !== 5 && mode !== 6) this.ctx.err('SEMANTIC_INVALID', this.at(6), 'snap applies only to DRAG_DROP, CHORD_DRAG and ROTATE_SOLID');
+    else if (mode === 5 && snap === 0) this.ctx.err('SEMANTIC_INVALID', this.at(6), 'CHORD_DRAG needs a snap tolerance above 0 (the longest-chord tolerance)');
+    else if (mode === 6 && snap > 3600) this.ctx.err('SEMANTIC_INVALID', this.at(6), 'ROTATE_SOLID snap is degrees of required turning, at most 3600');
     const bounds = this.fld(7);
     if (!isArr(bounds) || (bounds.length !== 0 && bounds.length !== 4)) this.ctx.err('SCHEMA_INVALID', this.at(7), 'bounds must be [] or [minX,minY,maxX,maxY]');
     else if (bounds.length === 4) {

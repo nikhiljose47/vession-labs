@@ -182,6 +182,19 @@ export class VessionPlayer {
         const g = this.interactionFrame?.state.objects.get(id)?.geom;
         return Array.isArray(g) && typeof g[0] === 'number' && typeof g[1] === 'number' ? [g[0], g[1]] : null;
       },
+      geometry: (id) => {
+        const g = this.interactionFrame?.state.objects.get(id)?.geom;
+        return Array.isArray(g) ? g : null;
+      },
+      orientation: (id) => {
+        const frame = this.interactionFrame;
+        const object = frame?.state.objects.get(id);
+        return this.three.orientations.get(id) ?? (frame && object ? sampleObject(frame.state, object, frame.sceneTick).motion.orientation : [0, 0]);
+      },
+      setOrientation: (id, value) => {
+        if (value) this.three.orientations.set(id, value); else this.three.orientations.delete(id);
+        this.drawCurrent();
+      },
       resolved: (descriptor, how) => {
         this.dispatch('interaction', { interactionId: descriptor.id, how });
         this.onInteractionResolved(descriptor.flags);

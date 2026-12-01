@@ -2,8 +2,8 @@
   "note": "The Caretaker's single source of truth for what the installed runtime can actually do. Hand-maintained to match the code (ADR 0025). `status` is IMPLEMENTED / DEFERRED / UNSUPPORTED and is independent of `tested`, which records whether a check has actually been run. Never author an operation that is not IMPLEMENTED here, and never advertise a DEFERRED or UNSUPPORTED capability to a user.",
   "protocol": { "major": 1, "minor": 0, "capability": "interaction", "op": "INTERACT", "requiredFeature": true },
   "limits": { "maxInteractionsPerScene": 32, "simultaneousActive": 1, "pointers": 1, "minTouchTargetPx": 44 },
-  "sourceFields": ["interaction (int >= 1)", "mode (1-4)", "object", "target (slug or null)", "prompt", "flags (0-15)", "snap", "bounds ([] or 4 ints)", "success", "retry"],
-  "flags": { "1": "blocking: pause the authored clock and narration until completed or skipped", "2": "axis x only (DRAG_MOVE)", "4": "axis y only (DRAG_MOVE)", "8": "keep the offset until the next redraw" },
+  "sourceFields": ["interaction (int >= 1)", "mode (1-6)", "object", "target (slug or null)", "prompt", "flags (0-15)", "snap", "bounds ([] or 4 ints)", "success", "retry"],
+  "flags": { "1": "blocking: pause the authored clock and narration until completed or skipped", "2": "axis x only (DRAG_MOVE)", "4": "axis y only (DRAG_MOVE)", "8": "keep the offset until the next redraw (solid: until a seek or scene change)" },
 
   "modes": [
     {
@@ -30,6 +30,18 @@
       "needs": ["object", "prompt", "success (the revealed explanation)", "retry"],
       "behaviour": "Tap the object to show or hide the explanation text near it.",
       "fallback": "Keyboard Enter/Space; also put the explanation in narration"
+    },
+    {
+      "mode": "CHORD_DRAG", "code": 5, "status": "IMPLEMENTED", "tested": "unit + one browser pass (mouse)",
+      "needs": ["object (a line)", "target (the circle)", "snap > 0", "prompt", "success", "retry"],
+      "behaviour": "Drag a horizontal chord up or down. The player keeps it a true chord: offset d is clamped to [-r, r], endpoints (cx -/+ h, cy + d) with h = sqrt(r^2 - d^2), and live text gives the length as a share of the diameter. snap is the tolerance (logical units) for the longest chord; releasing within it snaps to the diameter and completes, any other release shows retry and stays active. The chord is the control, not a slider.",
+      "fallback": "Arrow Up/Down (10 logical units), Enter to submit; Skip control. Author a MORPH to the diameter afterwards so a skipped student still sees the answer."
+    },
+    {
+      "mode": "ROTATE_SOLID", "code": 6, "status": "IMPLEMENTED", "tested": "unit + one browser pass (mouse)",
+      "needs": ["object (a primitive3d)", "prompt", "success", "retry"], "optional": ["snap = total degrees of turning that completes it; 0 = exploration"],
+      "behaviour": "Drag the solid to change yaw (free) and pitch (limited to +/-85 degrees), 0.6 degrees per screen pixel. Completes after the authored amount of turning; with snap 0 it is optional exploration that ends on Enter or Skip. The turn is a transient orientation override, never lesson state.",
+      "fallback": "Arrow keys turn by 15 degrees, Enter confirms; the existing yaw/pitch sliders; Skip control"
     }
   ],
 
@@ -51,18 +63,31 @@
 
   "notAvailable": [
     { "capability": "RESIZE (interactive)", "status": "DEFERRED", "why": "Would change semantic geometry (radius, width, height), not just a visual offset. Needs a result-write path into scene state plus seek reconciliation. Use DRAG_MOVE of a boundary object, or an authored ANIMATE demonstration." },
-    { "capability": "ROTATE (interactive)", "status": "DEFERRED", "why": "Same reason as resize. The rotation style property and the ANIMATE rotation track exist for authored motion, but no student-driven path writes them." },
+    { "capability": "ROTATE (interactive) of a 2D object", "status": "DEFERRED", "why": "Same reason as resize. The rotation style property and the ANIMATE rotation track exist for authored motion, but no student-driven path writes them. Use ROTATE_SOLID for 3D solids and an authored ANIMATE rotation for 2D objects." },
     { "capability": "Pinch to zoom / pan by gesture", "status": "DEFERRED", "why": "CAMERA and RESET_CAMERA exist for authored camera moves. No multi-touch gesture layer; v0.1 captures a single pointer only." },
     { "capability": "Freehand drawing or handwriting answers", "status": "UNSUPPORTED", "why": "No stroke capture, no recognition model, and recognition would need a model at playback, which the architecture forbids." },
     { "capability": "Manipulate equations by dragging terms", "status": "UNSUPPORTED", "why": "No symbolic algebra layer. FORMULA objects render LaTeX; they carry no term structure to rearrange." },
-    { "capability": "Interactive 3D object manipulation", "status": "DEFERRED", "why": "primitive3d and model3d render, and ThreeControls provides authored orientation controls, but no INTERACT mode is wired to them." },
+    { "capability": "Interactive 3D object manipulation", "status": "IMPLEMENTED", "tested": "unit + one browser pass (mouse)", "why": "ROTATE_SOLID turns a primitive3d (cube, cuboid, sphere, cylinder, cone, pyramid) by dragging. Free camera, picking a face or point, dragging in 3D, perspective and model3d manipulation remain unsupported." },
     { "capability": "Student-driven simulation variables", "status": "IMPLEMENTED", "why": "Pre-existing and separate from OFI: SIM_START with an interaction policy plus the player's simulation panel. These are detached controls, so prefer an object-first mode where one fits the concept." },
     { "capability": "Interactive science experiments", "status": "DEFERRED", "why": "Only as far as the existing allowlisted simulation templates reach. There is no general experiment engine and none is planned here." },
     { "capability": "Automatic pause and resume", "status": "IMPLEMENTED", "tested": "unit", "why": "Flag 1 holds the authored clock and narration at the cue; completion or skip resumes exactly once." },
     { "capability": "Immediate visual feedback", "status": "IMPLEMENTED", "tested": "unit", "why": "Authored success and retry strings shown in the board, near the object, with text and outline rather than colour alone." }
   ],
 
+  "motion": {
+    "note": "Authored 2D motion already exists and is reused unchanged. 1 tick = 100 ms; the player samples it at fractional ticks every animation frame.",
+    "ops": ["ANIMATE property 1 translation [x,y] offset, 2 rotation tenths of a degree (clockwise), 3 scale permille, 4 opacity permille, 5 orientation [yawTenths, pitchTenths]; easing 0 linear, 1 ease-in, 2 ease-out, 3 ease-in-out", "REVEAL mode 0 stroke drawing, 1 text, 2 fade", "MORPH same-topology geometry", "CAMERA / RESET_CAMERA", "HIGHLIGHT / FOCUS", "group objects: ANIMATE a group to move its children together"],
+    "rules": ["Translation values are offsets from the base geometry, not absolute positions", "Rotation turns an object about its own centre (a circle, ellipse, arc and text about their anchor point; a line about its midpoint; rectangles about their centre; paths and polygons about the board origin (0,0), so do not rotate them). A radius that must pivot about the circle centre is an arc with a small sweep and sector=true", "Group rotation is not supported; rotate individual objects", "Two ANIMATEs may not overlap on the same property of one object; a duration of 0 sets the value immediately", "No looping: use finite segments"]
+  },
+  "solids": {
+    "shapes": { "1": "cube [edge] or cuboid [width, height, depth]", "2": "sphere [r]", "3": "cylinder [r, h]", "4": "cone [r, h]", "7": "square pyramid [base, height]", "5": "molecule [atoms, bonds] (wireframe, unchanged)", "6": "approved model asset (wireframe, unchanged)" },
+    "geometry": "primitive3d geom is [x, y, w, h, shape, params]; the solid is centred in the box and scaled to fit it. The initial pose is set with ANIMATE property 5 and duration 0 at the tick the solid appears (the pose starts at [0,0], a straight-on view); a standard teaching view is yaw 350, pitch 250 (35 and 25 degrees).",
+    "drawing": "Orthographic projection drawn from ordinary vector paths. Visible edges solid, hidden edges dashed grey. Sphere shows an equator, two latitudes, three meridians and two marked points so that a turn is visible. No shading, no perspective, no labels anchored to projected vertices: label with text beside the solid.",
+    "status": "IMPLEMENTED", "tested": "unit + one browser pass"
+  },
+
   "limitations": [
+    "CHORD_DRAG moves a horizontal chord only, and the chord line and circle must share a parent.",
     "Drag modes need an SVG diagram object; reflow text and formulas are HTML, so they support tap modes and select-then-target only.",
     "Student movement is a transient visual offset. Lesson state and lesson bytes never change, and flag 8 only holds the offset until the renderer next redraws.",
     "One active interaction at a time; among non-blocking ones the last declared in the scene wins. There is no overlapping-interaction arbitration.",

@@ -32,6 +32,7 @@ const STRINGS = ['Move the chord', 'Well done', 'That is outside the circle'];
 
 let stage: HTMLElement;
 const resolved = vi.fn<(id: number, how: string) => void>();
+let orientation: readonly [number, number] = [0, 0];
 let controller: InteractionController;
 
 /** Give an SVG element the geometry jsdom does not implement. */
@@ -77,11 +78,15 @@ beforeEach(() => {
   stage.append(document.createElementNS(SVG_NS, 'svg'));
   document.body.append(stage);
   resolved.mockClear();
+  orientation = [0, 0];
   const host: InteractionHost = {
     stage,
     text: (id) => STRINGS[id] ?? '',
     position: () => [100, 100],
     resolved: (d, how) => resolved(d.id, how),
+    geometry: (id) => (id === 5 ? [100, 100, 50] : id === 1 ? [50, 80, 150, 80] : null),
+    orientation: () => orientation,
+    setOrientation: (_id, value) => { orientation = value ?? [0, 0]; },
   };
   controller = new InteractionController(host);
 });
@@ -359,5 +364,76 @@ describe('H06 teardown leaves nothing behind', () => {
     controller.destroy(); // idempotent
     controller.update(1, [descriptor()], null, () => true);
     expect(controller.activeId).toBeNull();
+  });
+});
+
+describe('ADR 0031 built-in bindings (jsdom, stubbed geometry)', () => {
+  const chord = (): Element => {
+    const el = addObject(1, { left: 150, top: 180, width: 200, height: 0 }, 'line');
+    addObject(5, { left: 100, top: 120, width: 200, height: 200 });
+    controller.update(1, [descriptor({ mode: InteractionMode.CHORD_DRAG, objectId: 1, targetId: 5, flags: 1, snapRadius: 4 })], 1, () => true);
+    return el;
+  };
+  // client y = ORIGIN_Y + SCALE * logical y; the circle centre is at logical y = 100.
+  const clientY = (logicalY: number): number => ORIGIN_Y + SCALE * logicalY;
+
+  it('moves the chord by the circle equation and keeps it a true chord', () => {
+    const el = chord();
+    pointer(el, 'pointerdown', 150, clientY(80));
+    pointer(el, 'pointermove', 150, clientY(70)); // d = -30, r = 50, so h = 40
+    expect(el.getAttribute('y1')).toBe('70');
+    expect(Number(el.getAttribute('x2')) - Number(el.getAttribute('x1'))).toBe(80);
+    expect(message()).toMatch(/80% of the diameter/);
+  });
+
+  it('stays active with the retry text when released away from the centre, and completes at the centre', () => {
+    const el = chord();
+    pointer(el, 'pointerdown', 150, clientY(80));
+    pointer(el, 'pointermove', 150, clientY(90));
+    pointer(el, 'pointerup', 150, clientY(90));
+    expect(resolved).not.toHaveBeenCalled();
+    expect(message()).toContain('That is outside the circle');
+    pointer(el, 'pointerdown', 150, clientY(90));
+    pointer(el, 'pointermove', 150, clientY(101)); // |d| = 1 <= tolerance 4: snaps to the diameter
+    pointer(el, 'pointerup', 150, clientY(101));
+    expect(resolved.mock.calls).toEqual([[1, 'completed']]);
+  });
+
+  it('never lets the chord leave the circle', () => {
+    const el = chord();
+    pointer(el, 'pointerdown', 150, clientY(80));
+    pointer(el, 'pointermove', 150, clientY(400));
+    expect(Number(el.getAttribute('y1'))).toBe(150);
+    expect(el.getAttribute('x1')).toBe('100');
+    expect(el.getAttribute('x2')).toBe('100');
+  });
+
+  it('turns a solid by dragging and completes once the authored turn is reached', () => {
+    const el = addObject(1, { left: 100, top: 100, width: 200, height: 200 }, 'g');
+    controller.update(1, [descriptor({ mode: InteractionMode.ROTATE_SOLID, objectId: 1, flags: 1, snapRadius: 90 })], 1, () => true);
+    pointer(el, 'pointerdown', 200, 200);
+    pointer(el, 'pointermove', 230, 200); // 30 px * 0.6 deg
+    pointer(el, 'pointerup', 230, 200);
+    expect(orientation[0]).toBe(180);
+    expect(resolved).not.toHaveBeenCalled();
+    expect(message()).toContain('That is outside the circle'); // the retry text, shown as a hint
+    pointer(el, 'pointerdown', 230, 200);
+    pointer(el, 'pointermove', 380, 200); // 150 px = 90 degrees in total with the first drag
+    pointer(el, 'pointerup', 380, 200);
+    expect(resolved.mock.calls).toEqual([[1, 'completed']]);
+    expect(orientation).toEqual([0, 0]); // no persist flag: the authored view returns
+  });
+
+  it('clamps pitch and supports arrow keys without scrubbing the lesson', () => {
+    const el = addObject(1, { left: 100, top: 100, width: 200, height: 200 }, 'g');
+    controller.update(1, [descriptor({ mode: InteractionMode.ROTATE_SOLID, objectId: 1, flags: 0, snapRadius: 0 })], null, () => true);
+    for (let i = 0; i < 20; i++) key(el, 'ArrowDown');
+    expect(orientation[1]).toBe(850);
+    const stopped = new window.KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true, cancelable: true });
+    el.dispatchEvent(stopped);
+    expect(stopped.defaultPrevented).toBe(true);
+    expect(orientation[0]).toBe(150);
+    key(el, 'Enter'); // exploration ends on an explicit confirmation
+    expect(resolved.mock.calls).toEqual([[1, 'completed']]);
   });
 });

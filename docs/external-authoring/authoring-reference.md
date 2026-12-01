@@ -157,7 +157,7 @@ listed below is required for that op unless stated otherwise.
 | `arc` | `[cx, cy, r, startTenths, sweepTenths, sector]` |
 | `arrow` | `[x1, y1, x2, y2, headSize]` |
 | `graph` | `[x, y, w, h, xMinMilli, xMaxMilli, yMinMilli, yMaxMilli, stepXMilli, stepYMilli, series]` — series is a list of `[kind, data]`, kind 1 sampled points `[[xMilli,yMilli], ...]`, kind 2 an expression AST (§9) using variable id 0 as x. |
-| `primitive3d` | `[x, y, w, h, shape, params]` — shape 1 cube `[edge]`, 2 sphere `[r]`, 3 cylinder `[r,h]`, 4 cone `[r,h]`, 5 molecule `[atoms,bonds]`, 6 approved asset `[assetSlug]`. |
+| `primitive3d` | `[x, y, w, h, shape, params]` — shape 1 cube `[edge]` or cuboid `[width,height,depth]`, 2 sphere `[r]`, 3 cylinder `[r,h]`, 4 cone `[r,h]`, 5 molecule `[atoms,bonds]`, 6 approved asset `[assetSlug]`, 7 square pyramid `[base,height]`. The solid is centred in the box and scaled to fit; see §8a. |
 | `numericLabel` | `[x, y, valueMilli, decimals, prefix, suffix]` |
 
 **Regions** (for `reflowText`, `formula` and `group`): 0 diagram, 1 title, 2 content, 3 example,
@@ -214,12 +214,72 @@ the only signal (always say it in words too).
 ## 8. Animation
 
 `ANIMATE` properties: 1 translation (`to` is `[x, y]`, an offset from the base geometry, starting at
-`[0,0]`), 2 rotation (tenths), 3 scale (permille, positive), 4 opacity (permille), 5 3D orientation
-(`[yawTenths, pitchTenths]`). Easing: 0 linear, 1 ease-in, 2 ease-out, 3 ease-in-out.
+`[0,0]`), 2 rotation (tenths, clockwise), 3 scale (permille, positive), 4 opacity (permille), 5 3D orientation
+(`[yawTenths, pitchTenths]`). Easing: 0 linear, 1 ease-in, 2 ease-out, 3 ease-in-out. `duration` is in ticks
+(10 = 1 second); `duration` 0 sets the value at once. The player samples every animation at fractional ticks on each
+frame, so motion is smooth although ticks are 100 ms; nothing is stored per frame.
 
 Two animations may not overlap on the same property of the same object. An animation may not run past
 the end of its scene. `MORPH` needs the same geometry type and the same topology (same point count);
 otherwise hide and show instead.
+
+---
+
+## 8a. Motion and projected solids — copyable examples
+
+Pace guidance: 0.3–0.8 s (3–8 ticks) for an ordinary reveal, 1–3 s (10–30 ticks) for a meaningful change, then hold.
+All examples below are real, compile today and are used by `lessons/examples/class8-maths-motion-solids-demo-01.json`.
+
+```json
+{"tick":0,"op":"ADD","id":"rim","kind":"circle","geom":[300,180,100],"style":{"width":3}}
+{"tick":0,"op":"REVEAL","id":"rim","duration":30,"mode":0}
+```
+Draw a circle progressively over 3 s (`mode` 0 is stroke drawing; 2 is a fade; 1 reveals text).
+
+```json
+{"tick":80,"op":"ANIMATE","id":"figure","property":1,"to":[70,0],"duration":20,"easing":3}
+{"tick":101,"op":"ANIMATE","id":"figure","property":1,"to":[70,-30],"duration":20,"easing":3}
+```
+Move along x, then y. `to` is an offset from where the object was authored. Animate a `group` to move its children together.
+A second animation on the same property must start after the first one ends (the example starts one tick later).
+
+```json
+{"tick":150,"op":"ANIMATE","id":"spoke","property":2,"to":3600,"duration":40,"easing":3}
+```
+A full clockwise turn (3600 tenths = 360°; use a negative value for anticlockwise). An object turns about its **own**
+centre: a circle, ellipse, arc and text about their anchor point, a line about its midpoint, a rectangle about its middle.
+Paths and polygons turn about the board origin, so do not rotate them; groups cannot rotate. To pivot a radius about the circle's
+centre, draw it as an `arc` `[cx,cy,r,0,10,true]` (a 1° sector, so it looks like one radius). Rotate only when the turn shows
+something (a marked radius, faces, meridians); never spin a plain circle.
+
+```json
+{"tick":0,"op":"ADD","id":"cube","kind":"primitive3d","geom":[20,50,260,260,1,[130]]}
+{"tick":0,"op":"ANIMATE","id":"cube","property":5,"to":[350,250],"duration":0,"easing":0}
+{"tick":30,"op":"ANIMATE","id":"cube","property":5,"to":[3950,250],"duration":40,"easing":3}
+```
+A projected cube, set to the standard view (yaw 35°, pitch 25°) at once, then turned one full circle (+360° of yaw). Orientation
+is `[yawTenths, pitchTenths]` and starts at `[0,0]`, a straight-on view, so set the pose at the tick the solid appears. Yaw turns
+about the vertical axis, positive pitch tilts the top towards the viewer. The projection is orthographic: label dimensions with
+text, never imply it is to scale. Visible edges are solid and hidden edges dashed. Shapes: 1 cube/cuboid, 2 sphere, 3 cylinder,
+4 cone, 7 square pyramid (§5). The sphere carries an equator, latitudes, meridians and two marked points so a turn is visible.
+Not available: shading, perspective, labels attached to projected vertices, free 3D camera, mesh import.
+
+```json
+{"tick":215,"op":"INTERACT","interaction":1,"mode":5,"object":"chord","target":"rim",
+ "prompt":"Drag the blue chord up or down to find the longest chord.","flags":9,"snap":6,"bounds":[],
+ "success":"It passes through the centre, so it is a diameter, the longest chord.",
+ "retry":"Not yet. Keep moving the chord towards the centre O."}
+```
+Direct chord drag (§10, mode 5): `object` is a horizontal `line`, `target` the `circle`, `snap` the tolerance in logical units
+(here 6 of a radius of 100). Follow it with a `MORPH` of the chord to the diameter so a student who skips still sees the answer.
+
+```json
+{"tick":85,"op":"INTERACT","interaction":2,"mode":6,"object":"cube","target":null,
+ "prompt":"Drag the cube to turn it and look at every face.","flags":9,"snap":90,"bounds":[],
+ "success":"Every face is the same square.","retry":"Keep turning. Drag across the cube."}
+```
+Direct solid rotation (§10, mode 6): `snap` is the total degrees of turning that completes it; `0` makes it optional exploration
+that ends on Enter or Skip.
 
 ---
 
@@ -268,12 +328,12 @@ A student acts on the real object on the board, not on a control beside it. All 
 | Field | Value |
 |---|---|
 | `interaction` | integer ≥ 1, unique across the whole lesson |
-| `mode` | 1 tap-select, 2 drag-move, 3 drag-drop, 4 tap-reveal |
+| `mode` | 1 tap-select, 2 drag-move, 3 drag-drop, 4 tap-reveal, 5 chord-drag, 6 rotate-solid |
 | `object` | the slug of an object already visible on the board |
-| `target` | drag-drop only; `null` otherwise |
+| `target` | drag-drop and chord-drag (the circle); `null` otherwise |
 | `prompt` | the on-board instruction (required, non-empty) |
 | `flags` | bitmask 0–15: 1 blocking (pause the clock until done or skipped), 2 move on x only, 4 move on y only, 8 keep the offset until the next redraw |
-| `snap` | drag-drop snap radius in logical units; 0 otherwise |
+| `snap` | drag-drop snap radius in logical units; chord-drag tolerance for the longest chord in logical units (above 0); rotate-solid total degrees of turning that completes it (0 = exploration); 0 otherwise |
 | `bounds` | drag-move only: `[minX, minY, maxX, maxY]`; `[]` otherwise |
 | `success` | what the student is told when it is done (for tap-reveal, the text revealed) |
 | `retry` | what is said after a wrong action |
@@ -286,12 +346,13 @@ Rules the authoring review enforces:
   still learn the idea from the drawing, text or narration.
 - One interaction is active at a time. There is no arbitration between overlapping ones.
 
-**Supported today:** tap-select, tap-reveal, bounded drag-move, drag-drop with snap; automatic pause
+**Supported today:** tap-select, tap-reveal, bounded drag-move, drag-drop with snap, chord-drag on a
+circle's chord and rotate-solid on a `primitive3d`; automatic pause
 and resume; keyboard routes (Enter/Space, arrow keys) and a Skip control; a 44-px touch pad added
 automatically around small targets; transparent hotspot shapes over an image.
 
-**Not available — never author these:** interactive resize, rotate, pinch-zoom and 3D manipulation
-(deferred); freehand or handwritten answers and dragging terms in an equation (unsupported).
+**Not available — never author these:** interactive resize, rotation of 2D objects and pinch-zoom
+(deferred); picking a face or dragging a point in 3D (unsupported); freehand or handwritten answers and dragging terms in an equation (unsupported).
 Student movement is a **transient visual offset**: it never changes the lesson's geometry or state, so
 an interaction cannot make the drawing semantically different afterwards. If a concept needs that,
 author the result as an authored step and say so.

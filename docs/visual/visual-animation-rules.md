@@ -24,7 +24,8 @@ regions, not in one block. `formula` is a readable text fallback; typeset mathem
 ## Demonstrations (V09)
 Prefer a demonstration when it makes the idea visible: resize a circle (`MORPH`), sweep an angle (`MORPH` an `arc`), move a point
 (`ANIMATE` property 1), plot a graph point by point, run a template simulation (circle and chord, coordinate graph, number
-classification, triangle angle, primitive 3D). **Unsupported or deferred:** free resize, rotate and pinch of student objects,
+classification, triangle angle, primitive 3D). Motion and projected solids (`ANIMATE`, `REVEAL`, `primitive3d` cube, cuboid, sphere, cylinder, cone, pyramid) also follow the Motion with purpose rules in
+[`../caretaker/teaching-and-ofi-policy.md`](../caretaker/teaching-and-ofi-policy.md). **Unsupported or deferred:** free resize, rotate and pinch of student objects,
 freehand input, equation manipulation, wave or physical-motion engines, chemical-reaction animation, biological process
 animation. For these author a sequential, static alternative (stages, labelled states) and record the gap. Never imply a missing feature.
 

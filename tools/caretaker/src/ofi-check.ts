@@ -22,6 +22,7 @@ const INTERACT = 'INTERACT';
 const BLOCKING = 1;
 const DRAG_DROP = 3;
 const TAP_REVEAL = 4;
+const CHORD_DRAG = 5;
 
 const text = (event: SourceEvent, key: string): string => {
   const value = event[key];
@@ -97,6 +98,7 @@ export function reviewInteractions(lesson: SourceLesson): OfiFinding[] {
       if (retry === '') say('error', id, 'no retry text: an incorrect action must explain why, not just fail');
       else if (retry === prompt) say('warning', id, 'retry text repeats the prompt; say what was wrong instead of restating the task');
       if (mode === DRAG_DROP && slug(event, 'target') === null) say('error', id, 'DRAG_DROP has no target object');
+      if (mode === CHORD_DRAG && slug(event, 'target') === null) say('error', id, 'CHORD_DRAG has no circle object as its target');
 
       // A blocking task must never be a dead end: it needs a passive route to the same idea.
       if (blocking && !hasPassiveTeaching(scene, lesson)) {

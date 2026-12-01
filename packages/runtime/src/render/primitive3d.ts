@@ -1,5 +1,6 @@
 import type { CborValue } from '@vession/protocol';
 import type { ElementSpec } from './elements.js';
+import { isSolidShape, solid } from './solids.js';
 
 type Vertex = [number, number, number];
 type Edge = [Vertex, Vertex];
@@ -9,49 +10,13 @@ export function primitive3d(geom: CborValue, orientation: readonly number[]): El
   const g = Array.isArray(geom) ? geom : [];
   const x = Number(g[0]), y = Number(g[1]), width = Number(g[2]), height = Number(g[3]);
   const shape = Number(g[4]);
+  if (isSolidShape(shape)) return solid(geom, orientation);
   const p = Array.isArray(g[5]) ? g[5] : [];
   const edges: Edge[] = [];
   const atoms: { point: Vertex; radius: number }[] = [];
-  const names = ['Cube', 'Sphere', 'Cylinder', 'Cone', 'Molecule', 'Model'];
-  const name = names[shape - 1] ?? '3D object';
+  const name = shape === 5 ? 'Molecule' : shape === 6 ? 'Model' : '3D object';
   const edge = (a: Vertex, b: Vertex) => edges.push([a, b]);
-  if (shape === 1) {
-    const half = Number(p[0]) / 2;
-    const vertices: Vertex[] = [];
-    for (const a of [-half, half]) for (const b of [-half, half]) for (const c of [-half, half]) vertices.push([a, b, c]);
-    for (let i = 0; i < 8; i++) for (const bit of [1, 2, 4]) {
-      if ((i & bit) === 0) edge(vertices[i]!, vertices[i | bit]!);
-    }
-  } else if (shape >= 2 && shape <= 4) {
-    const radius = Number(p[0]);
-    const half = shape === 2 ? radius : Number(p[1]) / 2;
-    const ring = (level: number, r: number) => {
-      const points: Vertex[] = Array.from({ length: 32 }, (_, i) => {
-        const angle = i * Math.PI / 16;
-        return [r * Math.cos(angle), level, r * Math.sin(angle)];
-      });
-      points.forEach((point, i) => edge(point, points[(i + 1) % 32]!));
-      return points;
-    };
-    if (shape === 2) {
-      for (const latitude of [-60, -30, 0, 30, 60]) {
-        const angle = latitude * Math.PI / 180;
-        ring(radius * Math.sin(angle), radius * Math.cos(angle));
-      }
-      for (let meridian = 0; meridian < 6; meridian++) {
-        const angle = meridian * Math.PI / 6;
-        const points: Vertex[] = Array.from({ length: 33 }, (_, i) => {
-          const t = -Math.PI / 2 + i * Math.PI / 32;
-          return [radius * Math.cos(t) * Math.cos(angle), radius * Math.sin(t), radius * Math.cos(t) * Math.sin(angle)];
-        });
-        for (let i = 1; i < points.length; i++) edge(points[i - 1]!, points[i]!);
-      }
-    } else {
-      const bottom = ring(-half, radius);
-      const top = shape === 3 ? ring(half, radius) : null;
-      for (let i = 0; i < 32; i += 4) edge(bottom[i]!, top ? top[i]! : [0, half, 0]);
-    }
-  } else if (shape === 5) {
+  if (shape === 5) {
     const source = Array.isArray(p[0]) ? p[0].slice(0, 256) : [];
     for (const value of source) {
       if (Array.isArray(value)) atoms.push({ point: [Number(value[0]), Number(value[1]), Number(value[2])], radius: Number(value[3]) });

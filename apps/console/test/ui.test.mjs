@@ -1,18 +1,28 @@
 // @vitest-environment jsdom
 /* global document, DOMParser, Event */
 import { readFileSync } from 'node:fs';
+import { createHash, webcrypto } from 'node:crypto';
+import { TextEncoder } from 'node:util';
 import { afterAll, beforeAll, expect, it, vi } from 'vitest';
 
 const sample = 'samples/test-sample';
 const fixture = 'fixtures/test-fixture';
 const byId = id => document.getElementById(id);
+const bundleLesson = new Uint8Array([1, 2, 3]);
+const bundleManifest = new TextEncoder().encode(JSON.stringify({
+  canonical: { sha256: createHash('sha256').update(bundleLesson).digest('hex'), sizeBytes: bundleLesson.byteLength },
+  assets: [],
+}));
+const createObjectURL = vi.fn(() => 'blob:http://127.0.0.1:4175/console');
+let sampleHasBundle = false;
 const { destroy, mountPlayer } = vi.hoisted(() => {
   const destroy = vi.fn();
   const mountPlayer = vi.fn((host) => {
     const board = host.ownerDocument.createElement('section');
     board.className = 'vession-player';
+    board.tabIndex = 0;
     host.append(board);
-    return { destroy: () => { board.remove(); destroy(); }, pause() {} };
+    return { destroy: () => { board.remove(); destroy(); }, pause() {}, setVoiceMode() {} };
   });
   return { destroy, mountPlayer };
 });
@@ -32,7 +42,13 @@ const routes = vi.fn(async (target, options) => {
       { ref: fixture, id: 'test-fixture', dir: 'fixtures' },
     ] }; break;
     case '/api/lesson': payload = { text: '{}' }; break;
-    case '/api/audio-status': payload = { planExists: true, cueCount: 1 }; break;
+    case '/api/audio-status': payload = {
+      planExists: true, cueCount: 1, bundleExists: sampleHasBundle && url.searchParams.get('ref') === sample,
+    }; break;
+    case '/api/audio-bundle': {
+      const bytes = url.searchParams.get('file') === 'manifest.json' ? bundleManifest : bundleLesson;
+      return { ok: true, arrayBuffer: async () => bytes.buffer };
+    }
     case '/api/audio-plan': payload = {
       plan: { scenes: [{ sceneId: 'intro', cues: [{ id: 'cue-1', fromTick: 0, toTick: 10, text: 'Sample narration' }] }] },
       durations: { intro: 30 }, voices: ['test_voice'],
@@ -56,8 +72,9 @@ beforeAll(async () => {
   const html = new DOMParser().parseFromString(readFileSync('apps/console/index.html', 'utf8'), 'text/html');
   document.documentElement.replaceChildren(html.head, html.body);
   vi.stubGlobal('fetch', routes);
+  vi.stubGlobal('crypto', webcrypto);
   vi.stubGlobal('URL', class extends URL {
-    static createObjectURL() { return 'blob:http://127.0.0.1:4175/screenshot'; }
+    static createObjectURL = createObjectURL;
     static revokeObjectURL() {}
   });
   const dialog = byId('player-dialog');
@@ -85,12 +102,11 @@ it('offers subject prompts and keeps the file and lesson pickers', async () => {
   byId('kit-subject').value = '01-physics.md';
   byId('kit-subject').dispatchEvent(new Event('change'));
   expect(byId('kit-topic').value).toBe('Projectile motion');
-  let saved = '';
-  const blobs = [];
-  URL.createObjectURL = (blob) => { blobs.push(blob); return 'blob:x'; };
+  createObjectURL.mockClear();
   byId('kit-dl-all').click();
-  await vi.waitFor(() => expect(blobs).toHaveLength(1));
-  saved = await blobs[0].text();
+  await vi.waitFor(() => expect(createObjectURL).toHaveBeenCalledOnce());
+  const [blob] = createObjectURL.mock.calls[0];
+  const saved = await blob.text();
   for (const part of ['schemaVersion: 1', 'TEXT:/apps/console/prompt-kit/01-UNIVERSAL-PRE-PROMPT.md', 'TEXT:/apps/console/prompt-kit/subjects/01-physics.md', 'TEXT:/docs/external-authoring/authoring-reference.md', 'Generate: Physics']) expect(saved).toContain(part);
   byId('kit-to-paste').click();
   expect(byId('editor').open).toBe(true);
@@ -133,4 +149,33 @@ it('reads the screenshot list as JSON and renders the selected screenshot as bin
   await vi.waitFor(() => expect(byId('shot-pick').options).toHaveLength(2));
   await vi.waitFor(() => expect(byId('shot').src).toMatch(/^blob:/));
   expect(byId('shots').hidden).toBe(false);
+});
+
+it('downloads the exact narrated lesson and manifest from the preview, then clears them on lesson switch', async () => {
+  sampleHasBundle = true;
+  const anchorClick = vi.spyOn(document.defaultView.HTMLAnchorElement.prototype, 'click').mockImplementation(() => {});
+  try {
+    await select(sample);
+    await compilePreview();
+    expect(document.activeElement).toBe(byId('player').querySelector('.vession-player'));
+    routes.mockClear();
+    createObjectURL.mockClear();
+    byId('dl-ves').click();
+    byId('dl-manifest').click();
+    expect(routes).not.toHaveBeenCalled();
+    expect(anchorClick).toHaveBeenCalledTimes(2);
+    const [lesson, manifest] = createObjectURL.mock.calls.map(([blob]) => blob);
+    expect(new Uint8Array(await lesson.arrayBuffer())).toEqual(bundleLesson);
+    expect([...new Uint8Array(await manifest.arrayBuffer())]).toEqual([...bundleManifest]);
+
+    await select(fixture);
+    await compilePreview();
+    routes.mockClear();
+    byId('dl-ves').click();
+    expect(routes).toHaveBeenCalledWith(`/api/output?ref=${encodeURIComponent(fixture)}&kind=ves`, expect.anything());
+    await vi.waitFor(() => expect(anchorClick).toHaveBeenCalledTimes(3));
+  } finally {
+    sampleHasBundle = false;
+    anchorClick.mockRestore();
+  }
 });

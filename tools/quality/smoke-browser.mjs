@@ -71,7 +71,12 @@ try {
     await openConsoleLesson('fixtures/circle-starter');
     await click('#cplay');
     await until('document.querySelector("#player-dialog").open && !!document.querySelector("#win-foot .vp-controls")', 'compiled Console preview');
-    await click('button[aria-label="Play lesson"]');
+    assert.equal(await read('document.activeElement === document.querySelector("#player .vession-player")'), true);
+    await read('document.activeElement.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true }))');
+    await until('Number(document.querySelector(".vp-seek").value) > 0', 'Console keyboard seek');
+    await read('document.activeElement.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowLeft", bubbles: true }))');
+    await until('Number(document.querySelector(".vp-seek").value) === 0', 'Console keyboard seek back');
+    await read('document.activeElement.dispatchEvent(new KeyboardEvent("keydown", { key: " ", bubbles: true }))');
     await until('document.querySelector("#player .vp-status").textContent === "Playing"', 'Console playback');
     await click('#review');
     await until('!document.querySelector("#load").disabled && document.querySelector("#shot").naturalWidth > 0', 'review screenshots', 120_000);
@@ -79,7 +84,7 @@ try {
     assert.equal(await read('document.querySelector("#open-player").disabled'), true);
     assert.equal(await read('document.querySelector("#player").childElementCount'), 0);
     assert.deepEqual(browser.drainErrors(), []);
-    console.log('PASS Console compile, play, review screenshots, and preview cleanup on lesson change.');
+    console.log('PASS Console compile, keyboard seek and play, review screenshots, and preview cleanup on lesson change.');
   });
   await withServer('apps/studio/server.mjs', 'VESSION_STUDIO_PORT', async (origin) => {
     await browser.navigate(origin + '/');

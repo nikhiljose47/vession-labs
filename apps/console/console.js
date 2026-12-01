@@ -6,7 +6,7 @@ import { mountPlayer } from '@vession/player';
 
 const TOKEN = document.querySelector('meta[name="console-token"]')?.getAttribute('content') ?? '';
 const $ = (id) => document.getElementById(id);
-const state = { ref: null, selection: 0, player: null, shotUrl: null };
+const state = { ref: null, selection: 0, player: null, previewBundle: null, shotUrl: null };
 let audio = null;
 let audioRef = null;
 const BUSY_BUTTONS = ['audio-plan', 'inspect', 'doctor', 'validate', 'compile', 'cplay', 'rebuild', 'review', 'create', 'load', 'save'];
@@ -109,6 +109,7 @@ const playerWindow = $('player-window');
 function openPlayer() {
   $('win-name').textContent = state.ref ? `Player - ${state.ref.split('/').pop()}` : 'Lesson player';
   if (!dialog.open) dialog.showModal();
+  $('player').querySelector('.vession-player')?.focus({ preventScroll: true });
 }
 function closePlayer() { if (dialog.open) dialog.close(); }
 // Closing the popup by any route (X button, backdrop, Esc, another action) must stop playback.
@@ -153,15 +154,17 @@ function groupPlayerControls() {
 function clearPreview() {
   state.player?.destroy();
   state.player = null;
+  state.previewBundle = null;
   $('player').replaceChildren();
   $('win-foot').replaceChildren();
   $('preview-empty').hidden = false;
   $('open-player').disabled = true;
 }
 
-function mountPreview(lesson, options = {}) {
+function mountPreview(lesson, options = {}, bundle = null) {
   clearPreview();
   state.player = mountPlayer($('player'), lesson, { ...options, fullscreenTarget: playerWindow });
+  state.previewBundle = bundle;
   groupPlayerControls();
   $('preview-empty').hidden = true;
   $('open-player').disabled = false;
@@ -506,6 +509,7 @@ async function runSelected() {
   const selection = state.selection;
   try {
     const status = await api(`/api/audio-status?ref=${encodeURIComponent(ref)}`);
+    if (selection !== state.selection) return;
     if (status.bundleExists) {
       setBusy(true);
       try { await loadExportedAudio(ref, 'Exported audio loaded automatically. Press Play.'); }
@@ -514,6 +518,7 @@ async function runSelected() {
       return;
     }
   } catch { /* audio status is optional; compile the ordinary lesson below */ }
+  if (selection !== state.selection) return;
   const job = await runJob({ action: 'compile', ref });
   if (job?.exitCode === 0) await preview(ref, selection);
 }
@@ -588,7 +593,12 @@ for (const [id, kind, extension] of [['dl-ves', 'ves', 'ves'], ['dl-manifest', '
   $(id).addEventListener('click', async () => {
     const ref = ensureLesson();
     if (!ref) return;
-    try { download(await api(`/api/output?ref=${encodeURIComponent(ref)}&kind=${kind}`), `${ref.split('/')[1]}.${extension}`); }
+    try {
+      const bytes = state.previewBundle?.[kind];
+      const blob = bytes ? new Blob([bytes], { type: kind === 'manifest' ? 'application/json' : 'application/octet-stream' })
+        : await api(`/api/output?ref=${encodeURIComponent(ref)}&kind=${kind}`);
+      download(blob, `${ref.split('/')[1]}.${extension}`);
+    }
     catch { say('Run the lesson first, then download.', 'bad'); }
   });
 }
@@ -797,9 +807,13 @@ async function bundleFile(file, ref = state.ref) {
   return new Uint8Array(await response.arrayBuffer());
 }
 async function loadExportedAudio(ref, message) {
-  const manifest = JSON.parse(new TextDecoder().decode(await bundleFile('manifest.json', ref)));
+  if (ref !== state.ref) return;
+  const selection = state.selection;
+  const manifestBytes = await bundleFile('manifest.json', ref);
+  const manifest = JSON.parse(new TextDecoder().decode(manifestBytes));
   const lessonBytes = await bundleFile('lesson.ves', ref);
   const canonicalHash = Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', lessonBytes)), b => b.toString(16).padStart(2, '0')).join('');
+  if (selection !== state.selection) return;
   if (canonicalHash !== manifest.canonical.sha256 || lessonBytes.length !== manifest.canonical.sizeBytes) throw new Error('Lesson integrity check failed. Export the bundle again.');
   const lesson = decodeLessonStrict(lessonBytes);
   mountPreview(lesson, { resolveAudioAsset: async id => {
@@ -807,7 +821,7 @@ async function loadExportedAudio(ref, message) {
     const bytes = await bundleFile(`assets/${asset.sha256}`, ref);
     const hash = Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', bytes)), b => b.toString(16).padStart(2, '0')).join('');
     return hash === asset.sha256 && bytes.length === asset.sizeBytes ? bytes : null;
-  } });
+  } }, { ves: lessonBytes, manifest: manifestBytes });
   state.player.setVoiceMode('recorded');
   audioSay(message, 'ok');
 }

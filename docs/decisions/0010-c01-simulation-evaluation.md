@@ -6,58 +6,31 @@ Accepted for the current implementation.
 
 ## Context
 
-The protocol already defines a bounded expression AST, simulation variable limits, bindable
-properties and validation for activation, object references and authored `SET_VAR` values. The
-runtime previously retained simulation variables without evaluating their bindings. C01 needs
-to make those validated inputs visible as deterministic geometry and numeric updates, and give
-learners native accessible controls.
+The protocol already defines a bounded expression AST, variable limits and binding validation. C01 makes those validated inputs visible as deterministic geometry and numeric updates, with native accessible controls.
 
 ## Decision
 
-- Evaluate AST operations 0–11 directly with no dynamic code. Inputs and outputs use milli
-  units; multiplication/division preserve that scale, square root and trig return milli values,
-  and trig arguments are degrees expressed in milli degrees. Results are rounded to the nearest
-  integer milli value.
-- On activation, snapshot each bound object's base geometry and rotation. Recompute active
-  bindings from those baselines in stable lesson order. Stage every result and validate integer,
-  coordinate and positive-size constraints before committing any geometry, rotation or variable
-  value. A domain/range error leaves the previous visual and variable values intact and is exposed
-  to the player as an accessible status message.
-- Clamp and snap player input to the authored variable range and step. The native range control
-  supports keyboard input. Policy 1 pauses when activated and requires Continue; policy 2 pauses
-  when the learner first changes a value. Policy 0 remains read-only.
-- Render graph AST series using the authored positive x step, with no more than 1024 samples per
-  series. Invalid function samples break the line into separate segments.
-- Keep the wire format and protocol version unchanged. The existing validator remains the source
-  of lesson shape, reference, activation and authored event validation.
+- Evaluate AST operations 0–11 directly, with no dynamic code. Values are milli units: multiply and divide preserve scale, square root and trig return milli values, and trig arguments are milli degrees. Results round to the nearest integer milli value.
+- On activation, snapshot each bound object's base geometry and rotation. Recompute bindings from those baselines in stable lesson order. **Stage every result and validate** integer, coordinate and positive-size constraints before committing any geometry, rotation or variable. A domain or range error leaves previous values intact and shows an accessible status message.
+- Clamp and snap player input to the authored range and step. Native range controls support keyboard input. Policy 1 pauses on activation and requires Continue. Policy 2 pauses on the learner's first change. Policy 0 is read-only.
+- Graph AST series use the authored positive x step, with at most 1,024 samples per series. Invalid samples break the line into segments.
+- The wire format and protocol version are unchanged. The existing validator remains the source of shape, reference and activation checks.
 
-## Amendment: what geometry does after SIM_END (owner decision, 2026-11-25)
+## Amendment: geometry after SIM_END (owner decision, 2026-11-25)
 
-Spec 05 §4 says only that `SIM_END(reset)` "either restores initial or freezes last valid
-authored state". The owner chose: **bound objects keep their last simulated value.**
+Spec 05 §4 allows either restore or freeze. The owner chose: **bound objects keep their last simulated value.**
 
-- Without reset, geometry freezes at the last value the simulation produced.
-- With reset, the variables return to their authored initial values first, and geometry freezes at
-  what those values produce. It does not roll back to the geometry authored before the simulation:
-  a circle authored with radius 200 and bound to a radius variable starting at 39 ends at 39.
-- The object is released: later `SET_GEOM` and the like apply normally, and the activation
-  baseline is discarded. A later `SIM_START` takes its new baseline from the frozen geometry.
-- Authors who want the original geometry back after a simulation say so explicitly, with
-  `SET_GEOM`, rather than relying on `SIM_END`.
+- Without reset, geometry freezes at the last simulated value.
+- With reset, variables return to their authored initial values first, and geometry freezes at what those produce. It does not roll back to the pre-simulation geometry.
+- The object is then released: later `SET_GEOM` applies normally, and a later `SIM_START` takes its baseline from the frozen geometry.
+- Authors who want the original geometry back say so with `SET_GEOM`.
 
-This was already the reducer's behaviour; it is now a decision, pinned by
-`packages/runtime/test/sim-end.test.ts`. The runtime-versus-verifier cross-check
-(`agreement.test.ts`) still ignores the geometry of simulation-bound objects, because the
-verifier models no simulations; that is a limit of the verifier, not of this decision.
+Pinned by `packages/runtime/test/sim-end.test.ts`.
 
 ## Consequences
 
-The runtime now evaluates simulations during replay as well as from user controls, so snapshots
-include the resulting geometry and active values. The player renders user-driven changes locally;
-no network or authored executable content is introduced. Template-specific drag behavior and a
-comprehensive Phase C verification gate remain later work.
+Replay evaluates simulations as well as user controls. No network or authored executable content is introduced. The comprehensive Phase C gate remains later work.
 
-## Verification performed
+## Verification
 
-Focused C01 expression, reducer and graph-render tests passed (61 tests), and `npm run typecheck`
-passed. The full repository check and Phase B/Phase C verification gates were not run.
+Focused C01 tests and typecheck passed. The full repository check and the Phase B and C gates were NOT RUN.

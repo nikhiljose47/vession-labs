@@ -2,32 +2,25 @@
 
 Status: local implementation; comprehensive verification deferred by owner to v0.11.
 
-Implement one Caretaker quality-orchestration task, reusing existing compiler, source OFI/objective
-checks, provider, review, feedback, improve, candidate, apply and knowledge flows. No lesson schema,
-binary protocol, clock, runtime, public player dependency or Content Factory contract changes.
+A Caretaker quality-orchestration task reusing the existing compiler, checks, provider, review, feedback, improve,
+candidate, apply and knowledge flows. No lesson schema, binary protocol, clock, runtime or Content Factory change.
 
-`assess` writes only reports. It accepts one source or an existing Factory v1 plan selection, supplies
-bounded text context to the optional provider only with --provider, parses strict structured findings,
-prioritizes P0-P3 without scores, writes manual feedback/scope handoffs and checkpoints sequential work.
-Hashes cover sources, rules, reviewed guidance, evidence, plan and provider configuration. Resume reuses
-unchanged results and provider failures instead of blindly retrying. Missing data is not fabricated.
+`assess` writes only reports. Context goes to the provider only with `--provider`. Findings must parse as strict
+structured data and are prioritized P0–P3 without scores. Hashes cover sources, rules, guidance, evidence, plan and
+provider configuration. Missing data is never fabricated.
 
-The current command transport is text-only. Image/audio capabilities are owner declarations, not
-verified media transport. Screenshots/listening are NOT RUN in assess; existing browser review and
-attributed human notes provide evidence. Reference names alone do not verify academic claims.
+The command transport is text-only; image and audio capabilities are owner declarations, not verified media. Screenshots
+and listening are NOT RUN in `assess`.
 
-`improve --scope` guards exact source hash and unchanged content outside allowed pointers, retaining
-existing intent/compile checks. Human apply rechecks the scope. Changed narration cannot retain a stale
-recording. Audio issues remain delegated to Vession audio plan/estimate/import/authorized generation;
-no automatic paid regeneration. Sources outside existing editable roots require an owner-managed editable
-copy/revision, not a widened write rule. Approved Factory revisions remain immutable.
+`improve --scope` checks the exact source hash and that content outside the allowed pointers is unchanged; the existing
+intent and compile checks still apply. Human `apply` rechecks the scope. Changed narration cannot keep a stale recording.
+Audio is not regenerated automatically or at paid cost. Sources outside the editable roots need an owner-managed copy.
+Approved Factory revisions remain immutable.
 
-Reviewed feedback/rejections are retrieved through existing stores. Human `knowledge --retire` appends
-a retirement record and excludes obsolete feedback-derived guidance from future retrieval, preserving
-approval history. It never rewrites instructions or automatically promotes model observations.
-System improvement proposals/recurring patterns require developer review and never modify core code.
+Human `knowledge --retire` appends a retirement record and excludes obsolete feedback-derived guidance from retrieval,
+without rewriting instructions or promoting model observations. System-improvement proposals require developer review
+and never modify core code.
 
-The owner explicitly requested speed, no test cases/full suites, and minimal typechecking. Only the
-build/typecheck is run for implementation; no provider/TTS, media review, apply, mark, approval, retirement,
-content generation, publishing or deployment is executed. Actual evidence/limitations are in the root
-VESSION_V0.10_IMPLEMENTATION_REPORT.md. No operational educational-AI or production-readiness claim.
+Only build and typecheck were run. No provider or TTS call, media review, apply, mark, approval, retirement, generation,
+publishing or deployment was executed. Evidence is in the root `VESSION_V0.10_IMPLEMENTATION_REPORT.md`. No
+production-readiness claim is made.

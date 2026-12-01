@@ -23,7 +23,8 @@ required before:
 - deviating from `docs/spec/` in any way.
 
 ADRs are append-only. A superseded ADR keeps its file and gains a `Superseded by`
-line rather than being deleted or rewritten.
+line rather than being deleted or rewritten. Amended by [ADR 0043](0043-condense-adrs-in-place.md),
+which allows existing ADRs to be condensed in place while keeping every normative point.
 
 ## Consequences
 

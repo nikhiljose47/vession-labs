@@ -1,5 +1,11 @@
 # Vession Console
 
+## About Vession
+
+The header's **About Vession** link opens `/about`: a guide to the system (how it works, teaching, interaction, payload,
+Caretaker) and an honest release log ([ADR 0033](../../docs/decisions/0033-console-about-guide-page.md)). *Open demo* is
+`/?demo=1` (compiles and plays the motion demo); *Create a Vession* is `/#create-box`. The illustrations are in `assets/`.
+
 ## Samples
 
 The lesson list starts with the folders under `samples/`. Each is `lesson.json`, an optional `narration.txt` and an optional `audio/`

@@ -1,4 +1,4 @@
-/* global TextDecoder, TextEncoder, crypto */
+/* global TextDecoder, TextEncoder, crypto, location, history, URLSearchParams */
 // Vession Console page. All text from the server or from a lesson is shown with textContent only;
 // nothing is parsed as HTML or evaluated.
 import { decodeLessonStrict } from '@vession/codec';

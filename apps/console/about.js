@@ -1,3 +1,4 @@
+/* global document, window, fetch, location, setTimeout, clearTimeout, addEventListener, IntersectionObserver */
 // About Vession: small enhancements. The page is complete without this script.
 // No innerHTML; text from the server is written with textContent.
 const doc = document;

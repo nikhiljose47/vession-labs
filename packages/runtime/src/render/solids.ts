@@ -1,6 +1,10 @@
 import { MAX_SOLID_OPTIONS, PALETTE, SOLID_FACE_IDS, SolidOption, type CborValue, type ResolvedStyle } from '@vession/protocol';
 import { colorToCss } from '../layout/style-css.js';
 import type { ElementSpec } from './elements.js';
+import {
+  Camera3d, clipHalfSpace, crossSectionLoop, encodeAnchors, explodeOffset, isPlainTurn,
+  sectionPlane, translate, viewFromOrientation, type ProjectedAnchor, type View3d,
+} from './camera3d.js';
 
 /**
  * Pseudo-3D solids drawn with ordinary 2D vector primitives: no WebGL, no mesh engine, no
@@ -157,6 +161,129 @@ class Pen {
 
 const pt = (q: P2): string => `${Math.round(q[0] * 100) / 100},${Math.round(q[1] * 100) / 100}`;
 
+/** Quantised shade for an already-rotated outward normal, lit to dark. */
+function shadeFor(n: V3, shades: readonly string[]): string {
+  const len = Math.hypot(n[0], n[1], n[2]) || 1;
+  const lit = Math.max(0, (n[0] * LIGHT[0] + n[1] * LIGHT[1] + n[2] * LIGHT[2]) / len);
+  return shades[Math.min(shades.length - 1, Math.floor((1 - lit) * shades.length))]!;
+}
+
+/* ------------------------------------------------- section and exploded view (ADR 0039) */
+
+/** One face of a solid as the view asks for it: cut by the section plane, moved by the explode. */
+export interface ViewFace { id: string; loop: V3[]; normal: V3; cut: boolean }
+
+/**
+ * The faces of a flat-faced solid after a section plane and an explode have been applied, both
+ * in the solid's OWN coordinates, so the camera is still the only thing that turns or projects.
+ *
+ * A section keeps the half of each face on the chosen side of the plane and collects the points
+ * where the plane crossed it; those points, ordered about their centroid in the plane's own two
+ * axes, are the cross-section polygon, which is exact for a convex solid and is returned as an
+ * extra face with the id `cut`. An explode then slides every face, the cut one included, along
+ * its own outward normal. Each face keeps its shape and size: only its position changes.
+ */
+export function viewFaces(topo: Topology, view: View3d, extent: number): ViewFace[] {
+  const plane = sectionPlane(view, extent);
+  const faces: ViewFace[] = [];
+  const cuts: V3[] = [];
+  for (const f of topo.faces) {
+    let loop: V3[] = f.loop.map((vi) => topo.vertices[vi]!);
+    if (plane) {
+      loop = clipHalfSpace(loop, plane.inside);
+      if (loop.length < 3) continue;
+      for (const p of loop) if (Math.abs(plane.inside(p)) < 1e-9) cuts.push(p);
+    }
+    const by = explodeOffset(f.normal, view, extent);
+    faces.push({ id: f.id, loop: loop.map((v) => translate(v, by)), normal: f.normal, cut: false });
+  }
+  if (plane) {
+    const loop = crossSectionLoop(cuts, plane.axis);
+    if (loop.length >= 3) {
+      const normal: V3 = [0, 0, 0];
+      // The cut surface faces out of the half that was removed.
+      normal[plane.axis] = plane.keepFar ? -1 : 1;
+      const by = explodeOffset(normal, view, extent);
+      faces.push({ id: 'cut', loop: loop.map((v) => translate(v, by)), normal, cut: true });
+    }
+  }
+  return faces;
+}
+
+/**
+ * Hatch lines for a cut surface, clipped to the projected polygon. Section hatching is the
+ * drawing convention that tells a student "this is where the solid was cut", and clipping a
+ * line to a convex polygon is exact, so no pattern asset or clip path is needed. Bounded: at
+ * most `LINES` lines whatever the size of the face.
+ */
+function hatch(points: readonly P2[]): string {
+  const LINES = 14;
+  const xs = points.map((q) => q[0]), ys = points.map((q) => q[1]);
+  const minX = Math.min(...xs), maxX = Math.max(...xs), minY = Math.min(...ys), maxY = Math.max(...ys);
+  // 45-degree lines: constant (x - y), stepped across the face's own bounding box.
+  const lo = minX - maxY, hi = maxX - minY;
+  const step = (hi - lo) / (LINES + 1);
+  if (!Number.isFinite(step) || step <= 0) return '';
+  let d = '';
+  for (let i = 1; i <= LINES; i++) {
+    const c = lo + step * i;
+    // Parameters where the line x = y + c meets the polygon's edges.
+    const hits: P2[] = [];
+    for (let k = 0; k < points.length; k++) {
+      const a = points[k]!, b = points[(k + 1) % points.length]!;
+      const fa = a[0] - a[1] - c, fb = b[0] - b[1] - c;
+      if ((fa >= 0) === (fb >= 0)) continue;
+      const t = fa / (fa - fb);
+      hits.push([a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]);
+    }
+    if (hits.length < 2) continue;
+    hits.sort((p, q) => p[1] - q[1]);
+    d += `M${pt(hits[0]!).replace(',', ' ')}L${pt(hits[hits.length - 1]!).replace(',', ' ')}`;
+  }
+  return d;
+}
+
+/** Half-extent of a solid in its own units: what the drawing box is fitted to. */
+export function solidExtent(shape: number, p: readonly number[], topo: Topology | null): number {
+  if (topo) {
+    let extent = 1;
+    for (const v of topo.vertices) extent = Math.max(extent, Math.hypot(...v));
+    return extent;
+  }
+  const R = p[0] ?? 0;
+  if (shape === SOLID_SHAPES.SPHERE) return Math.max(1, R);
+  const H = shape === SOLID_SHAPES.CYLINDER || shape === SOLID_SHAPES.CONE ? (p[1] ?? 0) : 0;
+  return Math.max(1, Math.hypot(R, H / 2), H / 2);
+}
+
+/**
+ * The camera a solid is drawn through. One place, so the drawn picture and the anchors it
+ * publishes can never disagree about the pose.
+ *
+ * Orthographic is the default and the only mode for curved solids: a perspective image of a
+ * circle is a conic whose silhouette no longer passes through the sampled rim, and drawing one
+ * from these samples would be an approximation dressed up as exact geometry (ADR 0034 section
+ * 5). Flat-faced solids project exactly, so they honour the camera option. For a camera at
+ * distance D on the +z axis the projection is x' = D·x/(D − z'), so a point at z' = 0 is
+ * unchanged and the solid keeps its framing.
+ *
+ * ADR 0039 replaces ADR 0034's all-or-nothing near-plane guard with real clipping: a solid that
+ * reaches through the near plane is CUT by it and the rest is drawn in perspective. The old
+ * fallback survives for the one case clipping cannot rescue — every vertex beyond the plane,
+ * where there is no image at all — so a degenerate camera is still a dull picture and never a
+ * vertex flung to infinity.
+ */
+export function solidCamera(
+  topo: Topology | null, view: View3d, centre: P2, scale: number, extent: number, options: SolidOptions,
+): Camera3d {
+  const distance = topo !== null && options.cameraHalfExtents > 0 ? (options.cameraHalfExtents / 2) * extent : 0;
+  const camera = new Camera3d({ view, centre, scale, extent, distance });
+  if (camera.perspective && topo && topo.vertices.every((v) => !camera.inFront(camera.rotate(v)))) {
+    return new Camera3d({ view, centre, scale, extent, distance: 0 });
+  }
+  return camera;
+}
+
 export function solid(geom: CborValue, orientation: readonly number[], style?: ResolvedStyle): ElementSpec {
   const g = Array.isArray(geom) ? geom : [];
   const x = Number(g[0]) || 0, y = Number(g[1]) || 0, width = Number(g[2]) || 0, height = Number(g[3]) || 0;
@@ -174,22 +301,11 @@ export function solid(geom: CborValue, orientation: readonly number[], style?: R
   const VISIBLE = { stroke: ink, 'stroke-width': edgeWidth, fill: 'none', 'stroke-linecap': 'round', 'stroke-linejoin': 'round' } as const;
   const HIDDEN = { stroke: '#777', 'stroke-width': Math.max(0.5, edgeWidth * 0.75), fill: 'none', 'stroke-dasharray': '5 4', 'stroke-linecap': 'round' } as const;
 
-  const yaw = (orientation[0] ?? 0) * Math.PI / 1800;
-  const pitch = (orientation[1] ?? 0) * Math.PI / 1800;
-  const cyw = Math.cos(yaw), syw = Math.sin(yaw), cp = Math.cos(pitch), sp = Math.sin(pitch);
-  const rot = ([a, b, c]: V3): V3 => {
-    const horizontal = a * cyw + c * syw;
-    const depth = -a * syw + c * cyw;
-    return [horizontal, b * cp - depth * sp, b * sp + depth * cp];
-  };
-
+  const view = viewFromOrientation(orientation);
   const topo = solidTopology(shape, p);
   const R = p[0] ?? 0;
   const H = shape === SOLID_SHAPES.CYLINDER || shape === SOLID_SHAPES.CONE ? (p[1] ?? 0) : 0;
-  let extent = 1;
-  if (topo) for (const v of topo.vertices) extent = Math.max(extent, Math.hypot(...v));
-  else if (shape === SOLID_SHAPES.SPHERE) extent = Math.max(1, R);
-  else extent = Math.max(1, Math.hypot(R, H / 2), H / 2);
+  const extent = solidExtent(shape, p, topo);
 
   const scale = Math.min(width, height) * 0.35 / extent;
   const cx = x + width / 2, cyc = y + height / 2;
@@ -205,34 +321,63 @@ export function solid(geom: CborValue, orientation: readonly number[], style?: R
    * guard rejects the whole pose if any vertex comes within a fifth of D of the camera, and the
    * solid falls back to orthographic for that frame rather than flinging a vertex to infinity.
    */
-  const flat = topo !== null;
-  const D = flat && options.cameraHalfExtents > 0 ? (options.cameraHalfExtents / 2) * extent : 0;
-  let perspective = D > 0;
-  if (perspective && topo) {
-    const near = D * 0.2;
-    for (const v of topo.vertices) if (D - rot(v)[2] < near) { perspective = false; break; }
-  }
-  const screen = (v: V3): P2 => {
-    const r = rot(v);
-    const k = perspective ? D / (D - r[2]) : 1;
-    return [cx + r[0] * k * scale, cyc - r[1] * k * scale];
-  };
-  const zOf = (v: V3): number => rot(v)[2];
+  const camera = solidCamera(topo, view, [cx, cyc], scale, extent, options);
+  const perspective = camera.perspective;
+  const clipped = perspective && topo !== null && topo.vertices.some((v) => !camera.inFront(camera.rotate(v)));
+  const screen = (v: V3): P2 => camera.project(v);
+  const rot = (v: V3): V3 => camera.rotate(v);
+  const zOf = (v: V3): number => camera.depth(v);
   /** Shade index for an outward normal, lit to dark. */
-  const shadeOf = (normal: V3): string => {
-    const n = rot(normal), len = Math.hypot(...n) || 1;
-    const lit = Math.max(0, (n[0] * LIGHT[0] + n[1] * LIGHT[1] + n[2] * LIGHT[2]) / len);
-    return shades[Math.min(shades.length - 1, Math.floor((1 - lit) * shades.length))]!;
-  };
+  const shadeOf = (normal: V3): string => shadeFor(camera.rotate(normal), shades);
 
   const fills: ElementSpec[] = [];
   const visible = new Pen(), hidden = new Pen();
   const dots: P2[] = [];
   let base: ElementSpec | null = null;
-  const seg = (a: V3, b: V3, show: boolean): void => (show ? visible : hidden).seg(screen(a), screen(b));
+  // Near-plane clipping lives in the one place every edge goes through. Under parallel
+  // projection the clipper is the identity, so an existing lesson is projected by exactly the
+  // arithmetic it was projected by before ADR 0039.
+  const seg = (a: V3, b: V3, show: boolean): void => {
+    const part = camera.clipSegmentView(camera.rotate(a), camera.rotate(b));
+    if (part) (show ? visible : hidden).seg(camera.projectView(part[0]), camera.projectView(part[1]));
+  };
   const filled = !options.wireframe;
+  const sectioned = topo !== null && !isPlainTurn(view);
 
-  if (topo) {
+  if (sectioned && topo) {
+    /*
+     * Section and exploded view. Both open the solid up, so neither can use the closed-body
+     * shortcuts of the ordinary path: a face is no longer hidden just because it points away
+     * (you are looking at the inside of it through the cut, or at the back of a plate that has
+     * been pushed aside), and there is no single body whose hidden edges could be dashed. Every
+     * face is therefore drawn, depth-sorted far to near, and outlined; a face seen from behind
+     * is shaded from its normal turned toward the viewer, so an interior surface is lit rather
+     * than black. The painter's order is exact for the convex solids this path accepts, and it
+     * is not a general mesh sort.
+     */
+    const drawn = viewFaces(topo, view, extent)
+      .map((f) => {
+        const loop = camera.clipPolygonView(f.loop.map((v) => camera.rotate(v)));
+        return { face: f, loop, depth: loop.reduce((s, r) => s + r[2], 0) / (loop.length || 1) };
+      })
+      .filter((e) => e.loop.length >= 3)
+      .sort((a, b) => a.depth - b.depth);
+    for (const { face, loop } of drawn) {
+      const screenPoints = loop.map((r) => camera.projectView(r));
+      const points = screenPoints.map(pt).join(' ');
+      const rotatedNormal = camera.rotate(face.normal);
+      const toward: V3 = rotatedNormal[2] >= 0 ? rotatedNormal : [-rotatedNormal[0], -rotatedNormal[1], -rotatedNormal[2]];
+      // The cut surface is the darkest step of the ramp and carries section hatching, so a
+      // student can tell at a glance which surfaces are the solid's own and which is the cut.
+      const fill = face.cut ? shades[shades.length - 1]! : shadeFor(toward, shades);
+      if (filled) fills.push({ tag: 'polygon', attrs: { points, fill, stroke: fill, 'stroke-width': 0.8, 'data-solid-face': face.id } });
+      if (filled && face.cut) {
+        const d = hatch(screenPoints);
+        if (d !== '') fills.push({ tag: 'path', attrs: { d, stroke: ink, 'stroke-width': Math.max(0.5, edgeWidth * 0.5), fill: 'none', 'data-solid-face': 'cut-hatch' } });
+      }
+      for (let i = 0; i < screenPoints.length; i++) visible.seg(screenPoints[i]!, screenPoints[(i + 1) % screenPoints.length]!);
+    }
+  } else if (topo) {
     const front = topo.faces.map((f) => zOf(f.normal) > 1e-9);
     // An edge is drawn solid when a front-facing face meets it, and dashed otherwise. The map is
     // keyed by the vertex pair, so each edge is emitted once however many faces share it.
@@ -254,9 +399,11 @@ export function solid(geom: CborValue, orientation: readonly number[], style?: R
         .filter((e) => front[e.fi])
         .sort((a, b) => a.depth - b.depth);
       for (const { f } of shaded) {
+        const loop = camera.clipPolygonView(f.loop.map((vi) => camera.rotate(topo.vertices[vi]!)));
+        if (loop.length < 3) continue;
         fills.push({
           tag: 'polygon',
-          attrs: { points: f.loop.map((vi) => pt(screen(topo.vertices[vi]!))).join(' '), fill: shadeOf(f.normal), stroke: 'none', 'data-solid-face': f.id },
+          attrs: { points: loop.map((r) => pt(camera.projectView(r))).join(' '), fill: shadeOf(f.normal), stroke: 'none', 'data-solid-face': f.id },
         });
       }
     }
@@ -369,10 +516,90 @@ export function solid(geom: CborValue, orientation: readonly number[], style?: R
   for (const dot of dots) children.push({ tag: 'circle', attrs: { cx: dot[0], cy: dot[1], r: Math.max(2, edgeWidth * 1.75), fill: ink, stroke: 'none' } });
 
   const name = ({ 1: p.length >= 3 ? 'Cuboid' : 'Cube', 2: 'Sphere', 3: 'Cylinder', 4: 'Cone', 7: 'Pyramid' } as Record<number, string>)[shape] ?? '3D solid';
-  const turn = (((Math.round((orientation[0] ?? 0) / 10) % 360) + 360) % 360);
+  const turn = (((Math.round(view.yaw / 10) % 360) + 360) % 360);
   const surface = options.wireframe ? 'Drawn as a wireframe.' : 'Faces are shaded from a fixed light.';
-  const edges = showHidden ? 'Hidden edges are dashed.' : 'Hidden edges are not drawn.';
-  const view = perspective ? 'Drawn in perspective.' : 'Drawn in parallel projection.';
-  const label = `${name}. ${view} Turned ${turn} degrees about the vertical axis, tilted ${Math.round((orientation[1] ?? 0) / 10)} degrees. ${surface} ${edges}`;
-  return { tag: 'g', attrs: { role: 'img', 'aria-label': label, 'data-solid-shape': String(shape) }, children };
+  const edges = sectioned ? 'Every face is outlined; there are no dashed hidden edges in this view.'
+    : showHidden ? 'Hidden edges are dashed.' : 'Hidden edges are not drawn.';
+  const projection = `${perspective ? 'Drawn in perspective.' : 'Drawn in parallel projection.'}${clipped && perspective ? ' Part of it is cut away by the near plane of the camera.' : ''}`;
+  const opened = sectioned
+    ? ` ${view.sectionAxis !== 0 ? `Cut by a plane across the ${'xyz'[view.sectionAxis - 1]} axis at ${view.sectionPermille / 10} per cent of its half-width, keeping the ${view.sectionKeepFar ? 'far' : 'near'} side; the cut surface is the darkest shade and is hatched.` : ''}${view.explodePermille > 0 ? ` Shown exploded: each face is moved ${view.explodePermille / 10} per cent of the solid's half-width out along its own normal.` : ''}`
+    : '';
+  const label = `${name}. ${projection} Turned ${turn} degrees about the vertical axis, tilted ${Math.round(view.pitch / 10)} degrees. ${surface} ${edges}${opened}`;
+  const anchors = encodeAnchors(solidAnchors(shape, p, topo, camera, view, extent));
+  return {
+    tag: 'g',
+    attrs: { role: 'img', 'aria-label': label, 'data-solid-shape': String(shape), 'data-anchors3d': anchors },
+    children,
+  };
+}
+
+/* --------------------------------------------------------- projected anchors (ADR 0039) */
+
+/**
+ * Where a solid's named parts are on the board in this pose.
+ *
+ * A label or a teaching cue bound to `x+y-z+` stays on that corner of the cube through any
+ * turn, and knows when that corner has gone round the back. Ids come from the shape's own
+ * topology, never from draw order, so they are the same ids `PICK_FACE` and `data-solid-face`
+ * already use (ADR 0034 and ADR 0035), and a corner id is the one `boxTopology` assigns.
+ *
+ * Section and explode move the anchors with the parts they belong to, because they are computed
+ * from the same `viewFaces` the renderer draws: a label on a face that the section removed
+ * disappears with it rather than hanging in the air.
+ */
+export function solidAnchors(
+  shape: number, p: readonly number[], topo: Topology | null, camera: Camera3d, view: View3d, extent: number,
+): ProjectedAnchor[] {
+  const out: ProjectedAnchor[] = [];
+  const add = (id: string, point: V3, normal: V3): void => {
+    const r = camera.rotate(point);
+    if (!camera.inFront(r)) return;
+    const q = camera.projectView(r);
+    out.push({ id, x: q[0], y: q[1], depth: r[2], visible: camera.rotate(normal)[2] > 1e-9 });
+  };
+  if (topo) {
+    if (!isPlainTurn(view)) {
+      // Opened up: the faces that survive carry their own centroids and corners.
+      for (const face of viewFaces(topo, view, extent)) {
+        const c = face.loop.reduce((s, v) => [s[0] + v[0], s[1] + v[1], s[2] + v[2]] as V3, [0, 0, 0] as V3);
+        add(`face:${face.id}`, [c[0] / face.loop.length, c[1] / face.loop.length, c[2] / face.loop.length], face.normal);
+      }
+      return out;
+    }
+    // A corner is visible when any face that meets it faces the viewer: that is exactly when a
+    // label on it would sit on the near side of the solid.
+    const facing = topo.faces.map((f) => camera.depth(f.normal) > 1e-9);
+    topo.vertices.forEach((v, i) => {
+      const r = camera.rotate(v);
+      if (!camera.inFront(r)) return;
+      const q = camera.projectView(r);
+      const seen = topo.faces.some((f, fi) => facing[fi] && f.loop.includes(i));
+      out.push({ id: topo.vertexIds[i]!, x: q[0], y: q[1], depth: r[2], visible: seen });
+    });
+    for (const f of topo.faces) {
+      const c = f.loop.reduce((s, vi) => { const v = topo.vertices[vi]!; return [s[0] + v[0], s[1] + v[1], s[2] + v[2]] as V3; }, [0, 0, 0] as V3);
+      add(`face:${f.id}`, [c[0] / f.loop.length, c[1] / f.loop.length, c[2] / f.loop.length], f.normal);
+    }
+    return out;
+  }
+  // Curved solids have no vertices to name, so they advertise the points a lesson actually
+  // labels: the centre, the poles and caps, and four points round the rim or the equator.
+  const R = p[0] ?? 0;
+  if (shape === SOLID_SHAPES.SPHERE) {
+    add('centre', [0, 0, 0], [0, 0, 1]);
+    for (const [id, v] of [['y+', [0, R, 0]], ['y-', [0, -R, 0]], ['x+', [R, 0, 0]], ['x-', [-R, 0, 0]], ['z+', [0, 0, R]], ['z-', [0, 0, -R]]] as [string, V3][]) add(id, v, v);
+  } else if (shape === SOLID_SHAPES.CYLINDER || shape === SOLID_SHAPES.CONE) {
+    const H = p[1] ?? 0, topY = H / 2, botY = -H / 2;
+    const cone = shape === SOLID_SHAPES.CONE;
+    add('centre', [0, 0, 0], [0, 0, 1]);
+    if (cone) add('apex', [0, topY, 0], [0, 1, 0]); else add('top', [0, topY, 0], [0, 1, 0]);
+    add('base', [0, botY, 0], [0, -1, 0]);
+    for (let i = 0; i < 4; i++) {
+      const t = (i / 4) * Math.PI * 2;
+      const normal: V3 = cone ? [H * Math.cos(t), R, H * Math.sin(t)] : [Math.cos(t), 0, Math.sin(t)];
+      add(`rim${i}`, [R * Math.cos(t), botY, R * Math.sin(t)], normal);
+      if (!cone) add(`top${i}`, [R * Math.cos(t), topY, R * Math.sin(t)], normal);
+    }
+  }
+  return out;
 }

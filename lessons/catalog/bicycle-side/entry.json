@@ -1,0 +1,375 @@
+{
+ "key": "bicycle-side",
+ "domain": "mechanics",
+ "purpose": "Side view of a bicycle with two rolling wheels for motion, gears and rolling-without-slip lessons.",
+ "units": "logical units, y down; ground y=170; wheel radius 40; local bounds 30..270 x 40..170",
+ "views": [
+  "side"
+ ],
+ "regions": {
+  "frame": [
+   "seat-tube",
+   "top-tube",
+   "down-tube",
+   "chain-stay",
+   "seat-stay",
+   "fork",
+   "handlebar",
+   "saddle",
+   "chainring"
+  ],
+  "wheel-front": [
+   "wheel-front-tyre",
+   "wheel-front-spokes",
+   "wheel-front-hub"
+  ],
+  "wheel-rear": [
+   "wheel-rear-tyre",
+   "wheel-rear-spokes",
+   "wheel-rear-hub"
+  ]
+ },
+ "idMap": "Frame tubes are lines, chainring is a circle, wheels are wheel-{front|rear}-{tyre|spokes|hub}.",
+ "ports": {
+  "frontWheelCenter": [
+   230,
+   130
+  ],
+  "rearWheelCenter": [
+   70,
+   130
+  ],
+  "bottomBracket": [
+   150,
+   130
+  ],
+  "saddle": [
+   130,
+   56
+  ],
+  "handlebar": [
+   200,
+   48
+  ]
+ },
+ "labelAnchors": {
+  "frameLabel": [
+   150,
+   30
+  ]
+ },
+ "behaviorSlots": {
+  "translate": "ANIMATE property 1 with the same offset on every part",
+  "roll": "ANIMATE property 2 on wheel spokes: radians = distance / 40",
+  "pointer": "ANCHOR a cue arrow end to a hub (kind 1)"
+ },
+ "pivot": "Spokes are four lines through the hub (centrally symmetric), so the pivot is the axle. Pedals and crank are not drawn, so the chainring does not turn with the wheels.",
+ "layers": "frame 3, wheels 5-7.",
+ "colour": "None required.",
+ "simplifications": [
+  "Schematic diamond frame, no chain, pedals, brakes or gears drawn.",
+  "Original schematic geometry, not reviewed by a subject expert."
+ ],
+ "reference": "Original geometry. Rolling without slipping: angle = distance / radius.",
+ "reviewStatus": "not reviewed",
+ "parts": [
+  {
+   "id": "seat-tube",
+   "region": "frame",
+   "kind": "line",
+   "geom": [
+    150,
+    130,
+    130,
+    62
+   ],
+   "layer": 3,
+   "style": {
+    "width": 3
+   }
+  },
+  {
+   "id": "top-tube",
+   "region": "frame",
+   "kind": "line",
+   "geom": [
+    130,
+    62,
+    200,
+    62
+   ],
+   "layer": 3,
+   "style": {
+    "width": 3
+   }
+  },
+  {
+   "id": "down-tube",
+   "region": "frame",
+   "kind": "line",
+   "geom": [
+    200,
+    62,
+    150,
+    130
+   ],
+   "layer": 3,
+   "style": {
+    "width": 3
+   }
+  },
+  {
+   "id": "chain-stay",
+   "region": "frame",
+   "kind": "line",
+   "geom": [
+    70,
+    130,
+    150,
+    130
+   ],
+   "layer": 3,
+   "style": {
+    "width": 3
+   }
+  },
+  {
+   "id": "seat-stay",
+   "region": "frame",
+   "kind": "line",
+   "geom": [
+    130,
+    62,
+    70,
+    130
+   ],
+   "layer": 3,
+   "style": {
+    "width": 3
+   }
+  },
+  {
+   "id": "fork",
+   "region": "frame",
+   "kind": "line",
+   "geom": [
+    200,
+    62,
+    230,
+    130
+   ],
+   "layer": 3,
+   "style": {
+    "width": 3
+   }
+  },
+  {
+   "id": "handlebar",
+   "region": "frame",
+   "kind": "line",
+   "geom": [
+    188,
+    48,
+    212,
+    48
+   ],
+   "layer": 3,
+   "style": {
+    "width": 4
+   }
+  },
+  {
+   "id": "saddle",
+   "region": "frame",
+   "kind": "line",
+   "geom": [
+    114,
+    56,
+    146,
+    56
+   ],
+   "layer": 3,
+   "style": {
+    "width": 6
+   }
+  },
+  {
+   "id": "chainring",
+   "region": "frame",
+   "kind": "circle",
+   "geom": [
+    150,
+    130,
+    12
+   ],
+   "layer": 4,
+   "style": {
+    "width": 2
+   }
+  },
+  {
+   "id": "wheel-rear-tyre",
+   "region": "wheel-rear",
+   "kind": "circle",
+   "geom": [
+    70,
+    130,
+    40
+   ],
+   "layer": 5,
+   "style": {
+    "width": 4
+   }
+  },
+  {
+   "id": "wheel-rear-spokes",
+   "region": "wheel-rear",
+   "kind": "path",
+   "geom": [
+    [
+     [
+      0,
+      33,
+      130
+     ],
+     [
+      1,
+      107,
+      130
+     ],
+     [
+      0,
+      44,
+      104
+     ],
+     [
+      1,
+      96,
+      156
+     ],
+     [
+      0,
+      70,
+      93
+     ],
+     [
+      1,
+      70,
+      167
+     ],
+     [
+      0,
+      96,
+      104
+     ],
+     [
+      1,
+      44,
+      156
+     ]
+    ]
+   ],
+   "layer": 6,
+   "style": {
+    "width": 1
+   }
+  },
+  {
+   "id": "wheel-rear-hub",
+   "region": "wheel-rear",
+   "kind": "circle",
+   "geom": [
+    70,
+    130,
+    4
+   ],
+   "layer": 7,
+   "style": {
+    "fill": "black",
+    "width": 1
+   }
+  },
+  {
+   "id": "wheel-front-tyre",
+   "region": "wheel-front",
+   "kind": "circle",
+   "geom": [
+    230,
+    130,
+    40
+   ],
+   "layer": 5,
+   "style": {
+    "width": 4
+   }
+  },
+  {
+   "id": "wheel-front-spokes",
+   "region": "wheel-front",
+   "kind": "path",
+   "geom": [
+    [
+     [
+      0,
+      193,
+      130
+     ],
+     [
+      1,
+      267,
+      130
+     ],
+     [
+      0,
+      204,
+      104
+     ],
+     [
+      1,
+      256,
+      156
+     ],
+     [
+      0,
+      230,
+      93
+     ],
+     [
+      1,
+      230,
+      167
+     ],
+     [
+      0,
+      256,
+      104
+     ],
+     [
+      1,
+      204,
+      156
+     ]
+    ]
+   ],
+   "layer": 6,
+   "style": {
+    "width": 1
+   }
+  },
+  {
+   "id": "wheel-front-hub",
+   "region": "wheel-front",
+   "kind": "circle",
+   "geom": [
+    230,
+    130,
+    4
+   ],
+   "layer": 7,
+   "style": {
+    "fill": "black",
+    "width": 1
+   }
+  }
+ ]
+}

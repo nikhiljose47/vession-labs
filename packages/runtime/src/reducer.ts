@@ -1,10 +1,11 @@
 import {
-  AnimProperty, CLEAR_SCOPE_REGIONS, ObjectType, Op, OP_NAMES, resolveStyle, rootRegion, STYLE_DEFAULTS,
-  styleFromWire, TEXT_TYPES, VessionError,
-  type CborValue, type IrEvent, type IrLesson, type IrScene,
+  AnimProperty, ClearScope, CLEAR_SCOPE_REGIONS, EmitAppearance, EmitMotion, ObjectType, Op, OP_NAMES,
+  resolveStyle, rootRegion, STYLE_DEFAULTS, styleFromWire, TEXT_TYPES, VessionError,
+  type CborValue, type Color, type IrEvent, type IrLesson, type IrScene,
 } from '@vession/protocol';
 import { ease, lerp, progress } from './easing.js';
 import { trackEnd, trackRestingProgress } from './motion.js';
+import { anchorBasePoint, emitterEnd, snapshotAnchorTracks } from './particles.js';
 import { followerOrigin, pathPolyline, samplePolyline } from './path-motion.js';
 import type { Camera, CameraView, SceneObject, SceneState } from './state.js';
 import { startSimulation, setSimulationValues } from './simulation.js';
@@ -32,7 +33,7 @@ export function createSceneState(scene: IrScene): SceneState {
     objects: new Map(), rootIds: [], retired: new Set(), nextOrder: 0,
     anchors: new Map(), tracks: [], highlights: [], focus: null, cameras: new Map(),
     simulations: new Map(), simulationBindings: new Map(), simulationBaselines: new Map(), simulationError: null,
-    endedSimulations: new Map(), shownQuestions: [], branchPoints: [], interactions: [],
+    endedSimulations: new Map(), shownQuestions: [], branchPoints: [], interactions: [], emitters: [],
     explanations: new Map(), narration: null, checkpoints: [], ended: false,
   };
 }
@@ -86,6 +87,8 @@ function removeObjects(state: SceneState, roots: readonly number[]): void {
     state.simulationBindings.set(simId, bindings.filter((binding) => !gone.has(binding.objectId)));
   }
   for (const id of gone) state.simulationBaselines.delete(id);
+  // ADR 0038: an emitter riding on an object that has gone is cleaned up with it.
+  state.emitters = state.emitters.filter((e) => !gone.has(e.anchorId));
 }
 
 /** Drop tracks and highlights that have finished by `tick`; their end values are already applied. */
@@ -95,6 +98,10 @@ function pruneFinished(state: SceneState, tick: number): void {
   }
   if (state.highlights.some((h) => h.startTick + h.durationTicks <= tick)) {
     state.highlights = state.highlights.filter((h) => h.startTick + h.durationTicks > tick);
+  }
+  // An emitter whose last particle has died draws nothing ever again (ADR 0038).
+  if (state.emitters.some((e) => emitterEnd(e) <= tick)) {
+    state.emitters = state.emitters.filter((e) => emitterEnd(e) > tick);
   }
 }
 
@@ -201,6 +208,8 @@ export function applyEvent(state: SceneState, e: IrEvent, ctx: ReducerContext): 
         return regions === 'all' || regions.includes(rootRegion(o.type, o.geom));
       });
       removeObjects(state, targets);
+      // Clearing the whole board clears the environment with it, anchorless emitters included.
+      if ((f[0] as number) === ClearScope.ALL) state.emitters = [];
       return;
     }
 
@@ -447,6 +456,30 @@ export function applyEvent(state: SceneState, e: IrEvent, ctx: ReducerContext): 
         bounds: (f[7] as number[]).slice(), successStringId: f[8] as number, retryStringId: f[9] as number, tick: e.tick,
       });
       return;
+
+    case Op.EMIT: {
+      const [id, kind, anchorId, durationTicks, seed, rateMilli, lifetimeTicks, maxParticles] =
+        f as [number, number, number, number, number, number, number, number];
+      const motion = f[8] as number[];
+      const look = f[9] as [number, number, number, number, Color];
+      const anchor = anchorId === 0 ? null : object(state, anchorId);
+      // A later EMIT with the same id replaces the earlier one; duration 0 stops it outright.
+      state.emitters = state.emitters.filter((e) => e.id !== id);
+      if (durationTicks === 0) return;
+      state.emitters.push({
+        id, kind, anchorId, startTick: e.tick, durationTicks, seed, rateMilli, lifetimeTicks, maxParticles,
+        directionTenths: motion[EmitMotion.DIRECTION]!, spreadTenths: motion[EmitMotion.SPREAD]!,
+        speedMilli: motion[EmitMotion.SPEED]!, gravityMilli: motion[EmitMotion.GRAVITY]!,
+        sizeStartMilli: look[EmitAppearance.SIZE_START], sizeEndMilli: look[EmitAppearance.SIZE_END],
+        opacityStart: look[EmitAppearance.OPACITY_START], opacityEnd: look[EmitAppearance.OPACITY_END],
+        color: copy(look[EmitAppearance.COLOR]),
+        // Snapshotted here, as PATH_FOLLOW snapshots its path: a finished track is pruned from
+        // scene state, so a live read could not reconstruct where a particle was born.
+        anchorBase: anchor ? anchorBasePoint(anchor.type, anchor.geom) : [0, 0],
+        anchorTracks: snapshotAnchorTracks(state, anchorId),
+      });
+      return;
+    }
 
     case Op.END:
       state.ended = true;

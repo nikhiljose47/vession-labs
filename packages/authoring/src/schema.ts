@@ -76,8 +76,11 @@ const GEOMETRY: Readonly<Record<KindName, Schema>> = {
   path: tuple({ $ref: '#/$defs/pathCommands' }),
   polygon: tuple(list(tuple(int, int)), bool),
   diagramText: tuple(int, int, text, int),
-  reflowText: tuple(int, int, text),
-  formula: tuple(int, int, text),
+  // The fourth value is the optional semantic text role (ADR 0040): 0 none, 1 heading,
+  // 2 key concept, 3 definition, 4 equation, 5 step, 6 label, 7 caption. Omit it for the
+  // pre-0040 rendering; the protocol validator checks the range.
+  reflowText: { anyOf: [tuple(int, int, text), tuple(int, int, text, int)] },
+  formula: { anyOf: [tuple(int, int, text), tuple(int, int, text, int)] },
   image: tuple(slug, int, int, int, int, int),
   group: tuple(int, int, int, int, int, int, int),
   arc: tuple(int, int, int, int, int, bool),

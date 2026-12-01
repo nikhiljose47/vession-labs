@@ -1,0 +1,437 @@
+{
+ "key": "car-side",
+ "domain": "mechanics",
+ "purpose": "Side view of a car with two independently rotating wheels for speed, acceleration and rolling-without-slip lessons.",
+ "units": "logical units, y down; ground line y=150; wheel radius 30 units; local bounds 0..400 x 40..150",
+ "views": [
+  "side"
+ ],
+ "regions": {
+  "body": [
+   "body",
+   "window-front",
+   "window-rear",
+   "headlight"
+  ],
+  "wheel-front": [
+   "wheel-front-tyre",
+   "wheel-front-rim",
+   "wheel-front-spokes",
+   "wheel-front-hub"
+  ],
+  "wheel-rear": [
+   "wheel-rear-tyre",
+   "wheel-rear-rim",
+   "wheel-rear-spokes",
+   "wheel-rear-hub"
+  ]
+ },
+ "idMap": "Semantic parts: body, window-front, window-rear, headlight, wheel-{front|rear}-{tyre|rim|spokes|hub}. Every part is its own object.",
+ "ports": {
+  "frontWheelCenter": [
+   310,
+   120
+  ],
+  "rearWheelCenter": [
+   90,
+   120
+  ],
+  "groundContactFront": [
+   310,
+   150
+  ],
+  "groundContactRear": [
+   90,
+   150
+  ],
+  "headlight": [
+   386,
+   100
+  ],
+  "roofTop": [
+   225,
+   46
+  ]
+ },
+ "labelAnchors": {
+  "frontWheelLabel": [
+   310,
+   190
+  ],
+  "rearWheelLabel": [
+   90,
+   190
+  ],
+  "bodyLabel": [
+   200,
+   30
+  ]
+ },
+ "behaviorSlots": {
+  "translate": "ANIMATE property 1 on every part with the same offset and duration",
+  "roll": "ANIMATE property 2 on wheel-*-spokes (and -rim): angle tenths = distance / radius * 572.958 (radians to tenths of a degree)",
+  "pointer": "ANCHOR a pointer arrow end to wheel-front-hub (kind 1): it tracks the translated hub"
+ },
+ "pivot": "Wheel circles turn about their own centre. Spokes are three lines through the axle, so the path is centrally symmetric and its bounding-box centre is the axle. Translate body and wheels with the same offset; rolling angle = distance / 30 radians (no slip). Distance 300 units turns a wheel 10 radians = 5730 tenths of a degree.",
+ "layers": "body 1, windows 2, headlight 2, tyre 5, rim and spokes 6, hub 7 (wheels cover the wheel arches).",
+ "colour": "None required: black on white. Optional fills may be added per instance.",
+ "simplifications": [
+  "Schematic side silhouette, not a specific model.",
+  "Wheels are circles plus a symmetric spoke path; tyre tread is not drawn.",
+  "No suspension or steering.",
+  "Original schematic geometry, not reviewed by a subject expert."
+ ],
+ "reference": "Original geometry. Rolling without slipping: angle = distance / radius. No third-party artwork.",
+ "reviewStatus": "not reviewed",
+ "parts": [
+  {
+   "id": "body",
+   "region": "body",
+   "kind": "path",
+   "layer": 1,
+   "style": {
+    "fill": "white",
+    "width": 4
+   },
+   "geom": [
+    [
+     [
+      0,
+      15,
+      120
+     ],
+     [
+      1,
+      15,
+      98
+     ],
+     [
+      2,
+      15,
+      88,
+      35,
+      86
+     ],
+     [
+      1,
+      130,
+      82
+     ],
+     [
+      1,
+      165,
+      54
+     ],
+     [
+      2,
+      172,
+      46,
+      185,
+      46
+     ],
+     [
+      1,
+      262,
+      46
+     ],
+     [
+      2,
+      275,
+      46,
+      282,
+      54
+     ],
+     [
+      1,
+      305,
+      82
+     ],
+     [
+      1,
+      365,
+      90
+     ],
+     [
+      2,
+      385,
+      94,
+      385,
+      110
+     ],
+     [
+      1,
+      385,
+      120
+     ],
+     [
+      4
+     ]
+    ]
+   ]
+  },
+  {
+   "id": "window-front",
+   "region": "body",
+   "kind": "path",
+   "layer": 2,
+   "style": {
+    "fill": "white",
+    "width": 2
+   },
+   "geom": [
+    [
+     [
+      0,
+      178,
+      56
+     ],
+     [
+      1,
+      206,
+      56
+     ],
+     [
+      1,
+      206,
+      80
+     ],
+     [
+      1,
+      150,
+      80
+     ],
+     [
+      4
+     ]
+    ]
+   ]
+  },
+  {
+   "id": "window-rear",
+   "region": "body",
+   "kind": "path",
+   "layer": 2,
+   "style": {
+    "fill": "white",
+    "width": 2
+   },
+   "geom": [
+    [
+     [
+      0,
+      216,
+      56
+     ],
+     [
+      1,
+      260,
+      56
+     ],
+     [
+      1,
+      276,
+      80
+     ],
+     [
+      1,
+      216,
+      80
+     ],
+     [
+      4
+     ]
+    ]
+   ]
+  },
+  {
+   "id": "headlight",
+   "region": "body",
+   "kind": "ellipse",
+   "layer": 2,
+   "style": {
+    "fill": "white",
+    "width": 2
+   },
+   "geom": [
+    374,
+    100,
+    9,
+    6
+   ]
+  },
+  {
+   "id": "wheel-rear-tyre",
+   "region": "wheel-rear",
+   "kind": "circle",
+   "geom": [
+    90,
+    120,
+    30
+   ],
+   "layer": 5,
+   "style": {
+    "fill": "white",
+    "width": 6
+   }
+  },
+  {
+   "id": "wheel-rear-rim",
+   "region": "wheel-rear",
+   "kind": "circle",
+   "geom": [
+    90,
+    120,
+    17
+   ],
+   "layer": 6,
+   "style": {
+    "width": 2
+   }
+  },
+  {
+   "id": "wheel-rear-spokes",
+   "region": "wheel-rear",
+   "kind": "path",
+   "geom": [
+    [
+     [
+      0,
+      75,
+      120
+     ],
+     [
+      1,
+      105,
+      120
+     ],
+     [
+      0,
+      83,
+      107
+     ],
+     [
+      1,
+      98,
+      133
+     ],
+     [
+      0,
+      98,
+      107
+     ],
+     [
+      1,
+      83,
+      133
+     ]
+    ]
+   ],
+   "layer": 6,
+   "style": {
+    "width": 3
+   }
+  },
+  {
+   "id": "wheel-rear-hub",
+   "region": "wheel-rear",
+   "kind": "circle",
+   "geom": [
+    90,
+    120,
+    5
+   ],
+   "layer": 7,
+   "style": {
+    "fill": "black",
+    "width": 1
+   }
+  },
+  {
+   "id": "wheel-front-tyre",
+   "region": "wheel-front",
+   "kind": "circle",
+   "geom": [
+    310,
+    120,
+    30
+   ],
+   "layer": 5,
+   "style": {
+    "fill": "white",
+    "width": 6
+   }
+  },
+  {
+   "id": "wheel-front-rim",
+   "region": "wheel-front",
+   "kind": "circle",
+   "geom": [
+    310,
+    120,
+    17
+   ],
+   "layer": 6,
+   "style": {
+    "width": 2
+   }
+  },
+  {
+   "id": "wheel-front-spokes",
+   "region": "wheel-front",
+   "kind": "path",
+   "geom": [
+    [
+     [
+      0,
+      295,
+      120
+     ],
+     [
+      1,
+      325,
+      120
+     ],
+     [
+      0,
+      303,
+      107
+     ],
+     [
+      1,
+      318,
+      133
+     ],
+     [
+      0,
+      318,
+      107
+     ],
+     [
+      1,
+      303,
+      133
+     ]
+    ]
+   ],
+   "layer": 6,
+   "style": {
+    "width": 3
+   }
+  },
+  {
+   "id": "wheel-front-hub",
+   "region": "wheel-front",
+   "kind": "circle",
+   "geom": [
+    310,
+    120,
+    5
+   ],
+   "layer": 7,
+   "style": {
+    "fill": "black",
+    "width": 1
+   }
+  }
+ ]
+}

@@ -1,9 +1,12 @@
+import { roleMetrics } from '../layout/typography.js';
 import { compose, type Transform } from '../layout/viewport.js';
 import type { ElementSpec } from './elements.js';
 import type { DiagramNode, RenderPlan, TextBlock } from './plan.js';
 import { typesetMath, cancelMath } from './math.js';
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
+/** Space kept between two text regions that had to flow apart (role-aware layout, ADR 0040). */
+const REGION_FLOW_GAP = 16;
 let rendererSerial = 0;
 
 /**
@@ -42,7 +45,7 @@ export class SvgRenderer {
       group.setAttribute('transform', matrix(viewport.transform));
       this.renderNodes(viewport.nodes, group, live, viewport.transform);
     }
-    for (const block of plan.text) this.renderText(block, plan, live);
+    this.renderTextRegions(plan, live);
 
     for (const [key, element] of this.byId) {
       if (!live.has(key)) { element.remove(); this.byId.delete(key); }
@@ -78,20 +81,73 @@ export class SvgRenderer {
     }
   }
 
-  private renderText(block: TextBlock, plan: RenderPlan, live: Set<string>): void {
-    const rect = plan.regions.get(block.region);
+  /**
+   * Lay the reflowable text out region by region.
+   *
+   * Each region gets one absolutely positioned container and its blocks become ordinary flow
+   * children of it, in plan order. Before this, every block was positioned at the region's own
+   * origin, so a second block in the same region drew on top of the first — the "one text block
+   * per region" limit. Stacking costs a single wrapper element and no measurement, and a region
+   * holding exactly one block lands in the same place it always did.
+   */
+  private renderTextRegions(plan: RenderPlan, live: Set<string>): void {
+    const byRegion = new Map<number, TextBlock[]>();
+    for (const block of plan.text) {
+      const list = byRegion.get(block.region);
+      if (list) list.push(block);
+      else byRegion.set(block.region, [block]);
+    }
+    // Role-aware only: the bottom a column of regions has flowed down to, keyed by the column.
+    // A region is a fixed box but its text is not, so without this a long explanation runs under
+    // the region below it. Measuring is the only way to know; it is one read per region per frame.
+    const columnBottom = new Map<string, number>();
+    for (const [region, blocks] of byRegion) {
+      const rect = plan.regions.get(region);
+      const container = this.element(`textregion:${region}`, 'div', this.textLayer, live) as HTMLElement;
+      const left = rect?.x ?? 0;
+      const width = rect?.width ?? plan.width;
+      const column = `${Math.round(left)}:${Math.round(width)}`;
+      const top = plan.roleAware ? Math.max(rect?.y ?? 0, columnBottom.get(column) ?? 0) : rect?.y ?? 0;
+      const c = container.style;
+      c.position = 'absolute';
+      c.left = `${left}px`;
+      c.top = `${top}px`;
+      c.width = `${width}px`;
+      blocks.forEach((block, i) => {
+        const element = this.renderText(block, plan, live, container);
+        if (container.children.item(i) !== element) container.insertBefore(element, container.children.item(i));
+      });
+      if (plan.roleAware) {
+        // offsetHeight is 0 under jsdom, which does no layout; the fallback is the authored box.
+        const measured = container.offsetHeight || rect?.height || 0;
+        columnBottom.set(column, top + measured + REGION_FLOW_GAP);
+      }
+    }
+  }
+
+  private renderText(block: TextBlock, plan: RenderPlan, live: Set<string>, container: HTMLElement): HTMLElement {
     const isMath = block.kind === 'formula';
-    const element = this.element(`text:${block.id}`, isMath ? 'div' : 'div', this.textLayer, live) as HTMLElement;
+    const element = this.element(`text:${block.id}`, 'div', container, live) as HTMLElement;
     // Until an approved TeX engine is selected, expose a readable, non-executable fallback.
     // No authored content is ever parsed as HTML or inserted as markup.
     if (isMath) typesetMath(element, block.content, readableMath(block.content));
     else { cancelMath(element); element.textContent = block.content; }
+    // A semantic role (ADR 0040) resolves to a bounded fluid size, a reading measure and the
+    // space around the block; without one the authored style is used exactly as before.
+    const role = roleMetrics(block.role, plan.width);
     const s = element.style;
-    s.position = 'absolute';
-    s.left = `${rect?.x ?? 0}px`;
-    s.top = `${rect?.y ?? 0}px`;
-    s.width = `${rect?.width ?? plan.width}px`;
-    s.font = `${block.style.fontWeight} ${block.style.fontSizePx}px ${block.style.fontFamily}`;
+    s.position = 'static';
+    s.left = '';
+    s.top = '';
+    s.width = '';
+    s.font = `${role?.fontWeight ?? block.style.fontWeight} ${role?.fontSizePx ?? block.style.fontSizePx}px ${block.style.fontFamily}`;
+    s.lineHeight = role ? String(role.lineHeight) : '';
+    s.maxWidth = role?.maxWidthPx ? `${role.maxWidthPx}px` : '';
+    s.marginTop = role ? `${role.spaceBeforePx}px` : '0px';
+    s.marginBottom = role ? `${role.spaceAfterPx}px` : '0px';
+    s.marginLeft = role?.centred ? 'auto' : '0px';
+    s.marginRight = role?.centred ? 'auto' : '0px';
+    s.textAlign = role ? role.align : '';
     s.color = block.style.color;
     s.opacity = String(block.style.opacity);
     s.minWidth = '0';
@@ -102,10 +158,15 @@ export class SvgRenderer {
       element.setAttribute('role', 'math');
       element.setAttribute('aria-label', `Math expression: ${readableMath(block.content)}`);
     } else {
+      s.whiteSpace = '';
       element.removeAttribute('role');
       element.removeAttribute('aria-label');
     }
-    setDisplay(element, block.visible);
+    // `display` is an SVG presentation attribute and does nothing on an HTML element, so a
+    // hidden reflow block stayed on screen in a real browser (jsdom never showed it). Text
+    // blocks are divs, so they are hidden through the style property instead.
+    s.display = block.visible ? 'block' : 'none';
+    return element;
   }
 
   /** Fetch or create the element for a key, keeping it under `parent`. */

@@ -348,10 +348,15 @@
     "geometry": "primitive3d geom is [x, y, w, h, shape, params] with an OPTIONAL seventh value, the render-options integer (ADR 0034). The solid is centred in the box and scaled to fit it. The initial pose is set with ANIMATE property 5 and duration 0 at the tick the solid appears (the pose starts at [0,0], a straight-on view); a standard teaching view is yaw 350, pitch 250 (35 and 25 degrees). A lesson that omits the options value gets the defaults and encodes to the same bytes as before R2-02.",
     "options": "The seventh geometry value, 0..511. Bit 0 (1) draws a wireframe with no face fills. Bit 1 (2) drops the dashed hidden edges, for an opaque solid. Bit 2 (4) is RESERVED and must be zero; the validator rejects it. Bits 3-8 are the perspective camera distance in half-extents of the solid, so the value is (halfExtents << 3): 0 keeps parallel projection, 8 is a very near camera and 64 (camera 8) is a gentle perspective. Using the slot, the square pyramid, or a three-dimension cuboid adds the 'solids2' capability, so a player that predates R2-02 rejects the lesson instead of misreading it.",
     "drawing": "Parallel (orthographic) projection by default, drawn from ordinary vector paths: no WebGL, textures or shadow assets. Visible edges solid, hidden edges dashed grey OVER the filled faces unless bit 1 says otherwise. Faces are filled and flat-shaded from one fixed light in view space, quantised to six steps, and visible faces are depth-sorted far to near (exact for these convex solids only, not a general mesh sort). The lesson's own style drives it: style.color and style.width draw the edges, and style.fill is the teaching tint, mixed with white into the shade ramp. With no fill set, the ramp is neutral grey, which is what every lesson written before R2-02 gets. A cylinder and cone fill their curved side as bounded angular strips plus the facing cap; a sphere is a circular silhouette with discs stepping toward the light. Sphere shows an equator, two latitudes, three meridians and two marked points so that a turn is visible.",
-    "perspective": "Flat-faced solids only (cube, cuboid, square pyramid). A curved solid ignores the camera and stays parallel, because a perspective image of its rim is a conic that the rim samples do not describe; drawing it from these samples would be an approximation presented as exact. If the chosen camera would bring a vertex through the near plane, the solid falls back to parallel projection for that pose rather than flinging a vertex to infinity, and its aria-label then says 'parallel projection', not 'perspective'.",
-    "anchorsAndPicking": "Faces, edges and vertices have stable ids taken from the shape's topology, not from draw order (a box face is 'x+'..'z-' and a corner is 'x+y-z+'; a pyramid has 'base' and 'side0'..'side3'; a cylinder has 'side', 'top' and 'base'). Each filled face carries its id as a data-solid-face attribute on the drawn element. Interactive face, edge and vertex PICKING is NOT implemented and is not advertised: only ROTATE_SOLID turns a solid. Labels anchored to a projected vertex are also NOT implemented; label with text beside the solid.",
+    "perspective": "Flat-faced solids only (cube, cuboid, square pyramid). A curved solid ignores the camera and stays parallel, because a perspective image of its rim is a conic that the rim samples do not describe; drawing it from these samples would be an approximation presented as exact. ADR 0039 replaces ADR 0034's all-or-nothing near-plane guard with real clipping: a solid that reaches through the near plane is CUT by it and the rest is drawn in perspective, and the aria-label then says part of it is cut away by the near plane. The near plane sits halfway between the solid's centre and the camera, so the projection can never magnify by more than two and a clipped solid stays inside its own box. The parallel fallback remains only for a camera so degenerate that no vertex is in front of the plane at all, which a centred solid cannot reach. No lesson in the repository uses the camera option, so this changed nothing that ships.",
+    "anchorsAndPicking": "Faces, edges and vertices have stable ids taken from the shape's topology, not from draw order (a box face is 'x+'..'z-' and a corner is 'x+y-z+'; a pyramid has 'base' and 'side0'..'side3'; a cylinder has 'side', 'top' and 'base'). Each filled face carries its id as a data-solid-face attribute on the drawn element. Interactive face, edge and vertex PICKING is NOT implemented and is not advertised: only ROTATE_SOLID turns a solid. Labels anchored to a projected vertex are still NOT implemented as an authored feature; see 'anchors3d' for the projected positions the renderer now publishes, and label with text beside the solid.",
     "status": "IMPLEMENTED",
-    "tested": "unit + browser pass (mouse): six solids turned and tilted, perspective and near-plane fallback checked"
+    "tested": "unit + browser pass (mouse): six solids turned and tilted, perspective and near-plane fallback checked (ADR 0034); ADR 0039 adds 25 unit tests for the camera, anchors, section, explode and near-plane clipping. Section and exploded view are NOT RUN in a browser: no host supplies a view vector that would drive them. Touch, stylus, physical devices and screen readers remain NOT RUN.",
+    "renderer": "2D vector only, by decision (ADR 0039 section 2): no WebGL, even as an optional dependency, and no second renderer. The cost is stated rather than hidden: there is NO general depth test. Two solids that interpenetrate are not resolved, one solid never occludes another, and the painter's depth sort is exact only for the single convex body each primitive draws. A lesson that needs two objects to cut through each other cannot be authored.",
+    "orbit": "Free orbit about two axes is yaw and pitch, the first two entries of the orientation. It is the existing mechanism: the student drags, ROTATE_SOLID reads the drag, and the player holds the result outside the seek snapshot, so a seek restores the authored pose and a resize keeps the learner's. The renderer's half is deterministic and similar under a resize: projection is a pure function of the view, the object's own points and the box it is drawn into, so a resize scales the picture about the new centre and changes nothing else. Student movement stays a transient visual offset; it never changes lesson state or lesson bytes.",
+    "anchors3d": "Every 3D primitive publishes where its named parts are on the board, as data-anchors3d=\"id:x,y,visible|...\" on the drawn element and through projected3dAnchors(geom, orientation) (ADR 0039). Ids are topological, the same ones PICK_FACE and data-solid-face use: a box corner is 'x+y-z+', a face is 'face:z+', an atom is 'atom3'; a sphere, cylinder and cone publish 'centre', the caps or apex and four rim points. 'visible' says whether that part faces the viewer. Bounded at 64, nearest first. STATUS: this is the DATA a label needs, not an authored feature. It is not wired into the anchor solver, so a lesson still cannot anchor a text object to a projected vertex; label with text beside the solid, as before.",
+    "section": "DEFERRED. The renderer can cut a flat-faced solid with an axis-aligned plane in the solid's own coordinates, keeping either side, and draws the exact cross-section as a 'cut' face in the darkest shade with hatching; a sectioned solid draws every face, outlined, with no dashed hidden edges. NO LESSON CAN ASK FOR IT: nothing on the wire carries a section, the validator has no field for it, and it is reached only through a host-supplied view vector. Never advertise it to an author. Curved solids and wireframes ignore a section request. Giving an author a way to request one needs its own ADR and a version decision.",
+    "explode": "DEFERRED, on the same terms as 'section'. The renderer can slide each face of a flat-faced solid out along its own normal, and can open a molecule radially; section and explode compose. NO LESSON CAN ASK FOR IT. The assembly primitive (shape 8) keeps its own authored explode parameter, which is unrelated and unchanged."
   },
   "limitations": [
     "CHORD_DRAG is horizontal unless the lesson sets flag 16 (FREE_ANGLE); the chord line and circle must share a parent either way.",
@@ -362,7 +367,10 @@
     "One active interaction at a time; among non-blocking ones the last declared in the scene wins. There is no overlapping-interaction arbitration.",
     "Snap radius and bounds are valid only for the mode that uses them; the validator rejects them elsewhere.",
     "Bounds clamp the object's first geometry pair, which is the centre for a circle and the start point for a line.",
-    "No timers, no forced time limits, no penalty for a retry."
+    "No timers, no forced time limits, no penalty for a retry.",
+    "3D is drawn with 2D vector primitives and there is no depth test: solids never occlude each other and interpenetrating geometry is not resolved (ADR 0039).",
+    "Section and exploded views exist in the renderer but cannot be requested by a lesson: nothing on the wire carries them (ADR 0039). Never offer them to an author.",
+    "Projected 3D anchors are published on the drawn element, but the anchor solver still works on unprojected geometry, so no authored label follows a rotating vertex."
   ],
   "immersiveCompletion": {
     "anchorMotion": {
@@ -415,5 +423,49 @@
       "tested": "showcase compiled; expert review NOT RUN",
       "detail": "Two-state ventricular cavity illustration only; not complete cardiac-cycle physiology."
     }
+  },
+  "particles": {
+    "note": "The bounded particle and environment layer (ADR 0038). Decoration that sets a scene, never teaching: a student who cannot see it must lose nothing. It is NOT a physics engine, a fluid solver or a collision system, and it must never be advertised as one.",
+    "status": "IMPLEMENTED",
+    "tested": "unit tests (packages/protocol/test/emit-particles.test.ts, packages/runtime/test/particles.test.ts) plus a static SVG frame strip of the car-side demo watched in a real browser. Live playback in the player, touch devices and screen readers are NOT RUN.",
+    "capability": "environment",
+    "op": "EMIT (0x21, arity 10)",
+    "adr": "0038",
+    "authoring": "NOT AVAILABLE YET. The opcode, validator and runtime exist, but packages/authoring has no source key for EMIT, so a schemaVersion 1 lesson cannot yet declare one. Do not offer an author a dust or rain effect until that lands; see ADR 0038 section 7.",
+    "wireFields": [
+      "emitterId (int >= 1, unique per scene; a later EMIT of the same id replaces it)",
+      "kind (1 DUST, 2 SMOKE, 3 BUBBLES, 4 RAIN, 5 SPEED_LINES)",
+      "anchorId (object the emitter rides on; 0 means the scene origin)",
+      "durationTicks (0 stops an emitter of the same id)",
+      "seed (uint32)",
+      "rateMilli (particles per tick x1000, 1..64000)",
+      "lifetimeTicks (1..600)",
+      "maxParticles (1..80)",
+      "motion [directionTenths 0..3599, spreadTenths 0..1800, speedMilli 0..100000, gravityMilli +/-100000]",
+      "appearance [sizeStartMilli 1..100000, sizeEndMilli 0..100000, opacityStart 0..1000, opacityEnd 0..1000, colour]"
+    ],
+    "limits": {
+      "maxEmittersPerScene": 4,
+      "maxParticlesPerEmitter": 80,
+      "frameBudgetDefault": 80,
+      "frameBudgetLowTier": 40,
+      "bytesPerEmitEvent": 37
+    },
+    "rules": [
+      "No per-particle data travels on the wire and none is stored in scene state: a frame is particlesAt(state, tick), a pure function of the emitter parameters, the seed and the one scene clock",
+      "No Math.random, no Date.now, no accumulator. Seek, pause and replay to the same tick draw the identical particles",
+      "The emitter snapshots its anchor's position and motion when it starts, as PATH_FOLLOW snapshots its path. Moving the anchor by a later SET_GEOM or MORPH does not move the dust",
+      "Emission plus the last particle's lifetime must finish inside the scene",
+      "Reduced motion draws NO particles at all. The layer is never the only place an idea is taught",
+      "Particles are pointer-events none and aria-hidden: they are decoration and can never become a second interaction surface",
+      "Cleanup: deleting the anchor removes the emitter, CLEAR ALL removes every emitter, and an emitter whose last particle has died is pruned from scene state",
+      "A lesson using EMIT derives the environment capability; a player built before ADR 0038 refuses it with UNSUPPORTED_CAPABILITY and cannot decode opcode 0x21 at all"
+    ],
+    "notAvailable": [
+      "Collision with lesson geometry, wind fields, turbulence, trails and particle-to-particle forces: UNSUPPORTED, and no opcode may be added for one lesson",
+      "Per-particle authored control (a named spark, a scripted path): UNSUPPORTED by design, because it would put per-particle data on the wire",
+      "Emission along a path or from an area: DEFERRED. An emitter is one anchor point today",
+      "Particle depth sorting against a projected solid: DEFERRED. Particles draw above their viewport's objects"
+    ]
   }
 }

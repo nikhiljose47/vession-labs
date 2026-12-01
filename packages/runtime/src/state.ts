@@ -108,6 +108,40 @@ export interface SimulationState {
 export interface SimulationBaseline { geom: CborValue; rotation: number }
 
 /**
+ * A running particle emitter (ADR 0038): parameters only, exactly as they arrived on the wire,
+ * plus a snapshot of where its anchor was and how it was moving when the emitter started. No
+ * particle is ever stored. Every field is plain cloneable data, so a seek snapshot carries an
+ * emitter as cheaply as it carries a track.
+ */
+export interface Emitter {
+  id: number;
+  /** `ParticleKind`: dust, smoke, bubbles, rain or speed lines. */
+  kind: number;
+  /** The object the emitter rides on; 0 means the scene origin. */
+  anchorId: number;
+  startTick: number;
+  /** How long the emitter spawns for. 0 stops an emitter of the same id. */
+  durationTicks: number;
+  seed: number;
+  rateMilli: number;
+  lifetimeTicks: number;
+  maxParticles: number;
+  directionTenths: number;
+  spreadTenths: number;
+  speedMilli: number;
+  gravityMilli: number;
+  sizeStartMilli: number;
+  sizeEndMilli: number;
+  opacityStart: number;
+  opacityEnd: number;
+  color: Color;
+  /** The anchor's reference point when the emitter started (snapshot, never live). */
+  anchorBase: [number, number];
+  /** The anchor's translation and path tracks as they were then (snapshot, never live). */
+  anchorTracks: Track[];
+}
+
+/**
  * Everything one scene needs at a tick (spec 04 section 1), as plain cloneable data: no DOM,
  * no functions. A seek snapshot is `cloneSceneState` of this.
  */
@@ -152,6 +186,8 @@ export interface SceneState {
   branchPoints: { questionId: number; wrongSceneId: number; maxVisits: number; tick: number }[];
   /** Declared Object-First interactions, in event order (ADR 0025). Fields mirror the INTERACT payload. */
   interactions: InteractionDescriptor[];
+  /** Running particle emitters (ADR 0038), at most `LIMITS.maxEmittersPerScene`. */
+  emitters: Emitter[];
   /** Object id -> explanation string id. */
   explanations: Map<number, number>;
   narration: { cueId: number; startTick: number } | null;

@@ -3,6 +3,7 @@ export const CAPABILITIES = [
   'core2d', 'math', 'responsive', 'audio-recorded', 'audio-tts', 'images',
   'simulations', 'graph', 'primitive3d', 'model3d', 'branches', 'assessment',
   'focus', 'morph', 'interaction', 'solids2', 'interaction2', 'motion2', 'vector2', 'assemblies',
+  'environment',
 ] as const;
 
 export type Capability = (typeof CAPABILITIES)[number];

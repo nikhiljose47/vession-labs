@@ -1,4 +1,4 @@
-import { ObjectType as T, Region, REFLOW_TYPES, rootRegion, type CborValue, type ResolvedStyle } from '@vession/protocol';
+import { ObjectType as T, Region, REFLOW_TYPES, rootRegion, TextRole, type CborValue, type ResolvedStyle } from '@vession/protocol';
 import { solveAnchors } from '../layout/anchors.js';
 import { layoutRegions, LayoutMode } from '../layout/regions.js';
 import { reflowFontSizePx, colorToCss, fontFamily } from '../layout/style-css.js';
@@ -9,6 +9,8 @@ import { sampleObject, revealedText, type SampledObject } from '../motion.js';
 import { sampleSimulations } from '../simulation.js';
 import { rotationPivot, elementFor, type ElementSpec } from './elements.js';
 import { cameraAt } from '../reducer.js';
+import { particlesAt } from '../particles.js';
+import { particleNode } from './particles.js';
 
 /** One drawable object, in the coordinates of its own viewport or group. */
 export interface DiagramNode {
@@ -43,6 +45,11 @@ export interface TextBlock {
   region: number;
   order: number;
   kind: 'text' | 'formula';
+  /**
+   * Semantic text role (ADR 0040), `TextRole.NONE` when the lesson authored none. A role, not a
+   * size: the renderer resolves it against the board width through `layout/typography.ts`.
+   */
+  role: number;
   /** Plain text, or LaTeX for a formula, which B07 typesets. */
   content: string;
   visible: boolean;
@@ -62,6 +69,11 @@ export interface RenderPlan {
   regions: Map<number, Rect>;
   /** True when the diagram and text sit in side-by-side columns. */
   wide: boolean;
+  /**
+   * True when this scene opted in to role-aware typography (ADR 0040) by authoring at least one
+   * semantic text role. The renderer uses it for behaviour that must not reach a pre-0040 lesson.
+   */
+  roleAware: boolean;
   viewports: DiagramViewport[];
   text: TextBlock[];
 }
@@ -83,6 +95,12 @@ export interface PlanOptions {
   cameraOverrides?: ReadonlyMap<number, CameraView | null>;
   /** Object-id to verified, host-created image URL. Lesson data never supplies these URLs. */
   imageUrls?: ReadonlyMap<number, string>;
+  /**
+   * Total particles the environment layer may draw this frame, across every emitter
+   * (ADR 0038). Defaults to `PARTICLE_BUDGET_DEFAULT`; a low tier passes
+   * `PARTICLE_BUDGET_LOW_TIER`. Reduced motion draws none at all.
+   */
+  particleBudget?: number;
 }
 
 /** Regions that hold a fitted diagram viewport (spec 04 section 2). */
@@ -193,13 +211,14 @@ function buildNode(
 }
 
 function textBlock(object: SceneObject, geom: CborValue, strings: readonly string[]): TextBlock {
-  const [region, order, stringId] = (Array.isArray(geom) ? geom : []) as number[];
+  const [region, order, stringId, role] = (Array.isArray(geom) ? geom : []) as number[];
   const style: ResolvedStyle = object.style;
   return {
     id: object.id,
     region: region ?? Region.CONTENT,
     order: order ?? 0,
     kind: object.type === T.FORMULA ? 'formula' : 'text',
+    role: role ?? TextRole.NONE,
     content: strings[stringId ?? 0] ?? '',
     visible: object.visible,
     style: {
@@ -244,11 +263,18 @@ export function buildRenderPlan(state: SceneState, options: PlanOptions): Render
   });
   const geometry = (o: SceneObject): CborValue => anchored.get(o.id) ?? base(o);
 
-  const { regions, wide } = layoutRegions({ width, height, mode: state.layoutMode, occupied: occupiedRegions(state) });
+  const roots = drawOrder(state, 0);
+  // Role-aware layout is opt-in per scene: one reflow object with a non-zero role turns it on,
+  // so a lesson that authors no role keeps exactly the rectangles it had before ADR 0040.
+  const roleOf = (o: SceneObject): number => {
+    const g = geometry(o);
+    return Array.isArray(g) && typeof g[3] === 'number' ? g[3] : TextRole.NONE;
+  };
+  const roleAware = roots.some((o) => REFLOW_TYPES.includes(o.type) && roleOf(o) !== TextRole.NONE);
+  const { regions, wide } = layoutRegions({ width, height, mode: state.layoutMode, occupied: occupiedRegions(state), roleAware });
 
   const viewports: DiagramViewport[] = [];
   const text: TextBlock[] = [];
-  const roots = drawOrder(state, 0);
 
   for (const region of VIEWPORT_REGIONS) {
     const rect = regions.get(region);
@@ -270,6 +296,18 @@ export function buildRenderPlan(state: SceneState, options: PlanOptions): Render
     });
   }
 
+  /*
+   * The environment layer (ADR 0038) is derived, never stored: `particlesAt` is a pure function
+   * of the emitters in scene state and this plan's tick, so a seek draws the same specks as
+   * playback. Each group is drawn on top of its anchor's own viewport.
+   */
+  for (const group of particlesAt(state, state.tick, { reducedMotion: options.reducedMotion, budget: options.particleBudget })) {
+    const anchor = group.anchorId === 0 ? undefined : state.objects.get(group.anchorId);
+    const region = anchor ? rootRegion(anchor.type, geometry(anchor)) : Region.DIAGRAM;
+    const viewport = viewports.find((v) => v.region === region) ?? viewports.find((v) => v.region === Region.DIAGRAM);
+    viewport?.nodes.push(particleNode(group));
+  }
+
   for (const o of roots) {
     if (REFLOW_TYPES.includes(o.type)) {
       const block = textBlock(o, geometry(o), strings);
@@ -282,7 +320,7 @@ export function buildRenderPlan(state: SceneState, options: PlanOptions): Render
   // Within a region: authored order first, then insertion order (spec 04 section 2).
   text.sort((a, b) => a.region - b.region || a.order - b.order || a.id - b.id);
 
-  return { width, height, titleStringId: state.titleStringId, regions, wide, viewports, text };
+  return { width, height, titleStringId: state.titleStringId, regions, wide, roleAware, viewports, text };
 }
 
 /*

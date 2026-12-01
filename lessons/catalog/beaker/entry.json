@@ -1,0 +1,213 @@
+{
+ "key": "beaker",
+ "domain": "chemistry",
+ "purpose": "Laboratory beaker with graduation marks and a liquid level for volume, mixing and reaction lessons.",
+ "units": "logical units, y down; local bounds 0..160 x 0..200",
+ "views": [
+  "front"
+ ],
+ "regions": {
+  "glass": [
+   "glass",
+   "spout"
+  ],
+  "liquid": [
+   "liquid",
+   "surface"
+  ],
+  "marks": [
+   "mark-50",
+   "mark-100",
+   "mark-150"
+  ]
+ },
+ "idMap": "glass, spout, liquid (closed path), surface (line at the liquid level), mark-50/100/150.",
+ "ports": {
+  "liquidSurfaceCenter": [
+   80,
+   80
+  ],
+  "baseCenter": [
+   80,
+   190
+  ],
+  "rimCenter": [
+   80,
+   8
+  ]
+ },
+ "labelAnchors": {
+  "markLabel": [
+   128,
+   112
+  ]
+ },
+ "behaviorSlots": {
+  "fill": "MORPH liquid to a path with the same command list (same top-y change); ANIMATE surface translation by the same dy"
+ },
+ "pivot": "Not a rotating object. For a falling liquid level translate surface by dy and MORPH liquid to the same-topology path.",
+ "layers": "liquid 1, glass 2, marks 3, surface 3.",
+ "colour": "None required.",
+ "simplifications": [
+  "Marks are evenly spaced illustrative graduations, not calibrated volume.",
+  "Straight-sided, no pouring dynamics.",
+  "Original schematic geometry, not reviewed by a subject expert."
+ ],
+ "reference": "Original geometry. No third-party artwork.",
+ "reviewStatus": "not reviewed",
+ "parts": [
+  {
+   "id": "liquid",
+   "region": "liquid",
+   "kind": "path",
+   "layer": 1,
+   "style": {
+    "fill": "#C9DDF5",
+    "width": 1
+   },
+   "geom": [
+    [
+     [
+      0,
+      22,
+      80
+     ],
+     [
+      1,
+      138,
+      80
+     ],
+     [
+      1,
+      138,
+      188
+     ],
+     [
+      1,
+      22,
+      188
+     ],
+     [
+      4
+     ]
+    ]
+   ]
+  },
+  {
+   "id": "glass",
+   "region": "glass",
+   "kind": "path",
+   "layer": 2,
+   "style": {
+    "width": 4
+   },
+   "geom": [
+    [
+     [
+      0,
+      20,
+      8
+     ],
+     [
+      1,
+      20,
+      190
+     ],
+     [
+      1,
+      140,
+      190
+     ],
+     [
+      1,
+      140,
+      8
+     ]
+    ]
+   ]
+  },
+  {
+   "id": "spout",
+   "region": "glass",
+   "kind": "path",
+   "layer": 2,
+   "style": {
+    "width": 4
+   },
+   "geom": [
+    [
+     [
+      0,
+      20,
+      8
+     ],
+     [
+      1,
+      10,
+      4
+     ]
+    ]
+   ]
+  },
+  {
+   "id": "surface",
+   "region": "liquid",
+   "kind": "line",
+   "layer": 3,
+   "style": {
+    "width": 2
+   },
+   "geom": [
+    22,
+    80,
+    138,
+    80
+   ]
+  },
+  {
+   "id": "mark-50",
+   "region": "marks",
+   "kind": "line",
+   "layer": 3,
+   "style": {
+    "width": 2
+   },
+   "geom": [
+    140,
+    150,
+    118,
+    150
+   ]
+  },
+  {
+   "id": "mark-100",
+   "region": "marks",
+   "kind": "line",
+   "layer": 3,
+   "style": {
+    "width": 2
+   },
+   "geom": [
+    140,
+    112,
+    118,
+    112
+   ]
+  },
+  {
+   "id": "mark-150",
+   "region": "marks",
+   "kind": "line",
+   "layer": 3,
+   "style": {
+    "width": 2
+   },
+   "geom": [
+    140,
+    74,
+    118,
+    74
+   ]
+  }
+ ]
+}

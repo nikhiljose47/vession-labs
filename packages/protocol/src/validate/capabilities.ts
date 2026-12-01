@@ -61,6 +61,12 @@ export function deriveCapabilities(lesson: IrLesson): string[] {
         case Op.SIM_START: caps.add('simulations'); break;
         // B01-b/B01-c: an older player rejects these opcodes outright, so they join `motion2`.
         case Op.ANIMATE_REPEAT: case Op.PATH_FOLLOW: caps.add('motion2'); break;
+        /*
+         * `environment` (ADR 0038) is the gate for the particle layer. A player built before it
+         * cannot decode opcode 0x21 at all, so a lesson that emits must not negotiate as playable
+         * there; the manifest check refuses with UNSUPPORTED_CAPABILITY before any byte is drawn.
+         */
+        case Op.EMIT: caps.add('environment'); break;
         case Op.BRANCH: caps.add('branches'); break;
         case Op.FOCUS: caps.add('focus'); break;
         case Op.MORPH: caps.add('morph'); break;

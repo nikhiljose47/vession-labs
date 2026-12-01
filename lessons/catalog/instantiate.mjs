@@ -20,6 +20,8 @@ export function instantiate(entry, { prefix = '', scale = 1, ox = 0, oy = 0, onl
     else if (p.kind === 'ellipse') geom = [f.x(p.geom[0]), f.y(p.geom[1]), p.geom[2] * scale, p.geom[3] * scale].map(num);
     else if (p.kind === 'circle') geom = [f.x(p.geom[0]), f.y(p.geom[1]), p.geom[2] * scale].map(num);
     else if (p.kind === 'line' || p.kind === 'arrow') geom = p.geom.map((v, i) => (i > 3 ? v : num(i % 2 === 0 ? f.x(v) : f.y(v))));
+    else if (p.kind === 'diagramText') geom = [num(f.x(p.geom[0])), num(f.y(p.geom[1])), p.geom[2], p.geom[3]]; // text and anchor unchanged
+    else if (p.kind === 'rect') geom = [num(f.x(p.geom[0])), num(f.y(p.geom[1])), num(p.geom[2] * scale), num(p.geom[3] * scale), num(p.geom[4] * scale)];
     const style = { ...p.style };
     if (typeof style.width === 'number') style.width = Math.max(1, num(style.width * Math.max(scale, 0.5)));
     parts.push({ id: prefix + p.id, kind: p.kind, geom, layer: p.layer, style, region: p.region });

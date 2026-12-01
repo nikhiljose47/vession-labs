@@ -17,6 +17,20 @@ export const DIAGRAM_FRACTION = 0.55;
  * "adequate space" test; this constant documents the floor those numbers must keep.
  */
 export const MIN_COLUMN_WIDTH = 320;
+/**
+ * Role-aware layout only (ADR 0040). The widest a column of running text is allowed to get
+ * before it is centred inside its region: past this a line is too long to track back to the
+ * next one (docs/visual/visual-layout-patterns.md). Per-block reading measures are narrower
+ * still and come from `layout/typography.ts`.
+ */
+export const MAX_TEXT_COLUMN = 720;
+/**
+ * Role-aware layout only. On a narrow screen the diagram and its explanation stack, and the
+ * explanation must keep enough room to be read rather than being squeezed under a diagram that
+ * took a fixed share of the board.
+ */
+export const NARROW_DIAGRAM_FRACTION = 0.5;
+export const MIN_STACKED_TEXT_HEIGHT = 180;
 /** Default heights for the full-width bands, in CSS pixels. */
 const TITLE_HEIGHT = 56;
 const CAPTION_HEIGHT = 64;
@@ -30,6 +44,12 @@ export interface LayoutInput {
   mode: number;
   /** Which regions actually hold content; empty ones are given no space. */
   occupied: ReadonlySet<number>;
+  /**
+   * Opt in to the role-aware layout (ADR 0040). The plan sets this when the scene carries at
+   * least one reflow object with a non-zero semantic role, so a lesson that authors no role —
+   * every lesson written before 0040 — gets byte-for-byte the same rectangles as before.
+   */
+  roleAware?: boolean;
 }
 
 export interface LayoutResult {
@@ -52,6 +72,7 @@ const has = (o: ReadonlySet<number>, ...regions: number[]): boolean => regions.s
  */
 export function layoutRegions(input: LayoutInput): LayoutResult {
   const { width, height, mode, occupied } = input;
+  const roleAware = input.roleAware === true;
   const regions = new Map<number, Rect>();
 
   const compare = mode === LayoutMode.COMPARE || has(occupied, Region.COMPARE_LEFT, Region.COMPARE_RIGHT);
@@ -84,7 +105,8 @@ export function layoutRegions(input: LayoutInput): LayoutResult {
     return { regions, wide: false };
   }
   if (!wantsDiagram) {
-    stackText(regions, middle, textRegions);
+    // Role-aware text-only: centre a bounded column rather than running text edge to edge.
+    stackText(regions, roleAware ? centreColumn(middle) : middle, textRegions);
     return { regions, wide: false };
   }
 
@@ -93,13 +115,28 @@ export function layoutRegions(input: LayoutInput): LayoutResult {
 
   if (wide) {
     regions.set(Region.DIAGRAM, { x: 0, y: middle.y, width: diagramWidth - GUTTER / 2, height: middle.height });
-    stackText(regions, { x: diagramWidth + GUTTER / 2, y: middle.y, width: width - diagramWidth - GUTTER / 2, height: middle.height }, textRegions);
+    const column = { x: diagramWidth + GUTTER / 2, y: middle.y, width: width - diagramWidth - GUTTER / 2, height: middle.height };
+    stackText(regions, roleAware ? centreColumn(column) : column, textRegions);
+  } else if (roleAware) {
+    // Role-aware narrow screens: diagram on top, explanation under it, and the explanation is
+    // guaranteed a readable band instead of whatever a fixed 60% share happens to leave.
+    const available = Math.max(0, middle.height - GUTTER);
+    const diagramHeight = Math.round(Math.min(available * NARROW_DIAGRAM_FRACTION, Math.max(0, available - MIN_STACKED_TEXT_HEIGHT)));
+    regions.set(Region.DIAGRAM, { x: 0, y: middle.y, width, height: diagramHeight });
+    const textBand = { x: 0, y: middle.y + diagramHeight + GUTTER, width, height: Math.max(0, available - diagramHeight) };
+    stackText(regions, centreColumn(textBand), textRegions);
   } else {
     const diagramHeight = Math.round(middle.height * 0.6);
     regions.set(Region.DIAGRAM, { x: 0, y: middle.y, width, height: diagramHeight });
     stackText(regions, { x: 0, y: middle.y + diagramHeight + GUTTER, width, height: Math.max(0, middle.height - diagramHeight - GUTTER) }, textRegions);
   }
   return { regions, wide };
+}
+
+/** Bound a rectangle to `MAX_TEXT_COLUMN` and centre it in its own width (role-aware only). */
+function centreColumn(rect: Rect): Rect {
+  if (rect.width <= MAX_TEXT_COLUMN) return rect;
+  return { x: rect.x + Math.round((rect.width - MAX_TEXT_COLUMN) / 2), y: rect.y, width: MAX_TEXT_COLUMN, height: rect.height };
 }
 
 /** Share a rectangle between the text regions present, stacked top to bottom. */

@@ -626,20 +626,43 @@
                       "then": {
                         "properties": {
                           "geom": {
-                            "type": "array",
-                            "prefixItems": [
+                            "anyOf": [
                               {
-                                "type": "integer"
+                                "type": "array",
+                                "prefixItems": [
+                                  {
+                                    "type": "integer"
+                                  },
+                                  {
+                                    "type": "integer"
+                                  },
+                                  {
+                                    "type": "string"
+                                  }
+                                ],
+                                "minItems": 3,
+                                "items": false
                               },
                               {
-                                "type": "integer"
-                              },
-                              {
-                                "type": "string"
+                                "type": "array",
+                                "prefixItems": [
+                                  {
+                                    "type": "integer"
+                                  },
+                                  {
+                                    "type": "integer"
+                                  },
+                                  {
+                                    "type": "string"
+                                  },
+                                  {
+                                    "type": "integer"
+                                  }
+                                ],
+                                "minItems": 4,
+                                "items": false
                               }
-                            ],
-                            "minItems": 3,
-                            "items": false
+                            ]
                           }
                         }
                       }
@@ -658,20 +681,43 @@
                       "then": {
                         "properties": {
                           "geom": {
-                            "type": "array",
-                            "prefixItems": [
+                            "anyOf": [
                               {
-                                "type": "integer"
+                                "type": "array",
+                                "prefixItems": [
+                                  {
+                                    "type": "integer"
+                                  },
+                                  {
+                                    "type": "integer"
+                                  },
+                                  {
+                                    "type": "string"
+                                  }
+                                ],
+                                "minItems": 3,
+                                "items": false
                               },
                               {
-                                "type": "integer"
-                              },
-                              {
-                                "type": "string"
+                                "type": "array",
+                                "prefixItems": [
+                                  {
+                                    "type": "integer"
+                                  },
+                                  {
+                                    "type": "integer"
+                                  },
+                                  {
+                                    "type": "string"
+                                  },
+                                  {
+                                    "type": "integer"
+                                  }
+                                ],
+                                "minItems": 4,
+                                "items": false
                               }
-                            ],
-                            "minItems": 3,
-                            "items": false
+                            ]
                           }
                         }
                       }

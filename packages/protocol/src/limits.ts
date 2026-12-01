@@ -29,6 +29,13 @@ export const LIMITS = {
   maxSimBindings: 128,
   /** Bounded iteration count for ANIMATE_REPEAT and PATH_FOLLOW (B01). */
   maxMotionRepeats: 1024,
+  /**
+   * Bounded particle and environment layer (ADR 0038). `maxEmittersPerScene` times
+   * `maxParticlesPerEmitter` is the worst case a lesson can ask for; the runtime trims that
+   * again to its own per-frame budget, so a low tier never draws more than it can afford.
+   */
+  maxEmittersPerScene: 4,
+  maxParticlesPerEmitter: 80,
   maxExprDepth: 16,
   maxExprNodes: 128,
   maxCborNesting: 32,

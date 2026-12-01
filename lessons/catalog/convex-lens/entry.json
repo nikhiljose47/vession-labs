@@ -1,0 +1,218 @@
+{
+ "key": "convex-lens",
+ "domain": "optics",
+ "purpose": "Thin convex lens with principal axis, optical centre and focal points for ray-diagram lessons.",
+ "units": "logical units, y down; lens centre (150,100), height 160, focal length 60; local bounds 0..300 x 20..180",
+ "views": [
+  "side"
+ ],
+ "regions": {
+  "lens": [
+   "lens"
+  ],
+  "axis": [
+   "principal-axis"
+  ],
+  "points": [
+   "focus-left",
+   "focus-right",
+   "twice-focus-left",
+   "twice-focus-right",
+   "optical-centre"
+  ]
+ },
+ "idMap": "lens (closed path), principal-axis (line), optical-centre, focus-left (F), focus-right (F), twice-focus-left (2F), twice-focus-right (2F) as small circles.",
+ "ports": {
+  "opticalCentre": [
+   150,
+   100
+  ],
+  "focusLeft": [
+   90,
+   100
+  ],
+  "focusRight": [
+   210,
+   100
+  ],
+  "twiceFocusLeft": [
+   30,
+   100
+  ],
+  "twiceFocusRight": [
+   270,
+   100
+  ],
+  "lensTop": [
+   150,
+   20
+  ],
+  "lensBottom": [
+   150,
+   180
+  ]
+ },
+ "labelAnchors": {
+  "F1": [
+   90,
+   125
+  ],
+  "F2": [
+   210,
+   125
+  ],
+  "2F1": [
+   30,
+   125
+  ],
+  "2F2": [
+   270,
+   125
+  ],
+  "O": [
+   150,
+   125
+  ]
+ },
+ "behaviorSlots": {
+  "rays": "Author rays as line/arrow objects from the lesson; a ray through O is undeviated, a ray parallel to the axis passes through the far focus"
+ },
+ "pivot": "Not rotated.",
+ "layers": "axis 1, lens 2, points 3.",
+ "colour": "None required.",
+ "simplifications": [
+  "Thin-lens idealisation; the surfaces are drawn as two quadratic arcs, not exact spherical caps.",
+  "Rays and images are not part of the entry.",
+  "Original schematic geometry, not reviewed by a subject expert."
+ ],
+ "reference": "Original geometry; focal points at +-f and +-2f along the principal axis.",
+ "reviewStatus": "not reviewed",
+ "parts": [
+  {
+   "id": "principal-axis",
+   "region": "axis",
+   "kind": "line",
+   "geom": [
+    0,
+    100,
+    300,
+    100
+   ],
+   "layer": 1,
+   "style": {
+    "width": 2
+   }
+  },
+  {
+   "id": "lens",
+   "region": "lens",
+   "kind": "path",
+   "layer": 2,
+   "style": {
+    "fill": "white",
+    "width": 3
+   },
+   "geom": [
+    [
+     [
+      0,
+      150,
+      20
+     ],
+     [
+      2,
+      190,
+      100,
+      150,
+      180
+     ],
+     [
+      2,
+      110,
+      100,
+      150,
+      20
+     ],
+     [
+      4
+     ]
+    ]
+   ]
+  },
+  {
+   "id": "optical-centre",
+   "region": "points",
+   "kind": "circle",
+   "layer": 3,
+   "style": {
+    "fill": "black",
+    "width": 1
+   },
+   "geom": [
+    150,
+    100,
+    3
+   ]
+  },
+  {
+   "id": "focus-left",
+   "region": "points",
+   "kind": "circle",
+   "layer": 3,
+   "style": {
+    "fill": "black",
+    "width": 1
+   },
+   "geom": [
+    90,
+    100,
+    3
+   ]
+  },
+  {
+   "id": "focus-right",
+   "region": "points",
+   "kind": "circle",
+   "layer": 3,
+   "style": {
+    "fill": "black",
+    "width": 1
+   },
+   "geom": [
+    210,
+    100,
+    3
+   ]
+  },
+  {
+   "id": "twice-focus-left",
+   "region": "points",
+   "kind": "circle",
+   "layer": 3,
+   "style": {
+    "fill": "black",
+    "width": 1
+   },
+   "geom": [
+    30,
+    100,
+    3
+   ]
+  },
+  {
+   "id": "twice-focus-right",
+   "region": "points",
+   "kind": "circle",
+   "layer": 3,
+   "style": {
+    "fill": "black",
+    "width": 1
+   },
+   "geom": [
+    270,
+    100,
+    3
+   ]
+  }
+ ]
+}

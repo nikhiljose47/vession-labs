@@ -90,6 +90,22 @@ export const SolidOption = { WIREFRAME: 1, HIDE_HIDDEN: 2, RESERVED: 4, CAMERA_S
 /** Largest valid value of the solid render-options slot: three flags plus a six-bit camera. */
 export const MAX_SOLID_OPTIONS = 511;
 
+/**
+ * Semantic text roles for reflowable text (ADR 0040). A role says what a block of text *is* for
+ * the lesson — it never carries a size, a colour or a position — so the runtime can give it a
+ * bounded fluid size, a reading measure and spacing that suit the screen it lands on.
+ *
+ * `NONE` (0) is the only value a lesson written before ADR 0040 can have, because the role lives
+ * in an optional fourth geometry slot that those lessons do not encode. `NONE` renders exactly as
+ * before: the authored font-size token, no measure cap and no role spacing.
+ */
+export const TextRole = {
+  NONE: 0, HEADING: 1, KEY_CONCEPT: 2, DEFINITION: 3, EQUATION: 4, STEP: 5, LABEL: 6, CAPTION: 7,
+} as const;
+
+/** Largest valid value of the reflow-text role slot. */
+export const MAX_TEXT_ROLE = 7;
+
 export const AssetKind = { IMAGE: 1, AUDIO: 2, MODEL: 3 } as const;
 export const SimTemplate = { CIRCLE_CHORD: 1, GRAPH: 2, NUMBER_CLASSIFICATION: 3, TRIANGLE_ANGLE: 4, PRIMITIVE_3D: 5 } as const;
 
@@ -136,3 +152,35 @@ export const RepeatMode = { RESTART: 0, PING_PONG: 1 } as const;
 /** `PATH_FOLLOW` flag bits (B01-c). Unknown bits are rejected by validation. */
 export const PathFollowFlag = { TANGENT: 1, REVERSE: 2, PING_PONG: 4 } as const;
 export const PATH_FOLLOW_FLAG_MASK = 0b111;
+
+/**
+ * Bounded particle and environment emitters (ADR 0038, `EMIT` 0x21).
+ *
+ * An emitter carries parameters only: no per-particle data ever travels on the wire. Every
+ * particle's spawn tick, jitter and path are derived from the emitter's own `seed` and the
+ * single scene clock, so a frame is a pure function of (emitter, tick) and seek, pause and
+ * replay show exactly the same picture.
+ */
+export const ParticleKind = { DUST: 1, SMOKE: 2, BUBBLES: 3, RAIN: 4, SPEED_LINES: 5 } as const;
+export const MAX_PARTICLE_KIND = 5;
+
+/** `EMIT` motion slot: `[directionTenths, spreadTenths, speedMilli, gravityMilli]`. */
+export const EmitMotion = { DIRECTION: 0, SPREAD: 1, SPEED: 2, GRAVITY: 3 } as const;
+export const EMIT_MOTION_LENGTH = 4;
+/** Direction is a compass angle in tenths of a degree, measured clockwise from screen right. */
+export const MAX_DIRECTION_TENTHS = 3599;
+/** Half-angle of the emission cone, in tenths of a degree: 1800 is a full circle. */
+export const MAX_SPREAD_TENTHS = 1800;
+/** Speed and gravity are logical units per tick, in milli units. */
+export const MAX_PARTICLE_SPEED_MILLI = 100_000;
+
+/** `EMIT` appearance slot: `[sizeStartMilli, sizeEndMilli, opacityStart, opacityEnd, color]`. */
+export const EmitAppearance = { SIZE_START: 0, SIZE_END: 1, OPACITY_START: 2, OPACITY_END: 3, COLOR: 4 } as const;
+export const EMIT_APPEARANCE_LENGTH = 5;
+/** Particle size is a radius (or a streak half-length) in milli logical units. */
+export const MAX_PARTICLE_SIZE_MILLI = 100_000;
+
+/** Spawn rate in particles per tick, in milli units: 1000 is one particle per tick. */
+export const MAX_EMIT_RATE_MILLI = 64_000;
+/** A particle may not outlive this many ticks (60 s at 100 ms a tick). */
+export const MAX_PARTICLE_LIFETIME_TICKS = 600;

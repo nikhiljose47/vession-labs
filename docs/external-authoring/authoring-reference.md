@@ -234,6 +234,21 @@ the only signal (always say it in words too).
 - `kind`: 1 centre, 2 start, 3 end, 4 midpoint, 5 point on a circle's edge at `param` tenths of a degree.
 - The anchored object and its source must share the same parent. Anchors may not form a cycle.
 
+### 7a. Teaching pointer recipe (existing operations only)
+
+To tie an explanation to one part, add an `arrow`, pin its end to the part, reveal it, highlight the part, then hide the arrow when the
+explanation moves on. The anchor is solved against animated geometry, so the arrow follows a part that moves:
+
+```json
+{"tick":10,"op":"ADD","id":"cue-1","kind":"arrow","geom":[470,345,470,345,14],"layer":20,"style":{"width":3}}
+{"tick":10,"op":"ANCHOR","id":"cue-1","property":3,"anchor":["wheel-front-hub",1,0,0,0]}
+{"tick":10,"op":"REVEAL","id":"cue-1","duration":6,"mode":2}
+{"tick":16,"op":"HIGHLIGHT","id":"wheel-front-hub","color":"black","width":6,"duration":30}
+{"tick":46,"op":"SET_VISIBLE","id":"cue-1","visible":false}
+```
+Reveal 3–8 ticks, hold 10–30 ticks, one active pointer by default. The arrow and the target must share a parent (both root). Name the
+exact id; do not point by guessing. Authoring helper `lessons/catalog/cue.mjs` also offers a vector hand (`mode: 'hand'`, a closed `path` anchored with `property` 1, always pointing up) and an L-shaped leader (`route: 'elbow'`, two lines, for a **stationary** target only). Not supported: a hand that rotates, an elbow that follows a moving part, anchors that follow a rotating 3D solid.
+
 ---
 
 ## 8. Animation

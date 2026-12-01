@@ -1,6 +1,6 @@
 import type { CborValue } from '../cbor.js';
 import { LIMITS } from '../limits.js';
-import { AssetKind, MAX_SOLID_OPTIONS, ObjectType as T, Region, SolidOption, VIEWPORT_REGIONS } from '../objects.js';
+import { AssetKind, MAX_SOLID_OPTIONS, MAX_TEXT_ROLE, ObjectType as T, Region, SolidOption, VIEWPORT_REGIONS } from '../objects.js';
 import { checkExpr } from './expr.js';
 import { COORD_LIMIT, type Ctx, isArr, isCoord, isDim, isInt } from './context.js';
 
@@ -16,10 +16,13 @@ export const GEOM_LENGTH: Readonly<Record<number, number>> = {
 
 /**
  * Types whose geometry may carry extra optional values after `GEOM_LENGTH` (ADR 0034). A solid
- * may add one render-options integer. Every other type stays exact-length, and a player built
- * before this slot existed rejects the longer array outright rather than misreading it.
+ * may add one render-options integer; reflowable text and a formula may add one semantic text
+ * role (ADR 0040). Every other type stays exact-length, and a player built before a slot existed
+ * rejects the longer array outright rather than misreading it.
  */
-export const GEOM_OPTIONAL: Readonly<Record<number, number>> = { [T.PRIMITIVE_3D]: 1 };
+export const GEOM_OPTIONAL: Readonly<Record<number, number>> = {
+  [T.PRIMITIVE_3D]: 1, [T.REFLOW_TEXT]: 1, [T.FORMULA]: 1,
+};
 
 const MAX_GRAPH_SERIES = 8;
 const MAX_SAMPLED_POINTS = 1024;
@@ -67,6 +70,8 @@ export function checkGeom(ctx: Ctx, type: number, g: CborValue, p: string): void
     case T.REFLOW_TEXT:
     case T.FORMULA:
       range(0, Region.TITLE, Region.COMPARE_RIGHT, 'region'); range(1, 0, 0xffffffff, 'order'); ctx.strRef(g[2], at(2));
+      // The role slot is optional (ADR 0040); omitted means TextRole.NONE and renders as before.
+      if (g.length > 3) range(3, 0, MAX_TEXT_ROLE, 'text role');
       break;
     case T.IMAGE: {
       const a = ctx.asset(g[0]);

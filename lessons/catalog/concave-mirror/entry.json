@@ -1,0 +1,160 @@
+{
+ "key": "concave-mirror",
+ "domain": "optics",
+ "purpose": "Concave spherical mirror with pole, focus and centre of curvature for reflection and image-formation lessons.",
+ "units": "logical units, y down; pole (70,100), reflecting side faces right; local bounds 40..200 x 20..180",
+ "views": [
+  "side"
+ ],
+ "regions": {
+  "mirror": [
+   "mirror"
+  ],
+  "axis": [
+   "principal-axis"
+  ],
+  "points": [
+   "pole",
+   "focus",
+   "centre-of-curvature"
+  ]
+ },
+ "idMap": "mirror (open path), principal-axis, pole, focus (F), centre-of-curvature (C).",
+ "ports": {
+  "pole": [
+   70,
+   100
+  ],
+  "focus": [
+   131,
+   100
+  ],
+  "centreOfCurvature": [
+   192,
+   100
+  ],
+  "mirrorTop": [
+   100,
+   20
+  ],
+  "mirrorBottom": [
+   100,
+   180
+  ]
+ },
+ "labelAnchors": {
+  "P": [
+   70,
+   125
+  ],
+  "F": [
+   131,
+   125
+  ],
+  "C": [
+   192,
+   125
+  ]
+ },
+ "behaviorSlots": {
+  "rays": "Author rays from the lesson: a ray parallel to the axis reflects through F; a ray through C returns on itself"
+ },
+ "pivot": "Not rotated.",
+ "layers": "axis 1, mirror 2, points 3.",
+ "colour": "None required.",
+ "simplifications": [
+  "Arc is one quadratic curve approximating a circle of radius ~122; F = R/2 ~ 61 and C ~ 122 from the pole.",
+  "Valid for small apertures only (paraxial rays).",
+  "Back hatching is not drawn.",
+  "Original schematic geometry, not reviewed by a subject expert."
+ ],
+ "reference": "Original geometry; mirror relation f = R/2 and 1/v + 1/u = 1/f (Cartesian convention).",
+ "reviewStatus": "not reviewed",
+ "parts": [
+  {
+   "id": "principal-axis",
+   "region": "axis",
+   "kind": "line",
+   "geom": [
+    40,
+    100,
+    230,
+    100
+   ],
+   "layer": 1,
+   "style": {
+    "width": 2
+   }
+  },
+  {
+   "id": "mirror",
+   "region": "mirror",
+   "kind": "path",
+   "layer": 2,
+   "style": {
+    "width": 5
+   },
+   "geom": [
+    [
+     [
+      0,
+      100,
+      20
+     ],
+     [
+      2,
+      40,
+      100,
+      100,
+      180
+     ]
+    ]
+   ]
+  },
+  {
+   "id": "pole",
+   "region": "points",
+   "kind": "circle",
+   "layer": 3,
+   "style": {
+    "fill": "black",
+    "width": 1
+   },
+   "geom": [
+    70,
+    100,
+    3
+   ]
+  },
+  {
+   "id": "focus",
+   "region": "points",
+   "kind": "circle",
+   "layer": 3,
+   "style": {
+    "fill": "black",
+    "width": 1
+   },
+   "geom": [
+    131,
+    100,
+    3
+   ]
+  },
+  {
+   "id": "centre-of-curvature",
+   "region": "points",
+   "kind": "circle",
+   "layer": 3,
+   "style": {
+    "fill": "black",
+    "width": 1
+   },
+   "geom": [
+    192,
+    100,
+    3
+   ]
+  }
+ ]
+}

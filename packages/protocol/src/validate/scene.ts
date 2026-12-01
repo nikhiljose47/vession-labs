@@ -4,6 +4,9 @@ import { LIMITS } from '../limits.js';
 import {
   AnchorKind, AnchorTarget, AnimProperty, BINDING_TARGET_TYPES, CLEAR_SCOPE_REGIONS,
   InteractionFlag, InteractionMode, isPickableSolid, LINE_TYPES, MORPHABLE_TYPES,
+  EMIT_APPEARANCE_LENGTH, EMIT_MOTION_LENGTH, EmitAppearance, EmitMotion,
+  MAX_DIRECTION_TENTHS, MAX_EMIT_RATE_MILLI, MAX_PARTICLE_KIND, MAX_PARTICLE_LIFETIME_TICKS,
+  MAX_PARTICLE_SIZE_MILLI, MAX_PARTICLE_SPEED_MILLI, MAX_SPREAD_TENTHS,
   ObjectType as T, PATH_FOLLOW_FLAG_MASK, Region, REFLOW_TYPES, SOLID_FACE_IDS, TEXT_TYPES,
   VIEWPORT_REGIONS,
 } from '../objects.js';
@@ -86,6 +89,8 @@ class SceneChecker {
   /** Simulations started at least once in this scene; a restart is not a second activation. */
   private readonly startedSims = new Set<number>();
   private readonly interactionIds = new Set<number>();
+  /** Distinct `EMIT` emitter ids in this scene, and the tick each was last declared at. */
+  private readonly emitterTicks = new Map<number, number>();
   private readonly cuesById = new Map<number, IrNarration>();
   private readonly narrated = new Set<number>();
   private activeCue: IrNarration | null = null;
@@ -139,6 +144,7 @@ class SceneChecker {
     [Op.INTERACT]: () => this.interact(),
     [Op.ANIMATE_REPEAT]: () => this.animate(true),
     [Op.PATH_FOLLOW]: () => this.pathFollow(),
+    [Op.EMIT]: () => this.emit(),
   };
 
   run(): void {
@@ -527,6 +533,75 @@ class SceneChecker {
     // Path following writes the same transient channels as ANIMATE, so an overlap is an error.
     this.track(id, `animate:${AnimProperty.TRANSLATION}`, duration);
     if (((this.fld(6) as number) & 1) !== 0) this.track(id, `animate:${AnimProperty.ROTATION}`, duration);
+  }
+
+  /**
+   * ADR 0038: a bounded particle emitter. Only parameters are checked here; no particle exists
+   * until the runtime derives one from the seed and the clock, so there is nothing per-particle
+   * to validate. Every bound below is a named constant, and the whole emission plus the last
+   * particle's lifetime must finish inside the scene, as every other transition must.
+   */
+  private emit(): void {
+    const id = this.fld(0);
+    if (!isInt(id) || id < 1 || id > U32_MAX) this.ctx.err('SCHEMA_INVALID', this.at(0), 'emitter id must be >=1');
+    else if (this.emitterTicks.has(id)) {
+      // A later EMIT with the same id replaces the earlier one, so two at the same tick would
+      // leave the result depending on event order alone.
+      if (this.emitterTicks.get(id) === this.e.tick) this.ctx.err('SEMANTIC_INVALID', this.at(0), 'two emitters with the same id at the same tick');
+      this.emitterTicks.set(id, this.e.tick);
+    } else if (this.emitterTicks.size >= LIMITS.maxEmittersPerScene) {
+      this.ctx.err('LIMIT_EXCEEDED', this.p, `more than ${LIMITS.maxEmittersPerScene} emitters in a scene`);
+    } else this.emitterTicks.set(id, this.e.tick);
+
+    this.intIn(1, 1, MAX_PARTICLE_KIND, 'particle kind');
+    // Anchor 0 means the scene origin: rain and speed lines need no object to ride on.
+    if (this.fld(2) !== 0) this.obj(2);
+    const ok = this.intIn(3, 0, U32_MAX, 'duration')
+      && this.intIn(4, 0, U32_MAX, 'seed')
+      && this.intIn(5, 1, MAX_EMIT_RATE_MILLI, 'spawn rate')
+      && this.intIn(6, 1, MAX_PARTICLE_LIFETIME_TICKS, 'lifetime')
+      && this.intIn(7, 1, LIMITS.maxParticlesPerEmitter, 'max particles');
+    if (ok) {
+      const span = (this.fld(3) as number) + (this.fld(6) as number);
+      if (this.e.tick + span > this.scene.durationTicks) {
+        this.ctx.err('SEMANTIC_INVALID', this.at(3), 'emission and the last particle lifetime extend beyond scene end');
+      }
+      const wanted = Math.ceil((this.fld(5) as number) * (this.fld(6) as number) / 1000);
+      if (wanted > (this.fld(7) as number)) {
+        this.ctx.warn('LIMIT_EXCEEDED', this.at(7), `rate and lifetime ask for ${wanted} particles; the oldest are dropped at ${this.fld(7) as number}`);
+      }
+    }
+
+    const motion = this.fld(8);
+    if (!isArr(motion) || motion.length !== EMIT_MOTION_LENGTH || !motion.every(isInt)) {
+      this.ctx.err('SCHEMA_INVALID', this.at(8), 'motion must be [directionTenths, spreadTenths, speedMilli, gravityMilli]');
+    } else {
+      const [direction, spread, speed, gravity] = motion as number[];
+      if (direction! < 0 || direction! > MAX_DIRECTION_TENTHS) this.ctx.err('SCHEMA_INVALID', `${this.at(8)}/${EmitMotion.DIRECTION}`, `direction must be 0..${MAX_DIRECTION_TENTHS}`);
+      if (spread! < 0 || spread! > MAX_SPREAD_TENTHS) this.ctx.err('SCHEMA_INVALID', `${this.at(8)}/${EmitMotion.SPREAD}`, `spread must be 0..${MAX_SPREAD_TENTHS}`);
+      if (speed! < 0 || speed! > MAX_PARTICLE_SPEED_MILLI) this.ctx.err('SCHEMA_INVALID', `${this.at(8)}/${EmitMotion.SPEED}`, `speed must be 0..${MAX_PARTICLE_SPEED_MILLI}`);
+      if (Math.abs(gravity!) > MAX_PARTICLE_SPEED_MILLI) this.ctx.err('SCHEMA_INVALID', `${this.at(8)}/${EmitMotion.GRAVITY}`, `gravity must be within +/-${MAX_PARTICLE_SPEED_MILLI}`);
+    }
+
+    const look = this.fld(9);
+    if (!isArr(look) || look.length !== EMIT_APPEARANCE_LENGTH) {
+      this.ctx.err('SCHEMA_INVALID', this.at(9), 'appearance must be [sizeStartMilli, sizeEndMilli, opacityStart, opacityEnd, color]');
+      return;
+    }
+    const sizeStart = look[EmitAppearance.SIZE_START], sizeEnd = look[EmitAppearance.SIZE_END];
+    if (!isInt(sizeStart) || sizeStart < 1 || sizeStart > MAX_PARTICLE_SIZE_MILLI) {
+      this.ctx.err('SCHEMA_INVALID', `${this.at(9)}/${EmitAppearance.SIZE_START}`, `start size must be 1..${MAX_PARTICLE_SIZE_MILLI}`);
+    }
+    if (!isInt(sizeEnd) || sizeEnd < 0 || sizeEnd > MAX_PARTICLE_SIZE_MILLI) {
+      this.ctx.err('SCHEMA_INVALID', `${this.at(9)}/${EmitAppearance.SIZE_END}`, `end size must be 0..${MAX_PARTICLE_SIZE_MILLI}`);
+    }
+    for (const slot of [EmitAppearance.OPACITY_START, EmitAppearance.OPACITY_END]) {
+      const v = look[slot];
+      if (!isInt(v) || v < 0 || v > 1000) this.ctx.err('SCHEMA_INVALID', `${this.at(9)}/${slot}`, 'opacity must be 0..1000');
+    }
+    if (!isWireColor(look[EmitAppearance.COLOR])) {
+      this.ctx.err('SCHEMA_INVALID', `${this.at(9)}/${EmitAppearance.COLOR}`, 'colour must be a palette index or three RGB bytes');
+    }
   }
 
   private reveal(): void {

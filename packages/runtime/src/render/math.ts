@@ -3,18 +3,18 @@ export interface MathTypesetter {
   renderToString(source: string, options: { output: 'mathml'; throwOnError: boolean; trust: boolean;
     strict: 'error'; maxExpand: number; maxSize: number; macros: Record<string, string>; displayMode: boolean }): string;
 }
-let loader: (() => Promise<MathTypesetter>) | undefined;
+let loader: () => Promise<MathTypesetter> = () => import('katex').then(module => module.default);
 let engine: Promise<MathTypesetter> | undefined;
 /** Host supplies a lazy typesetter loader; called only when a formula is rendered. */
 export function configureMathTypesetter(load: () => Promise<MathTypesetter>): void { loader = load; engine = undefined; }
 const requested = new WeakMap<HTMLElement, string>();
+export function cancelMath(element: HTMLElement): void { requested.delete(element); }
 
 export function typesetMath(element: HTMLElement, source: string, fallback: string): void {
   if (requested.get(element) === source) return;
   requested.set(element, source);
   element.textContent = fallback;
   if (source.length > 4096) return;
-  if (!loader) { requested.delete(element); return; }
   engine ??= loader();
   void engine.then((module) => {
     if (requested.get(element) !== source || !element.parentNode) return;

@@ -12,6 +12,7 @@ if (!Number.isInteger(port) || port < 1024 || port > 65535) {
 }
 
 const MIME = {
+  '.mjs': 'text/javascript; charset=utf-8',
   '.html': 'text/html; charset=utf-8',
   '.js': 'text/javascript; charset=utf-8',
   '.map': 'application/json; charset=utf-8',
@@ -20,6 +21,7 @@ const MIME = {
 };
 
 function allowedPath(pathname) {
+  if (pathname === '/node_modules/katex/dist/katex.mjs') return pathname.slice(1);
   if (pathname === '/' || pathname === '/apps/demo/' || pathname === '/apps/demo/index.html') return 'apps/demo/index.html';
   if (pathname === '/packages/test-fixtures/golden/v1/minimal.ves') return pathname.slice(1);
   if (pathname === '/local/geometry-explorers.ves') return pathname.slice(1);

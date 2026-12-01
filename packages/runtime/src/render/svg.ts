@@ -1,7 +1,7 @@
 import { compose, type Transform } from '../layout/viewport.js';
 import type { ElementSpec } from './elements.js';
 import type { DiagramNode, RenderPlan, TextBlock } from './plan.js';
-import { typesetMath } from './math.js';
+import { typesetMath, cancelMath } from './math.js';
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
 let rendererSerial = 0;
@@ -85,7 +85,7 @@ export class SvgRenderer {
     // Until an approved TeX engine is selected, expose a readable, non-executable fallback.
     // No authored content is ever parsed as HTML or inserted as markup.
     if (isMath) typesetMath(element, block.content, readableMath(block.content));
-    else element.textContent = block.content;
+    else { cancelMath(element); element.textContent = block.content; }
     const s = element.style;
     s.position = 'absolute';
     s.left = `${rect?.x ?? 0}px`;

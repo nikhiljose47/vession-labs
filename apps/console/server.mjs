@@ -38,7 +38,7 @@ const RUN_RE = /^[A-Za-z0-9._-]{1,80}$/;
 const SHOT_RE = /^[A-Za-z0-9._-]{1,120}\.png$/;
 const VESSION_CLI = 'tools/build/dist/cli.js';
 const CARETAKER_CLI = 'tools/caretaker/dist/cli.js';
-const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.map': 'application/json; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png', '.jpg': 'image/jpeg', '.md': 'text/markdown; charset=utf-8', '.json': 'application/json; charset=utf-8' };
+const MIME = { '.mjs': 'text/javascript; charset=utf-8', '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.map': 'application/json; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png', '.jpg': 'image/jpeg', '.md': 'text/markdown; charset=utf-8', '.json': 'application/json; charset=utf-8' };
 const DEMO_LESSON = 'examples/class8-maths-motion-solids-demo-01';
 
 const indexHtml = readFileSync(join(ROOT, 'apps/console/index.html'), 'utf8');
@@ -311,6 +311,7 @@ function aboutMeta() {
 }
 
 function allowedStatic(pathname) {
+  if (pathname === '/node_modules/katex/dist/katex.mjs') return pathname.slice(1);
   if (['/apps/console/console.js', '/apps/console/about.js', '/apps/console/about.css'].includes(pathname)) return pathname.slice(1);
   if (/^\/apps\/console\/assets\/0[1-8]-[a-z]+\.svg$/.test(pathname)) return pathname.slice(1);
   if (/^\/apps\/console\/prompt-kit\/(index\.json|0[1-3]-[A-Z-]+\.md|subjects\/[0-5][0-9]-[a-z-]+\.md)$/.test(pathname)) return pathname.slice(1);

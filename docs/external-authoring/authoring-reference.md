@@ -444,8 +444,7 @@ Limitations worth planning around:
 - **No clipping, masks, gradients, even-odd fill or arbitrary-topology morph** (§5a). Build cut-aways from layered closed paths.
 - **Verified vs unverified:** layered organic paths, a tap on a filled path, pause and resume, and rotation about a path's bounding-box centre were watched in a desktop browser. `FOCUS` dimming, touch and stylus input and screen readers are **not** verified; do not rely on dimming alone to show what matters.
 - **One text block per region** (see §5).
-- **`formula` renders a readable text fallback**, not typeset mathematics: an approved typesetter has
-  not been selected. Prefer plain `reflowText` for simple equations such as `Diameter = 2 × radius`.
+- **Formula rendering uses lazy KaTeX MathML**, with a readable text fallback on load or parse failure. Browser verification remains pending.
 - **Diagram label size scales with the diagram.** On a 320-px-wide phone a 24-unit label can fall below
   12 CSS px. Keep the `view` box tight around the drawing and set `fontSize` `[1, 30]` or larger on
   diagram labels.
@@ -477,6 +476,11 @@ error. The same source always compiles to the same bytes.
 
 See [`README.md`](README.md) in this folder for where to put the file and how it is reviewed.
 # Vector paint extension
+
+FORMULA now lazily loads KaTeX 0.16.22 and renders native MathML with trust disabled.
+Inputs are limited to 4096 characters, 100 macro expansions and size 20; parse or load
+failures retain the readable text fallback. No external font or CSS fetch is needed.
+The shared engine module is separate from lesson bytes. Browser appearance remains unverified.
 
 Projected assemblies use primitive3d shape 8 with parameters `[parts,explodePermille,extent]`.
 Each part is `[name,parentIndex,shape,dimensions,positionXYZ,rotationYawPitchRollTenths,explodeXYZ]`.

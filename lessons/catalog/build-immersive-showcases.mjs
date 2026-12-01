@@ -1,5 +1,7 @@
 import { readFile, writeFile, mkdir } from 'node:fs/promises';
 import { particleFlow } from './motion.mjs';
+import './build-heart-states.mjs';
+import './build-crank-demo.mjs';
 const read = async name => JSON.parse(await readFile(new URL(`./${name}/entry.json`, import.meta.url), 'utf8'));
 const add = part => { const { region, ...fields } = part; return { tick: 0, op: 'ADD', ...fields }; };
 const title = text => ({ tick: 0, op: 'ADD', id: 'title', kind: 'reflowText', geom: [1, 0, text] });

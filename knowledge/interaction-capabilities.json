@@ -11,15 +11,16 @@
     "maxInteractionsPerScene": 32,
     "simultaneousActive": 1,
     "pointers": 1,
-    "minTouchTargetPx": 44
+    "minTouchTargetPx": 44,
+    "viewGesturePointers": 2
   },
   "sourceFields": [
     "interaction (int >= 1)",
-    "mode (1-6)",
+    "mode (1-8)",
     "object",
     "target (slug or null)",
     "prompt",
-    "flags (0-15)",
+    "flags (0-31)",
     "snap",
     "bounds ([] or 4 ints)",
     "success",
@@ -199,13 +200,15 @@
   "notAvailable": [
     {
       "capability": "RESIZE (interactive)",
-      "status": "DEFERRED",
-      "why": "Would change semantic geometry (radius, width, height), not just a visual offset. Needs a result-write path into scene state plus seek reconciliation. Use DRAG_MOVE of a boundary object, or an authored ANIMATE demonstration. Since ADR 0037 the supported route is INTERACT mode 8 DRAG_PARAM: bind the size to a simulation variable and let the student drag the object."
+      "status": "IMPLEMENTED",
+      "why": "DRAG_PARAM drives rotation or size via simulation bindings; redraw while paused, keyboard and skip remain. Seek/restart restore authored values; learner values excluded from snapshots.",
+      "tested": "browser NOT RUN"
     },
     {
       "capability": "ROTATE (interactive) of a 2D object",
-      "status": "DEFERRED",
-      "why": "Same reason as resize. The rotation style property and the ANIMATE rotation track exist for authored motion, but no student-driven path writes them. Use ROTATE_SOLID for 3D solids and an authored ANIMATE rotation for 2D objects. Since ADR 0037 the supported route is INTERACT mode 8 DRAG_PARAM with the angle bound to a simulation variable."
+      "status": "IMPLEMENTED",
+      "why": "DRAG_PARAM drives rotation or size via simulation bindings; redraw while paused, keyboard and skip remain. Seek/restart restore authored values; learner values excluded from snapshots.",
+      "tested": "browser NOT RUN"
     },
     {
       "capability": "Gesture pan",
@@ -252,13 +255,15 @@
     },
     {
       "capability": "Typeset formulas (LaTeX layout)",
-      "status": "DEFERRED",
-      "why": "Needs a maths-renderer dependency whose bundle and cold-start cost the owner has not approved (ADR 0037 section 4). FORMULA objects keep their plain-text fallback."
+      "status": "IMPLEMENTED",
+      "why": "KaTeX 0.16.22 loads only on formula rendering. Bounded MathML output, trust disabled, text fallback. Native MathML uses browser fonts; engine module is 610145 bytes uncompressed, shared outside lesson bytes.",
+      "tested": "browser NOT RUN"
     },
     {
       "capability": "Projected part assemblies (part ids, picking, exploded view)",
-      "status": "DEFERRED",
-      "why": "Shaded projected solids exist (ADR 0034) but there is no mesh descriptor, part hierarchy or part picking. Needs its own design note (ADR 0037 section 4)."
+      "status": "IMPLEMENTED",
+      "why": "Shape 8: up to 64 named cuboid/pyramid parts, ordered parent hierarchy, transforms, face depth sorting, exploded morphs, PICK_FACE selects part index. Concave/intersecting occlusion is approximate.",
+      "tested": "browser NOT RUN"
     },
     {
       "capability": "Vector effects (fill-rule, gradients, clipping, independent fill/stroke opacity)",
@@ -381,9 +386,9 @@
       "detail": "Shape 8: up to 64 named cuboid/pyramid parts, ordered parent hierarchy, transforms, face depth sorting, exploded morphs, PICK_FACE selects part index. Concave/intersecting occlusion is approximate."
     },
     "math": {
-      "status": "DEFERRED",
-      "tested": "loader integration builds; KaTeX install failed ENOTFOUND",
-      "detail": "configureMathTypesetter supports lazy host-supplied MathML typesetter; plain-text fallback retained. No dependency installed."
+      "status": "IMPLEMENTED",
+      "tested": "build and native source compilation; browser rendering NOT RUN",
+      "detail": "KaTeX 0.16.22 loads only on formula rendering. Bounded MathML output, trust disabled, text fallback. Native MathML uses browser fonts; engine module is 610145 bytes uncompressed, shared outside lesson bytes."
     },
     "parameterInteraction": {
       "status": "IMPLEMENTED",

@@ -13,10 +13,15 @@
       "import": "./dist/index.js"
     }
   },
-  "files": ["dist"],
-  "scripts": { "build": "tsc -b" },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "tsc -b"
+  },
   "dependencies": {
     "@vession/codec": "0.1.0",
-    "@vession/protocol": "0.1.0"
+    "@vession/protocol": "0.1.0",
+    "katex": "0.16.22"
   }
 }

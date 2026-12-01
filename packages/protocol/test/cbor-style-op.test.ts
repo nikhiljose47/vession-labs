@@ -76,7 +76,7 @@ describe('style flags', () => {
     expect(() => styleToWire({ color: new Uint8Array(4) }, false)).toThrow();
     expect(() => styleToWire({ width: 0 }, false)).toThrow();
     expect(() => styleToWire({ opacity: 1001 }, false)).toThrow();
-    expect(() => styleToWire({ extended: new Map([[9, 1]]) }, false)).toThrow();
+    expect(() => styleToWire({ extended: new Map([[99, 1]]) }, false)).toThrow();
     expect(() => styleToWire({ width: null }, false)).toThrow();
     expect(() => styleFromWire(0x03, [1], false)).toThrow(/count/);
   });

@@ -25,7 +25,7 @@ export async function startHarnessServer(root: string, harnessDir: string, lesso
     if (pathname === '/' || pathname === '/review.html') { response.writeHead(200, { ...headers, 'Content-Type': 'text/html; charset=utf-8' }).end(page); return; }
     if (pathname === '/harness.js') { response.writeHead(200, { ...headers, 'Content-Type': MIME['.js'] as string }).end(script); return; }
     if (pathname === '/lesson.ves') { response.writeHead(200, { ...headers, 'Content-Type': 'application/octet-stream' }).end(Buffer.from(lessonBytes)); return; }
-    if (!/^\/packages\/(protocol|codec|runtime|player)\/dist\/[A-Za-z0-9_./-]+\.m?js$/.test(pathname)) { response.writeHead(404, headers).end(); return; }
+    if (pathname !== '/node_modules/katex/dist/katex.mjs' && !/^\/packages\/(protocol|codec|runtime|player)\/dist\/[A-Za-z0-9_./-]+\.m?js$/.test(pathname)) { response.writeHead(404, headers).end(); return; }
     try {
       const actual = realpathSync(resolve(realRoot, pathname.slice(1)));
       const rel = relative(realRoot, actual);

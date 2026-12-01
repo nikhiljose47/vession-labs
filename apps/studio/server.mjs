@@ -26,7 +26,7 @@ const NAME_RE = /^(fixtures|examples|local)\/[A-Za-z0-9][A-Za-z0-9_.-]{0,100}\.j
 const SOURCE_DIRS = { fixtures: 'lessons/fixtures', examples: 'lessons/examples', local: 'local/lessons' };
 const CATEGORIES = ['correctness', 'pedagogy', 'pacing', 'visual-layout', 'accessibility', 'interaction', 'audio-sync', 'data-size', 'performance', 'bug-security', 'reusable-capability'];
 const SEVERITIES = ['blocker', 'major', 'minor', 'enhancement'];
-const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.map': 'application/json; charset=utf-8' };
+const MIME = { '.mjs': 'text/javascript; charset=utf-8', '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.map': 'application/json; charset=utf-8' };
 
 const indexHtml = readFileSync(join(ROOT, 'apps/studio/index.html'), 'utf8');
 // The import map is inline, so the CSP admits exactly that script by hash and nothing else inline.
@@ -144,6 +144,7 @@ function readImproveRun(runId) {
 }
 
 function allowedStatic(pathname) {
+  if (pathname === '/node_modules/katex/dist/katex.mjs') return pathname.slice(1);
   if (pathname === '/' || pathname === '/apps/studio/index.html') return null; // served with the token
   if (pathname === '/apps/studio/studio.js') return pathname.slice(1);
   const match = /^\/packages\/(protocol|codec|runtime|player)\/dist\/[A-Za-z0-9_./-]+\.m?js$/.exec(pathname);

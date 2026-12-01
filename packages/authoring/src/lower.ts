@@ -322,6 +322,14 @@ class Lowerer {
     if (ext.fontRole !== undefined) out.set(EXTENDED_KEYS.fontRole, ext.fontRole);
     if (ext.alt !== undefined) out.set(EXTENDED_KEYS.alt, this.str(ext.alt, `${path}/alt`));
     if (ext.lineCap !== undefined) out.set(EXTENDED_KEYS.lineCap, ext.lineCap);
+    if (ext.strokeOpacity !== undefined) out.set(EXTENDED_KEYS.strokeOpacity, ext.strokeOpacity);
+    if (ext.fillOpacity !== undefined) out.set(EXTENDED_KEYS.fillOpacity, ext.fillOpacity);
+    if (ext.fillRule !== undefined) out.set(EXTENDED_KEYS.fillRule, ext.fillRule);
+    if (ext.gradient !== undefined) out.set(EXTENDED_KEYS.gradient, ext.gradient);
+    if (ext.gradientColor !== undefined) out.set(EXTENDED_KEYS.gradientColor, ext.gradientColor);
+    if (ext.gradientAngle !== undefined) out.set(EXTENDED_KEYS.gradientAngle, ext.gradientAngle);
+    if (ext.clipInset !== undefined) out.set(EXTENDED_KEYS.clipInset, ext.clipInset);
+    if (ext.maskOpacity !== undefined) out.set(EXTENDED_KEYS.maskOpacity, ext.maskOpacity);
     return out;
   }
 

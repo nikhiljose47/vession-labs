@@ -1,6 +1,7 @@
 import type { CborValue, ResolvedStyle } from '@vession/protocol';
 import type { ElementSpec } from './elements.js';
 import { isSolidShape, solid } from './solids.js';
+import { assembly } from './assembly.js';
 
 type Vertex = [number, number, number];
 type Edge = [Vertex, Vertex];
@@ -14,6 +15,7 @@ export function primitive3d(geom: CborValue, orientation: readonly number[], sty
   const g = Array.isArray(geom) ? geom : [];
   const x = Number(g[0]), y = Number(g[1]), width = Number(g[2]), height = Number(g[3]);
   const shape = Number(g[4]);
+  if (shape === 8) return assembly(g, orientation, style);
   if (isSolidShape(shape)) return solid(geom, orientation, style);
   const p = Array.isArray(g[5]) ? g[5] : [];
   const edges: Edge[] = [];

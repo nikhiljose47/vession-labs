@@ -322,6 +322,46 @@
                               "type": "integer",
                               "minimum": 0,
                               "maximum": 2
+                            },
+                            "strokeOpacity": {
+                              "type": "integer",
+                              "minimum": 0,
+                              "maximum": 1000
+                            },
+                            "fillOpacity": {
+                              "type": "integer",
+                              "minimum": 0,
+                              "maximum": 1000
+                            },
+                            "fillRule": {
+                              "type": "integer",
+                              "minimum": 0,
+                              "maximum": 1
+                            },
+                            "gradient": {
+                              "type": "integer",
+                              "minimum": 0,
+                              "maximum": 2
+                            },
+                            "gradientColor": {
+                              "type": "integer",
+                              "minimum": 0,
+                              "maximum": 16777215
+                            },
+                            "gradientAngle": {
+                              "type": "integer",
+                              "minimum": -3600,
+                              "maximum": 3600
+                            },
+                            "clipInset": {
+                              "type": "integer",
+                              "minimum": 0,
+                              "maximum": 499
+                            },
+                            "maskOpacity": {
+                              "type": "integer",
+                              "minimum": 0,
+                              "maximum": 1000
                             }
                           }
                         }
@@ -1190,6 +1230,46 @@
                                   "type": "integer",
                                   "minimum": 0,
                                   "maximum": 2
+                                },
+                                "strokeOpacity": {
+                                  "type": "integer",
+                                  "minimum": 0,
+                                  "maximum": 1000
+                                },
+                                "fillOpacity": {
+                                  "type": "integer",
+                                  "minimum": 0,
+                                  "maximum": 1000
+                                },
+                                "fillRule": {
+                                  "type": "integer",
+                                  "minimum": 0,
+                                  "maximum": 1
+                                },
+                                "gradient": {
+                                  "type": "integer",
+                                  "minimum": 0,
+                                  "maximum": 2
+                                },
+                                "gradientColor": {
+                                  "type": "integer",
+                                  "minimum": 0,
+                                  "maximum": 16777215
+                                },
+                                "gradientAngle": {
+                                  "type": "integer",
+                                  "minimum": -3600,
+                                  "maximum": 3600
+                                },
+                                "clipInset": {
+                                  "type": "integer",
+                                  "minimum": 0,
+                                  "maximum": 499
+                                },
+                                "maskOpacity": {
+                                  "type": "integer",
+                                  "minimum": 0,
+                                  "maximum": 1000
                                 }
                               }
                             }

@@ -194,11 +194,18 @@ export async function main(argv: readonly string[], io: Io, root = fileURLToPath
     return summarise(report, dir, io);
   }
   if (command === 'review') {
-    const given = flags(rest, []);
+    const given = flags(rest, ['--vision']);
     const lesson = given?.get('--lesson');
-    const known = ['--lesson', '--source', '--baseline', '--scores'];
+    const known = ['--lesson', '--source', '--baseline', '--scores', '--vision'];
     if (!given || !lesson || [...given.keys()].some((k) => !known.includes(k))) { io.err(USAGE); return 2; }
+    let visionProvider: Provider | undefined;
+    if (given.has('--vision')) {
+      const loaded = loadProviderConfig(root);
+      if (!loaded.config?.capabilities?.imageAnalysis) { io.err('Vision review NOT RUN: configure an image-capable JSON-envelope command provider.\n'); return 1; }
+      visionProvider = new CommandProvider(loaded.config);
+    }
     const { report, dir } = await runReview(root, {
+      visionProvider,
       lesson, source: given.get('--source'), baseline: given.get('--baseline'), scores: given.get('--scores'),
       harnessDir: fileURLToPath(new URL('../harness/', import.meta.url)),
     });

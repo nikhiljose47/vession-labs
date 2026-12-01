@@ -96,6 +96,11 @@ export function loadProviderConfig(root: string): { config?: ProviderConfig; err
 
 /** Runs a configured local tool with the prompt on stdin and returns its stdout. */
 export class CommandProvider implements Provider {
+  async review(evidence: unknown, rubric: string): Promise<string> {
+    if (!this.capabilities.imageAnalysis) throw new Error('Provider does not declare image analysis');
+    // The configured executable must implement this JSON image envelope, not a text-only CLI.
+    return this.generate({ prompt: JSON.stringify({ format: 'vession.vision-review.v1', rubric, evidence }) });
+  }
   readonly id: string;
   readonly external = true;
   readonly capabilities: ProviderCapabilities;

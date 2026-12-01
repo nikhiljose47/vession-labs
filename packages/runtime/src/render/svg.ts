@@ -1,8 +1,10 @@
 import { compose, type Transform } from '../layout/viewport.js';
 import type { ElementSpec } from './elements.js';
 import type { DiagramNode, RenderPlan, TextBlock } from './plan.js';
+import { typesetMath } from './math.js';
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
+let rendererSerial = 0;
 
 /**
  * Applies a render plan to the DOM.
@@ -12,6 +14,7 @@ const SVG_NS = 'http://www.w3.org/2000/svg';
  * Nodes are keyed by object id and reused across frames, so an object keeps its DOM identity.
  */
 export class SvgRenderer {
+  private readonly definitionPrefix = `vp-${++rendererSerial}-`;
   private readonly svg: SVGSVGElement;
   private readonly textLayer: HTMLElement;
   private readonly byId = new Map<string, Element>();
@@ -64,11 +67,11 @@ export class SvgRenderer {
       }
       if (!node.element) continue; // a type a later task draws
       const element = this.element(`object:${node.id}`, node.element.tag, target, live);
-      applySpec(this.doc, element, node.element);
+      applySpec(this.doc, element, node.element, this.definitionPrefix);
       setDisplay(element, node.visible);
       if (node.highlight) {
         const overlay = this.element(`highlight:${node.id}`, node.element.tag, target, live);
-        applySpec(this.doc, overlay, withHighlight(node.element, node.highlight.color, node.highlight.width));
+        applySpec(this.doc, overlay, withHighlight(node.element, node.highlight.color, node.highlight.width), `${this.definitionPrefix}highlight-`);
         overlay.setAttribute('aria-hidden', 'true');
         overlay.setAttribute('pointer-events', 'none');
       }
@@ -81,7 +84,8 @@ export class SvgRenderer {
     const element = this.element(`text:${block.id}`, isMath ? 'div' : 'div', this.textLayer, live) as HTMLElement;
     // Until an approved TeX engine is selected, expose a readable, non-executable fallback.
     // No authored content is ever parsed as HTML or inserted as markup.
-    element.textContent = isMath ? readableMath(block.content) : block.content;
+    if (isMath) typesetMath(element, block.content, readableMath(block.content));
+    else element.textContent = block.content;
     const s = element.style;
     s.position = 'absolute';
     s.left = `${rect?.x ?? 0}px`;
@@ -171,16 +175,23 @@ const FOREIGN_ATTRIBUTES = new Set([
   'display', 'data-object-id', 'tabindex', 'aria-pressed', 'data-vp-interactive', 'data-vp-pad', 'data-vp-picked',
 ]);
 
-export function applySpec(doc: Document, element: Element, spec: ElementSpec): void {
+export function applySpec(doc: Document, element: Element, spec: ElementSpec, definitionPrefix = ''): void {
   for (const name of Array.from({ length: element.attributes.length }, (_, i) => element.attributes.item(i)!.name)) {
     if (!FOREIGN_ATTRIBUTES.has(name) && !(name in spec.attrs)) element.removeAttribute(name);
   }
   for (const [name, value] of Object.entries(spec.attrs)) {
     if (value === '' || value === undefined) element.removeAttribute(name);
-    else element.setAttribute(name, String(value));
+    else {
+      const text = String(value);
+      element.setAttribute(name, name === 'id' ? definitionPrefix + text
+        : text.startsWith('url(#vession-') ? text.replace('url(#', `url(#${definitionPrefix}`) : text);
+    }
   }
   if (spec.text !== undefined && element.textContent !== spec.text) element.textContent = spec.text;
-  if (!spec.children) return;
+  if (!spec.children) {
+    if (spec.text === undefined) element.replaceChildren();
+    return;
+  }
   const existing = Array.from({ length: element.children.length }, (_, i) => element.children.item(i)!);
   spec.children.forEach((child, i) => {
     let node = existing[i];
@@ -189,7 +200,7 @@ export function applySpec(doc: Document, element: Element, spec: ElementSpec): v
       node = doc.createElementNS(SVG_NS, child.tag);
       element.appendChild(node);
     }
-    applySpec(doc, node, child);
+    applySpec(doc, node, child, definitionPrefix);
   });
   for (const extra of existing.slice(spec.children.length)) extra.remove();
 }

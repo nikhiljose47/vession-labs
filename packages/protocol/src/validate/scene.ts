@@ -669,10 +669,12 @@ class SceneChecker {
       // convex polyhedra are pickable; a curved surface has no semantic face to name.
       const shape = isArr(subject?.geom) ? subject.geom[4] : undefined;
       if (subject && subject.type !== T.PRIMITIVE_3D) this.ctx.err('SEMANTIC_INVALID', this.at(2), 'PICK_FACE needs a primitive3d object');
-      else if (subject && !(isInt(shape) && isPickableSolid(shape))) {
+      else if (subject && shape !== 8 && !(isInt(shape) && isPickableSolid(shape))) {
         this.ctx.err('SEMANTIC_INVALID', this.at(2), 'PICK_FACE supports the cube, cuboid and square pyramid only; curved solids are not pickable');
       } else if (subject) {
-        const faces = SOLID_FACE_IDS[shape as number]!;
+        const params = isArr(subject.geom) && isArr(subject.geom[5]) ? subject.geom[5] : [];
+        const parts = isArr(params[0]) ? params[0] : [];
+        const faces = shape === 8 ? parts.map((_, i) => `part-${i + 1}`) : SOLID_FACE_IDS[shape as number]!;
         if (!isInt(target) || target < 1 || target > faces.length) {
           this.ctx.err('SCHEMA_INVALID', this.at(3), `PICK_FACE face index must be 1..${faces.length} (${faces.join(', ')})`);
         }

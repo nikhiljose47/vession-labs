@@ -45,7 +45,9 @@ function checkColor(c: CborValue, path: string): Color {
 }
 
 /** Extended style keys (spec 02 section 5). Key 3 is a string id; its range is checked by the validator. */
-export const ExtendedStyle = { FONT_WEIGHT: 1, FONT_ROLE: 2, ALT_STRING_ID: 3, LINE_CAP: 4 } as const;
+export const ExtendedStyle = { FONT_WEIGHT: 1, FONT_ROLE: 2, ALT_STRING_ID: 3, LINE_CAP: 4,
+  STROKE_OPACITY: 5, FILL_OPACITY: 6, FILL_RULE: 7, GRADIENT: 8, GRADIENT_COLOR: 9, GRADIENT_ANGLE: 10,
+  CLIP_INSET: 11, MASK_OPACITY: 12 } as const;
 
 // A Map, not an object literal: a key such as "toString" must never resolve to a prototype member.
 const EXT_RULES: ReadonlyMap<number, (v: number) => boolean> = new Map([
@@ -53,6 +55,14 @@ const EXT_RULES: ReadonlyMap<number, (v: number) => boolean> = new Map([
   [ExtendedStyle.FONT_ROLE, (v: number) => v >= 0 && v <= 3],
   [ExtendedStyle.ALT_STRING_ID, (v: number) => v >= 0],
   [ExtendedStyle.LINE_CAP, (v: number) => v >= 0 && v <= 2],
+  [ExtendedStyle.STROKE_OPACITY, (v: number) => v >= 0 && v <= 1000],
+  [ExtendedStyle.FILL_OPACITY, (v: number) => v >= 0 && v <= 1000],
+  [ExtendedStyle.FILL_RULE, (v: number) => v === 0 || v === 1],
+  [ExtendedStyle.GRADIENT, (v: number) => v >= 0 && v <= 2],
+  [ExtendedStyle.GRADIENT_COLOR, (v: number) => v >= 0 && v <= 0xffffff],
+  [ExtendedStyle.GRADIENT_ANGLE, (v: number) => v >= -3600 && v <= 3600],
+  [ExtendedStyle.CLIP_INSET, (v: number) => v >= 0 && v <= 499],
+  [ExtendedStyle.MASK_OPACITY, (v: number) => v >= 0 && v <= 1000],
 ]);
 
 const extRule = (k: unknown) => (typeof k === 'number' ? EXT_RULES.get(k) : undefined);
@@ -171,6 +181,14 @@ export interface ResolvedStyle {
   fontRole: number;
   altStringId: number | null;
   lineCap: number;
+  strokeOpacity?: number;
+  fillOpacity?: number;
+  fillRule?: number;
+  gradient?: number;
+  gradientColor?: number;
+  gradientAngle?: number;
+  clipInset?: number;
+  maskOpacity?: number;
 }
 
 /**
@@ -213,6 +231,14 @@ export function resolveStyle(base: Readonly<ResolvedStyle>, style: Style): Resol
     out.fontRole = ext.get(ExtendedStyle.FONT_ROLE) ?? STYLE_DEFAULTS.fontRole;
     out.altStringId = ext.get(ExtendedStyle.ALT_STRING_ID) ?? STYLE_DEFAULTS.altStringId;
     out.lineCap = ext.get(ExtendedStyle.LINE_CAP) ?? STYLE_DEFAULTS.lineCap;
+    out.strokeOpacity = ext.get(ExtendedStyle.STROKE_OPACITY) ?? 1000;
+    out.fillOpacity = ext.get(ExtendedStyle.FILL_OPACITY) ?? 1000;
+    out.fillRule = ext.get(ExtendedStyle.FILL_RULE) ?? 0;
+    out.gradient = ext.get(ExtendedStyle.GRADIENT) ?? 0;
+    out.gradientColor = ext.get(ExtendedStyle.GRADIENT_COLOR) ?? 0;
+    out.gradientAngle = ext.get(ExtendedStyle.GRADIENT_ANGLE) ?? 0;
+    out.clipInset = ext.get(ExtendedStyle.CLIP_INSET) ?? 0;
+    out.maskOpacity = ext.get(ExtendedStyle.MASK_OPACITY) ?? 1000;
   }
   return out;
 }

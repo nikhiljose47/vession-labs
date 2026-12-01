@@ -151,6 +151,44 @@ function buildNode(
     element.text = revealedText(element.text, samples.textRevealProgress);
   }
   node.element = element;
+  if (element && style.gradient && style.fill !== null && samples.revealProgress == null) {
+    const gradientId = `vession-gradient-${object.id}`;
+    const angle = (style.gradientAngle ?? 0) * Math.PI / 1800;
+    const radial = style.gradient === 2;
+    const gradient: ElementSpec = {
+      tag: radial ? 'radialGradient' : 'linearGradient',
+      attrs: radial ? { id: gradientId, cx: '50%', cy: '50%', r: '50%' }
+        : { id: gradientId, x1: (1 - Math.cos(angle)) / 2, y1: (1 - Math.sin(angle)) / 2,
+          x2: (1 + Math.cos(angle)) / 2, y2: (1 + Math.sin(angle)) / 2 },
+      children: [
+        { tag: 'stop', attrs: { offset: 0, 'stop-color': colorToCss(style.fill) } },
+        { tag: 'stop', attrs: { offset: 1, 'stop-color': `#${(style.gradientColor ?? 0).toString(16).padStart(6, '0')}` } },
+      ],
+    };
+    element.attrs.fill = `url(#${gradientId})`;
+    node.element = { tag: 'g', attrs: {}, children: [{ tag: 'defs', attrs: {}, children: [gradient] }, element] };
+  }
+  if (node.element && ((style.clipInset ?? 0) > 0 || (style.maskOpacity ?? 1000) !== 1000)) {
+    const defs: ElementSpec[] = [];
+    const attrs: Record<string, string | number> = {};
+    if (style.clipInset) {
+      const id = `vession-clip-${object.id}`, inset = style.clipInset / 1000;
+      defs.push({ tag: 'clipPath', attrs: { id, clipPathUnits: 'objectBoundingBox' }, children: [
+        { tag: 'rect', attrs: { x: inset, y: inset, width: 1 - 2 * inset, height: 1 - 2 * inset } },
+      ] });
+      attrs['clip-path'] = `url(#${id})`;
+    }
+    if ((style.maskOpacity ?? 1000) !== 1000) {
+      const id = `vession-mask-${object.id}`;
+      defs.push({ tag: 'mask', attrs: { id, maskUnits: 'objectBoundingBox', maskContentUnits: 'objectBoundingBox',
+        x: 0, y: 0, width: 1, height: 1 }, children: [
+        { tag: 'rect', attrs: { x: 0, y: 0, width: 1, height: 1, fill: '#fff', opacity: (style.maskOpacity ?? 1000) / 1000 } },
+      ] });
+      attrs.mask = `url(#${id})`;
+    }
+    node.element = { tag: 'g', attrs: {}, children: [ { tag: 'defs', attrs: {}, children: defs },
+      { tag: 'g', attrs, children: [node.element] } ] };
+  }
   return node;
 }
 
@@ -190,7 +228,20 @@ export function buildRenderPlan(state: SceneState, options: PlanOptions): Render
     return result;
   };
   const base = options.geometryOf ?? ((o: SceneObject) => samplesFor(o).geom);
-  const anchored = solveAnchors(state, base);
+  // Anchor descriptors refer to the source's displayed position in their shared parent.
+  // Sampled geometry alone omits the SVG motion transform (including path following).
+  const anchored = solveAnchors(state, base, (object, geom, point) => {
+    const sample = samplesFor(object);
+    const pivot = pivotOf(object, geom);
+    const angle = (sample.motion.rotation ?? object.style.rotation) * Math.PI / 1800;
+    const scale = sample.motion.scale / 1000;
+    const x = point.x - pivot.x;
+    const y = point.y - pivot.y;
+    return {
+      x: pivot.x + scale * (x * Math.cos(angle) - y * Math.sin(angle)) + sample.motion.translate[0],
+      y: pivot.y + scale * (x * Math.sin(angle) + y * Math.cos(angle)) + sample.motion.translate[1],
+    };
+  });
   const geometry = (o: SceneObject): CborValue => anchored.get(o.id) ?? base(o);
 
   const { regions, wide } = layoutRegions({ width, height, mode: state.layoutMode, occupied: occupiedRegions(state) });

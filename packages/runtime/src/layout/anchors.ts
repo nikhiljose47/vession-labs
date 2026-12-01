@@ -135,7 +135,8 @@ export function applyAnchor(type: number, geom: CborValue, property: number, poi
  *
  * Returns only the objects whose geometry an anchor changed; everything else keeps its own.
  */
-export function solveAnchors(state: SceneState, baseGeom?: (o: SceneObject) => CborValue): Map<number, CborValue> {
+export function solveAnchors(state: SceneState, baseGeom?: (o: SceneObject) => CborValue,
+  evaluatedPoint?: (o: SceneObject, geom: CborValue, point: Point) => Point): Map<number, CborValue> {
   const overrides = new Map<number, CborValue>();
   if (state.anchors.size === 0) return overrides;
   const base = baseGeom ?? ((o: SceneObject) => o.geom);
@@ -159,7 +160,8 @@ export function solveAnchors(state: SceneState, baseGeom?: (o: SceneObject) => C
       const source = state.objects.get(sourceId!);
       if (!source) continue; // a deleted source cancels its anchors; the reducer prunes them
       const sourceGeom = resolve(sourceId!) ?? base(source);
-      const point = anchorPoint(source.type, sourceGeom, kind!, param!);
+      const localPoint = anchorPoint(source.type, sourceGeom, kind!, param!);
+      const point = localPoint && evaluatedPoint ? evaluatedPoint(source, sourceGeom, localPoint) : localPoint;
       if (point) geom = applyAnchor(o.type, geom, property, point, offsetX!, offsetY!);
     }
     resolving.delete(id);

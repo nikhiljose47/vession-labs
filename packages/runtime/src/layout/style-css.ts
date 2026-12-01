@@ -54,6 +54,9 @@ export interface PaintAttributes {
   'stroke-linecap': string;
   fill: string;
   opacity?: number;
+  'stroke-opacity'?: number;
+  'fill-opacity'?: number;
+  'fill-rule'?: string;
   'stroke-dasharray'?: string;
   transform?: string;
 }
@@ -70,6 +73,9 @@ export function paintOf(style: ResolvedStyle, centre?: { x: number; y: number } 
     fill: style.fill === null ? 'none' : colorToCss(style.fill),
   };
   if (style.opacity !== 1000) attrs.opacity = style.opacity / 1000;
+    if (style.strokeOpacity !== undefined && style.strokeOpacity !== 1000) attrs['stroke-opacity'] = style.strokeOpacity / 1000;
+    if (style.fillOpacity !== undefined && style.fillOpacity !== 1000) attrs['fill-opacity'] = style.fillOpacity / 1000;
+    if (style.fillRule === 1) attrs['fill-rule'] = 'evenodd';
   if (style.dash.length > 0) attrs['stroke-dasharray'] = style.dash.join(' ');
   if (style.rotation !== 0 && centre) attrs.transform = `rotate(${style.rotation / 10} ${centre.x} ${centre.y})`;
   return attrs;

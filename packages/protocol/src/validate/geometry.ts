@@ -148,11 +148,31 @@ function checkSeries(ctx: Ctx, s: CborValue, p: string): void {
 
 function checkShape3d(ctx: Ctx, shape: CborValue, params: CborValue, p: string): void {
   const pp = `${p}/5`;
-  if (!isInt(shape) || shape < 1 || shape > 7) return ctx.err('SCHEMA_INVALID', `${p}/4`, 'shape must be 1..7');
+  if (!isInt(shape) || shape < 1 || shape > 8) return ctx.err('SCHEMA_INVALID', `${p}/4`, 'shape must be 1..8');
   if (!isArr(params)) return ctx.err('SCHEMA_INVALID', pp, 'params must be an array');
   const positive = (i: number) => { if (!isDim(params[i])) ctx.err('SCHEMA_INVALID', `${pp}/${i}`, 'must be positive'); };
 
   switch (shape) {
+    case 8: {
+      const [parts, explode, extent] = params;
+      if (params.length !== 3 || !isArr(parts) || parts.length < 1 || parts.length > 64
+        || !isInt(explode) || explode < 0 || explode > 1000 || !isDim(extent)) {
+        ctx.err('SCHEMA_INVALID', pp, 'assembly requires [1..64 parts, explode 0..1000, positive extent]'); break;
+      }
+      const names = new Set<string>();
+      parts.forEach((part, i) => {
+        if (!isArr(part) || part.length !== 7) { ctx.err('SCHEMA_INVALID', pp, 'invalid assembly part'); return; }
+        const [name, parent, kind, dims, pos, angles, offset] = part;
+        if (typeof name !== 'string' || !/^[A-Za-z0-9_-]{1,64}$/.test(name) || names.has(name)
+          || !isInt(parent) || parent < -1 || parent >= i || (kind !== 1 && kind !== 7)
+          || !isArr(dims) || dims.length !== (kind === 1 ? 3 : 2) || !dims.every(isDim)
+          || ![pos, angles, offset].every(v => isArr(v) && v.length === 3 && v.every(isCoord))) {
+          ctx.err('SCHEMA_INVALID', pp, 'invalid bounded assembly hierarchy or dimensions'); return;
+        }
+        names.add(name);
+      });
+      break;
+    }
     // A cuboid is shape 1 with three dimensions, and shape 7 is the square pyramid. The renderer
     // and the capability registry have described both since ADR 0031, but this validator only
     // ever accepted a one-parameter cube, so neither could be compiled. R2-02 needs them.

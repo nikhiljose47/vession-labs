@@ -818,6 +818,7 @@ export class InteractionController {
     const d = this.current, el = this.el;
     if (!d || !el) return null;
     const shape = Number(el.getAttribute('data-solid-shape'));
+      if (shape === 8) return `part-${d.targetId}`;
     return SOLID_FACE_IDS[shape]?.[d.targetId - 1] ?? null;
   }
 

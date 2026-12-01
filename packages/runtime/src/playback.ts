@@ -48,6 +48,8 @@ export class PlaybackController {
   private readonly interactionKeys = new Set<string>();
   private pausedInteractionId: number | null = null;
   private readonly handledSimulationInteractions = new Set<string>();
+  /** Learner variable edits are transient for this playback pass, never seek snapshots. */
+  private learnerEdited = false;
   private branchReturnStatus: typeof PlayerStatus.PAUSED | typeof PlayerStatus.READY = PlayerStatus.PAUSED;
   private branchCompleted = false;
 
@@ -95,6 +97,11 @@ export class PlaybackController {
     const shouldPause = (this.status === PlayerStatus.PLAYING || this.status === PlayerStatus.BRANCH_PLAYING) && simulation?.policy === 2
       && !this.handledSimulationInteractions.has(key);
     const changed = setSimulationValues(state, this.lesson, simId, values);
+    if (changed && !this.branchState) {
+      this.learnerEdited = true;
+      this.seeker.snapshots.clear();
+      if (this.frozenMainFrame) this.frozenMainFrame.state = structuredClone(state);
+    }
     if (changed && shouldPause) {
       this.handledSimulationInteractions.add(key);
       if (this.status === PlayerStatus.BRANCH_PLAYING) this.branchClock?.pause(nowMs);
@@ -252,6 +259,7 @@ export class PlaybackController {
       const settledNow = now();
       this.activeIndex = result.entry.index;
       this.activeState = result.state;
+        this.learnerEdited = false;
       this.handledSimulationInteractions.clear();
       // Cues before the new position count as passed (forward seek leaves no blocking state);
       // cues at or after it re-arm, so seeking backwards offers them again.
@@ -387,7 +395,7 @@ export class PlaybackController {
         return frozen;
       }
     }
-    this.seeker.recordProgress(this.activeState);
+    if (!this.learnerEdited) this.seeker.recordProgress(this.activeState);
     if (globalTick >= this.totalTicks && this.status !== PlayerStatus.ENDED) {
       if (this.clock.running) this.clock.pause(nowMs);
       this.machine.transition(PlayerStatus.ENDED);

@@ -8,6 +8,14 @@ export interface SourceExtendedStyle {
   fontRole?: number;
   alt?: string;
   lineCap?: number;
+  strokeOpacity?: number;
+  fillOpacity?: number;
+  fillRule?: number;
+  gradient?: number;
+  gradientColor?: number;
+  gradientAngle?: number;
+  clipInset?: number;
+  maskOpacity?: number;
 }
 
 export interface SourceStyle {

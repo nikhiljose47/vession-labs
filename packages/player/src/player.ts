@@ -2,6 +2,7 @@ import { QuestionKind, Region, SimTemplate, type IrLesson, type IrQuestion } fro
 import { createGraphPreview } from './graph-preview.js';
 import { buildRenderPlan, PlaybackController, PlayerStatus, SvgRenderer, type Camera, type CameraView, type PlaybackFrame } from '@vession/runtime';
 import { InteractionController } from './interaction.js';
+import { installPinch } from './pinch.js';
 import { createGeometryPreview } from './geometry-preview.js';
 import type { AudioResolver, VoiceMode } from './narration.js';
 import { LazyNarration } from './lazy-narration.js';
@@ -117,6 +118,7 @@ export class VessionPlayer {
   private lastCaptionKey: string | null = null;
   private completionSent = false;
   private readonly cameraOverrides = new Map<number, CameraView | null>();
+  private disposePinch: (() => void) | undefined;
   private readonly cameraResetRefs = new Map<number, Camera | undefined>();
 
   constructor(private readonly host: HTMLElement, private readonly lesson: IrLesson, options: PlayerOptions = {}) {
@@ -325,6 +327,13 @@ export class VessionPlayer {
     this.forwardButton.addEventListener('click', () => this.seekRelative(100));
     fullscreen.addEventListener('click', this.onFullscreen);
     resetCamera.addEventListener('click', this.onCameraReset);
+    const zoomIn = this.button('Zoom in', 'Zoom diagram in');
+    const zoomOut = this.button('Zoom out', 'Zoom diagram out');
+    zoomIn.addEventListener('click', () => this.zoomDiagram(1.25));
+    zoomOut.addEventListener('click', () => this.zoomDiagram(.8));
+    controls.append(zoomOut, zoomIn);
+    this.disposePinch = installPinch(this.stage, ratio => this.zoomDiagram(ratio),
+      () => !this.destroyed && this.controller.activeInteractionId === null && this.controller.status !== PlayerStatus.SEEKING);
     this.captionsToggle.addEventListener('change', this.onCaptionsToggle);
     this.rateSelect.addEventListener('change', this.onRateChange);
     this.seekBar.addEventListener('pointerdown', this.onSeekStart);
@@ -431,6 +440,7 @@ export class VessionPlayer {
 
   /** Dispose the player and every listener/frame/observer it owns. */
   destroy(): void {
+    this.disposePinch?.();
     if (this.destroyed) return;
     this.destroyed = true;
     this.three.clear();
@@ -548,6 +558,18 @@ export class VessionPlayer {
     this.draw(frame);
     this.updateControls();
   };
+
+  private zoomDiagram(ratio: number): void {
+    if (this.destroyed || this.controller.status === PlayerStatus.SEEKING || !Number.isFinite(ratio)) return;
+    const frame = this.controller.frame(this.nowMs());
+    const camera = this.cameraOverrides.get(Region.DIAGRAM) ?? frame.state.cameras.get(Region.DIAGRAM);
+    this.cameraOverrides.set(Region.DIAGRAM, {
+      cx: camera?.cx ?? frame.state.view[0] / 2, cy: camera?.cy ?? frame.state.view[1] / 2,
+      zoomPermille: Math.max(1000, Math.min(8000, Math.round((camera?.zoomPermille ?? 1000) * ratio))),
+    });
+    this.cameraResetRefs.set(Region.DIAGRAM, frame.state.cameras.get(Region.DIAGRAM));
+    this.draw(frame);
+  }
 
   private readonly onVisibilityChange = (): void => {
     if (this.host.ownerDocument.hidden) this.narration.stop();

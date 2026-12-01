@@ -21,3 +21,4 @@ export * from './layout/style-css.js';
 export * from './render/elements.js';
 export * from './render/plan.js';
 export * from './render/svg.js';
+export { configureMathTypesetter, type MathTypesetter } from './render/math.js';

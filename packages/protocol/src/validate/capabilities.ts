@@ -29,6 +29,12 @@ export function deriveCapabilities(lesson: IrLesson): string[] {
 
   for (const scene of lesson.scenes) {
     for (const e of scene.events) {
+      if (e.opcode === Op.ADD || e.opcode === Op.PATCH_STYLE) {
+        const hasVectorStyle = (value: CborValue): boolean => value instanceof Map
+          ? [...value.keys()].some((key) => typeof key === 'number' && key >= 5 && key <= 12)
+          : Array.isArray(value) && value.some(hasVectorStyle);
+        if (e.fields.some(hasVectorStyle)) caps.add('vector2');
+      }
       switch (e.opcode) {
         case Op.ADD: {
           const type = e.fields[1];
@@ -38,6 +44,7 @@ export function deriveCapabilities(lesson: IrLesson): string[] {
           if (type === ObjectType.PRIMITIVE_3D) {
             caps.add('primitive3d');
             const geom = e.fields[4];
+            if (isArr(geom) && geom[4] === 8) caps.add('assemblies');
             if (isArr(geom) && geom[4] === 6) caps.add('model3d');
             /*
              * `solids2` covers everything about a solid that a player built before R2-02 cannot

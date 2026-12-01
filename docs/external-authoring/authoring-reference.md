@@ -476,3 +476,18 @@ Every diagnostic carries a JSON Pointer into your source, for example
 error. The same source always compiles to the same bytes.
 
 See [`README.md`](README.md) in this folder for where to put the file and how it is reviewed.
+# Vector paint extension
+
+Styles may include `extended.strokeOpacity` and `extended.fillOpacity` (0–1000),
+and `extended.fillRule` (0 nonzero, 1 even-odd). These multiply the object's overall opacity.
+`extended.gradient` selects 0 none, 1 linear, or 2 radial. The first stop uses `fill`;
+`extended.gradientColor` is the second stop as a packed RGB integer (0–16777215).
+`extended.gradientAngle` is the linear direction in tenths of a degree (-3600–3600).
+Gradients use the object's bounding box. These fields require the `vector2` capability;
+older lessons retain their existing encoding. `extended.clipInset` (0–499 permille)
+clips to an inset rectangle in the object's bounding box. `extended.maskOpacity`
+(0–1000) applies a uniform rectangular opacity mask. Arbitrary shape masks and
+cross-object clipping are not implemented. These effects currently apply to drawable
+objects, not group containers; degenerate zero-area bounds are unsuitable for them.
+Compilation has been checked; browser appearance remains unverified.
+

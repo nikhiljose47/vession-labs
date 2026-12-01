@@ -203,7 +203,11 @@ export class VessionPlayer {
           valueMilli: run?.values.get(varId) ?? variable.initialMilli,
         };
       },
-      setSimVariable: (simId, varId, valueMilli) => this.controller.setSimulationVariable(simId, varId, valueMilli, this.nowMs()),
+      setSimVariable: (simId, varId, valueMilli) => {
+        const changed = this.controller.setSimulationVariable(simId, varId, valueMilli, this.nowMs());
+        if (changed) this.drawCurrent();
+        return changed;
+      },
       setOrientation: (id, value) => {
         if (value) this.three.orientations.set(id, value); else this.three.orientations.delete(id);
         this.drawCurrent();

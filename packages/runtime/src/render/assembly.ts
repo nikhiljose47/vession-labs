@@ -36,7 +36,7 @@ export function assembly(g: CborValue[], orientation: readonly number[], style?:
       if (nz <= 0) continue;
       const points = loop.map(v => `${Number(g[0]) + Number(g[2]) / 2 + v[0] * scale},${Number(g[1]) + Number(g[3]) / 2 - v[1] * scale}`).join(' ');
       faces.push({ depth: loop.reduce((sum, v) => sum + v[2], 0) / loop.length,
-        spec: { tag: 'polygon', attrs: { points, fill: style?.fill != null ? colorToCss(style.fill) : '#eee',
+        spec: { tag: 'polygon', attrs: { points, fill: (style?.fill !== null && style?.fill !== undefined) ? colorToCss(style.fill) : '#eee',
           stroke: style ? colorToCss(style.color) : '#000', 'stroke-width': style?.width ?? 2,
           'data-assembly-part': index + 1, 'data-solid-face': `part-${index + 1}`, 'aria-label': String(name), role: 'img' } } });
     }

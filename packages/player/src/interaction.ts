@@ -49,7 +49,7 @@ const CHORD_KEY_RADIANS = Math.PI / 36;
 /** DRAG_PARAM: one arrow-key press moves the variable by this fraction of its range. */
 const PARAM_KEY_FRACTION = 0.05;
 
-interface Matrix { a: number; d: number; e: number; f: number; inverse(): Matrix }
+interface Matrix { a: number; b?: number; c?: number; d: number; e: number; f: number; inverse(): Matrix }
 
 export class InteractionController {
   private current: InteractionDescriptor | null = null;
@@ -392,7 +392,7 @@ export class InteractionController {
     const m = parent && typeof parent.getScreenCTM === 'function' ? parent.getScreenCTM() : null;
     if (!m) return null;
     const usable = (v: number): boolean => Number.isFinite(v) && Math.abs(v) >= 1e-6;
-    return usable(m.a) && usable(m.d) ? m : null;
+    return usable(m.a * m.d - (m.b ?? 0) * (m.c ?? 0)) ? m : null;
   }
 
   /** Pointer in the object's parent coordinate system (scene/group logical units). */
@@ -401,7 +401,8 @@ export class InteractionController {
     if (!m) return null;
     let inv: Matrix;
     try { inv = m.inverse(); } catch { return null; }
-    const x = inv.a * clientX + inv.e, y = inv.d * clientY + inv.f;
+    const x = inv.a * clientX + (inv.c ?? 0) * clientY + inv.e;
+    const y = (inv.b ?? 0) * clientX + inv.d * clientY + inv.f;
     return Number.isFinite(x) && Number.isFinite(y) ? { x, y } : null;
   }
 

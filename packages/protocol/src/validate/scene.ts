@@ -543,7 +543,8 @@ class SceneChecker {
     if (!this.intIn(2, 0, U32_MAX, 'duration')) return;
     const duration = this.transitionEnd(2);
     if (!o) return;
-    if (!MORPHABLE_TYPES.includes(o.type)) return this.ctx.err('SEMANTIC_INVALID', this.p, 'object type cannot morph');
+    const assembly = o.type === T.PRIMITIVE_3D && isArr(o.geom) && o.geom[4] === 8;
+    if (!MORPHABLE_TYPES.includes(o.type) && !assembly) return this.ctx.err('SEMANTIC_INVALID', this.p, 'object type cannot morph');
     const target = this.fld(1);
     checkGeom(this.ctx, o.type, target, this.at(1));
     if (topology(o.type, o.geom) !== topology(o.type, target)) {

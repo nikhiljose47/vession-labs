@@ -151,7 +151,7 @@ function buildNode(
     element.text = revealedText(element.text, samples.textRevealProgress);
   }
   node.element = element;
-  if (element && style.gradient && style.fill !== null && samples.revealProgress == null) {
+  if (element && style.gradient && style.fill !== null && (samples.revealProgress === null || samples.revealProgress === undefined)) {
     const gradientId = `vession-gradient-${object.id}`;
     const angle = (style.gradientAngle ?? 0) * Math.PI / 1800;
     const radial = style.gradient === 2;

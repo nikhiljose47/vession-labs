@@ -216,6 +216,11 @@ function checkShape3d(ctx: Ctx, shape: CborValue, params: CborValue, p: string):
  */
 export function topology(type: number, g: CborValue): string {
   if (!isArr(g)) return '?';
+  if (type === T.PRIMITIVE_3D) {
+    const params = isArr(g[5]) ? g[5] : [];
+    const parts = isArr(params[0]) ? params[0] : [];
+    return JSON.stringify([g[4], parts.map(p => isArr(p) ? [p[0], p[1], p[2], isArr(p[3]) ? p[3].length : 0] : null)]);
+  }
   if (type === T.PATH && isArr(g[0])) return g[0].map((c) => (isArr(c) ? String(c[0]) : '?')).join(',');
   if (type === T.POLYGON && isArr(g[0])) return `${g[0].length}:${String(g[1])}`;
   if (type === T.ARC) return String(g[5]);

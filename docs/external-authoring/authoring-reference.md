@@ -478,6 +478,17 @@ error. The same source always compiles to the same bytes.
 See [`README.md`](README.md) in this folder for where to put the file and how it is reviewed.
 # Vector paint extension
 
+Projected assemblies use primitive3d shape 8 with parameters `[parts,explodePermille,extent]`.
+Each part is `[name,parentIndex,shape,dimensions,positionXYZ,rotationYawPitchRollTenths,explodeXYZ]`.
+Names are unique slugs; parents precede children (-1 for roots); at most 64 parts.
+Shapes are cuboid 1 (three dimensions) or pyramid 7 (two dimensions). Explode is 0–1000.
+MORPH preserves names, parents, shapes and dimension counts. PICK_FACE selects a one-based
+part index. Capability `assemblies` is required. Depth sorting is approximate for intersecting parts.
+Procedural motion helpers live in `lessons/catalog/motion.mjs`; generators write native sources
+under `local/lessons/`. `heart-two-state` provides relaxed/contracted ventricular cavity geometry.
+DRAG_PARAM can drive 2D rotation and size through existing simulation bindings. Learner edits
+are discarded on seek/restart; authored values are reconstructed. Browser verification is pending.
+
 Styles may include `extended.strokeOpacity` and `extended.fillOpacity` (0–1000),
 and `extended.fillRule` (0 nonzero, 1 even-odd). These multiply the object's overall opacity.
 `extended.gradient` selects 0 none, 1 linear, or 2 radial. The first stop uses `fill`;

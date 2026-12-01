@@ -112,7 +112,14 @@ export class PlaybackController {
   }
 
   resetSimulation(simId: number): boolean {
-    return resetSimulation(this.branchState ?? this.activeState, this.lesson, simId);
+    const state = this.branchState ?? this.activeState;
+    const changed = resetSimulation(state, this.lesson, simId);
+    if (changed && !this.branchState) {
+      this.learnerEdited = true;
+      this.seeker.snapshots.clear();
+      if (this.frozenMainFrame) this.frozenMainFrame.state = structuredClone(state);
+    }
+    return changed;
   }
 
   play(nowMs: number): void {
@@ -225,6 +232,7 @@ export class PlaybackController {
     this.seekRequest++;
     if (this.status !== PlayerStatus.READY) this.machine.transition(PlayerStatus.SEEKING);
     this.clock.reset(nowMs);
+    this.learnerEdited = false;
     this.activeIndex = 0;
     const first = this.timeline.entries[0]!;
     this.activeState = this.seeker.sceneStartState(first.scene.id);

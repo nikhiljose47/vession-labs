@@ -5,7 +5,7 @@ export interface MathTypesetter {
 }
 let loader: (() => Promise<MathTypesetter>) | undefined;
 let engine: Promise<MathTypesetter> | undefined;
-/** Host may supply () => import('katex').then(m => m.default); called only for formulas. */
+/** Host supplies a lazy typesetter loader; called only when a formula is rendered. */
 export function configureMathTypesetter(load: () => Promise<MathTypesetter>): void { loader = load; engine = undefined; }
 const requested = new WeakMap<HTMLElement, string>();
 

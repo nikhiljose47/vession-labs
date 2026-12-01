@@ -170,7 +170,7 @@
       "fallback": "Arrow keys step the variable by 5% of its range, then Enter; Skip control",
       "rules": [
         "This is how a student-driven resize or 2D rotation is authored: bind the size or angle to a simulation variable and drag the object. Direct RESIZE and 2D ROTATE of scene geometry remain DEFERRED",
-        "A variable the student dragged is persistent simulation state and survives a seek. Whether that is right for a given lesson has NOT been decided or tested (ADR 0037 section 4)",
+        "Learner variable edits last for the current playback pass. Seek and restart restore authored values; snapshots exclude learner edits. Browser verification pending.",
         "Do not hardcode organs or physics: the binding is generic and every dependent value comes from the authored expression"
       ]
     }
@@ -208,9 +208,9 @@
       "why": "Same reason as resize. The rotation style property and the ANIMATE rotation track exist for authored motion, but no student-driven path writes them. Use ROTATE_SOLID for 3D solids and an authored ANIMATE rotation for 2D objects. Since ADR 0037 the supported route is INTERACT mode 8 DRAG_PARAM with the angle bound to a simulation variable."
     },
     {
-      "capability": "Pinch to zoom / pan by gesture",
+      "capability": "Gesture pan",
       "status": "DEFERRED",
-      "why": "CAMERA and RESET_CAMERA exist for authored camera moves. No multi-touch gesture layer; v0.1 captures a single pointer only."
+      "why": "Pinch zoom is implemented; gesture pan remains deferred."
     },
     {
       "capability": "Freehand drawing or handwriting answers",
@@ -262,8 +262,9 @@
     },
     {
       "capability": "Vector effects (fill-rule, gradients, clipping, independent fill/stroke opacity)",
-      "status": "DEFERRED",
-      "why": "A style-flag and palette change, the most wire-sensitive area in the repo. Not started; needs its own ADR (ADR 0037 section 4)."
+      "status": "IMPLEMENTED",
+      "why": "vector2: independent opacity, even-odd fill, two-stop linear/radial gradients, rectangular inset clipping, uniform opacity mask. No arbitrary masks or group effects.",
+      "tested": "build only"
     }
   ],
   "motion": {
@@ -322,7 +323,7 @@
       "Translation values are offsets from the base geometry, not absolute positions",
       "Rotation turns an object about its own pivot, and scale grows it from the same point: a circle, ellipse, arc, text or numeric label about its anchor point; a rectangle about its centre; a path or polygon about the centre of its point bounding box; a line or arrow about its FIRST endpoint, the tail. Draw a radius as a line from the centre outwards and ANIMATE its rotation, and it sweeps about the centre: the old arc-with-a-one-degree-sweep workaround is no longer needed (ADR 0033)",
       "A group rotates about the centre of its own rectangle and carries its children with it; children are not transformed twice (ADR 0032)",
-      "An anchored label does NOT follow a rotation, translation or scale: anchors are solved on geometry before these transforms are applied. Put a label that must travel with an object inside the same group, or leave it still",
+      "Anchors follow evaluated source translation, rotation and scale in a shared parent. Browser verification pending.",
       "Two ANIMATEs may not overlap on the same property of one object; a duration of 0 sets the value immediately, and a later ANIMATE of the same property replaces any unfinished earlier one",
       "Rotation interpolates linearly from the current angle to the authored one, in signed tenths of a degree: to turn the long way round or more than once, author the angle you mean (3600 is one full clockwise turn). There is no shortest-path rule",
       "No looping and no repeat or ping-pong opcode: author a bounded oscillation as a short chain of finite ANIMATE segments that settles on an end pose",
@@ -335,9 +336,9 @@
       "2": "sphere [r]",
       "3": "cylinder [r, h]",
       "4": "cone [r, h]",
-      "7": "square pyramid [base, height]",
       "5": "molecule [atoms, bonds] (wireframe, unchanged)",
-      "6": "approved model asset (wireframe, unchanged)"
+      "6": "approved model asset (wireframe, unchanged)",
+      "7": "square pyramid [base, height]"
     },
     "geometry": "primitive3d geom is [x, y, w, h, shape, params] with an OPTIONAL seventh value, the render-options integer (ADR 0034). The solid is centred in the box and scaled to fit it. The initial pose is set with ANIMATE property 5 and duration 0 at the tick the solid appears (the pose starts at [0,0], a straight-on view); a standard teaching view is yaw 350, pitch 250 (35 and 25 degrees). A lesson that omits the options value gets the defaults and encodes to the same bytes as before R2-02.",
     "options": "The seventh geometry value, 0..511. Bit 0 (1) draws a wireframe with no face fills. Bit 1 (2) drops the dashed hidden edges, for an opaque solid. Bit 2 (4) is RESERVED and must be zero; the validator rejects it. Bits 3-8 are the perspective camera distance in half-extents of the solid, so the value is (halfExtents << 3): 0 keeps parallel projection, 8 is a very near camera and 64 (camera 8) is a gentle perspective. Using the slot, the square pyramid, or a three-dimension cuboid adds the 'solids2' capability, so a player that predates R2-02 rejects the lesson instead of misreading it.",
@@ -357,5 +358,57 @@
     "Snap radius and bounds are valid only for the mode that uses them; the validator rejects them elsewhere.",
     "Bounds clamp the object's first geometry pair, which is the centre for a circle and the start point for a line.",
     "No timers, no forced time limits, no penalty for a retry."
-  ]
+  ],
+  "immersiveCompletion": {
+    "anchorMotion": {
+      "status": "IMPLEMENTED",
+      "tested": "build only",
+      "detail": "Anchors resolve source translation, rotation and scale in shared parent coordinates."
+    },
+    "particleFlow": {
+      "status": "IMPLEMENTED",
+      "tested": "demo compiled",
+      "detail": "Authoring helper lessons/catalog/motion.mjs emits bounded PATH_FOLLOW events; phase, direction, count and period supported."
+    },
+    "vectorPaint": {
+      "status": "IMPLEMENTED",
+      "tested": "build only",
+      "detail": "vector2: independent opacity, even-odd fill, two-stop linear/radial gradients, rectangular inset clipping, uniform opacity mask. No arbitrary masks or group effects."
+    },
+    "assemblies": {
+      "status": "IMPLEMENTED",
+      "tested": "showcase compiled",
+      "detail": "Shape 8: up to 64 named cuboid/pyramid parts, ordered parent hierarchy, transforms, face depth sorting, exploded morphs, PICK_FACE selects part index. Concave/intersecting occlusion is approximate."
+    },
+    "math": {
+      "status": "DEFERRED",
+      "tested": "loader integration builds; KaTeX install failed ENOTFOUND",
+      "detail": "configureMathTypesetter supports lazy host-supplied MathML typesetter; plain-text fallback retained. No dependency installed."
+    },
+    "parameterInteraction": {
+      "status": "IMPLEMENTED",
+      "tested": "build only",
+      "detail": "DRAG_PARAM drives rotation or size via simulation bindings; redraw while paused, keyboard and skip remain. Seek/restart restore authored values; learner values excluded from snapshots."
+    },
+    "pinchZoom": {
+      "status": "IMPLEMENTED",
+      "tested": "NOT RUN on touch hardware",
+      "detail": "Two-touch diagram zoom 1x..8x, keyboard-accessible buttons and reset. No pan; blocking interaction disables pinch."
+    },
+    "vision": {
+      "status": "IMPLEMENTED",
+      "tested": "provider call NOT RUN",
+      "detail": "caretaker review --vision; configured image-analysis command must accept vession.vision-review.v1 JSON/base64 envelope. Up to 8 frames / 8 MB, validated proposed repairs only."
+    },
+    "svgImport": {
+      "status": "IMPLEMENTED",
+      "tested": "NOT RUN",
+      "detail": "Offline svgToNativePaths accepts absolute M/L/Q/C/Z paths only. Rejects entities, scripts, URLs, CSS, transforms and unsupported elements."
+    },
+    "heart": {
+      "status": "IMPLEMENTED",
+      "tested": "showcase compiled; expert review NOT RUN",
+      "detail": "Two-state ventricular cavity illustration only; not complete cardiac-cycle physiology."
+    }
+  }
 }

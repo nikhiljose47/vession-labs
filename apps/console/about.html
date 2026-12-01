@@ -14,6 +14,7 @@
         <a class="back" href="/">&larr; Vession Console</a>
         <nav aria-label="On this page">
           <ul>
+            <li><a href="#see">See it</a></li>
             <li><a href="#how">How it works</a></li>
             <li><a href="#teaching">Visual teaching</a></li>
             <li><a href="#touch">Learn by touching</a></li>
@@ -46,6 +47,31 @@
         </figure>
       </section>
 
+      <!-- Real screenshots of the current demo -->
+      <section id="see" class="reveal" aria-labelledby="h-see">
+        <h2 id="h-see">See it running</h2>
+        <p>These are real screenshots of the current demo lesson, <code>class8-maths-motion-solids-demo-01</code>, rendered by the Vession player in a headless browser. They are the board only; the controls are cropped out. Unlike the drawings further down, they show what the player draws today.</p>
+        <div class="shots">
+          <figure>
+            <img src="/apps/console/assets/shots/radius-pivot.png" width="1309" height="446" alt="A circle with a blue diameter labelled d = 2r and a blue radius pointing down and to the right from the centre O" loading="lazy">
+            <figcaption><strong>Radius turning about its centre.</strong> A radius is a line drawn from the centre outwards. It now sweeps about <em>O</em>. Frame at 0:28.</figcaption>
+          </figure>
+          <figure>
+            <img src="/apps/console/assets/shots/cube-sphere-shaded.png" width="1309" height="446" alt="A cube with its visible faces shaded in different greys, and a sphere shaded from a light direction, with dashed hidden edges" loading="lazy">
+            <figcaption><strong>Shaded cube and sphere.</strong> Faces are told apart by brightness from one fixed light; hidden edges stay dashed. Frame at 0:43.</figcaption>
+          </figure>
+          <figure>
+            <img src="/apps/console/assets/shots/solids-gallery-tinted.png" width="1309" height="446" alt="A blue cuboid, a green square pyramid, an orange cylinder and a purple cone, each shaded, with dashed hidden edges" loading="lazy">
+            <figcaption><strong>Four more solids, with teaching tints.</strong> A lesson may give each solid a tint; with none it is grey. Frame at 1:14.</figcaption>
+          </figure>
+          <figure class="phone">
+            <img src="/apps/console/assets/shots/phone-gallery.png" width="344" height="424" alt="The same four tinted solids on a 390 pixel wide phone layout, tilted to show their undersides" loading="lazy">
+            <figcaption><strong>The same lesson at 390 px wide.</strong> Solids tilted to show their undersides. Emulated, not a real phone. Frame at 1:19.</figcaption>
+          </figure>
+        </div>
+        <p class="note">Captured 2026-12-01 by <code>caretaker review</code> from the working tree, which includes changes that are not yet committed or approved. Frames are chosen moments, not video. The review also reports no horizontal overflow, round circles and AA text contrast at five sizes; teaching quality and mathematics still need a person to watch the lesson.</p>
+      </section>
+
       <!-- 2. How it works -->
       <section id="how" class="reveal" aria-labelledby="h-how">
         <h2 id="h-how">How it works</h2>
@@ -76,7 +102,8 @@
             <figcaption>Six projected solids. Visible edges are solid, hidden edges are dashed. Concept drawing.</figcaption>
           </figure>
         </div>
-        <p>Projected solids are drawn in 2D with orthographic projection: cube, cuboid, sphere, cylinder, cone and square pyramid. Perspective and labels attached to vertices are not built.</p>
+        <p>Projected solids are drawn as ordinary 2D vector shapes, with no WebGL: cube, cuboid, sphere, cylinder, cone and square pyramid. Visible faces are flat-shaded from one fixed light and the hidden edges stay dashed. A lesson can add a teaching tint, drop the hidden edges, or turn on a gentle perspective for flat-faced solids; with none of these set it looks as it did before. Motion is smoother to author too: a line or arrow turns about its tail, so a radius sweeps about the centre, and a group can rotate as one piece.</p>
+        <p class="note">Not built: picking a face or corner, labels attached to a corner of a solid, camera rotation, or a repeat opcode (a back-and-forth swing is a few short authored steps). A label anchored to an object does not follow it when it moves or turns; put the label in the same group.</p>
 
         <div class="preview" aria-labelledby="h-preview">
           <h3 id="h-preview">Animated preview <span class="tag">illustration, not player output</span></h3>
@@ -162,6 +189,17 @@
                 <tr><th scope="row">Excluded</th><td>no assets, no audio</td></tr>
               </tbody>
             </table>
+            <table class="facts">
+              <caption>Current demo, measured 2026-12-01 (working tree)</caption>
+              <tbody>
+                <tr><th scope="row">Duration</th><td>91.0 seconds (910 ticks)</td></tr>
+                <tr><th scope="row">Content</th><td>3 scenes, 80 events</td></tr>
+                <tr><th scope="row">Binary</th><td>4,216 bytes</td></tr>
+                <tr><th scope="row">Gzip</th><td>2,175 bytes</td></tr>
+                <tr><th scope="row">Excluded</th><td>no assets, no audio</td></tr>
+              </tbody>
+            </table>
+            <p class="note">The demo has since grown from two scenes to three, so the two tables describe different lessons and cannot be compared. The second was taken from <code>vession compile</code> and <code>vession stats</code> on this machine. Still not a 15-minute benchmark.</p>
             <p class="note"><strong>Target, not a guarantee:</strong> under 100 KB for a typical 15-minute visual lesson, excluding audio and heavy assets. This is <strong>unverified</strong>; the figures above are for one minute and must not be scaled up. No newer measurement of this demo exists in the project log, so none is shown here.</p>
           </div>
         </div>
@@ -190,6 +228,14 @@
 
         <h3>Timeline</h3>
         <ol class="timeline">
+          <li>
+            <details open>
+              <summary><time datetime="2026-12-01">2026-12-01</time> R2 upgrade (in progress): shaded solids, pivots, held chord</summary>
+              <p>Solids are now flat-shaded with optional teaching tints, optional perspective for flat-faced solids and a render-options value. Lines and arrows turn about their tail, groups rotate, and a completed chord stays put until a seek or scene change. The demo grew to three scenes (91.0 s). The wire version is still 1.0; a lesson that uses the new solid options also declares a <code>solids2</code> capability so an older player refuses it instead of misreading it.</p>
+              <p>Checked here: the demo compiles with no diagnostics, and <code>caretaker review</code> passed its automated checks at five sizes (see the screenshots above). Part of this work is not yet committed, and touch, stylus, devices and screen readers are <strong>NOT RUN</strong>.</p>
+              <p class="muted">See ADR 0032 and the R2 notes in <code>knowledge/interaction-capabilities.json</code>.</p>
+            </details>
+          </li>
           <li>
             <details>
               <summary><time datetime="2026-12-01">2026-12-01</time> Motion, projected solids, chord and solid rotation</summary>
@@ -220,14 +266,15 @@
               <li>Compile and play a lesson locally from this Console.</li>
               <li>Wire 1.0 with the <code>interaction</code> capability.</li>
               <li>Six interaction modes: tap, drag, drop, reveal, chord drag, solid rotate.</li>
-              <li>Six projected solids with hidden edges dashed.</li>
+              <li>Six projected solids, shaded, with hidden edges dashed.</li>
+              <li>A 91-second, three-scene demo that compiles and plays here.</li>
               <li>Mouse and keyboard in one desktop browser, checked by hand.</li>
             </ul>
           </div>
           <div>
             <h3>Planned or not built</h3>
             <ul>
-              <li>Face picking and perspective for solids.</li>
+              <li>Face, edge and corner picking; labels attached to a corner.</li>
               <li>Interactive resize, 2D rotate, pinch-zoom (deferred).</li>
               <li>Freehand answers and equation manipulation (unsupported).</li>
               <li>Camera or group rotation, looping animation.</li>

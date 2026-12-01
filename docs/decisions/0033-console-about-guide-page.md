@@ -32,6 +32,14 @@ playback package.
   picking is shown as not implemented, although `05-interaction.svg` draws a face being selected.
 - **Docs** are named by repository path in `<code>`, not linked, because the Console serves no documents.
 
+## Update 2026-12-01: real screenshots
+The page gained a **See it running** section with four PNG crops of the lesson board in `apps/console/assets/shots/`
+(served by one more allowlist line, `/apps/console/assets/shots/<name>.png`). They were captured by `caretaker review` of
+`class8-maths-motion-solids-demo-01` from the working tree and cropped to the board; frames are at 0:28, 0:43, 1:14 and
+1:19 (390 px wide, emulated). A second payload card reports the demo as it now is, from `vession compile` and `vession
+stats`: 91.0 s, 3 scenes, 80 events, 4,216 B binary, 2,175 B gzip, no assets or audio. It is a different lesson from the
+61 s baseline and is labelled so. The root README gained a matching **See it running** section.
+
 ## Compatibility
 No wire, opcode, schema, registry, runtime or player change. No test was added, as the R2 brief requires. The boundary rules
 are untouched: `apps/console` imports no `packages/*` source.

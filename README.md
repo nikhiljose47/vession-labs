@@ -131,6 +131,30 @@ Guardrails this vision does not get to break: learning correctness over spectacl
 no executable lesson content, a stable wire format, and an honest account of what has actually been
 verified.
 
+## See it running
+
+Real screenshots of the current demo lesson (`lessons/examples/class8-maths-motion-solids-demo-01.json`, three scenes,
+91.0 s, 4,216 bytes binary / 2,175 gzip, no assets or audio), captured on 2026-12-01 with `caretaker review`. They show the
+board only. They are frames from a local working tree that is **not approved for production**; touch, stylus, physical
+devices and screen readers are **NOT RUN**.
+
+![A radius turning about the centre of a circle, with a diameter labelled d = 2r](apps/console/assets/shots/radius-pivot.png)
+
+![A shaded cube and a sphere with dashed hidden edges](apps/console/assets/shots/cube-sphere-shaded.png)
+
+![A cuboid, square pyramid, cylinder and cone, each shaded and tinted](apps/console/assets/shots/solids-gallery-tinted.png)
+
+Open the guide, with the same screenshots, the pipeline, the interaction model, measured sizes and an honest release log, in
+the Console:
+
+```powershell
+npm run console
+```
+
+Then open `http://127.0.0.1:4175/about` (or **About Vession** in the Console header). **Open demo** there compiles and plays
+the demo in the real player. The guide's source is [`apps/console/about.html`](apps/console/about.html) and its decision
+record is [ADR 0033](docs/decisions/0033-console-about-guide-page.md).
+
 The full build specification lives in [`docs/spec/`](docs/spec/). Start with
 [`docs/spec/README.md`](docs/spec/README.md), then `01`-`03`. Agents: read [`AGENTS.md`](AGENTS.md).
 Resuming mid-build? Read [`docs/HANDOFF.md`](docs/HANDOFF.md) first. Releasing? See [`docs/RELEASE.md`](docs/RELEASE.md).

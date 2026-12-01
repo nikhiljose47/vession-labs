@@ -23,6 +23,9 @@ Start with `npm run console`, then open `http://127.0.0.1:4175/`.
 3. For your own voice, upload a WAV, MP3, Ogg or M4A beside each cue, then choose **Process uploaded recordings**. Each file is limited to 7 MB. This uses the existing import/normalization/compression pipeline.
 4. Choose **Export audio bundle**. The Console shows the exact folder and loads the audio lesson immediately; later, **Run selected lesson** reuses that export automatically. Press Play in the player. **Download bundle ZIP** includes only lesson.ves, manifest.json and hashed assets. The ZIP limit is 64 MB; larger bundles can be copied from disk.
 
+When a narrated bundle is open, **Download .ves** and **Download manifest** download the files loaded
+in the preview. Use **Download audio ZIP** to include the recordings needed to play narration.
+
 Working audio files stay in `local/console/audio-<lesson-id>/`; the portable bundle is under `bundle/lesson/`. Publish it manually at the URL recorded in the manifest. Script edits invalidate old exports until narration is processed and exported again. Timing follows the existing cue retimer; listen to the complete output before release.
 
 The Console groups lesson building separately from review/downloads. **Run demo** compiles and opens a local sample without a second demo-server command. The lesson board stays white and black; the Console uses blue primary controls.

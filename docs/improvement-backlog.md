@@ -47,7 +47,6 @@ Author a passive sequence and record the gap.
 
 | Pri | Item | Notes |
 |---|---|---|
-| P1 | Fix over-long cues | Last run: `cue-16` had 593 ticks of audio in a 110-tick window. Shorten its text and regenerate only that cue. |
 | P1 | Listening review | A person listens to the generated narration before it is trusted. |
 | P1 | Check cue timing in the player | Cue-level sync only; word-level sync is not offered. |
 | P2 | Warn before generating when speech is longer than the lesson | The estimate showed about 8.4 minutes of speech for a 5 minute lesson. |

@@ -16,6 +16,7 @@ export class Narration {
   private speech: SpeechSynthesisUtterance | null = null;
   private muted = false;
   private volume = 1;
+  private notice = '';
   private cancelMetadata: (() => void) | null = null;
   /** At most one prefetched recording (the next cue's); verified like any other when used. */
   private pre: { id: number; done: boolean; promise: Promise<Uint8Array | null> } | null = null;
@@ -25,9 +26,21 @@ export class Narration {
     private readonly buffer: (active: boolean) => void) {
     this.audio = doc.createElement('audio');
     this.audio.preload = 'metadata';
-    this.audio.addEventListener('waiting', () => { if (this.key) { this.buffer(true); this.report('Narration is buffering. Choose Text only to continue without audio.'); } });
-    this.audio.addEventListener('playing', () => { if (this.key) this.buffer(false); });
-    this.audio.addEventListener('error', () => { if (this.key) { this.buffer(true); this.report('Recording unavailable. Choose Text only to continue.'); } });
+    this.audio.addEventListener('waiting', () => {
+      if (!this.key) return;
+      this.buffer(true);
+      this.showNotice('Narration is buffering. Choose Text only to continue without audio.');
+    });
+    this.audio.addEventListener('playing', () => {
+      if (!this.key) return;
+      this.buffer(false);
+      this.showNotice('');
+    });
+    this.audio.addEventListener('error', () => {
+      if (!this.key) return;
+      this.buffer(true);
+      this.showNotice('Recording unavailable. Choose Text only to continue.');
+    });
   }
 
   setMode(mode: VoiceMode): void { this.stop(); this.mode = mode; }
@@ -54,6 +67,7 @@ export class Narration {
     this.url = null;
     if (this.speech) this.doc.defaultView?.speechSynthesis?.cancel();
     this.speech = null;
+    this.showNotice('');
   }
   destroy(): void { this.stop(); this.disposed = true; this.pre = null; }
 
@@ -80,8 +94,6 @@ export class Narration {
         void this.loadRecorded(cue.audioAssetId, offset, rate, this.generation);
       }
       else this.speak(cue.textStringId, rate, frame.sceneTick > cue.startTick + 2);
-    } else if (this.mode === 'recorded' && this.playing && Math.abs(this.audio.currentTime - offset) > .2) {
-      try { this.audio.currentTime = offset; } catch { /* Metadata is still loading. */ }
     }
     if (this.mode === 'recorded' && this.playing) this.prefetchAfter(cue.cueId);
   }
@@ -102,6 +114,12 @@ export class Narration {
     if (pre) this.pre = null;
     const early = pre ? await pre.promise : null;
     return early ?? this.resolve!(assetId);
+  }
+
+  private showNotice(message: string): void {
+    if (message === this.notice) return;
+    this.notice = message;
+    this.report(message);
   }
   private async loadRecorded(assetId: number | null, offset: number, rate: number, generation: number): Promise<void> {
     try {
@@ -139,13 +157,19 @@ export class Narration {
       if (generation !== this.generation || this.disposed) return;
       if (!Number.isFinite(this.audio.duration) || Math.abs(this.audio.duration - asset.durationTicks / 10) > .15) throw new Error('Recording duration does not match its descriptor.');
       if (offset >= this.audio.duration) throw new Error('Narration offset exceeds recording duration.');
-      this.audio.currentTime = offset;
+      // A new cue may be sampled just past its start. Leave that small offset alone;
+      // seeking a newly started decoder can repeatedly interrupt audio playback.
+      if (offset >= .05) this.audio.currentTime = offset;
       await this.audio.play();
-      if (generation === this.generation) { this.playing = true; this.buffer(false); }
+      if (generation === this.generation) {
+        this.playing = true;
+        this.buffer(false);
+        this.showNotice('');
+      }
     } catch (error) {
       if (generation === this.generation && !this.disposed) {
         this.buffer(true);
-        this.report(`${error instanceof Error ? error.message : 'Narration unavailable.'} Choose Text only to continue.`);
+        this.showNotice(`${error instanceof Error ? error.message : 'Narration unavailable.'} Choose Text only to continue.`);
       }
     }
   }

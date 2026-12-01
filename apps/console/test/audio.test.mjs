@@ -2,6 +2,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { PassThrough } from 'node:stream';
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
+import { decodeLessonStrict } from '@vession/codec';
 
 const capture = vi.hoisted(() => ({ handler: null }));
 vi.mock('node:http', () => ({ createServer: handler => {
@@ -72,6 +73,13 @@ describe('Console samples', () => {
   afterAll(() => {
     rmSync(sampleDir, { recursive: true, force: true });
     rmSync(`local/console/audio-${sampleId}`, { recursive: true, force: true });
+  });
+
+  it('keeps the bundled shear recording within its eleven-second narration window', () => {
+    const lesson = decodeLessonStrict(readFileSync('samples/matrices-as-motion-meaning-and-real-world-ranking/audio/lesson.ves'));
+    const cue = lesson.narration.find(item => lesson.strings[item.textStringId].startsWith('This produces a slant called a shear.'));
+    expect(cue.durationTicks).toBeLessThanOrEqual(110);
+    expect(lesson.assets.find(asset => asset.id === cue.audioAssetId).durationTicks).toBe(cue.durationTicks);
   });
 
   it('lists a sample folder first, with its script and audio flags', async () => {

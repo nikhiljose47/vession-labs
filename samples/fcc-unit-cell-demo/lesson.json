@@ -1,0 +1,890 @@
+{
+ "schemaVersion": 1,
+ "metadata": {
+  "revision": 1,
+  "locale": "en-IN",
+  "division": "Compact demo",
+  "layout": 0,
+  "lessonId": "materials-fcc-unit-cell-demo-01",
+  "title": "FCC unit cell: counting atoms",
+  "classLevel": 12,
+  "subject": "Materials Science",
+  "chapter": "Crystallography",
+  "objectives": [
+   "Locate the 8 corner atoms and 6 face-centre atoms of an FCC unit cell.",
+   "Show that an FCC cell contains 8 × 1/8 + 6 × 1/2 = 4 atoms."
+  ],
+  "sourceRefs": [
+   "Corner and face-centre positions reused from the FCC cell in lessons/examples/immersive-01-crystal-unit-cells.json; arithmetic checked by hand. Not reviewed by a materials-science expert."
+  ]
+ },
+ "main": [
+  "fcc-cell",
+  "turn-cell"
+ ],
+ "scenes": [
+  {
+   "id": "fcc-cell",
+   "title": "Atoms in an FCC unit cell",
+   "durationTicks": 380,
+   "view": [
+    720,
+    460
+   ],
+   "events": [
+    {
+     "tick": 0,
+     "op": "ADD",
+     "id": "content",
+     "kind": "reflowText",
+     "geom": [
+      2,
+      0,
+      "Many metals, such as copper and aluminium, have a face-centred cubic (FCC) unit cell. How many whole atoms belong to one cell?"
+     ],
+     "layer": 10,
+     "style": {}
+    },
+    {
+     "tick": 5,
+     "op": "ADD",
+     "id": "edges",
+     "kind": "path",
+     "geom": [
+      [
+       [
+        0,
+        130,
+        420
+       ],
+       [
+        1,
+        418,
+        420
+       ],
+       [
+        0,
+        418,
+        420
+       ],
+       [
+        1,
+        418,
+        132
+       ],
+       [
+        0,
+        418,
+        132
+       ],
+       [
+        1,
+        130,
+        132
+       ],
+       [
+        0,
+        130,
+        132
+       ],
+       [
+        1,
+        130,
+        420
+       ],
+       [
+        0,
+        130,
+        132
+       ],
+       [
+        1,
+        260,
+        53
+       ],
+       [
+        0,
+        260,
+        53
+       ],
+       [
+        1,
+        548,
+        53
+       ],
+       [
+        0,
+        548,
+        53
+       ],
+       [
+        1,
+        418,
+        132
+       ],
+       [
+        0,
+        418,
+        420
+       ],
+       [
+        1,
+        548,
+        341
+       ],
+       [
+        0,
+        548,
+        341
+       ],
+       [
+        1,
+        548,
+        53
+       ]
+      ]
+     ],
+     "layer": 1,
+     "style": {
+      "color": "black",
+      "width": 3
+     }
+    },
+    {
+     "tick": 5,
+     "op": "REVEAL",
+     "id": "edges",
+     "duration": 25,
+     "mode": 0
+    },
+    {
+     "tick": 5,
+     "op": "ADD",
+     "id": "edges-hidden",
+     "kind": "path",
+     "geom": [
+      [
+       [
+        0,
+        130,
+        420
+       ],
+       [
+        1,
+        260,
+        341
+       ],
+       [
+        0,
+        260,
+        341
+       ],
+       [
+        1,
+        548,
+        341
+       ],
+       [
+        0,
+        260,
+        341
+       ],
+       [
+        1,
+        260,
+        53
+       ]
+      ]
+     ],
+     "layer": 1,
+     "style": {
+      "color": "black",
+      "width": 2,
+      "dash": [
+       8,
+       6
+      ]
+     }
+    },
+    {
+     "tick": 40,
+     "op": "ADD",
+     "id": "corner-0",
+     "kind": "circle",
+     "geom": [
+      130,
+      420,
+      15
+     ],
+     "layer": 4,
+     "style": {
+      "color": "black",
+      "fill": "white",
+      "width": 3,
+      "extended": {
+       "alt": "Corner atom"
+      }
+     }
+    },
+    {
+     "tick": 40,
+     "op": "REVEAL",
+     "id": "corner-0",
+     "duration": 8,
+     "mode": 2
+    },
+    {
+     "tick": 40,
+     "op": "ADD",
+     "id": "corner-1",
+     "kind": "circle",
+     "geom": [
+      418,
+      420,
+      15
+     ],
+     "layer": 4,
+     "style": {
+      "color": "black",
+      "fill": "white",
+      "width": 3,
+      "extended": {
+       "alt": "Corner atom"
+      }
+     }
+    },
+    {
+     "tick": 40,
+     "op": "REVEAL",
+     "id": "corner-1",
+     "duration": 8,
+     "mode": 2
+    },
+    {
+     "tick": 40,
+     "op": "ADD",
+     "id": "corner-2",
+     "kind": "circle",
+     "geom": [
+      260,
+      341,
+      15
+     ],
+     "layer": 4,
+     "style": {
+      "color": "black",
+      "fill": "white",
+      "width": 3,
+      "extended": {
+       "alt": "Corner atom"
+      }
+     }
+    },
+    {
+     "tick": 40,
+     "op": "REVEAL",
+     "id": "corner-2",
+     "duration": 8,
+     "mode": 2
+    },
+    {
+     "tick": 40,
+     "op": "ADD",
+     "id": "corner-3",
+     "kind": "circle",
+     "geom": [
+      548,
+      341,
+      15
+     ],
+     "layer": 4,
+     "style": {
+      "color": "black",
+      "fill": "white",
+      "width": 3,
+      "extended": {
+       "alt": "Corner atom"
+      }
+     }
+    },
+    {
+     "tick": 40,
+     "op": "REVEAL",
+     "id": "corner-3",
+     "duration": 8,
+     "mode": 2
+    },
+    {
+     "tick": 40,
+     "op": "ADD",
+     "id": "corner-4",
+     "kind": "circle",
+     "geom": [
+      130,
+      132,
+      15
+     ],
+     "layer": 4,
+     "style": {
+      "color": "black",
+      "fill": "white",
+      "width": 3,
+      "extended": {
+       "alt": "Corner atom"
+      }
+     }
+    },
+    {
+     "tick": 40,
+     "op": "REVEAL",
+     "id": "corner-4",
+     "duration": 8,
+     "mode": 2
+    },
+    {
+     "tick": 40,
+     "op": "ADD",
+     "id": "corner-5",
+     "kind": "circle",
+     "geom": [
+      418,
+      132,
+      15
+     ],
+     "layer": 4,
+     "style": {
+      "color": "black",
+      "fill": "white",
+      "width": 3,
+      "extended": {
+       "alt": "Corner atom"
+      }
+     }
+    },
+    {
+     "tick": 40,
+     "op": "REVEAL",
+     "id": "corner-5",
+     "duration": 8,
+     "mode": 2
+    },
+    {
+     "tick": 40,
+     "op": "ADD",
+     "id": "corner-6",
+     "kind": "circle",
+     "geom": [
+      260,
+      53,
+      15
+     ],
+     "layer": 4,
+     "style": {
+      "color": "black",
+      "fill": "white",
+      "width": 3,
+      "extended": {
+       "alt": "Corner atom"
+      }
+     }
+    },
+    {
+     "tick": 40,
+     "op": "REVEAL",
+     "id": "corner-6",
+     "duration": 8,
+     "mode": 2
+    },
+    {
+     "tick": 40,
+     "op": "ADD",
+     "id": "corner-7",
+     "kind": "circle",
+     "geom": [
+      548,
+      53,
+      15
+     ],
+     "layer": 4,
+     "style": {
+      "color": "black",
+      "fill": "white",
+      "width": 3,
+      "extended": {
+       "alt": "Corner atom"
+      }
+     }
+    },
+    {
+     "tick": 40,
+     "op": "REVEAL",
+     "id": "corner-7",
+     "duration": 8,
+     "mode": 2
+    },
+    {
+     "tick": 50,
+     "op": "ADD",
+     "id": "corner-legend",
+     "kind": "diagramText",
+     "geom": [
+      570,
+      120,
+      "○  Corner atom (8)",
+      0
+     ],
+     "layer": 9,
+     "style": {
+      "fontSize": [
+       1,
+       22
+      ]
+     }
+    },
+    {
+     "tick": 50,
+     "op": "SET_TEXT",
+     "id": "content",
+     "text": "First the eight corner atoms, one at each corner of the cube. (The dashed edges are at the back.)"
+    },
+    {
+     "tick": 90,
+     "op": "INTERACT",
+     "interaction": 1,
+     "mode": 4,
+     "object": "corner-0",
+     "target": null,
+     "prompt": "Tap a corner atom (white circle).",
+     "flags": 1,
+     "snap": 0,
+     "bounds": [],
+     "success": "A corner atom is shared by 8 cells that meet at that corner, so only 1/8 of it belongs to this cell.",
+     "retry": "Tap one of the white circles at a corner of the cube."
+    },
+    {
+     "tick": 130,
+     "op": "ADD",
+     "id": "face-front",
+     "kind": "circle",
+     "geom": [
+      274,
+      276,
+      13
+     ],
+     "layer": 5,
+     "style": {
+      "color": "black",
+      "fill": "blue",
+      "width": 3,
+      "extended": {
+       "alt": "Face-centre atom on the front face"
+      }
+     }
+    },
+    {
+     "tick": 130,
+     "op": "REVEAL",
+     "id": "face-front",
+     "duration": 8,
+     "mode": 2
+    },
+    {
+     "tick": 130,
+     "op": "ADD",
+     "id": "face-back",
+     "kind": "circle",
+     "geom": [
+      404,
+      197,
+      13
+     ],
+     "layer": 5,
+     "style": {
+      "color": "black",
+      "fill": "blue",
+      "width": 3,
+      "extended": {
+       "alt": "Face-centre atom on the back face"
+      }
+     }
+    },
+    {
+     "tick": 130,
+     "op": "REVEAL",
+     "id": "face-back",
+     "duration": 8,
+     "mode": 2
+    },
+    {
+     "tick": 130,
+     "op": "ADD",
+     "id": "face-left",
+     "kind": "circle",
+     "geom": [
+      195,
+      236,
+      13
+     ],
+     "layer": 5,
+     "style": {
+      "color": "black",
+      "fill": "blue",
+      "width": 3,
+      "extended": {
+       "alt": "Face-centre atom on the left face"
+      }
+     }
+    },
+    {
+     "tick": 130,
+     "op": "REVEAL",
+     "id": "face-left",
+     "duration": 8,
+     "mode": 2
+    },
+    {
+     "tick": 130,
+     "op": "ADD",
+     "id": "face-right",
+     "kind": "circle",
+     "geom": [
+      483,
+      236,
+      13
+     ],
+     "layer": 5,
+     "style": {
+      "color": "black",
+      "fill": "blue",
+      "width": 3,
+      "extended": {
+       "alt": "Face-centre atom on the right face"
+      }
+     }
+    },
+    {
+     "tick": 130,
+     "op": "REVEAL",
+     "id": "face-right",
+     "duration": 8,
+     "mode": 2
+    },
+    {
+     "tick": 130,
+     "op": "ADD",
+     "id": "face-top",
+     "kind": "circle",
+     "geom": [
+      339,
+      92,
+      13
+     ],
+     "layer": 5,
+     "style": {
+      "color": "black",
+      "fill": "blue",
+      "width": 3,
+      "extended": {
+       "alt": "Face-centre atom on the top face"
+      }
+     }
+    },
+    {
+     "tick": 130,
+     "op": "REVEAL",
+     "id": "face-top",
+     "duration": 8,
+     "mode": 2
+    },
+    {
+     "tick": 130,
+     "op": "ADD",
+     "id": "face-bottom",
+     "kind": "circle",
+     "geom": [
+      339,
+      380,
+      13
+     ],
+     "layer": 5,
+     "style": {
+      "color": "black",
+      "fill": "blue",
+      "width": 3,
+      "extended": {
+       "alt": "Face-centre atom on the bottom face"
+      }
+     }
+    },
+    {
+     "tick": 130,
+     "op": "REVEAL",
+     "id": "face-bottom",
+     "duration": 8,
+     "mode": 2
+    },
+    {
+     "tick": 140,
+     "op": "ADD",
+     "id": "face-legend",
+     "kind": "diagramText",
+     "geom": [
+      570,
+      160,
+      "●  Face-centre atom (6)",
+      0
+     ],
+     "layer": 9,
+     "style": {
+      "fontSize": [
+       1,
+       22
+      ],
+      "color": "blue"
+     }
+    },
+    {
+     "tick": 140,
+     "op": "SET_TEXT",
+     "id": "content",
+     "text": "Now the six face-centre atoms, one in the middle of each face of the cube. This is what makes the cell \"face-centred\"."
+    },
+    {
+     "tick": 190,
+     "op": "INTERACT",
+     "interaction": 2,
+     "mode": 4,
+     "object": "face-front",
+     "target": null,
+     "prompt": "Tap the blue atom on the front face.",
+     "flags": 1,
+     "snap": 0,
+     "bounds": [],
+     "success": "A face-centre atom lies in a face shared by 2 cells, so half of it, 1/2, belongs to this cell.",
+     "retry": "Tap the blue circle in the middle of the front square face."
+    },
+    {
+     "tick": 230,
+     "op": "ADD",
+     "id": "sum-corners",
+     "kind": "diagramText",
+     "geom": [
+      570,
+      230,
+      "8 × 1/8 = 1",
+      0
+     ],
+     "layer": 9,
+     "style": {
+      "fontSize": [
+       1,
+       26
+      ]
+     }
+    },
+    {
+     "tick": 230,
+     "op": "HIGHLIGHT",
+     "id": "corner-0",
+     "color": "orange",
+     "width": 5,
+     "duration": 20
+    },
+    {
+     "tick": 230,
+     "op": "SET_TEXT",
+     "id": "content",
+     "text": "Corner atoms: 8 × 1/8 = 1 whole atom. Face-centre atoms: 6 × 1/2 = 3 whole atoms. Together an FCC unit cell holds 4 atoms."
+    },
+    {
+     "tick": 250,
+     "op": "ADD",
+     "id": "sum-faces",
+     "kind": "diagramText",
+     "geom": [
+      570,
+      270,
+      "6 × 1/2 = 3",
+      0
+     ],
+     "layer": 9,
+     "style": {
+      "fontSize": [
+       1,
+       26
+      ],
+      "color": "blue"
+     }
+    },
+    {
+     "tick": 250,
+     "op": "HIGHLIGHT",
+     "id": "face-front",
+     "color": "orange",
+     "width": 5,
+     "duration": 20
+    },
+    {
+     "tick": 270,
+     "op": "ADD",
+     "id": "sum-total",
+     "kind": "diagramText",
+     "geom": [
+      570,
+      320,
+      "1 + 3 = 4 atoms",
+      0
+     ],
+     "layer": 9,
+     "style": {
+      "fontSize": [
+       1,
+       28
+      ]
+     }
+    },
+    {
+     "tick": 290,
+     "op": "ADD",
+     "id": "caption",
+     "kind": "reflowText",
+     "geom": [
+      4,
+      0,
+      "Atoms are drawn small so the cell is visible. In a real FCC metal they touch along each face diagonal: 4r = a√2. Oblique projection, schematic."
+     ],
+     "layer": 10,
+     "style": {}
+    },
+    {
+     "tick": 350,
+     "op": "CHECKPOINT",
+     "concept": "fcc-atoms-per-cell"
+    }
+   ]
+  },
+  {
+   "id": "turn-cell",
+   "title": "Turn the cell",
+   "durationTicks": 200,
+   "view": [
+    720,
+    420
+   ],
+   "events": [
+    {
+     "tick": 0,
+     "op": "ADD",
+     "id": "content",
+     "kind": "reflowText",
+     "geom": [
+      2,
+      0,
+      "A flat picture is a projection. Turn the cell to see that all faces of a cube are identical squares."
+     ],
+     "layer": 10,
+     "style": {}
+    },
+    {
+     "tick": 0,
+     "op": "ADD",
+     "id": "cell",
+     "kind": "primitive3d",
+     "geom": [
+      200,
+      30,
+      320,
+      320,
+      1,
+      [
+       160
+      ]
+     ],
+     "layer": 2,
+     "style": {
+      "color": "black",
+      "fill": "blue",
+      "width": 2,
+      "extended": {
+       "alt": "Cubic unit cell, edges only"
+      }
+     }
+    },
+    {
+     "tick": 0,
+     "op": "ANIMATE",
+     "id": "cell",
+     "property": 5,
+     "to": [
+      350,
+      250
+     ],
+     "duration": 0,
+     "easing": 0
+    },
+    {
+     "tick": 0,
+     "op": "ADD",
+     "id": "cell-label",
+     "kind": "diagramText",
+     "geom": [
+      360,
+      375,
+      "Cubic cell, edge a (edges only; atoms shown in the previous scene)",
+      1
+     ],
+     "layer": 9,
+     "style": {
+      "fontSize": [
+       1,
+       20
+      ]
+     }
+    },
+    {
+     "tick": 20,
+     "op": "ANIMATE",
+     "id": "cell",
+     "property": 5,
+     "to": [
+      3950,
+      250
+     ],
+     "duration": 50,
+     "easing": 3
+    },
+    {
+     "tick": 80,
+     "op": "ADD",
+     "id": "caption",
+     "kind": "reflowText",
+     "geom": [
+      4,
+      0,
+      "Projected solid: lengths on screen are not true lengths. Face picking and atom rendering are not used in this demo."
+     ],
+     "layer": 10,
+     "style": {}
+    },
+    {
+     "tick": 90,
+     "op": "INTERACT",
+     "interaction": 3,
+     "mode": 6,
+     "object": "cell",
+     "target": null,
+     "prompt": "Drag the cell to turn it and look at every face.",
+     "flags": 9,
+     "snap": 90,
+     "bounds": [],
+     "success": "All six faces are the same square of side a, so each carries one face-centre atom.",
+     "retry": "Keep turning. Drag across the cell to bring the hidden faces round."
+    }
+   ]
+  }
+ ],
+ "questions": [],
+ "assets": [],
+ "simulations": [],
+ "narration": []
+}

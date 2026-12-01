@@ -250,6 +250,7 @@ function argvFor(action, body) {
     mkdirSync(join(ROOT, dirname(stem)), { recursive: true });
     return { args: [VESSION_CLI, 'compile', ref.rel, '--out', `${stem}.ves`, '--manifest', `${stem}.manifest.json`], label: `Compile ${ref.id}` };
   }
+  if (action === 'analyze') return { args: [CARETAKER_CLI, 'analyze', '--lesson', ref.id, '--source', ref.rel], label: `Analyze ${ref.id}` };
   if (action === 'review') return { args: [CARETAKER_CLI, 'review', '--lesson', ref.id, '--source', ref.rel], label: `Review ${ref.id}` };
   return { error: 'Unknown action.' };
 }
@@ -431,6 +432,12 @@ const server = createServer(async (req, res) => {
         const run = q('run');
         const path = RUN_RE.test(run) ? inside(`reports/${run}/report.md`) : null;
         return path ? send(res, 200, { text: readFileSync(path, 'utf8') }) : fail(res, 404, 'unknown run');
+      }
+      if (pathname === '/api/vqa') {
+        const run = q('run');
+        const path = RUN_RE.test(run) ? inside(`reports/${run}/vqa-report.json`) : null;
+        const md = RUN_RE.test(run) ? inside(`reports/${run}/vqa-report.md`) : null;
+        return path && md ? send(res, 200, { report: JSON.parse(readFileSync(path, 'utf8')), markdown: readFileSync(md, 'utf8') }) : fail(res, 404, 'unknown analysis');
       }
       if (pathname === '/api/shots') {
         const run = q('run');

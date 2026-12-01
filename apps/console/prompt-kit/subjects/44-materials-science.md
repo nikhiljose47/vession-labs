@@ -3,7 +3,7 @@
 Append to the universal Vession pre-prompt. This overlay specializes teaching, not the codec/schema. Use only features supported by the real installed version.
 
 ## Preferred representations
-Crystal lattices, unit cells, slip diagrams, phase charts and grain schematics. Select the simplest representation that reveals the relationship; use 2.5D only for meaningful spatial insight. If a capability is missing, use labeled 2D projections, sequential cutaways or a guided animation rather than heavy raster frames.
+Crystal lattices, unit cells, slip diagrams, phase charts and grain schematics. Keep abstract relationships simple, but do not simplify away structure needed to recognise a real object. Place atoms at correct fractional positions (FCC: 8 corners and 6 face centres, 4 atoms per cell) and mark atom size as illustrative unless scaled. Reuse the projected cell in lessons/catalog/fcc-unit-cell; face picking only on supported convex solids. Otherwise select the simplest representation that reveals the relationship; use 2.5D only for meaningful spatial insight. If a capability is missing, use labeled 2D projections, sequential cutaways or a guided animation rather than heavy raster frames.
 
 ## Object-first interaction
 Rotate a unit cell, select plane intercepts or reveal a layer. Begin with a prediction, make the target object itself manipulable where feasible, constrain input to valid states, update linked labels or values immediately, and explain the outcome. Include reset and a non-gesture alternative where supported. If the interaction is unavailable, demonstrate the change with a deterministic animation and mark the limitation.

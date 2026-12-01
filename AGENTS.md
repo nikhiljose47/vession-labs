@@ -234,6 +234,7 @@ Audio never enters the browser packages, Angular, or the lesson schema.
 | Command | Purpose |
 |---|---|
 | `npm run check` | typecheck (sources and tests) + lint + tests + boundary audit + CLI smoke test |
+| `npm run caretaker -- analyze --lesson <id> [--brief FILE]` | Vession Quality Analyzer: local heuristic scores and prompt feedback; never a gate for approval ([`docs/caretaker/vqa.md`](docs/caretaker/vqa.md)) |
 | `npm run vession -- inspect <file.ves>` | read what a compiled lesson actually contains |
 | `npm run build` | build shipped packages |
 | `npm run caretaker -- <cmd>` | local AI-assisted authoring CLI (development only) |

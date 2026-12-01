@@ -383,10 +383,18 @@ npm run caretaker -- release-plan
 |---|---|
 | `doctor` | checks toolchain, build, secrets and paths |
 | `create` | validates a chapter brief, writes a starter draft and hand-off prompt; `--response FILE` validates a saved model reply (works with no AI key); `--provider` calls the tool configured in `local/caretaker.json` |
+| `analyze` | **Vession Quality Analyzer (VQA)**: local, no-AI analysis of one lesson source; four heuristic scores with coverage, capability gaps, per-scene facts and a copyable prompt addendum; `--brief`, `--reference`, `--compare`; also the **Analyze lesson** button in the console. See [`docs/caretaker/vqa.md`](docs/caretaker/vqa.md) |
 | `review` | compiles, captures screenshots and traces at five viewport sizes, measures layout; VQI is NOT RUN without a human scorecard (`--scores`) |
 | `improve` | reproduces a feedback record, classifies it, writes a scoped candidate under `reports/<runId>/`; never touches the working tree |
 | `apply`, `mark`, `knowledge`, `approve` | **human-only** steps: adopt a candidate, move a feedback status, record an approved learning, approve a staging release |
 | `release-plan` | builds a candidate report (compatibility, blockers, changelog) from `dist/release/` |
+
+Quality analysis (static and compiled layers only; scores are rubric heuristics, never measured learning outcomes, and
+the gate can never reach "ready" without a rendered and human review):
+
+```sh
+npm run caretaker -- analyze --lesson immersive-02-heart-chambers-blood-flow --brief local/chapters/heart/brief.md
+```
 
 Provider setup: copy `tools/caretaker/caretaker.example.json` to `local/caretaker.json` and point it at your
 agent tool. Keys are passed through environment variables, never stored in the repo. Reports go to

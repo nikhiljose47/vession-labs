@@ -157,8 +157,33 @@ listed below is required for that op unless stated otherwise.
 | `arc` | `[cx, cy, r, startTenths, sweepTenths, sector]` |
 | `arrow` | `[x1, y1, x2, y2, headSize]` |
 | `graph` | `[x, y, w, h, xMinMilli, xMaxMilli, yMinMilli, yMaxMilli, stepXMilli, stepYMilli, series]` — series is a list of `[kind, data]`, kind 1 sampled points `[[xMilli,yMilli], ...]`, kind 2 an expression AST (§9) using variable id 0 as x. |
-| `primitive3d` | `[x, y, w, h, shape, params]` — shape 1 cube `[edge]` or cuboid `[width,height,depth]`, 2 sphere `[r]`, 3 cylinder `[r,h]`, 4 cone `[r,h]`, 5 molecule `[atoms,bonds]`, 6 approved asset `[assetSlug]`, 7 square pyramid `[base,height]`. The solid is centred in the box and scaled to fit; see §8a. |
+| `primitive3d` | `[x, y, w, h, shape, params]` or `[x, y, w, h, shape, params, options]` — shape 1 cube `[edge]` or cuboid `[width,height,depth]`, 2 sphere `[r]`, 3 cylinder `[r,h]`, 4 cone `[r,h]`, 5 molecule `[atoms,bonds]` (atoms and bonds as a wireframe), 6 approved model asset `[assetSlug]` (an edge-only descriptor, **not** a shaded mesh), 7 square pyramid `[base,height]`. The solid is centred in the box and scaled to fit; see §8a. The optional seventh value `options` is an integer 0–511, default 0 (omit it): bit 0 (value 1) wireframe, bit 1 (value 2) hide the dashed hidden edges, bit 2 (value 4) reserved and must be 0, bits 3–8 (`distance << 3`, distance 1–63) a perspective camera that many half-extents away (0 keeps the parallel projection). Curved solids ignore the camera. Cube, cuboid, pyramid, sphere, cylinder and cone draw neutral grey faces under the edges; there is no mesh shading, texture or lighting model. |
 | `numericLabel` | `[x, y, valueMilli, decimals, prefix, suffix]` |
+
+### 5a. Organic illustrations with `path` (use this first for any real object)
+
+A `path` draws anything that is not a circle, line or box: an organ, an aerofoil, a vessel, a leaf, a bracket. Verified against the live schema, validator and renderer:
+
+- Commands: `[0,x,y]` move, `[1,x,y]` line, `[2,cx,cy,x,y]` quadratic, `[3,c1x,c1y,c2x,c2y,x,y]` cubic, `[4]` close. The first command must be a move; at most 4096 commands per path.
+- Coordinates are in the scene's `view` box. To reuse a shape, author it in one local frame and expand it (scale, offset) while writing the JSON. The format has no instancing, so every copy is its own object with its own `id`.
+- A **closed** path with a `fill` is a selectable region: the whole filled shape receives a tap. An open path is hit only on its stroke. Give every region a distinct `id`.
+- Fill is the browser's default **nonzero** rule. There is no even-odd rule, hole, clip, mask or gradient. For a cut-away or a chamber, draw the outer shape first and the inner shape on top (higher `layer`) with a different fill.
+- Colours may be palette names or any `#RRGGBB`; `opacity` applies to the whole object (stroke and fill together). Use `dash` for hidden or imaginary lines. A thick open path drawn twice (a wide black stroke under a narrower coloured one) gives an outlined tube such as a vessel or pipe.
+- `MORPH` between two paths needs the same command list shape (same count and command types); otherwise swap versions with `SET_VISIBLE`.
+
+Worked example, a closed cubic shape with a tap interaction (a complete cross-section is in `lessons/catalog/heart-cross-section/entry.json` and `samples/human-anatomy-college/lesson.json`):
+
+```json
+{"tick":10,"op":"ADD","id":"chamber-a","kind":"path","layer":3,
+ "geom":[[[0,140,238],[3,140,196,175,176,218,178],[3,244,180,256,194,256,218],[1,256,292],[3,225,304,185,302,163,287],[3,145,274,140,258,140,238],[4]]],
+ "style":{"color":"black","fill":"#C9DDF5","width":3,"extended":{"alt":"Upper chamber, receives blood"}}}
+{"tick":10,"op":"REVEAL","id":"chamber-a","duration":12,"mode":2}
+{"tick":60,"op":"INTERACT","interaction":1,"mode":1,"object":"chamber-a","target":null,
+ "prompt":"Tap the upper chamber.","flags":1,"snap":0,"bounds":[],
+ "success":"Correct: it receives the incoming blood.","retry":"Look for the upper blue chamber."}
+```
+
+Reveal filled shapes with `mode` 2 (fade); `mode` 0 draws only the outline progressively.
 
 **Regions** (for `reflowText`, `formula` and `group`): 0 diagram, 1 title, 2 content, 3 example,
 4 caption, 5 compare-left, 6 compare-right. `reflowText` and `formula` must be root objects (no `parent`).
@@ -246,11 +271,17 @@ A second animation on the same property must start after the first one ends (the
 ```json
 {"tick":150,"op":"ANIMATE","id":"spoke","property":2,"to":3600,"duration":40,"easing":3}
 ```
-A full clockwise turn (3600 tenths = 360°; use a negative value for anticlockwise). An object turns about its **own**
-centre: a circle, ellipse, arc and text about their anchor point, a line about its midpoint, a rectangle about its middle.
-Paths and polygons turn about the board origin, so do not rotate them; groups cannot rotate. To pivot a radius about the circle's
-centre, draw it as an `arc` `[cx,cy,r,0,10,true]` (a 1° sector, so it looks like one radius). Rotate only when the turn shows
-something (a marked radius, faces, meridians); never spin a plain circle.
+A full clockwise turn (3600 tenths = 360°; use a negative value for anticlockwise). Every object turns and scales about a **pivot** (ADR 0032 and 0033; `rotationPivot` in `packages/runtime/src/render/elements.ts`):
+
+| Object | Pivot |
+|---|---|
+| circle, ellipse, arc, text | its own centre or anchor point |
+| rectangle | its middle |
+| **line, arrow** | its **first endpoint** (the tail), so a radius or hand drawn from the centre outwards turns correctly |
+| **path, polygon** | the centre of the bounding box of **all** its command points, control points and move commands included |
+| group | the centre of its `[x,y,w,h]` rectangle; its children move with it |
+
+To turn several parts about one point, give each path the same bounding box by appending two bare move commands at the same two corners (they draw nothing). `lessons/catalog/airfoil-profile/entry.json` does this so the profile, chord line and camber line all turn about mid-chord. A circle or text label cannot share such a pivot: move it with `ANIMATE` property 1 or hide it. Rotate only when the turn shows something; never spin a plain circle.
 
 ```json
 {"tick":0,"op":"ADD","id":"cube","kind":"primitive3d","geom":[20,50,260,260,1,[130]]}
@@ -262,7 +293,7 @@ is `[yawTenths, pitchTenths]` and starts at `[0,0]`, a straight-on view, so set 
 about the vertical axis, positive pitch tilts the top towards the viewer. The projection is orthographic: label dimensions with
 text, never imply it is to scale. Visible edges are solid and hidden edges dashed. Shapes: 1 cube/cuboid, 2 sphere, 3 cylinder,
 4 cone, 7 square pyramid (§5). The sphere carries an equator, latitudes, meridians and two marked points so a turn is visible.
-Not available: shading, perspective, labels attached to projected vertices, free 3D camera, mesh import.
+Available through the `options` value (§5): wireframe, hidden-edge control and a perspective camera. Not available: labels attached to projected vertices, a free 3D camera, shaded mesh import (a model asset draws edges only).
 
 ```json
 {"tick":215,"op":"INTERACT","interaction":1,"mode":5,"object":"chord","target":"rim",
@@ -328,11 +359,11 @@ A student acts on the real object on the board, not on a control beside it. All 
 | Field | Value |
 |---|---|
 | `interaction` | integer ≥ 1, unique across the whole lesson |
-| `mode` | 1 tap-select, 2 drag-move, 3 drag-drop, 4 tap-reveal, 5 chord-drag, 6 rotate-solid |
+| `mode` | 1 tap-select, 2 drag-move, 3 drag-drop, 4 tap-reveal, 5 chord-drag, 6 rotate-solid, 7 pick-face (a convex `primitive3d` only: `target` is the **one-based** index into its face list, cube/cuboid `x+ x- y+ y- z+ z-`, square pyramid `base side0 side1 side2 side3`; only a visible face can be picked; a sphere, cylinder or cone is rejected) |
 | `object` | the slug of an object already visible on the board |
 | `target` | drag-drop and chord-drag (the circle); `null` otherwise |
 | `prompt` | the on-board instruction (required, non-empty) |
-| `flags` | bitmask 0–15: 1 blocking (pause the clock until done or skipped), 2 move on x only, 4 move on y only, 8 keep the offset until the next redraw |
+| `flags` | bitmask 0–31: 1 blocking (pause the clock until done or skipped), 2 move on x only, 4 move on y only, 8 keep the outcome until the next redraw, 16 free angle (chord-drag only: the chord may be dragged to any angle instead of staying horizontal) |
 | `snap` | drag-drop snap radius in logical units; chord-drag tolerance for the longest chord in logical units (above 0); rotate-solid total degrees of turning that completes it (0 = exploration); 0 otherwise |
 | `bounds` | drag-move only: `[minX, minY, maxX, maxY]`; `[]` otherwise |
 | `success` | what the student is told when it is done (for tap-reveal, the text revealed) |
@@ -347,12 +378,12 @@ Rules the authoring review enforces:
 - One interaction is active at a time. There is no arbitration between overlapping ones.
 
 **Supported today:** tap-select, tap-reveal, bounded drag-move, drag-drop with snap, chord-drag on a
-circle's chord and rotate-solid on a `primitive3d`; automatic pause
+circle's chord, rotate-solid and pick-face on a `primitive3d`; automatic pause
 and resume; keyboard routes (Enter/Space, arrow keys) and a Skip control; a 44-px touch pad added
 automatically around small targets; transparent hotspot shapes over an image.
 
 **Not available — never author these:** interactive resize, rotation of 2D objects and pinch-zoom
-(deferred); picking a face or dragging a point in 3D (unsupported); freehand or handwritten answers and dragging terms in an equation (unsupported).
+(deferred); picking an edge or vertex, picking on curved solids, or dragging a point in 3D (unsupported; face picking on convex solids is mode 7); freehand or handwritten answers and dragging terms in an equation (unsupported).
 Student movement is a **transient visual offset**: it never changes the lesson's geometry or state, so
 an interaction cannot make the drawing semantically different afterwards. If a concept needs that,
 author the result as an authored step and say so.
@@ -369,7 +400,7 @@ judged locally; they are not an examination.
 
 **assets[]** — `{id, kind, sha256, sizeBytes, mime, width, height, durationTicks, alt}`. Kind 1 image,
 2 audio, 3 model. `sha256` is 64 lowercase hex characters of the exact file. Unused dimensions are 0.
-`alt` is required for anything meaningful. **A lesson never contains a URL**: the delivery manifest maps
+`alt` is required for anything meaningful. Image assets are PNG, JPEG, WebP or GIF (`image/png`, `image/jpeg`, `image/webp`, `image/gif`) and the player checks that the bytes match. **SVG is not accepted as an asset and is never rendered at runtime**: draw vector artwork as native `path` objects (§5a). A model asset (kind 3) is an edge-only descriptor, not a shaded mesh. **A lesson never contains a URL**: the delivery manifest maps
 assets to locations. Do not invent an asset you cannot hash; prefer drawing with vector primitives.
 
 **narration[]** — `{id, scene, startTick, durationTicks, text, audio, offsetTicks}`. `audio` is an
@@ -389,6 +420,8 @@ nesting depth ≤ 16; ≤ 10 000 strings, each ≤ 16 384 bytes; ≤ 200 questio
 
 Limitations worth planning around:
 
+- **No clipping, masks, gradients, even-odd fill or arbitrary-topology morph** (§5a). Build cut-aways from layered closed paths.
+- **Verified vs unverified:** layered organic paths, a tap on a filled path, pause and resume, and rotation about a path's bounding-box centre were watched in a desktop browser. `FOCUS` dimming, touch and stylus input and screen readers are **not** verified; do not rely on dimming alone to show what matters.
 - **One text block per region** (see §5).
 - **`formula` renders a readable text fallback**, not typeset mathematics: an approved typesetter has
   not been selected. Prefer plain `reflowText` for simple equations such as `Diameter = 2 × radius`.

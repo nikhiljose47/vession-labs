@@ -75,7 +75,7 @@ it('loads the console script without duplicate top-level audio declarations', as
   expect(byId('prompt-folder').href).toBe('https://drive.google.com/drive/folders/1eOpLPHqU5cZouj30hQi1YA8DD3veiCQf');
   expect(byId('load').hidden).toBe(true);
   expect(byId('h-audio').textContent).toContain('2. Add audio');
-  expect(byId('sample-showcase')).toBeTruthy();
+  expect(byId('analyze')).toBeTruthy();
 });
 
 it('offers subject prompts and keeps the file and lesson pickers', async () => {

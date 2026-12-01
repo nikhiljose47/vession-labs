@@ -3,7 +3,7 @@
 Append to the universal Vession pre-prompt. This overlay specializes teaching, not the codec/schema. Use only features supported by the real installed version.
 
 ## Preferred representations
-Molecular diagrams, sequence flows, process schematics and bioreactor cutaways. Select the simplest representation that reveals the relationship; use 2.5D only for meaningful spatial insight. If a capability is missing, use labeled 2D projections, sequential cutaways or a guided animation rather than heavy raster frames.
+Molecular diagrams, sequence flows, process schematics and bioreactor cutaways. Keep abstract relationships simple, but do not simplify away structure needed to recognise a real object. Draw molecules, vectors and vessels with structurally meaningful shapes (not generic boxes) where the structure is the lesson; keep pure process flows as clean step diagrams. Otherwise select the simplest representation that reveals the relationship; use 2.5D only for meaningful spatial insight. If a capability is missing, use labeled 2D projections, sequential cutaways or a guided animation rather than heavy raster frames.
 
 ## Object-first interaction
 Match a conceptual process stage or inspect molecule binding. Begin with a prediction, make the target object itself manipulable where feasible, constrain input to valid states, update linked labels or values immediately, and explain the outcome. Include reset and a non-gesture alternative where supported. If the interaction is unavailable, demonstrate the change with a deterministic animation and mark the limitation.

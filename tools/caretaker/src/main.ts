@@ -14,6 +14,7 @@ import { CommandProvider, FileProvider, loadProviderConfig, type Provider } from
 import { MAX_REPLY_CHARS } from './reply.js';
 import type { RunReport } from './report.js';
 import { runAssessment } from './quality.js';
+import { runAnalyze } from './vqa.js';
 import { hashQuality } from './quality-contract.js';
 import { parseImprovementScope, type ImprovementScope } from './improvement-scope.js';
 import { approvedGuidance, retireGuidance } from './guidance.js';
@@ -33,6 +34,9 @@ const USAGE = `Usage: caretaker <command>
          [--provider]                     also ask the tool in local/caretaker.json for a draft (sends the brief and
                                           reference text to it; it may call a remote model)
          [--response FILE]                or validate a saved model reply from a file; nothing is sent anywhere
+  analyze --lesson ID | --source FILE     Vession Quality Analyzer: four heuristic scores, capability gaps, prompt feedback (local, no AI)
+          [--brief FILE] [--reference ID|FILE] [--compare PREV/vqa-report.json]
+                                          writes reports/<runId>/vqa-report.{json,md}; scores are not measured learning outcomes
   review --lesson ID                      compile, capture screenshots and traces at five viewport sizes, measure layout
          [--source PATH] [--baseline PATH] [--scores FILE]
                                           and report; --scores is a human-filled VQI scorecard (without one VQI is NOT RUN)
@@ -128,6 +132,13 @@ export async function main(argv: readonly string[], io: Io, root = fileURLToPath
       response: given.get('--response'), resume: given.get('--resume'), provider, providerConfigHash,
     });
     return summarise(result.report, result.dir, io);
+  }
+  if (command === 'analyze') {
+    const given = flags(rest, []);
+    const known = ['--lesson', '--source', '--brief', '--reference', '--compare'];
+    if (!given || (!given.has('--lesson') && !given.has('--source')) || [...given.keys()].some(k => !known.includes(k))) { io.err(USAGE); return 2; }
+    const { report, dir } = runAnalyze(root, { lesson: given.get('--lesson'), source: given.get('--source'), brief: given.get('--brief'), reference: given.get('--reference'), compare: given.get('--compare') });
+    return summarise(report, dir, io);
   }
   if (command === 'doctor' && rest.length === 0) {
     const { report, dir } = runDoctor(root);

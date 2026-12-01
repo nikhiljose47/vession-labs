@@ -151,16 +151,15 @@
       .ok{color:var(--ok)}.bad{color:var(--bad)}.warn{color:var(--warn)}
       #current{font-size:.82rem;font-weight:700}
       .notice{border-left:3px solid var(--accent);padding:6px 10px;background:#f0f4fc;font-size:.76rem;margin:8px 0;border-radius:0 6px 6px 0;color:var(--muted)}
-      .welcome-card{position:relative;overflow:hidden;border:1px solid #b9ccef;border-radius:14px;padding:16px 18px;margin:4px 0 14px;background:linear-gradient(120deg,#eef4ff 0%,#fff 56%,#f3fbf7 100%);box-shadow:0 8px 22px rgba(21,89,209,.09)}
-      .welcome-card::after{content:"✦";position:absolute;right:22px;top:8px;color:#9ab7f3;font-size:4rem;line-height:1;transform:rotate(15deg);opacity:.55}
-      .welcome-kicker{color:var(--accent);font-size:.65rem;font-weight:800;letter-spacing:1.2px;text-transform:uppercase}
-      .welcome-card h3{color:var(--text);font-size:1.16rem;line-height:1.25;margin:4px 80px 5px 0}
-      .welcome-card p{max-width:700px;margin:0;color:var(--muted);font-size:.8rem}
-      .welcome-pills{display:flex;flex-wrap:wrap;gap:6px;margin-top:11px;position:relative;z-index:1}
-      .welcome-pill{border:1px solid #c9d8f5;border-radius:999px;padding:3px 9px;background:rgba(255,255,255,.82);color:#31548d;font-size:.7rem;font-weight:700}
-      .sample-showcase{display:flex;flex-wrap:wrap;gap:8px;margin-top:13px;position:relative;z-index:1}
-      .sample-card{display:flex;flex-direction:column;align-items:flex-start;gap:1px;min-width:170px;max-width:270px;text-align:left;border:1px solid #c9d8f5;border-radius:9px;padding:7px 10px;background:rgba(255,255,255,.9);color:var(--text)}
-      .sample-card strong{font-size:.76rem}.sample-card span{color:var(--muted);font-size:.68rem}.sample-card:hover:not(:disabled){border-color:var(--accent);background:#fff;transform:translateY(-1px)}
+
+      .vqa-badge{flex:1 1 320px;border:1px solid var(--border);border-radius:10px;padding:8px 12px;background:#f7f9fd;font-size:.78rem}
+      .vqa-top{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+      .vqa-big{font-size:1.9rem;font-weight:800;line-height:1}
+      .vqa-chip{border-radius:999px;padding:2px 9px;font-size:.68rem;font-weight:700;border:1px solid var(--border)}
+      .vqa-chip.bad{background:#fde8e8;border-color:#e3a3a3;color:#8a1c1c}.vqa-chip.warn{background:#fff4dc;border-color:#e6c36b;color:#7a5600}.vqa-chip.ok{background:#e4f6e8;border-color:#8cc99a;color:#17602b}
+      .vqa-bars{display:grid;grid-template-columns:auto 1fr auto;gap:2px 8px;margin:6px 0;align-items:center}
+      .vqa-track{height:7px;border-radius:4px;background:#dde4f2;overflow:hidden}.vqa-fill{height:100%;background:var(--accent)}
+      .vqa-facts{display:flex;gap:14px;flex-wrap:wrap;margin:4px 0;font-weight:600}.vqa-badge a{color:var(--accent);font-weight:600}.vqa-badge details{margin-top:6px;font-size:.72rem;color:var(--muted)}.vqa-badge ul{margin:4px 0 0 16px;padding:0}.vqa-badge .vqa-note{color:var(--muted);font-size:.7rem;margin-top:4px}
 
       /* Sections */
       #shot{max-width:100%;border:1px solid var(--border);display:block;margin:6px 0;border-radius:6px}
@@ -232,13 +231,9 @@
             <span class="muted">or</span>
             <select id="lessons" aria-label="Saved lessons" style="width:auto;min-width:200px"></select>
             <button id="load" type="button" hidden>Open</button>
-          </div>
-          <div class="welcome-card">
-            <div class="welcome-kicker">Vession Content Lab</div>
-            <h3>Turn an idea into a lesson students can see, hear, and explore.</h3>
-            <p>Start with one of our ready-made demos, load your own lesson, or use a pre-prompt to create a new video sequence, audio track, lesson, or full course.</p>
-            <div class="welcome-pills"><span class="welcome-pill">Visual teaching</span><span class="welcome-pill">Teacher audio</span><span class="welcome-pill">Interactive lessons</span><span class="welcome-pill">Course-ready</span></div>
-            <div id="sample-showcase" class="sample-showcase" aria-label="Ready-made demo lessons"></div>
+            <button id="analyze" type="button" title="Quality-check the selected lesson (VQA): scores, gaps, prompt feedback">Analyze lesson</button>
+            <div id="vqa-badge" class="vqa-badge" hidden aria-live="polite"></div>
+            <details id="vqa-legend" class="vqa-legend"><summary>What do these scores mean?</summary><p><strong>Works with Vession</strong>: can Vession actually play this file? Valid format, only supported features, objects and timing consistent.</p><p><strong>Teaching depth</strong>: does it explain step by step, cover the topics asked for, and check understanding with quiz questions?</p><p><strong>Immersive</strong>: motion, focus, things to touch, and how well the drawing fits the subject.</p><p><strong>Efficient</strong>: no repeated shapes, sensible pacing, no long silent gaps.</p><p><strong>Checked %</strong>: how much of that area could be judged from the file alone. Checks that need someone to watch the lesson, or a brief, are left out of the score; they are not counted as bad. Under 70% the score is marked provisional.</p><p>All scores are estimates from the file only, not proof of how well students learn.</p></details>
           </div>
           <div id="kit" class="kit" aria-labelledby="h-kit">
             <h3 id="h-kit">No lesson yet? Make one with an AI chat (ChatGPT, Claude, Gemini)</h3>

@@ -1,0 +1,2524 @@
+{
+ "schemaVersion": 1,
+ "metadata": {
+  "revision": 1,
+  "locale": "en-IN",
+  "division": "Compact demo",
+  "layout": 0,
+  "lessonId": "aviation-airfoil-angle-of-attack-demo-01",
+  "title": "Wing section and angle of attack",
+  "classLevel": 11,
+  "subject": "Aerospace Engineering",
+  "chapter": "Aerodynamics basics",
+  "objectives": [
+   "Name the parts of a wing section: leading edge, trailing edge, chord line and camber line.",
+   "Describe how increasing the angle of attack turns more air downward and increases lift, until a stall."
+  ],
+  "sourceRefs": [
+   "Section geometry from the NACA four-digit formula (Abbott and von Doenhoff, Theory of Wing Sections). Original authored illustration; not reviewed by an aerodynamics expert."
+  ]
+ },
+ "main": [
+  "profile",
+  "angle-of-attack"
+ ],
+ "scenes": [
+  {
+   "id": "profile",
+   "title": "Anatomy of a wing section",
+   "durationTicks": 300,
+   "view": [
+    720,
+    400
+   ],
+   "events": [
+    {
+     "tick": 0,
+     "op": "ADD",
+     "id": "content",
+     "kind": "reflowText",
+     "geom": [
+      2,
+      0,
+      "A wing section (aerofoil) is not a plain plate or ellipse. Its rounded front, curved top and thin tail all matter."
+     ],
+     "layer": 10,
+     "style": {}
+    },
+    {
+     "tick": 0,
+     "op": "ADD",
+     "id": "airfoil",
+     "kind": "path",
+     "geom": [
+      [
+       [
+        0,
+        220,
+        220
+       ],
+       [
+        3,
+        221,
+        219,
+        221,
+        215,
+        223,
+        213
+       ],
+       [
+        3,
+        225,
+        211,
+        229,
+        208,
+        234,
+        206
+       ],
+       [
+        3,
+        239,
+        204,
+        245,
+        201,
+        252,
+        199
+       ],
+       [
+        3,
+        259,
+        197,
+        268,
+        196,
+        277,
+        194
+       ],
+       [
+        3,
+        286,
+        193,
+        297,
+        191,
+        308,
+        190
+       ],
+       [
+        3,
+        319,
+        189,
+        331,
+        188,
+        343,
+        188
+       ],
+       [
+        3,
+        355,
+        188,
+        368,
+        189,
+        381,
+        189
+       ],
+       [
+        3,
+        394,
+        190,
+        407,
+        190,
+        420,
+        191
+       ],
+       [
+        3,
+        433,
+        192,
+        446,
+        194,
+        459,
+        195
+       ],
+       [
+        3,
+        472,
+        196,
+        485,
+        198,
+        497,
+        199
+       ],
+       [
+        3,
+        509,
+        201,
+        521,
+        202,
+        532,
+        204
+       ],
+       [
+        3,
+        543,
+        206,
+        553,
+        208,
+        562,
+        209
+       ],
+       [
+        3,
+        571,
+        211,
+        580,
+        212,
+        587,
+        213
+       ],
+       [
+        3,
+        594,
+        214,
+        600,
+        216,
+        605,
+        217
+       ],
+       [
+        3,
+        610,
+        218,
+        614,
+        219,
+        616,
+        219
+       ],
+       [
+        3,
+        619,
+        220,
+        619,
+        220,
+        620,
+        220
+       ],
+       [
+        3,
+        619,
+        220,
+        619,
+        220,
+        616,
+        220
+       ],
+       [
+        3,
+        614,
+        220,
+        610,
+        221,
+        605,
+        221
+       ],
+       [
+        3,
+        600,
+        222,
+        593,
+        223,
+        586,
+        223
+       ],
+       [
+        3,
+        579,
+        224,
+        570,
+        224,
+        561,
+        224
+       ],
+       [
+        3,
+        552,
+        225,
+        542,
+        225,
+        531,
+        226
+       ],
+       [
+        3,
+        520,
+        227,
+        508,
+        228,
+        496,
+        229
+       ],
+       [
+        3,
+        484,
+        230,
+        472,
+        230,
+        459,
+        231
+       ],
+       [
+        3,
+        446,
+        232,
+        433,
+        232,
+        420,
+        233
+       ],
+       [
+        3,
+        407,
+        234,
+        394,
+        235,
+        381,
+        235
+       ],
+       [
+        3,
+        368,
+        236,
+        356,
+        236,
+        344,
+        236
+       ],
+       [
+        3,
+        332,
+        236,
+        321,
+        237,
+        310,
+        237
+       ],
+       [
+        3,
+        299,
+        237,
+        289,
+        236,
+        280,
+        236
+       ],
+       [
+        3,
+        271,
+        236,
+        262,
+        236,
+        255,
+        235
+       ],
+       [
+        3,
+        248,
+        234,
+        241,
+        233,
+        236,
+        231
+       ],
+       [
+        3,
+        231,
+        230,
+        227,
+        228,
+        224,
+        226
+       ],
+       [
+        3,
+        221,
+        224,
+        221,
+        221,
+        220,
+        220
+       ],
+       [
+        4
+       ],
+       [
+        0,
+        220,
+        190
+       ],
+       [
+        0,
+        620,
+        250
+       ]
+      ]
+     ],
+     "layer": 2,
+     "style": {
+      "color": "black",
+      "fill": "#E8E8E8",
+      "width": 3,
+      "extended": {
+       "alt": "Cambered aerofoil section: rounded leading edge on the left, sharp trailing edge on the right"
+      }
+     }
+    },
+    {
+     "tick": 0,
+     "op": "REVEAL",
+     "id": "airfoil",
+     "duration": 30,
+     "mode": 0
+    },
+    {
+     "tick": 35,
+     "op": "ADD",
+     "id": "wind-0",
+     "kind": "arrow",
+     "geom": [
+      40,
+      130,
+      150,
+      130,
+      14
+     ],
+     "layer": 6,
+     "style": {
+      "color": "blue",
+      "width": 4
+     }
+    },
+    {
+     "tick": 35,
+     "op": "REVEAL",
+     "id": "wind-0",
+     "duration": 10,
+     "mode": 0
+    },
+    {
+     "tick": 35,
+     "op": "ADD",
+     "id": "wind-1",
+     "kind": "arrow",
+     "geom": [
+      40,
+      220,
+      150,
+      220,
+      14
+     ],
+     "layer": 6,
+     "style": {
+      "color": "blue",
+      "width": 4
+     }
+    },
+    {
+     "tick": 35,
+     "op": "REVEAL",
+     "id": "wind-1",
+     "duration": 10,
+     "mode": 0
+    },
+    {
+     "tick": 35,
+     "op": "ADD",
+     "id": "wind-2",
+     "kind": "arrow",
+     "geom": [
+      40,
+      310,
+      150,
+      310,
+      14
+     ],
+     "layer": 6,
+     "style": {
+      "color": "blue",
+      "width": 4
+     }
+    },
+    {
+     "tick": 35,
+     "op": "REVEAL",
+     "id": "wind-2",
+     "duration": 10,
+     "mode": 0
+    },
+    {
+     "tick": 45,
+     "op": "ADD",
+     "id": "wind-label",
+     "kind": "diagramText",
+     "geom": [
+      95,
+      100,
+      "Relative wind",
+      1
+     ],
+     "layer": 9,
+     "style": {
+      "fontSize": [
+       1,
+       22
+      ],
+      "color": "blue"
+     }
+    },
+    {
+     "tick": 45,
+     "op": "SET_TEXT",
+     "id": "content",
+     "text": "Air meets the wing from the front. Engineers call this the relative wind: it is the airflow as the wing sees it."
+    },
+    {
+     "tick": 80,
+     "op": "ADD",
+     "id": "le-dot",
+     "kind": "circle",
+     "geom": [
+      220,
+      220,
+      9
+     ],
+     "layer": 8,
+     "style": {
+      "color": "black",
+      "fill": "orange",
+      "width": 2,
+      "extended": {
+       "alt": "Leading edge"
+      }
+     }
+    },
+    {
+     "tick": 80,
+     "op": "REVEAL",
+     "id": "le-dot",
+     "duration": 8,
+     "mode": 2
+    },
+    {
+     "tick": 85,
+     "op": "ADD",
+     "id": "le-label",
+     "kind": "diagramText",
+     "geom": [
+      215,
+      275,
+      "Leading edge",
+      1
+     ],
+     "layer": 9,
+     "style": {
+      "fontSize": [
+       1,
+       22
+      ]
+     }
+    },
+    {
+     "tick": 85,
+     "op": "ADD",
+     "id": "te-label",
+     "kind": "diagramText",
+     "geom": [
+      625,
+      262,
+      "Trailing edge",
+      1
+     ],
+     "layer": 9,
+     "style": {
+      "fontSize": [
+       1,
+       22
+      ]
+     }
+    },
+    {
+     "tick": 85,
+     "op": "ADD",
+     "id": "te-dot",
+     "kind": "circle",
+     "geom": [
+      620,
+      220,
+      6
+     ],
+     "layer": 8,
+     "style": {
+      "color": "black",
+      "fill": "black",
+      "width": 1
+     }
+    },
+    {
+     "tick": 85,
+     "op": "SET_TEXT",
+     "id": "content",
+     "text": "The leading edge is rounded, so it can meet the air gently. The trailing edge is thin and tapered, so the air leaves smoothly."
+    },
+    {
+     "tick": 130,
+     "op": "ADD",
+     "id": "chord",
+     "kind": "path",
+     "geom": [
+      [
+       [
+        0,
+        220,
+        220
+       ],
+       [
+        1,
+        620,
+        220
+       ],
+       [
+        0,
+        220,
+        190
+       ],
+       [
+        0,
+        620,
+        250
+       ]
+      ]
+     ],
+     "layer": 3,
+     "style": {
+      "color": "black",
+      "width": 2,
+      "dash": [
+       10,
+       6
+      ]
+     }
+    },
+    {
+     "tick": 130,
+     "op": "REVEAL",
+     "id": "chord",
+     "duration": 15,
+     "mode": 0
+    },
+    {
+     "tick": 130,
+     "op": "SET_TEXT",
+     "id": "content",
+     "text": "The chord line is the straight line from the leading edge to the trailing edge. It is the wing section's reference direction."
+    },
+    {
+     "tick": 145,
+     "op": "ADD",
+     "id": "chord-label",
+     "kind": "diagramText",
+     "geom": [
+      420,
+      322,
+      "Chord line: leading edge to trailing edge",
+      1
+     ],
+     "layer": 9,
+     "style": {
+      "fontSize": [
+       1,
+       22
+      ]
+     }
+    },
+    {
+     "tick": 185,
+     "op": "ADD",
+     "id": "camber",
+     "kind": "path",
+     "geom": [
+      [
+       [
+        0,
+        220,
+        220
+       ],
+       [
+        3,
+        221,
+        220,
+        222,
+        220,
+        224,
+        220
+       ],
+       [
+        3,
+        227,
+        220,
+        230,
+        220,
+        235,
+        219
+       ],
+       [
+        3,
+        240,
+        219,
+        247,
+        218,
+        254,
+        217
+       ],
+       [
+        3,
+        261,
+        216,
+        270,
+        216,
+        279,
+        215
+       ],
+       [
+        3,
+        288,
+        215,
+        298,
+        215,
+        309,
+        214
+       ],
+       [
+        3,
+        320,
+        214,
+        331,
+        212,
+        343,
+        212
+       ],
+       [
+        3,
+        355,
+        212,
+        368,
+        212,
+        381,
+        212
+       ],
+       [
+        3,
+        394,
+        212,
+        407,
+        212,
+        420,
+        212
+       ],
+       [
+        3,
+        433,
+        212,
+        446,
+        213,
+        459,
+        213
+       ],
+       [
+        3,
+        472,
+        213,
+        485,
+        214,
+        497,
+        214
+       ],
+       [
+        3,
+        509,
+        214,
+        520,
+        215,
+        531,
+        215
+       ],
+       [
+        3,
+        542,
+        216,
+        552,
+        217,
+        561,
+        217
+       ],
+       [
+        3,
+        570,
+        218,
+        579,
+        218,
+        586,
+        218
+       ],
+       [
+        3,
+        593,
+        218,
+        600,
+        219,
+        605,
+        219
+       ],
+       [
+        3,
+        610,
+        219,
+        614,
+        220,
+        616,
+        220
+       ],
+       [
+        3,
+        619,
+        220,
+        619,
+        220,
+        620,
+        220
+       ],
+       [
+        0,
+        220,
+        190
+       ],
+       [
+        0,
+        620,
+        250
+       ]
+      ]
+     ],
+     "layer": 3,
+     "style": {
+      "color": "blue",
+      "width": 2,
+      "dash": [
+       3,
+       5
+      ]
+     }
+    },
+    {
+     "tick": 185,
+     "op": "REVEAL",
+     "id": "camber",
+     "duration": 20,
+     "mode": 0
+    },
+    {
+     "tick": 185,
+     "op": "SET_TEXT",
+     "id": "content",
+     "text": "The blue dotted camber line runs midway between the top and bottom surfaces. This wing section is curved (cambered), so it bends the passing air."
+    },
+    {
+     "tick": 200,
+     "op": "ADD",
+     "id": "camber-label",
+     "kind": "diagramText",
+     "geom": [
+      420,
+      160,
+      "Camber line (curved)",
+      1
+     ],
+     "layer": 9,
+     "style": {
+      "fontSize": [
+       1,
+       22
+      ],
+      "color": "blue"
+     }
+    },
+    {
+     "tick": 230,
+     "op": "ADD",
+     "id": "caption",
+     "kind": "reflowText",
+     "geom": [
+      4,
+      0,
+      "Section computed from the NACA 2412 formula (2% camber, 12% thick). Not a flight-test result."
+     ],
+     "layer": 10,
+     "style": {}
+    },
+    {
+     "tick": 240,
+     "op": "INTERACT",
+     "interaction": 1,
+     "mode": 4,
+     "object": "le-dot",
+     "target": null,
+     "prompt": "Tap the orange dot: the leading edge, where the air first meets the wing.",
+     "flags": 1,
+     "snap": 0,
+     "bounds": [],
+     "success": "The rounded leading edge divides the oncoming air so some flows over the top and some under the bottom.",
+     "retry": "Look for the small orange dot at the front (left) of the wing."
+    }
+   ]
+  },
+  {
+   "id": "angle-of-attack",
+   "title": "Turn the wing: angle of attack",
+   "durationTicks": 450,
+   "view": [
+    720,
+    420
+   ],
+   "events": [
+    {
+     "tick": 0,
+     "op": "ADD",
+     "id": "content",
+     "kind": "reflowText",
+     "geom": [
+      2,
+      0,
+      "Angle of attack is the angle between the chord line and the relative wind. We turn the wing about its middle and watch the flow."
+     ],
+     "layer": 10,
+     "style": {}
+    },
+    {
+     "tick": 0,
+     "op": "ADD",
+     "id": "airfoil",
+     "kind": "path",
+     "geom": [
+      [
+       [
+        0,
+        220,
+        220
+       ],
+       [
+        3,
+        221,
+        219,
+        221,
+        215,
+        223,
+        213
+       ],
+       [
+        3,
+        225,
+        211,
+        229,
+        208,
+        234,
+        206
+       ],
+       [
+        3,
+        239,
+        204,
+        245,
+        201,
+        252,
+        199
+       ],
+       [
+        3,
+        259,
+        197,
+        268,
+        196,
+        277,
+        194
+       ],
+       [
+        3,
+        286,
+        193,
+        297,
+        191,
+        308,
+        190
+       ],
+       [
+        3,
+        319,
+        189,
+        331,
+        188,
+        343,
+        188
+       ],
+       [
+        3,
+        355,
+        188,
+        368,
+        189,
+        381,
+        189
+       ],
+       [
+        3,
+        394,
+        190,
+        407,
+        190,
+        420,
+        191
+       ],
+       [
+        3,
+        433,
+        192,
+        446,
+        194,
+        459,
+        195
+       ],
+       [
+        3,
+        472,
+        196,
+        485,
+        198,
+        497,
+        199
+       ],
+       [
+        3,
+        509,
+        201,
+        521,
+        202,
+        532,
+        204
+       ],
+       [
+        3,
+        543,
+        206,
+        553,
+        208,
+        562,
+        209
+       ],
+       [
+        3,
+        571,
+        211,
+        580,
+        212,
+        587,
+        213
+       ],
+       [
+        3,
+        594,
+        214,
+        600,
+        216,
+        605,
+        217
+       ],
+       [
+        3,
+        610,
+        218,
+        614,
+        219,
+        616,
+        219
+       ],
+       [
+        3,
+        619,
+        220,
+        619,
+        220,
+        620,
+        220
+       ],
+       [
+        3,
+        619,
+        220,
+        619,
+        220,
+        616,
+        220
+       ],
+       [
+        3,
+        614,
+        220,
+        610,
+        221,
+        605,
+        221
+       ],
+       [
+        3,
+        600,
+        222,
+        593,
+        223,
+        586,
+        223
+       ],
+       [
+        3,
+        579,
+        224,
+        570,
+        224,
+        561,
+        224
+       ],
+       [
+        3,
+        552,
+        225,
+        542,
+        225,
+        531,
+        226
+       ],
+       [
+        3,
+        520,
+        227,
+        508,
+        228,
+        496,
+        229
+       ],
+       [
+        3,
+        484,
+        230,
+        472,
+        230,
+        459,
+        231
+       ],
+       [
+        3,
+        446,
+        232,
+        433,
+        232,
+        420,
+        233
+       ],
+       [
+        3,
+        407,
+        234,
+        394,
+        235,
+        381,
+        235
+       ],
+       [
+        3,
+        368,
+        236,
+        356,
+        236,
+        344,
+        236
+       ],
+       [
+        3,
+        332,
+        236,
+        321,
+        237,
+        310,
+        237
+       ],
+       [
+        3,
+        299,
+        237,
+        289,
+        236,
+        280,
+        236
+       ],
+       [
+        3,
+        271,
+        236,
+        262,
+        236,
+        255,
+        235
+       ],
+       [
+        3,
+        248,
+        234,
+        241,
+        233,
+        236,
+        231
+       ],
+       [
+        3,
+        231,
+        230,
+        227,
+        228,
+        224,
+        226
+       ],
+       [
+        3,
+        221,
+        224,
+        221,
+        221,
+        220,
+        220
+       ],
+       [
+        4
+       ],
+       [
+        0,
+        220,
+        190
+       ],
+       [
+        0,
+        620,
+        250
+       ]
+      ]
+     ],
+     "layer": 2,
+     "style": {
+      "color": "black",
+      "fill": "#E8E8E8",
+      "width": 3,
+      "extended": {
+       "alt": "Cambered aerofoil section: rounded leading edge on the left, sharp trailing edge on the right"
+      }
+     }
+    },
+    {
+     "tick": 0,
+     "op": "ADD",
+     "id": "chord",
+     "kind": "path",
+     "geom": [
+      [
+       [
+        0,
+        220,
+        220
+       ],
+       [
+        1,
+        620,
+        220
+       ],
+       [
+        0,
+        220,
+        190
+       ],
+       [
+        0,
+        620,
+        250
+       ]
+      ]
+     ],
+     "layer": 3,
+     "style": {
+      "color": "black",
+      "width": 2,
+      "dash": [
+       10,
+       6
+      ]
+     }
+    },
+    {
+     "tick": 0,
+     "op": "ADD",
+     "id": "camber",
+     "kind": "path",
+     "geom": [
+      [
+       [
+        0,
+        220,
+        220
+       ],
+       [
+        3,
+        221,
+        220,
+        222,
+        220,
+        224,
+        220
+       ],
+       [
+        3,
+        227,
+        220,
+        230,
+        220,
+        235,
+        219
+       ],
+       [
+        3,
+        240,
+        219,
+        247,
+        218,
+        254,
+        217
+       ],
+       [
+        3,
+        261,
+        216,
+        270,
+        216,
+        279,
+        215
+       ],
+       [
+        3,
+        288,
+        215,
+        298,
+        215,
+        309,
+        214
+       ],
+       [
+        3,
+        320,
+        214,
+        331,
+        212,
+        343,
+        212
+       ],
+       [
+        3,
+        355,
+        212,
+        368,
+        212,
+        381,
+        212
+       ],
+       [
+        3,
+        394,
+        212,
+        407,
+        212,
+        420,
+        212
+       ],
+       [
+        3,
+        433,
+        212,
+        446,
+        213,
+        459,
+        213
+       ],
+       [
+        3,
+        472,
+        213,
+        485,
+        214,
+        497,
+        214
+       ],
+       [
+        3,
+        509,
+        214,
+        520,
+        215,
+        531,
+        215
+       ],
+       [
+        3,
+        542,
+        216,
+        552,
+        217,
+        561,
+        217
+       ],
+       [
+        3,
+        570,
+        218,
+        579,
+        218,
+        586,
+        218
+       ],
+       [
+        3,
+        593,
+        218,
+        600,
+        219,
+        605,
+        219
+       ],
+       [
+        3,
+        610,
+        219,
+        614,
+        220,
+        616,
+        220
+       ],
+       [
+        3,
+        619,
+        220,
+        619,
+        220,
+        620,
+        220
+       ],
+       [
+        0,
+        220,
+        190
+       ],
+       [
+        0,
+        620,
+        250
+       ]
+      ]
+     ],
+     "layer": 3,
+     "style": {
+      "color": "blue",
+      "width": 2,
+      "dash": [
+       3,
+       5
+      ]
+     }
+    },
+    {
+     "tick": 5,
+     "op": "ADD",
+     "id": "flow-0",
+     "kind": "path",
+     "geom": [
+      [
+       [
+        0,
+        40,
+        70
+       ],
+       [
+        3,
+        150,
+        70,
+        250,
+        70,
+        330,
+        68
+       ],
+       [
+        3,
+        380,
+        66,
+        400,
+        66,
+        440,
+        66
+       ],
+       [
+        3,
+        560,
+        66,
+        620,
+        70,
+        700,
+        70
+       ]
+      ]
+     ],
+     "layer": 4,
+     "style": {
+      "color": "blue",
+      "width": 2
+     }
+    },
+    {
+     "tick": 5,
+     "op": "REVEAL",
+     "id": "flow-0",
+     "duration": 25,
+     "mode": 0
+    },
+    {
+     "tick": 5,
+     "op": "ADD",
+     "id": "flow-1",
+     "kind": "path",
+     "geom": [
+      [
+       [
+        0,
+        40,
+        105
+       ],
+       [
+        3,
+        150,
+        105,
+        250,
+        105,
+        330,
+        103
+       ],
+       [
+        3,
+        380,
+        101,
+        400,
+        101,
+        440,
+        101
+       ],
+       [
+        3,
+        560,
+        101,
+        620,
+        105,
+        700,
+        105
+       ]
+      ]
+     ],
+     "layer": 4,
+     "style": {
+      "color": "blue",
+      "width": 2
+     }
+    },
+    {
+     "tick": 5,
+     "op": "REVEAL",
+     "id": "flow-1",
+     "duration": 25,
+     "mode": 0
+    },
+    {
+     "tick": 5,
+     "op": "ADD",
+     "id": "flow-2",
+     "kind": "path",
+     "geom": [
+      [
+       [
+        0,
+        40,
+        140
+       ],
+       [
+        3,
+        150,
+        140,
+        250,
+        140,
+        330,
+        134
+       ],
+       [
+        3,
+        380,
+        128,
+        400,
+        128,
+        440,
+        128
+       ],
+       [
+        3,
+        560,
+        128,
+        620,
+        140,
+        700,
+        140
+       ]
+      ]
+     ],
+     "layer": 4,
+     "style": {
+      "color": "blue",
+      "width": 2
+     }
+    },
+    {
+     "tick": 5,
+     "op": "REVEAL",
+     "id": "flow-2",
+     "duration": 25,
+     "mode": 0
+    },
+    {
+     "tick": 5,
+     "op": "ADD",
+     "id": "flow-3",
+     "kind": "path",
+     "geom": [
+      [
+       [
+        0,
+        40,
+        300
+       ],
+       [
+        3,
+        150,
+        300,
+        250,
+        300,
+        330,
+        304
+       ],
+       [
+        3,
+        380,
+        308,
+        400,
+        308,
+        440,
+        308
+       ],
+       [
+        3,
+        560,
+        308,
+        620,
+        300,
+        700,
+        300
+       ]
+      ]
+     ],
+     "layer": 4,
+     "style": {
+      "color": "blue",
+      "width": 2
+     }
+    },
+    {
+     "tick": 5,
+     "op": "REVEAL",
+     "id": "flow-3",
+     "duration": 25,
+     "mode": 0
+    },
+    {
+     "tick": 5,
+     "op": "ADD",
+     "id": "flow-4",
+     "kind": "path",
+     "geom": [
+      [
+       [
+        0,
+        40,
+        330
+       ],
+       [
+        3,
+        150,
+        330,
+        250,
+        330,
+        330,
+        332
+       ],
+       [
+        3,
+        380,
+        333,
+        400,
+        333,
+        440,
+        333
+       ],
+       [
+        3,
+        560,
+        333,
+        620,
+        330,
+        700,
+        330
+       ]
+      ]
+     ],
+     "layer": 4,
+     "style": {
+      "color": "blue",
+      "width": 2
+     }
+    },
+    {
+     "tick": 5,
+     "op": "REVEAL",
+     "id": "flow-4",
+     "duration": 25,
+     "mode": 0
+    },
+    {
+     "tick": 5,
+     "op": "ADD",
+     "id": "flow-5",
+     "kind": "path",
+     "geom": [
+      [
+       [
+        0,
+        40,
+        360
+       ],
+       [
+        3,
+        150,
+        360,
+        250,
+        360,
+        330,
+        362
+       ],
+       [
+        3,
+        380,
+        363,
+        400,
+        363,
+        440,
+        363
+       ],
+       [
+        3,
+        560,
+        363,
+        620,
+        360,
+        700,
+        360
+       ]
+      ]
+     ],
+     "layer": 4,
+     "style": {
+      "color": "blue",
+      "width": 2
+     }
+    },
+    {
+     "tick": 5,
+     "op": "REVEAL",
+     "id": "flow-5",
+     "duration": 25,
+     "mode": 0
+    },
+    {
+     "tick": 5,
+     "op": "ADD",
+     "id": "flow-note",
+     "kind": "diagramText",
+     "geom": [
+      20,
+      40,
+      "Illustrative streamlines, not computed",
+      0
+     ],
+     "layer": 9,
+     "style": {
+      "fontSize": [
+       1,
+       20
+      ],
+      "color": "blue"
+     }
+    },
+    {
+     "tick": 5,
+     "op": "SET_TEXT",
+     "id": "content",
+     "text": "At 0° the cambered wing still bends the air slightly: the streamlines leave a little lower than they arrived, and there is a small lift."
+    },
+    {
+     "tick": 10,
+     "op": "ADD",
+     "id": "aoa",
+     "kind": "diagramText",
+     "geom": [
+      700,
+      412,
+      "Angle of attack: 0°",
+      2
+     ],
+     "layer": 9,
+     "style": {
+      "fontSize": [
+       1,
+       26
+      ]
+     }
+    },
+    {
+     "tick": 15,
+     "op": "ADD",
+     "id": "lift",
+     "kind": "arrow",
+     "geom": [
+      420,
+      196,
+      420,
+      150,
+      14
+     ],
+     "layer": 6,
+     "style": {
+      "color": "orange",
+      "width": 5
+     }
+    },
+    {
+     "tick": 15,
+     "op": "ADD",
+     "id": "lift-label",
+     "kind": "diagramText",
+     "geom": [
+      442,
+      170,
+      "Lift",
+      0
+     ],
+     "layer": 9,
+     "style": {
+      "fontSize": [
+       1,
+       22
+      ],
+      "color": "orange"
+     }
+    },
+    {
+     "tick": 80,
+     "op": "ANIMATE",
+     "id": "airfoil",
+     "property": 2,
+     "to": 80,
+     "duration": 30,
+     "easing": 3
+    },
+    {
+     "tick": 80,
+     "op": "ANIMATE",
+     "id": "chord",
+     "property": 2,
+     "to": 80,
+     "duration": 30,
+     "easing": 3
+    },
+    {
+     "tick": 80,
+     "op": "ANIMATE",
+     "id": "camber",
+     "property": 2,
+     "to": 80,
+     "duration": 30,
+     "easing": 3
+    },
+    {
+     "tick": 80,
+     "op": "MORPH",
+     "id": "flow-0",
+     "geom": [
+      [
+       [
+        0,
+        40,
+        70
+       ],
+       [
+        3,
+        150,
+        68,
+        250,
+        61,
+        330,
+        61
+       ],
+       [
+        3,
+        380,
+        61,
+        400,
+        61,
+        440,
+        61
+       ],
+       [
+        3,
+        560,
+        61,
+        620,
+        72,
+        700,
+        80
+       ]
+      ]
+     ],
+     "duration": 30,
+     "easing": 3
+    },
+    {
+     "tick": 80,
+     "op": "MORPH",
+     "id": "flow-1",
+     "geom": [
+      [
+       [
+        0,
+        40,
+        105
+       ],
+       [
+        3,
+        150,
+        103,
+        250,
+        96,
+        330,
+        96
+       ],
+       [
+        3,
+        380,
+        96,
+        400,
+        96,
+        440,
+        96
+       ],
+       [
+        3,
+        560,
+        96,
+        620,
+        107,
+        700,
+        115
+       ]
+      ]
+     ],
+     "duration": 30,
+     "easing": 3
+    },
+    {
+     "tick": 80,
+     "op": "MORPH",
+     "id": "flow-2",
+     "geom": [
+      [
+       [
+        0,
+        40,
+        140
+       ],
+       [
+        3,
+        150,
+        138,
+        250,
+        131,
+        330,
+        127
+       ],
+       [
+        3,
+        380,
+        122,
+        400,
+        122,
+        440,
+        122
+       ],
+       [
+        3,
+        560,
+        122,
+        620,
+        142,
+        700,
+        150
+       ]
+      ]
+     ],
+     "duration": 30,
+     "easing": 3
+    },
+    {
+     "tick": 80,
+     "op": "MORPH",
+     "id": "flow-3",
+     "geom": [
+      [
+       [
+        0,
+        40,
+        300
+       ],
+       [
+        3,
+        150,
+        298,
+        250,
+        291,
+        330,
+        298
+       ],
+       [
+        3,
+        380,
+        305,
+        400,
+        305,
+        440,
+        305
+       ],
+       [
+        3,
+        560,
+        305,
+        620,
+        302,
+        700,
+        310
+       ]
+      ]
+     ],
+     "duration": 30,
+     "easing": 3
+    },
+    {
+     "tick": 80,
+     "op": "MORPH",
+     "id": "flow-4",
+     "geom": [
+      [
+       [
+        0,
+        40,
+        330
+       ],
+       [
+        3,
+        150,
+        328,
+        250,
+        321,
+        330,
+        326
+       ],
+       [
+        3,
+        380,
+        330,
+        400,
+        330,
+        440,
+        330
+       ],
+       [
+        3,
+        560,
+        330,
+        620,
+        332,
+        700,
+        340
+       ]
+      ]
+     ],
+     "duration": 30,
+     "easing": 3
+    },
+    {
+     "tick": 80,
+     "op": "MORPH",
+     "id": "flow-5",
+     "geom": [
+      [
+       [
+        0,
+        40,
+        360
+       ],
+       [
+        3,
+        150,
+        358,
+        250,
+        351,
+        330,
+        356
+       ],
+       [
+        3,
+        380,
+        360,
+        400,
+        360,
+        440,
+        360
+       ],
+       [
+        3,
+        560,
+        360,
+        620,
+        362,
+        700,
+        370
+       ]
+      ]
+     ],
+     "duration": 30,
+     "easing": 3
+    },
+    {
+     "tick": 80,
+     "op": "ANIMATE",
+     "id": "lift",
+     "property": 3,
+     "to": 1200,
+     "duration": 30,
+     "easing": 3
+    },
+    {
+     "tick": 80,
+     "op": "SET_TEXT",
+     "id": "content",
+     "text": "Tilt the nose up by 8°. The wing now turns more air downward, so the streamlines leave steeper and the lift arrow is longer. (Qualitative: no number is predicted.)"
+    },
+    {
+     "tick": 110,
+     "op": "SET_TEXT",
+     "id": "aoa",
+     "text": "Angle of attack: 8°"
+    },
+    {
+     "tick": 170,
+     "op": "ANIMATE",
+     "id": "airfoil",
+     "property": 2,
+     "to": 160,
+     "duration": 30,
+     "easing": 3
+    },
+    {
+     "tick": 170,
+     "op": "ANIMATE",
+     "id": "chord",
+     "property": 2,
+     "to": 160,
+     "duration": 30,
+     "easing": 3
+    },
+    {
+     "tick": 170,
+     "op": "ANIMATE",
+     "id": "camber",
+     "property": 2,
+     "to": 160,
+     "duration": 30,
+     "easing": 3
+    },
+    {
+     "tick": 170,
+     "op": "MORPH",
+     "id": "flow-0",
+     "geom": [
+      [
+       [
+        0,
+        40,
+        70
+       ],
+       [
+        3,
+        150,
+        67,
+        250,
+        52,
+        330,
+        55
+       ],
+       [
+        3,
+        380,
+        57,
+        400,
+        57,
+        440,
+        57
+       ],
+       [
+        3,
+        560,
+        57,
+        620,
+        75,
+        700,
+        91
+       ]
+      ]
+     ],
+     "duration": 30,
+     "easing": 3
+    },
+    {
+     "tick": 170,
+     "op": "MORPH",
+     "id": "flow-1",
+     "geom": [
+      [
+       [
+        0,
+        40,
+        105
+       ],
+       [
+        3,
+        150,
+        102,
+        250,
+        87,
+        330,
+        90
+       ],
+       [
+        3,
+        380,
+        92,
+        400,
+        92,
+        440,
+        92
+       ],
+       [
+        3,
+        560,
+        92,
+        620,
+        110,
+        700,
+        126
+       ]
+      ]
+     ],
+     "duration": 30,
+     "easing": 3
+    },
+    {
+     "tick": 170,
+     "op": "MORPH",
+     "id": "flow-2",
+     "geom": [
+      [
+       [
+        0,
+        40,
+        140
+       ],
+       [
+        3,
+        150,
+        137,
+        250,
+        122,
+        330,
+        119
+       ],
+       [
+        3,
+        380,
+        116,
+        400,
+        116,
+        440,
+        116
+       ],
+       [
+        3,
+        560,
+        116,
+        620,
+        145,
+        700,
+        161
+       ]
+      ]
+     ],
+     "duration": 30,
+     "easing": 3
+    },
+    {
+     "tick": 170,
+     "op": "MORPH",
+     "id": "flow-3",
+     "geom": [
+      [
+       [
+        0,
+        40,
+        300
+       ],
+       [
+        3,
+        150,
+        297,
+        250,
+        282,
+        330,
+        292
+       ],
+       [
+        3,
+        380,
+        302,
+        400,
+        302,
+        440,
+        302
+       ],
+       [
+        3,
+        560,
+        302,
+        620,
+        305,
+        700,
+        321
+       ]
+      ]
+     ],
+     "duration": 30,
+     "easing": 3
+    },
+    {
+     "tick": 170,
+     "op": "MORPH",
+     "id": "flow-4",
+     "geom": [
+      [
+       [
+        0,
+        40,
+        330
+       ],
+       [
+        3,
+        150,
+        327,
+        250,
+        312,
+        330,
+        320
+       ],
+       [
+        3,
+        380,
+        327,
+        400,
+        327,
+        440,
+        327
+       ],
+       [
+        3,
+        560,
+        327,
+        620,
+        335,
+        700,
+        351
+       ]
+      ]
+     ],
+     "duration": 30,
+     "easing": 3
+    },
+    {
+     "tick": 170,
+     "op": "MORPH",
+     "id": "flow-5",
+     "geom": [
+      [
+       [
+        0,
+        40,
+        360
+       ],
+       [
+        3,
+        150,
+        357,
+        250,
+        342,
+        330,
+        350
+       ],
+       [
+        3,
+        380,
+        357,
+        400,
+        357,
+        440,
+        357
+       ],
+       [
+        3,
+        560,
+        357,
+        620,
+        365,
+        700,
+        381
+       ]
+      ]
+     ],
+     "duration": 30,
+     "easing": 3
+    },
+    {
+     "tick": 170,
+     "op": "ANIMATE",
+     "id": "lift",
+     "property": 3,
+     "to": 1400,
+     "duration": 30,
+     "easing": 3
+    },
+    {
+     "tick": 170,
+     "op": "SET_TEXT",
+     "id": "content",
+     "text": "At 16° the air is turned even more. In real flight smooth flow can break away from the top surface beyond a critical angle (a stall), and lift then falls. This sketch does not model that."
+    },
+    {
+     "tick": 200,
+     "op": "SET_TEXT",
+     "id": "aoa",
+     "text": "Angle of attack: 16°"
+    },
+    {
+     "tick": 260,
+     "op": "ADD",
+     "id": "caption",
+     "kind": "reflowText",
+     "geom": [
+      4,
+      0,
+      "The angle shown is the rotation of the wing section; streamlines and the lift arrow are illustrative, not a flow simulation."
+     ],
+     "layer": 10,
+     "style": {}
+    },
+    {
+     "tick": 280,
+     "op": "INTERACT",
+     "interaction": 2,
+     "mode": 4,
+     "object": "airfoil",
+     "target": null,
+     "prompt": "Tap the wing section to see why its curved shape matters.",
+     "flags": 1,
+     "snap": 0,
+     "bounds": [],
+     "success": "A curved (cambered) wing section turns the air downward even at 0° angle of attack, so it can lift at 0°; a flat plate cannot.",
+     "retry": "Tap the grey wing shape in the middle of the picture."
+    },
+    {
+     "tick": 330,
+     "op": "QUESTION_SHOW",
+     "question": "q-aoa-lift",
+     "policy": 1
+    },
+    {
+     "tick": 380,
+     "op": "SET_TEXT",
+     "id": "content",
+     "text": "Summary: a recognisable wing section has a rounded leading edge, a thin trailing edge and camber. Increasing angle of attack turns more air downward and raises lift until a stall."
+    }
+   ]
+  }
+ ],
+ "questions": [
+  {
+   "id": "q-aoa-lift",
+   "kind": 1,
+   "prompt": "For a wing flying below its stall angle, what generally happens to lift when the angle of attack is increased a little?",
+   "options": [
+    "Lift increases",
+    "Lift decreases",
+    "Lift stays exactly the same",
+    "The wing stops moving through the air"
+   ],
+   "correct": 0,
+   "explanation": "A larger angle of attack turns more air downward, so lift generally increases. Beyond the critical (stall) angle, smooth flow separates and lift falls.",
+   "concept": "angle-of-attack-and-lift"
+  }
+ ],
+ "assets": [],
+ "simulations": [],
+ "narration": []
+}

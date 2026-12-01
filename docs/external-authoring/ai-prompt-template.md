@@ -40,6 +40,13 @@ template in [`lessons/templates/`](../../lessons/templates/README.md).
 > - Prefer acting on the real object (tap it, drag it, drop it) over a control beside it. Do not add
 >   an interaction for decoration, and never add a timer or a penalty for retrying.
 > - Add the assessment the brief asks for. It sits after the timeline and is not part of the duration.
+> - Keep abstract diagrams simple, but for a real object (an organ, a mechanism, a crystal, a wing)
+>   draw its recognisable silhouette and the internal regions that explain it as closed `path` objects
+>   (contract §5a), each region its own object with its own `id` so it can be tapped, highlighted or
+>   moved. Do not replace required structure with boxes or a generic icon. Use black on white with a
+>   few purposeful tints, never colour alone. State simplifications. Do not invent anatomy, physics or
+>   lattice geometry; if you cannot draw a detail reliably, say so under `risks`. Reusable native
+>   illustrations are in `lessons/catalog/`.
 >
 > **Boundaries.**
 > - Use only the operations, object kinds, enum values and fields in the contract. Do not invent an

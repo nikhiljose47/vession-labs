@@ -3,7 +3,7 @@
 Append to the universal Vession pre-prompt. This overlay specializes teaching, not the codec/schema. Use only features supported by the real installed version.
 
 ## Preferred representations
-Layered cell diagrams, organelles, branching processes, life cycles. Select the simplest representation that reveals the relationship; use 2.5D only for meaningful spatial insight. If a capability is missing, use labeled 2D projections, sequential cutaways or a guided animation rather than heavy raster frames.
+Layered cell diagrams, organelles, branching processes, life cycles. Keep abstract relationships simple, but do not simplify away structure needed to recognise a real object. Draw cells, organelles and organisms as recognisable closed-path outlines with membrane-bound regions as separate selectable objects; keep process diagrams (cycles, pathways) simple. Otherwise select the simplest representation that reveals the relationship; use 2.5D only for meaningful spatial insight. If a capability is missing, use labeled 2D projections, sequential cutaways or a guided animation rather than heavy raster frames.
 
 ## Object-first interaction
 Tap organelles or move a labeled molecule through a membrane. Begin with a prediction, make the target object itself manipulable where feasible, constrain input to valid states, update linked labels or values immediately, and explain the outcome. Include reset and a non-gesture alternative where supported. If the interaction is unavailable, demonstrate the change with a deterministic animation and mark the limitation.

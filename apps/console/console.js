@@ -9,7 +9,7 @@ const $ = (id) => document.getElementById(id);
 const state = { ref: null, selection: 0, player: null, shotUrl: null };
 let audio = null;
 let audioRef = null;
-const BUSY_BUTTONS = ['audio-plan', 'inspect', 'doctor', 'validate', 'compile', 'cplay', 'rebuild', 'review', 'create', 'load', 'save'];
+const BUSY_BUTTONS = ['audio-plan', 'inspect', 'doctor', 'validate', 'compile', 'cplay', 'rebuild', 'review', 'analyze', 'create', 'load', 'save'];
 
 async function api(path, body) {
   const options = body === undefined
@@ -307,19 +307,6 @@ async function refreshLessons(select, autoLoad = false) {
     option.textContent = `${lesson.id}  (${where})`;
     pick.append(option);
   }
-  const showcase = $('sample-showcase');
-  if (showcase) {
-    showcase.replaceChildren();
-    for (const lesson of lessons.filter(item => item.dir === 'samples')) {
-      const card = document.createElement('button');
-      card.type = 'button'; card.className = 'sample-card';
-      const title = document.createElement('strong'); title.textContent = lesson.id.replaceAll('-', ' ');
-      const detail = document.createElement('span'); detail.textContent = `${lesson.audio ? 'Audio included' : 'Visual demo'} · Click to load`;
-      card.append(title, detail);
-      card.addEventListener('click', () => { pick.value = lesson.ref; pick.dispatchEvent(new Event('change')); });
-      showcase.append(card);
-    }
-  }
   const first = select || lessons[0]?.ref || '';
   if (first) pick.value = first;
   if (autoLoad && first) await openLesson(first);
@@ -333,6 +320,7 @@ async function openLesson(ref) {
   $('source').value = text;
   setCurrent(ref, false);
   showNotes([]);
+  $('vqa-badge').hidden = true;
   if (ref.startsWith('samples/')) {
     // A sample is a folder: the lesson, its narration.txt and any shipped audio load together.
     const selection = state.selection;
@@ -412,8 +400,46 @@ async function runJob(payload) {
   }
 }
 
+const vqaEl = () => $('vqa-badge');
+function vqaPut(parent, tag, text, cls) { const el = document.createElement(tag); el.textContent = text; if (cls) el.className = cls; parent.append(el); return el; }
+async function showVqa(run) {
+  const box = vqaEl();
+  try {
+    const { report: r, markdown } = await api(`/api/vqa?run=${encodeURIComponent(run)}`);
+    box.replaceChildren();
+    const top = vqaPut(box, 'div', '', 'vqa-top');
+    vqaPut(top, 'span', r.overall === null ? 'n/a' : `${Math.round(r.overall)}%`, 'vqa-big');
+    vqaPut(top, 'span', 'overall' + (r.provisional ? ' (provisional)' : ''));
+    vqaPut(top, 'span', r.gate, 'vqa-chip ' + (r.gate === 'BLOCKED' ? 'bad' : r.gate === 'NEEDS REVIEW' ? 'warn' : 'ok'));
+    const blockers = r.findings.filter((f) => f.severity === 'blocker').length + r.systemGaps.length;
+    vqaPut(top, 'span', blockers ? `${blockers} blocker(s)` : 'no blockers', 'vqa-chip ' + (blockers ? 'bad' : 'ok'));
+    const bars = vqaPut(box, 'div', '', 'vqa-bars');
+    const names = { compatibility: 'Works with Vession', education: 'Teaching depth', immersion: 'Immersive', efficiency: 'Efficient' };
+    for (const key of Object.keys(names)) {
+      const d = r.scores[key];
+      vqaPut(bars, 'span', names[key]);
+      const track = vqaPut(bars, 'span', '', 'vqa-track');
+      const fill = vqaPut(track, 'span', '', 'vqa-fill'); fill.style.display = 'block'; fill.style.width = `${d.score === null ? 0 : Math.round(d.score)}%`;
+      vqaPut(bars, 'span', d.score === null ? 'n/a' : `${Math.round(d.score)}% (checked ${Math.round(d.coverage * 100)}%)`);
+    }
+    const facts = vqaPut(box, 'div', '', 'vqa-facts');
+    vqaPut(facts, 'span', `.ves file size: ${r.metrics.compiledBytes === null ? 'unknown' : (r.metrics.compiledBytes / 1024).toFixed(1) + ' KB'}`);
+    vqaPut(facts, 'span', `Problems: ${r.findings.length + r.systemGaps.length}`);
+    vqaPut(facts, 'span', `Quizzes: ${r.metrics.questions}`);
+    const link = vqaPut(box, 'a', 'Open full report');
+    link.href = URL.createObjectURL(new Blob([markdown], { type: 'text/plain;charset=utf-8' })); link.target = '_blank'; link.rel = 'noopener';
+    vqaPut(box, 'span', `  saved at reports/${run}/vqa-report.md`, 'vqa-note');
+    const next = r.improvementPlan.slice(0, 3);
+    if (next.length) { vqaPut(box, 'div', 'What to improve first'); const ul = vqaPut(box, 'ul', ''); for (const p of next) vqaPut(ul, 'li', p.action); }
+    vqaPut(box, 'div', 'Heuristic estimate from the source only; not rendered or human-reviewed. Full report in the Review result panel.', 'vqa-note');
+    box.hidden = false;
+    $('result').hidden = false; $('report').hidden = false; $('report').textContent = markdown;
+  } catch { box.hidden = true; }
+}
+
 async function showResult(job) {
   if (!job.runId) return;
+  if (job.action === 'analyze') { await showVqa(job.runId); return; }
   try {
     const { text } = await api(`/api/report?run=${encodeURIComponent(job.runId)}`);
     $('result').hidden = false;
@@ -490,7 +516,7 @@ async function preview(ref, selection) {
   }
 }
 
-for (const action of ['validate', 'review', 'audio-plan', 'inspect']) {
+for (const action of ['validate', 'review', 'analyze', 'audio-plan', 'inspect']) {
   $(action).addEventListener('click', async () => {
     const ref = ensureLesson();
     if (!ref) return;

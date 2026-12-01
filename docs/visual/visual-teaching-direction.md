@@ -52,3 +52,14 @@ here implements bulk generation, publishing or a database.
 ## How agents consume this
 Read this file, the layout and animation rules, the academic visual profile for the brief, and copy the nearest template. Finish
 with the [visual rubric](visual-teaching-quality-rubric.md) and list what a person must still check on a rendered lesson.
+
+## Visual fidelity for real objects (v0.1 upgrade)
+Applies to every subject; it adds no runtime feature. Keep abstract diagrams simple, but draw a real object (organ, mechanism, wing,
+crystal, circuit part) with a recognisable closed-path silhouette and the internal regions that explain it, each its own object so it can
+be selected, highlighted or moved. Start from `lessons/catalog/` when an entry exists, and expand it with `lessons/catalog/instantiate.mjs`
+instead of redrawing. Use black on white with few purposeful tints, never colour as the only cue; state simplifications and "not to scale";
+do not invent anatomy, physics or geometry, and do not use `FOCUS` dimming as the only emphasis (unverified).
+
+**Review criterion (Caretaker `improve` and `review`).** The source must express the domain detail the objective needs before it is
+compiled. If a render looks poor because the source is poor (boxes for an organ, a symbol for a mechanism), **reauthor the source**; do not
+ask for a runtime, schema or opcode change. Report any detail that could not be drawn reliably rather than approximating it silently.

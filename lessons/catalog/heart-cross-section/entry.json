@@ -1,0 +1,267 @@
+{ "key": "heart-cross-section", "domain": "anatomy", "purpose": "Frontal cut-away of the human heart: four chambers, septum, four valves, great vessels, chordae and papillary muscles.", "units": "logical units, y down; local box x 100..560, y 30..516 (vessel stubs reach x 560, y 30)", "orientation": "Conventional anatomical diagram: the patient's RIGHT is the viewer's LEFT. Apex points down and slightly to the viewer's right (patient's left).", "regions": { "myocardium": [ "myocardium"
+  ], "chambers": [ "ra", "la", "rv", "lv"
+  ], "septum": [ "septum"
+  ], "valves": [ "tricuspid", "mitral", "pulmonary-valve", "aortic-valve"
+  ], "vessels": [ "svc", "ivc", "pulmonary-trunk", "aorta", "pulmonary-vein-upper", "pulmonary-vein-lower"
+  ], "supports": [ "papillary-r", "papillary-l1", "papillary-l2", "chordae-r", "chordae-l"
+  ]
+ }, "idMap": "Parts are the ids listed in `parts`; vessels have a `<id>-wall` black outline stroke under the coloured lumen `<id>`. Interact with the lumen id, the chambers and the valves. Instantiate with a prefix to keep ids unique.", "ports": { "svc-in": [ 175, 30
+  ], "ivc-in": [ 108, 440
+  ], "pa-left-out": [ 232, 100
+  ], "pa-right-out": [ 318, 92
+  ], "aorta-out": [ 490, 160
+  ], "pv-upper-in": [ 560, 190
+  ], "pv-lower-in": [ 560, 250
+  ]
+ }, "labelAnchors": { "ra": [ 198, 240
+  ], "la": [ 420, 232
+  ], "rv": [ 236, 372
+  ], "lv": [ 392, 392
+  ], "septum": [ 311, 400
+  ], "tricuspid": [ 207, 302
+  ], "mitral": [ 415, 302
+  ], "pulmonary-valve": [ 279, 316
+  ], "aortic-valve": [ 342, 316
+  ]
+ }, "layers": "myocardium 0, vessel walls 1, vessel lumens 2, chambers 3, septum 4, valves and supports 5. Put flow markers at 6+ and labels at 8+.", "colour": "Blue tint = oxygen-poor, red tint = oxygen-rich. This is a teaching convention, not literal blood colour. Every region also has a text label, so colour is never the only cue. Tints are #RRGGBB, which the schema allows.", "simplifications": [ "Schematic positions: pulmonary trunk and aorta rise through the grey band between the atria; in life the trunk is anterior.", "Valves are drawn as two leaflet curves (in the frontal section a tricuspid valve has three leaflets). They are shown open; draw a straight line for closed.", "Wall thickness is indicative: LV about 40 units, RV about 16, septum about 30. Not to scale.", "Papillary muscles and chordae are simplified to one or two each."
+ ], "reference": "Original schematic by this project, composed from the standard frontal-section diagram found in introductory anatomy texts. No third-party artwork or SVG was imported; no licence is carried.", "reviewStatus": "NOT reviewed by an anatomy subject expert. Pending.", "parts": [
+  { "id": "myocardium", "region": "myocardium", "kind": "path", "layer": 0, "style": { "color": "black", "fill": "#D9D9D9", "width": 3
+   }, "geom": [ [ [ 0, 120, 245
+     ], [ 3, 112, 185, 150, 150, 215, 150
+     ], [ 3, 250, 150, 275, 160, 300, 170
+     ], [ 3, 330, 160, 365, 150, 410, 150
+     ], [ 3, 470, 150, 505, 195, 500, 255
+     ], [ 3, 512, 335, 480, 420, 428, 462
+     ], [ 3, 395, 492, 365, 510, 340, 516
+     ], [ 3, 315, 498, 280, 475, 240, 440
+     ], [ 3, 175, 385, 125, 320, 120, 245
+     ], [ 4
+     ]
+    ]
+   ]
+  },
+  { "id": "svc-wall", "region": "vessel", "kind": "path", "geom": [ [ [ 0, 175, 30
+     ], [ 1, 175, 195
+     ]
+    ]
+   ], "layer": 1, "style": { "color": "black", "width": 34
+   }
+  },
+  { "id": "svc", "region": "vessel", "kind": "path", "geom": [ [ [ 0, 175, 30
+     ], [ 1, 175, 195
+     ]
+    ]
+   ], "layer": 2, "style": { "color": "#9CC0EA", "width": 26
+   }
+  },
+  { "id": "ivc-wall", "region": "vessel", "kind": "path", "geom": [ [ [ 0, 108, 440
+     ], [ 1, 108, 335
+     ], [ 3, 108, 300, 125, 285, 152, 278
+     ]
+    ]
+   ], "layer": 1, "style": { "color": "black", "width": 34
+   }
+  },
+  { "id": "ivc", "region": "vessel", "kind": "path", "geom": [ [ [ 0, 108, 440
+     ], [ 1, 108, 335
+     ], [ 3, 108, 300, 125, 285, 152, 278
+     ]
+    ]
+   ], "layer": 2, "style": { "color": "#9CC0EA", "width": 26
+   }
+  },
+  { "id": "pulmonary-trunk-wall", "region": "vessel", "kind": "path", "geom": [ [ [ 0, 279, 335
+     ], [ 1, 279, 150
+     ], [ 3, 279, 120, 255, 110, 232, 100
+     ], [ 0, 279, 150
+     ], [ 3, 279, 120, 300, 108, 318, 92
+     ]
+    ]
+   ], "layer": 1, "style": { "color": "black", "width": 34
+   }
+  },
+  { "id": "pulmonary-trunk", "region": "vessel", "kind": "path", "geom": [ [ [ 0, 279, 335
+     ], [ 1, 279, 150
+     ], [ 3, 279, 120, 255, 110, 232, 100
+     ], [ 0, 279, 150
+     ], [ 3, 279, 120, 300, 108, 318, 92
+     ]
+    ]
+   ], "layer": 2, "style": { "color": "#9CC0EA", "width": 26
+   }
+  },
+  { "id": "aorta-wall", "region": "vessel", "kind": "path", "geom": [ [ [ 0, 342, 335
+     ], [ 1, 342, 175
+     ], [ 3, 342, 110, 395, 80, 440, 105
+     ], [ 3, 470, 122, 485, 140, 490, 160
+     ]
+    ]
+   ], "layer": 1, "style": { "color": "black", "width": 34
+   }
+  },
+  { "id": "aorta", "region": "vessel", "kind": "path", "geom": [ [ [ 0, 342, 335
+     ], [ 1, 342, 175
+     ], [ 3, 342, 110, 395, 80, 440, 105
+     ], [ 3, 470, 122, 485, 140, 490, 160
+     ]
+    ]
+   ], "layer": 2, "style": { "color": "#EDA3A3", "width": 26
+   }
+  },
+  { "id": "pulmonary-vein-upper-wall", "region": "vessel", "kind": "path", "geom": [ [ [ 0, 560, 190
+     ], [ 1, 466, 200
+     ]
+    ]
+   ], "layer": 1, "style": { "color": "black", "width": 24
+   }
+  },
+  { "id": "pulmonary-vein-upper", "region": "vessel", "kind": "path", "geom": [ [ [ 0, 560, 190
+     ], [ 1, 466, 200
+     ]
+    ]
+   ], "layer": 2, "style": { "color": "#EDA3A3", "width": 18
+   }
+  },
+  { "id": "pulmonary-vein-lower-wall", "region": "vessel", "kind": "path", "geom": [ [ [ 0, 560, 250
+     ], [ 1, 466, 250
+     ]
+    ]
+   ], "layer": 1, "style": { "color": "black", "width": 24
+   }
+  },
+  { "id": "pulmonary-vein-lower", "region": "vessel", "kind": "path", "geom": [ [ [ 0, 560, 250
+     ], [ 1, 466, 250
+     ]
+    ]
+   ], "layer": 2, "style": { "color": "#EDA3A3", "width": 18
+   }
+  },
+  { "id": "ra", "region": "chamber", "kind": "path", "layer": 3, "style": { "color": "black", "fill": "#C9DDF5", "width": 3
+   }, "geom": [ [ [ 0, 140, 238
+     ], [ 3, 140, 196, 175, 176, 218, 178
+     ], [ 3, 244, 180, 256, 194, 256, 218
+     ], [ 1, 256, 292
+     ], [ 3, 225, 304, 185, 302, 163, 287
+     ], [ 3, 145, 274, 140, 258, 140, 238
+     ], [ 4
+     ]
+    ]
+   ]
+  },
+  { "id": "la", "region": "chamber", "kind": "path", "layer": 3, "style": { "color": "black", "fill": "#F4CFCF", "width": 3
+   }, "geom": [ [ [ 0, 362, 200
+     ], [ 3, 372, 176, 420, 168, 452, 182
+     ], [ 3, 476, 194, 478, 232, 466, 258
+     ], [ 3, 454, 284, 400, 294, 362, 286
+     ], [ 4
+     ]
+    ]
+   ]
+  },
+  { "id": "rv", "region": "chamber", "kind": "path", "layer": 3, "style": { "color": "black", "fill": "#C9DDF5", "width": 3
+   }, "geom": [ [ [ 0, 174, 322
+     ], [ 1, 296, 322
+     ], [ 3, 296, 390, 296, 440, 306, 478
+     ], [ 3, 280, 462, 250, 440, 228, 418
+     ], [ 3, 190, 380, 172, 350, 174, 322
+     ], [ 4
+     ]
+    ]
+   ]
+  },
+  { "id": "lv", "region": "chamber", "kind": "path", "layer": 3, "style": { "color": "black", "fill": "#F4CFCF", "width": 3
+   }, "geom": [ [ [ 0, 326, 322
+     ], [ 1, 458, 322
+     ], [ 3, 461, 372, 446, 425, 414, 456
+     ], [ 3, 392, 478, 362, 488, 336, 484
+     ], [ 3, 328, 440, 326, 380, 326, 322
+     ], [ 4
+     ]
+    ]
+   ]
+  },
+  { "id": "septum", "region": "wall", "kind": "path", "layer": 4, "style": { "color": "black", "fill": "#B8B8B8", "width": 3
+   }, "geom": [ [ [ 0, 296, 322
+     ], [ 1, 326, 322
+     ], [ 3, 326, 380, 328, 440, 336, 484
+     ], [ 1, 306, 478
+     ], [ 3, 296, 440, 296, 390, 296, 322
+     ], [ 4
+     ]
+    ]
+   ]
+  },
+  { "id": "tricuspid", "region": "valve", "kind": "path", "layer": 5, "style": { "color": "black", "width": 7
+   }, "geom": [ [ [ 0, 160, 302
+     ], [ 2, 172, 322, 192, 334
+     ], [ 0, 254, 302
+     ], [ 2, 242, 322, 222, 334
+     ]
+    ]
+   ]
+  },
+  { "id": "mitral", "region": "valve", "kind": "path", "layer": 5, "style": { "color": "black", "width": 7
+   }, "geom": [ [ [ 0, 374, 302
+     ], [ 2, 386, 324, 408, 336
+     ], [ 0, 456, 302
+     ], [ 2, 444, 324, 424, 336
+     ]
+    ]
+   ]
+  },
+  { "id": "pulmonary-valve", "region": "valve", "kind": "path", "layer": 5, "style": { "color": "black", "width": 7
+   }, "geom": [ [ [ 0, 266, 330
+     ], [ 2, 270, 312, 276, 300
+     ], [ 0, 292, 330
+     ], [ 2, 288, 312, 282, 300
+     ]
+    ]
+   ]
+  },
+  { "id": "aortic-valve", "region": "valve", "kind": "path", "layer": 5, "style": { "color": "black", "width": 7
+   }, "geom": [ [ [ 0, 330, 330
+     ], [ 2, 334, 312, 338, 300
+     ], [ 0, 354, 330
+     ], [ 2, 350, 312, 346, 300
+     ]
+    ]
+   ]
+  },
+  { "id": "papillary-r", "region": "support", "kind": "ellipse", "layer": 5, "style": { "color": "black", "fill": "#B8B8B8", "width": 2
+   }, "geom": [ 236, 404, 18, 8
+   ]
+  },
+  { "id": "papillary-l1", "region": "support", "kind": "ellipse", "layer": 5, "style": { "color": "black", "fill": "#B8B8B8", "width": 2
+   }, "geom": [ 398, 426, 16, 9
+   ]
+  },
+  { "id": "papillary-l2", "region": "support", "kind": "ellipse", "layer": 5, "style": { "color": "black", "fill": "#B8B8B8", "width": 2
+   }, "geom": [ 433, 424, 14, 9
+   ]
+  },
+  { "id": "chordae-r", "region": "support", "kind": "path", "layer": 5, "style": { "color": "black", "width": 2
+   }, "geom": [ [ [ 0, 178, 328
+     ], [ 1, 232, 398
+     ], [ 0, 196, 334
+     ], [ 1, 236, 398
+     ], [ 0, 216, 334
+     ], [ 1, 240, 398
+     ]
+    ]
+   ]
+  },
+  { "id": "chordae-l", "region": "support", "kind": "path", "layer": 5, "style": { "color": "black", "width": 2
+   }, "geom": [ [ [ 0, 396, 331
+     ], [ 1, 392, 420
+     ], [ 0, 412, 336
+     ], [ 1, 405, 420
+     ], [ 0, 432, 336
+     ], [ 1, 430, 418
+     ], [ 0, 446, 331
+     ], [ 1, 436, 418
+     ]
+    ]
+   ]
+  }
+ ]
+}

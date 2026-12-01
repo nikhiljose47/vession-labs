@@ -11,6 +11,7 @@ renderer or a second codec.
 | [`authoring-reference.md`](authoring-reference.md) | The published contract: grammar, operations, units, enums, limits. Self-contained; paste it into a prompt. |
 | [`ai-prompt-template.md`](ai-prompt-template.md) | A reusable prompt for an external AI, and the reply envelope the importer accepts. |
 | [`audit-report.md`](audit-report.md) | What already existed, what was added, what was measured, and the known gaps. |
+| [`visual-fidelity-v0.1.md`](visual-fidelity-v0.1.md) | What the visual fidelity upgrade changed; the reusable illustrations are in [`lessons/catalog/`](../../lessons/catalog/README.md). |
 | [`packages/authoring/schema/lesson.schema.json`](../../packages/authoring/schema/lesson.schema.json) | The machine-readable JSON Schema the compiler enforces. |
 | [`docs/caretaker/external-lesson-review.md`](../caretaker/external-lesson-review.md) | How the Caretaker (and a person) review an externally written lesson. |
 

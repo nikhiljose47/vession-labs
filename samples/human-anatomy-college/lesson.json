@@ -1,0 +1,6054 @@
+{
+ "schemaVersion": 1,
+ "metadata": {
+  "lessonId": "engineering-human-anatomy-heart-chambers-valves-01",
+  "revision": 2,
+  "title": "Inside the Human Heart: Chambers, Valves and Blood Flow",
+  "locale": "en-IN",
+  "classLevel": 3,
+  "subject": "Human Anatomy",
+  "chapter": "Cardiovascular System",
+  "division": "Heart Chambers and Valves",
+  "objectives": [
+   "Identify the four heart chambers and distinguish their functions.",
+   "Trace blood through pulmonary and systemic circulation.",
+   "Identify the four cardiac valves and explain their roles in maintaining one-way blood flow.",
+   "Explain passive valve operation using pressure gradients.",
+   "Relate valve states to the four principal phases of the ventricular cardiac cycle."
+  ],
+  "sourceRefs": [
+   "Original schematic authored for Vession from the standard frontal-section heart diagram of introductory anatomy texts; no third-party artwork imported. Not yet reviewed by an anatomy subject expert."
+  ],
+  "layout": 0
+ },
+ "main": [
+  "four-chambers",
+  "double-circulation",
+  "four-valves",
+  "pressure-mechanism",
+  "cardiac-cycle",
+  "engineering-assessment"
+ ],
+ "scenes": [
+  {
+   "id": "four-chambers",
+   "title": "01 — One heart, two pumps",
+   "durationTicks": 600,
+   "view": [
+    720,
+    540
+   ],
+   "events": [
+    {
+     "tick": 0,
+     "op": "ADD",
+     "id": "content",
+     "kind": "reflowText",
+     "geom": [
+      2,
+      0,
+      "How does one organ keep two separate circulations apart without mixing their blood?"
+     ],
+     "layer": 10,
+     "style": {}
+    },
+    {
+     "tick": 5,
+     "op": "ADD",
+     "id": "myocardium",
+     "kind": "path",
+     "geom": [
+      [
+       [
+        0,
+        130,
+        245
+       ],
+       [
+        3,
+        122,
+        185,
+        160,
+        150,
+        225,
+        150
+       ],
+       [
+        3,
+        260,
+        150,
+        285,
+        160,
+        310,
+        170
+       ],
+       [
+        3,
+        340,
+        160,
+        375,
+        150,
+        420,
+        150
+       ],
+       [
+        3,
+        480,
+        150,
+        515,
+        195,
+        510,
+        255
+       ],
+       [
+        3,
+        522,
+        335,
+        490,
+        420,
+        438,
+        462
+       ],
+       [
+        3,
+        405,
+        492,
+        375,
+        510,
+        350,
+        516
+       ],
+       [
+        3,
+        325,
+        498,
+        290,
+        475,
+        250,
+        440
+       ],
+       [
+        3,
+        185,
+        385,
+        135,
+        320,
+        130,
+        245
+       ],
+       [
+        4
+       ]
+      ]
+     ],
+     "layer": 0,
+     "style": {
+      "color": "black",
+      "fill": "#D9D9D9",
+      "width": 3
+     }
+    },
+    {
+     "tick": 5,
+     "op": "REVEAL",
+     "id": "myocardium",
+     "duration": 20,
+     "mode": 2
+    },
+    {
+     "tick": 5,
+     "op": "ADD",
+     "id": "side-right",
+     "kind": "diagramText",
+     "geom": [
+      170,
+      536,
+      "Patient's right",
+      1
+     ],
+     "layer": 9,
+     "style": {
+      "fontSize": [
+       1,
+       22
+      ]
+     }
+    },
+    {
+     "tick": 5,
+     "op": "ADD",
+     "id": "side-left",
+     "kind": "diagramText",
+     "geom": [
+      480,
+      536,
+      "Patient's left",
+      1
+     ],
+     "layer": 9,
+     "style": {
+      "fontSize": [
+       1,
+       22
+      ]
+     }
+    },
+    {
+     "tick": 20,
+     "op": "NARRATE",
+     "cue": "intro-heart"
+    },
+    {
+     "tick": 45,
+     "op": "ADD",
+     "id": "svc-wall",
+     "kind": "path",
+     "geom": [
+      [
+       [
+        0,
+        185,
+        30
+       ],
+       [
+        1,
+        185,
+        195
+       ]
+      ]
+     ],
+     "layer": 1,
+     "style": {
+      "color": "black",
+      "width": 34
+     }
+    },
+    {
+     "tick": 45,
+     "op": "ADD",
+     "id": "svc",
+     "kind": "path",
+     "geom": [
+      [
+       [
+        0,
+        185,
+        30
+       ],
+       [
+        1,
+        185,
+        195
+       ]
+      ]
+     ],
+     "layer": 2,
+     "style": {
+      "color": "#9CC0EA",
+      "width": 26
+     }
+    },
+    {
+     "tick": 45,
+     "op": "ADD",
+     "id": "ivc-wall",
+     "kind": "path",
+     "geom": [
+      [
+       [
+        0,
+        118,
+        440
+       ],
+       [
+        1,
+        118,
+        335
+       ],
+       [
+        3,
+        118,
+        300,
+        135,
+        285,
+        162,
+        278
+       ]
+      ]
+     ],
+     "layer": 1,
+     "style": {
+      "color": "black",
+      "width": 34
+     }
+    },
+    {
+     "tick": 45,
+     "op": "ADD",
+     "id": "ivc",
+     "kind": "path",
+     "geom": [
+      [
+       [
+        0,
+        118,
+        440
+       ],
+       [
+        1,
+        118,
+        335
+       ],
+       [
+        3,
+        118,
+        300,
+        135,
+        285,
+        162,
+        278
+       ]
+      ]
+     ],
+     "layer": 2,
+     "style": {
+      "color": "#9CC0EA",
+      "width": 26
+     }
+    },
+    {
+     "tick": 45,
+     "op": "ADD",
+     "id": "pulmonary-trunk-wall",
+     "kind": "path",
+     "geom": [
+      [
+       [
+        0,
+        289,
+        335
+       ],
+       [
+        1,
+        289,
+        150
+       ],
+       [
+        3,
+        289,
+        120,
+        265,
+        110,
+        242,
+        100
+       ],
+       [
+        0,
+        289,
+        150
+       ],
+       [
+        3,
+        289,
+        120,
+        310,
+        108,
+        328,
+        92
+       ]
+      ]
+     ],
+     "layer": 1,
+     "style": {
+      "color": "black",
+      "width": 34
+     }
+    },
+    {
+     "tick": 45,
+     "op": "ADD",
+     "id": "pulmonary-trunk",
+     "kind": "path",
+     "geom": [
+      [
+       [
+        0,
+        289,
+        335
+       ],
+       [
+        1,
+        289,
+        150
+       ],
+       [
+        3,
+        289,
+        120,
+        265,
+        110,
+        242,
+        100
+       ],
+       [
+        0,
+        289,
+        150
+       ],
+       [
+        3,
+        289,
+        120,
+        310,
+        108,
+        328,
+        92
+       ]
+      ]
+     ],
+     "layer": 2,
+     "style": {
+      "color": "#9CC0EA",
+      "width": 26,
+      "extended": {}
+     }
+    },
+    {
+     "tick": 45,
+     "op": "ADD",
+     "id": "aorta-wall",
+     "kind": "path",
+     "geom": [
+      [
+       [
+        0,
+        352,
+        335
+       ],
+       [
+        1,
+        352,
+        175
+       ],
+       [
+        3,
+        352,
+        110,
+        405,
+        80,
+        450,
+        105
+       ],
+       [
+        3,
+        480,
+        122,
+        495,
+        140,
+        500,
+        160
+       ]
+      ]
+     ],
+     "layer": 1,
+     "style": {
+      "color": "black",
+      "width": 34
+     }
+    },
+    {
+     "tick": 45,
+     "op": "ADD",
+     "id": "aorta",
+     "kind": "path",
+     "geom": [
+      [
+       [
+        0,
+        352,
+        335
+       ],
+       [
+        1,
+        352,
+        175
+       ],
+       [
+        3,
+        352,
+        110,
+        405,
+        80,
+        450,
+        105
+       ],
+       [
+        3,
+        480,
+        122,
+        495,
+        140,
+        500,
+        160
+       ]
+      ]
+     ],
+     "layer": 2,
+     "style": {
+      "color": "#EDA3A3",
+      "width": 26,
+      "extended": {}
+     }
+    },
+    {
+     "tick": 45,
+     "op": "ADD",
+     "id": "pulmonary-vein-upper-wall",
+     "kind": "path",
+     "geom": [
+      [
+       [
+        0,
+        570,
+        190
+       ],
+       [
+        1,
+        476,
+        200
+       ]
+      ]
+     ],
+     "layer": 1,
+     "style": {
+      "color": "black",
+      "width": 24
+     }
+    },
+    {
+     "tick": 45,
+     "op": "ADD",
+     "id": "pulmonary-vein-upper",
+     "kind": "path",
+     "geom": [
+      [
+       [
+        0,
+        570,
+        190
+       ],
+       [
+        1,
+        476,
+        200
+       ]
+      ]
+     ],
+     "layer": 2,
+     "style": {
+      "color": "#EDA3A3",
+      "width": 18
+     }
+    },
+    {
+     "tick": 45,
+     "op": "ADD",
+     "id": "pulmonary-vein-lower-wall",
+     "kind": "path",
+     "geom": [
+      [
+       [
+        0,
+        570,
+        250
+       ],
+       [
+        1,
+        476,
+        250
+       ]
+      ]
+     ],
+     "layer": 1,
+     "style": {
+      "color": "black",
+      "width": 24
+     }
+    },
+    {
+     "tick": 45,
+     "op": "ADD",
+     "id": "pulmonary-vein-lower",
+     "kind": "path",
+     "geom": [
+      [
+       [
+        0,
+        570,
+        250
+       ],
+       [
+        1,
+        476,
+        250
+       ]
+      ]
+     ],
+     "layer": 2,
+     "style": {
+      "color": "#EDA3A3",
+      "width": 18
+     }
+    },
+    {
+     "tick": 45,
+     "op": "REVEAL",
+     "id": "aorta",
+     "duration": 15,
+     "mode": 2
+    },
+    {
+     "tick": 45,
+     "op": "SET_TEXT",
+     "id": "content",
+     "text": "The heart is a muscular pump with large vessels attached. Here it is cut open from the front: you look at the inside of the chambers."
+    },
+    {
+     "tick": 48,
+     "op": "ADD",
+     "id": "svc-label",
+     "kind": "diagramText",
+     "geom": [
+      160,
+      120,
+      "SVC",
+      2
+     ],
+     "layer": 9,
+     "style": {
+      "fontSize": [
+       1,
+       20
+      ]
+     }
+    },
+    {
+     "tick": 48,
+     "op": "ADD",
+     "id": "ivc-label",
+     "kind": "diagramText",
+     "geom": [
+      94,
+      400,
+      "IVC",
+      2
+     ],
+     "layer": 9,
+     "style": {
+      "fontSize": [
+       1,
+       20
+      ]
+     }
+    },
+    {
+     "tick": 48,
+     "op": "ADD",
+     "id": "aorta-label",
+     "kind": "diagramText",
+     "geom": [
+      520,
+      170,
+      "Aorta",
+      0
+     ],
+     "layer": 9,
+     "style": {
+      "fontSize": [
+       1,
+       20
+      ]
+     }
+    },
+    {
+     "tick": 48,
+     "op": "ADD",
+     "id": "pv-label",
+     "kind": "diagramText",
+     "geom": [
+      582,
+      226,
+      "Pulm. veins",
+      0
+     ],
+     "layer": 9,
+     "style": {
+      "fontSize": [
+       1,
+       20
+      ]
+     }
+    },
+    {
+     "tick": 80,
+     "op": "ADD",
+     "id": "ra",
+     "kind": "path",
+     "geom": [
+      [
+       [
+        0,
+        150,
+        238
+       ],
+       [
+        3,
+        150,
+        196,
+        185,
+        176,
+        228,
+        178
+       ],
+       [
+        3,
+        254,
+        180,
+        266,
+        194,
+        266,
+        218
+       ],
+       [
+        1,
+        266,
+        292
+       ],
+       [
+        3,
+        235,
+        304,
+        195,
+        302,
+        173,
+        287
+       ],
+       [
+        3,
+        155,
+        274,
+        150,
+        258,
+        150,
+        238
+       ],
+       [
+        4
+       ]
+      ]
+     ],
+     "layer": 3,
+     "style": {
+      "color": "black",
+      "fill": "#C9DDF5",
+      "width": 3,
+      "extended": {}
+     }
+    },
+    {
+     "tick": 80,
+     "op": "REVEAL",
+     "id": "ra",
+     "duration": 12,
+     "mode": 2
+    },
+    {
+     "tick": 92,
+     "op": "ADD",
+     "id": "ra-label",
+     "kind": "diagramText",
+     "geom": [
+      208,
+      248,
+      "RA",
+      1
+     ],
+     "layer": 9,
+     "style": {
+      "fontSize": [
+       1,
+       34
+      ]
+     }
+    },
+    {
+     "tick": 92,
+     "op": "SET_TEXT",
+     "id": "content",
+     "text": "Right atrium (RA): receives oxygen-poor blood returning from the body through the venae cavae (SVC from above, IVC from below)."
+    },
+    {
+     "tick": 155,
+     "op": "ADD",
+     "id": "rv",
+     "kind": "path",
+     "geom": [
+      [
+       [
+        0,
+        184,
+        322
+       ],
+       [
+        1,
+        306,
+        322
+       ],
+       [
+        3,
+        306,
+        390,
+        306,
+        440,
+        316,
+        478
+       ],
+       [
+        3,
+        290,
+        462,
+        260,
+        440,
+        238,
+        418
+       ],
+       [
+        3,
+        200,
+        380,
+        182,
+        350,
+        184,
+        322
+       ],
+       [
+        4
+       ]
+      ]
+     ],
+     "layer": 3,
+     "style": {
+      "color": "black",
+      "fill": "#C9DDF5",
+      "width": 3,
+      "extended": {}
+     }
+    },
+    {
+     "tick": 155,
+     "op": "REVEAL",
+     "id": "rv",
+     "duration": 12,
+     "mode": 2
+    },
+    {
+     "tick": 167,
+     "op": "ADD",
+     "id": "rv-label",
+     "kind": "diagramText",
+     "geom": [
+      260,
+      362,
+      "RV",
+      1
+     ],
+     "layer": 9,
+     "style": {
+      "fontSize": [
+       1,
+       34
+      ]
+     }
+    },
+    {
+     "tick": 170,
+     "op": "ADD",
+     "id": "right-flow",
+     "kind": "arrow",
+     "geom": [
+      218,
+      258,
+      218,
+      350,
+      16
+     ],
+     "layer": 7,
+     "style": {
+      "color": "blue",
+      "width": 4
+     }
+    },
+    {
+     "tick": 170,
+     "op": "REVEAL",
+     "id": "right-flow",
+     "duration": 15,
+     "mode": 0
+    },
+    {
+     "tick": 170,
+     "op": "SET_TEXT",
+     "id": "content",
+     "text": "Right ventricle (RV): receives blood from the right atrium and pumps it out through the pulmonary trunk towards the lungs."
+    },
+    {
+     "tick": 235,
+     "op": "ADD",
+     "id": "la",
+     "kind": "path",
+     "geom": [
+      [
+       [
+        0,
+        372,
+        200
+       ],
+       [
+        3,
+        382,
+        176,
+        430,
+        168,
+        462,
+        182
+       ],
+       [
+        3,
+        486,
+        194,
+        488,
+        232,
+        476,
+        258
+       ],
+       [
+        3,
+        464,
+        284,
+        410,
+        294,
+        372,
+        286
+       ],
+       [
+        4
+       ]
+      ]
+     ],
+     "layer": 3,
+     "style": {
+      "color": "black",
+      "fill": "#F4CFCF",
+      "width": 3,
+      "extended": {}
+     }
+    },
+    {
+     "tick": 235,
+     "op": "REVEAL",
+     "id": "la",
+     "duration": 12,
+     "mode": 2
+    },
+    {
+     "tick": 247,
+     "op": "ADD",
+     "id": "la-label",
+     "kind": "diagramText",
+     "geom": [
+      440,
+      240,
+      "LA",
+      1
+     ],
+     "layer": 9,
+     "style": {
+      "fontSize": [
+       1,
+       34
+      ]
+     }
+    },
+    {
+     "tick": 247,
+     "op": "SET_TEXT",
+     "id": "content",
+     "text": "Left atrium (LA): receives oxygen-rich blood returning from the lungs through the pulmonary veins."
+    },
+    {
+     "tick": 310,
+     "op": "ADD",
+     "id": "lv",
+     "kind": "path",
+     "geom": [
+      [
+       [
+        0,
+        336,
+        322
+       ],
+       [
+        1,
+        468,
+        322
+       ],
+       [
+        3,
+        471,
+        372,
+        456,
+        425,
+        424,
+        456
+       ],
+       [
+        3,
+        402,
+        478,
+        372,
+        488,
+        346,
+        484
+       ],
+       [
+        3,
+        338,
+        440,
+        336,
+        380,
+        336,
+        322
+       ],
+       [
+        4
+       ]
+      ]
+     ],
+     "layer": 3,
+     "style": {
+      "color": "black",
+      "fill": "#F4CFCF",
+      "width": 3,
+      "extended": {}
+     }
+    },
+    {
+     "tick": 310,
+     "op": "REVEAL",
+     "id": "lv",
+     "duration": 12,
+     "mode": 2
+    },
+    {
+     "tick": 324,
+     "op": "ADD",
+     "id": "lv-label",
+     "kind": "diagramText",
+     "geom": [
+      416,
+      374,
+      "LV",
+      1
+     ],
+     "layer": 9,
+     "style": {
+      "fontSize": [
+       1,
+       34
+      ]
+     }
+    },
+    {
+     "tick": 326,
+     "op": "ADD",
+     "id": "left-flow",
+     "kind": "arrow",
+     "geom": [
+      428,
+      258,
+      428,
+      350,
+      16
+     ],
+     "layer": 7,
+     "style": {
+      "color": "red",
+      "width": 4
+     }
+    },
+    {
+     "tick": 326,
+     "op": "REVEAL",
+     "id": "left-flow",
+     "duration": 15,
+     "mode": 0
+    },
+    {
+     "tick": 326,
+     "op": "SET_TEXT",
+     "id": "content",
+     "text": "Left ventricle (LV): its thick wall generates the high pressure that pushes blood round the whole body."
+    },
+    {
+     "tick": 380,
+     "op": "ADD",
+     "id": "septum",
+     "kind": "path",
+     "geom": [
+      [
+       [
+        0,
+        306,
+        322
+       ],
+       [
+        1,
+        336,
+        322
+       ],
+       [
+        3,
+        336,
+        380,
+        338,
+        440,
+        346,
+        484
+       ],
+       [
+        1,
+        316,
+        478
+       ],
+       [
+        3,
+        306,
+        440,
+        306,
+        390,
+        306,
+        322
+       ],
+       [
+        4
+       ]
+      ]
+     ],
+     "layer": 4,
+     "style": {
+      "color": "black",
+      "fill": "#B8B8B8",
+      "width": 3,
+      "extended": {}
+     }
+    },
+    {
+     "tick": 380,
+     "op": "REVEAL",
+     "id": "septum",
+     "duration": 12,
+     "mode": 2
+    },
+    {
+     "tick": 380,
+     "op": "ADD",
+     "id": "caption",
+     "kind": "reflowText",
+     "geom": [
+      4,
+      0,
+      "Frontal cut-away, schematic. Blue tint: oxygen-poor blood. Red tint: oxygen-rich blood (a teaching convention, not the true colour). Wall thickness and positions are not to scale."
+     ],
+     "layer": 10,
+     "style": {}
+    },
+    {
+     "tick": 380,
+     "op": "SET_TEXT",
+     "id": "content",
+     "text": "The septum is a muscular wall between the right and left sides. In a normal heart after birth, blood does not cross it."
+    },
+    {
+     "tick": 382,
+     "op": "HIGHLIGHT",
+     "id": "septum",
+     "color": "orange",
+     "width": 6,
+     "duration": 30
+    },
+    {
+     "tick": 385,
+     "op": "ADD",
+     "id": "septum-leader",
+     "kind": "line",
+     "geom": [
+      196,
+      476,
+      318,
+      476
+     ],
+     "layer": 9,
+     "style": {
+      "color": "black",
+      "width": 2
+     }
+    },
+    {
+     "tick": 385,
+     "op": "ADD",
+     "id": "septum-label",
+     "kind": "diagramText",
+     "geom": [
+      190,
+      482,
+      "Septum",
+      2
+     ],
+     "layer": 9,
+     "style": {
+      "fontSize": [
+       1,
+       22
+      ]
+     }
+    },
+    {
+     "tick": 400,
+     "op": "INTERACT",
+     "interaction": 1,
+     "mode": 1,
+     "object": "ra",
+     "target": null,
+     "prompt": "Tap the right atrium: the upper chamber on the patient's right (the left of the picture).",
+     "flags": 1,
+     "snap": 0,
+     "bounds": [],
+     "success": "Correct. The right atrium receives oxygen-poor blood from the body.",
+     "retry": "The patient's right is the left of the picture. Look at the upper blue chamber."
+    },
+    {
+     "tick": 450,
+     "op": "INTERACT",
+     "interaction": 2,
+     "mode": 4,
+     "object": "lv",
+     "target": null,
+     "prompt": "Tap the thick-walled left ventricle to find out why its wall is thicker.",
+     "flags": 1,
+     "snap": 0,
+     "bounds": [],
+     "success": "The left ventricle must generate higher pressure to push blood against the resistance of the whole body.",
+     "retry": "Locate the large lower chamber on the patient's left (the right of the picture)."
+    },
+    {
+     "tick": 470,
+     "op": "SET_TEXT",
+     "id": "content",
+     "text": "The ventricles pump blood out of the heart. The atria receive blood. The left ventricle has the thicker wall because the body needs a higher pressure than the lungs."
+    },
+    {
+     "tick": 540,
+     "op": "CHECKPOINT",
+     "concept": "four-chambers-and-separation"
+    }
+   ]
+  },
+  {
+   "id": "double-circulation",
+   "title": "02 — Follow a complete circulation loop",
+   "durationTicks": 600,
+   "view": [
+    760,
+    560
+   ],
+   "events": [
+    {
+     "tick": 0,
+     "op": "ADD",
+     "id": "content",
+     "kind": "reflowText",
+     "geom": [
+      2,
+      0,
+      "The heart works as two pumps in series: one serves the lungs (pulmonary circulation), the other serves the body (systemic circulation)."
+     ],
+     "layer": 10,
+     "style": {}
+    },
+    {
+     "tick": 0,
+     "op": "ADD",
+     "id": "myocardium",
+     "kind": "path",
+     "geom": [
+      [
+       [
+        0,
+        242,
+        337
+       ],
+       [
+        3,
+        237,
+        301,
+        260,
+        280,
+        299,
+        280
+       ],
+       [
+        3,
+        320,
+        280,
+        335,
+        286,
+        350,
+        292
+       ],
+       [
+        3,
+        368,
+        286,
+        389,
+        280,
+        416,
+        280
+       ],
+       [
+        3,
+        452,
+        280,
+        473,
+        307,
+        470,
+        343
+       ],
+       [
+        3,
+        477,
+        391,
+        458,
+        442,
+        427,
+        467
+       ],
+       [
+        3,
+        407,
+        485,
+        389,
+        496,
+        374,
+        500
+       ],
+       [
+        3,
+        359,
+        489,
+        338,
+        475,
+        314,
+        454
+       ],
+       [
+        3,
+        275,
+        421,
+        245,
+        382,
+        242,
+        337
+       ],
+       [
+        4
+       ]
+      ]
+     ],
+     "layer": 0,
+     "style": {
+      "color": "black",
+      "fill": "#D9D9D9",
+      "width": 2
+     }
+    },
+    {
+     "tick": 0,
+     "op": "ADD",
+     "id": "svc-wall",
+     "kind": "path",
+     "geom": [
+      [
+       [
+        0,
+        275,
+        208
+       ],
+       [
+        1,
+        275,
+        307
+       ]
+      ]
+     ],
+     "layer": 1,
+     "style": {
+      "color": "black",
+      "width": 20
+     }
+    },
+    {
+     "tick": 0,
+     "op": "ADD",
+     "id": "svc",
+     "kind": "path",
+     "geom": [
+      [
+       [
+        0,
+        275,
+        208
+       ],
+       [
+        1,
+        275,
+        307
+       ]
+      ]
+     ],
+     "layer": 2,
+     "style": {
+      "color": "#9CC0EA",
+      "width": 16
+     }
+    },
+    {
+     "tick": 0,
+     "op": "ADD",
+     "id": "ivc-wall",
+     "kind": "path",
+     "geom": [
+      [
+       [
+        0,
+        235,
+        454
+       ],
+       [
+        1,
+        235,
+        391
+       ],
+       [
+        3,
+        235,
+        370,
+        245,
+        361,
+        261,
+        357
+       ]
+      ]
+     ],
+     "layer": 1,
+     "style": {
+      "color": "black",
+      "width": 20
+     }
+    },
+    {
+     "tick": 0,
+     "op": "ADD",
+     "id": "ivc",
+     "kind": "path",
+     "geom": [
+      [
+       [
+        0,
+        235,
+        454
+       ],
+       [
+        1,
+        235,
+        391
+       ],
+       [
+        3,
+        235,
+        370,
+        245,
+        361,
+        261,
+        357
+       ]
+      ]
+     ],
+     "layer": 2,
+     "style": {
+      "color": "#9CC0EA",
+      "width": 16
+     }
+    },
+    {
+     "tick": 0,
+     "op": "ADD",
+     "id": "pulmonary-trunk-wall",
+     "kind": "path",
+     "geom": [
+      [
+       [
+        0,
+        337,
+        391
+       ],
+       [
+        1,
+        337,
+        280
+       ],
+       [
+        3,
+        337,
+        262,
+        323,
+        256,
+        309,
+        250
+       ],
+       [
+        0,
+        337,
+        280
+       ],
+       [
+        3,
+        337,
+        262,
+        350,
+        255,
+        361,
+        245
+       ]
+      ]
+     ],
+     "layer": 1,
+     "style": {
+      "color": "black",
+      "width": 20
+     }
+    },
+    {
+     "tick": 0,
+     "op": "ADD",
+     "id": "pulmonary-trunk",
+     "kind": "path",
+     "geom": [
+      [
+       [
+        0,
+        337,
+        391
+       ],
+       [
+        1,
+        337,
+        280
+       ],
+       [
+        3,
+        337,
+        262,
+        323,
+        256,
+        309,
+        250
+       ],
+       [
+        0,
+        337,
+        280
+       ],
+       [
+        3,
+        337,
+        262,
+        350,
+        255,
+        361,
+        245
+       ]
+      ]
+     ],
+     "layer": 2,
+     "style": {
+      "color": "#9CC0EA",
+      "width": 16,
+      "extended": {}
+     }
+    },
+    {
+     "tick": 0,
+     "op": "ADD",
+     "id": "aorta-wall",
+     "kind": "path",
+     "geom": [
+      [
+       [
+        0,
+        375,
+        391
+       ],
+       [
+        1,
+        375,
+        295
+       ],
+       [
+        3,
+        375,
+        256,
+        407,
+        238,
+        434,
+        253
+       ],
+       [
+        3,
+        452,
+        263,
+        461,
+        274,
+        464,
+        286
+       ]
+      ]
+     ],
+     "layer": 1,
+     "style": {
+      "color": "black",
+      "width": 20
+     }
+    },
+    {
+     "tick": 0,
+     "op": "ADD",
+     "id": "aorta",
+     "kind": "path",
+     "geom": [
+      [
+       [
+        0,
+        375,
+        391
+       ],
+       [
+        1,
+        375,
+        295
+       ],
+       [
+        3,
+        375,
+        256,
+        407,
+        238,
+        434,
+        253
+       ],
+       [
+        3,
+        452,
+        263,
+        461,
+        274,
+        464,
+        286
+       ]
+      ]
+     ],
+     "layer": 2,
+     "style": {
+      "color": "#EDA3A3",
+      "width": 16,
+      "extended": {}
+     }
+    },
+    {
+     "tick": 0,
+     "op": "ADD",
+     "id": "pulmonary-vein-upper-wall",
+     "kind": "path",
+     "geom": [
+      [
+       [
+        0,
+        506,
+        304
+       ],
+       [
+        1,
+        450,
+        310
+       ]
+      ]
+     ],
+     "layer": 1,
+     "style": {
+      "color": "black",
+      "width": 14
+     }
+    },
+    {
+     "tick": 0,
+     "op": "ADD",
+     "id": "pulmonary-vein-upper",
+     "kind": "path",
+     "geom": [
+      [
+       [
+        0,
+        506,
+        304
+       ],
+       [
+        1,
+        450,
+        310
+       ]
+      ]
+     ],
+     "layer": 2,
+     "style": {
+      "color": "#EDA3A3",
+      "width": 11
+     }
+    },
+    {
+     "tick": 0,
+     "op": "ADD",
+     "id": "pulmonary-vein-lower-wall",
+     "kind": "path",
+     "geom": [
+      [
+       [
+        0,
+        506,
+        340
+       ],
+       [
+        1,
+        450,
+        340
+       ]
+      ]
+     ],
+     "layer": 1,
+     "style": {
+      "color": "black",
+      "width": 14
+     }
+    },
+    {
+     "tick": 0,
+     "op": "ADD",
+     "id": "pulmonary-vein-lower",
+     "kind": "path",
+     "geom": [
+      [
+       [
+        0,
+        506,
+        340
+       ],
+       [
+        1,
+        450,
+        340
+       ]
+      ]
+     ],
+     "layer": 2,
+     "style": {
+      "color": "#EDA3A3",
+      "width": 11
+     }
+    },
+    {
+     "tick": 0,
+     "op": "ADD",
+     "id": "ra",
+     "kind": "path",
+     "geom": [
+      [
+       [
+        0,
+        254,
+        333
+       ],
+       [
+        3,
+        254,
+        308,
+        275,
+        296,
+        301,
+        297
+       ],
+       [
+        3,
+        316,
+        298,
+        324,
+        306,
+        324,
+        321
+       ],
+       [
+        1,
+        324,
+        365
+       ],
+       [
+        3,
+        305,
+        372,
+        281,
+        371,
+        268,
+        362
+       ],
+       [
+        3,
+        257,
+        354,
+        254,
+        345,
+        254,
+        333
+       ],
+       [
+        4
+       ]
+      ]
+     ],
+     "layer": 3,
+     "style": {
+      "color": "black",
+      "fill": "#C9DDF5",
+      "width": 2,
+      "extended": {}
+     }
+    },
+    {
+     "tick": 0,
+     "op": "ADD",
+     "id": "la",
+     "kind": "path",
+     "geom": [
+      [
+       [
+        0,
+        387,
+        310
+       ],
+       [
+        3,
+        393,
+        296,
+        422,
+        291,
+        441,
+        299
+       ],
+       [
+        3,
+        456,
+        306,
+        457,
+        329,
+        450,
+        345
+       ],
+       [
+        3,
+        442,
+        360,
+        410,
+        366,
+        387,
+        362
+       ],
+       [
+        4
+       ]
+      ]
+     ],
+     "layer": 3,
+     "style": {
+      "color": "black",
+      "fill": "#F4CFCF",
+      "width": 2,
+      "extended": {}
+     }
+    },
+    {
+     "tick": 0,
+     "op": "ADD",
+     "id": "rv",
+     "kind": "path",
+     "geom": [
+      [
+       [
+        0,
+        274,
+        383
+       ],
+       [
+        1,
+        348,
+        383
+       ],
+       [
+        3,
+        348,
+        424,
+        348,
+        454,
+        354,
+        477
+       ],
+       [
+        3,
+        338,
+        467,
+        320,
+        454,
+        307,
+        441
+       ],
+       [
+        3,
+        284,
+        418,
+        273,
+        400,
+        274,
+        383
+       ],
+       [
+        4
+       ]
+      ]
+     ],
+     "layer": 3,
+     "style": {
+      "color": "black",
+      "fill": "#C9DDF5",
+      "width": 2,
+      "extended": {}
+     }
+    },
+    {
+     "tick": 0,
+     "op": "ADD",
+     "id": "lv",
+     "kind": "path",
+     "geom": [
+      [
+       [
+        0,
+        366,
+        383
+       ],
+       [
+        1,
+        445,
+        383
+       ],
+       [
+        3,
+        447,
+        413,
+        438,
+        445,
+        418,
+        464
+       ],
+       [
+        3,
+        405,
+        477,
+        387,
+        483,
+        372,
+        480
+       ],
+       [
+        3,
+        367,
+        454,
+        366,
+        418,
+        366,
+        383
+       ],
+       [
+        4
+       ]
+      ]
+     ],
+     "layer": 3,
+     "style": {
+      "color": "black",
+      "fill": "#F4CFCF",
+      "width": 2,
+      "extended": {}
+     }
+    },
+    {
+     "tick": 0,
+     "op": "ADD",
+     "id": "septum",
+     "kind": "path",
+     "geom": [
+      [
+       [
+        0,
+        348,
+        383
+       ],
+       [
+        1,
+        366,
+        383
+       ],
+       [
+        3,
+        366,
+        418,
+        367,
+        454,
+        372,
+        480
+       ],
+       [
+        1,
+        354,
+        477
+       ],
+       [
+        3,
+        348,
+        454,
+        348,
+        424,
+        348,
+        383
+       ],
+       [
+        4
+       ]
+      ]
+     ],
+     "layer": 4,
+     "style": {
+      "color": "black",
+      "fill": "#B8B8B8",
+      "width": 2,
+      "extended": {}
+     }
+    },
+    {
+     "tick": 4,
+     "op": "ADD",
+     "id": "ra-label",
+     "kind": "diagramText",
+     "geom": [
+      289,
+      340,
+      "RA",
+      1
+     ],
+     "layer": 9,
+     "style": {
+      "fontSize": [
+       1,
+       22
+      ]
+     }
+    },
+    {
+     "tick": 4,
+     "op": "ADD",
+     "id": "rv-label",
+     "kind": "diagramText",
+     "geom": [
+      320,
+      407,
+      "RV",
+      1
+     ],
+     "layer": 9,
+     "style": {
+      "fontSize": [
+       1,
+       22
+      ]
+     }
+    },
+    {
+     "tick": 4,
+     "op": "ADD",
+     "id": "la-label",
+     "kind": "diagramText",
+     "geom": [
+      422,
+      335,
+      "LA",
+      1
+     ],
+     "layer": 9,
+     "style": {
+      "fontSize": [
+       1,
+       22
+      ]
+     }
+    },
+    {
+     "tick": 4,
+     "op": "ADD",
+     "id": "lv-label",
+     "kind": "diagramText",
+     "geom": [
+      405,
+      425,
+      "LV",
+      1
+     ],
+     "layer": 9,
+     "style": {
+      "fontSize": [
+       1,
+       22
+      ]
+     }
+    },
+    {
+     "tick": 10,
+     "op": "NARRATE",
+     "cue": "circulation-intro"
+    },
+    {
+     "tick": 45,
+     "op": "ADD",
+     "id": "lungs",
+     "kind": "path",
+     "layer": 6,
+     "geom": [
+      [
+       [
+        0,
+        200,
+        100
+       ],
+       [
+        3,
+        190,
+        50,
+        230,
+        25,
+        290,
+        35
+       ],
+       [
+        3,
+        310,
+        30,
+        320,
+        30,
+        340,
+        35
+       ],
+       [
+        3,
+        400,
+        25,
+        445,
+        50,
+        435,
+        100
+       ],
+       [
+        3,
+        430,
+        130,
+        390,
+        145,
+        345,
+        140
+       ],
+       [
+        3,
+        320,
+        148,
+        310,
+        148,
+        285,
+        140
+       ],
+       [
+        3,
+        240,
+        145,
+        205,
+        130,
+        200,
+        100
+       ],
+       [
+        4
+       ]
+      ]
+     ],
+     "style": {
+      "color": "black",
+      "fill": "#F6E3E3",
+      "width": 3,
+      "extended": {
+       "alt": "Lungs, where blood gains oxygen and loses carbon dioxide"
+      }
+     }
+    },
+    {
+     "tick": 45,
+     "op": "REVEAL",
+     "id": "lungs",
+     "duration": 12,
+     "mode": 2
+    },
+    {
+     "tick": 59,
+     "op": "ADD",
+     "id": "lungs-label",
+     "kind": "diagramText",
+     "geom": [
+      320,
+      96,
+      "Lungs",
+      1
+     ],
+     "layer": 9,
+     "style": {
+      "fontSize": [
+       1,
+       28
+      ]
+     }
+    },
+    {
+     "tick": 75,
+     "op": "ADD",
+     "id": "pa-left-route",
+     "kind": "path",
+     "geom": [
+      [
+       [
+        0,
+        309,
+        250
+       ],
+       [
+        3,
+        312,
+        215,
+        316,
+        185,
+        318,
+        146
+       ]
+      ]
+     ],
+     "layer": 6,
+     "style": {
+      "color": "blue",
+      "width": 6
+     }
+    },
+    {
+     "tick": 75,
+     "op": "REVEAL",
+     "id": "pa-left-route",
+     "duration": 15,
+     "mode": 0
+    },
+    {
+     "tick": 75,
+     "op": "ADD",
+     "id": "pa-right-route",
+     "kind": "path",
+     "geom": [
+      [
+       [
+        0,
+        361,
+        245
+       ],
+       [
+        3,
+        365,
+        215,
+        382,
+        185,
+        384,
+        143
+       ]
+      ]
+     ],
+     "layer": 6,
+     "style": {
+      "color": "blue",
+      "width": 6
+     }
+    },
+    {
+     "tick": 75,
+     "op": "REVEAL",
+     "id": "pa-right-route",
+     "duration": 15,
+     "mode": 0
+    },
+    {
+     "tick": 75,
+     "op": "SET_TEXT",
+     "id": "content",
+     "text": "Right ventricle → pulmonary trunk and arteries → lungs. Oxygen-poor blood (blue) travels to the lung capillaries."
+    },
+    {
+     "tick": 88,
+     "op": "ADD",
+     "id": "pa-arrow-1",
+     "kind": "arrow",
+     "geom": [
+      316,
+      168,
+      318,
+      150,
+      12
+     ],
+     "layer": 7,
+     "style": {
+      "color": "blue",
+      "width": 3
+     }
+    },
+    {
+     "tick": 88,
+     "op": "ADD",
+     "id": "pa-arrow-2",
+     "kind": "arrow",
+     "geom": [
+      383,
+      166,
+      384,
+      147,
+      12
+     ],
+     "layer": 7,
+     "style": {
+      "color": "blue",
+      "width": 3
+     }
+    },
+    {
+     "tick": 110,
+     "op": "HIGHLIGHT",
+     "id": "lungs",
+     "color": "orange",
+     "width": 6,
+     "duration": 30
+    },
+    {
+     "tick": 120,
+     "op": "ADD",
+     "id": "gas-exchange",
+     "kind": "reflowText",
+     "geom": [
+      3,
+      0,
+      "At the lungs: oxygen enters the blood and carbon dioxide leaves it."
+     ],
+     "layer": 10,
+     "style": {}
+    },
+    {
+     "tick": 190,
+     "op": "ADD",
+     "id": "pv-upper-route",
+     "kind": "path",
+     "geom": [
+      [
+       [
+        0,
+        440,
+        90
+       ],
+       [
+        3,
+        580,
+        90,
+        575,
+        304,
+        506,
+        304
+       ]
+      ]
+     ],
+     "layer": 6,
+     "style": {
+      "color": "red",
+      "width": 6
+     }
+    },
+    {
+     "tick": 190,
+     "op": "REVEAL",
+     "id": "pv-upper-route",
+     "duration": 20,
+     "mode": 0
+    },
+    {
+     "tick": 190,
+     "op": "ADD",
+     "id": "pv-lower-route",
+     "kind": "path",
+     "geom": [
+      [
+       [
+        0,
+        438,
+        120
+       ],
+       [
+        3,
+        560,
+        120,
+        556,
+        340,
+        506,
+        340
+       ]
+      ]
+     ],
+     "layer": 6,
+     "style": {
+      "color": "red",
+      "width": 6
+     }
+    },
+    {
+     "tick": 190,
+     "op": "REVEAL",
+     "id": "pv-lower-route",
+     "duration": 20,
+     "mode": 0
+    },
+    {
+     "tick": 190,
+     "op": "SET_TEXT",
+     "id": "content",
+     "text": "Lungs → pulmonary veins → left atrium → left ventricle. The blood is now oxygen-rich (red)."
+    },
+    {
+     "tick": 208,
+     "op": "ADD",
+     "id": "pv-arrow-1",
+     "kind": "arrow",
+     "geom": [
+      540,
+      304,
+      518,
+      304,
+      12
+     ],
+     "layer": 7,
+     "style": {
+      "color": "red",
+      "width": 3
+     }
+    },
+    {
+     "tick": 208,
+     "op": "ADD",
+     "id": "pv-arrow-2",
+     "kind": "arrow",
+     "geom": [
+      535,
+      340,
+      514,
+      340,
+      12
+     ],
+     "layer": 7,
+     "style": {
+      "color": "red",
+      "width": 3
+     }
+    },
+    {
+     "tick": 260,
+     "op": "ADD",
+     "id": "body",
+     "kind": "ellipse",
+     "layer": 6,
+     "geom": [
+      360,
+      530,
+      150,
+      26
+     ],
+     "style": {
+      "color": "black",
+      "fill": "#EFEFEF",
+      "width": 3,
+      "extended": {
+       "alt": "Body tissues: head, organs and limbs"
+      }
+     }
+    },
+    {
+     "tick": 260,
+     "op": "REVEAL",
+     "id": "body",
+     "duration": 12,
+     "mode": 2
+    },
+    {
+     "tick": 273,
+     "op": "ADD",
+     "id": "body-label",
+     "kind": "diagramText",
+     "geom": [
+      360,
+      538,
+      "Body: head, organs, limbs",
+      1
+     ],
+     "layer": 9,
+     "style": {
+      "fontSize": [
+       1,
+       22
+      ]
+     }
+    },
+    {
+     "tick": 285,
+     "op": "ADD",
+     "id": "aorta-halo",
+     "kind": "path",
+     "geom": [
+      [
+       [
+        0,
+        464,
+        286
+       ],
+       [
+        3,
+        640,
+        280,
+        700,
+        380,
+        690,
+        450
+       ],
+       [
+        3,
+        680,
+        510,
+        600,
+        530,
+        512,
+        530
+       ]
+      ]
+     ],
+     "layer": 7,
+     "style": {
+      "color": "white",
+      "width": 16
+     }
+    },
+    {
+     "tick": 285,
+     "op": "ADD",
+     "id": "aorta-route",
+     "kind": "path",
+     "geom": [
+      [
+       [
+        0,
+        464,
+        286
+       ],
+       [
+        3,
+        640,
+        280,
+        700,
+        380,
+        690,
+        450
+       ],
+       [
+        3,
+        680,
+        510,
+        600,
+        530,
+        512,
+        530
+       ]
+      ]
+     ],
+     "layer": 8,
+     "style": {
+      "color": "red",
+      "width": 6
+     }
+    },
+    {
+     "tick": 285,
+     "op": "REVEAL",
+     "id": "aorta-route",
+     "duration": 25,
+     "mode": 0
+    },
+    {
+     "tick": 285,
+     "op": "SET_TEXT",
+     "id": "content",
+     "text": "Left ventricle → aorta → systemic arteries → body tissues. (In this flat sketch the aorta is drawn over the pulmonary veins; in the chest it passes behind the pulmonary trunk.)"
+    },
+    {
+     "tick": 300,
+     "op": "SET_TEXT",
+     "id": "gas-exchange",
+     "text": "At the body tissues: blood delivers oxygen and picks up carbon dioxide."
+    },
+    {
+     "tick": 310,
+     "op": "ADD",
+     "id": "ao-arrow",
+     "kind": "arrow",
+     "geom": [
+      552,
+      529,
+      524,
+      530,
+      12
+     ],
+     "layer": 7,
+     "style": {
+      "color": "red",
+      "width": 3
+     }
+    },
+    {
+     "tick": 365,
+     "op": "ADD",
+     "id": "svc-route",
+     "kind": "path",
+     "geom": [
+      [
+       [
+        0,
+        215,
+        534
+       ],
+       [
+        3,
+        60,
+        540,
+        30,
+        360,
+        60,
+        250
+       ],
+       [
+        3,
+        80,
+        190,
+        275,
+        160,
+        275,
+        208
+       ]
+      ]
+     ],
+     "layer": 6,
+     "style": {
+      "color": "blue",
+      "width": 6
+     }
+    },
+    {
+     "tick": 365,
+     "op": "REVEAL",
+     "id": "svc-route",
+     "duration": 25,
+     "mode": 0
+    },
+    {
+     "tick": 365,
+     "op": "ADD",
+     "id": "ivc-route",
+     "kind": "path",
+     "geom": [
+      [
+       [
+        0,
+        215,
+        528
+       ],
+       [
+        3,
+        190,
+        500,
+        225,
+        480,
+        235,
+        454
+       ]
+      ]
+     ],
+     "layer": 6,
+     "style": {
+      "color": "blue",
+      "width": 6
+     }
+    },
+    {
+     "tick": 365,
+     "op": "REVEAL",
+     "id": "ivc-route",
+     "duration": 15,
+     "mode": 0
+    },
+    {
+     "tick": 365,
+     "op": "SET_TEXT",
+     "id": "content",
+     "text": "Body tissues → veins → superior and inferior venae cavae → right atrium. The loop is complete."
+    },
+    {
+     "tick": 385,
+     "op": "ADD",
+     "id": "svc-arrow",
+     "kind": "arrow",
+     "geom": [
+      275,
+      192,
+      275,
+      206,
+      12
+     ],
+     "layer": 7,
+     "style": {
+      "color": "blue",
+      "width": 3
+     }
+    },
+    {
+     "tick": 385,
+     "op": "ADD",
+     "id": "ivc-arrow",
+     "kind": "arrow",
+     "geom": [
+      234,
+      470,
+      235,
+      456,
+      12
+     ],
+     "layer": 7,
+     "style": {
+      "color": "blue",
+      "width": 3
+     }
+    },
+    {
+     "tick": 395,
+     "op": "ADD",
+     "id": "legend",
+     "kind": "reflowText",
+     "geom": [
+      4,
+      0,
+      "Blue: oxygen-poor blood. Red: oxygen-rich blood (teaching colours, not the true colours). Lungs and body are labelled boxes in a simplified circuit."
+     ],
+     "layer": 10,
+     "style": {}
+    },
+    {
+     "tick": 455,
+     "op": "INTERACT",
+     "interaction": 3,
+     "mode": 1,
+     "object": "pulmonary-trunk",
+     "target": null,
+     "prompt": "Tap the vessel that carries oxygen-poor blood from the right ventricle towards the lungs.",
+     "flags": 1,
+     "snap": 0,
+     "bounds": [],
+     "success": "Correct. The pulmonary trunk and arteries carry oxygen-poor blood away from the right ventricle.",
+     "retry": "Follow the blue route leaving the lower chamber on the left of the picture towards the lungs."
+    },
+    {
+     "tick": 475,
+     "op": "SET_TEXT",
+     "id": "content",
+     "text": "Arteries carry blood away from the heart. Veins carry blood towards the heart. Their names do not depend on oxygen content."
+    },
+    {
+     "tick": 475,
+     "op": "SET_TEXT",
+     "id": "gas-exchange",
+     "text": "Engineering analogy: two pumps in series keep blood circulating through two vessel networks."
+    },
+    {
+     "tick": 550,
+     "op": "CHECKPOINT",
+     "concept": "pulmonary-and-systemic-circulation"
+    }
+   ]
+  },
+  {
+   "id": "four-valves",
+   "title": "03 — Four valves, one direction",
+   "durationTicks": 600,
+   "view": [
+    720,
+    540
+   ],
+   "events": [
+    {
+     "tick": 0,
+     "op": "ADD",
+     "id": "content",
+     "kind": "reflowText",
+     "geom": [
+      2,
+      0,
+      "A pump needs one-way flow. Cardiac valves stop blood from moving backwards under normal conditions."
+     ],
+     "layer": 10,
+     "style": {}
+    },
+    {
+     "tick": 0,
+     "op": "ADD",
+     "id": "myocardium",
+     "kind": "path",
+     "geom": [
+      [
+       [
+        0,
+        130,
+        245
+       ],
+       [
+        3,
+        122,
+        185,
+        160,
+        150,
+        225,
+        150
+       ],
+       [
+        3,
+        260,
+        150,
+        285,
+        160,
+        310,
+        170
+       ],
+       [
+        3,
+        340,
+        160,
+        375,
+        150,
+        420,
+        150
+       ],
+       [
+        3,
+        480,
+        150,
+        515,
+        195,
+        510,
+        255
+       ],
+       [
+        3,
+        522,
+        335,
+        490,
+        420,
+        438,
+        462
+       ],
+       [
+        3,
+        405,
+        492,
+        375,
+        510,
+        350,
+        516
+       ],
+       [
+        3,
+        325,
+        498,
+        290,
+        475,
+        250,
+        440
+       ],
+       [
+        3,
+        185,
+        385,
+        135,
+        320,
+        130,
+        245
+       ],
+       [
+        4
+       ]
+      ]
+     ],
+     "layer": 0,
+     "style": {
+      "color": "black",
+      "fill": "#D9D9D9",
+      "width": 3
+     }
+    },
+    {
+     "tick": 0,
+     "op": "ADD",
+     "id": "svc-wall",
+     "kind": "path",
+     "geom": [
+      [
+       [
+        0,
+        185,
+        30
+       ],
+       [
+        1,
+        185,
+        195
+       ]
+      ]
+     ],
+     "layer": 1,
+     "style": {
+      "color": "black",
+      "width": 34
+     }
+    },
+    {
+     "tick": 0,
+     "op": "ADD",
+     "id": "svc",
+     "kind": "path",
+     "geom": [
+      [
+       [
+        0,
+        185,
+        30
+       ],
+       [
+        1,
+        185,
+        195
+       ]
+      ]
+     ],
+     "layer": 2,
+     "style": {
+      "color": "#9CC0EA",
+      "width": 26
+     }
+    },
+    {
+     "tick": 0,
+     "op": "ADD",
+     "id": "ivc-wall",
+     "kind": "path",
+     "geom": [
+      [
+       [
+        0,
+        118,
+        440
+       ],
+       [
+        1,
+        118,
+        335
+       ],
+       [
+        3,
+        118,
+        300,
+        135,
+        285,
+        162,
+        278
+       ]
+      ]
+     ],
+     "layer": 1,
+     "style": {
+      "color": "black",
+      "width": 34
+     }
+    },
+    {
+     "tick": 0,
+     "op": "ADD",
+     "id": "ivc",
+     "kind": "path",
+     "geom": [
+      [
+       [
+        0,
+        118,
+        440
+       ],
+       [
+        1,
+        118,
+        335
+       ],
+       [
+        3,
+        118,
+        300,
+        135,
+        285,
+        162,
+        278
+       ]
+      ]
+     ],
+     "layer": 2,
+     "style": {
+      "color": "#9CC0EA",
+      "width": 26
+     }
+    },
+    {
+     "tick": 0,
+     "op": "ADD",
+     "id": "pulmonary-trunk-wall",
+     "kind": "path",
+     "geom": [
+      [
+       [
+        0,
+        289,
+        335
+       ],
+       [
+        1,
+        289,
+        150
+       ],
+       [
+        3,
+        289,
+        120,
+        265,
+        110,
+        242,
+        100
+       ],
+       [
+        0,
+        289,
+        150
+       ],
+       [
+        3,
+        289,
+        120,
+        310,
+        108,
+        328,
+        92
+       ]
+      ]
+     ],
+     "layer": 1,
+     "style": {
+      "color": "black",
+      "width": 34
+     }
+    },
+    {
+     "tick": 0,
+     "op": "ADD",
+     "id": "pulmonary-trunk",
+     "kind": "path",
+     "geom": [
+      [
+       [
+        0,
+        289,
+        335
+       ],
+       [
+        1,
+        289,
+        150
+       ],
+       [
+        3,
+        289,
+        120,
+        265,
+        110,
+        242,
+        100
+       ],
+       [
+        0,
+        289,
+        150
+       ],
+       [
+        3,
+        289,
+        120,
+        310,
+        108,
+        328,
+        92
+       ]
+      ]
+     ],
+     "layer": 2,
+     "style": {
+      "color": "#9CC0EA",
+      "width": 26,
+      "extended": {}
+     }
+    },
+    {
+     "tick": 0,
+     "op": "ADD",
+     "id": "aorta-wall",
+     "kind": "path",
+     "geom": [
+      [
+       [
+        0,
+        352,
+        335
+       ],
+       [
+        1,
+        352,
+        175
+       ],
+       [
+        3,
+        352,
+        110,
+        405,
+        80,
+        450,
+        105
+       ],
+       [
+        3,
+        480,
+        122,
+        495,
+        140,
+        500,
+        160
+       ]
+      ]
+     ],
+     "layer": 1,
+     "style": {
+      "color": "black",
+      "width": 34
+     }
+    },
+    {
+     "tick": 0,
+     "op": "ADD",
+     "id": "aorta",
+     "kind": "path",
+     "geom": [
+      [
+       [
+        0,
+        352,
+        335
+       ],
+       [
+        1,
+        352,
+        175
+       ],
+       [
+        3,
+        352,
+        110,
+        405,
+        80,
+        450,
+        105
+       ],
+       [
+        3,
+        480,
+        122,
+        495,
+        140,
+        500,
+        160
+       ]
+      ]
+     ],
+     "layer": 2,
+     "style": {
+      "color": "#EDA3A3",
+      "width": 26,
+      "extended": {}
+     }
+    },
+    {
+     "tick": 0,
+     "op": "ADD",
+     "id": "pulmonary-vein-upper-wall",
+     "kind": "path",
+     "geom": [
+      [
+       [
+        0,
+        570,
+        190
+       ],
+       [
+        1,
+        476,
+        200
+       ]
+      ]
+     ],
+     "layer": 1,
+     "style": {
+      "color": "black",
+      "width": 24
+     }
+    },
+    {
+     "tick": 0,
+     "op": "ADD",
+     "id": "pulmonary-vein-upper",
+     "kind": "path",
+     "geom": [
+      [
+       [
+        0,
+        570,
+        190
+       ],
+       [
+        1,
+        476,
+        200
+       ]
+      ]
+     ],
+     "layer": 2,
+     "style": {
+      "color": "#EDA3A3",
+      "width": 18
+     }
+    },
+    {
+     "tick": 0,
+     "op": "ADD",
+     "id": "pulmonary-vein-lower-wall",
+     "kind": "path",
+     "geom": [
+      [
+       [
+        0,
+        570,
+        250
+       ],
+       [
+        1,
+        476,
+        250
+       ]
+      ]
+     ],
+     "layer": 1,
+     "style": {
+      "color": "black",
+      "width": 24
+     }
+    },
+    {
+     "tick": 0,
+     "op": "ADD",
+     "id": "pulmonary-vein-lower",
+     "kind": "path",
+     "geom": [
+      [
+       [
+        0,
+        570,
+        250
+       ],
+       [
+        1,
+        476,
+        250
+       ]
+      ]
+     ],
+     "layer": 2,
+     "style": {
+      "color": "#EDA3A3",
+      "width": 18
+     }
+    },
+    {
+     "tick": 0,
+     "op": "ADD",
+     "id": "ra",
+     "kind": "path",
+     "geom": [
+      [
+       [
+        0,
+        150,
+        238
+       ],
+       [
+        3,
+        150,
+        196,
+        185,
+        176,
+        228,
+        178
+       ],
+       [
+        3,
+        254,
+        180,
+        266,
+        194,
+        266,
+        218
+       ],
+       [
+        1,
+        266,
+        292
+       ],
+       [
+        3,
+        235,
+        304,
+        195,
+        302,
+        173,
+        287
+       ],
+       [
+        3,
+        155,
+        274,
+        150,
+        258,
+        150,
+        238
+       ],
+       [
+        4
+       ]
+      ]
+     ],
+     "layer": 3,
+     "style": {
+      "color": "black",
+      "fill": "#C9DDF5",
+      "width": 3,
+      "extended": {}
+     }
+    },
+    {
+     "tick": 0,
+     "op": "ADD",
+     "id": "la",
+     "kind": "path",
+     "geom": [
+      [
+       [
+        0,
+        372,
+        200
+       ],
+       [
+        3,
+        382,
+        176,
+        430,
+        168,
+        462,
+        182
+       ],
+       [
+        3,
+        486,
+        194,
+        488,
+        232,
+        476,
+        258
+       ],
+       [
+        3,
+        464,
+        284,
+        410,
+        294,
+        372,
+        286
+       ],
+       [
+        4
+       ]
+      ]
+     ],
+     "layer": 3,
+     "style": {
+      "color": "black",
+      "fill": "#F4CFCF",
+      "width": 3,
+      "extended": {}
+     }
+    },
+    {
+     "tick": 0,
+     "op": "ADD",
+     "id": "rv",
+     "kind": "path",
+     "geom": [
+      [
+       [
+        0,
+        184,
+        322
+       ],
+       [
+        1,
+        306,
+        322
+       ],
+       [
+        3,
+        306,
+        390,
+        306,
+        440,
+        316,
+        478
+       ],
+       [
+        3,
+        290,
+        462,
+        260,
+        440,
+        238,
+        418
+       ],
+       [
+        3,
+        200,
+        380,
+        182,
+        350,
+        184,
+        322
+       ],
+       [
+        4
+       ]
+      ]
+     ],
+     "layer": 3,
+     "style": {
+      "color": "black",
+      "fill": "#C9DDF5",
+      "width": 3,
+      "extended": {}
+     }
+    },
+    {
+     "tick": 0,
+     "op": "ADD",
+     "id": "lv",
+     "kind": "path",
+     "geom": [
+      [
+       [
+        0,
+        336,
+        322
+       ],
+       [
+        1,
+        468,
+        322
+       ],
+       [
+        3,
+        471,
+        372,
+        456,
+        425,
+        424,
+        456
+       ],
+       [
+        3,
+        402,
+        478,
+        372,
+        488,
+        346,
+        484
+       ],
+       [
+        3,
+        338,
+        440,
+        336,
+        380,
+        336,
+        322
+       ],
+       [
+        4
+       ]
+      ]
+     ],
+     "layer": 3,
+     "style": {
+      "color": "black",
+      "fill": "#F4CFCF",
+      "width": 3,
+      "extended": {}
+     }
+    },
+    {
+     "tick": 0,
+     "op": "ADD",
+     "id": "septum",
+     "kind": "path",
+     "geom": [
+      [
+       [
+        0,
+        306,
+        322
+       ],
+       [
+        1,
+        336,
+        322
+       ],
+       [
+        3,
+        336,
+        380,
+        338,
+        440,
+        346,
+        484
+       ],
+       [
+        1,
+        316,
+        478
+       ],
+       [
+        3,
+        306,
+        440,
+        306,
+        390,
+        306,
+        322
+       ],
+       [
+        4
+       ]
+      ]
+     ],
+     "layer": 4,
+     "style": {
+      "color": "black",
+      "fill": "#B8B8B8",
+      "width": 3,
+      "extended": {}
+     }
+    },
+    {
+     "tick": 4,
+     "op": "ADD",
+     "id": "ra-label",
+     "kind": "diagramText",
+     "geom": [
+      208,
+      220,
+      "RA",
+      1
+     ],
+     "layer": 9,
+     "style": {
+      "fontSize": [
+       1,
+       30
+      ]
+     }
+    },
+    {
+     "tick": 4,
+     "op": "ADD",
+     "id": "rv-label",
+     "kind": "diagramText",
+     "geom": [
+      262,
+      360,
+      "RV",
+      1
+     ],
+     "layer": 9,
+     "style": {
+      "fontSize": [
+       1,
+       30
+      ]
+     }
+    },
+    {
+     "tick": 4,
+     "op": "ADD",
+     "id": "la-label",
+     "kind": "diagramText",
+     "geom": [
+      440,
+      212,
+      "LA",
+      1
+     ],
+     "layer": 9,
+     "style": {
+      "fontSize": [
+       1,
+       30
+      ]
+     }
+    },
+    {
+     "tick": 4,
+     "op": "ADD",
+     "id": "lv-label",
+     "kind": "diagramText",
+     "geom": [
+      408,
+      430,
+      "LV",
+      1
+     ],
+     "layer": 9,
+     "style": {
+      "fontSize": [
+       1,
+       30
+      ]
+     }
+    },
+    {
+     "tick": 10,
+     "op": "NARRATE",
+     "cue": "valves-intro"
+    },
+    {
+     "tick": 45,
+     "op": "ADD",
+     "id": "tricuspid",
+     "kind": "path",
+     "geom": [
+      [
+       [
+        0,
+        170,
+        302
+       ],
+       [
+        2,
+        182,
+        322,
+        202,
+        334
+       ],
+       [
+        0,
+        264,
+        302
+       ],
+       [
+        2,
+        252,
+        322,
+        232,
+        334
+       ]
+      ]
+     ],
+     "layer": 5,
+     "style": {
+      "color": "black",
+      "width": 7,
+      "extended": {}
+     }
+    },
+    {
+     "tick": 45,
+     "op": "REVEAL",
+     "id": "tricuspid",
+     "duration": 12,
+     "mode": 2
+    },
+    {
+     "tick": 60,
+     "op": "ADD",
+     "id": "tricuspid-label",
+     "kind": "diagramText",
+     "geom": [
+      217,
+      284,
+      "Tricuspid",
+      1
+     ],
+     "layer": 9,
+     "style": {
+      "fontSize": [
+       1,
+       20
+      ]
+     }
+    },
+    {
+     "tick": 60,
+     "op": "ADD",
+     "id": "tricuspid-flow",
+     "kind": "arrow",
+     "geom": [
+      217,
+      308,
+      217,
+      372,
+      12
+     ],
+     "layer": 7,
+     "style": {
+      "color": "blue",
+      "width": 3
+     }
+    },
+    {
+     "tick": 60,
+     "op": "SET_TEXT",
+     "id": "content",
+     "text": "Tricuspid valve: between the right atrium and right ventricle. It normally has three leaflets (the picture shows two for clarity)."
+    },
+    {
+     "tick": 130,
+     "op": "ADD",
+     "id": "mitral",
+     "kind": "path",
+     "geom": [
+      [
+       [
+        0,
+        384,
+        302
+       ],
+       [
+        2,
+        396,
+        324,
+        418,
+        336
+       ],
+       [
+        0,
+        466,
+        302
+       ],
+       [
+        2,
+        454,
+        324,
+        434,
+        336
+       ]
+      ]
+     ],
+     "layer": 5,
+     "style": {
+      "color": "black",
+      "width": 7,
+      "extended": {}
+     }
+    },
+    {
+     "tick": 130,
+     "op": "REVEAL",
+     "id": "mitral",
+     "duration": 12,
+     "mode": 2
+    },
+    {
+     "tick": 145,
+     "op": "ADD",
+     "id": "mitral-label",
+     "kind": "diagramText",
+     "geom": [
+      428,
+      282,
+      "Mitral",
+      1
+     ],
+     "layer": 9,
+     "style": {
+      "fontSize": [
+       1,
+       20
+      ]
+     }
+    },
+    {
+     "tick": 145,
+     "op": "ADD",
+     "id": "mitral-flow",
+     "kind": "arrow",
+     "geom": [
+      428,
+      308,
+      428,
+      372,
+      12
+     ],
+     "layer": 7,
+     "style": {
+      "color": "red",
+      "width": 3
+     }
+    },
+    {
+     "tick": 145,
+     "op": "SET_TEXT",
+     "id": "content",
+     "text": "Mitral valve: between the left atrium and left ventricle. It has two leaflets and is also called the bicuspid valve."
+    },
+    {
+     "tick": 215,
+     "op": "ADD",
+     "id": "valve-family",
+     "kind": "reflowText",
+     "geom": [
+      3,
+      0,
+      "Tricuspid + mitral = atrioventricular valves."
+     ],
+     "layer": 10,
+     "style": {}
+    },
+    {
+     "tick": 235,
+     "op": "ADD",
+     "id": "pulmonary-valve",
+     "kind": "path",
+     "geom": [
+      [
+       [
+        0,
+        276,
+        330
+       ],
+       [
+        2,
+        280,
+        312,
+        286,
+        300
+       ],
+       [
+        0,
+        302,
+        330
+       ],
+       [
+        2,
+        298,
+        312,
+        292,
+        300
+       ]
+      ]
+     ],
+     "layer": 5,
+     "style": {
+      "color": "black",
+      "width": 7,
+      "extended": {}
+     }
+    },
+    {
+     "tick": 235,
+     "op": "REVEAL",
+     "id": "pulmonary-valve",
+     "duration": 12,
+     "mode": 2
+    },
+    {
+     "tick": 249,
+     "op": "ADD",
+     "id": "pv-leader",
+     "kind": "line",
+     "geom": [
+      289,
+      300,
+      289,
+      34
+     ],
+     "layer": 9,
+     "style": {
+      "color": "black",
+      "width": 2
+     }
+    },
+    {
+     "tick": 249,
+     "op": "ADD",
+     "id": "pv-label",
+     "kind": "diagramText",
+     "geom": [
+      296,
+      24,
+      "Pulmonary valve",
+      2
+     ],
+     "layer": 9,
+     "style": {
+      "fontSize": [
+       1,
+       20
+      ]
+     }
+    },
+    {
+     "tick": 249,
+     "op": "ADD",
+     "id": "pv-flow",
+     "kind": "arrow",
+     "geom": [
+      289,
+      350,
+      289,
+      210,
+      12
+     ],
+     "layer": 7,
+     "style": {
+      "color": "blue",
+      "width": 3
+     }
+    },
+    {
+     "tick": 249,
+     "op": "SET_TEXT",
+     "id": "content",
+     "text": "Pulmonary valve: controls outflow from the right ventricle into the pulmonary trunk, towards the lungs."
+    },
+    {
+     "tick": 315,
+     "op": "ADD",
+     "id": "aortic-valve",
+     "kind": "path",
+     "geom": [
+      [
+       [
+        0,
+        340,
+        330
+       ],
+       [
+        2,
+        344,
+        312,
+        348,
+        300
+       ],
+       [
+        0,
+        364,
+        330
+       ],
+       [
+        2,
+        360,
+        312,
+        356,
+        300
+       ]
+      ]
+     ],
+     "layer": 5,
+     "style": {
+      "color": "black",
+      "width": 7,
+      "extended": {}
+     }
+    },
+    {
+     "tick": 315,
+     "op": "REVEAL",
+     "id": "aortic-valve",
+     "duration": 12,
+     "mode": 2
+    },
+    {
+     "tick": 329,
+     "op": "ADD",
+     "id": "ao-leader",
+     "kind": "line",
+     "geom": [
+      352,
+      300,
+      352,
+      60
+     ],
+     "layer": 9,
+     "style": {
+      "color": "black",
+      "width": 2
+     }
+    },
+    {
+     "tick": 329,
+     "op": "ADD",
+     "id": "ao-label",
+     "kind": "diagramText",
+     "geom": [
+      352,
+      54,
+      "Aortic valve",
+      0
+     ],
+     "layer": 9,
+     "style": {
+      "fontSize": [
+       1,
+       20
+      ]
+     }
+    },
+    {
+     "tick": 329,
+     "op": "ADD",
+     "id": "ao-flow",
+     "kind": "arrow",
+     "geom": [
+      352,
+      350,
+      352,
+      215,
+      12
+     ],
+     "layer": 7,
+     "style": {
+      "color": "red",
+      "width": 3
+     }
+    },
+    {
+     "tick": 329,
+     "op": "SET_TEXT",
+     "id": "content",
+     "text": "Aortic valve: controls outflow from the left ventricle into the aorta, towards the body."
+    },
+    {
+     "tick": 375,
+     "op": "SET_TEXT",
+     "id": "valve-family",
+     "text": "Pulmonary + aortic = semilunar valves. Both normally have three cusps."
+    },
+    {
+     "tick": 395,
+     "op": "ADD",
+     "id": "caption",
+     "kind": "reflowText",
+     "geom": [
+      4,
+      0,
+      "Valves are drawn open, as two leaflet curves each. Positions are schematic and not every valve is open at once in a real heart."
+     ],
+     "layer": 10,
+     "style": {}
+    },
+    {
+     "tick": 400,
+     "op": "INTERACT",
+     "interaction": 4,
+     "mode": 1,
+     "object": "aortic-valve",
+     "target": null,
+     "prompt": "Tap the valve that guards the exit of the left ventricle into the aorta.",
+     "flags": 1,
+     "snap": 0,
+     "bounds": [],
+     "success": "Correct. The aortic valve lets blood leave the left ventricle and stops it falling back.",
+     "retry": "The exit of the left ventricle leads up into the aorta, the large red vessel."
+    },
+    {
+     "tick": 425,
+     "op": "ADD",
+     "id": "papillary-r",
+     "kind": "ellipse",
+     "geom": [
+      246,
+      404,
+      18,
+      8
+     ],
+     "layer": 5,
+     "style": {
+      "color": "black",
+      "fill": "#B8B8B8",
+      "width": 2
+     }
+    },
+    {
+     "tick": 425,
+     "op": "ADD",
+     "id": "papillary-l1",
+     "kind": "ellipse",
+     "geom": [
+      408,
+      426,
+      16,
+      9
+     ],
+     "layer": 5,
+     "style": {
+      "color": "black",
+      "fill": "#B8B8B8",
+      "width": 2
+     }
+    },
+    {
+     "tick": 425,
+     "op": "ADD",
+     "id": "papillary-l2",
+     "kind": "ellipse",
+     "geom": [
+      443,
+      424,
+      14,
+      9
+     ],
+     "layer": 5,
+     "style": {
+      "color": "black",
+      "fill": "#B8B8B8",
+      "width": 2
+     }
+    },
+    {
+     "tick": 425,
+     "op": "ADD",
+     "id": "chordae-r",
+     "kind": "path",
+     "geom": [
+      [
+       [
+        0,
+        188,
+        328
+       ],
+       [
+        1,
+        242,
+        398
+       ],
+       [
+        0,
+        206,
+        334
+       ],
+       [
+        1,
+        246,
+        398
+       ],
+       [
+        0,
+        226,
+        334
+       ],
+       [
+        1,
+        250,
+        398
+       ]
+      ]
+     ],
+     "layer": 5,
+     "style": {
+      "color": "black",
+      "width": 2
+     }
+    },
+    {
+     "tick": 425,
+     "op": "ADD",
+     "id": "chordae-l",
+     "kind": "path",
+     "geom": [
+      [
+       [
+        0,
+        406,
+        331
+       ],
+       [
+        1,
+        402,
+        420
+       ],
+       [
+        0,
+        422,
+        336
+       ],
+       [
+        1,
+        415,
+        420
+       ],
+       [
+        0,
+        442,
+        336
+       ],
+       [
+        1,
+        440,
+        418
+       ],
+       [
+        0,
+        456,
+        331
+       ],
+       [
+        1,
+        446,
+        418
+       ]
+      ]
+     ],
+     "layer": 5,
+     "style": {
+      "color": "black",
+      "width": 2
+     }
+    },
+    {
+     "tick": 425,
+     "op": "SET_TEXT",
+     "id": "content",
+     "text": "Thin cords (chordae tendineae) tie the mitral and tricuspid leaflets to small muscles on the ventricle floor (papillary muscles)."
+    },
+    {
+     "tick": 440,
+     "op": "INTERACT",
+     "interaction": 5,
+     "mode": 4,
+     "object": "mitral",
+     "target": null,
+     "prompt": "Tap the mitral valve to discover how its leaflets resist backward pressure.",
+     "flags": 1,
+     "snap": 0,
+     "bounds": [],
+     "success": "Chordae tendineae and papillary muscles help stop the mitral leaflets bulging back into the atrium when the ventricle contracts.",
+     "retry": "Locate the valve between the left atrium and the left ventricle."
+    },
+    {
+     "tick": 460,
+     "op": "SET_TEXT",
+     "id": "content",
+     "text": "Semilunar valves do not have chordae tendineae. The atrioventricular valves do."
+    },
+    {
+     "tick": 550,
+     "op": "CHECKPOINT",
+     "concept": "four-cardiac-valves"
+    }
+   ]
+  },
+  {
+   "id": "pressure-mechanism",
+   "title": "04 — What actually opens a valve?",
+   "durationTicks": 600,
+   "view": [
+    640,
+    440
+   ],
+   "events": [
+    {
+     "tick": 0,
+     "op": "ADD",
+     "id": "content",
+     "kind": "reflowText",
+     "geom": [
+      2,
+      0,
+      "A cardiac valve is a passive pressure-operated structure. It does not need a separate motor to open and close."
+     ],
+     "layer": 10,
+     "style": {}
+    },
+    {
+     "tick": 0,
+     "op": "ADD",
+     "id": "upper-chamber",
+     "kind": "rect",
+     "geom": [
+      140,
+      20,
+      360,
+      100,
+      20
+     ],
+     "layer": 1,
+     "style": {
+      "width": 3
+     }
+    },
+    {
+     "tick": 0,
+     "op": "ADD",
+     "id": "lower-chamber",
+     "kind": "rect",
+     "geom": [
+      140,
+      300,
+      360,
+      110,
+      20
+     ],
+     "layer": 1,
+     "style": {
+      "width": 5
+     }
+    },
+    {
+     "tick": 0,
+     "op": "ADD",
+     "id": "left-wall",
+     "kind": "line",
+     "geom": [
+      220,
+      120,
+      220,
+      300
+     ],
+     "layer": 1,
+     "style": {
+      "width": 4
+     }
+    },
+    {
+     "tick": 0,
+     "op": "ADD",
+     "id": "right-wall",
+     "kind": "line",
+     "geom": [
+      420,
+      120,
+      420,
+      300
+     ],
+     "layer": 1,
+     "style": {
+      "width": 4
+     }
+    },
+    {
+     "tick": 5,
+     "op": "ADD",
+     "id": "atrial-pressure",
+     "kind": "diagramText",
+     "geom": [
+      320,
+      62,
+      "Left atrium",
+      1
+     ],
+     "layer": 3,
+     "style": {
+      "fontSize": [
+       1,
+       32
+      ]
+     }
+    },
+    {
+     "tick": 5,
+     "op": "ADD",
+     "id": "atrial-value",
+     "kind": "diagramText",
+     "geom": [
+      320,
+      101,
+      "10 mmHg",
+      1
+     ],
+     "layer": 3,
+     "style": {
+      "fontSize": [
+       1,
+       32
+      ]
+     }
+    },
+    {
+     "tick": 5,
+     "op": "ADD",
+     "id": "ventricular-pressure",
+     "kind": "diagramText",
+     "geom": [
+      320,
+      345,
+      "Left ventricle",
+      1
+     ],
+     "layer": 3,
+     "style": {
+      "fontSize": [
+       1,
+       32
+      ]
+     }
+    },
+    {
+     "tick": 5,
+     "op": "ADD",
+     "id": "ventricular-value",
+     "kind": "diagramText",
+     "geom": [
+      320,
+      385,
+      "10 mmHg",
+      1
+     ],
+     "layer": 3,
+     "style": {
+      "fontSize": [
+       1,
+       32
+      ]
+     }
+    },
+    {
+     "tick": 8,
+     "op": "ADD",
+     "id": "leaflet-left",
+     "kind": "line",
+     "geom": [
+      220,
+      210,
+      320,
+      210
+     ],
+     "layer": 4,
+     "style": {
+      "width": 8
+     }
+    },
+    {
+     "tick": 8,
+     "op": "ADD",
+     "id": "leaflet-right",
+     "kind": "line",
+     "geom": [
+      420,
+      210,
+      320,
+      210
+     ],
+     "layer": 4,
+     "style": {
+      "width": 8
+     }
+    },
+    {
+     "tick": 10,
+     "op": "NARRATE",
+     "cue": "pressure-intro"
+    },
+    {
+     "tick": 35,
+     "op": "ADD",
+     "id": "equation",
+     "kind": "reflowText",
+     "geom": [
+      3,
+      0,
+      "Pressure difference = upstream pressure − downstream pressure."
+     ],
+     "layer": 10,
+     "style": {}
+    },
+    {
+     "tick": 90,
+     "op": "SET_TEXT",
+     "id": "content",
+     "text": "Predict: what happens if atrial pressure becomes greater than ventricular pressure?"
+    },
+    {
+     "tick": 140,
+     "op": "SET_TEXT",
+     "id": "ventricular-value",
+     "text": "5 mmHg"
+    },
+    {
+     "tick": 140,
+     "op": "SET_TEXT",
+     "id": "equation",
+     "text": "Pressure difference = 10 − 5 = +5 mmHg."
+    },
+    {
+     "tick": 140,
+     "op": "MORPH",
+     "id": "leaflet-left",
+     "geom": [
+      220,
+      210,
+      270,
+      265
+     ],
+     "duration": 20,
+     "easing": 3
+    },
+    {
+     "tick": 140,
+     "op": "MORPH",
+     "id": "leaflet-right",
+     "geom": [
+      420,
+      210,
+      370,
+      265
+     ],
+     "duration": 20,
+     "easing": 3
+    },
+    {
+     "tick": 162,
+     "op": "ADD",
+     "id": "forward-flow",
+     "kind": "arrow",
+     "geom": [
+      320,
+      125,
+      320,
+      295,
+      18
+     ],
+     "layer": 3,
+     "style": {
+      "width": 5
+     }
+    },
+    {
+     "tick": 162,
+     "op": "REVEAL",
+     "id": "forward-flow",
+     "duration": 18,
+     "mode": 0
+    },
+    {
+     "tick": 162,
+     "op": "SET_TEXT",
+     "id": "content",
+     "text": "The positive pressure gradient opens the mitral valve. Blood flows from the left atrium into the left ventricle."
+    },
+    {
+     "tick": 225,
+     "op": "ADD",
+     "id": "open-state",
+     "kind": "diagramText",
+     "geom": [
+      320,
+      195,
+      "OPEN",
+      1
+     ],
+     "layer": 5,
+     "style": {
+      "fontSize": [
+       1,
+       30
+      ],
+      "fill": "white",
+      "extended": {
+       "fontWeight": 700
+      }
+     }
+    },
+    {
+     "tick": 270,
+     "op": "SET_VISIBLE",
+     "id": "open-state",
+     "visible": false
+    },
+    {
+     "tick": 275,
+     "op": "SET_TEXT",
+     "id": "content",
+     "text": "Now consider ventricular contraction. Ventricular pressure rises above atrial pressure."
+    },
+    {
+     "tick": 310,
+     "op": "SET_VISIBLE",
+     "id": "forward-flow",
+     "visible": false
+    },
+    {
+     "tick": 310,
+     "op": "SET_TEXT",
+     "id": "ventricular-value",
+     "text": "100 mmHg"
+    },
+    {
+     "tick": 310,
+     "op": "SET_TEXT",
+     "id": "equation",
+     "text": "Pressure difference = 10 − 100 = −90 mmHg."
+    },
+    {
+     "tick": 310,
+     "op": "MORPH",
+     "id": "leaflet-left",
+     "geom": [
+      220,
+      210,
+      320,
+      210
+     ],
+     "duration": 15,
+     "easing": 3
+    },
+    {
+     "tick": 310,
+     "op": "MORPH",
+     "id": "leaflet-right",
+     "geom": [
+      420,
+      210,
+      320,
+      210
+     ],
+     "duration": 15,
+     "easing": 3
+    },
+    {
+     "tick": 327,
+     "op": "SET_TEXT",
+     "id": "content",
+     "text": "The reversed pressure gradient closes the mitral valve and prevents substantial backward flow into the atrium."
+    },
+    {
+     "tick": 330,
+     "op": "ADD",
+     "id": "closed-state",
+     "kind": "diagramText",
+     "geom": [
+      320,
+      195,
+      "CLOSED",
+      1
+     ],
+     "layer": 5,
+     "style": {
+      "fontSize": [
+       1,
+       30
+      ],
+      "extended": {
+       "fontWeight": 700
+      }
+     }
+    },
+    {
+     "tick": 370,
+     "op": "ADD",
+     "id": "caption",
+     "kind": "reflowText",
+     "geom": [
+      4,
+      0,
+      "Illustrative pressure values. Simplified passive valve model; leaflet motion and timing are not physiologically calibrated."
+     ],
+     "layer": 10,
+     "style": {}
+    },
+    {
+     "tick": 430,
+     "op": "INTERACT",
+     "interaction": 6,
+     "mode": 4,
+     "object": "leaflet-left",
+     "target": null,
+     "prompt": "Tap the closed valve to reveal its engineering equivalent.",
+     "flags": 1,
+     "snap": 0,
+     "bounds": [],
+     "success": "A cardiac valve resembles a passive check valve: pressure gradients determine its normal opening and closing.",
+     "retry": "Select one of the two leaflets separating the chambers."
+    },
+    {
+     "tick": 450,
+     "op": "SET_TEXT",
+     "id": "content",
+     "text": "Engineering interpretation: the mitral valve acts like a biological check valve. Its operation depends on pressure differences, tissue mechanics and surrounding structures."
+    },
+    {
+     "tick": 550,
+     "op": "CHECKPOINT",
+     "concept": "pressure-operated-valves"
+    }
+   ]
+  },
+  {
+   "id": "cardiac-cycle",
+   "title": "05 — Synchronising the valves",
+   "durationTicks": 600,
+   "view": [
+    640,
+    540
+   ],
+   "events": [
+    {
+     "tick": 0,
+     "op": "ADD",
+     "id": "content",
+     "kind": "reflowText",
+     "geom": [
+      2,
+      0,
+      "The left ventricular cycle has four principal phases. Observe how the mitral and aortic valves coordinate with ventricular pressure."
+     ],
+     "layer": 10,
+     "style": {}
+    },
+    {
+     "tick": 0,
+     "op": "ADD",
+     "id": "la",
+     "kind": "rect",
+     "geom": [
+      180,
+      20,
+      280,
+      90,
+      18
+     ],
+     "layer": 1,
+     "style": {
+      "width": 3
+     }
+    },
+    {
+     "tick": 0,
+     "op": "ADD",
+     "id": "lv",
+     "kind": "rect",
+     "geom": [
+      155,
+      195,
+      330,
+      140,
+      22
+     ],
+     "layer": 1,
+     "style": {
+      "width": 7
+     }
+    },
+    {
+     "tick": 0,
+     "op": "ADD",
+     "id": "aorta",
+     "kind": "rect",
+     "geom": [
+      180,
+      425,
+      280,
+      90,
+      18
+     ],
+     "layer": 1,
+     "style": {
+      "width": 3
+     }
+    },
+    {
+     "tick": 5,
+     "op": "ADD",
+     "id": "la-label",
+     "kind": "diagramText",
+     "geom": [
+      320,
+      76,
+      "Left atrium",
+      1
+     ],
+     "layer": 3,
+     "style": {
+      "fontSize": [
+       1,
+       33
+      ]
+     }
+    },
+    {
+     "tick": 5,
+     "op": "ADD",
+     "id": "lv-label",
+     "kind": "diagramText",
+     "geom": [
+      320,
+      275,
+      "Left ventricle",
+      1
+     ],
+     "layer": 3,
+     "style": {
+      "fontSize": [
+       1,
+       33
+      ]
+     }
+    },
+    {
+     "tick": 5,
+     "op": "ADD",
+     "id": "aorta-label",
+     "kind": "diagramText",
+     "geom": [
+      320,
+      481,
+      "Aorta",
+      1
+     ],
+     "layer": 3,
+     "style": {
+      "fontSize": [
+       1,
+       33
+      ]
+     }
+    },
+    {
+     "tick": 8,
+     "op": "ADD",
+     "id": "mitral-left",
+     "kind": "line",
+     "geom": [
+      250,
+      150,
+      280,
+      180
+     ],
+     "layer": 4,
+     "style": {
+      "width": 7
+     }
+    },
+    {
+     "tick": 8,
+     "op": "ADD",
+     "id": "mitral-right",
+     "kind": "line",
+     "geom": [
+      390,
+      150,
+      360,
+      180
+     ],
+     "layer": 4,
+     "style": {
+      "width": 7
+     }
+    },
+    {
+     "tick": 8,
+     "op": "ADD",
+     "id": "aortic-left",
+     "kind": "line",
+     "geom": [
+      250,
+      380,
+      320,
+      380
+     ],
+     "layer": 4,
+     "style": {
+      "width": 7
+     }
+    },
+    {
+     "tick": 8,
+     "op": "ADD",
+     "id": "aortic-right",
+     "kind": "line",
+     "geom": [
+      390,
+      380,
+      320,
+      380
+     ],
+     "layer": 4,
+     "style": {
+      "width": 7
+     }
+    },
+    {
+     "tick": 10,
+     "op": "ADD",
+     "id": "mitral-label",
+     "kind": "diagramText",
+     "geom": [
+      225,
+      158,
+      "Mitral",
+      2
+     ],
+     "layer": 5,
+     "style": {
+      "fontSize": [
+       1,
+       29
+      ]
+     }
+    },
+    {
+     "tick": 10,
+     "op": "ADD",
+     "id": "aortic-label",
+     "kind": "diagramText",
+     "geom": [
+      225,
+      388,
+      "Aortic",
+      2
+     ],
+     "layer": 5,
+     "style": {
+      "fontSize": [
+       1,
+       29
+      ]
+     }
+    },
+    {
+     "tick": 10,
+     "op": "ADD",
+     "id": "mitral-status",
+     "kind": "diagramText",
+     "geom": [
+      415,
+      158,
+      "OPEN",
+      0
+     ],
+     "layer": 5,
+     "style": {
+      "fontSize": [
+       1,
+       28
+      ]
+     }
+    },
+    {
+     "tick": 10,
+     "op": "ADD",
+     "id": "aortic-status",
+     "kind": "diagramText",
+     "geom": [
+      415,
+      388,
+      "CLOSED",
+      0
+     ],
+     "layer": 5,
+     "style": {
+      "fontSize": [
+       1,
+       28
+      ]
+     }
+    },
+    {
+     "tick": 15,
+     "op": "NARRATE",
+     "cue": "cycle-intro"
+    },
+    {
+     "tick": 25,
+     "op": "ADD",
+     "id": "filling-flow",
+     "kind": "arrow",
+     "geom": [
+      320,
+      112,
+      320,
+      191,
+      14
+     ],
+     "layer": 3,
+     "style": {
+      "width": 5
+     }
+    },
+    {
+     "tick": 25,
+     "op": "REVEAL",
+     "id": "filling-flow",
+     "duration": 12,
+     "mode": 0
+    },
+    {
+     "tick": 25,
+     "op": "SET_TEXT",
+     "id": "content",
+     "text": "Phase 1 — Ventricular filling. The ventricle relaxes. Blood enters from the left atrium. Ventricular volume increases."
+    },
+    {
+     "tick": 25,
+     "op": "ADD",
+     "id": "pressure-condition",
+     "kind": "reflowText",
+     "geom": [
+      3,
+      0,
+      "Atrial pressure > ventricular pressure. Aortic pressure > ventricular pressure."
+     ],
+     "layer": 10,
+     "style": {}
+    },
+    {
+     "tick": 125,
+     "op": "SET_VISIBLE",
+     "id": "filling-flow",
+     "visible": false
+    },
+    {
+     "tick": 125,
+     "op": "SET_GEOM",
+     "id": "mitral-left",
+     "geom": [
+      250,
+      150,
+      320,
+      150
+     ]
+    },
+    {
+     "tick": 125,
+     "op": "SET_GEOM",
+     "id": "mitral-right",
+     "geom": [
+      390,
+      150,
+      320,
+      150
+     ]
+    },
+    {
+     "tick": 125,
+     "op": "SET_TEXT",
+     "id": "mitral-status",
+     "text": "CLOSED"
+    },
+    {
+     "tick": 125,
+     "op": "SET_TEXT",
+     "id": "content",
+     "text": "Phase 2 — Isovolumetric contraction. Ventricular muscle contracts. Both valves are closed, so pressure rises while ventricular volume remains approximately constant."
+    },
+    {
+     "tick": 125,
+     "op": "SET_TEXT",
+     "id": "pressure-condition",
+     "text": "Atrial pressure < ventricular pressure < aortic pressure."
+    },
+    {
+     "tick": 145,
+     "op": "HIGHLIGHT",
+     "id": "lv",
+     "color": "black",
+     "width": 11,
+     "duration": 35
+    },
+    {
+     "tick": 245,
+     "op": "SET_GEOM",
+     "id": "aortic-left",
+     "geom": [
+      250,
+      380,
+      280,
+      410
+     ]
+    },
+    {
+     "tick": 245,
+     "op": "SET_GEOM",
+     "id": "aortic-right",
+     "geom": [
+      390,
+      380,
+      360,
+      410
+     ]
+    },
+    {
+     "tick": 245,
+     "op": "SET_TEXT",
+     "id": "aortic-status",
+     "text": "OPEN"
+    },
+    {
+     "tick": 245,
+     "op": "ADD",
+     "id": "ejection-flow",
+     "kind": "arrow",
+     "geom": [
+      320,
+      340,
+      320,
+      420,
+      14
+     ],
+     "layer": 3,
+     "style": {
+      "width": 5
+     }
+    },
+    {
+     "tick": 245,
+     "op": "REVEAL",
+     "id": "ejection-flow",
+     "duration": 12,
+     "mode": 0
+    },
+    {
+     "tick": 245,
+     "op": "SET_TEXT",
+     "id": "content",
+     "text": "Phase 3 — Ventricular ejection. Ventricular pressure exceeds aortic pressure at the start of ejection. The aortic valve opens and ventricular volume decreases."
+    },
+    {
+     "tick": 245,
+     "op": "SET_TEXT",
+     "id": "pressure-condition",
+     "text": "At valve opening: ventricular pressure > aortic pressure. Mitral valve remains closed."
+    },
+    {
+     "tick": 365,
+     "op": "SET_VISIBLE",
+     "id": "ejection-flow",
+     "visible": false
+    },
+    {
+     "tick": 365,
+     "op": "SET_GEOM",
+     "id": "aortic-left",
+     "geom": [
+      250,
+      380,
+      320,
+      380
+     ]
+    },
+    {
+     "tick": 365,
+     "op": "SET_GEOM",
+     "id": "aortic-right",
+     "geom": [
+      390,
+      380,
+      320,
+      380
+     ]
+    },
+    {
+     "tick": 365,
+     "op": "SET_TEXT",
+     "id": "aortic-status",
+     "text": "CLOSED"
+    },
+    {
+     "tick": 365,
+     "op": "SET_TEXT",
+     "id": "content",
+     "text": "Phase 4 — Isovolumetric relaxation. The ventricle relaxes. Both valves are closed. Ventricular pressure decreases while volume remains approximately constant."
+    },
+    {
+     "tick": 365,
+     "op": "SET_TEXT",
+     "id": "pressure-condition",
+     "text": "Aortic pressure > ventricular pressure > atrial pressure."
+    },
+    {
+     "tick": 475,
+     "op": "SET_GEOM",
+     "id": "mitral-left",
+     "geom": [
+      250,
+      150,
+      280,
+      180
+     ]
+    },
+    {
+     "tick": 475,
+     "op": "SET_GEOM",
+     "id": "mitral-right",
+     "geom": [
+      390,
+      150,
+      360,
+      180
+     ]
+    },
+    {
+     "tick": 475,
+     "op": "SET_TEXT",
+     "id": "mitral-status",
+     "text": "OPEN"
+    },
+    {
+     "tick": 475,
+     "op": "SET_VISIBLE",
+     "id": "filling-flow",
+     "visible": true
+    },
+    {
+     "tick": 475,
+     "op": "SET_TEXT",
+     "id": "content",
+     "text": "When ventricular pressure falls below atrial pressure, the mitral valve opens again. The next filling phase begins."
+    },
+    {
+     "tick": 475,
+     "op": "SET_TEXT",
+     "id": "pressure-condition",
+     "text": "Atrial pressure > ventricular pressure. The cycle repeats."
+    },
+    {
+     "tick": 510,
+     "op": "ADD",
+     "id": "caption",
+     "kind": "reflowText",
+     "geom": [
+      4,
+      0,
+      "Simplified left-heart flow circuit. Phase durations and chamber dimensions are not to scale."
+     ],
+     "layer": 10,
+     "style": {}
+    },
+    {
+     "tick": 550,
+     "op": "CHECKPOINT",
+     "concept": "four-phases-of-cardiac-cycle"
+    }
+   ]
+  },
+  {
+   "id": "engineering-assessment",
+   "title": "06 — Think like a biomedical engineer",
+   "durationTicks": 600,
+   "view": [
+    640,
+    440
+   ],
+   "events": [
+    {
+     "tick": 0,
+     "op": "ADD",
+     "id": "content",
+     "kind": "reflowText",
+     "geom": [
+      2,
+      0,
+      "Can you predict which cardiac valve opens by comparing the pressures on either side?"
+     ],
+     "layer": 10,
+     "style": {}
+    },
+    {
+     "tick": 0,
+     "op": "ADD",
+     "id": "la-box",
+     "kind": "rect",
+     "geom": [
+      30,
+      130,
+      165,
+      150,
+      20
+     ],
+     "layer": 2,
+     "style": {
+      "width": 3,
+      "fill": "white"
+     }
+    },
+    {
+     "tick": 0,
+     "op": "ADD",
+     "id": "lv-box",
+     "kind": "rect",
+     "geom": [
+      237,
+      130,
+      165,
+      150,
+      20
+     ],
+     "layer": 2,
+     "style": {
+      "width": 7,
+      "fill": "white"
+     }
+    },
+    {
+     "tick": 0,
+     "op": "ADD",
+     "id": "aorta-box",
+     "kind": "rect",
+     "geom": [
+      445,
+      130,
+      165,
+      150,
+      20
+     ],
+     "layer": 2,
+     "style": {
+      "width": 3,
+      "fill": "white"
+     }
+    },
+    {
+     "tick": 5,
+     "op": "ADD",
+     "id": "la-name",
+     "kind": "diagramText",
+     "geom": [
+      112,
+      185,
+      "LA",
+      1
+     ],
+     "layer": 4,
+     "style": {
+      "fontSize": [
+       1,
+       36
+      ]
+     }
+    },
+    {
+     "tick": 5,
+     "op": "ADD",
+     "id": "lv-name",
+     "kind": "diagramText",
+     "geom": [
+      320,
+      185,
+      "LV",
+      1
+     ],
+     "layer": 4,
+     "style": {
+      "fontSize": [
+       1,
+       36
+      ]
+     }
+    },
+    {
+     "tick": 5,
+     "op": "ADD",
+     "id": "aorta-name",
+     "kind": "diagramText",
+     "geom": [
+      527,
+      185,
+      "Aorta",
+      1
+     ],
+     "layer": 4,
+     "style": {
+      "fontSize": [
+       1,
+       34
+      ]
+     }
+    },
+    {
+     "tick": 10,
+     "op": "NARRATE",
+     "cue": "assessment-intro"
+    },
+    {
+     "tick": 35,
+     "op": "ADD",
+     "id": "la-pressure",
+     "kind": "diagramText",
+     "geom": [
+      112,
+      248,
+      "10",
+      1
+     ],
+     "layer": 4,
+     "style": {
+      "fontSize": [
+       1,
+       42
+      ],
+      "extended": {
+       "fontWeight": 700
+      }
+     }
+    },
+    {
+     "tick": 55,
+     "op": "ADD",
+     "id": "lv-pressure",
+     "kind": "diagramText",
+     "geom": [
+      320,
+      248,
+      "90",
+      1
+     ],
+     "layer": 4,
+     "style": {
+      "fontSize": [
+       1,
+       42
+      ],
+      "extended": {
+       "fontWeight": 700
+      }
+     }
+    },
+    {
+     "tick": 75,
+     "op": "ADD",
+     "id": "aorta-pressure",
+     "kind": "diagramText",
+     "geom": [
+      527,
+      248,
+      "80",
+      1
+     ],
+     "layer": 4,
+     "style": {
+      "fontSize": [
+       1,
+       42
+      ],
+      "extended": {
+       "fontWeight": 700
+      }
+     }
+    },
+    {
+     "tick": 80,
+     "op": "ADD",
+     "id": "units",
+     "kind": "diagramText",
+     "geom": [
+      320,
+      80,
+      "Pressure (mmHg)",
+      1
+     ],
+     "layer": 5,
+     "style": {
+      "fontSize": [
+       1,
+       32
+      ]
+     }
+    },
+    {
+     "tick": 85,
+     "op": "ADD",
+     "id": "mitral-name",
+     "kind": "diagramText",
+     "geom": [
+      216,
+      325,
+      "Mitral",
+      1
+     ],
+     "layer": 4,
+     "style": {
+      "fontSize": [
+       1,
+       30
+      ]
+     }
+    },
+    {
+     "tick": 85,
+     "op": "ADD",
+     "id": "aortic-name",
+     "kind": "diagramText",
+     "geom": [
+      424,
+      325,
+      "Aortic",
+      1
+     ],
+     "layer": 4,
+     "style": {
+      "fontSize": [
+       1,
+       30
+      ]
+     }
+    },
+    {
+     "tick": 90,
+     "op": "ADD",
+     "id": "mitral-marker",
+     "kind": "diagramText",
+     "geom": [
+      216,
+      220,
+      "?",
+      1
+     ],
+     "layer": 5,
+     "style": {
+      "fontSize": [
+       1,
+       36
+      ]
+     }
+    },
+    {
+     "tick": 90,
+     "op": "ADD",
+     "id": "aortic-marker",
+     "kind": "diagramText",
+     "geom": [
+      424,
+      220,
+      "?",
+      1
+     ],
+     "layer": 5,
+     "style": {
+      "fontSize": [
+       1,
+       36
+      ]
+     }
+    },
+    {
+     "tick": 95,
+     "op": "ADD",
+     "id": "example",
+     "kind": "reflowText",
+     "geom": [
+      3,
+      0,
+      "Assume ideal passive valve behaviour. Compare the upstream and downstream pressures across each valve."
+     ],
+     "layer": 10,
+     "style": {}
+    },
+    {
+     "tick": 160,
+     "op": "QUESTION_SHOW",
+     "question": "q-pressure-valve-state",
+     "policy": 1
+    },
+    {
+     "tick": 180,
+     "op": "SET_VISIBLE",
+     "id": "mitral-marker",
+     "visible": false
+    },
+    {
+     "tick": 180,
+     "op": "SET_VISIBLE",
+     "id": "aortic-marker",
+     "visible": false
+    },
+    {
+     "tick": 180,
+     "op": "ADD",
+     "id": "mitral-closed",
+     "kind": "line",
+     "geom": [
+      216,
+      173,
+      216,
+      237
+     ],
+     "layer": 5,
+     "style": {
+      "width": 8
+     }
+    },
+    {
+     "tick": 180,
+     "op": "ADD",
+     "id": "aortic-open",
+     "kind": "arrow",
+     "geom": [
+      408,
+      205,
+      440,
+      205,
+      10
+     ],
+     "layer": 5,
+     "style": {
+      "width": 5
+     }
+    },
+    {
+     "tick": 180,
+     "op": "SET_TEXT",
+     "id": "content",
+     "text": "Mitral valve: 10 − 90 = −80 mmHg. The reversed gradient keeps it closed."
+    },
+    {
+     "tick": 220,
+     "op": "SET_TEXT",
+     "id": "example",
+     "text": "Aortic valve: 90 − 80 = +10 mmHg. The forward gradient permits opening and ejection."
+    },
+    {
+     "tick": 250,
+     "op": "ADD",
+     "id": "result",
+     "kind": "diagramText",
+     "geom": [
+      320,
+      390,
+      "Ventricular ejection",
+      1
+     ],
+     "layer": 5,
+     "style": {
+      "fontSize": [
+       1,
+       35
+      ],
+      "extended": {
+       "fontWeight": 700
+      }
+     }
+    },
+    {
+     "tick": 310,
+     "op": "CLEAR",
+     "scope": 0
+    },
+    {
+     "tick": 310,
+     "op": "ADD",
+     "id": "misconception",
+     "kind": "reflowText",
+     "geom": [
+      2,
+      0,
+      "Misconception check: are all arteries oxygen-rich?"
+     ],
+     "layer": 10,
+     "style": {}
+    },
+    {
+     "tick": 320,
+     "op": "ADD",
+     "id": "right-heart",
+     "kind": "rect",
+     "geom": [
+      30,
+      140,
+      210,
+      120,
+      20
+     ],
+     "layer": 2,
+     "style": {
+      "width": 4
+     }
+    },
+    {
+     "tick": 320,
+     "op": "ADD",
+     "id": "lungs",
+     "kind": "rect",
+     "geom": [
+      400,
+      140,
+      210,
+      120,
+      20
+     ],
+     "layer": 2,
+     "style": {
+      "width": 4
+     }
+    },
+    {
+     "tick": 325,
+     "op": "ADD",
+     "id": "heart-label",
+     "kind": "diagramText",
+     "geom": [
+      135,
+      190,
+      "Right",
+      1
+     ],
+     "layer": 4,
+     "style": {
+      "fontSize": [
+       1,
+       32
+      ]
+     }
+    },
+    {
+     "tick": 325,
+     "op": "ADD",
+     "id": "heart-label-2",
+     "kind": "diagramText",
+     "geom": [
+      135,
+      230,
+      "ventricle",
+      1
+     ],
+     "layer": 4,
+     "style": {
+      "fontSize": [
+       1,
+       32
+      ]
+     }
+    },
+    {
+     "tick": 325,
+     "op": "ADD",
+     "id": "lungs-label",
+     "kind": "diagramText",
+     "geom": [
+      505,
+      212,
+      "Lungs",
+      1
+     ],
+     "layer": 4,
+     "style": {
+      "fontSize": [
+       1,
+       36
+      ]
+     }
+    },
+    {
+     "tick": 335,
+     "op": "ADD",
+     "id": "flow",
+     "kind": "arrow",
+     "geom": [
+      245,
+      200,
+      395,
+      200,
+      16
+     ],
+     "layer": 3,
+     "style": {
+      "width": 5,
+      "dash": [
+       10,
+       6
+      ]
+     }
+    },
+    {
+     "tick": 335,
+     "op": "REVEAL",
+     "id": "flow",
+     "duration": 15,
+     "mode": 0
+    },
+    {
+     "tick": 380,
+     "op": "QUESTION_SHOW",
+     "question": "q-pulmonary-artery",
+     "policy": 1
+    },
+    {
+     "tick": 400,
+     "op": "ADD",
+     "id": "artery-answer",
+     "kind": "diagramText",
+     "geom": [
+      320,
+      110,
+      "Pulmonary artery",
+      1
+     ],
+     "layer": 5,
+     "style": {
+      "fontSize": [
+       1,
+       34
+      ],
+      "extended": {
+       "fontWeight": 700
+      }
+     }
+    },
+    {
+     "tick": 400,
+     "op": "SET_TEXT",
+     "id": "misconception",
+     "text": "The pulmonary artery carries oxygen-poor blood. A vessel is classified as an artery because it carries blood away from the heart."
+    },
+    {
+     "tick": 445,
+     "op": "CLEAR",
+     "scope": 0
+    },
+    {
+     "tick": 445,
+     "op": "LAYOUT",
+     "mode": 2
+    },
+    {
+     "tick": 445,
+     "op": "ADD",
+     "id": "summary-title",
+     "kind": "reflowText",
+     "geom": [
+      1,
+      0,
+      "The heart as a biological pumping system"
+     ],
+     "layer": 10,
+     "style": {
+      "extended": {
+       "fontWeight": 700
+      }
+     }
+    },
+    {
+     "tick": 455,
+     "op": "ADD",
+     "id": "summary-content",
+     "kind": "reflowText",
+     "geom": [
+      2,
+      0,
+      "4 chambers: two receiving atria and two pumping ventricles.\n\n2 circulation systems: pulmonary and systemic.\n\n4 valves: tricuspid, pulmonary, mitral and aortic.\n\n1 governing principle: coordinated pressure differences maintain directional blood flow."
+     ],
+     "layer": 10,
+     "style": {}
+    },
+    {
+     "tick": 480,
+     "op": "ADD",
+     "id": "final-thought",
+     "kind": "reflowText",
+     "geom": [
+      3,
+      0,
+      "Engineering perspective: the heart combines muscular pumps, passive one-way valves and interconnected hydraulic networks."
+     ],
+     "layer": 10,
+     "style": {}
+    },
+    {
+     "tick": 540,
+     "op": "CHECKPOINT",
+     "concept": "integrated-cardiovascular-engineering-understanding"
+    },
+    {
+     "tick": 599,
+     "op": "END"
+    }
+   ]
+  }
+ ],
+ "questions": [
+  {
+   "id": "q-pressure-valve-state",
+   "kind": 1,
+   "prompt": "Assume ideal passive valves. Left atrial pressure is 10 mmHg, left ventricular pressure is 90 mmHg, and aortic pressure is 80 mmHg. Which valve state is predicted?",
+   "options": [
+    "Mitral open; aortic closed",
+    "Mitral closed; aortic open",
+    "Both valves open",
+    "Both valves closed"
+   ],
+   "correct": 1,
+   "explanation": "Ventricular pressure exceeds atrial pressure, so the mitral valve is closed. Ventricular pressure also exceeds aortic pressure, producing a forward gradient that permits aortic valve opening. This is consistent with ventricular ejection.",
+   "concept": "pressure-operated-valves"
+  },
+  {
+   "id": "q-pulmonary-artery",
+   "kind": 1,
+   "prompt": "Which blood vessel normally transports oxygen-poor blood away from the right ventricle towards the lungs?",
+   "options": [
+    "Aorta",
+    "Pulmonary vein",
+    "Pulmonary artery",
+    "Inferior vena cava"
+   ],
+   "correct": 2,
+   "explanation": "The pulmonary arteries transport oxygen-poor blood from the right ventricle towards the lungs. Arteries are classified by their direction of blood flow away from the heart, not by their oxygen content.",
+   "concept": "pulmonary-and-systemic-circulation"
+  }
+ ],
+ "assets": [],
+ "simulations": [],
+ "narration": [
+  {
+   "id": "intro-heart",
+   "scene": "four-chambers",
+   "startTick": 20,
+   "durationTicks": 125,
+   "text": "Think of the heart as two coordinated pumps. One sends blood to the lungs, while the other supplies the rest of the body. Let's examine their four chambers.",
+   "audio": null,
+   "offsetTicks": 0
+  },
+  {
+   "id": "circulation-intro",
+   "scene": "double-circulation",
+   "startTick": 10,
+   "durationTicks": 110,
+   "text": "Follow the path of a blood cell as it leaves the right side of the heart. It must travel through the lungs before reaching systemic circulation.",
+   "audio": null,
+   "offsetTicks": 0
+  },
+  {
+   "id": "valves-intro",
+   "scene": "four-valves",
+   "startTick": 10,
+   "durationTicks": 110,
+   "text": "The chambers generate pressure, but pressure alone cannot guarantee directional flow. Four carefully positioned valves help ensure that blood moves in the intended direction.",
+   "audio": null,
+   "offsetTicks": 0
+  },
+  {
+   "id": "pressure-intro",
+   "scene": "pressure-mechanism",
+   "startTick": 10,
+   "durationTicks": 125,
+   "text": "Unlike a motorised mechanical valve, a cardiac valve responds passively to pressure differences. We can understand its basic behaviour using a simplified model of the mitral valve.",
+   "audio": null,
+   "offsetTicks": 0
+  },
+  {
+   "id": "cycle-intro",
+   "scene": "cardiac-cycle",
+   "startTick": 15,
+   "durationTicks": 110,
+   "text": "During each heartbeat, ventricular pressure rises and falls. Watch how these changes coordinate ventricular filling, contraction, ejection and relaxation without requiring separately controlled valves.",
+   "audio": null,
+   "offsetTicks": 0
+  },
+  {
+   "id": "assessment-intro",
+   "scene": "engineering-assessment",
+   "startTick": 10,
+   "durationTicks": 105,
+   "text": "Now apply the pressure gradient principle yourself. Compare the three displayed pressures and predict whether the mitral and aortic valves should be open or closed.",
+   "audio": null,
+   "offsetTicks": 0
+  }
+ ]
+}

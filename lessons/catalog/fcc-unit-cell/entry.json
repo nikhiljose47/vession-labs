@@ -1,0 +1,15 @@
+{
+ "key": "fcc-unit-cell",
+ "domain": "materials-science",
+ "purpose": "Face-centred cubic conventional unit cell in oblique projection: 8 corner atoms, 6 face-centre atoms, 4 atoms per cell.",
+ "units": "scene logical units; the source cell uses a front face of side 80 at (420,170)-(500,250) with a depth offset of (+36,-22)",
+ "regions": { "edges": ["fcc-edges", "fcc-hidden"], "corner atoms": ["fcc-c0..fcc-c7"], "face-centre atoms": ["fcc-x0..fcc-x5"] },
+ "nativeExample": "lessons/examples/immersive-01-crystal-unit-cells.json (scene 'cells', ids fcc-*) and samples/fcc-unit-cell-demo/lesson.json (scaled x3.6, ids corner-*, face-*)",
+ "positions": "Corners at (0|1, 0|1, 0|1) a; face centres at (1/2,1/2,0), (1/2,1/2,1), (1/2,0,1/2), (1/2,1,1/2), (0,1/2,1/2), (1,1/2,1/2) a. Each face centre is the mean of its four corners in the projection.",
+ "count": "8 x 1/8 + 6 x 1/2 = 1 + 3 = 4 atoms per cell.",
+ "scale": "Atoms are drawn small for legibility. In a real FCC metal atoms touch along the face diagonal: 4r = a*sqrt(2), so r = 0.3536 a.",
+ "interaction": "TAP_REVEAL (mode 4) on a corner atom and on a face-centre atom, as in the sample. Rotation of a plain `primitive3d` cube (shape 1) uses ROTATE_SOLID (mode 6); PICK_FACE (mode 7) may name a cube face but atoms are not drawn on the solid.",
+ "simplifications": ["Oblique projection, not perspective.", "The projected cube (primitive3d) draws edges and faces only; it carries no atoms."],
+ "reference": "Standard conventional FCC cell (any introductory materials-science text). Original authored geometry.",
+ "reviewStatus": "Arithmetic and positions checked by hand. NOT reviewed by a materials-science subject expert. Pending."
+}

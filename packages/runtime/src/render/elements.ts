@@ -23,6 +23,28 @@ const round = (v: number): number => Math.round(v * 1000) / 1000;
 
 const TEXT_ANCHORS: readonly string[] = ['start', 'middle', 'end'];
 
+/**
+ * The rotation/scale pivot of a point-list object: the centre of its anchor bounding box.
+ * Paths and polygons used to pivot about the logical origin (0,0), so a turn swung them off
+ * the board; lines and arrows were scaled about a meaningless point. Null for other types.
+ */
+export function anchorCentre(type: number, geom: CborValue): Point | null {
+  const g = Array.isArray(geom) ? geom : [];
+  const pts: number[][] = [];
+  if (type === T.LINE || type === T.ARROW) pts.push([Number(g[0]) || 0, Number(g[1]) || 0], [Number(g[2]) || 0, Number(g[3]) || 0]);
+  else if (type === T.POLYGON && Array.isArray(g[0])) {
+    for (const q of g[0].slice(0, 4096)) if (Array.isArray(q)) pts.push([Number(q[0]) || 0, Number(q[1]) || 0]);
+  } else if (type === T.PATH && Array.isArray(g[0])) {
+    for (const c of g[0].slice(0, 4096)) {
+      if (!Array.isArray(c) || c.length < 3) continue;
+      for (let i = 1; i + 1 < c.length; i += 2) pts.push([Number(c[i]) || 0, Number(c[i + 1]) || 0]);
+    }
+  } else return null;
+  if (pts.length === 0) return { x: 0, y: 0 };
+  const xs = pts.map((q) => q[0]!), ys = pts.map((q) => q[1]!);
+  return { x: (Math.min(...xs) + Math.max(...xs)) / 2, y: (Math.min(...ys) + Math.max(...ys)) / 2 };
+}
+
 /** Path commands (spec 02 section 4): 0 move, 1 line, 2 quadratic, 3 cubic, 4 close. */
 const PATH_LETTERS: Readonly<Record<number, string>> = { 0: 'M', 1: 'L', 2: 'Q', 3: 'C', 4: 'Z' };
 
@@ -194,13 +216,13 @@ export function elementFor(type: number, geom: CborValue, style: ResolvedStyle, 
     }
 
     case T.PATH:
-      return { tag: 'path', attrs: { d: pathData(Array.isArray(geom) ? (geom[0] ?? null) : null), ...paint(centre) } };
+      return { tag: 'path', attrs: { d: pathData(Array.isArray(geom) ? (geom[0] ?? null) : null), ...paint(anchorCentre(type, geom) ?? centre) } };
 
     case T.POLYGON: {
       const points = (Array.isArray(geom) && Array.isArray(geom[0]) ? geom[0] : [])
         .filter(Array.isArray).map((p) => `${Number(p[0]) || 0},${Number(p[1]) || 0}`).join(' ');
       const closed = Array.isArray(geom) && geom[1] === true;
-      return { tag: closed ? 'polygon' : 'polyline', attrs: { points, ...paint(centre), ...(closed ? {} : { fill: 'none' }) } };
+      return { tag: closed ? 'polygon' : 'polyline', attrs: { points, ...paint(anchorCentre(type, geom) ?? centre), ...(closed ? {} : { fill: 'none' }) } };
     }
 
     case T.ARC: {

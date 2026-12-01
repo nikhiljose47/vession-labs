@@ -6,7 +6,7 @@ import { cameraTransform, compose, fitViewBox, type Rect, type Transform } from 
 import { drawOrder } from '../replay.js';
 import type { CameraView, SceneObject, SceneState } from '../state.js';
 import { sampleObject, revealedText, type SampledObject } from '../motion.js';
-import { elementFor, type ElementSpec } from './elements.js';
+import { anchorCentre, elementFor, type ElementSpec } from './elements.js';
 import { cameraAt } from '../reducer.js';
 
 /** One drawable object, in the coordinates of its own viewport or group. */
@@ -20,6 +20,8 @@ export interface DiagramNode {
   localTransform?: Transform;
   /** Per-object translation and scale, sampled at the plan's exact fractional tick. */
   motionTransform?: Transform;
+  /** Group rotation, tenths of a degree, about the group's own centre in parent logical coordinates. */
+  motionRotation?: { tenths: number; cx: number; cy: number };
   highlight?: { color: string; width: number } | null;
   revealProgress?: number | null;
   children: DiagramNode[];
@@ -99,6 +101,8 @@ function occupiedRegions(state: SceneState): Set<number> {
 function centerOf(object: SceneObject, geom: CborValue): { x: number; y: number } {
   const g = Array.isArray(geom) ? geom : [];
   const at = (i: number) => typeof g[i] === 'number' ? g[i] as number : 0;
+  const anchored = anchorCentre(object.type, geom);
+  if (anchored) return anchored;
   switch (object.type) {
     case T.CIRCLE: case T.ELLIPSE: case T.ARC: case T.DIAGRAM_TEXT: case T.NUMERIC_LABEL: return { x: at(0), y: at(1) };
     default: return { x: at(0) + at(2) / 2, y: at(1) + at(3) / 2 };
@@ -122,6 +126,8 @@ function buildNode(
     node.motionTransform = { scale, x: samples.motion.translate[0] + centre.x * (1 - scale), y: samples.motion.translate[1] + centre.y * (1 - scale) };
   }
   if (object.type === T.GROUP) {
+    const turn = samples.motion.rotation ?? object.style.rotation;
+    if (turn !== 0) node.motionRotation = { tenths: turn, cx: centre.x, cy: centre.y };
     const [x, y, width, height, , viewW, viewH] = (Array.isArray(geom) ? geom : []) as number[];
     node.localTransform = fitViewBox(viewW ?? 1000, viewH ?? 750, { x: x ?? 0, y: y ?? 0, width: width ?? 0, height: height ?? 0 });
     node.children = drawOrder(state, object.id).map((child) => buildNode(state, child, geometry, strings, imageUrls, samplesFor));

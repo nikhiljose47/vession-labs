@@ -58,6 +58,8 @@ export class InteractionController {
   private destroyed = false;
   /** CHORD_DRAG: signed offset of the chord from the circle centre, in logical units. */
   private chordD: number | null = null;
+  /** Completed, persisted chord results keyed by chord object id; transient learner state only. */
+  private readonly held = new Map<number, { d: number; circleId: number }>();
   /** ROTATE_SOLID: pointer start and orientation at the start, plus total turning so far (tenths of a degree). */
   private spin: { x: number; y: number; yaw: number; pitch: number } | null = null;
   private turned = 0;
@@ -98,12 +100,28 @@ export class InteractionController {
     if (next && !objectExists(next.objectId)) next = null;
     if (next?.id !== this.current?.id) { this.deactivate(); if (next) this.activate(next); }
     else if (this.current) { this.bind(); this.reapplyOffset(); }
+    if (this.held.size > 0) this.reapplyHeld();
   }
 
   /** Seek, scene change, clear, reset: drop input, capture and transient feedback. */
   reset(): void {
     this.deactivate();
     this.done.clear();
+    this.held.clear();
+  }
+
+  /** Re-write held chord endpoints onto freshly redrawn elements (circle-local geometry, same maths as paintChord). */
+  private reapplyHeld(): void {
+    for (const [objectId, { d, circleId }] of this.held) {
+      const el = this.find(objectId);
+      const g = this.host.geometry(circleId) ?? [];
+      if (!el || el.namespaceURI !== SVG_NS) continue;
+      const cx = Number(g[0]) || 0, cy = Number(g[1]) || 0, r = Math.max(1, Number(g[2]) || 1);
+      const dd = Math.min(r, Math.max(-r, d));
+      const h = Math.sqrt(Math.max(0, r * r - dd * dd));
+      const set = (k: string, v: number): void => { el.setAttribute(k, String(Math.round(v * 100) / 100)); };
+      set('x1', cx - h); set('x2', cx + h); set('y1', cy + dd); set('y2', cy + dd);
+    }
   }
 
   destroy(): void {
@@ -617,6 +635,11 @@ export class InteractionController {
   /** Clear the transient pose of a built-in binding unless the authored persist flag keeps it. */
   private dropBuiltIn(keep: boolean): void {
     const d = this.current;
+    // Learner-state layer: a completed, persisted chord is remembered here (not in lesson state) and
+    // re-applied after every redraw until a seek, scene change or reset clears it.
+    if (d?.mode === InteractionMode.CHORD_DRAG && keep && this.chordD !== null) {
+      this.held.set(d.objectId, { d: this.chordD, circleId: d.targetId ?? 0 });
+    }
     if (d?.mode === InteractionMode.ROTATE_SOLID && !keep) this.host.setOrientation(d.objectId, null);
     if (d?.mode === InteractionMode.CHORD_DRAG && !keep && this.chordD !== null && this.el) this.paintChord(this.startChordD());
     if (d?.mode !== InteractionMode.CHORD_DRAG || !keep) this.chordD = null;

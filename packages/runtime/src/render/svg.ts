@@ -49,9 +49,11 @@ export class SvgRenderer {
   private renderNodes(nodes: readonly DiagramNode[], parent: Element, live: Set<string>, transform: Transform): void {
     for (const node of nodes) {
       let target = parent;
-      if (node.motionTransform) {
+      if (node.motionTransform || node.motionRotation) {
         target = this.element(`motion:${node.id}`, 'g', parent, live);
-        target.setAttribute('transform', matrix(node.motionTransform));
+        // Order: parent <- translate/scale <- rotate about the group centre (rotation is applied first, locally).
+        const turn = node.motionRotation ? ` rotate(${node.motionRotation.tenths / 10} ${node.motionRotation.cx} ${node.motionRotation.cy})` : '';
+        target.setAttribute('transform', `${node.motionTransform ? matrix(node.motionTransform) : ''}${turn}`.trim());
       }
       if (node.localTransform) {
         const group = this.element(`object:${node.id}`, 'g', target, live);

@@ -16,6 +16,9 @@ export const isSolidShape = (shape: number): boolean =>
   shape === 1 || shape === 2 || shape === 3 || shape === 4 || shape === 7;
 
 const RING = 48;
+/** Deterministic light from upper left, toward the viewer, and the quantised neutral face shades (lit to dark). */
+const LIGHT: V3 = [-0.4, 0.7, 0.59];
+const SHADES = ['#ffffff', '#f1f1f1', '#e2e2e2', '#d3d3d3'] as const;
 const VISIBLE = { stroke: '#000', 'stroke-width': 2, fill: 'none', 'stroke-linecap': 'round', 'stroke-linejoin': 'round' } as const;
 const HIDDEN = { stroke: '#777', 'stroke-width': 1.5, fill: 'none', 'stroke-dasharray': '5 4', 'stroke-linecap': 'round' } as const;
 
@@ -85,6 +88,7 @@ export function solid(geom: CborValue, orientation: readonly number[]): ElementS
   const screen = (v: V3): P2 => { const r = rot(v); return [cx + r[0] * scale, cyc - r[1] * scale]; };
   const zOf = (v: V3): number => rot(v)[2];
 
+  const faces: ElementSpec[] = [];
   const visible = new Pen(), hidden = new Pen();
   const outline: P2[] = [];
   const dots: P2[] = [];
@@ -104,6 +108,19 @@ export function solid(geom: CborValue, orientation: readonly number[]): ElementS
       seg(poly.vertices[a]!, poly.vertices[b]!, faces.some((fi) => front[fi]));
     }
     for (const v of poly.vertices) outline.push(screen(v));
+    // Face fills: visible faces only, far to near, in four neutral greys from a fixed light direction.
+    // Depth order is sufficient for these convex solids; no shadows, textures or per-lesson data.
+    const shaded = poly.faces
+      .map((f, fi) => ({ f, fi, depth: f.loop.reduce((s, vi) => s + zOf(poly.vertices[vi]!), 0) / f.loop.length }))
+      .filter((e) => front[e.fi])
+      .sort((a, b) => a.depth - b.depth);
+    for (const { f } of shaded) {
+      const n = rot(f.normal), len = Math.hypot(...n) || 1;
+      const lit = Math.max(0, (n[0] * LIGHT[0] + n[1] * LIGHT[1] + n[2] * LIGHT[2]) / len);
+      const grey = SHADES[Math.min(SHADES.length - 1, Math.floor((1 - lit) * SHADES.length))]!;
+      const points = f.loop.map((vi) => screen(poly.vertices[vi]!).map((c) => Math.round(c * 100) / 100).join(',')).join(' ');
+      faces.push({ tag: 'polygon', attrs: { points, fill: grey, stroke: 'none' } });
+    }
   } else if (shape === 2) {
     const ring = (point: (t: number) => V3): void => {
       for (let i = 0; i < RING; i++) {
@@ -155,6 +172,7 @@ export function solid(geom: CborValue, orientation: readonly number[]): ElementS
     const points = hull(outline).map((q) => `${Math.round(q[0] * 100) / 100},${Math.round(q[1] * 100) / 100}`).join(' ');
     children.push({ tag: 'polygon', attrs: { points, fill: '#fff', stroke: 'none' } });
   }
+  children.push(...faces);
   if (!hidden.empty) children.push({ tag: 'path', attrs: { d: hidden.data, ...HIDDEN } });
   if (!visible.empty) children.push({ tag: 'path', attrs: { d: visible.data, ...VISIBLE } });
   for (const dot of dots) children.push({ tag: 'circle', attrs: { cx: dot[0], cy: dot[1], r: 3.5, fill: '#000', stroke: 'none' } });

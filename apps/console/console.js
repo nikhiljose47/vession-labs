@@ -244,6 +244,7 @@ function setCurrent(ref, bump = true) {
     nameEl.title = ref ?? '';
   }
   refreshAudioStatus().catch(() => { /* ignore */ });
+  setTimeout(() => refreshQuality(), 0);
 }
 
 function setChip(id, text, kind) {
@@ -998,3 +999,211 @@ $('kit-to-paste').onclick = () => { const box = $('editor'); box.open = true; bo
     kitSay('The prompt kit could not be loaded. Restart the Console.', 'bad');
   }
 })();
+
+// --- Quality workflow: canonical prompt, feedback, four-score review, improvement notes ------------------------
+// All text from the server is shown with textContent only. Nothing here executes feedback or AI output.
+const quality = { feedback: [], reviews: [], notes: '', notesName: 'VESSON-IMPROVEMENT-NOTES.md' };
+const mmss = (tick) => (tick === null || tick === undefined ? 'time unknown' : `${String(Math.floor(tick / 600)).padStart(2, '0')}:${String(Math.floor((tick % 600) / 10)).padStart(2, '0')}`);
+function qSay(id, text, kind = '') { const el = $(id); if (el) { el.textContent = text; el.className = kind || 'muted'; } }
+
+// 1. Canonical authoring prompt ------------------------------------------------------------------------------
+async function canonBuild() {
+  return api('/api/authoring-prompt', {
+    grade: $('canon-grade').value, locale: $('canon-locale').value, minutes: $('canon-minutes').value,
+    objectives: $('canon-objectives').value, chapter: $('canon-chapter').value, feedback: $('canon-feedback').value,
+  });
+}
+function canonNote(r) {
+  const parts = [`Prompt ${r.hash}, ${Math.round(r.bytes / 1024)} KB. Example: ${r.example.status === 'APPROVED' ? `approved (${r.example.path})` : r.example.status === 'DRAFT' ? 'DRAFT template (no approved example registered)' : 'none'}.`, ...r.warnings];
+  return parts.join(' ');
+}
+$('canon-copy').onclick = async () => {
+  try {
+    const r = await canonBuild();
+    try { await window.navigator.clipboard.writeText(r.text); qSay('canon-msg', `Copied. ${canonNote(r)} Paste it into any AI chat.`, 'ok'); }
+    catch { download(new Blob([r.text], { type: 'text/markdown;charset=utf-8' }), 'vession-authoring-prompt.md'); qSay('canon-msg', 'Copy was blocked, so the prompt was downloaded instead.', 'warn'); }
+  } catch (error) { qSay('canon-msg', error.message, 'bad'); }
+};
+$('canon-dl').onclick = async () => {
+  try { const r = await canonBuild(); download(new Blob([r.text], { type: 'text/markdown;charset=utf-8' }), 'vession-authoring-prompt.md'); qSay('canon-msg', `Downloaded. ${canonNote(r)}`, 'ok'); }
+  catch (error) { qSay('canon-msg', error.message, 'bad'); }
+};
+$('canon-ai').onclick = () => { const box = $('create-box'); box.open = true; box.scrollIntoView?.({ block: 'center' }); qSay('canon-msg', 'Fill the brief and choose "Ask my configured AI tool". It asks for confirmation before anything is sent.', 'ok'); };
+async function refreshAiStatus() {
+  try { const s = await api('/api/ai-status'); qSay('canon-ai-status', s.configured ? `AI tool configured (${s.provider}). ${s.liveCall} Token usage: ${s.tokenUsage}.` : `${s.error ? `${s.error} ` : ''}${s.note}`); }
+  catch { qSay('canon-ai-status', ''); }
+}
+
+// 2. Feedback -----------------------------------------------------------------------------------------------
+/** The scene whose time range holds this tick, from the lesson source shown in the editor. */
+function sceneAtTick(tick) {
+  try {
+    const lesson = JSON.parse($('source').value);
+    let start = 0;
+    for (const id of lesson.main ?? lesson.scenes.map((s) => s.id)) {
+      const scene = lesson.scenes.find((s) => s.id === id);
+      if (!scene) continue;
+      if (tick < start + scene.durationTicks) return scene.id;
+      start += scene.durationTicks;
+    }
+  } catch { /* source unreadable: leave the scene blank */ }
+  return '';
+}
+function fillFromPlayer() {
+  if (!state.player) { qSay('fb-msg', 'Run the lesson first, then pause where you see the problem.', 'warn'); return false; }
+  const seconds = state.player.getState().currentSeconds;
+  $('fb-time').value = String(Math.round(seconds * 10) / 10);
+  $('fb-scene').value = sceneAtTick(Math.round(seconds * 10));
+  const w = $('player').clientWidth;
+  if (w && !$('fb-device').value) $('fb-device').value = `${w}px wide`;
+  qSay('fb-msg', `Filled from the player: ${mmss(Math.round(seconds * 10))}, scene ${$('fb-scene').value || 'unknown'}.`, 'ok');
+  return true;
+}
+$('fb-use-player').onclick = fillFromPlayer;
+$('fb-from-player').onclick = () => {
+  state.player?.pause();
+  const filled = fillFromPlayer();
+  closePlayer();
+  if (filled) { $('feedback-box').scrollIntoView?.({ block: 'start' }); $('fb-note').focus(); }
+};
+$('fb-use-shot').onclick = () => {
+  const pick = $('shot-pick');
+  if (!pick.value || !pick.dataset.run) { qSay('fb-msg', 'Press Review lesson first, then choose a screenshot.', 'warn'); return; }
+  $('fb-evidence').value = `reports/${pick.dataset.run}/evidence/screens/${pick.value}`;
+};
+for (const [id, width] of [['size-phone', '390px'], ['size-tablet', '768px'], ['size-desktop', '']]) {
+  $(id).onclick = () => {
+    const el = $('player');
+    el.style.width = width; el.style.margin = width ? '0 auto' : '';
+    if (width) $('fb-device').value = `${parseInt(width, 10)}px wide`;
+  };
+}
+$('fb-save').onclick = async () => {
+  if (!state.ref) { qSay('fb-msg', 'Choose a lesson first.', 'warn'); return; }
+  const time = $('fb-time').value.trim();
+  try {
+    const { saved } = await api('/api/feedback', {
+      ref: state.ref, tick: time === '' ? null : Math.round(Number(time) * 10), scene: $('fb-scene').value, object: $('fb-object').value,
+      group: $('fb-group').value, severity: $('fb-severity').value, note: $('fb-note').value, evidence: $('fb-evidence').value,
+      device: $('fb-device').value, capabilityGap: $('fb-gap').checked, capability: $('fb-capability').value, reproduced: $('fb-repro').checked,
+    });
+    $('fb-note').value = ''; $('fb-object').value = '';
+    qSay('fb-msg', `Saved ${saved.id} (local/feedback/feedback.jsonl, tied to source ${String(saved.sourceSha256).slice(0, 8)}).`, 'ok');
+    await refreshQuality();
+  } catch (error) { qSay('fb-msg', error.message, 'bad'); }
+};
+$('fb-review').onclick = () => { if (!state.ref) { qSay('fb-msg', 'Choose a lesson first.', 'warn'); return; } runJob({ action: 'review', ref: state.ref }); };
+$('fb-improve').onclick = async () => {
+  const pick = document.querySelector('input[name="fb-pick"]:checked')?.value ?? quality.feedback.filter((f) => f.status === 'open').at(-1)?.id;
+  if (!pick) { qSay('fb-msg', 'Save a feedback item first.', 'warn'); return; }
+  const ai = $('fb-improve-ai').checked;
+  if (ai && !window.confirm('Send this feedback item and the lesson excerpt the Caretaker includes to your configured AI tool? It may call a remote model.')) return;
+  const job = await runJob({ action: 'improve', feedbackId: pick, mode: ai ? 'provider' : 'prompt', confirmSend: ai });
+  if (job) qSay('fb-msg', `Proposal for ${pick}: ${job.exitCode === 0 ? 'written under reports/ (read it in the Output tab). Nothing was applied.' : 'stopped, see the Output tab.'}`, job.exitCode === 0 ? 'ok' : 'bad');
+};
+
+function renderFeedback() {
+  const list = $('fb-list');
+  list.replaceChildren();
+  $('fb-count').textContent = `${quality.feedback.length} saved`;
+  for (const f of quality.feedback) {
+    const li = document.createElement('li');
+    li.style.margin = '4px 0';
+    const radio = document.createElement('input'); radio.type = 'radio'; radio.name = 'fb-pick'; radio.value = f.id; radio.setAttribute('aria-label', `Select ${f.id}`);
+    const text = document.createElement('span');
+    text.textContent = ` ${f.id} [${f.reviewGroup ?? f.category}, ${f.severity}] ${mmss(f.tick)} ${f.scene ?? ''}${f.object ? ` / ${f.object}` : ''}: ${f.observed} (${f.status})`;
+    li.append(radio, text);
+    if (f.status !== 'resolved' && f.status !== 'rejected') {
+      const b = document.createElement('button'); b.type = 'button'; b.textContent = 'Mark resolved'; b.style.marginLeft = '6px';
+      b.onclick = async () => {
+        const what = window.prompt('After rebuilding and re-reviewing: what changed? (Marking resolved is your decision.)');
+        if (!what) return;
+        try { await api('/api/feedback-resolve', { id: f.id, resolution: what, before: f.observed, after: what }); await refreshQuality(); } catch (error) { qSay('fb-msg', error.message, 'bad'); }
+      };
+      li.append(b);
+    }
+    list.append(li);
+  }
+}
+
+// 3. Four-score review ---------------------------------------------------------------------------------------
+const DIM_LABEL = { teaching: 'Teaching (facts, objectives, sequence, examples, assessment)', visual: 'Visual (clarity, contrast, label collisions, pacing, responsive)', interaction: 'Interaction (manipulation, feedback, accessible controls)', reliability: 'Reliability (compile, playback/seek, payload, supported capabilities)' };
+const rvRows = $('rv-rows');
+for (const d of Object.keys(DIM_LABEL)) {
+  const row = document.createElement('div'); row.className = 'row'; row.dataset.dim = d;
+  const label = document.createElement('span'); label.textContent = DIM_LABEL[d]; label.style.flex = '1 1 260px'; label.style.fontSize = '.78rem';
+  const sel = document.createElement('select'); sel.style.width = '70px'; sel.setAttribute('aria-label', `${d} score`);
+  sel.append(new Option('N/A', ''));
+  for (let i = 0; i <= 5; i++) sel.append(new Option(String(i), String(i)));
+  const reason = document.createElement('input'); reason.type = 'text'; reason.placeholder = 'short reason'; reason.style.flex = '1 1 160px'; reason.setAttribute('aria-label', `${d} reason`);
+  const ev = document.createElement('input'); ev.type = 'text'; ev.placeholder = 'evidence (time, screenshot, check)'; ev.style.flex = '1 1 160px'; ev.setAttribute('aria-label', `${d} evidence`);
+  row.append(label, sel, reason, ev); rvRows.append(row);
+  sel.onchange = updateVqi;
+}
+function readScores() {
+  const scores = {};
+  for (const row of rvRows.children) { const [, sel, reason, ev] = row.children; scores[row.dataset.dim] = { score: sel.value === '' ? null : Number(sel.value), reason: reason.value, evidence: ev.value, evaluator: 'human' }; }
+  return scores;
+}
+function updateVqi() {
+  const s = Object.values(readScores());
+  qSay('rv-vqi', s.every((x) => x.score !== null) ? `VQI preview: ${5 * s.reduce((n, x) => n + x.score, 0)}/100 (saved only with reasons and evidence)` : 'VQI not computed: every dimension needs a score.');
+}
+$('rv-save').onclick = async () => {
+  if (!state.ref) { qSay('rv-vqi', 'Choose a lesson first.', 'warn'); return; }
+  try {
+    const { saved } = await api('/api/review', { ref: state.ref, device: $('rv-device').value, scores: readScores() });
+    qSay('rv-vqi', `Saved ${saved.id}: ${saved.vqi.vqi === null ? 'VQI not computed' : `VQI ${saved.vqi.vqi}/100`}.`, 'ok');
+    await refreshQuality();
+  } catch (error) { qSay('rv-vqi', error.message, 'bad'); }
+};
+function renderReviews(payload) {
+  $('rv-payload').textContent = payload
+    ? `Payload (lesson bytes only): ${payload.gzipBytes} B gzip, ${payload.vesBytes} B raw, target ${payload.targetBytes} B${payload.overTarget ? ' - FLAGGED over target (not rejected)' : ' - within target'}. Audio, assets and runtime are separate.`
+    : 'Payload: not compiled yet. Press Run selected lesson to compile, then reopen this section.';
+  const list = $('rv-list'); list.replaceChildren();
+  quality.reviews.forEach((rv, i) => {
+    const prev = quality.reviews.slice(0, i).reverse().find((x) => x.device === rv.device && x.vqi.vqi !== null);
+    const delta = prev && rv.vqi.vqi !== null && prev.sourceSha256 !== rv.sourceSha256 ? ` (vs ${prev.id}: ${rv.vqi.vqi - prev.vqi.vqi >= 0 ? '+' : ''}${rv.vqi.vqi - prev.vqi.vqi}, same device, new source version)` : '';
+    const li = document.createElement('li');
+    li.textContent = `${rv.id} · ${rv.device} · source ${String(rv.sourceSha256 ?? '?').slice(0, 8)} · ${rv.vqi.vqi === null ? 'VQI not computed' : `VQI ${rv.vqi.vqi}/100`} · ${rv.vqi.rows.map((x) => `${x.dimension} ${x.score ?? 'N/A'}`).join(', ')}${delta}`;
+    list.append(li);
+  });
+}
+
+// 4. Improvement notes ---------------------------------------------------------------------------------------
+function renderSummary() {
+  const open = quality.feedback.filter((f) => f.status !== 'resolved' && f.status !== 'rejected');
+  const byGroup = {}; const byTag = {};
+  for (const f of open) { byGroup[f.reviewGroup ?? f.category] = (byGroup[f.reviewGroup ?? f.category] ?? 0) + 1; if (f.capability) byTag[f.capability] = (byTag[f.capability] ?? 0) + 1; }
+  const gaps = open.filter((f) => f.capabilityGap).length;
+  const recurring = Object.entries(byTag).filter(([, n]) => n >= 2).map(([t, n]) => `${t} x${n}`);
+  qSay('imp-summary', open.length === 0 ? 'No open feedback for this lesson yet.' : `Open: ${open.length} (${Object.entries(byGroup).map(([g, n]) => `${g} ${n}`).join(', ')}). Possible missing capabilities flagged: ${gaps}. Recurring capability tags: ${recurring.join(', ') || 'none yet'}.`);
+}
+$('imp-gen').onclick = async () => {
+  const all = $('imp-all').checked;
+  if (!all && !state.ref) { qSay('imp-msg', 'Choose a lesson, or tick "include all lessons".', 'warn'); return; }
+  try {
+    const r = await api('/api/improvement-notes', all ? { all: true } : { ref: state.ref });
+    quality.notes = r.markdown; quality.notesName = r.name;
+    const pre = $('imp-preview'); pre.hidden = false; pre.textContent = r.markdown;
+    $('imp-copy').disabled = false; $('imp-dl').disabled = false;
+    qSay('imp-msg', `Generated: ${r.counts.lessonOnly} lesson-only, ${r.counts.system} system, ${r.counts.unverified} unverified. Nothing was changed.`, 'ok');
+  } catch (error) { qSay('imp-msg', error.message, 'bad'); }
+};
+$('imp-copy').onclick = async () => {
+  try { await window.navigator.clipboard.writeText(quality.notes); qSay('imp-msg', 'Copied. Paste it to your coding agent.', 'ok'); }
+  catch { download(new Blob([quality.notes], { type: 'text/markdown;charset=utf-8' }), quality.notesName); qSay('imp-msg', 'Copy was blocked, so the note was downloaded.', 'warn'); }
+};
+$('imp-dl').onclick = () => download(new Blob([quality.notes], { type: 'text/markdown;charset=utf-8' }), quality.notesName);
+
+async function refreshQuality() {
+  if (!state.ref) { quality.feedback = []; quality.reviews = []; renderFeedback(); renderReviews(null); renderSummary(); return; }
+  try {
+    const ref = encodeURIComponent(state.ref);
+    const [fb, rv] = await Promise.all([api(`/api/feedback?ref=${ref}`), api(`/api/reviews?ref=${ref}`)]);
+    quality.feedback = fb.feedback; quality.reviews = rv.reviews;
+    renderFeedback(); renderReviews(rv.payload); renderSummary();
+  } catch { /* a lesson that cannot be read has no feedback to show */ }
+}
+setTimeout(() => { updateVqi(); refreshAiStatus(); refreshQuality(); }, 0);

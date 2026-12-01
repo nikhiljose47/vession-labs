@@ -49,6 +49,24 @@ the pieces can also be downloaded separately. Paste it into an AI chat, then bri
 *Paste or edit the lesson JSON* and press *Save and use this*. The file picker and saved-lessons list are unchanged. Nothing is sent anywhere
 by the Console; the files are served from a fixed whitelist.
 
+## Quality workflow (feedback, review, system notes)
+
+Sections 3 and 4 of the page, plus **Authoring prompt for any AI** in section 1. All of it works with no AI and no API key.
+
+- **Copy authoring prompt** builds one canonical prompt from `knowledge/capabilities.json`, `knowledge/interaction-capabilities.json`,
+  the accepted rules in `knowledge/teaching-rules.md`, the authoring contract and one example (`knowledge/approved-examples.json` lists
+  human-approved examples; with none, a clearly marked DRAFT template is used). Import the AI's reply with **Choose file** or the paste box.
+- **Give feedback** saves a record to `local/feedback/feedback.jsonl` (the file Studio and `caretaker improve` read) tied to the lesson's
+  source hash. Time and scene come from the paused player. **Review lesson** runs `caretaker review`; **Improve lesson** runs
+  `caretaker improve` (a proposal under `reports/`, optionally with your configured AI after a confirmation; it never edits a lesson).
+  `improve` finds sources in `lessons/examples` and `local/lessons` only, so a `samples/` lesson reports BLOCKED.
+- **Review scores** (Teaching, Visual, Interaction, Reliability, 0-5, reason and evidence each) go to `local/feedback/reviews.jsonl`.
+  VQI = 5 x the sum, shown only when a person scored all four. Reliability shows compiled and gzip lesson bytes against 100 KB.
+- **Generate implementation notes** writes nothing: it shows `VESSON-IMPROVEMENT-NOTES.md` (Copy, Download MD) built from saved feedback,
+  reviews and the registry, for a separate coding agent. A person marks items resolved after rebuilding and re-reviewing.
+- AI: the existing command provider in `local/caretaker.json` is reused (`GET /api/ai-status` shows configured or not). No HTTP adapter was
+  added, so there is no token-usage figure or budget; live provider calls are NOT RUN.
+
 ## The short way
 
 1. **Choose a lesson file…** (or drop it on the box, or pick a saved lesson and press **Open**). It is saved to

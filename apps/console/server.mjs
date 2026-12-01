@@ -22,6 +22,8 @@ const narrationLocale = (l) => typeof l !== 'string' ? null : (/^[a-z]{2}$/i.tes
 import { makePlan, validatePlan } from '../../tools/build/dist/narration/script.js';
 import { buildBundle, bundleManifest, renderBundle } from '../../tools/caretaker/dist/authoring-bundle.js';
 import { TEACHER_VOICES } from '../../tools/build/dist/narration/voices.js';
+import { loadProviderConfig } from '../../tools/caretaker/dist/provider.js';
+import { NOTES_NAME, buildAuthoringPrompt, buildNotes, listFeedback, listReviews, payloadReport, resolveFeedback, saveFeedback, saveReview, validateFeedback, validateReview } from './quality.mjs';
 import { SAMPLES_DIR, SLUG_RE, SOURCE_DIRS, audioPaths, buildIntake, parseNarrationScript, parseRef, readLessonText, reportRunId } from './lib.mjs';
 
 const ROOT = realpathSync(fileURLToPath(new URL('../..', import.meta.url)));
@@ -151,6 +153,31 @@ function sampleAudioReady(ref) {
   try { return JSON.parse(readFileSync(binding, 'utf8')).source === sha256File(lesson); } catch { return false; }
 }
 
+/** Source hash, revision and id of the lesson a feedback item or review is tied to. */
+function lessonContext(ref) {
+  const path = inside(ref.rel);
+  if (!path) return null;
+  const bytes = readFileSync(path);
+  let revision = null;
+  try { const r = JSON.parse(bytes.toString('utf8'))?.metadata?.revision; revision = Number.isInteger(r) ? r : null; } catch { /* unreadable source: hash still identifies it */ }
+  return { lessonId: ref.id, sourceSha256: createHash('sha256').update(bytes).digest('hex'), revision, runtimeVersion: aboutMeta().runtime ?? 'unknown' };
+}
+
+/** Compiled and gzip bytes of the current source's compile output, if it has been compiled. */
+function payloadFor(ref) {
+  const ves = compiledOutput(ref, 'ves');
+  return ves && existsSync(ves) ? payloadReport(ves) : null;
+}
+
+/** Whether a provider is configured. Reads the git-ignored config; never returns a command line or secret. */
+function aiStatus() {
+  const loaded = loadProviderConfig(ROOT);
+  if (loaded.error) return { configured: false, error: loaded.error, note: 'Fix local/caretaker.json, or use Copy authoring prompt and import the reply; nothing else is needed.' };
+  if (!loaded.config) return { configured: false, note: 'No AI is configured. Copy authoring prompt, paste it into any AI chat, then import the reply. Reports and notes work without an AI.' };
+  const caps = loaded.config.capabilities ?? { imageAnalysis: false };
+  return { configured: true, provider: `command:${loaded.config.command.split(/[\\/]/).pop()}`, timeoutSeconds: loaded.config.timeoutSeconds, imageAnalysis: caps.imageAnalysis === true, tokenUsage: 'not reported by a command-type tool', liveCall: 'NOT RUN: nothing is sent until you press an AI button and confirm.' };
+}
+
 function listRuns() {
   const base = join(ROOT, 'reports');
   if (!existsSync(base)) return [];
@@ -197,6 +224,17 @@ function argvFor(action, body) {
       return { args: [...base, '--response', `${chapter}/reply.json`], label: 'Check pasted AI reply' };
     }
     return { args: base, label: 'Make hand-off prompt' };
+  }
+  if (action === 'improve') {
+    // Proposal only: `caretaker improve` writes under reports/<runId>/ and never edits a lesson.
+    const id = String(body.feedbackId ?? '');
+    if (!/^feedback-\d{3,6}$/.test(id)) return { error: 'Choose a saved feedback item first.' };
+    if (!listFeedback(ROOT).some((r) => r.id === id)) return { error: 'Unknown feedback item.' };
+    if (body.mode === 'provider') {
+      if (body.confirmSend !== true) return { error: 'Tick the box to confirm the feedback may be sent to your AI tool.' };
+      return { args: [CARETAKER_CLI, 'improve', '--feedback', id, '--provider'], label: 'Improve lesson with my AI (proposal only)' };
+    }
+    return { args: [CARETAKER_CLI, 'improve', '--feedback', id], label: 'Improve lesson (proposal only, no AI)' };
   }
   const ref = parseRef(body.ref);
   if (!ref || !existsSync(join(ROOT, ref.rel))) return { error: 'Choose a lesson first.' };
@@ -466,6 +504,18 @@ const server = createServer(async (req, res) => {
         res.writeHead(200, { 'Content-Type': 'text/markdown; charset=utf-8', 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff', 'Content-Disposition': 'attachment; filename="vession-authoring-bundle.md"', 'X-Bundle-Manifest': bundle.manifestId });
         return res.end(renderBundle(bundle, 'full'));
       }
+      if (pathname === '/api/feedback') {
+        const ref = parseRef(q('ref'));
+        const ctx = ref && lessonContext(ref);
+        return ctx ? send(res, 200, { feedback: listFeedback(ROOT, ctx.lessonId), sourceSha256: ctx.sourceSha256, revision: ctx.revision }) : fail(res, 404, 'Choose a lesson first.');
+      }
+      if (pathname === '/api/reviews') {
+        const ref = parseRef(q('ref'));
+        const ctx = ref && lessonContext(ref);
+        if (!ctx) return fail(res, 404, 'Choose a lesson first.');
+        return send(res, 200, { reviews: listReviews(ROOT, ctx.lessonId), payload: payloadFor(ref), sourceSha256: ctx.sourceSha256 });
+      }
+      if (pathname === '/api/ai-status') return send(res, 200, aiStatus());
       if (pathname === '/api/draft') {
         const run = q('run');
         const dir = RUN_RE.test(run) ? inside(`reports/${run}/draft`) : null;
@@ -484,6 +534,34 @@ const server = createServer(async (req, res) => {
     if (pathname === '/api/run') {
       const started = startJob(String(body.action ?? ''), body);
       return started.error ? fail(res, started.status, started.error) : send(res, 200, publicJob(started.job));
+    }
+    if (pathname === '/api/authoring-prompt') {
+      // Nothing is sent anywhere: the prompt is built from local files and returned for the user to copy.
+      return send(res, 200, buildAuthoringPrompt(ROOT, body));
+    }
+    if (pathname === '/api/feedback') {
+      const ref = parseRef(body.ref);
+      const ctx = ref && lessonContext(ref);
+      if (!ctx) return fail(res, 400, 'Choose a lesson first.');
+      const made = validateFeedback(body, ctx);
+      return made.error ? fail(res, 400, made.error) : send(res, 200, { saved: saveFeedback(ROOT, made.record) });
+    }
+    if (pathname === '/api/feedback-resolve') {
+      const made = resolveFeedback(ROOT, String(body.id ?? ''), body);
+      return made.error ? fail(res, 400, made.error) : send(res, 200, made);
+    }
+    if (pathname === '/api/review') {
+      const ref = parseRef(body.ref);
+      const ctx = ref && lessonContext(ref);
+      if (!ctx) return fail(res, 400, 'Choose a lesson first.');
+      const made = validateReview(body, { ...ctx, payload: payloadFor(ref) });
+      return made.error ? fail(res, 400, made.error) : send(res, 200, { saved: saveReview(ROOT, made.review) });
+    }
+    if (pathname === '/api/improvement-notes') {
+      // Deterministic Markdown from saved feedback, reviews and the registry. It writes nothing and applies nothing.
+      const ref = body.all === true ? null : parseRef(body.ref);
+      if (body.all !== true && !ref) return fail(res, 400, 'Choose a lesson, or ask for all lessons.');
+      return send(res, 200, { name: NOTES_NAME, ...buildNotes(ROOT, { lessonId: ref ? ref.id : null }) });
     }
     if (pathname === '/api/audio-plan') {
       if (running) return fail(res, 409, 'Wait for the current command to finish.');

@@ -15,7 +15,16 @@
       .muted{color:var(--muted);font-size:.78rem}
       .navlink{font-size:.78rem;font-weight:600;color:var(--accent);text-decoration:none;padding:4px 6px;border-radius:5px}
       .navlink:hover{text-decoration:underline}.navlink:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
-      h2{font-size:.95rem;margin:0 0 6px;font-weight:700}
+      .system-bar{display:flex;align-items:center;gap:clamp(12px,2.4vw,30px);padding:8px max(18px,calc((100vw - 1080px)/2));min-height:64px;background:#101820;color:#fff;border-bottom:1px solid #27323b;flex-wrap:wrap}
+      .system-intro,.system-live{display:flex;align-items:center;gap:9px}
+      .system-intro{margin-right:auto}.system-intro strong,.system-live strong{display:block;font-size:.78rem;letter-spacing:.01em}.system-intro small,.system-live small{display:block;color:#aebbc2;font-size:.64rem;line-height:1.35}
+      .system-mark{width:30px;height:30px;border:1px solid #fff;border-radius:8px;display:grid;place-items:center;font-size:1rem;font-weight:800}
+      .system-stat{display:flex;flex-direction:column;line-height:1.15}.system-stat strong{font-size:.92rem;white-space:nowrap}.system-stat small{font-size:.59rem;color:#aebbc2;margin-top:4px;white-space:nowrap}
+      .system-live{border-left:1px solid #46515a;padding-left:16px}.live-dot{width:7px;height:7px;border-radius:50%;background:#69df9c;box-shadow:0 0 0 3px #69df9c25}
+      .system-bar>a{color:#fff;font-size:.66rem;text-decoration:none;border:1px solid #58636b;border-radius:5px;padding:5px 8px;white-space:nowrap}.system-bar>a:hover{background:#25313a}
+      .system-footnote{width:100%;margin-top:-5px;text-align:right;color:#aebbc2;font-size:.57rem}
+      @media(max-width:760px){.system-bar{gap:10px 18px;padding:8px 12px}.system-intro{margin-right:0}.system-live{border-left:0;padding-left:0}.system-stat strong{font-size:.82rem}.system-footnote{margin-top:0;text-align:left}}
+      @media(max-width:480px){.system-bar{display:grid;grid-template-columns:1fr 1fr}.system-intro,.system-live{grid-column:span 2}.system-intro{margin-right:0}.system-bar>a{justify-self:start}.system-footnote{grid-column:span 2}}      h2{font-size:.95rem;margin:0 0 6px;font-weight:700}
       h3{font-size:.8rem;margin:0 0 4px;font-weight:600;color:var(--muted)}
 
       /* Layout: one main column; the player lives in a popup dialog */
@@ -113,6 +122,7 @@
       /* Forms */
       label{display:block;margin:3px 0 2px;font-weight:600;font-size:.78rem}
       label.inline{display:inline;font-weight:400;font-size:.78rem}
+      ul.plain{list-style:none;padding:0;margin:6px 0;font-size:.78rem}
       input,select,textarea,button{font:inherit;max-width:100%}
       input[type=text],input[type=number],select,textarea{width:100%;border:1px solid var(--border);border-radius:6px;padding:4px 8px;background:var(--surface);font-size:.82rem;transition:border-color .15s}
       input[type=text]:focus,input[type=number]:focus,select:focus,textarea:focus{border-color:var(--accent);outline:none;box-shadow:0 0 0 3px rgba(21,89,209,.12)}
@@ -223,6 +233,15 @@
       <button id="doctor" type="button">Check setup</button>
       <button id="cplay" type="button" class="primary big">&#9654; Run selected lesson<span id="cplay-name" class="muted" style="margin-left:6px;font-weight:400"></span></button>
     </header>
+    <section class="system-bar" aria-label="Vession system snapshot">
+      <div class="system-intro"><span class="system-mark" aria-hidden="true">V</span><span><strong>Vession engine</strong><small>Local system snapshot</small></span></div>
+      <div class="system-stat"><strong>~60</strong><small>FPS reported</small></div>
+      <div class="system-stat"><strong>18.1 ms</strong><small>seek p95</small></div>
+      <div class="system-stat"><strong>867 B–2.5 KB</strong><small>7 demo payloads</small></div>
+      <div class="system-live"><span class="live-dot" aria-hidden="true"></span><span><strong>Console ready</strong><small>Running locally · no cloud telemetry</small></span></div>
+      <a href="/about#performance">Evidence &amp; limits <span aria-hidden="true">↗</span></a>
+      <span class="system-footnote">Reported Dec 1, 2026 · desktop headless Chromium</span>
+    </section>
     <div class="shell">
       <div class="content">
         <section id="drop" aria-labelledby="h-start">
@@ -235,6 +254,28 @@
             <button id="analyze" type="button" title="Quality-check the selected lesson (VQA): scores, gaps, prompt feedback">Analyze lesson</button>
             <div id="vqa-badge" class="vqa-badge" hidden aria-live="polite"></div>
             <details id="vqa-legend" class="vqa-legend"><summary>What do these scores mean?</summary><p><strong>Works with Vession</strong>: can Vession actually play this file? Valid format, only supported features, objects and timing consistent.</p><p><strong>Teaching depth</strong>: does it explain step by step, cover the topics asked for, and check understanding with quiz questions?</p><p><strong>Immersive</strong>: motion, focus, things to touch, and how well the drawing fits the subject.</p><p><strong>Efficient</strong>: no repeated shapes, sensible pacing, no long silent gaps.</p><p><strong>Checked %</strong>: how much of that area could be judged from the file alone. Checks that need someone to watch the lesson, or a brief, are left out of the score; they are not counted as bad. Under 70% the score is marked provisional.</p><p>All scores are estimates from the file only, not proof of how well students learn.</p></details>
+          </div>
+          <div id="canon" class="kit" aria-labelledby="h-canon">
+            <h3 id="h-canon">Authoring prompt for any AI (no API needed)</h3>
+            <p class="muted" style="margin:2px 0 6px">Generated from the installed schema, capability registry and accepted teaching rules. Paste it into any AI chat, then import the reply with <em>Choose file</em> or the paste box below. Nothing is sent from here.</p>
+            <div class="grid3">
+              <div><label for="canon-grade">Grade / level</label><input id="canon-grade" type="text" placeholder="Class 8"></div>
+              <div><label for="canon-locale">Locale</label><input id="canon-locale" type="text" value="en-IN"></div>
+              <div><label for="canon-minutes">Duration (minutes, 1-15)</label><input id="canon-minutes" type="number" min="1" max="15" value="6"></div>
+            </div>
+            <label for="canon-objectives">Learning objectives (one per line)</label>
+            <textarea id="canon-objectives" rows="3" spellcheck="true" style="white-space:pre-wrap;font:inherit"></textarea>
+            <label for="canon-chapter">Chapter content (the only source of curriculum facts)</label>
+            <textarea id="canon-chapter" rows="5" spellcheck="true" style="white-space:pre-wrap;font:inherit"></textarea>
+            <label for="canon-feedback">Teacher feedback to apply (optional)</label>
+            <input id="canon-feedback" type="text">
+            <div class="row">
+              <button id="canon-copy" type="button" class="primary">Copy authoring prompt</button>
+              <button id="canon-dl" type="button">&#11015; Download .md</button>
+              <button id="canon-ai" type="button" title="Opens the existing 'Create a lesson from a brief' box, which can ask your configured AI tool after you confirm">Generate with AI (optional)</button>
+              <span id="canon-msg" class="muted" role="status" aria-live="polite"></span>
+            </div>
+            <p id="canon-ai-status" class="muted" style="margin:2px 0" aria-live="polite"></p>
           </div>
           <div id="kit" class="kit" aria-labelledby="h-kit">
             <h3 id="h-kit">No lesson yet? Make one with an AI chat (ChatGPT, Claude, Gemini)</h3>
@@ -343,6 +384,59 @@
           </div>
         </section>
 
+        <section id="feedback-box" aria-labelledby="h-fb">
+          <div class="sec-head"><h2 id="h-fb">3. Give feedback <span id="fb-count" class="badge">0 saved</span></h2></div>
+          <p class="muted" style="margin:2px 0">Pause the lesson where you see the problem, close the player, then press <em>Use current player time</em> (or use <em>Give feedback</em> inside the player). Feedback is saved locally and tied to this lesson version. It is data: nothing is executed or applied.</p>
+          <div class="grid3">
+            <div><label for="fb-time">Time (seconds)</label><input id="fb-time" type="number" min="0" step="0.1"></div>
+            <div><label for="fb-scene">Scene</label><input id="fb-scene" type="text"></div>
+            <div><label for="fb-object">Object ID (optional)</label><input id="fb-object" type="text"></div>
+          </div>
+          <div class="grid3">
+            <div><label for="fb-group">Category</label><select id="fb-group"><option>Teaching</option><option>Visual</option><option>Interaction</option><option>Technical</option></select></div>
+            <div><label for="fb-severity">Severity</label><select id="fb-severity"><option value="minor">minor</option><option value="major">major</option><option value="blocker">blocker</option><option value="enhancement">enhancement</option></select></div>
+            <div><label for="fb-device">Device size</label><input id="fb-device" type="text" placeholder="390x844"></div>
+          </div>
+          <label for="fb-note">What did you see?</label>
+          <textarea id="fb-note" rows="3" spellcheck="true" style="white-space:pre-wrap;font:inherit" placeholder="The radius label overlaps the chord on mobile."></textarea>
+          <label for="fb-evidence">Screenshot reference (optional, a path under reports/ or local/)</label>
+          <div class="row"><input id="fb-evidence" type="text" style="flex:1"><button id="fb-use-shot" type="button">Use selected review screenshot</button></div>
+          <div class="row">
+            <label class="inline"><input id="fb-gap" type="checkbox"> This may need a new reusable capability</label>
+            <input id="fb-capability" type="text" style="width:200px" placeholder="capability tag, e.g. label-collision" aria-label="Capability tag">
+            <label class="inline"><input id="fb-repro" type="checkbox"> I reproduced it</label>
+          </div>
+          <div class="row">
+            <button id="fb-use-player" type="button">Use current player time</button>
+            <button id="fb-save" type="button" class="primary">Save feedback</button>
+            <button id="fb-review" type="button" title="Runs the existing browser review (five sizes, screenshots) for this lesson">Review lesson</button>
+            <button id="fb-improve" type="button" title="Writes a proposal under reports/; never edits the lesson">Improve lesson (proposal only)</button>
+            <label class="inline"><input id="fb-improve-ai" type="checkbox"> use my AI tool (sends the selected feedback to it)</label>
+          </div>
+          <p id="fb-msg" class="muted" role="status" aria-live="polite"></p>
+          <ul id="fb-list" class="plain" aria-label="Saved feedback"></ul>
+          <h3 style="margin:10px 0 2px">Review scores (0-5 each; leave N/A if not assessed)</h3>
+          <p class="muted" style="margin:2px 0">VQI = 5 x the sum of the four scores, shown only when you have scored all four with a reason and evidence. Automated checks cannot judge teaching; no score is filled for you.</p>
+          <div id="rv-rows"></div>
+          <div class="row"><label for="rv-device" class="inline">Device</label><input id="rv-device" type="text" style="width:120px" placeholder="390x844"><button id="rv-save" type="button">Save review</button><span id="rv-vqi" class="muted" aria-live="polite"></span></div>
+          <p id="rv-payload" class="muted" style="margin:2px 0"></p>
+          <ul id="rv-list" class="plain"></ul>
+        </section>
+
+        <section id="improve-box" aria-labelledby="h-imp">
+          <div class="sec-head"><h2 id="h-imp">4. Improve Vession system</h2></div>
+          <p class="muted" style="margin:2px 0">Builds a handoff note for a separate coding agent from your saved feedback. It does not change any source code.</p>
+          <p id="imp-summary" class="muted" aria-live="polite"></p>
+          <div class="row">
+            <label class="inline"><input id="imp-all" type="checkbox"> include all lessons</label>
+            <button id="imp-gen" type="button" class="primary">Generate implementation notes</button>
+            <button id="imp-copy" type="button" disabled>Copy</button>
+            <button id="imp-dl" type="button" disabled>&#11015; Download MD</button>
+            <span id="imp-msg" class="muted" role="status" aria-live="polite"></span>
+          </div>
+          <pre id="imp-preview" hidden style="max-height:380px;overflow:auto;white-space:pre-wrap;border:1px solid var(--border);border-radius:6px;padding:10px;background:var(--bg);font:12px/1.45 ui-monospace,Consolas,monospace" tabindex="0" aria-label="Implementation notes preview"></pre>
+        </section>
+
         <section id="result" aria-labelledby="h-result" hidden>
           <div class="sec-head"><h2 id="h-result">Review result</h2><button type="button" class="info-btn" data-info="review" aria-label="Info: review" title="Info">i</button></div>
           <div id="drafts" class="row" hidden></div>
@@ -444,6 +538,8 @@
       <div class="win-tools" id="win-tools">
         <div class="tool-group"><span class="gl">Build</span><button id="rebuild" type="button" class="primary" title="Rebuild" aria-label="Rebuild">&#8635;</button><button id="validate" type="button" title="Validate" aria-label="Validate">&#10003;</button><button id="inspect" type="button" title="Inspect" aria-label="Inspect">&#128269;</button><button id="review" type="button" title="Review" aria-label="Review">&#128065;</button></div>
         <div class="tool-group"><span class="gl">Download</span><button id="dl-ves" type="button" title="Download .ves" aria-label="Download .ves">&#11015; .ves</button><button id="dl-manifest" type="button" title="Download manifest" aria-label="Download manifest">&#11015; JSON</button></div>
+        <div class="tool-group"><span class="gl">Size</span><button id="size-phone" type="button" title="Phone width (390 px)" aria-label="Phone width">&#128241;</button><button id="size-tablet" type="button" title="Tablet width (768 px)" aria-label="Tablet width">Tab</button><button id="size-desktop" type="button" title="Full width" aria-label="Full width">&#128421;</button></div>
+        <div class="tool-group"><span class="gl">Feedback</span><button id="fb-from-player" type="button" title="Pause, close the player and fill the feedback form with the current time and scene" aria-label="Give feedback here">&#9998; Give feedback</button></div>
         <div class="tool-group"><span class="gl">Audio</span><button id="audio-export" type="button" title="Export audio and load it" aria-label="Export audio and load it">&#127908; Export</button><button id="audio-download" type="button" title="Download audio ZIP" aria-label="Download audio ZIP">&#11015; ZIP</button></div>
       </div>
       <div class="win-body">

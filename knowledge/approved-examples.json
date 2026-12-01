@@ -1,0 +1,1 @@
+{ "note": "Human-editable. List lessons a person has watched and approved as authoring examples. The canonical prompt uses the first listed entry (lessons/examples/<id>.json, under 14 KB); with none, it shows a clearly marked DRAFT template.", "approved": [] }

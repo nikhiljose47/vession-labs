@@ -7,7 +7,7 @@ import type { Provider } from './provider.js';
 import { parseReply, type ModelReply } from './reply.js';
 
 /** Spec 07 section 2: at most 3 automated repair rounds, then report the exact failure. */
-export const MAX_REPAIR_ROUNDS = 3;
+export const MAX_REPAIR_ROUNDS = 2; // two bounded retries after the first reply
 
 export interface GenerateOutcome {
   ok: boolean;

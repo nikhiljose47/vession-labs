@@ -13,12 +13,12 @@
   ],
   "canonical": {
     "url": "/vessions/audio/matrices-as-motion-meaning-and-real-world-ranking/r1/lesson.ves",
-    "sha256": "7eedd2a449c1fd63efcae3d16261ef45c2ac4888c073dab1a708b4275d47a480",
-    "sizeBytes": 27974
+    "sha256": "9c5c0452002ad76e4c6c4ac1060f5fcc8e7c810e6baa70ad085f43f9f08e73f8",
+    "sizeBytes": 27969
   },
   "transport": {
-    "gzipBytes": 14177,
-    "brBytes": 11845
+    "gzipBytes": 14168,
+    "brBytes": 11842
   },
   "optionalCapabilities": [],
   "assets": [
@@ -190,13 +190,13 @@
     {
       "id": 16,
       "kind": 2,
-      "url": "/vessions/audio/matrices-as-motion-meaning-and-real-world-ranking/r1/assets/e6967aca3243ad45fb9f17661de432c31233f8ce7b6b2e4bb97f7cd7fb9845bf",
-      "sha256": "e6967aca3243ad45fb9f17661de432c31233f8ce7b6b2e4bb97f7cd7fb9845bf",
-      "sizeBytes": 75789,
+      "url": "/vessions/audio/matrices-as-motion-meaning-and-real-world-ranking/r1/assets/e82af77fe20c08e87b3cfa62120d11e216d29c5df25f22861fc309c6f59e6eaa",
+      "sha256": "e82af77fe20c08e87b3cfa62120d11e216d29c5df25f22861fc309c6f59e6eaa",
+      "sizeBytes": 9963,
       "mime": "audio/ogg",
       "width": 0,
       "height": 0,
-      "durationTicks": 593
+      "durationTicks": 33
     },
     {
       "id": 17,
@@ -782,5 +782,5 @@
       "durationTicks": 127
     }
   ],
-  "durationTicks": 5388
+  "durationTicks": 4828
 }

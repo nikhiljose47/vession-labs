@@ -1,6 +1,6 @@
 import { MANDATORY_CAPABILITIES } from '../capabilities.js';
 import type { IrLesson } from '../ir.js';
-import { AssetKind, ObjectType } from '../objects.js';
+import { AssetKind, InteractionFlag, InteractionMode, ObjectType } from '../objects.js';
 import { Op } from '../opcodes.js';
 import { isArr } from './context.js';
 
@@ -26,6 +26,15 @@ export function deriveCapabilities(lesson: IrLesson): string[] {
             caps.add('primitive3d');
             const geom = e.fields[4];
             if (isArr(geom) && geom[4] === 6) caps.add('model3d');
+            /*
+             * `solids2` covers everything about a solid that a player built before R2-02 cannot
+             * read (ADR 0034): the render-options slot, the square pyramid, and the three-
+             * dimension cuboid. A lesson that uses none of them declares only `primitive3d` and
+             * still plays anywhere, so no existing lesson gains a requirement.
+             */
+            if (isArr(geom) && (geom.length > 6 || geom[4] === 7 || (geom[4] === 1 && isArr(geom[5]) && geom[5].length === 3))) {
+              caps.add('solids2');
+            }
           }
           break;
         }
@@ -33,7 +42,16 @@ export function deriveCapabilities(lesson: IrLesson): string[] {
         case Op.BRANCH: caps.add('branches'); break;
         case Op.FOCUS: caps.add('focus'); break;
         case Op.MORPH: caps.add('morph'); break;
-        case Op.INTERACT: caps.add('interaction'); break;
+        case Op.INTERACT: {
+          caps.add('interaction');
+          // `interaction2` covers what a player built before R2-03 cannot read (ADR 0035): a mode
+          // past ROTATE_SOLID, and the FREE_ANGLE chord flag. A lesson using neither declares
+          // `interaction` alone and still plays anywhere.
+          const mode = e.fields[1], flags = e.fields[5];
+          if ((typeof mode === 'number' && mode > InteractionMode.ROTATE_SOLID)
+            || (typeof flags === 'number' && (flags & InteractionFlag.FREE_ANGLE) !== 0)) caps.add('interaction2');
+          break;
+        }
       }
     }
   }

@@ -1,4 +1,4 @@
-import { InteractionAxis, InteractionFlag, InteractionMode } from '@vession/protocol';
+import { InteractionAxis, InteractionFlag, InteractionMode, SOLID_FACE_IDS } from '@vession/protocol';
 import type { InteractionDescriptor } from '@vession/runtime';
 
 /**
@@ -31,6 +31,17 @@ const PITCH_LIMIT = 850;
 const SVG_NS = 'http://www.w3.org/2000/svg';
 /** Comfortable touch target (R03/H07). Smaller objects get an invisible halo, not bigger geometry. */
 const MIN_TOUCH_PX = 44;
+/** Floor for an authored snap tolerance, in screen pixels, mapped back into logical units. */
+const MIN_SNAP_PX = 6;
+/**
+ * Degenerate tangent policy (R2-03): `|d|` is clamped to the radius itself, so at the rim the
+ * chord becomes the tangent point and its two endpoints coincide. That is recoverable rather
+ * than a trap, because dragging reads the pointer through the parent matrix and never the
+ * chord's own box, so the student can always pull a collapsed chord back into the circle.
+ */
+const CHORD_D_LIMIT = 1;
+/** Keyboard step when turning a free-angle chord: 5 degrees. */
+const CHORD_KEY_RADIANS = Math.PI / 36;
 
 interface Matrix { a: number; d: number; e: number; f: number; inverse(): Matrix }
 
@@ -56,10 +67,21 @@ export class InteractionController {
   private applied: string | null = null;
   private revealed = false;
   private destroyed = false;
-  /** CHORD_DRAG: signed offset of the chord from the circle centre, in logical units. */
+  /** CHORD_DRAG: signed distance of the chord from the circle centre, in logical units. */
   private chordD: number | null = null;
-  /** Completed, persisted chord results keyed by chord object id; transient learner state only. */
-  private readonly held = new Map<number, { d: number; circleId: number }>();
+  /** CHORD_DRAG: the chord's unit normal. Null until set; the horizontal default is (0, 1). */
+  private chordN: { x: number; y: number } | null = null;
+  /** PICK_FACE: the face element the student has focused or last picked, for feedback only. */
+  private pickedFace: Element | null = null;
+  /**
+   * Completed, persisted chord results keyed by chord object id; transient learner state only.
+   * `authored` is the object's authored geometry at the moment the result was held, so a later
+   * authored write to the same object can be recognised and the hold released.
+   */
+  private readonly held = new Map<number, { d: number; n: { x: number; y: number }; circleId: number; authored: string }>();
+  /** Incremented on every activation; `finish` resolves a generation at most once. */
+  private generation = 0;
+  private resolvedGeneration: number | null = null;
   /** ROTATE_SOLID: pointer start and orientation at the start, plus total turning so far (tenths of a degree). */
   private spin: { x: number; y: number; yaw: number; pitch: number } | null = null;
   private turned = 0;
@@ -91,10 +113,13 @@ export class InteractionController {
     if (this.destroyed) return;
     if (sceneId !== this.currentScene) { this.reset(); this.currentScene = sceneId; this.done.clear(); }
     let next: InteractionDescriptor | null = null;
-    if (blockingId !== null) next = interactions.find((i) => i.id === blockingId) ?? null;
+    // A resolved interaction is never re-armed, blocking included. The player clears its blocking
+    // id only after `resolved` has been handled, so a redraw in between used to re-activate an
+    // activity the student had just finished, and a second completion resumed the clock twice.
+    if (blockingId !== null) next = interactions.find((i) => i.id === blockingId && !this.done.has(this.key(i.id))) ?? null;
     else {
       for (const item of interactions) {
-        if ((item.flags & InteractionFlag.BLOCKING) === 0 && !this.done.has(`${sceneId}:${item.id}`)) next = item;
+        if ((item.flags & InteractionFlag.BLOCKING) === 0 && !this.done.has(this.key(item.id))) next = item;
       }
     }
     if (next && !objectExists(next.objectId)) next = null;
@@ -110,17 +135,26 @@ export class InteractionController {
     this.held.clear();
   }
 
-  /** Re-write held chord endpoints onto freshly redrawn elements (circle-local geometry, same maths as paintChord). */
+  /**
+   * Re-write held chord endpoints onto freshly redrawn elements, from the same circle-local
+   * maths `paintChordWith` uses. This is the whole of the `hold` persistence policy: the result
+   * lives here, in the learner-state layer, and is laid back over the authored drawing after
+   * every redraw. Lesson state, the decoded timeline and the lesson bytes are never touched.
+   */
   private reapplyHeld(): void {
-    for (const [objectId, { d, circleId }] of this.held) {
+    for (const [objectId, { d, n, circleId, authored }] of this.held) {
+      // Precedence: the authored timeline wins on an explicit later write. If the lesson has
+      // since moved or morphed this object, the student's held result is released and the
+      // authored drawing stands, rather than the hold overriding the author for ever.
+      if (this.authoredGeometry(objectId) !== authored) { this.held.delete(objectId); continue; }
       const el = this.find(objectId);
       const g = this.host.geometry(circleId) ?? [];
       if (!el || el.namespaceURI !== SVG_NS) continue;
       const cx = Number(g[0]) || 0, cy = Number(g[1]) || 0, r = Math.max(1, Number(g[2]) || 1);
-      const dd = Math.min(r, Math.max(-r, d));
-      const h = Math.sqrt(Math.max(0, r * r - dd * dd));
+      const dd = Math.min(r * CHORD_D_LIMIT, Math.max(-r * CHORD_D_LIMIT, d));
+      const [x1, y1, x2, y2] = InteractionController.endpoints(cx, cy, r, dd, n);
       const set = (k: string, v: number): void => { el.setAttribute(k, String(Math.round(v * 100) / 100)); };
-      set('x1', cx - h); set('x2', cx + h); set('y1', cy + dd); set('y2', cy + dd);
+      set('x1', x1); set('y1', y1); set('x2', x2); set('y2', y2);
     }
   }
 
@@ -134,13 +168,31 @@ export class InteractionController {
 
   /* ------------------------------------------------------------ lifecycle */
 
+  /** Learner state is keyed by scene and interaction, never by object alone (R2-03). */
+  private key(interactionId: number): string { return `${this.currentScene}:${interactionId}`; }
+
+  /**
+   * An object's AUTHORED geometry as a comparable string. The host returns the reducer's own
+   * geometry, which `SET_GEOM` and `MORPH` write at their start tick, so a change here means the
+   * lesson wrote the object and any held learner result for it is stale.
+   */
+  private authoredGeometry(objectId: number): string {
+    return JSON.stringify(this.host.geometry(objectId) ?? null);
+  }
+
   private activate(d: InteractionDescriptor): void {
     this.current = d;
+    // One activation resolves at most once. Every path to `finish` checks this token, so a late
+    // pointer-up arriving after an Enter press, or a stale callback, cannot resume the clock twice.
+    this.generation += 1;
+    this.resolvedGeneration = null;
     this.offset = { x: 0, y: 0 };
     this.lastValid = { x: 0, y: 0 };
     this.selected = false;
     this.revealed = false;
     this.chordD = null;
+    this.chordN = null;
+    this.pickedFace = null;
     this.spin = null;
     this.turned = 0;
     this.bar.hidden = false;
@@ -322,19 +374,29 @@ export class InteractionController {
 
   /* ----------------------------------------------------- coordinates / pose */
 
+  /**
+   * The parent's screen matrix, or null when it cannot carry a pointer reliably. A collapsed
+   * or near-collapsed axis (an object animated through scale 0, or a group fitted into a
+   * zero-height region) makes the inverse explode or not exist, so the contract is to disable
+   * hit mapping rather than crash or drop the pointer somewhere absurd. Both axes are checked:
+   * only `a` was, so a zero `d` reached `inverse()` and threw.
+   */
   private parentMatrix(): Matrix | null {
     const parent = (this.el?.parentNode ?? null) as unknown as { getScreenCTM?: () => Matrix | null } | null;
     const m = parent && typeof parent.getScreenCTM === 'function' ? parent.getScreenCTM() : null;
-    if (!m || !Number.isFinite(m.a) || m.a === 0) return null;
-    return m;
+    if (!m) return null;
+    const usable = (v: number): boolean => Number.isFinite(v) && Math.abs(v) >= 1e-6;
+    return usable(m.a) && usable(m.d) ? m : null;
   }
 
   /** Pointer in the object's parent coordinate system (scene/group logical units). */
   private toLocal(clientX: number, clientY: number): { x: number; y: number } | null {
     const m = this.parentMatrix();
     if (!m) return null;
-    const inv = m.inverse();
-    return { x: inv.a * clientX + inv.e, y: inv.d * clientY + inv.f };
+    let inv: Matrix;
+    try { inv = m.inverse(); } catch { return null; }
+    const x = inv.a * clientX + inv.e, y = inv.d * clientY + inv.f;
+    return Number.isFinite(x) && Number.isFinite(y) ? { x, y } : null;
   }
 
   private isSvgObject(): boolean { return !!this.el && this.el.namespaceURI === SVG_NS && this.parentMatrix() !== null; }
@@ -392,6 +454,11 @@ export class InteractionController {
   private readonly onDown = (e: PointerEvent): void => {
     const d = this.current;
     if (!d || this.pointerId !== null || !this.el) return; // one pointer only
+    // Clicking an SVG element does not focus it the way clicking a button does, so a student who
+    // starts with the mouse and then reaches for the arrow keys would find them scrubbing the
+    // lesson instead of turning the object. Taking focus on the press hands the keyboard route
+    // over at the moment the student touches the object.
+    (this.el as Partial<HTMLElement>).focus?.({ preventScroll: true });
     if (!this.movable()) return;
     const local = this.toLocal(e.clientX, e.clientY);
     if (!local) return;
@@ -415,7 +482,7 @@ export class InteractionController {
     }
     const local = this.toLocal(e.clientX, e.clientY);
     if (!local) return;
-    if (d?.mode === InteractionMode.CHORD_DRAG) { this.setChord(local.y - this.circle().cy); return; }
+    if (d?.mode === InteractionMode.CHORD_DRAG) { this.setChordFromPoint(local); return; }
     this.offset = this.clamp(local.x - this.startLocal.x, local.y - this.startLocal.y);
     this.applyOffset(); // only this element changes; no board re-render per move
   };
@@ -444,7 +511,7 @@ export class InteractionController {
     this.spin = null;
   }
 
-  private readonly onClick = (): void => {
+  private readonly onClick = (e?: MouseEvent): void => {
     const d = this.current;
     if (!d) return;
     if (d.mode === InteractionMode.TAP_REVEAL) {
@@ -453,6 +520,11 @@ export class InteractionController {
       if ((d.flags & InteractionFlag.BLOCKING) !== 0 && this.revealed) this.finish('completed', d.successStringId);
     } else if (d.mode === InteractionMode.TAP_SELECT) {
       this.finish('completed', d.successStringId);
+    } else if (d.mode === InteractionMode.PICK_FACE) {
+      // `detail` is 0 for a click the browser synthesised from Enter or Space on a focused
+      // element, which carries no useful position: that route judges the focused face instead.
+      const local = e && e.detail > 0 ? this.toLocal(e.clientX, e.clientY) : null;
+      if (local) this.pickFaceAt(local); else this.judgeFace();
     } else if (!this.movable() && (d.mode === InteractionMode.DRAG_MOVE || d.mode === InteractionMode.DRAG_DROP)) {
       this.toggleSelect(); // non-SVG object: tap-select-then-tap-target
     }
@@ -487,6 +559,7 @@ export class InteractionController {
       consume();
       if (onTarget) { if (this.selected) this.dropOnTarget(); return; }
       if (d.mode === InteractionMode.TAP_REVEAL || d.mode === InteractionMode.TAP_SELECT) { this.onClick(); return; }
+      if (d.mode === InteractionMode.PICK_FACE) { this.judgeFace(); return; }
       if (d.mode === InteractionMode.DRAG_DROP) { this.toggleSelect(); return; }
       if (d.mode === InteractionMode.DRAG_MOVE) this.finish('completed', d.successStringId);
       if (d.mode === InteractionMode.CHORD_DRAG) this.evaluateChord();
@@ -502,9 +575,22 @@ export class InteractionController {
       this.evaluateSolid(false);
       return;
     }
-    if (d.mode === InteractionMode.CHORD_DRAG && this.movable() && (e.key === 'ArrowUp' || e.key === 'ArrowDown')) {
+    if (d.mode === InteractionMode.CHORD_DRAG && this.movable() && e.key.startsWith('Arrow')) {
+      const vertical = e.key === 'ArrowUp' || e.key === 'ArrowDown';
+      // Up and down move the chord across the circle; with the free-angle flag, left and right
+      // turn it. Without that flag the chord is horizontal and the sideways keys do nothing here,
+      // so they are left to the player's own shortcuts.
+      if (!vertical && !this.freeAngle()) return;
       consume();
-      this.setChord((this.chordD ?? this.startChordD()) + (e.key === 'ArrowDown' ? KEY_STEP : -KEY_STEP));
+      if (vertical) { this.setChord((this.chordD ?? this.startChordD()) + (e.key === 'ArrowDown' ? KEY_STEP : -KEY_STEP)); return; }
+      const n = this.chordNormal();
+      const a = Math.atan2(n.y, n.x) + (e.key === 'ArrowRight' ? CHORD_KEY_RADIANS : -CHORD_KEY_RADIANS);
+      this.setChord(this.chordD ?? this.startChordD(), { x: Math.cos(a), y: Math.sin(a) });
+      return;
+    }
+    if (d.mode === InteractionMode.PICK_FACE && e.key.startsWith('Arrow')) {
+      consume();
+      this.stepFace(e.key === 'ArrowRight' || e.key === 'ArrowDown' ? 1 : -1);
       return;
     }
     if (onTarget || !this.movable() || !e.key.startsWith('Arrow')) return;
@@ -573,45 +659,173 @@ export class InteractionController {
     return { cx: Number(g[0]) || 0, cy: Number(g[1]) || 0, r: Math.max(1, Number(g[2]) || 1) };
   }
 
-  /** The chord's authored offset from the centre, used until the student has moved it. */
+  /**
+   * A chord of the circle, in the circle's own local coordinates (R2-03).
+   *
+   * The chord is a unit normal `n` and a signed distance `d` from the centre. Its midpoint is
+   * `c + d*n`, its direction is the perpendicular `t = (-n.y, n.x)`, and its half-length is
+   * `h = sqrt(max(0, r^2 - d^2))`, so the endpoints are `c + d*n -/+ h*t`. With the horizontal
+   * default `n = (0, 1)` this is exactly the arithmetic the player used before, which is why a
+   * lesson written before R2-03 behaves identically.
+   *
+   * Degenerate policy: `|d|` is clamped to `D_LIMIT * r`, just inside the radius, so the chord
+   * never collapses to the tangent point and leaves the student with an invisible object to drag.
+   */
+  private readonly DEFAULT_NORMAL = { x: 0, y: 1 };
+
+  private chordNormal(): { x: number; y: number } { return this.chordN ?? this.DEFAULT_NORMAL; }
+
+  private freeAngle(): boolean { return ((this.current?.flags ?? 0) & InteractionFlag.FREE_ANGLE) !== 0; }
+
+  /** The chord's authored distance from the centre, used until the student has moved it. */
   private startChordD(): number {
     const g = this.host.geometry(this.current?.objectId ?? 0) ?? [];
     return (Number(g[1]) || 0) - this.circle().cy;
   }
 
-  /** Write the chord endpoints from the circle equation: h = sqrt(r^2 - d^2), ends (cx -/+ h, cy + d). */
-  private paintChord(d: number): void {
+  private static endpoints(cx: number, cy: number, r: number, d: number, n: { x: number; y: number }): [number, number, number, number] {
+    const h = Math.sqrt(Math.max(0, r * r - d * d));
+    const mx = cx + d * n.x, my = cy + d * n.y;
+    const tx = n.y, ty = -n.x;
+    return [mx - h * tx, my - h * ty, mx + h * tx, my + h * ty];
+  }
+
+  private paintChordWith(d: number, n: { x: number; y: number }): void {
     const el = this.el;
     if (!el) return;
     const { cx, cy, r } = this.circle();
-    const h = Math.sqrt(Math.max(0, r * r - d * d));
+    const [x1, y1, x2, y2] = InteractionController.endpoints(cx, cy, r, d, n);
     const set = (k: string, v: number): void => { el.setAttribute(k, String(Math.round(v * 100) / 100)); };
-    set('x1', cx - h); set('x2', cx + h); set('y1', cy + d); set('y2', cy + d);
+    set('x1', x1); set('y1', y1); set('x2', x2); set('y2', y2);
   }
+
+  private paintChord(d: number): void { this.paintChordWith(d, this.chordNormal()); }
 
   private chordShare(d: number): number {
     const { r } = this.circle();
     return Math.round(Math.sqrt(Math.max(0, r * r - d * d)) / r * 100);
   }
 
-  private setChord(raw: number): void {
+  private setChord(raw: number, normal?: { x: number; y: number }): void {
     const { r } = this.circle();
-    const d = Math.min(r, Math.max(-r, raw));
+    const d = Math.min(r * CHORD_D_LIMIT, Math.max(-r * CHORD_D_LIMIT, raw));
+    if (normal) this.chordN = normal;
     this.chordD = d;
     this.paintChord(d);
-    this.say(`Chord length: ${this.chordShare(d)}% of the diameter. Distance from the centre: ${Math.round(Math.abs(d) / r * 100)}% of the radius.`);
+    const angle = this.freeAngle() ? ` Tilt: ${Math.round(Math.atan2(this.chordNormal().x, this.chordNormal().y) * 180 / Math.PI)} degrees from level.` : '';
+    this.say(`Chord length: ${this.chordShare(d)}% of the diameter. Distance from the centre: ${Math.round(Math.abs(d) / r * 100)}% of the radius.${angle}`);
+  }
+
+  /** Set the chord from a pointer in circle-local coordinates: the student drags its midpoint. */
+  private setChordFromPoint(p: { x: number; y: number }): void {
+    const { cx, cy } = this.circle();
+    const vx = p.x - cx, vy = p.y - cy;
+    if (!this.freeAngle()) { this.setChord(vy, this.DEFAULT_NORMAL); return; }
+    const len = Math.hypot(vx, vy);
+    // Too near the centre to read an angle from: keep the one already shown and sit on the centre.
+    if (len < 1e-6) { this.setChord(0); return; }
+    this.setChord(len, { x: vx / len, y: vy / len });
+  }
+
+  /**
+   * The authored tolerance is in logical units, but at a small view scale it can be worth less
+   * than a pixel, which no student can hit. The effective tolerance is the authored one or the
+   * logical equivalent of a few screen pixels, whichever is larger, so the activity stays
+   * winnable on a phone without ever becoming looser than the lesson asked for on a large screen.
+   */
+  private snapTolerance(authored: number): number {
+    const scale = Math.abs(this.parentMatrix()?.a ?? 0);
+    return scale > 1e-6 ? Math.max(authored, MIN_SNAP_PX / scale) : authored;
   }
 
   private evaluateChord(): void {
     const d = this.current;
     if (!d) return;
     const offset = this.chordD ?? this.startChordD();
-    if (Math.abs(offset) <= d.snapRadius) {
+    if (Math.abs(offset) <= this.snapTolerance(d.snapRadius)) {
       this.setChord(0);
       this.finish('completed', d.successStringId);
     } else {
       this.say(`${this.host.text(d.retryStringId)} (Chord length: ${this.chordShare(offset)}% of the diameter.)`);
     }
+  }
+
+  /* -------------------------------------------------------- PICK_FACE (ADR 0035) */
+
+  /**
+   * The drawn faces of the subject solid, nearest first.
+   *
+   * `solids.ts` emits visible faces far to near and tags each with its topological id, so document
+   * order is draw order and reversing it puts the nearest face first. Only front-facing faces are
+   * drawn at all, so hidden geometry is never in this list and can never be picked.
+   */
+  private faceElements(): Element[] {
+    const el = this.el;
+    if (!el) return [];
+    return Array.from(el.querySelectorAll('[data-solid-face]')).reverse();
+  }
+
+  /** The face id this interaction wants, from the one-based index authored in `targetId`. */
+  private wantedFace(): string | null {
+    const d = this.current, el = this.el;
+    if (!d || !el) return null;
+    const shape = Number(el.getAttribute('data-solid-shape'));
+    return SOLID_FACE_IDS[shape]?.[d.targetId - 1] ?? null;
+  }
+
+  /** Even-odd point-in-polygon on a drawn face, in the solid's own coordinates. */
+  private static hits(points: string, p: { x: number; y: number }): boolean {
+    const pts: [number, number][] = [];
+    for (const pair of points.trim().split(/\s+/)) {
+      const [a, b] = pair.split(',').map(Number);
+      if (Number.isFinite(a) && Number.isFinite(b)) pts.push([a as number, b as number]);
+    }
+    let inside = false;
+    for (let i = 0, j = pts.length - 1; i < pts.length; j = i++) {
+      const [xi, yi] = pts[i]!, [xj, yj] = pts[j]!;
+      if ((yi > p.y) !== (yj > p.y) && p.x < ((xj - xi) * (p.y - yi)) / (yj - yi || 1e-12) + xi) inside = !inside;
+    }
+    return inside;
+  }
+
+  private highlightFace(face: Element | null): void {
+    if (this.pickedFace && this.pickedFace !== face) {
+      this.pickedFace.removeAttribute('data-vp-picked');
+      this.pickedFace.setAttribute('stroke', 'none');
+      this.pickedFace.removeAttribute('stroke-width');
+    }
+    this.pickedFace = face;
+    if (!face) return;
+    // Feedback is a thick accent outline on the face itself, next to the object and never over
+    // the mathematics. Colour alone is never the message: the status line says it in words too.
+    face.setAttribute('data-vp-picked', '');
+    face.setAttribute('stroke', '#0057B8');
+    face.setAttribute('stroke-width', '4');
+  }
+
+  /** Keyboard route: cycle the visible faces, nearest first, and name each one as it is focused. */
+  private stepFace(delta: number): void {
+    const faces = this.faceElements();
+    if (faces.length === 0) return;
+    const at = this.pickedFace ? faces.indexOf(this.pickedFace) : -1;
+    const next = faces[((at + delta) % faces.length + faces.length) % faces.length]!;
+    this.highlightFace(next);
+    this.say(`Face ${next.getAttribute('data-solid-face')} of ${faces.length} you can see. Press Enter to choose it.`);
+  }
+
+  private pickFaceAt(local: { x: number; y: number }): void {
+    const face = this.faceElements().find((f) => InteractionController.hits(f.getAttribute('points') ?? '', local)) ?? null;
+    if (!face) { this.say('That is not one of the faces you can see. Try again on the solid itself.'); return; }
+    this.highlightFace(face);
+    this.judgeFace();
+  }
+
+  private judgeFace(): void {
+    const d = this.current;
+    if (!d || !this.pickedFace) return;
+    const picked = this.pickedFace.getAttribute('data-solid-face');
+    if (picked !== null && picked === this.wantedFace()) this.finish('completed', d.successStringId);
+    else this.say(this.host.text(d.retryStringId)); // wrong answer keeps the pose and the activity open
   }
 
   private rotateTo(yaw: number, pitch: number): void {
@@ -629,7 +843,9 @@ export class InteractionController {
     if (!d) return;
     const needed = d.snapRadius * 10;
     if (needed === 0 ? confirm : this.turned >= needed) { this.finish('completed', d.successStringId); return; }
-    if (needed > 0) this.say(this.host.text(d.retryStringId));
+    // Immediate feedback in words: how far the solid has been turned against what the lesson asks,
+    // so "keep turning" is a measurable instruction rather than a guess.
+    if (needed > 0) this.say(`${this.host.text(d.retryStringId)} (Turned ${Math.round(this.turned / 10)} of ${d.snapRadius} degrees.)`);
   }
 
   /** Clear the transient pose of a built-in binding unless the authored persist flag keeps it. */
@@ -638,11 +854,13 @@ export class InteractionController {
     // Learner-state layer: a completed, persisted chord is remembered here (not in lesson state) and
     // re-applied after every redraw until a seek, scene change or reset clears it.
     if (d?.mode === InteractionMode.CHORD_DRAG && keep && this.chordD !== null) {
-      this.held.set(d.objectId, { d: this.chordD, circleId: d.targetId ?? 0 });
+      this.held.set(d.objectId, { d: this.chordD, n: this.chordNormal(), circleId: d.targetId ?? 0, authored: this.authoredGeometry(d.objectId) });
     }
     if (d?.mode === InteractionMode.ROTATE_SOLID && !keep) this.host.setOrientation(d.objectId, null);
-    if (d?.mode === InteractionMode.CHORD_DRAG && !keep && this.chordD !== null && this.el) this.paintChord(this.startChordD());
-    if (d?.mode !== InteractionMode.CHORD_DRAG || !keep) this.chordD = null;
+    if (d?.mode === InteractionMode.CHORD_DRAG && !keep && this.chordD !== null && this.el) this.paintChordWith(this.startChordD(), this.DEFAULT_NORMAL);
+    if (d?.mode !== InteractionMode.CHORD_DRAG || !keep) { this.chordD = null; this.chordN = null; }
+    // A face highlight is feedback, not an answer: it never outlives the activity.
+    this.highlightFace(null);
     this.turned = 0;
   }
 
@@ -651,11 +869,15 @@ export class InteractionController {
   private finish(how: 'completed' | 'skipped', messageId: number | null): void {
     const d = this.current;
     if (!d) return;
+    // The lifecycle is inactive -> active -> (retry)* -> completed or skipped -> resume ONCE.
+    // This is the gate on that last arrow: one activation resolves once, whichever path got here.
+    if (this.resolvedGeneration === this.generation) return;
+    this.resolvedGeneration = this.generation;
     const blocking = (d.flags & InteractionFlag.BLOCKING) !== 0;
     const keep = how === 'completed' && (d.flags & InteractionFlag.PERSIST) !== 0;
     if (!keep) { this.offset = { x: 0, y: 0 }; this.restore(); }
     this.dropBuiltIn(keep);
-    this.done.add(`${this.currentScene}:${d.id}`);
+    this.done.add(this.key(d.id));
     if (messageId !== null && how === 'completed' && d.mode !== InteractionMode.TAP_REVEAL) this.say(this.host.text(messageId));
     this.releasePointer();
     if (blocking) {

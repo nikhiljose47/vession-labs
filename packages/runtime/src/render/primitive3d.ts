@@ -1,16 +1,20 @@
-import type { CborValue } from '@vession/protocol';
+import type { CborValue, ResolvedStyle } from '@vession/protocol';
 import type { ElementSpec } from './elements.js';
 import { isSolidShape, solid } from './solids.js';
 
 type Vertex = [number, number, number];
 type Edge = [Vertex, Vertex];
 
-/** Bounded orthographic wireframe projection, usable without GPU resources. */
-export function primitive3d(geom: CborValue, orientation: readonly number[]): ElementSpec {
+/**
+ * Bounded orthographic wireframe projection, usable without GPU resources. Molecules and
+ * approved model assets stay wireframe: R2-02 changes the five teaching solids only, and
+ * these two carry no face topology to shade.
+ */
+export function primitive3d(geom: CborValue, orientation: readonly number[], style?: ResolvedStyle): ElementSpec {
   const g = Array.isArray(geom) ? geom : [];
   const x = Number(g[0]), y = Number(g[1]), width = Number(g[2]), height = Number(g[3]);
   const shape = Number(g[4]);
-  if (isSolidShape(shape)) return solid(geom, orientation);
+  if (isSolidShape(shape)) return solid(geom, orientation, style);
   const p = Array.isArray(g[5]) ? g[5] : [];
   const edges: Edge[] = [];
   const atoms: { point: Vertex; radius: number }[] = [];

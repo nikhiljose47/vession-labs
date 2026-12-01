@@ -75,7 +75,10 @@ const GEOMETRY: Readonly<Record<KindName, Schema>> = {
   arc: tuple(int, int, int, int, int, bool),
   arrow: tuple(int, int, int, int, int),
   graph: tuple(int, int, int, int, int, int, int, int, int, int, { $ref: '#/$defs/graphSeries' }),
-  primitive3d: tuple(int, int, int, int, int, { type: 'array' }),
+  // The seventh value is the optional solid render-options integer (ADR 0034): bit 0 wireframe,
+  // bit 1 hide hidden edges, bit 2 keep hidden edges over filled faces, bits 3-8 perspective
+  // camera distance in half-extents. Omit it for the defaults; the validator checks the range.
+  primitive3d: { anyOf: [tuple(int, int, int, int, int, { type: 'array' }), tuple(int, int, int, int, int, { type: 'array' }, int)] },
   numericLabel: tuple(int, int, int, int, text, text),
 };
 
@@ -133,8 +136,9 @@ const EVENTS: Schema[] = [
   event('RESET_CAMERA', { region: viewportRegion }, ['region']),
   event('SET_TEXT', { id: slug, text }, ['id', 'text']),
   event('INTERACT', {
-    interaction: pos, mode: between(1, 6), object: slug, target: orNull(slug), prompt: text,
-    flags: between(0, 15), snap: nonNeg, bounds: { type: 'array', maxItems: 4, items: int }, success: text, retry: text,
+    // `target` names another object, or for PICK_FACE is the one-based face index (ADR 0035).
+    interaction: pos, mode: between(1, 7), object: slug, target: { anyOf: [nil, slug, pos] }, prompt: text,
+    flags: between(0, 31), snap: nonNeg, bounds: { type: 'array', maxItems: 4, items: int }, success: text, retry: text,
   }, ['interaction', 'mode', 'object', 'target', 'prompt', 'flags', 'snap', 'bounds', 'success', 'retry']),
   event('END', {}),
 ];

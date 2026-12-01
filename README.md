@@ -134,7 +134,7 @@ verified.
 ## See it running
 
 Real screenshots of the current demo lesson (`lessons/examples/class8-maths-motion-solids-demo-01.json`, three scenes,
-91.0 s, 4,216 bytes binary / 2,175 gzip, no assets or audio), captured on 2026-12-01 with `caretaker review`. They show the
+91.0 s, 4,734 bytes binary / 2,384 gzip, no assets or audio), captured on 2026-12-01 with `caretaker review`. They show the
 board only. They are frames from a local working tree that is **not approved for production**; touch, stylus, physical
 devices and screen readers are **NOT RUN**.
 
@@ -143,6 +143,28 @@ devices and screen readers are **NOT RUN**.
 ![A shaded cube and a sphere with dashed hidden edges](apps/console/assets/shots/cube-sphere-shaded.png)
 
 ![A cuboid, square pyramid, cylinder and cone, each shaded and tinted](apps/console/assets/shots/solids-gallery-tinted.png)
+
+Two new questions in that demo, a chord dragged at any angle and a tap-a-face question, are shown in the guide. Both are
+**in progress**: they run in the demo but are not yet in the capability registry or committed.
+
+### Is it only for maths?
+
+No, within limits. Vession is a drawing-and-timing format: shapes, text, graphs, timelines, labelled diagrams, comparisons,
+simple solids, questions and optional narration. Starter templates exist for science processes and labelled diagrams, history
+timelines, comparisons and chapter summaries (`lessons/templates/`). Two of them, the water cycle and a history timeline, were
+rendered and passed the automated review on 2026-12-01; a person has not watched them or checked their facts. It cannot show
+photographs or video footage, typeset formulas, maps, or arbitrary simulations.
+
+| | Recorded video | Vession lesson |
+|---|---|---|
+| Sent to the student | Picture frames and sound | A small file of drawing instructions, plus optional audio |
+| Size | Not measured here | 4,734 bytes binary for the 91 s demo, no audio (the 100 KB per 15 min target is unverified) |
+| Student can | Watch, pause, seek | Also act on objects, with skip and keyboard routes |
+| Fix one mistake | Re-record and re-export | Edit that lesson, recompile, review |
+| Real-world footage | Yes | No |
+| Maturity | Established | PARTIAL, local release candidate, not production-approved |
+
+The full table and the subject-by-subject status are in the guide.
 
 Open the guide, with the same screenshots, the pipeline, the interaction model, measured sizes and an honest release log, in
 the Console:

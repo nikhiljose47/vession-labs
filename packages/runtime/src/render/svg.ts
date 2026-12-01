@@ -157,9 +157,23 @@ const setDisplay = (element: Element, visible: boolean): void => {
 export const matrix = (t: Transform): string => `matrix(${t.scale} 0 0 ${t.scale} ${t.x} ${t.y})`;
 
 /** Write a spec's attributes, text and children onto an element, clearing what it no longer sets. */
+/**
+ * Attributes the renderer must not delete even though it did not author them.
+ *
+ * The renderer owns an element's drawing attributes and strips anything else it finds, which is
+ * how a stale attribute from an earlier frame is cleaned up. But the interaction layer decorates
+ * these same elements to make them focusable and announceable, and removing `tabindex` from the
+ * element a student is holding focus on BLURS it. That ended the keyboard route silently in the
+ * middle of an activity: the next arrow key went to the player and scrubbed the lesson instead of
+ * turning the object. jsdom cannot see this, which is why it survived until a browser pass.
+ */
+const FOREIGN_ATTRIBUTES = new Set([
+  'display', 'data-object-id', 'tabindex', 'aria-pressed', 'data-vp-interactive', 'data-vp-pad', 'data-vp-picked',
+]);
+
 export function applySpec(doc: Document, element: Element, spec: ElementSpec): void {
   for (const name of Array.from({ length: element.attributes.length }, (_, i) => element.attributes.item(i)!.name)) {
-    if (name !== 'display' && name !== 'data-object-id' && !(name in spec.attrs)) element.removeAttribute(name);
+    if (!FOREIGN_ATTRIBUTES.has(name) && !(name in spec.attrs)) element.removeAttribute(name);
   }
   for (const [name, value] of Object.entries(spec.attrs)) {
     if (value === '' || value === undefined) element.removeAttribute(name);

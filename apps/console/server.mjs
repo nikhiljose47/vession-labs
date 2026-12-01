@@ -37,7 +37,7 @@ const RUN_RE = /^[A-Za-z0-9._-]{1,80}$/;
 const SHOT_RE = /^[A-Za-z0-9._-]{1,120}\.png$/;
 const VESSION_CLI = 'tools/build/dist/cli.js';
 const CARETAKER_CLI = 'tools/caretaker/dist/cli.js';
-const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.map': 'application/json; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png' };
+const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.map': 'application/json; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png', '.jpg': 'image/jpeg' };
 const DEMO_LESSON = 'examples/class8-maths-motion-solids-demo-01';
 
 const indexHtml = readFileSync(join(ROOT, 'apps/console/index.html'), 'utf8');
@@ -311,7 +311,7 @@ function aboutMeta() {
 function allowedStatic(pathname) {
   if (['/apps/console/console.js', '/apps/console/about.js', '/apps/console/about.css'].includes(pathname)) return pathname.slice(1);
   if (/^\/apps\/console\/assets\/0[1-8]-[a-z]+\.svg$/.test(pathname)) return pathname.slice(1);
-  if (/^\/apps\/console\/assets\/shots\/[a-z-]+\.png$/.test(pathname)) return pathname.slice(1);
+  if (/^\/apps\/console\/assets\/shots\/[a-z-]+\.(png|jpg)$/.test(pathname)) return pathname.slice(1);
   const match = /^\/packages\/(protocol|codec|runtime|player)\/dist\/[A-Za-z0-9_./-]+\.m?js$/.exec(pathname);
   return match ? pathname.slice(1) : null;
 }

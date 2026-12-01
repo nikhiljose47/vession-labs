@@ -24,15 +24,23 @@ const round = (v: number): number => Math.round(v * 1000) / 1000;
 const TEXT_ANCHORS: readonly string[] = ['start', 'middle', 'end'];
 
 /**
- * The rotation/scale pivot of a point-list object: the centre of its anchor bounding box.
- * Paths and polygons used to pivot about the logical origin (0,0), so a turn swung them off
- * the board; lines and arrows were scaled about a meaningless point. Null for other types.
+ * The rotation and scale pivot of a point-list object, in its own local coordinates.
+ *
+ * A line or arrow turns about its **first endpoint**, the tail. A line is a directed segment,
+ * and the teaching cases are all hinged at the tail: a radius sweeping about the centre, a
+ * clock hand, a ray, a vector. ADR 0032 pivoted them at the midpoint, which swung a radius off
+ * its own centre and forced lessons to fake one with a one-degree sector arc; R2-01 replaces
+ * that. Scaling follows the same pivot, so a radius grows outward from the centre.
+ *
+ * A path or polygon has no tail, so it turns about the centre of its point bounding box.
+ * Before ADR 0032 both pivoted about the logical origin (0,0), which threw them off the board.
+ * Null for every other type, which carries its own pivot in `elementFor`.
  */
-export function anchorCentre(type: number, geom: CborValue): Point | null {
+export function rotationPivot(type: number, geom: CborValue): Point | null {
   const g = Array.isArray(geom) ? geom : [];
   const pts: number[][] = [];
-  if (type === T.LINE || type === T.ARROW) pts.push([Number(g[0]) || 0, Number(g[1]) || 0], [Number(g[2]) || 0, Number(g[3]) || 0]);
-  else if (type === T.POLYGON && Array.isArray(g[0])) {
+  if (type === T.LINE || type === T.ARROW) return { x: Number(g[0]) || 0, y: Number(g[1]) || 0 };
+  if (type === T.POLYGON && Array.isArray(g[0])) {
     for (const q of g[0].slice(0, 4096)) if (Array.isArray(q)) pts.push([Number(q[0]) || 0, Number(q[1]) || 0]);
   } else if (type === T.PATH && Array.isArray(g[0])) {
     for (const c of g[0].slice(0, 4096)) {
@@ -186,7 +194,9 @@ export function elementFor(type: number, geom: CborValue, style: ResolvedStyle, 
 
   switch (type) {
     case T.PRIMITIVE_3D:
-      return primitive3d(geom, orientation);
+      // A solid reuses the lesson's own style: stroke colour and width draw its edges, and the
+      // fill colour is its teaching tint. Nothing about a solid's look is a second style system.
+      return primitive3d(geom, orientation, style);
     case T.GRAPH:
       return graphElement(geom, style);
     case T.IMAGE: {
@@ -203,10 +213,8 @@ export function elementFor(type: number, geom: CborValue, style: ResolvedStyle, 
     case T.ELLIPSE:
       return { tag: 'ellipse', attrs: { cx: n(geom, 0), cy: n(geom, 1), rx: n(geom, 2), ry: n(geom, 3), ...paint({ x: n(geom, 0), y: n(geom, 1) }) } };
 
-    case T.LINE: {
-      const mid = { x: (n(geom, 0) + n(geom, 2)) / 2, y: (n(geom, 1) + n(geom, 3)) / 2 };
-      return { tag: 'line', attrs: { x1: n(geom, 0), y1: n(geom, 1), x2: n(geom, 2), y2: n(geom, 3), ...paint(mid), fill: 'none' } };
-    }
+    case T.LINE:
+      return { tag: 'line', attrs: { x1: n(geom, 0), y1: n(geom, 1), x2: n(geom, 2), y2: n(geom, 3), ...paint(rotationPivot(type, geom) ?? centre), fill: 'none' } };
 
     case T.RECT: {
       const c = { x: n(geom, 0) + n(geom, 2) / 2, y: n(geom, 1) + n(geom, 3) / 2 };
@@ -216,13 +224,13 @@ export function elementFor(type: number, geom: CborValue, style: ResolvedStyle, 
     }
 
     case T.PATH:
-      return { tag: 'path', attrs: { d: pathData(Array.isArray(geom) ? (geom[0] ?? null) : null), ...paint(anchorCentre(type, geom) ?? centre) } };
+      return { tag: 'path', attrs: { d: pathData(Array.isArray(geom) ? (geom[0] ?? null) : null), ...paint(rotationPivot(type, geom) ?? centre) } };
 
     case T.POLYGON: {
       const points = (Array.isArray(geom) && Array.isArray(geom[0]) ? geom[0] : [])
         .filter(Array.isArray).map((p) => `${Number(p[0]) || 0},${Number(p[1]) || 0}`).join(' ');
       const closed = Array.isArray(geom) && geom[1] === true;
-      return { tag: closed ? 'polygon' : 'polyline', attrs: { points, ...paint(anchorCentre(type, geom) ?? centre), ...(closed ? {} : { fill: 'none' }) } };
+      return { tag: closed ? 'polygon' : 'polyline', attrs: { points, ...paint(rotationPivot(type, geom) ?? centre), ...(closed ? {} : { fill: 'none' }) } };
     }
 
     case T.ARC: {
@@ -234,7 +242,7 @@ export function elementFor(type: number, geom: CborValue, style: ResolvedStyle, 
     case T.ARROW: {
       const from = { x: n(geom, 0), y: n(geom, 1) };
       const to = { x: n(geom, 2), y: n(geom, 3) };
-      const stroke = paint({ x: (from.x + to.x) / 2, y: (from.y + to.y) / 2 });
+      const stroke = paint(rotationPivot(type, geom) ?? centre);
       return {
         tag: 'g',
         attrs: stroke['transform'] === undefined ? {} : { transform: stroke['transform'] },

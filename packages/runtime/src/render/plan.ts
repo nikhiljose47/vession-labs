@@ -2,11 +2,11 @@ import { ObjectType as T, Region, REFLOW_TYPES, rootRegion, type CborValue, type
 import { solveAnchors } from '../layout/anchors.js';
 import { layoutRegions, LayoutMode } from '../layout/regions.js';
 import { reflowFontSizePx, colorToCss, fontFamily } from '../layout/style-css.js';
-import { cameraTransform, compose, fitViewBox, type Rect, type Transform } from '../layout/viewport.js';
+import { cameraTransform, fitViewBox, type Rect, type Transform } from '../layout/viewport.js';
 import { drawOrder } from '../replay.js';
 import type { CameraView, SceneObject, SceneState } from '../state.js';
 import { sampleObject, revealedText, type SampledObject } from '../motion.js';
-import { anchorCentre, elementFor, type ElementSpec } from './elements.js';
+import { rotationPivot, elementFor, type ElementSpec } from './elements.js';
 import { cameraAt } from '../reducer.js';
 
 /** One drawable object, in the coordinates of its own viewport or group. */
@@ -97,12 +97,17 @@ function occupiedRegions(state: SceneState): Set<number> {
   return occupied;
 }
 
-/** Build one object's node, recursing into groups. */
-function centerOf(object: SceneObject, geom: CborValue): { x: number; y: number } {
+/**
+ * The pivot one object turns and scales about, in its parent's coordinates. Point-list types
+ * answer for themselves (`rotationPivot`); a circle, ellipse, arc or label uses its own origin;
+ * everything else, a group included, uses the centre of its x/y/width/height rectangle. The
+ * same point feeds the drawn transform and, through the live DOM, hit mapping.
+ */
+function pivotOf(object: SceneObject, geom: CborValue): { x: number; y: number } {
   const g = Array.isArray(geom) ? geom : [];
   const at = (i: number) => typeof g[i] === 'number' ? g[i] as number : 0;
-  const anchored = anchorCentre(object.type, geom);
-  if (anchored) return anchored;
+  const own = rotationPivot(object.type, geom);
+  if (own) return own;
   switch (object.type) {
     case T.CIRCLE: case T.ELLIPSE: case T.ARC: case T.DIAGRAM_TEXT: case T.NUMERIC_LABEL: return { x: at(0), y: at(1) };
     default: return { x: at(0) + at(2) / 2, y: at(1) + at(3) / 2 };
@@ -121,13 +126,13 @@ function buildNode(
   const samples = samplesFor(object);
   const node: DiagramNode = { id: object.id, type: object.type, visible: object.visible, element: null, children: [], highlight: samples.highlight ? { color: colorToCss(samples.highlight.color), width: samples.highlight.width } : null, revealProgress: samples.revealProgress };
   const scale = samples.motion.scale / 1000;
-  const centre = centerOf(object, geom);
+  const pivot = pivotOf(object, geom);
   if (scale !== 1 || samples.motion.translate[0] !== 0 || samples.motion.translate[1] !== 0) {
-    node.motionTransform = { scale, x: samples.motion.translate[0] + centre.x * (1 - scale), y: samples.motion.translate[1] + centre.y * (1 - scale) };
+    node.motionTransform = { scale, x: samples.motion.translate[0] + pivot.x * (1 - scale), y: samples.motion.translate[1] + pivot.y * (1 - scale) };
   }
   if (object.type === T.GROUP) {
     const turn = samples.motion.rotation ?? object.style.rotation;
-    if (turn !== 0) node.motionRotation = { tenths: turn, cx: centre.x, cy: centre.y };
+    if (turn !== 0) node.motionRotation = { tenths: turn, cx: pivot.x, cy: pivot.y };
     const [x, y, width, height, , viewW, viewH] = (Array.isArray(geom) ? geom : []) as number[];
     node.localTransform = fitViewBox(viewW ?? 1000, viewH ?? 750, { x: x ?? 0, y: y ?? 0, width: width ?? 0, height: height ?? 0 });
     node.children = drawOrder(state, object.id).map((child) => buildNode(state, child, geometry, strings, imageUrls, samplesFor));
@@ -226,17 +231,12 @@ export function buildRenderPlan(state: SceneState, options: PlanOptions): Render
   return { width, height, titleStringId: state.titleStringId, regions, wide, viewports, text };
 }
 
-/** The screen transform of a group's contents, for hit-testing and pointer input. */
-export function nodeTransform(viewport: DiagramViewport, path: readonly number[]): Transform {
-  let transform = viewport.transform;
-  let nodes = viewport.nodes;
-  for (const id of path) {
-    const node = nodes.find((x) => x.id === id);
-    if (!node) break;
-    if (node.localTransform) transform = compose(transform, node.localTransform);
-    nodes = node.children;
-  }
-  return transform;
-}
+/*
+ * `nodeTransform` was removed in R2-01. It composed only `localTransform`, so once a group
+ * could move, scale and turn (ADR 0032) it silently returned the wrong screen transform for
+ * anything inside one — half-correct hit mapping, and a `Transform` cannot express a rotation
+ * anyway. Nothing called it. Pointer input maps through `getScreenCTM()` of the live DOM
+ * instead, so drawing and picking cannot drift apart.
+ */
 
 export { LayoutMode };

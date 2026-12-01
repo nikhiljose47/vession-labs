@@ -16,8 +16,9 @@ describe('motion + 2.5D demo lesson', () => {
 
   it('uses the new modes, solids and capabilities, and carries no per-frame data', () => {
     const result = compile(text);
-    expect(result.lesson?.metadata.requiredCapabilities).toEqual(expect.arrayContaining(['core2d', 'interaction', 'morph', 'primitive3d']));
-    expect(result.lesson?.metadata.durationTicks).toBe(610);
+    expect(result.lesson?.metadata.requiredCapabilities).toEqual(expect.arrayContaining(['core2d', 'interaction', 'morph', 'primitive3d', 'solids2']));
+    // 910, not 610: R2-02 added the third scene, the gallery of four more solids (ADR 0034).
+    expect(result.lesson?.metadata.durationTicks).toBe(910);
     expect(result.bytes!.length).toBeLessThan(8 * 1024);
   });
 });

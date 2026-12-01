@@ -224,7 +224,9 @@ class Lowerer {
           return this.objRef(scene, v, path);
         case 'kind': return KIND_NAMES.indexOf(v as (typeof KIND_NAMES)[number]) + 1;
         case 'object': return this.objRef(scene, v, path);
-        case 'target': return v === null || v === undefined ? 0 : this.objRef(scene, v, path);
+        // A number here is PICK_FACE's one-based face index, not an object (ADR 0035); the
+        // protocol validator checks it against the subject solid's own face list.
+        case 'target': return v === null || v === undefined ? 0 : typeof v === 'number' ? v : this.objRef(scene, v, path);
         case 'parent': return v === null || v === undefined ? 0 : this.objRef(scene, v, path);
         case 'layer': return (v as number | undefined) ?? 0;
         case 'geom': {

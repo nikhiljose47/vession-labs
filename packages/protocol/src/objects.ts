@@ -41,9 +41,48 @@ export const QuestionKind = { MCQ: 1, MULTI_SELECT: 2, NUMERIC: 3 } as const;
  * Object-First Interaction modes (ADR 0025). TAP_REVEAL shows `successStringId` on the object.
  * `INTERACT` flags: bit 0 blocking, bits 1-2 movement axis (0 free, 1 x only, 2 y only), bit 3 persist outcome.
  */
-export const InteractionMode = { TAP_SELECT: 1, DRAG_MOVE: 2, DRAG_DROP: 3, TAP_REVEAL: 4, CHORD_DRAG: 5, ROTATE_SOLID: 6 } as const;
-export const InteractionFlag = { BLOCKING: 1, AXIS_SHIFT: 1, AXIS_MASK: 0b110, PERSIST: 8 } as const;
+export const InteractionMode = { TAP_SELECT: 1, DRAG_MOVE: 2, DRAG_DROP: 3, TAP_REVEAL: 4, CHORD_DRAG: 5, ROTATE_SOLID: 6, PICK_FACE: 7 } as const;
+/**
+ * `FREE_ANGLE` (bit 4, ADR 0035) applies to `CHORD_DRAG` alone. Without it a chord stays
+ * horizontal, which is what every lesson written before R2-03 expects; with it the student drags
+ * the chord's midpoint anywhere inside the circle, setting its angle and its distance from the
+ * centre in one gesture.
+ */
+export const InteractionFlag = { BLOCKING: 1, AXIS_SHIFT: 1, AXIS_MASK: 0b110, PERSIST: 8, FREE_ANGLE: 16 } as const;
 export const InteractionAxis = { FREE: 0, X: 1, Y: 2 } as const;
+
+/**
+ * The faces of a flat-faced teaching solid, in the one order that the validator, the renderer and
+ * `PICK_FACE` all use (ADR 0035). An id names the face by the shape's own topology, never by draw
+ * order, so it survives a turn, a re-sort and a change of projection. `PICK_FACE` authors the
+ * wanted face as a ONE-BASED index into this list, in the interaction's `targetId` field, because
+ * zero already means "no target".
+ *
+ * Only convex polyhedra are listed. A cylinder, cone or sphere has curved surface that this
+ * picking does not resolve into semantic parts, so they are not pickable and the validator says so.
+ */
+export const SOLID_FACE_IDS: Readonly<Record<number, readonly string[]>> = {
+  1: ['x+', 'x-', 'y+', 'y-', 'z+', 'z-'],
+  7: ['base', 'side0', 'side1', 'side2', 'side3'],
+};
+export const isPickableSolid = (shape: number): boolean => SOLID_FACE_IDS[shape] !== undefined;
+
+/**
+ * Render options for a `primitive3d` teaching solid, carried in the optional seventh geometry
+ * slot (ADR 0034). A lesson that omits the slot gets the defaults, so every lesson written
+ * before R2-02 is unaffected and encodes to the same bytes.
+ *
+ * Bit 0 draws the solid as a wireframe and bit 1 drops its dashed hidden edges; bit 2 is reserved
+ * and must be zero. Bits 3-8 hold the perspective camera distance in half-extents of the solid:
+ * 0 keeps the parallel projection, 1 puts the camera half an extent away and 63 puts it nearly
+ * thirty-two extents away. A distance that would bring a vertex through the near plane is not an
+ * error; the solid falls back to parallel projection for that pose, so a lesson can never show a
+ * vertex flung to infinity. Curved solids ignore the camera and stay parallel, because a
+ * perspective image of their rim is a conic that these rim samples do not describe.
+ */
+export const SolidOption = { WIREFRAME: 1, HIDE_HIDDEN: 2, RESERVED: 4, CAMERA_SHIFT: 3, CAMERA_MASK: 63 } as const;
+/** Largest valid value of the solid render-options slot: three flags plus a six-bit camera. */
+export const MAX_SOLID_OPTIONS = 511;
 
 export const AssetKind = { IMAGE: 1, AUDIO: 2, MODEL: 3 } as const;
 export const SimTemplate = { CIRCLE_CHORD: 1, GRAPH: 2, NUMBER_CLASSIFICATION: 3, TRIANGLE_ANGLE: 4, PRIMITIVE_3D: 5 } as const;

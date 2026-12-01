@@ -1,6 +1,6 @@
 import type { CborValue } from '../cbor.js';
 import { LIMITS } from '../limits.js';
-import { AssetKind, ObjectType as T, Region, VIEWPORT_REGIONS } from '../objects.js';
+import { AssetKind, MAX_SOLID_OPTIONS, ObjectType as T, Region, SolidOption, VIEWPORT_REGIONS } from '../objects.js';
 import { checkExpr } from './expr.js';
 import { COORD_LIMIT, type Ctx, isArr, isCoord, isDim, isInt } from './context.js';
 
@@ -14,6 +14,13 @@ export const GEOM_LENGTH: Readonly<Record<number, number>> = {
   [T.ARC]: 6, [T.ARROW]: 5, [T.GRAPH]: 11, [T.PRIMITIVE_3D]: 6, [T.NUMERIC_LABEL]: 6,
 };
 
+/**
+ * Types whose geometry may carry extra optional values after `GEOM_LENGTH` (ADR 0034). A solid
+ * may add one render-options integer. Every other type stays exact-length, and a player built
+ * before this slot existed rejects the longer array outright rather than misreading it.
+ */
+export const GEOM_OPTIONAL: Readonly<Record<number, number>> = { [T.PRIMITIVE_3D]: 1 };
+
 const MAX_GRAPH_SERIES = 8;
 const MAX_SAMPLED_POINTS = 1024;
 const MAX_ATOMS = 256;
@@ -24,7 +31,12 @@ export function checkGeom(ctx: Ctx, type: number, g: CborValue, p: string): void
   if (!isArr(g)) return ctx.err('SCHEMA_INVALID', p, 'geometry must be an array');
   const expected = GEOM_LENGTH[type];
   if (expected === undefined) return ctx.err('SCHEMA_INVALID', p, `unknown object type ${type}`);
-  if (g.length !== expected) return ctx.err('SCHEMA_INVALID', p, `type ${type} geometry needs ${expected} values`);
+  const optional = GEOM_OPTIONAL[type] ?? 0;
+  if (g.length < expected || g.length > expected + optional) {
+    return ctx.err('SCHEMA_INVALID', p, optional === 0
+      ? `type ${type} geometry needs ${expected} values`
+      : `type ${type} geometry needs ${expected} to ${expected + optional} values`);
+  }
 
   const at = (i: number) => `${p}/${i}`;
   const coord = (...idx: number[]) => idx.forEach((i) => {
@@ -77,7 +89,15 @@ export function checkGeom(ctx: Ctx, type: number, g: CborValue, p: string): void
       for (const i of [8, 9]) if (!isInt(g[i]) || (g[i] as number) <= 0) ctx.err('SCHEMA_INVALID', at(i), 'graph step must be positive');
       checkSeries(ctx, g[10]!, at(10));
       break;
-    case T.PRIMITIVE_3D: coord(0, 1); dim(2, 3); checkShape3d(ctx, g[4]!, g[5]!, p); break;
+    case T.PRIMITIVE_3D:
+      coord(0, 1); dim(2, 3); checkShape3d(ctx, g[4]!, g[5]!, p);
+      if (g.length > 6) {
+        range(6, 0, MAX_SOLID_OPTIONS, 'solid render options');
+        // Bit 2 is reserved. Rejecting it now keeps the bit free for a later meaning instead of
+        // letting lessons set it and then depend on it having been ignored.
+        if (isInt(g[6]) && (g[6] & SolidOption.RESERVED) !== 0) ctx.err('SCHEMA_INVALID', at(6), 'solid render options bit 2 is reserved and must be zero');
+      }
+      break;
     case T.NUMERIC_LABEL: coord(0, 1); int(2); range(3, 0, 6, 'decimals'); ctx.strRef(g[4], at(4)); ctx.strRef(g[5], at(5)); break;
   }
 }
@@ -128,15 +148,23 @@ function checkSeries(ctx: Ctx, s: CborValue, p: string): void {
 
 function checkShape3d(ctx: Ctx, shape: CborValue, params: CborValue, p: string): void {
   const pp = `${p}/5`;
-  if (!isInt(shape) || shape < 1 || shape > 6) return ctx.err('SCHEMA_INVALID', `${p}/4`, 'shape must be 1..6');
+  if (!isInt(shape) || shape < 1 || shape > 7) return ctx.err('SCHEMA_INVALID', `${p}/4`, 'shape must be 1..7');
   if (!isArr(params)) return ctx.err('SCHEMA_INVALID', pp, 'params must be an array');
   const positive = (i: number) => { if (!isDim(params[i])) ctx.err('SCHEMA_INVALID', `${pp}/${i}`, 'must be positive'); };
 
   switch (shape) {
-    case 1: case 2: // cube [edge], sphere [radius]
+    // A cuboid is shape 1 with three dimensions, and shape 7 is the square pyramid. The renderer
+    // and the capability registry have described both since ADR 0031, but this validator only
+    // ever accepted a one-parameter cube, so neither could be compiled. R2-02 needs them.
+    case 1:
+      if (params.length !== 1 && params.length !== 3) ctx.err('SCHEMA_INVALID', pp, 'cube needs 1 param, cuboid needs 3');
+      else params.forEach((_, i) => positive(i));
+      break;
+    case 2: // sphere [radius]
       if (params.length !== 1) ctx.err('SCHEMA_INVALID', pp, 'needs 1 param'); else positive(0);
       break;
     case 3: case 4: // cylinder, cone [radius,height]
+    case 7: // square pyramid [baseEdge,height]
       if (params.length !== 2) ctx.err('SCHEMA_INVALID', pp, 'needs 2 params'); else { positive(0); positive(1); }
       break;
     case 5: { // molecule [atoms,bonds]

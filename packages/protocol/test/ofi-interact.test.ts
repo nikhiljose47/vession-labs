@@ -64,7 +64,7 @@ describe('H02 INTERACT validation', () => {
   });
 
   it('rejects an illegal mode and a duplicate interaction id in one scene', () => {
-    expect(hasError(lesson({ 1: 9 }), /mode must be 1\.\.6/)).toBe(true);
+    expect(hasError(lesson({ 1: 9 }), /mode must be 1\.\.7/)).toBe(true);
     expect(hasError(withInteraction([circle(0, 1), interact(1), interact(2)]), /duplicate interaction id/)).toBe(true);
   });
 
@@ -114,6 +114,6 @@ describe('ADR 0031 built-in bindings', () => {
 
   it('accepts ROTATE_SOLID only on a 3D primitive and never with a target', () => {
     expect(hasError(withInteraction([circle(0, 1), interact(1, { 1: InteractionMode.ROTATE_SOLID })]), /needs a primitive3d object/)).toBe(true);
-    expect(hasError(withInteraction([circle(0, 1), circle(0, 2), interact(1, { 1: InteractionMode.ROTATE_SOLID, 3: 2 })]), /only DRAG_DROP and CHORD_DRAG take a target/)).toBe(true);
+    expect(hasError(withInteraction([circle(0, 1), circle(0, 2), interact(1, { 1: InteractionMode.ROTATE_SOLID, 3: 2 })]), /only DRAG_DROP, CHORD_DRAG and PICK_FACE take a target/)).toBe(true);
   });
 });

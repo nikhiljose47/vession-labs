@@ -2,8 +2,9 @@ import type { CborValue } from '../cbor.js';
 import type { IrEvent, IrNarration, IrScene } from '../ir.js';
 import { LIMITS } from '../limits.js';
 import {
-  AnchorKind, AnchorTarget, AnimProperty, BINDING_TARGET_TYPES, CLEAR_SCOPE_REGIONS, LINE_TYPES,
-  MORPHABLE_TYPES, ObjectType as T, Region, REFLOW_TYPES, TEXT_TYPES, VIEWPORT_REGIONS,
+  AnchorKind, AnchorTarget, AnimProperty, BINDING_TARGET_TYPES, CLEAR_SCOPE_REGIONS,
+  InteractionFlag, InteractionMode, isPickableSolid, LINE_TYPES, MORPHABLE_TYPES,
+  ObjectType as T, Region, REFLOW_TYPES, SOLID_FACE_IDS, TEXT_TYPES, VIEWPORT_REGIONS,
 } from '../objects.js';
 import { Op, OP_ARITY } from '../opcodes.js';
 import { ExtendedStyle, isWireColor, styleFromWire } from '../style.js';
@@ -616,7 +617,7 @@ class SceneChecker {
     if (!isInt(id) || id < 1 || id > U32_MAX) this.ctx.err('SCHEMA_INVALID', this.at(0), 'interaction id must be >=1');
     else if (this.interactionIds.has(id)) this.ctx.err('SEMANTIC_INVALID', this.at(0), 'duplicate interaction id in scene');
     else this.interactionIds.add(id);
-    const modeOk = this.intIn(1, 1, 6, 'mode');
+    const modeOk = this.intIn(1, 1, 7, 'mode');
     const mode = this.fld(1);
     const subject = this.obj(2);
     const target = this.fld(3);
@@ -625,13 +626,28 @@ class SceneChecker {
       if (!isInt(target) || target === 0 || !this.objs.has(target)) this.ctx.err('REFERENCE_INVALID', this.at(3), `${what} needs an existing target object`);
       else if (target === this.fld(2)) this.ctx.err('SEMANTIC_INVALID', this.at(3), 'target must differ from the dragged object');
       else if (mode === 5 && this.objs.get(target)?.type !== T.CIRCLE) this.ctx.err('SEMANTIC_INVALID', this.at(3), 'CHORD_DRAG target must be a circle');
-    } else if (modeOk && target !== 0) this.ctx.err('SEMANTIC_INVALID', this.at(3), 'only DRAG_DROP and CHORD_DRAG take a target');
+    } else if (mode === InteractionMode.PICK_FACE) {
+      // PICK_FACE reuses `targetId` as a one-based index into SOLID_FACE_IDS for the subject's
+      // shape, the way ROTATE_SOLID already reuses `snapRadius` as degrees of turning. Only
+      // convex polyhedra are pickable; a curved surface has no semantic face to name.
+      const shape = isArr(subject?.geom) ? subject.geom[4] : undefined;
+      if (subject && subject.type !== T.PRIMITIVE_3D) this.ctx.err('SEMANTIC_INVALID', this.at(2), 'PICK_FACE needs a primitive3d object');
+      else if (subject && !(isInt(shape) && isPickableSolid(shape))) {
+        this.ctx.err('SEMANTIC_INVALID', this.at(2), 'PICK_FACE supports the cube, cuboid and square pyramid only; curved solids are not pickable');
+      } else if (subject) {
+        const faces = SOLID_FACE_IDS[shape as number]!;
+        if (!isInt(target) || target < 1 || target > faces.length) {
+          this.ctx.err('SCHEMA_INVALID', this.at(3), `PICK_FACE face index must be 1..${faces.length} (${faces.join(', ')})`);
+        }
+      }
+    } else if (modeOk && target !== 0) this.ctx.err('SEMANTIC_INVALID', this.at(3), 'only DRAG_DROP, CHORD_DRAG and PICK_FACE take a target');
     if (subject && mode === 5 && subject.type !== T.LINE) this.ctx.err('SEMANTIC_INVALID', this.at(2), 'CHORD_DRAG moves a line object');
     if (subject && mode === 6 && subject.type !== T.PRIMITIVE_3D) this.ctx.err('SEMANTIC_INVALID', this.at(2), 'ROTATE_SOLID needs a primitive3d object');
     this.ctx.strRef(this.fld(4), this.at(4));
     const flags = this.fld(5);
-    if (!isInt(flags) || flags < 0 || flags > 15 || ((flags >> 1) & 3) === 3) this.ctx.err('SCHEMA_INVALID', this.at(5), 'invalid interaction flags');
+    if (!isInt(flags) || flags < 0 || flags > 31 || ((flags >> 1) & 3) === 3) this.ctx.err('SCHEMA_INVALID', this.at(5), 'invalid interaction flags');
     else if (((flags >> 1) & 3) !== 0 && mode !== 2) this.ctx.err('SEMANTIC_INVALID', this.at(5), 'axis applies only to DRAG_MOVE');
+    else if ((flags & InteractionFlag.FREE_ANGLE) !== 0 && mode !== 5) this.ctx.err('SEMANTIC_INVALID', this.at(5), 'the free-angle flag applies only to CHORD_DRAG');
     const snap = this.fld(6);
     if (!isInt(snap) || snap < 0 || snap > COORD_LIMIT) this.ctx.err('SCHEMA_INVALID', this.at(6), 'snap radius must be 0..32768');
     else if (snap > 0 && mode !== 3 && mode !== 5 && mode !== 6) this.ctx.err('SEMANTIC_INVALID', this.at(6), 'snap applies only to DRAG_DROP, CHORD_DRAG and ROTATE_SOLID');

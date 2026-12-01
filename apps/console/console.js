@@ -596,7 +596,25 @@ for (const [id, kind, extension] of [['dl-ves', 'ves', 'ves'], ['dl-manifest', '
 $('shot-pick').addEventListener('change', () => { showShot().catch((error) => problem(error.message)); });
 window.addEventListener('pagehide', () => state.player?.destroy(), { once: true });
 
-refreshLessons(undefined, true).catch((error) => problem(error.message));
+// Entry points used by the About page: "/?demo=1" runs the motion demo, "/#create-box" opens the brief form.
+// Only these fixed values are read from the URL; no path or lesson name is ever taken from it.
+async function followEntryLink() {
+  if (location.hash === '#create-box') {
+    const box = $('create-box');
+    box.open = true;
+    box.scrollIntoView?.({ block: 'start' });
+  }
+  if (new URLSearchParams(location.search).get('demo') !== '1') return;
+  history.replaceState(null, '', location.pathname + location.hash);
+  const refs = [...$('lessons').options].map((option) => option.value);
+  const ref = refs.find((value) => value === 'examples/class8-maths-motion-solids-demo-01') ?? refs.find((value) => value.startsWith('samples/'));
+  if (!ref) { say('No demo lesson is available in this checkout.', 'bad'); return; }
+  $('lessons').value = ref;
+  await openLesson(ref);
+  await runSelected();
+}
+
+refreshLessons(undefined, true).then(followEntryLink).catch((error) => problem(error.message));
 
 $('audio-plan').hidden = true;
 const audioButtons = ['audio-open', 'audio-save', 'audio-estimate', 'audio-generate', 'audio-import', 'audio-export', 'audio-download'];

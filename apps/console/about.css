@@ -1,0 +1,107 @@
+/* About Vession: monochrome reading page. Accent blue is used only for focus and interaction hints. */
+*{box-sizing:border-box}
+:root{--ink:#171717;--muted:#626262;--line:#e5e5e5;--soft:#f6f6f6;--accent:#2359a6}
+html{scroll-behavior:smooth;scroll-padding-top:72px}
+body{margin:0;background:#fff;color:var(--ink);font:16px/1.6 system-ui,'Segoe UI',Arial,sans-serif;-webkit-text-size-adjust:100%}
+.wrap{max-width:1080px;margin:0 auto;padding:0 20px}
+a{color:var(--accent)}
+a:focus-visible,button:focus-visible,summary:focus-visible{outline:3px solid var(--accent);outline-offset:2px;border-radius:4px}
+.skip{position:absolute;left:-999px;top:8px;background:#fff;border:1px solid var(--ink);padding:6px 10px;z-index:30}
+.skip:focus{left:8px}
+code{font:.88em ui-monospace,Consolas,monospace;background:var(--soft);border:1px solid var(--line);border-radius:4px;padding:0 4px;overflow-wrap:anywhere}
+.muted{color:var(--muted)}
+
+.top{position:sticky;top:0;z-index:20;background:#fff;border-bottom:1px solid var(--line)}
+.top-row{display:flex;gap:6px 24px;align-items:center;flex-wrap:wrap;padding-top:10px;padding-bottom:10px}
+.back{font-weight:650;color:var(--ink);text-decoration:none;white-space:nowrap}
+.back:hover{text-decoration:underline}
+.top nav{flex:1;min-width:0}
+.top ul{list-style:none;display:flex;flex-wrap:wrap;gap:2px 16px;margin:0;padding:0;font-size:.88rem}
+.top nav a{color:var(--muted);text-decoration:none}
+.top nav a:hover{color:var(--ink);text-decoration:underline}
+
+main section{padding:56px 0 8px}
+main section+section{border-top:1px solid var(--line);margin-top:48px}
+main section.hero{padding-top:44px}
+h1{font-size:clamp(1.9rem,4.6vw,2.9rem);line-height:1.12;letter-spacing:-.02em;margin:.2em 0 .3em;font-weight:700}
+h2{font-size:clamp(1.45rem,3vw,1.9rem);letter-spacing:-.01em;margin:0 0 .6em;font-weight:700}
+h3{font-size:1.02rem;margin:1.4em 0 .5em;font-weight:650}
+p{margin:.6em 0;max-width:68ch}
+.eyebrow{font-size:.8rem;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);font-weight:650;margin:0}
+.lede{font-size:1.25rem;color:var(--ink);margin:.2em 0 .8em}
+.status-line{font-size:.92rem;border-left:3px solid var(--ink);padding-left:12px;margin-top:22px}
+.note{font-size:.92rem;border-left:3px solid var(--line);padding-left:12px;color:#3a3a3a}
+
+.hero{display:grid;gap:32px;align-items:center;grid-template-columns:1fr}
+figure{margin:0}
+figure img{display:block;width:100%;height:auto;border:1px solid var(--line);border-radius:12px;background:#fff}
+figcaption{font-size:.85rem;color:var(--muted);margin-top:8px;max-width:68ch}
+.pair{display:grid;gap:24px;grid-template-columns:1fr;margin:20px 0}
+.split{display:grid;gap:28px;grid-template-columns:1fr;align-items:start}
+.wide{max-width:820px;margin:16px 0}
+.steps{padding-left:1.3em;margin:16px 0;max-width:72ch}
+.steps li{margin:.5em 0}
+
+.cta{display:flex;gap:10px;flex-wrap:wrap;margin-top:18px}
+.btn,button{font:inherit;font-weight:600;font-size:.95rem;min-height:44px;display:inline-flex;align-items:center;justify-content:center;padding:8px 18px;border:1px solid var(--ink);border-radius:999px;background:#fff;color:var(--ink);text-decoration:none;cursor:pointer}
+.btn:hover,button:hover:not(:disabled){background:var(--soft)}
+.btn.primary{background:var(--ink);color:#fff}
+.btn.primary:hover{background:#000}
+button:disabled{opacity:.4;cursor:not-allowed}
+button[aria-pressed=true]{background:var(--ink);color:#fff}
+.row{display:flex;flex-wrap:wrap;gap:8px 10px;align-items:center;margin:12px 0}
+
+.preview{border:1px solid var(--line);border-radius:14px;padding:16px 18px 6px;margin:28px 0 8px;background:#fff}
+.preview h3{margin-top:0}
+.tag{font-size:.72rem;font-weight:600;border:1px solid var(--line);border-radius:999px;padding:1px 8px;color:var(--muted);margin-left:6px;white-space:nowrap}
+.pv{display:block;width:100%;max-width:560px;height:auto}
+/* Resting state is the finished frame, so the page is complete without motion or without scripts. */
+.pv-circle{stroke-dasharray:440;stroke-dashoffset:0}
+.pv-chord{opacity:1}
+.pv-marker{transform:translateX(140px)}
+.pv-square{transform-box:fill-box;transform-origin:center;transform:rotate(90deg)}
+@media (prefers-reduced-motion:no-preference){
+  .pv.run .pv-circle{animation:pv-draw 2s ease-in-out both}
+  .pv.run .pv-chord{animation:pv-fade .6s ease-out 2s both}
+  .pv.run .pv-marker{animation:pv-move 2.5s ease-in-out .5s both}
+  .pv.run .pv-square{animation:pv-turn 3s ease-in-out 1s both}
+  .pv.paused *{animation-play-state:paused!important}
+  html.js-reveal main section.reveal:not(.in){opacity:0;transform:translateY(14px)}
+  html.js-reveal main section.reveal{transition:opacity .6s ease,transform .6s ease}
+}
+@keyframes pv-draw{from{stroke-dashoffset:440}to{stroke-dashoffset:0}}
+@keyframes pv-fade{from{opacity:0}to{opacity:1}}
+@keyframes pv-move{from{transform:translateX(0)}to{transform:translateX(140px)}}
+@keyframes pv-turn{from{transform:rotate(0)}to{transform:rotate(90deg)}}
+
+.facts{border-collapse:collapse;width:100%;max-width:440px;font-size:.95rem}
+.facts caption{text-align:left;font-weight:650;padding-bottom:6px}
+.facts th,.facts td{text-align:left;padding:7px 10px 7px 0;border-top:1px solid var(--line);vertical-align:top}
+.facts th{font-weight:600;color:var(--muted);width:7em}
+
+.timeline{list-style:none;margin:8px 0 28px;padding:0 0 0 18px;border-left:2px solid var(--line)}
+.timeline li{margin:0 0 6px;position:relative}
+.timeline li::before{content:"";position:absolute;left:-24px;top:14px;width:10px;height:10px;border-radius:50%;background:#fff;border:2px solid var(--ink)}
+details{border:1px solid var(--line);border-radius:10px;padding:2px 14px}
+details[open]{background:#fcfcfc}
+summary{cursor:pointer;font-weight:600;padding:8px 0;min-height:44px;display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+summary time{font-weight:650;color:var(--muted);font-variant-numeric:tabular-nums}
+details p{font-size:.94rem}
+.trio{display:grid;gap:8px 28px;grid-template-columns:1fr;margin-top:10px}
+.trio ul{padding-left:1.2em;margin:0;font-size:.94rem}
+.trio li{margin:.35em 0}
+.trio h3{margin-top:.8em}
+
+.foot{border-top:1px solid var(--line);margin-top:64px;padding-top:20px;padding-bottom:48px;font-size:.88rem;color:var(--muted)}
+
+@media (min-width:860px){
+  .hero{grid-template-columns:1fr 1.15fr}
+  .pair{grid-template-columns:1fr 1fr}
+  .split{grid-template-columns:1.1fr 1fr}
+  .trio{grid-template-columns:repeat(3,1fr)}
+}
+@media (max-width:480px){
+  .wrap{padding:0 16px}
+  .top nav{flex-basis:100%}
+  .btn{flex:1 1 100%}
+}

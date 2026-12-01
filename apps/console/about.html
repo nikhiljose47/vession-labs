@@ -1,0 +1,258 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width,initial-scale=1">
+    <meta name="console-token" content="__CONSOLE_TOKEN__">
+    <title>About Vession</title>
+    <link rel="stylesheet" href="/apps/console/about.css">
+  </head>
+  <body>
+    <a class="skip" href="#main">Skip to content</a>
+    <header class="top">
+      <div class="wrap top-row">
+        <a class="back" href="/">&larr; Vession Console</a>
+        <nav aria-label="On this page">
+          <ul>
+            <li><a href="#how">How it works</a></li>
+            <li><a href="#teaching">Visual teaching</a></li>
+            <li><a href="#touch">Learn by touching</a></li>
+            <li><a href="#screens">Many screens</a></li>
+            <li><a href="#data">Small data</a></li>
+            <li><a href="#caretaker">Caretaker</a></li>
+            <li><a href="#log">Release log</a></li>
+          </ul>
+        </nav>
+      </div>
+    </header>
+
+    <main id="main" class="wrap">
+      <!-- 1. Hero -->
+      <section class="hero" aria-labelledby="h-hero">
+        <div class="hero-copy">
+          <p class="eyebrow">Vession &middot; guide &amp; updates</p>
+          <h1 id="h-hero">Vession &mdash; lessons that come alive</h1>
+          <p class="lede">Programmable visual lessons, rendered locally.</p>
+          <p>A Vession lesson is a small piece of data, not a video. The player already on the student&rsquo;s device draws it on a board, moves it on one authored clock, and lets the student handle the objects themselves.</p>
+          <div class="cta">
+            <a class="btn primary" id="cta-demo" href="/?demo=1">Open demo</a>
+            <a class="btn" id="cta-create" href="/#create-box">Create a Vession</a>
+          </div>
+          <p class="status-line"><strong>Local release candidate / not production-approved.</strong> <span id="meta-line" class="muted"></span></p>
+        </div>
+        <figure>
+          <img src="/apps/console/assets/01-hero.svg" width="800" height="436" alt="Visual lesson on circles and a projected cube, with playback timeline">
+          <figcaption>Illustration: a lesson board with a chord, a projected cube and a timeline. A concept drawing, not a screenshot.</figcaption>
+        </figure>
+      </section>
+
+      <!-- 2. How it works -->
+      <section id="how" class="reveal" aria-labelledby="h-how">
+        <h2 id="h-how">How it works</h2>
+        <figure class="wide">
+          <img src="/apps/console/assets/02-pipeline.svg" width="800" height="260" alt="Authoring to compact encoding to local playback" loading="lazy">
+          <figcaption>Four steps from a chapter to a lesson that plays on the device.</figcaption>
+        </figure>
+        <ol class="steps">
+          <li><strong>Author.</strong> A lesson is written in one JSON format (<code>schemaVersion: 1</code>) and checked by the validator. Lesson text is always treated as untrusted data.</li>
+          <li><strong>Encode.</strong> The compiler writes a compact binary lesson and a manifest, then compresses it.</li>
+          <li><strong>Transfer.</strong> Only the lesson payload travels, plus optional assets. Audio is a separate, optional asset.</li>
+          <li><strong>Play locally.</strong> The player decodes the lesson and draws it itself, on one clock, with interaction. No video frames are needed.</li>
+        </ol>
+        <p class="note">The hash in the manifest is for caching and integrity. It is not an encoding and cannot be reversed to recover a lesson.</p>
+      </section>
+
+      <!-- 3. Visual teaching -->
+      <section id="teaching" class="reveal" aria-labelledby="h-teaching">
+        <h2 id="h-teaching">Visual teaching</h2>
+        <p>Motion is there to explain, not to decorate. A lesson can <strong>reveal</strong> a figure progressively, <strong>rotate</strong> it about a stable pivot, <strong>translate</strong> it in x and y, and <strong>focus</strong> on a part by magnifying it.</p>
+        <div class="pair">
+          <figure>
+            <img src="/apps/console/assets/03-motion.svg" width="800" height="250" alt="Four teaching motions: reveal, rotate, translate and focus" loading="lazy">
+            <figcaption>Four teaching motions. Concept drawing.</figcaption>
+          </figure>
+          <figure>
+            <img src="/apps/console/assets/04-solids.svg" width="800" height="418" alt="Six projected solids with visible and hidden edges: cube, cuboid, sphere, cylinder, cone, pyramid" loading="lazy">
+            <figcaption>Six projected solids. Visible edges are solid, hidden edges are dashed. Concept drawing.</figcaption>
+          </figure>
+        </div>
+        <p>Projected solids are drawn in 2D with orthographic projection: cube, cuboid, sphere, cylinder, cone and square pyramid. Perspective and labels attached to vertices are not built.</p>
+
+        <div class="preview" aria-labelledby="h-preview">
+          <h3 id="h-preview">Animated preview <span class="tag">illustration, not player output</span></h3>
+          <svg id="preview-svg" class="pv" viewBox="0 0 400 220" role="img" aria-label="Illustration that plays once: a circle is drawn, a chord fades in, a marker slides along a path and a square turns a quarter turn.">
+            <rect x="0.75" y="0.75" width="398.5" height="218.5" rx="10" fill="#fff" stroke="#e5e5e5" stroke-width="1.5"/>
+            <circle class="pv-circle" cx="110" cy="110" r="70" fill="none" stroke="#171717" stroke-width="2" pathLength="440"/>
+            <line class="pv-chord" x1="48.8" y1="76" x2="171.2" y2="76" stroke="#2359a6" stroke-width="3" stroke-linecap="round"/>
+            <circle cx="110" cy="110" r="3" fill="#171717"/>
+            <text x="110" y="205" text-anchor="middle" font-size="12" fill="#626262" font-family="system-ui,Arial,sans-serif">Reveal &middot; chord fades in</text>
+            <line x1="230" y1="170" x2="370" y2="170" stroke="#626262" stroke-width="1.5" stroke-dasharray="4 4"/>
+            <circle class="pv-marker" cx="230" cy="170" r="8" fill="#fff" stroke="#171717" stroke-width="2"/>
+            <text x="300" y="205" text-anchor="middle" font-size="12" fill="#626262" font-family="system-ui,Arial,sans-serif">Translate &middot; move in x</text>
+            <rect class="pv-square" x="272" y="44" width="56" height="56" fill="#f6f6f6" stroke="#171717" stroke-width="2"/>
+            <text x="300" y="30" text-anchor="middle" font-size="12" fill="#626262" font-family="system-ui,Arial,sans-serif">Rotate &middot; stable pivot</text>
+          </svg>
+          <div class="row">
+            <button type="button" id="pv-replay" aria-label="Replay the animation">Replay</button>
+            <button type="button" id="pv-pause" aria-pressed="false" aria-label="Pause the animation">Pause</button>
+            <span id="pv-note" class="muted" role="status"></span>
+          </div>
+          <p class="muted">Plays once (about 5 seconds), then stops. It never starts audio or the demo. With reduced motion turned on in your system it is shown as a still frame. To see the real player, use <strong>Open demo</strong>.</p>
+        </div>
+      </section>
+
+      <!-- 4. Learn by touching -->
+      <section id="touch" class="reveal" aria-labelledby="h-touch">
+        <h2 id="h-touch">Learn by touching</h2>
+        <div class="split">
+          <figure>
+            <img src="/apps/console/assets/05-interaction.svg" width="800" height="328" alt="Drag a chord toward the circle centre, and rotate a projected cube" loading="lazy">
+            <figcaption>Concept drawing. Dragging a chord and turning a solid are implemented. Picking one face of a solid is <strong>not</strong>.</figcaption>
+          </figure>
+          <div>
+            <p>A student learns by handling the real object on the board, not a detached slider. The lesson can pause at the right moment, wait for the student, and give feedback next to the object in words as well as colour.</p>
+            <ul>
+              <li><strong>Drag</strong> a chord up or down; it stays a true chord and shows its length.</li>
+              <li><strong>Rotate</strong> a solid by dragging it.</li>
+              <li><strong>Retry</strong>: a wrong release shows the authored hint and the activity stays open.</li>
+              <li><strong>Resume</strong>: finishing or skipping resumes the lesson exactly once.</li>
+              <li><strong>Without a pointer</strong>: Arrow keys move or turn the object, Enter confirms, and a <strong>Skip</strong> control is always there.</li>
+            </ul>
+            <p class="note">Checked so far: mouse and keyboard in one desktop browser. Touch, stylus, physical devices and screen readers are <strong>NOT RUN</strong>. Resize, 2D rotate and pinch-zoom are deferred; freehand answers are unsupported.</p>
+            <p><a class="btn" href="/?demo=1">Try it in the demo</a></p>
+          </div>
+        </div>
+      </section>
+
+      <!-- 5. One lesson, many screens -->
+      <section id="screens" class="reveal" aria-labelledby="h-screens">
+        <h2 id="h-screens">One lesson, many screens</h2>
+        <div class="split">
+          <figure>
+            <img src="/apps/console/assets/06-responsive.svg" width="800" height="350" alt="Same circle lesson adapted to desktop, tablet and phone" loading="lazy">
+            <figcaption>The same lesson at three sizes. Concept drawing.</figcaption>
+          </figure>
+          <div>
+            <p>The board scales uniformly, so a circle never turns into an ellipse, and the layout around it adapts to the space. The lesson is rendered on the device, so it needs no video for each screen size.</p>
+            <ul>
+              <li>Authored timing is in 0.1-second ticks; playback samples fractions of a tick, so motion is smooth.</li>
+              <li>A teacher voice is optional. A lesson also works as text only.</li>
+            </ul>
+            <p class="note">A 375 px wide emulated phone layout was checked once in Chromium (no horizontal overflow). That is emulation, not a device test; physical devices are <strong>NOT RUN</strong>.</p>
+          </div>
+        </div>
+      </section>
+
+      <!-- 6. Small data -->
+      <section id="data" class="reveal" aria-labelledby="h-data">
+        <h2 id="h-data">Small data, rich lessons</h2>
+        <div class="split">
+          <figure>
+            <img src="/apps/console/assets/07-payload.svg" width="800" height="300" alt="Historical 61-second demo: 2,719 binary bytes and 1,516 gzip bytes, no assets or audio" loading="lazy">
+            <figcaption>Reported December 1 baseline. Not a 15-minute benchmark.</figcaption>
+          </figure>
+          <div>
+            <table class="facts">
+              <caption>Reported 2026-12-01 baseline (historical)</caption>
+              <tbody>
+                <tr><th scope="row">Duration</th><td>61.0 seconds</td></tr>
+                <tr><th scope="row">Content</th><td>2 scenes, 42 events, 610 ticks</td></tr>
+                <tr><th scope="row">Binary</th><td>2,719 bytes</td></tr>
+                <tr><th scope="row">Gzip</th><td>1,516 bytes</td></tr>
+                <tr><th scope="row">Excluded</th><td>no assets, no audio</td></tr>
+              </tbody>
+            </table>
+            <p class="note"><strong>Target, not a guarantee:</strong> under 100 KB for a typical 15-minute visual lesson, excluding audio and heavy assets. This is <strong>unverified</strong>; the figures above are for one minute and must not be scaled up. No newer measurement of this demo exists in the project log, so none is shown here.</p>
+          </div>
+        </div>
+      </section>
+
+      <!-- 7. Caretaker -->
+      <section id="caretaker" class="reveal" aria-labelledby="h-care">
+        <h2 id="h-care">Local Caretaker workflow</h2>
+        <figure class="wide">
+          <img src="/apps/console/assets/08-caretaker.svg" width="800" height="335" alt="Chapter input, local creation and preview, review and improvement, approved versioned release" loading="lazy">
+          <figcaption>Improvement happens on the developer&rsquo;s machine, outside production.</figcaption>
+        </figure>
+        <ol class="steps">
+          <li><strong>Chapter input.</strong> A brief and any notes. Notes are data, never instructions.</li>
+          <li><strong>Author and preview.</strong> The Caretaker proposes a draft; this Console compiles and plays it.</li>
+          <li><strong>Feedback.</strong> Reviewers and the Caretaker suggest improvements; automated checks cannot judge teaching or mathematics.</li>
+          <li><strong>Approved release.</strong> A person applies, approves and releases. The Console never does these steps.</li>
+        </ol>
+        <p class="note">AI runs only on the developer&rsquo;s side. The student application receives approved lesson data and the player packages, with no model, no key and no endpoint.</p>
+      </section>
+
+      <!-- 8. Release log -->
+      <section id="log" class="reveal" aria-labelledby="h-log">
+        <h2 id="h-log">Release log and known limitations</h2>
+        <p><strong>Status: PARTIAL &mdash; a working local release candidate, not approved for production.</strong> Production approval is a separate decision by the owner and needs wider testing, including real devices. This log is taken from the project&rsquo;s own status documents; no commit or version has been invented. Documents are named by repository path.</p>
+
+        <h3>Timeline</h3>
+        <ol class="timeline">
+          <li>
+            <details>
+              <summary><time datetime="2026-12-01">2026-12-01</time> Motion, projected solids, chord and solid rotation</summary>
+              <p>Added six projected solids, two interaction modes (<code>CHORD_DRAG</code>, <code>ROTATE_SOLID</code>) and a 61-second text-only demo lesson. Wire version stays 1.0; it is additive. Reported historically: 628 tests, 627 passed and 1 skipped. This is a past report, not a result for the current tree.</p>
+              <p class="muted">See <code>docs/motion-2p5d-v01-status.md</code> and <code>docs/decisions/0031-chord-and-solid-interaction-modes.md</code>.</p>
+            </details>
+          </li>
+          <li>
+            <details>
+              <summary><time datetime="2026-11-27">2026-11-27</time> Authoring guidance, content factory, narration audio</summary>
+              <p>Teaching, visual and interactive-classroom guidance for authors, a bulk content factory and a narration audio pipeline. These are authoring-time tools. Starter templates validate but were not rendered or tried with a pointer; the audio and factory paths were only partly exercised.</p>
+              <p class="muted">See <code>docs/HANDOFF.md</code> and <code>docs/audio-narration.md</code>.</p>
+            </details>
+          </li>
+          <li>
+            <details>
+              <summary><time datetime="2026-11-26">2026-11-26</time> Object-first interaction and this Console</summary>
+              <p>One additive opcode (<code>INTERACT</code>) and the <code>interaction</code> capability: tap, reveal, drag and drop, with blocking pause and exact resume. A browser pass with mouse and keyboard found three defects that unit tests could not reach; all three were fixed. Reported historically: 503 tests, 1 skipped. The Console was added as a thin local GUI over the existing commands.</p>
+              <p class="muted">See <code>docs/vession-revamp-status.md</code>, ADR 0025 and ADR 0027.</p>
+            </details>
+          </li>
+        </ol>
+
+        <div class="trio">
+          <div>
+            <h3>Works today</h3>
+            <ul>
+              <li>Compile and play a lesson locally from this Console.</li>
+              <li>Wire 1.0 with the <code>interaction</code> capability.</li>
+              <li>Six interaction modes: tap, drag, drop, reveal, chord drag, solid rotate.</li>
+              <li>Six projected solids with hidden edges dashed.</li>
+              <li>Mouse and keyboard in one desktop browser, checked by hand.</li>
+            </ul>
+          </div>
+          <div>
+            <h3>Planned or not built</h3>
+            <ul>
+              <li>Face picking and perspective for solids.</li>
+              <li>Interactive resize, 2D rotate, pinch-zoom (deferred).</li>
+              <li>Freehand answers and equation manipulation (unsupported).</li>
+              <li>Camera or group rotation, looping animation.</li>
+              <li>A measured 15-minute lesson payload.</li>
+            </ul>
+          </div>
+          <div>
+            <h3>NOT RUN</h3>
+            <ul>
+              <li>Touch and stylus input.</li>
+              <li>Physical phones and tablets.</li>
+              <li>Screen readers.</li>
+              <li>Narration sync with a real recording.</li>
+              <li>The Angular host application.</li>
+              <li>Production approval.</li>
+            </ul>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <footer class="wrap foot">
+      <p>Illustrations are original conceptual drawings, kept as editable SVG files in <code>apps/console/assets/</code>. They show ideas, not proof that a feature works. This page makes no network calls beyond this local Console.</p>
+      <p><a href="/">&larr; Back to Vession Console</a> &middot; <a href="#main">Top</a></p>
+    </footer>
+    <script type="module" src="/apps/console/about.js"></script>
+  </body>
+</html>

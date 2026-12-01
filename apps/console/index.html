@@ -13,6 +13,8 @@
       header h1{font-size:1rem;margin:0;font-weight:700;letter-spacing:-.3px}
       header .muted{margin-right:auto}
       .muted{color:var(--muted);font-size:.78rem}
+      .navlink{font-size:.78rem;font-weight:600;color:var(--accent);text-decoration:none;padding:4px 6px;border-radius:5px}
+      .navlink:hover{text-decoration:underline}.navlink:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
       h2{font-size:.95rem;margin:0 0 6px;font-weight:700}
       h3{font-size:.8rem;margin:0 0 4px;font-weight:600;color:var(--muted)}
 
@@ -210,6 +212,7 @@
     <header>
       <h1>Vession Console</h1>
       <span class="muted">Local only. Nothing here publishes, approves or deploys.</span>
+      <a class="navlink" id="about-link" href="/about">About Vession</a>
       <button id="doctor" type="button">Check setup</button>
       <button id="cplay" type="button" class="primary big">&#9654; Run selected lesson<span id="cplay-name" class="muted" style="margin-left:6px;font-weight:400"></span></button>
     </header>

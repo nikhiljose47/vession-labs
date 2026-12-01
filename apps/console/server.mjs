@@ -37,9 +37,11 @@ const RUN_RE = /^[A-Za-z0-9._-]{1,80}$/;
 const SHOT_RE = /^[A-Za-z0-9._-]{1,120}\.png$/;
 const VESSION_CLI = 'tools/build/dist/cli.js';
 const CARETAKER_CLI = 'tools/caretaker/dist/cli.js';
-const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.map': 'application/json; charset=utf-8' };
+const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.map': 'application/json; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml' };
+const DEMO_LESSON = 'examples/class8-maths-motion-solids-demo-01';
 
 const indexHtml = readFileSync(join(ROOT, 'apps/console/index.html'), 'utf8');
+const aboutHtml = readFileSync(join(ROOT, 'apps/console/about.html'), 'utf8');
 const importMap = /<script type="importmap">([\s\S]*?)<\/script>/.exec(indexHtml)?.[1] ?? '';
 const CSP = [
   "default-src 'none'", `script-src 'self' 'sha256-${createHash('sha256').update(importMap.replace(/\r\n?/g, '\n')).digest('base64')}'`,
@@ -293,8 +295,22 @@ const publicJob = ({ id, action, label, status, exitCode, output, runId, lessonI
 
 // --- HTTP -------------------------------------------------------------------------------------------
 
+/** Release facts for the About page, read from existing files only; anything missing is omitted. */
+function aboutMeta() {
+  const version = (name) => { try { return JSON.parse(readFileSync(join(ROOT, 'packages', name, 'package.json'), 'utf8')).version ?? null; } catch { return null; } };
+  let wire = null; let capability = null;
+  try {
+    const p = JSON.parse(readFileSync(join(ROOT, 'knowledge/interaction-capabilities.json'), 'utf8')).protocol;
+    if (Number.isInteger(p?.major) && Number.isInteger(p?.minor)) wire = `${p.major}.${p.minor}`;
+    capability = typeof p?.capability === 'string' ? p.capability : null;
+  } catch { /* registry unreadable */ }
+  const lessons = listLessons();
+  return { runtime: version('runtime'), player: version('player'), wire, capability, demo: lessons.some((l) => l.ref === DEMO_LESSON) || lessons.some((l) => l.dir === 'samples') };
+}
+
 function allowedStatic(pathname) {
-  if (pathname === '/apps/console/console.js') return pathname.slice(1);
+  if (['/apps/console/console.js', '/apps/console/about.js', '/apps/console/about.css'].includes(pathname)) return pathname.slice(1);
+  if (/^\/apps\/console\/assets\/0[1-8]-[a-z]+\.svg$/.test(pathname)) return pathname.slice(1);
   const match = /^\/packages\/(protocol|codec|runtime|player)\/dist\/[A-Za-z0-9_./-]+\.m?js$/.exec(pathname);
   return match ? pathname.slice(1) : null;
 }
@@ -311,6 +327,9 @@ const server = createServer(async (req, res) => {
     if (req.method === 'GET' && (pathname === '/' || pathname === '/apps/console/index.html')) {
       return send(res, 200, indexHtml.replace('__CONSOLE_TOKEN__', TOKEN), MIME['.html']);
     }
+    if (req.method === 'GET' && pathname === '/about') {
+      return send(res, 200, aboutHtml.replace('__CONSOLE_TOKEN__', TOKEN), MIME['.html']);
+    }
     if (req.method === 'GET' && !pathname.startsWith('/api/')) {
       const relativePath = allowedStatic(pathname);
       const actual = relativePath ? inside(relativePath) : null;
@@ -323,6 +342,7 @@ const server = createServer(async (req, res) => {
 
     if (req.method === 'GET') {
       if (pathname === '/api/lessons') return send(res, 200, { lessons: listLessons() });
+      if (pathname === '/api/about') return send(res, 200, aboutMeta());
       if (pathname === '/api/audio-status') {
         const ref = parseRef(q('ref'));
         if (!ref) return fail(res, 400, 'bad ref');

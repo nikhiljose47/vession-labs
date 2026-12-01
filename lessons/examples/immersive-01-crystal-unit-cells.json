@@ -1,0 +1,2092 @@
+{
+ "$schema": "../../packages/authoring/schema/lesson.schema.json",
+ "schemaVersion": 1,
+ "metadata": {
+  "revision": 1,
+  "locale": "en-IN",
+  "division": "A",
+  "layout": 0,
+  "lessonId": "immersive-01-crystal-unit-cells",
+  "title": "Crystal unit cells and Miller indices",
+  "classLevel": 12,
+  "subject": "Materials Science",
+  "chapter": "Crystallography",
+  "objectives": [
+   "Count the whole atoms in SC, BCC and FCC conventional cells (1, 2, 4) using the 1/8 corner and 1/2 face rule",
+   "Construct the (110) plane from intercepts a, a and infinity and explain the zero index"
+  ],
+  "sourceRefs": [
+   "Vession immersive authoring kit, flagship demo 1 (internal demonstration; no curriculum claim; facts and arithmetic checked by hand)"
+  ]
+ },
+ "main": [
+  "cells",
+  "plane",
+  "turn"
+ ],
+ "scenes": [
+  {
+   "id": "cells",
+   "title": "Three cubic unit cells",
+   "durationTicks": 330,
+   "view": [
+    600,
+    360
+   ],
+   "events": [
+    {
+     "tick": 0,
+     "op": "ADD",
+     "id": "heading",
+     "kind": "reflowText",
+     "geom": [
+      1,
+      0,
+      "Atoms in cubic unit cells"
+     ]
+    },
+    {
+     "tick": 0,
+     "op": "ADD",
+     "id": "explain",
+     "kind": "reflowText",
+     "geom": [
+      2,
+      0,
+      "A unit cell is a small box that repeats to build a crystal. Atoms sit at fixed sites. Here is the simple cubic (SC) cell, drawn at a slant."
+     ]
+    },
+    {
+     "tick": 0,
+     "op": "ADD",
+     "id": "sc-edges",
+     "kind": "path",
+     "geom": [
+      [
+       [
+        0,
+        40,
+        250
+       ],
+       [
+        1,
+        120,
+        250
+       ],
+       [
+        0,
+        120,
+        250
+       ],
+       [
+        1,
+        120,
+        170
+       ],
+       [
+        0,
+        120,
+        170
+       ],
+       [
+        1,
+        40,
+        170
+       ],
+       [
+        0,
+        40,
+        170
+       ],
+       [
+        1,
+        40,
+        250
+       ],
+       [
+        0,
+        40,
+        170
+       ],
+       [
+        1,
+        76,
+        148
+       ],
+       [
+        0,
+        76,
+        148
+       ],
+       [
+        1,
+        156,
+        148
+       ],
+       [
+        0,
+        156,
+        148
+       ],
+       [
+        1,
+        120,
+        170
+       ],
+       [
+        0,
+        120,
+        250
+       ],
+       [
+        1,
+        156,
+        228
+       ],
+       [
+        0,
+        156,
+        228
+       ],
+       [
+        1,
+        156,
+        148
+       ]
+      ]
+     ],
+     "style": {
+      "width": 2
+     }
+    },
+    {
+     "tick": 0,
+     "op": "REVEAL",
+     "id": "sc-edges",
+     "duration": 20,
+     "mode": 0
+    },
+    {
+     "tick": 0,
+     "op": "ADD",
+     "id": "sc-hidden",
+     "kind": "path",
+     "geom": [
+      [
+       [
+        0,
+        40,
+        250
+       ],
+       [
+        1,
+        76,
+        228
+       ],
+       [
+        0,
+        76,
+        228
+       ],
+       [
+        1,
+        156,
+        228
+       ],
+       [
+        0,
+        76,
+        228
+       ],
+       [
+        1,
+        76,
+        148
+       ]
+      ]
+     ],
+     "style": {
+      "width": 2,
+      "dash": [
+       6,
+       5
+      ]
+     }
+    },
+    {
+     "tick": 0,
+     "op": "REVEAL",
+     "id": "sc-hidden",
+     "duration": 20,
+     "mode": 0
+    },
+    {
+     "tick": 12,
+     "op": "ADD",
+     "id": "sc-c0",
+     "kind": "circle",
+     "geom": [
+      40,
+      250,
+      7
+     ],
+     "style": {
+      "fill": "black",
+      "color": "black",
+      "width": 1
+     }
+    },
+    {
+     "tick": 12,
+     "op": "REVEAL",
+     "id": "sc-c0",
+     "duration": 6,
+     "mode": 2
+    },
+    {
+     "tick": 12,
+     "op": "ADD",
+     "id": "sc-c1",
+     "kind": "circle",
+     "geom": [
+      120,
+      250,
+      7
+     ],
+     "style": {
+      "fill": "black",
+      "color": "black",
+      "width": 1
+     }
+    },
+    {
+     "tick": 12,
+     "op": "REVEAL",
+     "id": "sc-c1",
+     "duration": 6,
+     "mode": 2
+    },
+    {
+     "tick": 12,
+     "op": "ADD",
+     "id": "sc-c2",
+     "kind": "circle",
+     "geom": [
+      76,
+      228,
+      7
+     ],
+     "style": {
+      "fill": "black",
+      "color": "black",
+      "width": 1
+     }
+    },
+    {
+     "tick": 12,
+     "op": "REVEAL",
+     "id": "sc-c2",
+     "duration": 6,
+     "mode": 2
+    },
+    {
+     "tick": 12,
+     "op": "ADD",
+     "id": "sc-c3",
+     "kind": "circle",
+     "geom": [
+      156,
+      228,
+      7
+     ],
+     "style": {
+      "fill": "black",
+      "color": "black",
+      "width": 1
+     }
+    },
+    {
+     "tick": 12,
+     "op": "REVEAL",
+     "id": "sc-c3",
+     "duration": 6,
+     "mode": 2
+    },
+    {
+     "tick": 12,
+     "op": "ADD",
+     "id": "sc-c4",
+     "kind": "circle",
+     "geom": [
+      40,
+      170,
+      7
+     ],
+     "style": {
+      "fill": "black",
+      "color": "black",
+      "width": 1
+     }
+    },
+    {
+     "tick": 12,
+     "op": "REVEAL",
+     "id": "sc-c4",
+     "duration": 6,
+     "mode": 2
+    },
+    {
+     "tick": 12,
+     "op": "ADD",
+     "id": "sc-c5",
+     "kind": "circle",
+     "geom": [
+      120,
+      170,
+      7
+     ],
+     "style": {
+      "fill": "black",
+      "color": "black",
+      "width": 1
+     }
+    },
+    {
+     "tick": 12,
+     "op": "REVEAL",
+     "id": "sc-c5",
+     "duration": 6,
+     "mode": 2
+    },
+    {
+     "tick": 12,
+     "op": "ADD",
+     "id": "sc-c6",
+     "kind": "circle",
+     "geom": [
+      76,
+      148,
+      7
+     ],
+     "style": {
+      "fill": "black",
+      "color": "black",
+      "width": 1
+     }
+    },
+    {
+     "tick": 12,
+     "op": "REVEAL",
+     "id": "sc-c6",
+     "duration": 6,
+     "mode": 2
+    },
+    {
+     "tick": 12,
+     "op": "ADD",
+     "id": "sc-c7",
+     "kind": "circle",
+     "geom": [
+      156,
+      148,
+      7
+     ],
+     "style": {
+      "fill": "black",
+      "color": "black",
+      "width": 1
+     }
+    },
+    {
+     "tick": 12,
+     "op": "REVEAL",
+     "id": "sc-c7",
+     "duration": 6,
+     "mode": 2
+    },
+    {
+     "tick": 40,
+     "op": "SET_TEXT",
+     "id": "explain",
+     "text": "The body-centred cubic (BCC) cell has the same eight corners and one more atom in the middle of the cell."
+    },
+    {
+     "tick": 40,
+     "op": "ADD",
+     "id": "bcc-edges",
+     "kind": "path",
+     "geom": [
+      [
+       [
+        0,
+        230,
+        250
+       ],
+       [
+        1,
+        310,
+        250
+       ],
+       [
+        0,
+        310,
+        250
+       ],
+       [
+        1,
+        310,
+        170
+       ],
+       [
+        0,
+        310,
+        170
+       ],
+       [
+        1,
+        230,
+        170
+       ],
+       [
+        0,
+        230,
+        170
+       ],
+       [
+        1,
+        230,
+        250
+       ],
+       [
+        0,
+        230,
+        170
+       ],
+       [
+        1,
+        266,
+        148
+       ],
+       [
+        0,
+        266,
+        148
+       ],
+       [
+        1,
+        346,
+        148
+       ],
+       [
+        0,
+        346,
+        148
+       ],
+       [
+        1,
+        310,
+        170
+       ],
+       [
+        0,
+        310,
+        250
+       ],
+       [
+        1,
+        346,
+        228
+       ],
+       [
+        0,
+        346,
+        228
+       ],
+       [
+        1,
+        346,
+        148
+       ]
+      ]
+     ],
+     "style": {
+      "width": 2
+     }
+    },
+    {
+     "tick": 40,
+     "op": "REVEAL",
+     "id": "bcc-edges",
+     "duration": 20,
+     "mode": 0
+    },
+    {
+     "tick": 40,
+     "op": "ADD",
+     "id": "bcc-hidden",
+     "kind": "path",
+     "geom": [
+      [
+       [
+        0,
+        230,
+        250
+       ],
+       [
+        1,
+        266,
+        228
+       ],
+       [
+        0,
+        266,
+        228
+       ],
+       [
+        1,
+        346,
+        228
+       ],
+       [
+        0,
+        266,
+        228
+       ],
+       [
+        1,
+        266,
+        148
+       ]
+      ]
+     ],
+     "style": {
+      "width": 2,
+      "dash": [
+       6,
+       5
+      ]
+     }
+    },
+    {
+     "tick": 40,
+     "op": "REVEAL",
+     "id": "bcc-hidden",
+     "duration": 20,
+     "mode": 0
+    },
+    {
+     "tick": 52,
+     "op": "ADD",
+     "id": "bcc-c0",
+     "kind": "circle",
+     "geom": [
+      230,
+      250,
+      7
+     ],
+     "style": {
+      "fill": "black",
+      "color": "black",
+      "width": 1
+     }
+    },
+    {
+     "tick": 52,
+     "op": "REVEAL",
+     "id": "bcc-c0",
+     "duration": 6,
+     "mode": 2
+    },
+    {
+     "tick": 52,
+     "op": "ADD",
+     "id": "bcc-c1",
+     "kind": "circle",
+     "geom": [
+      310,
+      250,
+      7
+     ],
+     "style": {
+      "fill": "black",
+      "color": "black",
+      "width": 1
+     }
+    },
+    {
+     "tick": 52,
+     "op": "REVEAL",
+     "id": "bcc-c1",
+     "duration": 6,
+     "mode": 2
+    },
+    {
+     "tick": 52,
+     "op": "ADD",
+     "id": "bcc-c2",
+     "kind": "circle",
+     "geom": [
+      266,
+      228,
+      7
+     ],
+     "style": {
+      "fill": "black",
+      "color": "black",
+      "width": 1
+     }
+    },
+    {
+     "tick": 52,
+     "op": "REVEAL",
+     "id": "bcc-c2",
+     "duration": 6,
+     "mode": 2
+    },
+    {
+     "tick": 52,
+     "op": "ADD",
+     "id": "bcc-c3",
+     "kind": "circle",
+     "geom": [
+      346,
+      228,
+      7
+     ],
+     "style": {
+      "fill": "black",
+      "color": "black",
+      "width": 1
+     }
+    },
+    {
+     "tick": 52,
+     "op": "REVEAL",
+     "id": "bcc-c3",
+     "duration": 6,
+     "mode": 2
+    },
+    {
+     "tick": 52,
+     "op": "ADD",
+     "id": "bcc-c4",
+     "kind": "circle",
+     "geom": [
+      230,
+      170,
+      7
+     ],
+     "style": {
+      "fill": "black",
+      "color": "black",
+      "width": 1
+     }
+    },
+    {
+     "tick": 52,
+     "op": "REVEAL",
+     "id": "bcc-c4",
+     "duration": 6,
+     "mode": 2
+    },
+    {
+     "tick": 52,
+     "op": "ADD",
+     "id": "bcc-c5",
+     "kind": "circle",
+     "geom": [
+      310,
+      170,
+      7
+     ],
+     "style": {
+      "fill": "black",
+      "color": "black",
+      "width": 1
+     }
+    },
+    {
+     "tick": 52,
+     "op": "REVEAL",
+     "id": "bcc-c5",
+     "duration": 6,
+     "mode": 2
+    },
+    {
+     "tick": 52,
+     "op": "ADD",
+     "id": "bcc-c6",
+     "kind": "circle",
+     "geom": [
+      266,
+      148,
+      7
+     ],
+     "style": {
+      "fill": "black",
+      "color": "black",
+      "width": 1
+     }
+    },
+    {
+     "tick": 52,
+     "op": "REVEAL",
+     "id": "bcc-c6",
+     "duration": 6,
+     "mode": 2
+    },
+    {
+     "tick": 52,
+     "op": "ADD",
+     "id": "bcc-c7",
+     "kind": "circle",
+     "geom": [
+      346,
+      148,
+      7
+     ],
+     "style": {
+      "fill": "black",
+      "color": "black",
+      "width": 1
+     }
+    },
+    {
+     "tick": 52,
+     "op": "REVEAL",
+     "id": "bcc-c7",
+     "duration": 6,
+     "mode": 2
+    },
+    {
+     "tick": 60,
+     "op": "ADD",
+     "id": "bcc-x0",
+     "kind": "circle",
+     "geom": [
+      288,
+      199,
+      9
+     ],
+     "style": {
+      "fill": "blue",
+      "color": "black",
+      "width": 1
+     }
+    },
+    {
+     "tick": 60,
+     "op": "REVEAL",
+     "id": "bcc-x0",
+     "duration": 6,
+     "mode": 2
+    },
+    {
+     "tick": 80,
+     "op": "SET_TEXT",
+     "id": "explain",
+     "text": "The face-centred cubic (FCC) cell has the eight corners and one atom in the centre of each of the six faces."
+    },
+    {
+     "tick": 80,
+     "op": "ADD",
+     "id": "fcc-edges",
+     "kind": "path",
+     "geom": [
+      [
+       [
+        0,
+        420,
+        250
+       ],
+       [
+        1,
+        500,
+        250
+       ],
+       [
+        0,
+        500,
+        250
+       ],
+       [
+        1,
+        500,
+        170
+       ],
+       [
+        0,
+        500,
+        170
+       ],
+       [
+        1,
+        420,
+        170
+       ],
+       [
+        0,
+        420,
+        170
+       ],
+       [
+        1,
+        420,
+        250
+       ],
+       [
+        0,
+        420,
+        170
+       ],
+       [
+        1,
+        456,
+        148
+       ],
+       [
+        0,
+        456,
+        148
+       ],
+       [
+        1,
+        536,
+        148
+       ],
+       [
+        0,
+        536,
+        148
+       ],
+       [
+        1,
+        500,
+        170
+       ],
+       [
+        0,
+        500,
+        250
+       ],
+       [
+        1,
+        536,
+        228
+       ],
+       [
+        0,
+        536,
+        228
+       ],
+       [
+        1,
+        536,
+        148
+       ]
+      ]
+     ],
+     "style": {
+      "width": 2
+     }
+    },
+    {
+     "tick": 80,
+     "op": "REVEAL",
+     "id": "fcc-edges",
+     "duration": 20,
+     "mode": 0
+    },
+    {
+     "tick": 80,
+     "op": "ADD",
+     "id": "fcc-hidden",
+     "kind": "path",
+     "geom": [
+      [
+       [
+        0,
+        420,
+        250
+       ],
+       [
+        1,
+        456,
+        228
+       ],
+       [
+        0,
+        456,
+        228
+       ],
+       [
+        1,
+        536,
+        228
+       ],
+       [
+        0,
+        456,
+        228
+       ],
+       [
+        1,
+        456,
+        148
+       ]
+      ]
+     ],
+     "style": {
+      "width": 2,
+      "dash": [
+       6,
+       5
+      ]
+     }
+    },
+    {
+     "tick": 80,
+     "op": "REVEAL",
+     "id": "fcc-hidden",
+     "duration": 20,
+     "mode": 0
+    },
+    {
+     "tick": 92,
+     "op": "ADD",
+     "id": "fcc-c0",
+     "kind": "circle",
+     "geom": [
+      420,
+      250,
+      7
+     ],
+     "style": {
+      "fill": "black",
+      "color": "black",
+      "width": 1
+     }
+    },
+    {
+     "tick": 92,
+     "op": "REVEAL",
+     "id": "fcc-c0",
+     "duration": 6,
+     "mode": 2
+    },
+    {
+     "tick": 92,
+     "op": "ADD",
+     "id": "fcc-c1",
+     "kind": "circle",
+     "geom": [
+      500,
+      250,
+      7
+     ],
+     "style": {
+      "fill": "black",
+      "color": "black",
+      "width": 1
+     }
+    },
+    {
+     "tick": 92,
+     "op": "REVEAL",
+     "id": "fcc-c1",
+     "duration": 6,
+     "mode": 2
+    },
+    {
+     "tick": 92,
+     "op": "ADD",
+     "id": "fcc-c2",
+     "kind": "circle",
+     "geom": [
+      456,
+      228,
+      7
+     ],
+     "style": {
+      "fill": "black",
+      "color": "black",
+      "width": 1
+     }
+    },
+    {
+     "tick": 92,
+     "op": "REVEAL",
+     "id": "fcc-c2",
+     "duration": 6,
+     "mode": 2
+    },
+    {
+     "tick": 92,
+     "op": "ADD",
+     "id": "fcc-c3",
+     "kind": "circle",
+     "geom": [
+      536,
+      228,
+      7
+     ],
+     "style": {
+      "fill": "black",
+      "color": "black",
+      "width": 1
+     }
+    },
+    {
+     "tick": 92,
+     "op": "REVEAL",
+     "id": "fcc-c3",
+     "duration": 6,
+     "mode": 2
+    },
+    {
+     "tick": 92,
+     "op": "ADD",
+     "id": "fcc-c4",
+     "kind": "circle",
+     "geom": [
+      420,
+      170,
+      7
+     ],
+     "style": {
+      "fill": "black",
+      "color": "black",
+      "width": 1
+     }
+    },
+    {
+     "tick": 92,
+     "op": "REVEAL",
+     "id": "fcc-c4",
+     "duration": 6,
+     "mode": 2
+    },
+    {
+     "tick": 92,
+     "op": "ADD",
+     "id": "fcc-c5",
+     "kind": "circle",
+     "geom": [
+      500,
+      170,
+      7
+     ],
+     "style": {
+      "fill": "black",
+      "color": "black",
+      "width": 1
+     }
+    },
+    {
+     "tick": 92,
+     "op": "REVEAL",
+     "id": "fcc-c5",
+     "duration": 6,
+     "mode": 2
+    },
+    {
+     "tick": 92,
+     "op": "ADD",
+     "id": "fcc-c6",
+     "kind": "circle",
+     "geom": [
+      456,
+      148,
+      7
+     ],
+     "style": {
+      "fill": "black",
+      "color": "black",
+      "width": 1
+     }
+    },
+    {
+     "tick": 92,
+     "op": "REVEAL",
+     "id": "fcc-c6",
+     "duration": 6,
+     "mode": 2
+    },
+    {
+     "tick": 92,
+     "op": "ADD",
+     "id": "fcc-c7",
+     "kind": "circle",
+     "geom": [
+      536,
+      148,
+      7
+     ],
+     "style": {
+      "fill": "black",
+      "color": "black",
+      "width": 1
+     }
+    },
+    {
+     "tick": 92,
+     "op": "REVEAL",
+     "id": "fcc-c7",
+     "duration": 6,
+     "mode": 2
+    },
+    {
+     "tick": 100,
+     "op": "ADD",
+     "id": "fcc-x0",
+     "kind": "circle",
+     "geom": [
+      478,
+      239,
+      6
+     ],
+     "style": {
+      "fill": "blue",
+      "color": "black",
+      "width": 1
+     }
+    },
+    {
+     "tick": 100,
+     "op": "REVEAL",
+     "id": "fcc-x0",
+     "duration": 6,
+     "mode": 2
+    },
+    {
+     "tick": 100,
+     "op": "ADD",
+     "id": "fcc-x1",
+     "kind": "circle",
+     "geom": [
+      478,
+      159,
+      6
+     ],
+     "style": {
+      "fill": "blue",
+      "color": "black",
+      "width": 1
+     }
+    },
+    {
+     "tick": 100,
+     "op": "REVEAL",
+     "id": "fcc-x1",
+     "duration": 6,
+     "mode": 2
+    },
+    {
+     "tick": 100,
+     "op": "ADD",
+     "id": "fcc-x2",
+     "kind": "circle",
+     "geom": [
+      460,
+      210,
+      6
+     ],
+     "style": {
+      "fill": "blue",
+      "color": "black",
+      "width": 1
+     }
+    },
+    {
+     "tick": 100,
+     "op": "REVEAL",
+     "id": "fcc-x2",
+     "duration": 6,
+     "mode": 2
+    },
+    {
+     "tick": 100,
+     "op": "ADD",
+     "id": "fcc-x3",
+     "kind": "circle",
+     "geom": [
+      496,
+      188,
+      6
+     ],
+     "style": {
+      "fill": "blue",
+      "color": "black",
+      "width": 1
+     }
+    },
+    {
+     "tick": 100,
+     "op": "REVEAL",
+     "id": "fcc-x3",
+     "duration": 6,
+     "mode": 2
+    },
+    {
+     "tick": 100,
+     "op": "ADD",
+     "id": "fcc-x4",
+     "kind": "circle",
+     "geom": [
+      438,
+      199,
+      6
+     ],
+     "style": {
+      "fill": "blue",
+      "color": "black",
+      "width": 1
+     }
+    },
+    {
+     "tick": 100,
+     "op": "REVEAL",
+     "id": "fcc-x4",
+     "duration": 6,
+     "mode": 2
+    },
+    {
+     "tick": 100,
+     "op": "ADD",
+     "id": "fcc-x5",
+     "kind": "circle",
+     "geom": [
+      518,
+      199,
+      6
+     ],
+     "style": {
+      "fill": "blue",
+      "color": "black",
+      "width": 1
+     }
+    },
+    {
+     "tick": 100,
+     "op": "REVEAL",
+     "id": "fcc-x5",
+     "duration": 6,
+     "mode": 2
+    },
+    {
+     "tick": 110,
+     "op": "ADD",
+     "id": "sc-name",
+     "kind": "diagramText",
+     "geom": [
+      98,
+      300,
+      "SC",
+      1
+     ],
+     "style": {
+      "fontSize": [
+       1,
+       22
+      ]
+     }
+    },
+    {
+     "tick": 110,
+     "op": "ADD",
+     "id": "bcc-name",
+     "kind": "diagramText",
+     "geom": [
+      288,
+      300,
+      "BCC",
+      1
+     ],
+     "style": {
+      "fontSize": [
+       1,
+       22
+      ]
+     }
+    },
+    {
+     "tick": 110,
+     "op": "ADD",
+     "id": "fcc-name",
+     "kind": "diagramText",
+     "geom": [
+      478,
+      300,
+      "FCC",
+      1
+     ],
+     "style": {
+      "fontSize": [
+       1,
+       22
+      ]
+     }
+    },
+    {
+     "tick": 125,
+     "op": "SET_TEXT",
+     "id": "explain",
+     "text": "Now count how many whole atoms belong to one cell. A corner atom is shared by 8 cells that meet at that corner. Try it on the SC cell."
+    },
+    {
+     "tick": 135,
+     "op": "INTERACT",
+     "interaction": 1,
+     "mode": 4,
+     "object": "sc-c0",
+     "target": null,
+     "prompt": "Tap a corner atom of the simple cubic cell.",
+     "flags": 1,
+     "snap": 0,
+     "bounds": [],
+     "success": "This corner atom is shared by 8 cells, so only 1/8 of it belongs to this cell. 8 corners x 1/8 = 1 atom per SC cell.",
+     "retry": "Tap one of the black corner atoms on the left cell."
+    },
+    {
+     "tick": 150,
+     "op": "ADD",
+     "id": "sc-count",
+     "kind": "diagramText",
+     "geom": [
+      98,
+      330,
+      "8 x 1/8 = 1",
+      1
+     ],
+     "style": {
+      "fontSize": [
+       1,
+       22
+      ],
+      "color": "blue"
+     }
+    },
+    {
+     "tick": 150,
+     "op": "SET_TEXT",
+     "id": "explain",
+     "text": "SC: 8 corners x 1/8 = 1 atom. The corner rule is the same for every cubic cell."
+    },
+    {
+     "tick": 185,
+     "op": "SET_TEXT",
+     "id": "explain",
+     "text": "BCC: 8 corners x 1/8 = 1, plus 1 whole atom inside the cell. Total 2 atoms."
+    },
+    {
+     "tick": 190,
+     "op": "ADD",
+     "id": "bcc-count",
+     "kind": "diagramText",
+     "geom": [
+      288,
+      330,
+      "1 + 1 = 2",
+      1
+     ],
+     "style": {
+      "fontSize": [
+       1,
+       22
+      ],
+      "color": "blue"
+     }
+    },
+    {
+     "tick": 235,
+     "op": "SET_TEXT",
+     "id": "explain",
+     "text": "FCC: a face atom is shared by 2 cells, so each counts 1/2. 8 x 1/8 + 6 x 1/2 = 1 + 3 = 4 atoms."
+    },
+    {
+     "tick": 240,
+     "op": "ADD",
+     "id": "fcc-count",
+     "kind": "diagramText",
+     "geom": [
+      478,
+      330,
+      "1 + 3 = 4",
+      1
+     ],
+     "style": {
+      "fontSize": [
+       1,
+       22
+      ],
+      "color": "blue"
+     }
+    },
+    {
+     "tick": 290,
+     "op": "SET_TEXT",
+     "id": "explain",
+     "text": "Counts for a monatomic model, one atom per lattice site: SC 1, BCC 2, FCC 4. The slanted drawing shows no true lengths."
+    }
+   ]
+  },
+  {
+   "id": "plane",
+   "title": "The (110) plane",
+   "durationTicks": 270,
+   "view": [
+    600,
+    360
+   ],
+   "events": [
+    {
+     "tick": 0,
+     "op": "ADD",
+     "id": "heading",
+     "kind": "reflowText",
+     "geom": [
+      1,
+      0,
+      "Constructing the (110) plane"
+     ]
+    },
+    {
+     "tick": 0,
+     "op": "ADD",
+     "id": "explain",
+     "kind": "reflowText",
+     "geom": [
+      2,
+      0,
+      "Axes x (to the right), y (into the page, drawn slanting) and z (up). Take one cubic cell of edge a, with the origin at its front lower left corner."
+     ]
+    },
+    {
+     "tick": 0,
+     "op": "ADD",
+     "id": "cube-edges",
+     "kind": "path",
+     "geom": [
+      [
+       [
+        0,
+        150,
+        290
+       ],
+       [
+        1,
+        320,
+        290
+       ],
+       [
+        0,
+        320,
+        290
+       ],
+       [
+        1,
+        320,
+        120
+       ],
+       [
+        0,
+        320,
+        120
+       ],
+       [
+        1,
+        150,
+        120
+       ],
+       [
+        0,
+        150,
+        120
+       ],
+       [
+        1,
+        150,
+        290
+       ],
+       [
+        0,
+        150,
+        120
+       ],
+       [
+        1,
+        220,
+        78
+       ],
+       [
+        0,
+        220,
+        78
+       ],
+       [
+        1,
+        390,
+        78
+       ],
+       [
+        0,
+        390,
+        78
+       ],
+       [
+        1,
+        320,
+        120
+       ],
+       [
+        0,
+        320,
+        290
+       ],
+       [
+        1,
+        390,
+        248
+       ],
+       [
+        0,
+        390,
+        248
+       ],
+       [
+        1,
+        390,
+        78
+       ]
+      ]
+     ],
+     "style": {
+      "width": 2
+     }
+    },
+    {
+     "tick": 0,
+     "op": "REVEAL",
+     "id": "cube-edges",
+     "duration": 20,
+     "mode": 0
+    },
+    {
+     "tick": 0,
+     "op": "ADD",
+     "id": "cube-hidden",
+     "kind": "path",
+     "geom": [
+      [
+       [
+        0,
+        150,
+        290
+       ],
+       [
+        1,
+        220,
+        248
+       ],
+       [
+        0,
+        220,
+        248
+       ],
+       [
+        1,
+        390,
+        248
+       ],
+       [
+        0,
+        220,
+        248
+       ],
+       [
+        1,
+        220,
+        78
+       ]
+      ]
+     ],
+     "style": {
+      "width": 2,
+      "dash": [
+       6,
+       5
+      ]
+     }
+    },
+    {
+     "tick": 0,
+     "op": "REVEAL",
+     "id": "cube-hidden",
+     "duration": 20,
+     "mode": 0
+    },
+    {
+     "tick": 10,
+     "op": "ADD",
+     "id": "ax-x",
+     "kind": "diagramText",
+     "geom": [
+      235,
+      320,
+      "x",
+      1
+     ],
+     "style": {
+      "fontSize": [
+       1,
+       22
+      ],
+      "extended": {
+       "fontWeight": 700
+      }
+     }
+    },
+    {
+     "tick": 10,
+     "op": "ADD",
+     "id": "ax-y",
+     "kind": "diagramText",
+     "geom": [
+      202,
+      270,
+      "y",
+      1
+     ],
+     "style": {
+      "fontSize": [
+       1,
+       22
+      ],
+      "extended": {
+       "fontWeight": 700
+      }
+     }
+    },
+    {
+     "tick": 10,
+     "op": "ADD",
+     "id": "ax-z",
+     "kind": "diagramText",
+     "geom": [
+      130,
+      130,
+      "z",
+      1
+     ],
+     "style": {
+      "fontSize": [
+       1,
+       22
+      ],
+      "extended": {
+       "fontWeight": 700
+      }
+     }
+    },
+    {
+     "tick": 10,
+     "op": "ADD",
+     "id": "o-dot",
+     "kind": "circle",
+     "geom": [
+      150,
+      290,
+      5
+     ],
+     "style": {
+      "fill": "black"
+     }
+    },
+    {
+     "tick": 10,
+     "op": "ADD",
+     "id": "o-lbl",
+     "kind": "diagramText",
+     "geom": [
+      132,
+      300,
+      "O",
+      1
+     ],
+     "style": {
+      "fontSize": [
+       1,
+       22
+      ]
+     }
+    },
+    {
+     "tick": 40,
+     "op": "SET_TEXT",
+     "id": "explain",
+     "text": "Step 1. Find where the plane cuts each axis. This plane cuts x at a and y at a. Mark both points."
+    },
+    {
+     "tick": 45,
+     "op": "ADD",
+     "id": "ix-dot",
+     "kind": "circle",
+     "geom": [
+      320,
+      290,
+      7
+     ],
+     "style": {
+      "fill": "blue"
+     }
+    },
+    {
+     "tick": 45,
+     "op": "REVEAL",
+     "id": "ix-dot",
+     "duration": 6,
+     "mode": 2
+    },
+    {
+     "tick": 50,
+     "op": "ADD",
+     "id": "ix-lbl",
+     "kind": "diagramText",
+     "geom": [
+      330,
+      314,
+      "x = a",
+      1
+     ],
+     "style": {
+      "fontSize": [
+       1,
+       22
+      ],
+      "color": "blue"
+     }
+    },
+    {
+     "tick": 60,
+     "op": "ADD",
+     "id": "iy-dot",
+     "kind": "circle",
+     "geom": [
+      220,
+      248,
+      7
+     ],
+     "style": {
+      "fill": "blue"
+     }
+    },
+    {
+     "tick": 60,
+     "op": "REVEAL",
+     "id": "iy-dot",
+     "duration": 6,
+     "mode": 2
+    },
+    {
+     "tick": 65,
+     "op": "ADD",
+     "id": "iy-lbl",
+     "kind": "diagramText",
+     "geom": [
+      180,
+      234,
+      "y = a",
+      1
+     ],
+     "style": {
+      "fontSize": [
+       1,
+       22
+      ],
+      "color": "blue"
+     }
+    },
+    {
+     "tick": 90,
+     "op": "SET_TEXT",
+     "id": "explain",
+     "text": "The plane is parallel to the z axis, so it never meets z. Its z intercept is infinity (written z = inf)."
+    },
+    {
+     "tick": 95,
+     "op": "ADD",
+     "id": "iz-lbl",
+     "kind": "diagramText",
+     "geom": [
+      128,
+      190,
+      "z = inf",
+      1
+     ],
+     "style": {
+      "fontSize": [
+       1,
+       22
+      ],
+      "color": "blue"
+     }
+    },
+    {
+     "tick": 110,
+     "op": "ADD",
+     "id": "plane",
+     "kind": "polygon",
+     "geom": [
+      [
+       [
+        320,
+        290
+       ],
+       [
+        220,
+        248
+       ],
+       [
+        220,
+        78
+       ],
+       [
+        320,
+        120
+       ]
+      ],
+      true
+     ],
+     "style": {
+      "color": "blue",
+      "fill": "blue",
+      "opacity": 380,
+      "width": 3
+     }
+    },
+    {
+     "tick": 110,
+     "op": "REVEAL",
+     "id": "plane",
+     "duration": 20,
+     "mode": 2
+    },
+    {
+     "tick": 135,
+     "op": "SET_TEXT",
+     "id": "explain",
+     "text": "The plane through those two points, parallel to z, is a rectangle: it joins the lower edge from (a,0,0) to (0,a,0) up to the top face."
+    },
+    {
+     "tick": 165,
+     "op": "SET_TEXT",
+     "id": "explain",
+     "text": "Step 2. Reciprocals of the intercepts: 1/1 = 1, 1/1 = 1 and 1/inf = 0. Step 3. Clear fractions: none to clear. Result: (110)."
+    },
+    {
+     "tick": 190,
+     "op": "INTERACT",
+     "interaction": 2,
+     "mode": 4,
+     "object": "iz-lbl",
+     "target": null,
+     "prompt": "Tap the z = inf label. Why is the third index 0?",
+     "flags": 1,
+     "snap": 0,
+     "bounds": [],
+     "success": "The plane is parallel to z, so its z intercept is infinite. The index is the reciprocal, 1/inf = 0, so the plane is (110).",
+     "retry": "Tap the blue z = inf label on the z axis."
+    },
+    {
+     "tick": 215,
+     "op": "SET_TEXT",
+     "id": "explain",
+     "text": "A zero index means the plane is parallel to that axis. (110) is parallel to z, and it cuts x and y at one edge length each."
+    },
+    {
+     "tick": 215,
+     "op": "ADD",
+     "id": "miller",
+     "kind": "diagramText",
+     "geom": [
+      440,
+      90,
+      "(110)",
+      1
+     ],
+     "style": {
+      "fontSize": [
+       1,
+       40
+      ],
+      "color": "blue",
+      "extended": {
+       "fontWeight": 700
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "turn",
+   "title": "Turn the cell",
+   "durationTicks": 300,
+   "view": [
+    600,
+    360
+   ],
+   "events": [
+    {
+     "tick": 0,
+     "op": "ADD",
+     "id": "heading",
+     "kind": "reflowText",
+     "geom": [
+      1,
+      0,
+      "Turn the cell and check"
+     ]
+    },
+    {
+     "tick": 0,
+     "op": "ADD",
+     "id": "explain",
+     "kind": "reflowText",
+     "geom": [
+      2,
+      0,
+      "A drawn cell changes shape as you turn it. A flat picture is a projection, so a length on screen is not a true length."
+     ]
+    },
+    {
+     "tick": 0,
+     "op": "ADD",
+     "id": "cell",
+     "kind": "primitive3d",
+     "geom": [
+      170,
+      40,
+      260,
+      260,
+      1,
+      [
+       130
+      ]
+     ],
+     "style": {
+      "fill": "blue"
+     }
+    },
+    {
+     "tick": 0,
+     "op": "ANIMATE",
+     "id": "cell",
+     "property": 5,
+     "to": [
+      350,
+      250
+     ],
+     "duration": 0,
+     "easing": 0
+    },
+    {
+     "tick": 0,
+     "op": "ADD",
+     "id": "cell-lbl",
+     "kind": "diagramText",
+     "geom": [
+      300,
+      335,
+      "Cubic cell, edge a (schematic)",
+      1
+     ],
+     "style": {
+      "fontSize": [
+       1,
+       22
+      ]
+     }
+    },
+    {
+     "tick": 30,
+     "op": "ANIMATE",
+     "id": "cell",
+     "property": 5,
+     "to": [
+      3950,
+      250
+     ],
+     "duration": 40,
+     "easing": 3
+    },
+    {
+     "tick": 30,
+     "op": "SET_TEXT",
+     "id": "explain",
+     "text": "Watch the cell turn once. Visible edges are solid, hidden edges dashed. All twelve edges are the same true length a."
+    },
+    {
+     "tick": 85,
+     "op": "SET_TEXT",
+     "id": "explain",
+     "text": "Now you turn it. Drag the cell, or focus it and use the arrow keys."
+    },
+    {
+     "tick": 90,
+     "op": "INTERACT",
+     "interaction": 3,
+     "mode": 6,
+     "object": "cell",
+     "target": null,
+     "prompt": "Drag the cell to turn it and look at every face.",
+     "flags": 9,
+     "snap": 90,
+     "bounds": [],
+     "success": "Every face is the same square of side a. The apparent shapes change only because of your viewing direction.",
+     "retry": "Keep turning. Drag across the cell to bring the hidden faces round."
+    },
+    {
+     "tick": 130,
+     "op": "SET_TEXT",
+     "id": "explain",
+     "text": "In the (110) plane, atoms lie along a face diagonal, which is longer than the edge: the diagonal is a times the square root of 2."
+    },
+    {
+     "tick": 175,
+     "op": "SET_TEXT",
+     "id": "explain",
+     "text": "Recap. Corner atoms count 1/8, face atoms 1/2, body atoms 1. SC 1, BCC 2, FCC 4. The plane with intercepts a, a and infinity is (110)."
+    },
+    {
+     "tick": 190,
+     "op": "QUESTION_SHOW",
+     "question": "q1",
+     "policy": 0
+    },
+    {
+     "tick": 240,
+     "op": "SET_TEXT",
+     "id": "explain",
+     "text": "Try the question below. Why is the (110) plane parallel to z?"
+    }
+   ]
+  }
+ ],
+ "questions": [
+  {
+   "id": "q1",
+   "kind": 1,
+   "prompt": "Why is the (110) plane parallel to the z axis?",
+   "options": [
+    "It has an infinite z intercept, and 1/infinity = 0",
+    "It passes through the origin",
+    "It cuts z at a, so its index is 1",
+    "The z axis is hidden in the drawing"
+   ],
+   "correct": 0,
+   "explanation": "The plane never meets z, so its z intercept is infinite. Miller indices are reciprocals of intercepts, and 1/infinity = 0.",
+   "concept": "miller-index-zero"
+  }
+ ],
+ "simulations": []
+}

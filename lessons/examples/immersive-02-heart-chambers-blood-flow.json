@@ -1,0 +1,1321 @@
+{
+ "$schema": "../../packages/authoring/schema/lesson.schema.json",
+ "schemaVersion": 1,
+ "metadata": {
+  "revision": 1,
+  "locale": "en-IN",
+  "division": "A",
+  "layout": 0,
+  "lessonId": "immersive-02-heart-chambers-blood-flow",
+  "title": "Heart chambers and blood flow",
+  "classLevel": 11,
+  "subject": "Biology",
+  "chapter": "Circulation",
+  "objectives": [
+   "Name the four chambers and four valves of a schematic heart",
+   "Trace blood from the body through the lungs and back, saying which vessels carry oxygen-poor blood away from the heart"
+  ],
+  "sourceRefs": [
+   "Vession immersive authoring kit, flagship demo 2 (internal demonstration; no curriculum claim; facts and arithmetic checked by hand)"
+  ]
+ },
+ "main": [
+  "anatomy",
+  "flow",
+  "check"
+ ],
+ "scenes": [
+  {
+   "id": "anatomy",
+   "title": "Four chambers, one-way valves",
+   "durationTicks": 300,
+   "view": [
+    600,
+    360
+   ],
+   "events": [
+    {
+     "tick": 0,
+     "op": "ADD",
+     "id": "heading",
+     "kind": "reflowText",
+     "geom": [
+      1,
+      0,
+      "The heart: four chambers"
+     ]
+    },
+    {
+     "tick": 0,
+     "op": "ADD",
+     "id": "explain",
+     "kind": "reflowText",
+     "geom": [
+      2,
+      0,
+      "A stylised front view of the heart, not a real shape. The heart is drawn as you face the patient, so the right side appears on your left."
+     ]
+    },
+    {
+     "tick": 10,
+     "op": "ADD",
+     "id": "ra",
+     "kind": "rect",
+     "geom": [
+      150,
+      110,
+      130,
+      80,
+      18
+     ],
+     "style": {
+      "width": 3,
+      "color": "blue"
+     }
+    },
+    {
+     "tick": 10,
+     "op": "REVEAL",
+     "id": "ra",
+     "duration": 10,
+     "mode": 2
+    },
+    {
+     "tick": 14,
+     "op": "ADD",
+     "id": "ra-l",
+     "kind": "diagramText",
+     "geom": [
+      215,
+      155,
+      "Right atrium",
+      1
+     ],
+     "style": {
+      "fontSize": [
+       1,
+       17
+      ]
+     }
+    },
+    {
+     "tick": 25,
+     "op": "ADD",
+     "id": "rv",
+     "kind": "rect",
+     "geom": [
+      150,
+      200,
+      130,
+      100,
+      18
+     ],
+     "style": {
+      "width": 3,
+      "color": "blue"
+     }
+    },
+    {
+     "tick": 25,
+     "op": "REVEAL",
+     "id": "rv",
+     "duration": 10,
+     "mode": 2
+    },
+    {
+     "tick": 29,
+     "op": "ADD",
+     "id": "rv-l",
+     "kind": "diagramText",
+     "geom": [
+      215,
+      255,
+      "Right ventricle",
+      1
+     ],
+     "style": {
+      "fontSize": [
+       1,
+       17
+      ]
+     }
+    },
+    {
+     "tick": 40,
+     "op": "ADD",
+     "id": "la",
+     "kind": "rect",
+     "geom": [
+      320,
+      110,
+      130,
+      80,
+      18
+     ],
+     "style": {
+      "width": 3,
+      "color": "red"
+     }
+    },
+    {
+     "tick": 40,
+     "op": "REVEAL",
+     "id": "la",
+     "duration": 10,
+     "mode": 2
+    },
+    {
+     "tick": 44,
+     "op": "ADD",
+     "id": "la-l",
+     "kind": "diagramText",
+     "geom": [
+      385,
+      155,
+      "Left atrium",
+      1
+     ],
+     "style": {
+      "fontSize": [
+       1,
+       17
+      ]
+     }
+    },
+    {
+     "tick": 55,
+     "op": "ADD",
+     "id": "lv",
+     "kind": "rect",
+     "geom": [
+      320,
+      200,
+      130,
+      100,
+      18
+     ],
+     "style": {
+      "width": 3,
+      "color": "red"
+     }
+    },
+    {
+     "tick": 55,
+     "op": "REVEAL",
+     "id": "lv",
+     "duration": 10,
+     "mode": 2
+    },
+    {
+     "tick": 59,
+     "op": "ADD",
+     "id": "lv-l",
+     "kind": "diagramText",
+     "geom": [
+      385,
+      255,
+      "Left ventricle",
+      1
+     ],
+     "style": {
+      "fontSize": [
+       1,
+       17
+      ]
+     }
+    },
+    {
+     "tick": 70,
+     "op": "SET_TEXT",
+     "id": "explain",
+     "text": "Two upper chambers, the atria, receive blood. Two lower chambers, the ventricles, pump it out. Blue outlines mark oxygen-poor blood, red outlines oxygen-rich blood."
+    },
+    {
+     "tick": 110,
+     "op": "SET_TEXT",
+     "id": "explain",
+     "text": "Valves are one-way doors. Each valve opens to let blood move forward and shuts to stop it flowing back."
+    },
+    {
+     "tick": 115,
+     "op": "ADD",
+     "id": "tri",
+     "kind": "circle",
+     "geom": [
+      215,
+      195,
+      8
+     ],
+     "style": {
+      "fill": "orange",
+      "color": "black",
+      "width": 2
+     }
+    },
+    {
+     "tick": 115,
+     "op": "REVEAL",
+     "id": "tri",
+     "duration": 6,
+     "mode": 2
+    },
+    {
+     "tick": 117,
+     "op": "ADD",
+     "id": "tri-l",
+     "kind": "diagramText",
+     "geom": [
+      215,
+      214,
+      "Tricuspid valve",
+      1
+     ],
+     "style": {
+      "fontSize": [
+       1,
+       18
+      ]
+     }
+    },
+    {
+     "tick": 125,
+     "op": "ADD",
+     "id": "mit",
+     "kind": "circle",
+     "geom": [
+      385,
+      195,
+      8
+     ],
+     "style": {
+      "fill": "orange",
+      "color": "black",
+      "width": 2
+     }
+    },
+    {
+     "tick": 125,
+     "op": "REVEAL",
+     "id": "mit",
+     "duration": 6,
+     "mode": 2
+    },
+    {
+     "tick": 127,
+     "op": "ADD",
+     "id": "mit-l",
+     "kind": "diagramText",
+     "geom": [
+      385,
+      214,
+      "Mitral valve",
+      1
+     ],
+     "style": {
+      "fontSize": [
+       1,
+       18
+      ]
+     }
+    },
+    {
+     "tick": 150,
+     "op": "SET_TEXT",
+     "id": "explain",
+     "text": "The tricuspid valve lies between the right atrium and right ventricle. The mitral valve lies between the left atrium and left ventricle."
+    },
+    {
+     "tick": 160,
+     "op": "ADD",
+     "id": "pv",
+     "kind": "circle",
+     "geom": [
+      215,
+      112,
+      8
+     ],
+     "style": {
+      "fill": "orange",
+      "color": "black",
+      "width": 2
+     }
+    },
+    {
+     "tick": 160,
+     "op": "ADD",
+     "id": "av",
+     "kind": "circle",
+     "geom": [
+      385,
+      112,
+      8
+     ],
+     "style": {
+      "fill": "orange",
+      "color": "black",
+      "width": 2
+     }
+    },
+    {
+     "tick": 190,
+     "op": "SET_TEXT",
+     "id": "explain",
+     "text": "Two more valves guard the exits: the pulmonary valve (to the lungs) and the aortic valve (to the body). Orange dots mark all four valves."
+    },
+    {
+     "tick": 215,
+     "op": "SET_TEXT",
+     "id": "explain",
+     "text": "Which chamber does blood go to next? Tap the right atrium to find out."
+    },
+    {
+     "tick": 220,
+     "op": "INTERACT",
+     "interaction": 1,
+     "mode": 4,
+     "object": "ra",
+     "target": null,
+     "prompt": "Tap the right atrium.",
+     "flags": 1,
+     "snap": 0,
+     "bounds": [],
+     "success": "Blood in the right atrium passes through the tricuspid valve into the right ventricle, which pumps it to the lungs.",
+     "retry": "Tap the upper left chamber, labelled Right atrium."
+    },
+    {
+     "tick": 260,
+     "op": "SET_TEXT",
+     "id": "explain",
+     "text": "Right atrium to right ventricle through the tricuspid valve; left atrium to left ventricle through the mitral valve."
+    }
+   ]
+  },
+  {
+   "id": "flow",
+   "title": "Follow the blood",
+   "durationTicks": 300,
+   "view": [
+    600,
+    360
+   ],
+   "events": [
+    {
+     "tick": 0,
+     "op": "ADD",
+     "id": "heading",
+     "kind": "reflowText",
+     "geom": [
+      1,
+      0,
+      "Tracing the circulation"
+     ]
+    },
+    {
+     "tick": 0,
+     "op": "ADD",
+     "id": "lungs",
+     "kind": "rect",
+     "geom": [
+      230,
+      8,
+      140,
+      52,
+      10
+     ],
+     "style": {
+      "width": 2,
+      "dash": [
+       8,
+       5
+      ]
+     }
+    },
+    {
+     "tick": 0,
+     "op": "ADD",
+     "id": "lungs-l",
+     "kind": "diagramText",
+     "geom": [
+      300,
+      41,
+      "Lungs",
+      1
+     ],
+     "style": {
+      "fontSize": [
+       1,
+       20
+      ]
+     }
+    },
+    {
+     "tick": 0,
+     "op": "ADD",
+     "id": "body-in",
+     "kind": "rect",
+     "geom": [
+      20,
+      150,
+      80,
+      60,
+      10
+     ],
+     "style": {
+      "width": 2,
+      "dash": [
+       8,
+       5
+      ]
+     }
+    },
+    {
+     "tick": 0,
+     "op": "ADD",
+     "id": "body-in-l",
+     "kind": "diagramText",
+     "geom": [
+      60,
+      187,
+      "Body",
+      1
+     ],
+     "style": {
+      "fontSize": [
+       1,
+       20
+      ]
+     }
+    },
+    {
+     "tick": 0,
+     "op": "ADD",
+     "id": "body-out",
+     "kind": "rect",
+     "geom": [
+      510,
+      215,
+      80,
+      60,
+      10
+     ],
+     "style": {
+      "width": 2,
+      "dash": [
+       8,
+       5
+      ]
+     }
+    },
+    {
+     "tick": 0,
+     "op": "ADD",
+     "id": "body-out-l",
+     "kind": "diagramText",
+     "geom": [
+      550,
+      252,
+      "Body",
+      1
+     ],
+     "style": {
+      "fontSize": [
+       1,
+       20
+      ]
+     }
+    },
+    {
+     "tick": 0,
+     "op": "ADD",
+     "id": "ra",
+     "kind": "rect",
+     "geom": [
+      150,
+      110,
+      130,
+      80,
+      18
+     ],
+     "style": {
+      "width": 3,
+      "color": "blue"
+     }
+    },
+    {
+     "tick": 0,
+     "op": "ADD",
+     "id": "ra-l",
+     "kind": "diagramText",
+     "geom": [
+      215,
+      160,
+      "RA",
+      1
+     ],
+     "style": {
+      "fontSize": [
+       1,
+       20
+      ]
+     }
+    },
+    {
+     "tick": 0,
+     "op": "ADD",
+     "id": "rv",
+     "kind": "rect",
+     "geom": [
+      150,
+      200,
+      130,
+      100,
+      18
+     ],
+     "style": {
+      "width": 3,
+      "color": "blue"
+     }
+    },
+    {
+     "tick": 0,
+     "op": "ADD",
+     "id": "rv-l",
+     "kind": "diagramText",
+     "geom": [
+      215,
+      255,
+      "RV",
+      1
+     ],
+     "style": {
+      "fontSize": [
+       1,
+       20
+      ]
+     }
+    },
+    {
+     "tick": 0,
+     "op": "ADD",
+     "id": "la",
+     "kind": "rect",
+     "geom": [
+      320,
+      110,
+      130,
+      80,
+      18
+     ],
+     "style": {
+      "width": 3,
+      "color": "red"
+     }
+    },
+    {
+     "tick": 0,
+     "op": "ADD",
+     "id": "la-l",
+     "kind": "diagramText",
+     "geom": [
+      385,
+      160,
+      "LA",
+      1
+     ],
+     "style": {
+      "fontSize": [
+       1,
+       20
+      ]
+     }
+    },
+    {
+     "tick": 0,
+     "op": "ADD",
+     "id": "lv",
+     "kind": "rect",
+     "geom": [
+      320,
+      200,
+      130,
+      100,
+      18
+     ],
+     "style": {
+      "width": 3,
+      "color": "red"
+     }
+    },
+    {
+     "tick": 0,
+     "op": "ADD",
+     "id": "lv-l",
+     "kind": "diagramText",
+     "geom": [
+      385,
+      255,
+      "LV",
+      1
+     ],
+     "style": {
+      "fontSize": [
+       1,
+       20
+      ]
+     }
+    },
+    {
+     "tick": 0,
+     "op": "ADD",
+     "id": "explain",
+     "kind": "reflowText",
+     "geom": [
+      2,
+      0,
+      "Blood makes a loop. Start at the body: oxygen-poor blood returns through the vena cava to the right atrium (RA)."
+     ]
+    },
+    {
+     "tick": 15,
+     "op": "ADD",
+     "id": "vc",
+     "kind": "arrow",
+     "geom": [
+      100,
+      175,
+      148,
+      152,
+      12
+     ],
+     "style": {
+      "width": 3,
+      "color": "blue"
+     }
+    },
+    {
+     "tick": 15,
+     "op": "REVEAL",
+     "id": "vc",
+     "duration": 8,
+     "mode": 0
+    },
+    {
+     "tick": 18,
+     "op": "ADD",
+     "id": "vc-l",
+     "kind": "diagramText",
+     "geom": [
+      60,
+      135,
+      "Vena cava",
+      1
+     ],
+     "style": {
+      "fontSize": [
+       1,
+       17
+      ]
+     }
+    },
+    {
+     "tick": 40,
+     "op": "ADD",
+     "id": "rarv",
+     "kind": "arrow",
+     "geom": [
+      215,
+      192,
+      215,
+      224,
+      12
+     ],
+     "style": {
+      "width": 3,
+      "color": "blue"
+     }
+    },
+    {
+     "tick": 40,
+     "op": "REVEAL",
+     "id": "rarv",
+     "duration": 8,
+     "mode": 0
+    },
+    {
+     "tick": 40,
+     "op": "SET_TEXT",
+     "id": "explain",
+     "text": "RA to right ventricle (RV) through the tricuspid valve."
+    },
+    {
+     "tick": 70,
+     "op": "ADD",
+     "id": "pa",
+     "kind": "arrow",
+     "geom": [
+      282,
+      215,
+      300,
+      64,
+      12
+     ],
+     "style": {
+      "width": 3,
+      "color": "blue"
+     }
+    },
+    {
+     "tick": 70,
+     "op": "REVEAL",
+     "id": "pa",
+     "duration": 8,
+     "mode": 0
+    },
+    {
+     "tick": 70,
+     "op": "SET_TEXT",
+     "id": "explain",
+     "text": "The RV pumps blood up the pulmonary artery to the lungs. This artery carries oxygen-poor blood away from the heart. In the lungs it picks up oxygen."
+    },
+    {
+     "tick": 73,
+     "op": "ADD",
+     "id": "pa-l",
+     "kind": "diagramText",
+     "geom": [
+      276,
+      92,
+      "Pulmonary artery",
+      2
+     ],
+     "style": {
+      "fontSize": [
+       1,
+       17
+      ]
+     }
+    },
+    {
+     "tick": 110,
+     "op": "ADD",
+     "id": "pvn",
+     "kind": "arrow",
+     "geom": [
+      358,
+      62,
+      372,
+      108,
+      12
+     ],
+     "style": {
+      "width": 3,
+      "color": "red"
+     }
+    },
+    {
+     "tick": 110,
+     "op": "REVEAL",
+     "id": "pvn",
+     "duration": 8,
+     "mode": 0
+    },
+    {
+     "tick": 110,
+     "op": "SET_TEXT",
+     "id": "explain",
+     "text": "Oxygen-rich blood returns by the pulmonary veins to the left atrium (LA)."
+    },
+    {
+     "tick": 113,
+     "op": "ADD",
+     "id": "pvn-l",
+     "kind": "diagramText",
+     "geom": [
+      386,
+      90,
+      "Pulmonary veins",
+      0
+     ],
+     "style": {
+      "fontSize": [
+       1,
+       17
+      ]
+     }
+    },
+    {
+     "tick": 135,
+     "op": "ADD",
+     "id": "lalv",
+     "kind": "arrow",
+     "geom": [
+      385,
+      192,
+      385,
+      224,
+      12
+     ],
+     "style": {
+      "width": 3,
+      "color": "red"
+     }
+    },
+    {
+     "tick": 135,
+     "op": "REVEAL",
+     "id": "lalv",
+     "duration": 8,
+     "mode": 0
+    },
+    {
+     "tick": 135,
+     "op": "SET_TEXT",
+     "id": "explain",
+     "text": "LA to left ventricle (LV) through the mitral valve."
+    },
+    {
+     "tick": 160,
+     "op": "ADD",
+     "id": "ao",
+     "kind": "arrow",
+     "geom": [
+      452,
+      250,
+      508,
+      250,
+      12
+     ],
+     "style": {
+      "width": 3,
+      "color": "red"
+     }
+    },
+    {
+     "tick": 160,
+     "op": "REVEAL",
+     "id": "ao",
+     "duration": 8,
+     "mode": 0
+    },
+    {
+     "tick": 160,
+     "op": "SET_TEXT",
+     "id": "explain",
+     "text": "The LV, the strongest chamber, pumps oxygen-rich blood into the aorta and on to the whole body. Then the loop begins again."
+    },
+    {
+     "tick": 163,
+     "op": "ADD",
+     "id": "ao-l",
+     "kind": "diagramText",
+     "geom": [
+      480,
+      232,
+      "Aorta",
+      1
+     ],
+     "style": {
+      "fontSize": [
+       1,
+       17
+      ]
+     }
+    },
+    {
+     "tick": 185,
+     "op": "ADD",
+     "id": "dot",
+     "kind": "circle",
+     "geom": [
+      60,
+      180,
+      9
+     ],
+     "style": {
+      "fill": "black"
+     }
+    },
+    {
+     "tick": 190,
+     "op": "ANIMATE",
+     "id": "dot",
+     "property": 1,
+     "to": [
+      155,
+      -30
+     ],
+     "duration": 9,
+     "easing": 3
+    },
+    {
+     "tick": 190,
+     "op": "SET_TEXT",
+     "id": "explain",
+     "text": "Watch one blood cell, drawn as a dot, take the whole path: body, RA, RV, lungs, LA, LV, body."
+    },
+    {
+     "tick": 200,
+     "op": "ANIMATE",
+     "id": "dot",
+     "property": 1,
+     "to": [
+      155,
+      75
+     ],
+     "duration": 9,
+     "easing": 3
+    },
+    {
+     "tick": 210,
+     "op": "ANIMATE",
+     "id": "dot",
+     "property": 1,
+     "to": [
+      225,
+      25
+     ],
+     "duration": 9,
+     "easing": 3
+    },
+    {
+     "tick": 220,
+     "op": "ANIMATE",
+     "id": "dot",
+     "property": 1,
+     "to": [
+      240,
+      -135
+     ],
+     "duration": 9,
+     "easing": 3
+    },
+    {
+     "tick": 230,
+     "op": "ANIMATE",
+     "id": "dot",
+     "property": 1,
+     "to": [
+      302,
+      -95
+     ],
+     "duration": 9,
+     "easing": 3
+    },
+    {
+     "tick": 240,
+     "op": "ANIMATE",
+     "id": "dot",
+     "property": 1,
+     "to": [
+      325,
+      -30
+     ],
+     "duration": 9,
+     "easing": 3
+    },
+    {
+     "tick": 250,
+     "op": "ANIMATE",
+     "id": "dot",
+     "property": 1,
+     "to": [
+      325,
+      75
+     ],
+     "duration": 9,
+     "easing": 3
+    },
+    {
+     "tick": 260,
+     "op": "ANIMATE",
+     "id": "dot",
+     "property": 1,
+     "to": [
+      490,
+      70
+     ],
+     "duration": 9,
+     "easing": 3
+    },
+    {
+     "tick": 292,
+     "op": "SET_TEXT",
+     "id": "explain",
+     "text": "Body, right side, lungs, left side, body."
+    }
+   ]
+  },
+  {
+   "id": "check",
+   "title": "Check your understanding",
+   "durationTicks": 300,
+   "view": [
+    600,
+    360
+   ],
+   "events": [
+    {
+     "tick": 0,
+     "op": "ADD",
+     "id": "heading",
+     "kind": "reflowText",
+     "geom": [
+      1,
+      0,
+      "Which vessel is it?"
+     ]
+    },
+    {
+     "tick": 0,
+     "op": "ADD",
+     "id": "explain",
+     "kind": "reflowText",
+     "geom": [
+      2,
+      0,
+      "Arteries carry blood away from the heart; veins carry it back. Oxygen content depends on the loop, not on the name."
+     ]
+    },
+    {
+     "tick": 0,
+     "op": "ADD",
+     "id": "lungs",
+     "kind": "rect",
+     "geom": [
+      230,
+      8,
+      140,
+      52,
+      10
+     ],
+     "style": {
+      "width": 2,
+      "dash": [
+       8,
+       5
+      ]
+     }
+    },
+    {
+     "tick": 0,
+     "op": "ADD",
+     "id": "lungs-l",
+     "kind": "diagramText",
+     "geom": [
+      300,
+      41,
+      "Lungs",
+      1
+     ],
+     "style": {
+      "fontSize": [
+       1,
+       20
+      ]
+     }
+    },
+    {
+     "tick": 0,
+     "op": "ADD",
+     "id": "rv",
+     "kind": "rect",
+     "geom": [
+      150,
+      200,
+      130,
+      100,
+      18
+     ],
+     "style": {
+      "width": 3,
+      "color": "blue"
+     }
+    },
+    {
+     "tick": 0,
+     "op": "ADD",
+     "id": "rv-l",
+     "kind": "diagramText",
+     "geom": [
+      215,
+      255,
+      "RV",
+      1
+     ],
+     "style": {
+      "fontSize": [
+       1,
+       20
+      ]
+     }
+    },
+    {
+     "tick": 0,
+     "op": "ADD",
+     "id": "lv",
+     "kind": "rect",
+     "geom": [
+      320,
+      200,
+      130,
+      100,
+      18
+     ],
+     "style": {
+      "width": 3,
+      "color": "red"
+     }
+    },
+    {
+     "tick": 0,
+     "op": "ADD",
+     "id": "lv-l",
+     "kind": "diagramText",
+     "geom": [
+      385,
+      255,
+      "LV",
+      1
+     ],
+     "style": {
+      "fontSize": [
+       1,
+       20
+      ]
+     }
+    },
+    {
+     "tick": 0,
+     "op": "ADD",
+     "id": "pa",
+     "kind": "arrow",
+     "geom": [
+      282,
+      215,
+      300,
+      64,
+      12
+     ],
+     "style": {
+      "width": 5,
+      "color": "blue"
+     }
+    },
+    {
+     "tick": 0,
+     "op": "ADD",
+     "id": "pa-l",
+     "kind": "diagramText",
+     "geom": [
+      276,
+      92,
+      "Vessel A",
+      2
+     ],
+     "style": {
+      "fontSize": [
+       1,
+       20
+      ]
+     }
+    },
+    {
+     "tick": 0,
+     "op": "ADD",
+     "id": "ao",
+     "kind": "arrow",
+     "geom": [
+      452,
+      250,
+      540,
+      250,
+      12
+     ],
+     "style": {
+      "width": 5,
+      "color": "red"
+     }
+    },
+    {
+     "tick": 0,
+     "op": "ADD",
+     "id": "ao-l",
+     "kind": "diagramText",
+     "geom": [
+      500,
+      232,
+      "Vessel B",
+      1
+     ],
+     "style": {
+      "fontSize": [
+       1,
+       20
+      ]
+     }
+    },
+    {
+     "tick": 30,
+     "op": "SET_TEXT",
+     "id": "explain",
+     "text": "Both arrows leave a ventricle. One carries oxygen-poor blood to the lungs; the other carries oxygen-rich blood to the body."
+    },
+    {
+     "tick": 50,
+     "op": "INTERACT",
+     "interaction": 2,
+     "mode": 1,
+     "object": "pa",
+     "target": null,
+     "prompt": "Tap the vessel that carries oxygen-poor blood away from the heart.",
+     "flags": 1,
+     "snap": 0,
+     "bounds": [],
+     "success": "Vessel A is the pulmonary artery. It leaves the right ventricle carrying oxygen-poor blood to the lungs.",
+     "retry": "Look for the vessel that leaves the right ventricle and goes to the lungs."
+    },
+    {
+     "tick": 95,
+     "op": "SET_TEXT",
+     "id": "explain",
+     "text": "Pulmonary artery: right ventricle to lungs, oxygen-poor. Aorta: left ventricle to body, oxygen-rich."
+    },
+    {
+     "tick": 160,
+     "op": "SET_TEXT",
+     "id": "explain",
+     "text": "Recap. Four chambers and four one-way valves keep blood moving forward in one direction, through two loops: heart to lungs, and heart to body."
+    },
+    {
+     "tick": 180,
+     "op": "QUESTION_SHOW",
+     "question": "q1",
+     "policy": 0
+    },
+    {
+     "tick": 230,
+     "op": "SET_TEXT",
+     "id": "explain",
+     "text": "Try the question below. This is a simplified model, not a clinical diagram."
+    }
+   ]
+  }
+ ],
+ "questions": [
+  {
+   "id": "q1",
+   "kind": 1,
+   "prompt": "Which vessel carries oxygen-poor blood away from the heart?",
+   "options": [
+    "Pulmonary artery",
+    "Aorta",
+    "Pulmonary vein",
+    "Vena cava"
+   ],
+   "correct": 0,
+   "explanation": "The pulmonary artery leaves the right ventricle with oxygen-poor blood for the lungs. The aorta carries oxygen-rich blood; the pulmonary vein returns oxygen-rich blood; the vena cava returns oxygen-poor blood to the heart.",
+   "concept": "pulmonary-artery"
+  }
+ ],
+ "simulations": []
+}

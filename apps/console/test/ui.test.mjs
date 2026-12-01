@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-/* global document, DOMParser */
+/* global document, DOMParser, Event */
 import { readFileSync } from 'node:fs';
 import { afterAll, beforeAll, expect, it, vi } from 'vitest';
 
@@ -22,6 +22,10 @@ vi.mock('@vession/codec', () => ({ decodeLessonStrict: () => ({}) }));
 const routes = vi.fn(async (target, options) => {
   const url = new URL(target, 'http://127.0.0.1:4175');
   let payload;
+  if (url.pathname.startsWith('/apps/console/prompt-kit/') || url.pathname.startsWith('/docs/external-authoring/')) {
+    const body = url.pathname.endsWith('index.json') ? JSON.stringify({ subjects: [{ name: 'Physics', file: '01-physics.md', topic: 'Projectile motion' }] }) : `TEXT:${url.pathname}`;
+    return { ok: true, status: 200, text: async () => body };
+  }
   switch (url.pathname) {
     case '/api/lessons': payload = { lessons: [
       { ref: sample, id: 'test-sample', dir: 'samples' },
@@ -72,6 +76,24 @@ it('loads the console script without duplicate top-level audio declarations', as
   expect(byId('load').hidden).toBe(true);
   expect(byId('h-audio').textContent).toContain('2. Add audio');
   expect(byId('sample-showcase')).toBeTruthy();
+});
+
+it('offers subject prompts and keeps the file and lesson pickers', async () => {
+  await vi.waitFor(() => expect(byId('kit-subject').options).toHaveLength(2));
+  expect(byId('file')).toBeTruthy();
+  expect(byId('lessons')).toBeTruthy();
+  byId('kit-subject').value = '01-physics.md';
+  byId('kit-subject').dispatchEvent(new Event('change'));
+  expect(byId('kit-topic').value).toBe('Projectile motion');
+  let saved = '';
+  const blobs = [];
+  URL.createObjectURL = (blob) => { blobs.push(blob); return 'blob:x'; };
+  byId('kit-dl-all').click();
+  await vi.waitFor(() => expect(blobs).toHaveLength(1));
+  saved = await blobs[0].text();
+  for (const part of ['schemaVersion: 1', 'TEXT:/apps/console/prompt-kit/01-UNIVERSAL-PRE-PROMPT.md', 'TEXT:/apps/console/prompt-kit/subjects/01-physics.md', 'TEXT:/docs/external-authoring/authoring-reference.md', 'Generate: Physics']) expect(saved).toContain(part);
+  byId('kit-to-paste').click();
+  expect(byId('editor').open).toBe(true);
 });
 
 afterAll(() => {

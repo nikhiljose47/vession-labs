@@ -1,0 +1,254 @@
+{
+ "subjects": [
+  {
+   "name": "Physics",
+   "file": "01-physics.md",
+   "topic": "Projectile motion with adjustable launch angle"
+  },
+  {
+   "name": "Chemistry",
+   "file": "02-chemistry.md",
+   "topic": "Molecular geometry and bond angles"
+  },
+  {
+   "name": "Biology",
+   "file": "03-biology.md",
+   "topic": "Cell membrane and selective transport"
+  },
+  {
+   "name": "Human Anatomy",
+   "file": "04-human-anatomy.md",
+   "topic": "Heart chambers and valves"
+  },
+  {
+   "name": "Physiology",
+   "file": "05-physiology.md",
+   "topic": "Cardiac cycle and blood flow"
+  },
+  {
+   "name": "Astronomy",
+   "file": "06-astronomy.md",
+   "topic": "Moon phases and observer view"
+  },
+  {
+   "name": "Earth Science",
+   "file": "07-earth-science.md",
+   "topic": "Subduction and plate boundaries"
+  },
+  {
+   "name": "Environmental Science",
+   "file": "08-environmental-science.md",
+   "topic": "Carbon cycle and land-use changes"
+  },
+  {
+   "name": "Geography",
+   "file": "09-geography.md",
+   "topic": "Contour maps and terrain elevation"
+  },
+  {
+   "name": "History",
+   "file": "10-history.md",
+   "topic": "Industrial Revolution timeline and causal factors"
+  },
+  {
+   "name": "Political Science",
+   "file": "11-political-science.md",
+   "topic": "How a bill becomes law in a specified country"
+  },
+  {
+   "name": "Economics",
+   "file": "12-economics.md",
+   "topic": "Supply and demand equilibrium"
+  },
+  {
+   "name": "Commerce",
+   "file": "13-commerce.md",
+   "topic": "Order-to-cash lifecycle"
+  },
+  {
+   "name": "Accounting",
+   "file": "14-accounting.md",
+   "topic": "Double-entry bookkeeping"
+  },
+  {
+   "name": "Finance",
+   "file": "15-finance.md",
+   "topic": "Compound interest and discounting"
+  },
+  {
+   "name": "Computer Science",
+   "file": "16-computer-science.md",
+   "topic": "CPU fetch-decode-execute cycle"
+  },
+  {
+   "name": "Programming",
+   "file": "17-programming.md",
+   "topic": "Recursion and call stacks"
+  },
+  {
+   "name": "Data Structures and Algorithms",
+   "file": "18-data-structures-and-algorithms.md",
+   "topic": "AVL tree rotation"
+  },
+  {
+   "name": "Artificial Intelligence",
+   "file": "19-artificial-intelligence.md",
+   "topic": "A-star pathfinding"
+  },
+  {
+   "name": "Machine Learning",
+   "file": "20-machine-learning.md",
+   "topic": "Gradient descent on a convex loss"
+  },
+  {
+   "name": "Data Science",
+   "file": "21-data-science.md",
+   "topic": "Exploratory data analysis and outliers"
+  },
+  {
+   "name": "Cybersecurity",
+   "file": "22-cybersecurity.md",
+   "topic": "Least privilege and access control"
+  },
+  {
+   "name": "Computer Networks",
+   "file": "23-computer-networks.md",
+   "topic": "Packet routing and network layers"
+  },
+  {
+   "name": "Electrical Engineering",
+   "file": "24-electrical-engineering.md",
+   "topic": "Series and parallel resistors"
+  },
+  {
+   "name": "Electronics",
+   "file": "25-electronics.md",
+   "topic": "Logic gates and propagation"
+  },
+  {
+   "name": "Mechanical Engineering",
+   "file": "26-mechanical-engineering.md",
+   "topic": "Slider-crank mechanism"
+  },
+  {
+   "name": "Civil Engineering",
+   "file": "27-civil-engineering.md",
+   "topic": "Simply supported beam reactions"
+  },
+  {
+   "name": "Robotics",
+   "file": "28-robotics.md",
+   "topic": "Two-link planar arm"
+  },
+  {
+   "name": "Aerospace Engineering",
+   "file": "29-aerospace-engineering.md",
+   "topic": "Aircraft forces and angle of attack"
+  },
+  {
+   "name": "Architecture",
+   "file": "30-architecture.md",
+   "topic": "Building plan to section to volume"
+  },
+  {
+   "name": "Medicine",
+   "file": "31-medicine.md",
+   "topic": "How gas exchange occurs in alveoli"
+  },
+  {
+   "name": "Biotechnology",
+   "file": "32-biotechnology.md",
+   "topic": "DNA to protein and recombinant expression overview"
+  },
+  {
+   "name": "Agriculture",
+   "file": "33-agriculture.md",
+   "topic": "Plant water transport"
+  },
+  {
+   "name": "Psychology",
+   "file": "34-psychology.md",
+   "topic": "Working memory and attention"
+  },
+  {
+   "name": "Linguistics",
+   "file": "35-linguistics.md",
+   "topic": "Sentence constituency and syntax trees"
+  },
+  {
+   "name": "Art and Design",
+   "file": "36-art-and-design.md",
+   "topic": "One-point perspective drawing"
+  },
+  {
+   "name": "Music Theory",
+   "file": "37-music-theory.md",
+   "topic": "Intervals and major scale construction"
+  },
+  {
+   "name": "Business Management",
+   "file": "38-business-management.md",
+   "topic": "Project dependencies and bottlenecks"
+  },
+  {
+   "name": "Statistics",
+   "file": "39-statistics.md",
+   "topic": "Sampling distributions and sample size"
+  },
+  {
+   "name": "Probability",
+   "file": "40-probability.md",
+   "topic": "Conditional probability and Bayes rule"
+  },
+  {
+   "name": "Geometry",
+   "file": "41-geometry.md",
+   "topic": "Circle chord and central angle"
+  },
+  {
+   "name": "Advanced Mathematics",
+   "file": "42-advanced-mathematics.md",
+   "topic": "Eigenvectors under linear transformation"
+  },
+  {
+   "name": "Quantum Computing",
+   "file": "43-quantum-computing.md",
+   "topic": "Single-qubit gates on the Bloch sphere"
+  },
+  {
+   "name": "Materials Science",
+   "file": "44-materials-science.md",
+   "topic": "BCC/FCC and Miller indices"
+  },
+  {
+   "name": "Microbiology",
+   "file": "45-microbiology.md",
+   "topic": "Bacterial versus eukaryotic cell structure"
+  },
+  {
+   "name": "Genetics",
+   "file": "46-genetics.md",
+   "topic": "Mendelian monohybrid inheritance"
+  },
+  {
+   "name": "Neuroscience",
+   "file": "47-neuroscience.md",
+   "topic": "Action potential phases and synaptic transmission"
+  },
+  {
+   "name": "Automobile Engineering",
+   "file": "48-automobile-engineering.md",
+   "topic": "Four-stroke engine cycle"
+  },
+  {
+   "name": "Thermodynamics",
+   "file": "49-thermodynamics.md",
+   "topic": "Ideal gas isothermal versus adiabatic process"
+  },
+  {
+   "name": "Fluid Mechanics",
+   "file": "50-fluid-mechanics.md",
+   "topic": "Continuity through a varying-area pipe"
+  }
+ ]
+}

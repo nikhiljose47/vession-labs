@@ -1,0 +1,3079 @@
+{
+ "$schema": "../../packages/authoring/schema/lesson.schema.json",
+ "schemaVersion": 1,
+ "metadata": {
+  "revision": 1,
+  "locale": "en-IN",
+  "division": "A",
+  "layout": 0,
+  "lessonId": "immersive-05-two-link-robot-arm",
+  "title": "Two-link robotic arm",
+  "classLevel": 12,
+  "subject": "Robotics",
+  "chapter": "Forward kinematics",
+  "objectives": [
+   "Name the base, links, joints and endpoint of a two-link planar arm",
+   "Explain that rotating an ideal joint changes direction but not link length, and that the tip lies between an inner and an outer reach circle"
+  ],
+  "sourceRefs": [
+   "Vession immersive authoring kit, flagship demo 5 (internal demonstration; no curriculum claim; facts and arithmetic checked by hand)"
+  ]
+ },
+ "main": [
+  "links",
+  "explore",
+  "reach"
+ ],
+ "scenes": [
+  {
+   "id": "links",
+   "title": "Links, joints and the tip",
+   "durationTicks": 300,
+   "view": [
+    600,
+    360
+   ],
+   "events": [
+    {
+     "tick": 0,
+     "op": "ADD",
+     "id": "heading",
+     "kind": "reflowText",
+     "geom": [
+      1,
+      0,
+      "A two-link robot arm"
+     ]
+    },
+    {
+     "tick": 0,
+     "op": "ADD",
+     "id": "explain",
+     "kind": "reflowText",
+     "geom": [
+      2,
+      0,
+      "A planar robot arm is built from rigid links joined by rotary joints. This one lies flat in the plane of the board. It is an ideal model: links never bend, and there is no collision or motor limit."
+     ]
+    },
+    {
+     "tick": 0,
+     "op": "ADD",
+     "id": "ground",
+     "kind": "line",
+     "geom": [
+      220,
+      215,
+      380,
+      215
+     ],
+     "style": {
+      "width": 4
+     }
+    },
+    {
+     "tick": 0,
+     "op": "ADD",
+     "id": "baseplate",
+     "kind": "polygon",
+     "geom": [
+      [
+       [
+        274,
+        215
+       ],
+       [
+        326,
+        215
+       ],
+       [
+        314,
+        198
+       ],
+       [
+        286,
+        198
+       ]
+      ],
+      true
+     ],
+     "style": {
+      "width": 3,
+      "fill": "#DDDDDD"
+     }
+    },
+    {
+     "tick": 5,
+     "op": "ADD",
+     "id": "link1",
+     "kind": "line",
+     "geom": [
+      300,
+      190,
+      340,
+      121
+     ],
+     "style": {
+      "width": 8,
+      "color": "blue",
+      "extended": {
+       "lineCap": 1
+      }
+     }
+    },
+    {
+     "tick": 5,
+     "op": "ADD",
+     "id": "link2",
+     "kind": "line",
+     "geom": [
+      340,
+      121,
+      420,
+      121
+     ],
+     "style": {
+      "width": 8,
+      "color": "green",
+      "extended": {
+       "lineCap": 1
+      }
+     }
+    },
+    {
+     "tick": 5,
+     "op": "ADD",
+     "id": "j1",
+     "kind": "circle",
+     "geom": [
+      300,
+      190,
+      11
+     ],
+     "style": {
+      "fill": "white",
+      "width": 4
+     }
+    },
+    {
+     "tick": 5,
+     "op": "ADD",
+     "id": "j2",
+     "kind": "circle",
+     "geom": [
+      340,
+      121,
+      11
+     ],
+     "style": {
+      "fill": "white",
+      "width": 4
+     }
+    },
+    {
+     "tick": 5,
+     "op": "ADD",
+     "id": "tip",
+     "kind": "circle",
+     "geom": [
+      420,
+      121,
+      9
+     ],
+     "style": {
+      "fill": "orange",
+      "width": 3
+     }
+    },
+    {
+     "tick": 5,
+     "op": "REVEAL",
+     "id": "link1",
+     "duration": 8,
+     "mode": 0
+    },
+    {
+     "tick": 11,
+     "op": "REVEAL",
+     "id": "link2",
+     "duration": 8,
+     "mode": 0
+    },
+    {
+     "tick": 17,
+     "op": "REVEAL",
+     "id": "j1",
+     "duration": 8,
+     "mode": 2
+    },
+    {
+     "tick": 23,
+     "op": "REVEAL",
+     "id": "j2",
+     "duration": 8,
+     "mode": 2
+    },
+    {
+     "tick": 29,
+     "op": "REVEAL",
+     "id": "tip",
+     "duration": 8,
+     "mode": 2
+    },
+    {
+     "tick": 40,
+     "op": "ADD",
+     "id": "lbl-base",
+     "kind": "diagramText",
+     "geom": [
+      300,
+      245,
+      "Base",
+      1
+     ],
+     "style": {
+      "fontSize": [
+       1,
+       20
+      ]
+     }
+    },
+    {
+     "tick": 40,
+     "op": "ADD",
+     "id": "lbl-j1",
+     "kind": "diagramText",
+     "geom": [
+      270,
+      172,
+      "Joint 1",
+      2
+     ],
+     "style": {
+      "fontSize": [
+       1,
+       18
+      ]
+     }
+    },
+    {
+     "tick": 40,
+     "op": "SET_TEXT",
+     "id": "explain",
+     "text": "Link 1 joins joint 1, fixed to the base, to joint 2. Link 2 joins joint 2 to the arm tip, also called the endpoint or end-effector. Both links have the same length L."
+    },
+    {
+     "tick": 80,
+     "op": "ADD",
+     "id": "lbl-tip",
+     "kind": "diagramText",
+     "geom": [
+      392,
+      108,
+      "Tip (endpoint)",
+      0
+     ],
+     "style": {
+      "fontSize": [
+       1,
+       18
+      ]
+     }
+    },
+    {
+     "tick": 80,
+     "op": "ADD",
+     "id": "lbl-j2",
+     "kind": "diagramText",
+     "geom": [
+      372,
+      172,
+      "Joint 2",
+      0
+     ],
+     "style": {
+      "fontSize": [
+       1,
+       18
+      ]
+     }
+    },
+    {
+     "tick": 100,
+     "op": "SET_TEXT",
+     "id": "explain",
+     "text": "Tap joint 1 to see what a rotary joint does."
+    },
+    {
+     "tick": 105,
+     "op": "INTERACT",
+     "interaction": 1,
+     "mode": 4,
+     "object": "j1",
+     "target": null,
+     "prompt": "Tap joint 1, the circle on the base.",
+     "flags": 1,
+     "snap": 0,
+     "bounds": [],
+     "success": "A rotary joint turns a link about a fixed point. Turning it changes the link's direction, never its length.",
+     "retry": "Tap the circle where link 1 meets the base."
+    },
+    {
+     "tick": 145,
+     "op": "SET_TEXT",
+     "id": "explain",
+     "text": "Turn joint 1 only. The whole arm swings as one rigid piece, because link 2 is carried along with link 1."
+    },
+    {
+     "tick": 153,
+     "op": "SET_GEOM",
+     "id": "link1",
+     "geom": [
+      300,
+      190,
+      334,
+      117
+     ]
+    },
+    {
+     "tick": 153,
+     "op": "SET_GEOM",
+     "id": "link2",
+     "geom": [
+      334,
+      117,
+      414,
+      111
+     ]
+    },
+    {
+     "tick": 153,
+     "op": "SET_GEOM",
+     "id": "j2",
+     "geom": [
+      334,
+      117,
+      11
+     ]
+    },
+    {
+     "tick": 153,
+     "op": "SET_GEOM",
+     "id": "tip",
+     "geom": [
+      414,
+      111,
+      9
+     ]
+    },
+    {
+     "tick": 156,
+     "op": "SET_GEOM",
+     "id": "link1",
+     "geom": [
+      300,
+      190,
+      327,
+      115
+     ]
+    },
+    {
+     "tick": 156,
+     "op": "SET_GEOM",
+     "id": "link2",
+     "geom": [
+      327,
+      115,
+      406,
+      101
+     ]
+    },
+    {
+     "tick": 156,
+     "op": "SET_GEOM",
+     "id": "j2",
+     "geom": [
+      327,
+      115,
+      11
+     ]
+    },
+    {
+     "tick": 156,
+     "op": "SET_GEOM",
+     "id": "tip",
+     "geom": [
+      406,
+      101,
+      9
+     ]
+    },
+    {
+     "tick": 159,
+     "op": "SET_GEOM",
+     "id": "link1",
+     "geom": [
+      300,
+      190,
+      321,
+      113
+     ]
+    },
+    {
+     "tick": 159,
+     "op": "SET_GEOM",
+     "id": "link2",
+     "geom": [
+      321,
+      113,
+      398,
+      92
+     ]
+    },
+    {
+     "tick": 159,
+     "op": "SET_GEOM",
+     "id": "j2",
+     "geom": [
+      321,
+      113,
+      11
+     ]
+    },
+    {
+     "tick": 159,
+     "op": "SET_GEOM",
+     "id": "tip",
+     "geom": [
+      398,
+      92,
+      9
+     ]
+    },
+    {
+     "tick": 162,
+     "op": "SET_GEOM",
+     "id": "link1",
+     "geom": [
+      300,
+      190,
+      314,
+      111
+     ]
+    },
+    {
+     "tick": 162,
+     "op": "SET_GEOM",
+     "id": "link2",
+     "geom": [
+      314,
+      111,
+      389,
+      84
+     ]
+    },
+    {
+     "tick": 162,
+     "op": "SET_GEOM",
+     "id": "j2",
+     "geom": [
+      314,
+      111,
+      11
+     ]
+    },
+    {
+     "tick": 162,
+     "op": "SET_GEOM",
+     "id": "tip",
+     "geom": [
+      389,
+      84,
+      9
+     ]
+    },
+    {
+     "tick": 165,
+     "op": "SET_GEOM",
+     "id": "link1",
+     "geom": [
+      300,
+      190,
+      307,
+      110
+     ]
+    },
+    {
+     "tick": 165,
+     "op": "SET_GEOM",
+     "id": "link2",
+     "geom": [
+      307,
+      110,
+      379,
+      76
+     ]
+    },
+    {
+     "tick": 165,
+     "op": "SET_GEOM",
+     "id": "j2",
+     "geom": [
+      307,
+      110,
+      11
+     ]
+    },
+    {
+     "tick": 165,
+     "op": "SET_GEOM",
+     "id": "tip",
+     "geom": [
+      379,
+      76,
+      9
+     ]
+    },
+    {
+     "tick": 168,
+     "op": "SET_GEOM",
+     "id": "link1",
+     "geom": [
+      300,
+      190,
+      300,
+      110
+     ]
+    },
+    {
+     "tick": 168,
+     "op": "SET_GEOM",
+     "id": "link2",
+     "geom": [
+      300,
+      110,
+      369,
+      70
+     ]
+    },
+    {
+     "tick": 168,
+     "op": "SET_GEOM",
+     "id": "j2",
+     "geom": [
+      300,
+      110,
+      11
+     ]
+    },
+    {
+     "tick": 168,
+     "op": "SET_GEOM",
+     "id": "tip",
+     "geom": [
+      369,
+      70,
+      9
+     ]
+    },
+    {
+     "tick": 171,
+     "op": "SET_GEOM",
+     "id": "link1",
+     "geom": [
+      300,
+      190,
+      293,
+      110
+     ]
+    },
+    {
+     "tick": 171,
+     "op": "SET_GEOM",
+     "id": "link2",
+     "geom": [
+      293,
+      110,
+      359,
+      64
+     ]
+    },
+    {
+     "tick": 171,
+     "op": "SET_GEOM",
+     "id": "j2",
+     "geom": [
+      293,
+      110,
+      11
+     ]
+    },
+    {
+     "tick": 171,
+     "op": "SET_GEOM",
+     "id": "tip",
+     "geom": [
+      359,
+      64,
+      9
+     ]
+    },
+    {
+     "tick": 174,
+     "op": "SET_GEOM",
+     "id": "link1",
+     "geom": [
+      300,
+      190,
+      286,
+      111
+     ]
+    },
+    {
+     "tick": 174,
+     "op": "SET_GEOM",
+     "id": "link2",
+     "geom": [
+      286,
+      111,
+      347,
+      60
+     ]
+    },
+    {
+     "tick": 174,
+     "op": "SET_GEOM",
+     "id": "j2",
+     "geom": [
+      286,
+      111,
+      11
+     ]
+    },
+    {
+     "tick": 174,
+     "op": "SET_GEOM",
+     "id": "tip",
+     "geom": [
+      347,
+      60,
+      9
+     ]
+    },
+    {
+     "tick": 177,
+     "op": "SET_GEOM",
+     "id": "link1",
+     "geom": [
+      300,
+      190,
+      279,
+      113
+     ]
+    },
+    {
+     "tick": 177,
+     "op": "SET_GEOM",
+     "id": "link2",
+     "geom": [
+      279,
+      113,
+      336,
+      56
+     ]
+    },
+    {
+     "tick": 177,
+     "op": "SET_GEOM",
+     "id": "j2",
+     "geom": [
+      279,
+      113,
+      11
+     ]
+    },
+    {
+     "tick": 177,
+     "op": "SET_GEOM",
+     "id": "tip",
+     "geom": [
+      336,
+      56,
+      9
+     ]
+    },
+    {
+     "tick": 180,
+     "op": "SET_GEOM",
+     "id": "link1",
+     "geom": [
+      300,
+      190,
+      273,
+      115
+     ]
+    },
+    {
+     "tick": 180,
+     "op": "SET_GEOM",
+     "id": "link2",
+     "geom": [
+      273,
+      115,
+      324,
+      54
+     ]
+    },
+    {
+     "tick": 180,
+     "op": "SET_GEOM",
+     "id": "j2",
+     "geom": [
+      273,
+      115,
+      11
+     ]
+    },
+    {
+     "tick": 180,
+     "op": "SET_GEOM",
+     "id": "tip",
+     "geom": [
+      324,
+      54,
+      9
+     ]
+    },
+    {
+     "tick": 183,
+     "op": "SET_GEOM",
+     "id": "link1",
+     "geom": [
+      300,
+      190,
+      266,
+      117
+     ]
+    },
+    {
+     "tick": 183,
+     "op": "SET_GEOM",
+     "id": "link2",
+     "geom": [
+      266,
+      117,
+      312,
+      52
+     ]
+    },
+    {
+     "tick": 183,
+     "op": "SET_GEOM",
+     "id": "j2",
+     "geom": [
+      266,
+      117,
+      11
+     ]
+    },
+    {
+     "tick": 183,
+     "op": "SET_GEOM",
+     "id": "tip",
+     "geom": [
+      312,
+      52,
+      9
+     ]
+    },
+    {
+     "tick": 186,
+     "op": "SET_GEOM",
+     "id": "link1",
+     "geom": [
+      300,
+      190,
+      260,
+      121
+     ]
+    },
+    {
+     "tick": 186,
+     "op": "SET_GEOM",
+     "id": "link2",
+     "geom": [
+      260,
+      121,
+      300,
+      51
+     ]
+    },
+    {
+     "tick": 186,
+     "op": "SET_GEOM",
+     "id": "j2",
+     "geom": [
+      260,
+      121,
+      11
+     ]
+    },
+    {
+     "tick": 186,
+     "op": "SET_GEOM",
+     "id": "tip",
+     "geom": [
+      300,
+      51,
+      9
+     ]
+    },
+    {
+     "tick": 195,
+     "op": "SET_TEXT",
+     "id": "explain",
+     "text": "Now turn joint 2 only. Link 1 stays still; link 2 swings about joint 2, and the tip moves on a circle of radius L around joint 2."
+    },
+    {
+     "tick": 203,
+     "op": "SET_GEOM",
+     "id": "link1",
+     "geom": [
+      300,
+      190,
+      260,
+      121
+     ]
+    },
+    {
+     "tick": 203,
+     "op": "SET_GEOM",
+     "id": "link2",
+     "geom": [
+      260,
+      121,
+      294,
+      48
+     ]
+    },
+    {
+     "tick": 203,
+     "op": "SET_GEOM",
+     "id": "j2",
+     "geom": [
+      260,
+      121,
+      11
+     ]
+    },
+    {
+     "tick": 203,
+     "op": "SET_GEOM",
+     "id": "tip",
+     "geom": [
+      294,
+      48,
+      9
+     ]
+    },
+    {
+     "tick": 206,
+     "op": "SET_GEOM",
+     "id": "link1",
+     "geom": [
+      300,
+      190,
+      260,
+      121
+     ]
+    },
+    {
+     "tick": 206,
+     "op": "SET_GEOM",
+     "id": "link2",
+     "geom": [
+      260,
+      121,
+      287,
+      46
+     ]
+    },
+    {
+     "tick": 206,
+     "op": "SET_GEOM",
+     "id": "j2",
+     "geom": [
+      260,
+      121,
+      11
+     ]
+    },
+    {
+     "tick": 206,
+     "op": "SET_GEOM",
+     "id": "tip",
+     "geom": [
+      287,
+      46,
+      9
+     ]
+    },
+    {
+     "tick": 209,
+     "op": "SET_GEOM",
+     "id": "link1",
+     "geom": [
+      300,
+      190,
+      260,
+      121
+     ]
+    },
+    {
+     "tick": 209,
+     "op": "SET_GEOM",
+     "id": "link2",
+     "geom": [
+      260,
+      121,
+      281,
+      43
+     ]
+    },
+    {
+     "tick": 209,
+     "op": "SET_GEOM",
+     "id": "j2",
+     "geom": [
+      260,
+      121,
+      11
+     ]
+    },
+    {
+     "tick": 209,
+     "op": "SET_GEOM",
+     "id": "tip",
+     "geom": [
+      281,
+      43,
+      9
+     ]
+    },
+    {
+     "tick": 212,
+     "op": "SET_GEOM",
+     "id": "link1",
+     "geom": [
+      300,
+      190,
+      260,
+      121
+     ]
+    },
+    {
+     "tick": 212,
+     "op": "SET_GEOM",
+     "id": "link2",
+     "geom": [
+      260,
+      121,
+      274,
+      42
+     ]
+    },
+    {
+     "tick": 212,
+     "op": "SET_GEOM",
+     "id": "j2",
+     "geom": [
+      260,
+      121,
+      11
+     ]
+    },
+    {
+     "tick": 212,
+     "op": "SET_GEOM",
+     "id": "tip",
+     "geom": [
+      274,
+      42,
+      9
+     ]
+    },
+    {
+     "tick": 215,
+     "op": "SET_GEOM",
+     "id": "link1",
+     "geom": [
+      300,
+      190,
+      260,
+      121
+     ]
+    },
+    {
+     "tick": 215,
+     "op": "SET_GEOM",
+     "id": "link2",
+     "geom": [
+      260,
+      121,
+      267,
+      41
+     ]
+    },
+    {
+     "tick": 215,
+     "op": "SET_GEOM",
+     "id": "j2",
+     "geom": [
+      260,
+      121,
+      11
+     ]
+    },
+    {
+     "tick": 215,
+     "op": "SET_GEOM",
+     "id": "tip",
+     "geom": [
+      267,
+      41,
+      9
+     ]
+    },
+    {
+     "tick": 218,
+     "op": "SET_GEOM",
+     "id": "link1",
+     "geom": [
+      300,
+      190,
+      260,
+      121
+     ]
+    },
+    {
+     "tick": 218,
+     "op": "SET_GEOM",
+     "id": "link2",
+     "geom": [
+      260,
+      121,
+      260,
+      41
+     ]
+    },
+    {
+     "tick": 218,
+     "op": "SET_GEOM",
+     "id": "j2",
+     "geom": [
+      260,
+      121,
+      11
+     ]
+    },
+    {
+     "tick": 218,
+     "op": "SET_GEOM",
+     "id": "tip",
+     "geom": [
+      260,
+      41,
+      9
+     ]
+    },
+    {
+     "tick": 221,
+     "op": "SET_GEOM",
+     "id": "link1",
+     "geom": [
+      300,
+      190,
+      260,
+      121
+     ]
+    },
+    {
+     "tick": 221,
+     "op": "SET_GEOM",
+     "id": "link2",
+     "geom": [
+      260,
+      121,
+      253,
+      41
+     ]
+    },
+    {
+     "tick": 221,
+     "op": "SET_GEOM",
+     "id": "j2",
+     "geom": [
+      260,
+      121,
+      11
+     ]
+    },
+    {
+     "tick": 221,
+     "op": "SET_GEOM",
+     "id": "tip",
+     "geom": [
+      253,
+      41,
+      9
+     ]
+    },
+    {
+     "tick": 224,
+     "op": "SET_GEOM",
+     "id": "link1",
+     "geom": [
+      300,
+      190,
+      260,
+      121
+     ]
+    },
+    {
+     "tick": 224,
+     "op": "SET_GEOM",
+     "id": "link2",
+     "geom": [
+      260,
+      121,
+      246,
+      42
+     ]
+    },
+    {
+     "tick": 224,
+     "op": "SET_GEOM",
+     "id": "j2",
+     "geom": [
+      260,
+      121,
+      11
+     ]
+    },
+    {
+     "tick": 224,
+     "op": "SET_GEOM",
+     "id": "tip",
+     "geom": [
+      246,
+      42,
+      9
+     ]
+    },
+    {
+     "tick": 227,
+     "op": "SET_GEOM",
+     "id": "link1",
+     "geom": [
+      300,
+      190,
+      260,
+      121
+     ]
+    },
+    {
+     "tick": 227,
+     "op": "SET_GEOM",
+     "id": "link2",
+     "geom": [
+      260,
+      121,
+      239,
+      43
+     ]
+    },
+    {
+     "tick": 227,
+     "op": "SET_GEOM",
+     "id": "j2",
+     "geom": [
+      260,
+      121,
+      11
+     ]
+    },
+    {
+     "tick": 227,
+     "op": "SET_GEOM",
+     "id": "tip",
+     "geom": [
+      239,
+      43,
+      9
+     ]
+    },
+    {
+     "tick": 230,
+     "op": "SET_GEOM",
+     "id": "link1",
+     "geom": [
+      300,
+      190,
+      260,
+      121
+     ]
+    },
+    {
+     "tick": 230,
+     "op": "SET_GEOM",
+     "id": "link2",
+     "geom": [
+      260,
+      121,
+      233,
+      46
+     ]
+    },
+    {
+     "tick": 230,
+     "op": "SET_GEOM",
+     "id": "j2",
+     "geom": [
+      260,
+      121,
+      11
+     ]
+    },
+    {
+     "tick": 230,
+     "op": "SET_GEOM",
+     "id": "tip",
+     "geom": [
+      233,
+      46,
+      9
+     ]
+    },
+    {
+     "tick": 233,
+     "op": "SET_GEOM",
+     "id": "link1",
+     "geom": [
+      300,
+      190,
+      260,
+      121
+     ]
+    },
+    {
+     "tick": 233,
+     "op": "SET_GEOM",
+     "id": "link2",
+     "geom": [
+      260,
+      121,
+      226,
+      48
+     ]
+    },
+    {
+     "tick": 233,
+     "op": "SET_GEOM",
+     "id": "j2",
+     "geom": [
+      260,
+      121,
+      11
+     ]
+    },
+    {
+     "tick": 233,
+     "op": "SET_GEOM",
+     "id": "tip",
+     "geom": [
+      226,
+      48,
+      9
+     ]
+    },
+    {
+     "tick": 236,
+     "op": "SET_GEOM",
+     "id": "link1",
+     "geom": [
+      300,
+      190,
+      260,
+      121
+     ]
+    },
+    {
+     "tick": 236,
+     "op": "SET_GEOM",
+     "id": "link2",
+     "geom": [
+      260,
+      121,
+      220,
+      51
+     ]
+    },
+    {
+     "tick": 236,
+     "op": "SET_GEOM",
+     "id": "j2",
+     "geom": [
+      260,
+      121,
+      11
+     ]
+    },
+    {
+     "tick": 236,
+     "op": "SET_GEOM",
+     "id": "tip",
+     "geom": [
+      220,
+      51,
+      9
+     ]
+    },
+    {
+     "tick": 250,
+     "op": "SET_TEXT",
+     "id": "explain",
+     "text": "The tip position depends on both angles: it is where link 2 ends, after link 1 has been placed. This is forward kinematics."
+    }
+   ]
+  },
+  {
+   "id": "explore",
+   "title": "Find the tip",
+   "durationTicks": 300,
+   "view": [
+    600,
+    360
+   ],
+   "events": [
+    {
+     "tick": 0,
+     "op": "ADD",
+     "id": "heading",
+     "kind": "reflowText",
+     "geom": [
+      1,
+      0,
+      "Set both angles"
+     ]
+    },
+    {
+     "tick": 0,
+     "op": "ADD",
+     "id": "ground",
+     "kind": "line",
+     "geom": [
+      220,
+      215,
+      380,
+      215
+     ],
+     "style": {
+      "width": 4
+     }
+    },
+    {
+     "tick": 0,
+     "op": "ADD",
+     "id": "baseplate",
+     "kind": "polygon",
+     "geom": [
+      [
+       [
+        274,
+        215
+       ],
+       [
+        326,
+        215
+       ],
+       [
+        314,
+        198
+       ],
+       [
+        286,
+        198
+       ]
+      ],
+      true
+     ],
+     "style": {
+      "width": 3,
+      "fill": "#DDDDDD"
+     }
+    },
+    {
+     "tick": 0,
+     "op": "ADD",
+     "id": "link1",
+     "kind": "line",
+     "geom": [
+      300,
+      190,
+      340,
+      121
+     ],
+     "style": {
+      "width": 8,
+      "color": "blue",
+      "extended": {
+       "lineCap": 1
+      }
+     }
+    },
+    {
+     "tick": 0,
+     "op": "ADD",
+     "id": "link2",
+     "kind": "line",
+     "geom": [
+      340,
+      121,
+      420,
+      121
+     ],
+     "style": {
+      "width": 8,
+      "color": "green",
+      "extended": {
+       "lineCap": 1
+      }
+     }
+    },
+    {
+     "tick": 0,
+     "op": "ADD",
+     "id": "j1",
+     "kind": "circle",
+     "geom": [
+      300,
+      190,
+      11
+     ],
+     "style": {
+      "fill": "white",
+      "width": 4
+     }
+    },
+    {
+     "tick": 0,
+     "op": "ADD",
+     "id": "j2",
+     "kind": "circle",
+     "geom": [
+      340,
+      121,
+      11
+     ],
+     "style": {
+      "fill": "white",
+      "width": 4
+     }
+    },
+    {
+     "tick": 0,
+     "op": "ADD",
+     "id": "tip",
+     "kind": "circle",
+     "geom": [
+      420,
+      121,
+      9
+     ],
+     "style": {
+      "fill": "orange",
+      "width": 3
+     }
+    },
+    {
+     "tick": 0,
+     "op": "ADD",
+     "id": "axis-y",
+     "kind": "line",
+     "geom": [
+      300,
+      190,
+      300,
+      60
+     ],
+     "style": {
+      "width": 1,
+      "dash": [
+       4,
+       4
+      ]
+     }
+    },
+    {
+     "tick": 0,
+     "op": "ADD",
+     "id": "axis-x",
+     "kind": "line",
+     "geom": [
+      300,
+      190,
+      500,
+      190
+     ],
+     "style": {
+      "width": 1,
+      "dash": [
+       4,
+       4
+      ]
+     }
+    },
+    {
+     "tick": 0,
+     "op": "ADD",
+     "id": "lx",
+     "kind": "diagramText",
+     "geom": [
+      505,
+      184,
+      "x",
+      0
+     ],
+     "style": {
+      "fontSize": [
+       1,
+       18
+      ]
+     }
+    },
+    {
+     "tick": 0,
+     "op": "ADD",
+     "id": "ly",
+     "kind": "diagramText",
+     "geom": [
+      306,
+      56,
+      "y",
+      0
+     ],
+     "style": {
+      "fontSize": [
+       1,
+       18
+      ]
+     }
+    },
+    {
+     "tick": 0,
+     "op": "ADD",
+     "id": "explain",
+     "kind": "reflowText",
+     "geom": [
+      2,
+      0,
+      "Shoulder angle theta 1 is measured from the x axis to link 1. Elbow angle theta 2 is measured from link 1 to link 2. Angles are anticlockwise-positive in this model."
+     ]
+    },
+    {
+     "tick": 0,
+     "op": "ADD",
+     "id": "n-t1",
+     "kind": "numericLabel",
+     "geom": [
+      20,
+      40,
+      60000,
+      0,
+      "theta 1 = ",
+      " deg"
+     ],
+     "style": {
+      "fontSize": [
+       1,
+       22
+      ],
+      "color": "blue"
+     }
+    },
+    {
+     "tick": 0,
+     "op": "ADD",
+     "id": "n-t2",
+     "kind": "numericLabel",
+     "geom": [
+      20,
+      66,
+      -60000,
+      0,
+      "theta 2 = ",
+      " deg"
+     ],
+     "style": {
+      "fontSize": [
+       1,
+       22
+      ],
+      "color": "blue"
+     }
+    },
+    {
+     "tick": 0,
+     "op": "ADD",
+     "id": "n-ex",
+     "kind": "numericLabel",
+     "geom": [
+      20,
+      100,
+      120000,
+      0,
+      "tip x = ",
+      ""
+     ],
+     "style": {
+      "fontSize": [
+       1,
+       22
+      ],
+      "color": "blue"
+     }
+    },
+    {
+     "tick": 0,
+     "op": "ADD",
+     "id": "n-ey",
+     "kind": "numericLabel",
+     "geom": [
+      20,
+      126,
+      69000,
+      0,
+      "tip y = ",
+      ""
+     ],
+     "style": {
+      "fontSize": [
+       1,
+       22
+      ],
+      "color": "blue"
+     }
+    },
+    {
+     "tick": 40,
+     "op": "SET_TEXT",
+     "id": "explain",
+     "text": "The tip is at x = L(cos theta 1 + cos(theta 1 + theta 2)), y = L(sin theta 1 + sin(theta 1 + theta 2)), measured from the base, with L = 80. Move the sliders below the board and watch."
+    },
+    {
+     "tick": 45,
+     "op": "SIM_START",
+     "sim": "arm",
+     "policy": 2
+    },
+    {
+     "tick": 285,
+     "op": "SET_TEXT",
+     "id": "explain",
+     "text": "Whatever the angles, link lengths stay at 80. Only the directions change."
+    },
+    {
+     "tick": 290,
+     "op": "SIM_END",
+     "sim": "arm",
+     "reset": false
+    }
+   ]
+  },
+  {
+   "id": "reach",
+   "title": "How far can it reach?",
+   "durationTicks": 300,
+   "view": [
+    600,
+    360
+   ],
+   "events": [
+    {
+     "tick": 0,
+     "op": "ADD",
+     "id": "heading",
+     "kind": "reflowText",
+     "geom": [
+      1,
+      0,
+      "Reachable workspace"
+     ]
+    },
+    {
+     "tick": 0,
+     "op": "ADD",
+     "id": "ground",
+     "kind": "line",
+     "geom": [
+      220,
+      215,
+      380,
+      215
+     ],
+     "style": {
+      "width": 4
+     }
+    },
+    {
+     "tick": 0,
+     "op": "ADD",
+     "id": "baseplate",
+     "kind": "polygon",
+     "geom": [
+      [
+       [
+        274,
+        215
+       ],
+       [
+        326,
+        215
+       ],
+       [
+        314,
+        198
+       ],
+       [
+        286,
+        198
+       ]
+      ],
+      true
+     ],
+     "style": {
+      "width": 3,
+      "fill": "#DDDDDD"
+     }
+    },
+    {
+     "tick": 0,
+     "op": "ADD",
+     "id": "link1",
+     "kind": "line",
+     "geom": [
+      300,
+      190,
+      300,
+      110
+     ],
+     "style": {
+      "width": 8,
+      "color": "blue",
+      "extended": {
+       "lineCap": 1
+      }
+     }
+    },
+    {
+     "tick": 0,
+     "op": "ADD",
+     "id": "link2",
+     "kind": "line",
+     "geom": [
+      300,
+      110,
+      300,
+      30
+     ],
+     "style": {
+      "width": 8,
+      "color": "green",
+      "extended": {
+       "lineCap": 1
+      }
+     }
+    },
+    {
+     "tick": 0,
+     "op": "ADD",
+     "id": "j1",
+     "kind": "circle",
+     "geom": [
+      300,
+      190,
+      11
+     ],
+     "style": {
+      "fill": "white",
+      "width": 4
+     }
+    },
+    {
+     "tick": 0,
+     "op": "ADD",
+     "id": "j2",
+     "kind": "circle",
+     "geom": [
+      300,
+      110,
+      11
+     ],
+     "style": {
+      "fill": "white",
+      "width": 4
+     }
+    },
+    {
+     "tick": 0,
+     "op": "ADD",
+     "id": "tip",
+     "kind": "circle",
+     "geom": [
+      300,
+      30,
+      9
+     ],
+     "style": {
+      "fill": "orange",
+      "width": 3
+     }
+    },
+    {
+     "tick": 0,
+     "op": "ADD",
+     "id": "outer",
+     "kind": "circle",
+     "geom": [
+      300,
+      190,
+      160
+     ],
+     "style": {
+      "width": 2,
+      "dash": [
+       8,
+       6
+      ],
+      "color": "purple"
+     }
+    },
+    {
+     "tick": 0,
+     "op": "ADD",
+     "id": "inner",
+     "kind": "circle",
+     "geom": [
+      300,
+      190,
+      41
+     ],
+     "style": {
+      "width": 2,
+      "dash": [
+       3,
+       5
+      ],
+      "color": "purple"
+     }
+    },
+    {
+     "tick": 0,
+     "op": "ADD",
+     "id": "explain",
+     "kind": "reflowText",
+     "geom": [
+      2,
+      0,
+      "With the arm fully straight, the tip is 2L = 160 units from the base. That is the outer dashed circle: the tip can never go further."
+     ]
+    },
+    {
+     "tick": 5,
+     "op": "ADD",
+     "id": "o-l",
+     "kind": "diagramText",
+     "geom": [
+      470,
+      62,
+      "Outer limit: 2L (arm straight)",
+      2
+     ],
+     "style": {
+      "fontSize": [
+       1,
+       17
+      ]
+     }
+    },
+    {
+     "tick": 5,
+     "op": "ADD",
+     "id": "i-l",
+     "kind": "diagramText",
+     "geom": [
+      300,
+      260,
+      "Inner limit",
+      1
+     ],
+     "style": {
+      "fontSize": [
+       1,
+       17
+      ]
+     }
+    },
+    {
+     "tick": 60,
+     "op": "SET_TEXT",
+     "id": "explain",
+     "text": "Bend joint 2 and the tip moves inward. If the elbow can bend at most 150 degrees either way, the closest the tip can get to the base is 2L cos 75 degrees, about 41 units: the inner dashed circle."
+    },
+    {
+     "tick": 73,
+     "op": "SET_GEOM",
+     "id": "link1",
+     "geom": [
+      300,
+      190,
+      300,
+      110
+     ]
+    },
+    {
+     "tick": 73,
+     "op": "SET_GEOM",
+     "id": "link2",
+     "geom": [
+      300,
+      110,
+      314,
+      31
+     ]
+    },
+    {
+     "tick": 73,
+     "op": "SET_GEOM",
+     "id": "j2",
+     "geom": [
+      300,
+      110,
+      11
+     ]
+    },
+    {
+     "tick": 73,
+     "op": "SET_GEOM",
+     "id": "tip",
+     "geom": [
+      314,
+      31,
+      9
+     ]
+    },
+    {
+     "tick": 76,
+     "op": "SET_GEOM",
+     "id": "link1",
+     "geom": [
+      300,
+      190,
+      300,
+      110
+     ]
+    },
+    {
+     "tick": 76,
+     "op": "SET_GEOM",
+     "id": "link2",
+     "geom": [
+      300,
+      110,
+      327,
+      35
+     ]
+    },
+    {
+     "tick": 76,
+     "op": "SET_GEOM",
+     "id": "j2",
+     "geom": [
+      300,
+      110,
+      11
+     ]
+    },
+    {
+     "tick": 76,
+     "op": "SET_GEOM",
+     "id": "tip",
+     "geom": [
+      327,
+      35,
+      9
+     ]
+    },
+    {
+     "tick": 79,
+     "op": "SET_GEOM",
+     "id": "link1",
+     "geom": [
+      300,
+      190,
+      300,
+      110
+     ]
+    },
+    {
+     "tick": 79,
+     "op": "SET_GEOM",
+     "id": "link2",
+     "geom": [
+      300,
+      110,
+      340,
+      41
+     ]
+    },
+    {
+     "tick": 79,
+     "op": "SET_GEOM",
+     "id": "j2",
+     "geom": [
+      300,
+      110,
+      11
+     ]
+    },
+    {
+     "tick": 79,
+     "op": "SET_GEOM",
+     "id": "tip",
+     "geom": [
+      340,
+      41,
+      9
+     ]
+    },
+    {
+     "tick": 82,
+     "op": "SET_GEOM",
+     "id": "link1",
+     "geom": [
+      300,
+      190,
+      300,
+      110
+     ]
+    },
+    {
+     "tick": 82,
+     "op": "SET_GEOM",
+     "id": "link2",
+     "geom": [
+      300,
+      110,
+      351,
+      49
+     ]
+    },
+    {
+     "tick": 82,
+     "op": "SET_GEOM",
+     "id": "j2",
+     "geom": [
+      300,
+      110,
+      11
+     ]
+    },
+    {
+     "tick": 82,
+     "op": "SET_GEOM",
+     "id": "tip",
+     "geom": [
+      351,
+      49,
+      9
+     ]
+    },
+    {
+     "tick": 85,
+     "op": "SET_GEOM",
+     "id": "link1",
+     "geom": [
+      300,
+      190,
+      300,
+      110
+     ]
+    },
+    {
+     "tick": 85,
+     "op": "SET_GEOM",
+     "id": "link2",
+     "geom": [
+      300,
+      110,
+      361,
+      59
+     ]
+    },
+    {
+     "tick": 85,
+     "op": "SET_GEOM",
+     "id": "j2",
+     "geom": [
+      300,
+      110,
+      11
+     ]
+    },
+    {
+     "tick": 85,
+     "op": "SET_GEOM",
+     "id": "tip",
+     "geom": [
+      361,
+      59,
+      9
+     ]
+    },
+    {
+     "tick": 88,
+     "op": "SET_GEOM",
+     "id": "link1",
+     "geom": [
+      300,
+      190,
+      300,
+      110
+     ]
+    },
+    {
+     "tick": 88,
+     "op": "SET_GEOM",
+     "id": "link2",
+     "geom": [
+      300,
+      110,
+      369,
+      70
+     ]
+    },
+    {
+     "tick": 88,
+     "op": "SET_GEOM",
+     "id": "j2",
+     "geom": [
+      300,
+      110,
+      11
+     ]
+    },
+    {
+     "tick": 88,
+     "op": "SET_GEOM",
+     "id": "tip",
+     "geom": [
+      369,
+      70,
+      9
+     ]
+    },
+    {
+     "tick": 91,
+     "op": "SET_GEOM",
+     "id": "link1",
+     "geom": [
+      300,
+      190,
+      300,
+      110
+     ]
+    },
+    {
+     "tick": 91,
+     "op": "SET_GEOM",
+     "id": "link2",
+     "geom": [
+      300,
+      110,
+      375,
+      83
+     ]
+    },
+    {
+     "tick": 91,
+     "op": "SET_GEOM",
+     "id": "j2",
+     "geom": [
+      300,
+      110,
+      11
+     ]
+    },
+    {
+     "tick": 91,
+     "op": "SET_GEOM",
+     "id": "tip",
+     "geom": [
+      375,
+      83,
+      9
+     ]
+    },
+    {
+     "tick": 94,
+     "op": "SET_GEOM",
+     "id": "link1",
+     "geom": [
+      300,
+      190,
+      300,
+      110
+     ]
+    },
+    {
+     "tick": 94,
+     "op": "SET_GEOM",
+     "id": "link2",
+     "geom": [
+      300,
+      110,
+      379,
+      96
+     ]
+    },
+    {
+     "tick": 94,
+     "op": "SET_GEOM",
+     "id": "j2",
+     "geom": [
+      300,
+      110,
+      11
+     ]
+    },
+    {
+     "tick": 94,
+     "op": "SET_GEOM",
+     "id": "tip",
+     "geom": [
+      379,
+      96,
+      9
+     ]
+    },
+    {
+     "tick": 97,
+     "op": "SET_GEOM",
+     "id": "link1",
+     "geom": [
+      300,
+      190,
+      300,
+      110
+     ]
+    },
+    {
+     "tick": 97,
+     "op": "SET_GEOM",
+     "id": "link2",
+     "geom": [
+      300,
+      110,
+      380,
+      110
+     ]
+    },
+    {
+     "tick": 97,
+     "op": "SET_GEOM",
+     "id": "j2",
+     "geom": [
+      300,
+      110,
+      11
+     ]
+    },
+    {
+     "tick": 97,
+     "op": "SET_GEOM",
+     "id": "tip",
+     "geom": [
+      380,
+      110,
+      9
+     ]
+    },
+    {
+     "tick": 100,
+     "op": "SET_GEOM",
+     "id": "link1",
+     "geom": [
+      300,
+      190,
+      300,
+      110
+     ]
+    },
+    {
+     "tick": 100,
+     "op": "SET_GEOM",
+     "id": "link2",
+     "geom": [
+      300,
+      110,
+      379,
+      124
+     ]
+    },
+    {
+     "tick": 100,
+     "op": "SET_GEOM",
+     "id": "j2",
+     "geom": [
+      300,
+      110,
+      11
+     ]
+    },
+    {
+     "tick": 100,
+     "op": "SET_GEOM",
+     "id": "tip",
+     "geom": [
+      379,
+      124,
+      9
+     ]
+    },
+    {
+     "tick": 103,
+     "op": "SET_GEOM",
+     "id": "link1",
+     "geom": [
+      300,
+      190,
+      300,
+      110
+     ]
+    },
+    {
+     "tick": 103,
+     "op": "SET_GEOM",
+     "id": "link2",
+     "geom": [
+      300,
+      110,
+      375,
+      137
+     ]
+    },
+    {
+     "tick": 103,
+     "op": "SET_GEOM",
+     "id": "j2",
+     "geom": [
+      300,
+      110,
+      11
+     ]
+    },
+    {
+     "tick": 103,
+     "op": "SET_GEOM",
+     "id": "tip",
+     "geom": [
+      375,
+      137,
+      9
+     ]
+    },
+    {
+     "tick": 106,
+     "op": "SET_GEOM",
+     "id": "link1",
+     "geom": [
+      300,
+      190,
+      300,
+      110
+     ]
+    },
+    {
+     "tick": 106,
+     "op": "SET_GEOM",
+     "id": "link2",
+     "geom": [
+      300,
+      110,
+      369,
+      150
+     ]
+    },
+    {
+     "tick": 106,
+     "op": "SET_GEOM",
+     "id": "j2",
+     "geom": [
+      300,
+      110,
+      11
+     ]
+    },
+    {
+     "tick": 106,
+     "op": "SET_GEOM",
+     "id": "tip",
+     "geom": [
+      369,
+      150,
+      9
+     ]
+    },
+    {
+     "tick": 109,
+     "op": "SET_GEOM",
+     "id": "link1",
+     "geom": [
+      300,
+      190,
+      300,
+      110
+     ]
+    },
+    {
+     "tick": 109,
+     "op": "SET_GEOM",
+     "id": "link2",
+     "geom": [
+      300,
+      110,
+      361,
+      161
+     ]
+    },
+    {
+     "tick": 109,
+     "op": "SET_GEOM",
+     "id": "j2",
+     "geom": [
+      300,
+      110,
+      11
+     ]
+    },
+    {
+     "tick": 109,
+     "op": "SET_GEOM",
+     "id": "tip",
+     "geom": [
+      361,
+      161,
+      9
+     ]
+    },
+    {
+     "tick": 112,
+     "op": "SET_GEOM",
+     "id": "link1",
+     "geom": [
+      300,
+      190,
+      300,
+      110
+     ]
+    },
+    {
+     "tick": 112,
+     "op": "SET_GEOM",
+     "id": "link2",
+     "geom": [
+      300,
+      110,
+      351,
+      171
+     ]
+    },
+    {
+     "tick": 112,
+     "op": "SET_GEOM",
+     "id": "j2",
+     "geom": [
+      300,
+      110,
+      11
+     ]
+    },
+    {
+     "tick": 112,
+     "op": "SET_GEOM",
+     "id": "tip",
+     "geom": [
+      351,
+      171,
+      9
+     ]
+    },
+    {
+     "tick": 115,
+     "op": "SET_GEOM",
+     "id": "link1",
+     "geom": [
+      300,
+      190,
+      300,
+      110
+     ]
+    },
+    {
+     "tick": 115,
+     "op": "SET_GEOM",
+     "id": "link2",
+     "geom": [
+      300,
+      110,
+      340,
+      179
+     ]
+    },
+    {
+     "tick": 115,
+     "op": "SET_GEOM",
+     "id": "j2",
+     "geom": [
+      300,
+      110,
+      11
+     ]
+    },
+    {
+     "tick": 115,
+     "op": "SET_GEOM",
+     "id": "tip",
+     "geom": [
+      340,
+      179,
+      9
+     ]
+    },
+    {
+     "tick": 125,
+     "op": "SET_TEXT",
+     "id": "explain",
+     "text": "Choosing both angles, the tip can reach any point between the two circles. Joint limits on a real robot would remove some of that region."
+    },
+    {
+     "tick": 150,
+     "op": "INTERACT",
+     "interaction": 2,
+     "mode": 1,
+     "object": "tip",
+     "target": null,
+     "prompt": "Tap the arm tip.",
+     "flags": 1,
+     "snap": 0,
+     "bounds": [],
+     "success": "The tip's position is set by both joint angles together. Its distance from the base is always between 41 and 160 units in this model.",
+     "retry": "Find the orange circle at the end of link 2."
+    },
+    {
+     "tick": 195,
+     "op": "SET_TEXT",
+     "id": "explain",
+     "text": "Recap. Joints set directions, links stay the same length, and the tip is found from both angles. This is ideal planar kinematics, not a control or safety model."
+    },
+    {
+     "tick": 200,
+     "op": "QUESTION_SHOW",
+     "question": "q1",
+     "policy": 0
+    },
+    {
+     "tick": 255,
+     "op": "SET_TEXT",
+     "id": "explain",
+     "text": "Try the question below."
+    }
+   ]
+  }
+ ],
+ "questions": [
+  {
+   "id": "q1",
+   "kind": 1,
+   "prompt": "Does rotating an ideal revolute joint change the length of the links?",
+   "options": [
+    "No: only their directions change",
+    "Yes: the link shortens by cos(angle)",
+    "Yes: the link stretches as it turns",
+    "Only when the elbow bends"
+   ],
+   "correct": 0,
+   "explanation": "In ideal kinematics links are rigid. A joint rotation changes direction only; that is why the reach limit is 2L when the arm is straight.",
+   "concept": "rigid-links"
+  }
+ ],
+ "simulations": [
+  {
+   "id": "arm",
+   "templateId": 5,
+   "description": "Shoulder and elbow angles of a two-link arm",
+   "variables": [
+    [
+     0,
+     "Shoulder angle theta 1 (degrees)",
+     -180000,
+     180000,
+     5000,
+     60000
+    ],
+    [
+     1,
+     "Elbow angle theta 2 (degrees)",
+     -150000,
+     150000,
+     5000,
+     -60000
+    ]
+   ],
+   "bindings": [
+    [
+     "link1",
+     6,
+     [
+      2,
+      [
+       0,
+       300000
+      ],
+      [
+       4,
+       [
+        0,
+        80000
+       ],
+       [
+        8,
+        [
+         1,
+         0
+        ]
+       ]
+      ]
+     ]
+    ],
+    [
+     "link1",
+     7,
+     [
+      3,
+      [
+       0,
+       190000
+      ],
+      [
+       4,
+       [
+        0,
+        80000
+       ],
+       [
+        7,
+        [
+         1,
+         0
+        ]
+       ]
+      ]
+     ]
+    ],
+    [
+     "link2",
+     4,
+     [
+      2,
+      [
+       0,
+       300000
+      ],
+      [
+       4,
+       [
+        0,
+        80000
+       ],
+       [
+        8,
+        [
+         1,
+         0
+        ]
+       ]
+      ]
+     ]
+    ],
+    [
+     "link2",
+     5,
+     [
+      3,
+      [
+       0,
+       190000
+      ],
+      [
+       4,
+       [
+        0,
+        80000
+       ],
+       [
+        7,
+        [
+         1,
+         0
+        ]
+       ]
+      ]
+     ]
+    ],
+    [
+     "link2",
+     6,
+     [
+      2,
+      [
+       2,
+       [
+        0,
+        300000
+       ],
+       [
+        4,
+        [
+         0,
+         80000
+        ],
+        [
+         8,
+         [
+          1,
+          0
+         ]
+        ]
+       ]
+      ],
+      [
+       4,
+       [
+        0,
+        80000
+       ],
+       [
+        8,
+        [
+         2,
+         [
+          1,
+          0
+         ],
+         [
+          1,
+          1
+         ]
+        ]
+       ]
+      ]
+     ]
+    ],
+    [
+     "link2",
+     7,
+     [
+      3,
+      [
+       3,
+       [
+        0,
+        190000
+       ],
+       [
+        4,
+        [
+         0,
+         80000
+        ],
+        [
+         7,
+         [
+          1,
+          0
+         ]
+        ]
+       ]
+      ],
+      [
+       4,
+       [
+        0,
+        80000
+       ],
+       [
+        7,
+        [
+         2,
+         [
+          1,
+          0
+         ],
+         [
+          1,
+          1
+         ]
+        ]
+       ]
+      ]
+     ]
+    ],
+    [
+     "j2",
+     1,
+     [
+      2,
+      [
+       0,
+       300000
+      ],
+      [
+       4,
+       [
+        0,
+        80000
+       ],
+       [
+        8,
+        [
+         1,
+         0
+        ]
+       ]
+      ]
+     ]
+    ],
+    [
+     "j2",
+     2,
+     [
+      3,
+      [
+       0,
+       190000
+      ],
+      [
+       4,
+       [
+        0,
+        80000
+       ],
+       [
+        7,
+        [
+         1,
+         0
+        ]
+       ]
+      ]
+     ]
+    ],
+    [
+     "tip",
+     1,
+     [
+      2,
+      [
+       2,
+       [
+        0,
+        300000
+       ],
+       [
+        4,
+        [
+         0,
+         80000
+        ],
+        [
+         8,
+         [
+          1,
+          0
+         ]
+        ]
+       ]
+      ],
+      [
+       4,
+       [
+        0,
+        80000
+       ],
+       [
+        8,
+        [
+         2,
+         [
+          1,
+          0
+         ],
+         [
+          1,
+          1
+         ]
+        ]
+       ]
+      ]
+     ]
+    ],
+    [
+     "tip",
+     2,
+     [
+      3,
+      [
+       3,
+       [
+        0,
+        190000
+       ],
+       [
+        4,
+        [
+         0,
+         80000
+        ],
+        [
+         7,
+         [
+          1,
+          0
+         ]
+        ]
+       ]
+      ],
+      [
+       4,
+       [
+        0,
+        80000
+       ],
+       [
+        7,
+        [
+         2,
+         [
+          1,
+          0
+         ],
+         [
+          1,
+          1
+         ]
+        ]
+       ]
+      ]
+     ]
+    ],
+    [
+     "n-t1",
+     13,
+     [
+      1,
+      0
+     ]
+    ],
+    [
+     "n-t2",
+     13,
+     [
+      1,
+      1
+     ]
+    ],
+    [
+     "n-ex",
+     13,
+     [
+      4,
+      [
+       0,
+       80000
+      ],
+      [
+       2,
+       [
+        8,
+        [
+         1,
+         0
+        ]
+       ],
+       [
+        8,
+        [
+         2,
+         [
+          1,
+          0
+         ],
+         [
+          1,
+          1
+         ]
+        ]
+       ]
+      ]
+     ]
+    ],
+    [
+     "n-ey",
+     13,
+     [
+      4,
+      [
+       0,
+       80000
+      ],
+      [
+       2,
+       [
+        7,
+        [
+         1,
+         0
+        ]
+       ],
+       [
+        7,
+        [
+         2,
+         [
+          1,
+          0
+         ],
+         [
+          1,
+          1
+         ]
+        ]
+       ]
+      ]
+     ]
+    ]
+   ]
+  }
+ ]
+}

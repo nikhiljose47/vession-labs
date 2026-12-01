@@ -1,0 +1,1428 @@
+{
+ "$schema": "../../packages/authoring/schema/lesson.schema.json",
+ "schemaVersion": 1,
+ "metadata": {
+  "revision": 1,
+  "locale": "en-IN",
+  "division": "A",
+  "layout": 0,
+  "lessonId": "immersive-06-moon-phases-sunlight",
+  "title": "Moon phases and sunlight",
+  "classLevel": 9,
+  "subject": "Astronomy",
+  "chapter": "The Moon and its phases",
+  "objectives": [
+   "Say that the Sun always lights half of the Moon and that phases depend on how much of the lit half faces Earth",
+   "Explain that full Moon occurs when the Moon is opposite the Sun in the sky, and that phases are not caused by Earth's shadow"
+  ],
+  "sourceRefs": [
+   "Vession immersive authoring kit, flagship demo 6 (internal demonstration; no curriculum claim; facts and arithmetic checked by hand)"
+  ]
+ },
+ "main": [
+  "sunlight",
+  "orbit",
+  "check"
+ ],
+ "scenes": [
+  {
+   "id": "sunlight",
+   "title": "Sunlight on the Moon",
+   "durationTicks": 300,
+   "view": [
+    600,
+    360
+   ],
+   "events": [
+    {
+     "tick": 0,
+     "op": "ADD",
+     "id": "heading",
+     "kind": "reflowText",
+     "geom": [
+      1,
+      0,
+      "Why does the Moon change shape?"
+     ]
+    },
+    {
+     "tick": 0,
+     "op": "ADD",
+     "id": "explain",
+     "kind": "reflowText",
+     "geom": [
+      2,
+      0,
+      "Looking down on the north pole of the Earth. Sunlight comes from the left. The picture is not to scale: the real Moon is far smaller and about 30 Earth diameters away."
+     ]
+    },
+    {
+     "tick": 0,
+     "op": "ADD",
+     "id": "orbit",
+     "kind": "circle",
+     "geom": [
+      300,
+      190,
+      105
+     ],
+     "style": {
+      "width": 2,
+      "dash": [
+       6,
+       6
+      ]
+     }
+    },
+    {
+     "tick": 0,
+     "op": "ADD",
+     "id": "earth",
+     "kind": "circle",
+     "geom": [
+      300,
+      190,
+      18
+     ],
+     "style": {
+      "width": 3,
+      "fill": "#BBD7F5"
+     }
+    },
+    {
+     "tick": 0,
+     "op": "ADD",
+     "id": "earth-l",
+     "kind": "diagramText",
+     "geom": [
+      300,
+      195,
+      "Earth",
+      1
+     ],
+     "style": {
+      "fontSize": [
+       1,
+       15
+      ]
+     }
+    },
+    {
+     "tick": 0,
+     "op": "ADD",
+     "id": "sun",
+     "kind": "circle",
+     "geom": [
+      45,
+      190,
+      30
+     ],
+     "style": {
+      "width": 3,
+      "fill": "#FFD966"
+     }
+    },
+    {
+     "tick": 0,
+     "op": "ADD",
+     "id": "sun-l",
+     "kind": "diagramText",
+     "geom": [
+      45,
+      242,
+      "Sun",
+      1
+     ],
+     "style": {
+      "fontSize": [
+       1,
+       20
+      ]
+     }
+    },
+    {
+     "tick": 0,
+     "op": "ADD",
+     "id": "ray0",
+     "kind": "arrow",
+     "geom": [
+      88,
+      160,
+      170,
+      160,
+      11
+     ],
+     "style": {
+      "width": 3,
+      "color": "orange"
+     }
+    },
+    {
+     "tick": 0,
+     "op": "ADD",
+     "id": "ray1",
+     "kind": "arrow",
+     "geom": [
+      88,
+      190,
+      170,
+      190,
+      11
+     ],
+     "style": {
+      "width": 3,
+      "color": "orange"
+     }
+    },
+    {
+     "tick": 0,
+     "op": "ADD",
+     "id": "ray2",
+     "kind": "arrow",
+     "geom": [
+      88,
+      220,
+      170,
+      220,
+      11
+     ],
+     "style": {
+      "width": 3,
+      "color": "orange"
+     }
+    },
+    {
+     "tick": 0,
+     "op": "ADD",
+     "id": "ray-l",
+     "kind": "diagramText",
+     "geom": [
+      130,
+      142,
+      "Sunlight",
+      1
+     ],
+     "style": {
+      "fontSize": [
+       1,
+       17
+      ]
+     }
+    },
+    {
+     "tick": 10,
+     "op": "ADD",
+     "id": "moon",
+     "kind": "circle",
+     "geom": [
+      405,
+      190,
+      14
+     ],
+     "style": {
+      "width": 2,
+      "fill": "#333333"
+     }
+    },
+    {
+     "tick": 10,
+     "op": "ADD",
+     "id": "moon-lit",
+     "kind": "arc",
+     "geom": [
+      405,
+      190,
+      14,
+      900,
+      1800,
+      true
+     ],
+     "style": {
+      "width": 1,
+      "fill": "#FFE9A8",
+      "color": "#FFE9A8"
+     }
+    },
+    {
+     "tick": 15,
+     "op": "ADD",
+     "id": "moon-l",
+     "kind": "diagramText",
+     "geom": [
+      405,
+      224,
+      "Moon",
+      1
+     ],
+     "style": {
+      "fontSize": [
+       1,
+       18
+      ]
+     }
+    },
+    {
+     "tick": 40,
+     "op": "SET_TEXT",
+     "id": "explain",
+     "text": "The Sun always lights half of the Moon: the half that faces the Sun. The other half is dark. This never changes."
+    },
+    {
+     "tick": 100,
+     "op": "SET_TEXT",
+     "id": "explain",
+     "text": "What changes is how much of the lit half we can see from Earth. That depends on where the Moon is on its orbit."
+    },
+    {
+     "tick": 150,
+     "op": "SET_TEXT",
+     "id": "explain",
+     "text": "Phases are not caused by the Earth's shadow. The Earth's shadow falls on the Moon only in a lunar eclipse, which is rare."
+    },
+    {
+     "tick": 210,
+     "op": "SET_TEXT",
+     "id": "explain",
+     "text": "Now find where the Moon is when it is full. Tap that position."
+    },
+    {
+     "tick": 215,
+     "op": "ADD",
+     "id": "pos-new",
+     "kind": "circle",
+     "geom": [
+      195,
+      190,
+      10
+     ],
+     "style": {
+      "width": 3,
+      "color": "purple",
+      "fill": "white",
+      "opacity": 600
+     }
+    },
+    {
+     "tick": 215,
+     "op": "ADD",
+     "id": "pos-q1",
+     "kind": "circle",
+     "geom": [
+      300,
+      295,
+      10
+     ],
+     "style": {
+      "width": 3,
+      "color": "purple",
+      "fill": "white",
+      "opacity": 600
+     }
+    },
+    {
+     "tick": 215,
+     "op": "ADD",
+     "id": "pos-full",
+     "kind": "circle",
+     "geom": [
+      405,
+      190,
+      10
+     ],
+     "style": {
+      "width": 3,
+      "color": "purple",
+      "fill": "white",
+      "opacity": 600
+     }
+    },
+    {
+     "tick": 215,
+     "op": "ADD",
+     "id": "pos-q3",
+     "kind": "circle",
+     "geom": [
+      300,
+      85,
+      10
+     ],
+     "style": {
+      "width": 3,
+      "color": "purple",
+      "fill": "white",
+      "opacity": 600
+     }
+    },
+    {
+     "tick": 220,
+     "op": "INTERACT",
+     "interaction": 1,
+     "mode": 1,
+     "object": "pos-full",
+     "target": null,
+     "prompt": "Tap the position where the Moon is full.",
+     "flags": 1,
+     "snap": 0,
+     "bounds": [],
+     "success": "At full Moon the Moon is on the far side of Earth from the Sun, so the half facing Earth is the lit half.",
+     "retry": "Full Moon: the Moon is opposite the Sun in the sky, so Earth is between them."
+    },
+    {
+     "tick": 260,
+     "op": "SET_TEXT",
+     "id": "explain",
+     "text": "Full Moon: Earth is roughly between Sun and Moon, so the Earth-facing side is lit."
+    }
+   ]
+  },
+  {
+   "id": "orbit",
+   "title": "Move the Moon",
+   "durationTicks": 300,
+   "view": [
+    600,
+    360
+   ],
+   "events": [
+    {
+     "tick": 0,
+     "op": "ADD",
+     "id": "heading",
+     "kind": "reflowText",
+     "geom": [
+      1,
+      0,
+      "Moon position and phase"
+     ]
+    },
+    {
+     "tick": 0,
+     "op": "ADD",
+     "id": "orbit",
+     "kind": "circle",
+     "geom": [
+      300,
+      190,
+      105
+     ],
+     "style": {
+      "width": 2,
+      "dash": [
+       6,
+       6
+      ]
+     }
+    },
+    {
+     "tick": 0,
+     "op": "ADD",
+     "id": "earth",
+     "kind": "circle",
+     "geom": [
+      300,
+      190,
+      18
+     ],
+     "style": {
+      "width": 3,
+      "fill": "#BBD7F5"
+     }
+    },
+    {
+     "tick": 0,
+     "op": "ADD",
+     "id": "earth-l",
+     "kind": "diagramText",
+     "geom": [
+      300,
+      195,
+      "Earth",
+      1
+     ],
+     "style": {
+      "fontSize": [
+       1,
+       15
+      ]
+     }
+    },
+    {
+     "tick": 0,
+     "op": "ADD",
+     "id": "sun",
+     "kind": "circle",
+     "geom": [
+      45,
+      190,
+      30
+     ],
+     "style": {
+      "width": 3,
+      "fill": "#FFD966"
+     }
+    },
+    {
+     "tick": 0,
+     "op": "ADD",
+     "id": "sun-l",
+     "kind": "diagramText",
+     "geom": [
+      45,
+      242,
+      "Sun",
+      1
+     ],
+     "style": {
+      "fontSize": [
+       1,
+       20
+      ]
+     }
+    },
+    {
+     "tick": 0,
+     "op": "ADD",
+     "id": "ray0",
+     "kind": "arrow",
+     "geom": [
+      88,
+      160,
+      170,
+      160,
+      11
+     ],
+     "style": {
+      "width": 3,
+      "color": "orange"
+     }
+    },
+    {
+     "tick": 0,
+     "op": "ADD",
+     "id": "ray1",
+     "kind": "arrow",
+     "geom": [
+      88,
+      190,
+      170,
+      190,
+      11
+     ],
+     "style": {
+      "width": 3,
+      "color": "orange"
+     }
+    },
+    {
+     "tick": 0,
+     "op": "ADD",
+     "id": "ray2",
+     "kind": "arrow",
+     "geom": [
+      88,
+      220,
+      170,
+      220,
+      11
+     ],
+     "style": {
+      "width": 3,
+      "color": "orange"
+     }
+    },
+    {
+     "tick": 0,
+     "op": "ADD",
+     "id": "ray-l",
+     "kind": "diagramText",
+     "geom": [
+      130,
+      142,
+      "Sunlight",
+      1
+     ],
+     "style": {
+      "fontSize": [
+       1,
+       17
+      ]
+     }
+    },
+    {
+     "tick": 0,
+     "op": "ADD",
+     "id": "m-new",
+     "kind": "circle",
+     "geom": [
+      195,
+      190,
+      4
+     ],
+     "style": {
+      "fill": "purple"
+     }
+    },
+    {
+     "tick": 0,
+     "op": "ADD",
+     "id": "m-new-l",
+     "kind": "diagramText",
+     "geom": [
+      189,
+      194,
+      "New",
+      2
+     ],
+     "style": {
+      "fontSize": [
+       1,
+       15
+      ]
+     }
+    },
+    {
+     "tick": 0,
+     "op": "ADD",
+     "id": "m-q1",
+     "kind": "circle",
+     "geom": [
+      300,
+      295,
+      4
+     ],
+     "style": {
+      "fill": "purple"
+     }
+    },
+    {
+     "tick": 0,
+     "op": "ADD",
+     "id": "m-q1-l",
+     "kind": "diagramText",
+     "geom": [
+      300,
+      321,
+      "First quarter",
+      1
+     ],
+     "style": {
+      "fontSize": [
+       1,
+       15
+      ]
+     }
+    },
+    {
+     "tick": 0,
+     "op": "ADD",
+     "id": "m-full",
+     "kind": "circle",
+     "geom": [
+      405,
+      190,
+      4
+     ],
+     "style": {
+      "fill": "purple"
+     }
+    },
+    {
+     "tick": 0,
+     "op": "ADD",
+     "id": "m-full-l",
+     "kind": "diagramText",
+     "geom": [
+      419,
+      194,
+      "Full",
+      0
+     ],
+     "style": {
+      "fontSize": [
+       1,
+       15
+      ]
+     }
+    },
+    {
+     "tick": 0,
+     "op": "ADD",
+     "id": "m-q3",
+     "kind": "circle",
+     "geom": [
+      300,
+      85,
+      4
+     ],
+     "style": {
+      "fill": "purple"
+     }
+    },
+    {
+     "tick": 0,
+     "op": "ADD",
+     "id": "m-q3-l",
+     "kind": "diagramText",
+     "geom": [
+      300,
+      71,
+      "Last quarter",
+      1
+     ],
+     "style": {
+      "fontSize": [
+       1,
+       15
+      ]
+     }
+    },
+    {
+     "tick": 0,
+     "op": "ADD",
+     "id": "moon",
+     "kind": "circle",
+     "geom": [
+      195,
+      190,
+      14
+     ],
+     "style": {
+      "width": 2,
+      "fill": "white"
+     }
+    },
+    {
+     "tick": 0,
+     "op": "ADD",
+     "id": "moon-l",
+     "kind": "diagramText",
+     "geom": [
+      300,
+      346,
+      "Moon: white circle on the dashed orbit",
+      1
+     ],
+     "style": {
+      "fontSize": [
+       1,
+       16
+      ]
+     }
+    },
+    {
+     "tick": 0,
+     "op": "ADD",
+     "id": "v-d",
+     "kind": "circle",
+     "geom": [
+      510,
+      90,
+      44
+     ],
+     "style": {
+      "width": 2,
+      "fill": "#333333"
+     }
+    },
+    {
+     "tick": 0,
+     "op": "ADD",
+     "id": "litR",
+     "kind": "arc",
+     "geom": [
+      510,
+      90,
+      44,
+      -900,
+      1800,
+      true
+     ],
+     "style": {
+      "width": 1,
+      "fill": "#FFE9A8",
+      "color": "#FFE9A8"
+     }
+    },
+    {
+     "tick": 0,
+     "op": "ADD",
+     "id": "litL",
+     "kind": "arc",
+     "geom": [
+      510,
+      90,
+      44,
+      900,
+      1800,
+      true
+     ],
+     "style": {
+      "width": 1,
+      "fill": "#FFE9A8",
+      "color": "#FFE9A8"
+     }
+    },
+    {
+     "tick": 0,
+     "op": "ADD",
+     "id": "v-ring",
+     "kind": "circle",
+     "geom": [
+      510,
+      90,
+      44
+     ],
+     "style": {
+      "width": 2
+     }
+    },
+    {
+     "tick": 0,
+     "op": "ADD",
+     "id": "v-l",
+     "kind": "diagramText",
+     "geom": [
+      510,
+      158,
+      "As seen from Earth",
+      1
+     ],
+     "style": {
+      "fontSize": [
+       1,
+       17
+      ]
+     }
+    },
+    {
+     "tick": 0,
+     "op": "ADD",
+     "id": "n-phi",
+     "kind": "numericLabel",
+     "geom": [
+      395,
+      280,
+      0,
+      0,
+      "Moon angle = ",
+      " deg"
+     ],
+     "style": {
+      "fontSize": [
+       1,
+       22
+      ],
+      "color": "blue"
+     }
+    },
+    {
+     "tick": 0,
+     "op": "ADD",
+     "id": "n-lit",
+     "kind": "numericLabel",
+     "geom": [
+      395,
+      308,
+      0,
+      0,
+      "Lit part seen: ",
+      " %"
+     ],
+     "style": {
+      "fontSize": [
+       1,
+       22
+      ],
+      "color": "blue"
+     }
+    },
+    {
+     "tick": 0,
+     "op": "ADD",
+     "id": "explain",
+     "kind": "reflowText",
+     "geom": [
+      2,
+      0,
+      "The small disk at the top right shows the Moon as seen from Earth (northern hemisphere view). The Moon angle is measured from the Sun direction: 0 degrees is new Moon."
+     ]
+    },
+    {
+     "tick": 40,
+     "op": "SET_TEXT",
+     "id": "explain",
+     "text": "Use the Moon-angle slider below the board. It has four stops: 0 degrees new Moon, 90 first quarter (half-lit disk), 180 full Moon (whole lit face), 270 last quarter."
+    },
+    {
+     "tick": 45,
+     "op": "SIM_START",
+     "sim": "moon",
+     "policy": 2
+    },
+    {
+     "tick": 285,
+     "op": "SET_TEXT",
+     "id": "explain",
+     "text": "The crescent and gibbous phases lie between these four stops, but this demo does not draw them. Lit fraction is (1 - cos of the angle) / 2."
+    },
+    {
+     "tick": 290,
+     "op": "SIM_END",
+     "sim": "moon",
+     "reset": false
+    }
+   ]
+  },
+  {
+   "id": "check",
+   "title": "Four principal phases",
+   "durationTicks": 300,
+   "view": [
+    600,
+    360
+   ],
+   "events": [
+    {
+     "tick": 0,
+     "op": "ADD",
+     "id": "heading",
+     "kind": "reflowText",
+     "geom": [
+      1,
+      0,
+      "Four principal phases"
+     ]
+    },
+    {
+     "tick": 0,
+     "op": "ADD",
+     "id": "p0-d",
+     "kind": "circle",
+     "geom": [
+      85,
+      120,
+      42
+     ],
+     "style": {
+      "width": 2,
+      "fill": "#333333"
+     }
+    },
+    {
+     "tick": 0,
+     "op": "ADD",
+     "id": "p0-ring",
+     "kind": "circle",
+     "geom": [
+      85,
+      120,
+      42
+     ],
+     "style": {
+      "width": 2
+     }
+    },
+    {
+     "tick": 0,
+     "op": "ADD",
+     "id": "p0-l",
+     "kind": "diagramText",
+     "geom": [
+      85,
+      195,
+      "New",
+      1
+     ],
+     "style": {
+      "fontSize": [
+       1,
+       18
+      ]
+     }
+    },
+    {
+     "tick": 0,
+     "op": "ADD",
+     "id": "p1-d",
+     "kind": "circle",
+     "geom": [
+      230,
+      120,
+      42
+     ],
+     "style": {
+      "width": 2,
+      "fill": "#333333"
+     }
+    },
+    {
+     "tick": 0,
+     "op": "ADD",
+     "id": "p1-f",
+     "kind": "arc",
+     "geom": [
+      230,
+      120,
+      42,
+      -900,
+      1800,
+      true
+     ],
+     "style": {
+      "width": 1,
+      "fill": "#FFE9A8",
+      "color": "#FFE9A8"
+     }
+    },
+    {
+     "tick": 0,
+     "op": "ADD",
+     "id": "p1-ring",
+     "kind": "circle",
+     "geom": [
+      230,
+      120,
+      42
+     ],
+     "style": {
+      "width": 2
+     }
+    },
+    {
+     "tick": 0,
+     "op": "ADD",
+     "id": "p1-l",
+     "kind": "diagramText",
+     "geom": [
+      230,
+      195,
+      "First quarter",
+      1
+     ],
+     "style": {
+      "fontSize": [
+       1,
+       18
+      ]
+     }
+    },
+    {
+     "tick": 0,
+     "op": "ADD",
+     "id": "p2-d",
+     "kind": "circle",
+     "geom": [
+      375,
+      120,
+      42
+     ],
+     "style": {
+      "width": 2,
+      "fill": "#333333"
+     }
+    },
+    {
+     "tick": 0,
+     "op": "ADD",
+     "id": "p2-f",
+     "kind": "circle",
+     "geom": [
+      375,
+      120,
+      42
+     ],
+     "style": {
+      "width": 2,
+      "fill": "#FFE9A8"
+     }
+    },
+    {
+     "tick": 0,
+     "op": "ADD",
+     "id": "p2-ring",
+     "kind": "circle",
+     "geom": [
+      375,
+      120,
+      42
+     ],
+     "style": {
+      "width": 2
+     }
+    },
+    {
+     "tick": 0,
+     "op": "ADD",
+     "id": "p2-l",
+     "kind": "diagramText",
+     "geom": [
+      375,
+      195,
+      "Full",
+      1
+     ],
+     "style": {
+      "fontSize": [
+       1,
+       18
+      ]
+     }
+    },
+    {
+     "tick": 0,
+     "op": "ADD",
+     "id": "p3-d",
+     "kind": "circle",
+     "geom": [
+      520,
+      120,
+      42
+     ],
+     "style": {
+      "width": 2,
+      "fill": "#333333"
+     }
+    },
+    {
+     "tick": 0,
+     "op": "ADD",
+     "id": "p3-f",
+     "kind": "arc",
+     "geom": [
+      520,
+      120,
+      42,
+      900,
+      1800,
+      true
+     ],
+     "style": {
+      "width": 1,
+      "fill": "#FFE9A8",
+      "color": "#FFE9A8"
+     }
+    },
+    {
+     "tick": 0,
+     "op": "ADD",
+     "id": "p3-ring",
+     "kind": "circle",
+     "geom": [
+      520,
+      120,
+      42
+     ],
+     "style": {
+      "width": 2
+     }
+    },
+    {
+     "tick": 0,
+     "op": "ADD",
+     "id": "p3-l",
+     "kind": "diagramText",
+     "geom": [
+      520,
+      195,
+      "Last quarter",
+      1
+     ],
+     "style": {
+      "fontSize": [
+       1,
+       18
+      ]
+     }
+    },
+    {
+     "tick": 0,
+     "op": "ADD",
+     "id": "explain",
+     "kind": "reflowText",
+     "geom": [
+      2,
+      0,
+      "Seen from Earth (northern hemisphere): new Moon, first quarter, full Moon and last quarter. The lit part on the right grows for the first half of the month, then shrinks."
+     ]
+    },
+    {
+     "tick": 60,
+     "op": "SET_TEXT",
+     "id": "explain",
+     "text": "New Moon: the Moon is between Earth and Sun, so its lit side faces away from us. Full Moon: Earth is between Sun and Moon, so the lit side faces us."
+    },
+    {
+     "tick": 130,
+     "op": "SET_TEXT",
+     "id": "explain",
+     "text": "Recap. The Moon is always half lit. Phases depend on how much of that lit half faces Earth. This is a not-to-scale model, and it is not the cause of eclipses."
+    },
+    {
+     "tick": 150,
+     "op": "QUESTION_SHOW",
+     "question": "q1",
+     "policy": 0
+    },
+    {
+     "tick": 210,
+     "op": "SET_TEXT",
+     "id": "explain",
+     "text": "Try the question below."
+    }
+   ]
+  }
+ ],
+ "questions": [
+  {
+   "id": "q1",
+   "kind": 1,
+   "prompt": "Why do we see a full Moon?",
+   "options": [
+    "The Moon is opposite the Sun in the sky, so the half facing Earth is lit",
+    "Earth's shadow covers none of the Moon",
+    "The Moon is closest to the Sun",
+    "The Moon makes its own light at that time"
+   ],
+   "correct": 0,
+   "explanation": "At full Moon Earth lies roughly between Sun and Moon, so the Earth-facing half of the Moon is the lit half. Phases are not caused by Earth's shadow.",
+   "concept": "full-moon"
+  }
+ ],
+ "simulations": [
+  {
+   "id": "moon",
+   "templateId": 5,
+   "description": "Moon angle from the Sun direction",
+   "variables": [
+    [
+     0,
+     "Moon angle from Sun direction (degrees)",
+     0,
+     270000,
+     90000,
+     0
+    ]
+   ],
+   "bindings": [
+    [
+     "moon",
+     1,
+     [
+      2,
+      [
+       0,
+       300000
+      ],
+      [
+       4,
+       [
+        0,
+        -105000
+       ],
+       [
+        8,
+        [
+         1,
+         0
+        ]
+       ]
+      ]
+     ]
+    ],
+    [
+     "moon",
+     2,
+     [
+      2,
+      [
+       0,
+       190000
+      ],
+      [
+       4,
+       [
+        0,
+        105000
+       ],
+       [
+        7,
+        [
+         1,
+         0
+        ]
+       ]
+      ]
+     ]
+    ],
+    [
+     "litR",
+     12,
+     [
+      10,
+      [
+       0,
+       1000
+      ],
+      [
+       4,
+       [
+        3,
+        [
+         9,
+         [
+          0,
+          1000
+         ],
+         [
+          10,
+          [
+           0,
+           0
+          ],
+          [
+           4,
+           [
+            3,
+            [
+             1,
+             0
+            ],
+            [
+             0,
+             45000
+            ]
+           ],
+           [
+            0,
+            1000000
+           ]
+          ]
+         ]
+        ],
+        [
+         9,
+         [
+          0,
+          1000
+         ],
+         [
+          10,
+          [
+           0,
+           0
+          ],
+          [
+           4,
+           [
+            3,
+            [
+             1,
+             0
+            ],
+            [
+             0,
+             225000
+            ]
+           ],
+           [
+            0,
+            1000000
+           ]
+          ]
+         ]
+        ]
+       ],
+       [
+        0,
+        180000
+       ]
+      ]
+     ]
+    ],
+    [
+     "litL",
+     12,
+     [
+      10,
+      [
+       0,
+       1000
+      ],
+      [
+       4,
+       [
+        9,
+        [
+         0,
+         1000
+        ],
+        [
+         10,
+         [
+          0,
+          0
+         ],
+         [
+          4,
+          [
+           3,
+           [
+            1,
+            0
+           ],
+           [
+            0,
+            135000
+           ]
+          ],
+          [
+           0,
+           1000000
+          ]
+         ]
+        ]
+       ],
+       [
+        0,
+        180000
+       ]
+      ]
+     ]
+    ],
+    [
+     "n-phi",
+     13,
+     [
+      1,
+      0
+     ]
+    ],
+    [
+     "n-lit",
+     13,
+     [
+      4,
+      [
+       3,
+       [
+        0,
+        1000
+       ],
+       [
+        8,
+        [
+         1,
+         0
+        ]
+       ]
+      ],
+      [
+       0,
+       50000
+      ]
+     ]
+    ]
+   ]
+  }
+ ]
+}

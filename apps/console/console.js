@@ -1,4 +1,4 @@
-/* global TextDecoder, TextEncoder, crypto, location, history, URLSearchParams */
+/* global TextDecoder, TextEncoder, crypto, location, history, URLSearchParams, Option */
 // Vession Console page. All text from the server or from a lesson is shown with textContent only;
 // nothing is parsed as HTML or evaluated.
 import { decodeLessonStrict } from '@vession/codec';
@@ -858,3 +858,103 @@ $('audio-download').onclick = async () => {
   $('info-close').addEventListener('click', () => infoDialog.close());
   infoDialog.addEventListener('click', (event) => { if (event.target === infoDialog) infoDialog.close(); });
 }
+
+// --- Step 1 helper: build the AI prompt from the authoring kit (all text, downloaded or copied locally) --------
+const KIT_BASE = '/apps/console/prompt-kit/';
+const CONTRACT_URL = '/docs/external-authoring/authoring-reference.md';
+const kit = { subjects: [], texts: new Map(), autoTopic: '' };
+
+async function kitText(path) {
+  if (!kit.texts.has(path)) {
+    const response = await fetch(path);
+    if (!response.ok) throw new Error(`Could not load ${path} (${response.status}).`);
+    kit.texts.set(path, await response.text());
+  }
+  return kit.texts.get(path);
+}
+function kitSubject() { return kit.subjects.find((item) => item.file === $('kit-subject').value) ?? null; }
+function kitSay(text, kind = '') { const el = $('kit-msg'); el.textContent = text; el.className = kind ? kind : 'muted'; }
+function kitSlug() { return (kitSubject()?.name ?? 'general').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, ''); }
+
+function kitBrief() {
+  const subject = kitSubject();
+  const minutes = Math.max(1, Math.min(15, Number($('kit-minutes').value) || 6));
+  const topic = $('kit-topic').value.trim() || subject?.topic || '[state the exact concept]';
+  const level = $('kit-level').value.trim() || '[class or experience level]';
+  const extra = $('kit-extra').value.trim();
+  return [
+    `Generate: ${subject?.name ?? '[subject]'} — ${topic}, ${level}, ${minutes} minutes.`,
+    `Cover: [3–5 concepts or learning objectives for this topic]${extra ? `; ${extra}` : ''}.`,
+    `Experience: diagrams, animation and direct interaction with the teaching object where they help; ${$('kit-narration').value}.`,
+    'Output: one complete editable Vession lesson as a single JSON object in the supplied schemaVersion 1 contract; include answer explanations; list unsupported capabilities as gaps.',
+  ].join('\n');
+}
+
+const KIT_ADDENDUM = [
+  '## Console target (read this with the pre-prompt)',
+  '- The authoring contract at the end of this message is the real, current Vession schema. Author in `schemaVersion: 1` exactly as it describes. Do NOT use the `vession.external-source.proposal` envelope; ignore the pre-prompt\'s "schema unknown" fallback.',
+  '- Reply with exactly one JSON object and nothing else (or a single ```json code block): either the lesson source itself, or `{"lessonSource": <the lesson source>}`. No prose around it.',
+  '- Use only operations, object kinds, enum values and fields in the contract. Where an idea needs something unsupported, author a passive version that still teaches it and mention the gap in a `risks` list if you wrap the reply.',
+  '- You cannot run the validator: do not claim it passed. A person will compile, watch and review the lesson.',
+].join('\n');
+
+async function kitPieces() {
+  const subject = kitSubject();
+  const [pre, contract, overlay] = await Promise.all([
+    kitText(`${KIT_BASE}01-UNIVERSAL-PRE-PROMPT.md`),
+    kitText(CONTRACT_URL),
+    subject ? kitText(`${KIT_BASE}subjects/${subject.file}`) : Promise.resolve(''),
+  ]);
+  return { pre, contract, overlay, brief: kitBrief() };
+}
+async function kitComplete() {
+  const { pre, contract, overlay, brief } = await kitPieces();
+  return [
+    pre.trim(), KIT_ADDENDUM,
+    overlay ? overlay.trim() : '## Subject overlay\nNone chosen. Use the universal pre-prompt only.',
+    '# Vession authoring contract (schemaVersion 1)\n\n' + contract.trim(),
+    '---\n# Request\n\n' + brief,
+  ].join('\n\n') + '\n';
+}
+function kitDownload(text, name) { download(new Blob([text], { type: 'text/markdown;charset=utf-8' }), name); }
+async function kitRun(task) {
+  try { await task(); } catch (error) { kitSay(error.message || 'Could not build the prompt.', 'bad'); }
+}
+
+$('kit-subject').addEventListener('change', () => {
+  const subject = kitSubject();
+  const topic = $('kit-topic');
+  if (!topic.value.trim() || topic.value === kit.autoTopic) { kit.autoTopic = subject?.topic ?? ''; topic.value = kit.autoTopic; }
+  $('kit-subject-note').textContent = subject ? `Subject instructions: ${subject.name} (subjects/${subject.file}). Included in the complete prompt.` : 'No subject instructions; the universal pre-prompt still applies.';
+});
+$('kit-dl-all').onclick = () => kitRun(async () => { kitDownload(await kitComplete(), `vession-prompt-${kitSlug()}.md`); kitSay('Downloaded. Paste its contents into an AI chat and send.', 'ok'); });
+$('kit-copy').onclick = () => kitRun(async () => {
+  const text = await kitComplete();
+  try { await window.navigator.clipboard.writeText(text); kitSay('Copied. Paste it into an AI chat and send.', 'ok'); }
+  catch { kitDownload(text, `vession-prompt-${kitSlug()}.md`); kitSay('Copy was blocked, so the prompt was downloaded instead.', 'warn'); }
+});
+$('kit-dl-pre').onclick = () => kitRun(async () => kitDownload((await kitPieces()).pre, '01-UNIVERSAL-PRE-PROMPT.md'));
+$('kit-dl-contract').onclick = () => kitRun(async () => kitDownload((await kitPieces()).contract, 'vession-authoring-contract.md'));
+$('kit-dl-brief').onclick = () => kitRun(async () => kitDownload(kitBrief() + '\n', `vession-brief-${kitSlug()}.md`));
+$('kit-dl-subject').onclick = () => kitRun(async () => {
+  const subject = kitSubject();
+  if (!subject) { kitSay('Pick a subject first.', 'warn'); return; }
+  kitDownload(await kitText(`${KIT_BASE}subjects/${subject.file}`), `subject-${kitSlug()}.md`);
+});
+
+function kitFlash(el) { el.classList.add('kit-flash'); setTimeout(() => el.classList.remove('kit-flash'), 2500); }
+$('kit-to-file').onclick = () => { const label = document.querySelector('label[for="file"]'); label.scrollIntoView?.({ block: 'center' }); kitFlash(label); $('file').focus(); kitSay('Press Choose file and pick the saved .json reply.', 'ok'); };
+$('kit-to-paste').onclick = () => { const box = $('editor'); box.open = true; box.scrollIntoView?.({ block: 'center' }); $('source').focus(); kitFlash(box); kitSay('Paste the reply, then press "Save and use this".', 'ok'); };
+
+(async () => {
+  try {
+    const { subjects } = JSON.parse(await kitText(`${KIT_BASE}index.json`));
+    kit.subjects = subjects;
+    const pick = $('kit-subject');
+    pick.replaceChildren(new Option('General / not listed (no subject instructions)', ''));
+    for (const subject of subjects) pick.append(new Option(`${subject.name} — ${subject.topic}`, subject.file));
+  } catch {
+    $('kit-subject').replaceChildren(new Option('Subjects unavailable', ''));
+    kitSay('The prompt kit could not be loaded. Restart the Console.', 'bad');
+  }
+})();

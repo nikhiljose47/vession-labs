@@ -37,6 +37,15 @@ npm run console
 
 Open `http://127.0.0.1:4175/` (set `VESSION_CONSOLE_PORT` to change the port). Stop with Ctrl+C.
 
+## No lesson yet? Build the AI prompt (Step 1)
+
+Under *1. Load a lesson or create new content*, pick a subject (50 overlays from the authoring kit in `prompt-kit/`) and describe the
+lesson. **Download complete prompt** gives one `.md` containing the universal pre-prompt, a Console note (use `schemaVersion: 1`, reply
+with one JSON object), the subject overlay, the authoring contract (`docs/external-authoring/authoring-reference.md`) and your short brief;
+the pieces can also be downloaded separately. Paste it into an AI chat, then bring the reply back with **Choose file**, or paste it into
+*Paste or edit the lesson JSON* and press *Save and use this*. The file picker and saved-lessons list are unchanged. Nothing is sent anywhere
+by the Console; the files are served from a fixed whitelist.
+
 ## The short way
 
 1. **Choose a lesson file…** (or drop it on the box, or pick a saved lesson and press **Open**). It is saved to

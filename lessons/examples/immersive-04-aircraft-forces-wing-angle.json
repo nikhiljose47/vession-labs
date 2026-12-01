@@ -1,0 +1,1126 @@
+{
+ "$schema": "../../packages/authoring/schema/lesson.schema.json",
+ "schemaVersion": 1,
+ "metadata": {
+  "revision": 1,
+  "locale": "en-IN",
+  "division": "A",
+  "layout": 0,
+  "lessonId": "immersive-04-aircraft-forces-wing-angle",
+  "title": "Aircraft forces and wing angle",
+  "classLevel": 11,
+  "subject": "Aerospace Engineering",
+  "chapter": "Forces in flight",
+  "objectives": [
+   "Name the four forces and say which pairs balance in an idealised steady straight level flight",
+   "Explain that lift is perpendicular to the relative airflow and does not rise without limit as the angle of attack increases"
+  ],
+  "sourceRefs": [
+   "Vession immersive authoring kit, flagship demo 4 (internal demonstration; no curriculum claim; facts and arithmetic checked by hand)"
+  ]
+ },
+ "main": [
+  "aircraft",
+  "wing",
+  "check"
+ ],
+ "scenes": [
+  {
+   "id": "aircraft",
+   "title": "Four forces",
+   "durationTicks": 300,
+   "view": [
+    600,
+    360
+   ],
+   "events": [
+    {
+     "tick": 0,
+     "op": "ADD",
+     "id": "heading",
+     "kind": "reflowText",
+     "geom": [
+      1,
+      0,
+      "Four forces on an aeroplane"
+     ]
+    },
+    {
+     "tick": 0,
+     "op": "ADD",
+     "id": "explain",
+     "kind": "reflowText",
+     "geom": [
+      2,
+      0,
+      "A simplified side view of an aeroplane flying to the left. This is a conceptual model, not flight guidance."
+     ]
+    },
+    {
+     "tick": 0,
+     "op": "ADD",
+     "id": "fuse",
+     "kind": "ellipse",
+     "geom": [
+      300,
+      185,
+      120,
+      24
+     ],
+     "style": {
+      "width": 3
+     }
+    },
+    {
+     "tick": 0,
+     "op": "REVEAL",
+     "id": "fuse",
+     "duration": 12,
+     "mode": 2
+    },
+    {
+     "tick": 10,
+     "op": "ADD",
+     "id": "wing",
+     "kind": "rect",
+     "geom": [
+      255,
+      190,
+      100,
+      8,
+      3
+     ],
+     "style": {
+      "width": 3,
+      "fill": "#CCCCCC"
+     }
+    },
+    {
+     "tick": 10,
+     "op": "REVEAL",
+     "id": "wing",
+     "duration": 8,
+     "mode": 2
+    },
+    {
+     "tick": 15,
+     "op": "ADD",
+     "id": "tail",
+     "kind": "polygon",
+     "geom": [
+      [
+       [
+        385,
+        172
+       ],
+       [
+        425,
+        120
+       ],
+       [
+        440,
+        120
+       ],
+       [
+        418,
+        176
+       ]
+      ],
+      true
+     ],
+     "style": {
+      "width": 3
+     }
+    },
+    {
+     "tick": 20,
+     "op": "ADD",
+     "id": "cg",
+     "kind": "circle",
+     "geom": [
+      300,
+      185,
+      5
+     ],
+     "style": {
+      "fill": "black"
+     }
+    },
+    {
+     "tick": 22,
+     "op": "ADD",
+     "id": "cg-l",
+     "kind": "diagramText",
+     "geom": [
+      318,
+      168,
+      "Centre of gravity",
+      0
+     ],
+     "style": {
+      "fontSize": [
+       1,
+       17
+      ]
+     }
+    },
+    {
+     "tick": 30,
+     "op": "SET_TEXT",
+     "id": "explain",
+     "text": "Four forces act. Weight pulls the aeroplane down, towards the Earth. It acts at the centre of gravity."
+    },
+    {
+     "tick": 40,
+     "op": "ADD",
+     "id": "w",
+     "kind": "arrow",
+     "geom": [
+      300,
+      190,
+      300,
+      280,
+      14
+     ],
+     "style": {
+      "width": 5,
+      "color": "black"
+     }
+    },
+    {
+     "tick": 40,
+     "op": "REVEAL",
+     "id": "w",
+     "duration": 10,
+     "mode": 0
+    },
+    {
+     "tick": 45,
+     "op": "ADD",
+     "id": "w-l",
+     "kind": "diagramText",
+     "geom": [
+      316,
+      270,
+      "Weight",
+      0
+     ],
+     "style": {
+      "fontSize": [
+       1,
+       22
+      ],
+      "extended": {
+       "fontWeight": 700
+      }
+     }
+    },
+    {
+     "tick": 70,
+     "op": "SET_TEXT",
+     "id": "explain",
+     "text": "Lift acts upwards, perpendicular to the oncoming air. It is made mainly by the wings."
+    },
+    {
+     "tick": 80,
+     "op": "ADD",
+     "id": "l",
+     "kind": "arrow",
+     "geom": [
+      300,
+      180,
+      300,
+      90,
+      14
+     ],
+     "style": {
+      "width": 5,
+      "color": "blue"
+     }
+    },
+    {
+     "tick": 80,
+     "op": "REVEAL",
+     "id": "l",
+     "duration": 10,
+     "mode": 0
+    },
+    {
+     "tick": 85,
+     "op": "ADD",
+     "id": "l-l",
+     "kind": "diagramText",
+     "geom": [
+      316,
+      108,
+      "Lift",
+      0
+     ],
+     "style": {
+      "fontSize": [
+       1,
+       22
+      ],
+      "color": "blue",
+      "extended": {
+       "fontWeight": 700
+      }
+     }
+    },
+    {
+     "tick": 110,
+     "op": "SET_TEXT",
+     "id": "explain",
+     "text": "Thrust pushes the aeroplane forward, along its direction of flight. Drag opposes it and acts backwards."
+    },
+    {
+     "tick": 120,
+     "op": "ADD",
+     "id": "t",
+     "kind": "arrow",
+     "geom": [
+      178,
+      185,
+      100,
+      185,
+      14
+     ],
+     "style": {
+      "width": 5,
+      "color": "green"
+     }
+    },
+    {
+     "tick": 120,
+     "op": "REVEAL",
+     "id": "t",
+     "duration": 10,
+     "mode": 0
+    },
+    {
+     "tick": 125,
+     "op": "ADD",
+     "id": "t-l",
+     "kind": "diagramText",
+     "geom": [
+      100,
+      160,
+      "Thrust",
+      0
+     ],
+     "style": {
+      "fontSize": [
+       1,
+       22
+      ],
+      "color": "green",
+      "extended": {
+       "fontWeight": 700
+      }
+     }
+    },
+    {
+     "tick": 135,
+     "op": "ADD",
+     "id": "d",
+     "kind": "arrow",
+     "geom": [
+      422,
+      185,
+      500,
+      185,
+      14
+     ],
+     "style": {
+      "width": 5,
+      "color": "red"
+     }
+    },
+    {
+     "tick": 135,
+     "op": "REVEAL",
+     "id": "d",
+     "duration": 10,
+     "mode": 0
+    },
+    {
+     "tick": 140,
+     "op": "ADD",
+     "id": "d-l",
+     "kind": "diagramText",
+     "geom": [
+      500,
+      160,
+      "Drag",
+      2
+     ],
+     "style": {
+      "fontSize": [
+       1,
+       22
+      ],
+      "color": "red",
+      "extended": {
+       "fontWeight": 700
+      }
+     }
+    },
+    {
+     "tick": 150,
+     "op": "ADD",
+     "id": "dir",
+     "kind": "arrow",
+     "geom": [
+      150,
+      335,
+      60,
+      335,
+      12
+     ],
+     "style": {
+      "width": 2
+     }
+    },
+    {
+     "tick": 150,
+     "op": "ADD",
+     "id": "dir-l",
+     "kind": "diagramText",
+     "geom": [
+      160,
+      340,
+      "Direction of flight",
+      0
+     ],
+     "style": {
+      "fontSize": [
+       1,
+       18
+      ]
+     }
+    },
+    {
+     "tick": 165,
+     "op": "SET_TEXT",
+     "id": "explain",
+     "text": "In steady, straight, level flight the forces balance: lift equals weight, and thrust equals drag. Arrow lengths here are equal on purpose, in an idealised case where thrust and drag act along one line."
+    },
+    {
+     "tick": 210,
+     "op": "SET_TEXT",
+     "id": "explain",
+     "text": "Now tap the force that balances weight in this idealised case."
+    },
+    {
+     "tick": 215,
+     "op": "INTERACT",
+     "interaction": 1,
+     "mode": 1,
+     "object": "l",
+     "target": null,
+     "prompt": "Tap the force that balances weight.",
+     "flags": 1,
+     "snap": 0,
+     "bounds": [],
+     "success": "Lift balances weight in steady straight level flight (in this simplified model), so the aeroplane neither climbs nor sinks.",
+     "retry": "Look for the force pointing up, opposite to weight."
+    },
+    {
+     "tick": 255,
+     "op": "SET_TEXT",
+     "id": "explain",
+     "text": "Lift balances weight; thrust balances drag. If one is bigger, the aeroplane speeds up, slows down, climbs or sinks."
+    }
+   ]
+  },
+  {
+   "id": "wing",
+   "title": "Wing angle",
+   "durationTicks": 300,
+   "view": [
+    600,
+    360
+   ],
+   "events": [
+    {
+     "tick": 0,
+     "op": "ADD",
+     "id": "heading",
+     "kind": "reflowText",
+     "geom": [
+      1,
+      0,
+      "Wing angle and airflow"
+     ]
+    },
+    {
+     "tick": 0,
+     "op": "ADD",
+     "id": "explain",
+     "kind": "reflowText",
+     "geom": [
+      2,
+      0,
+      "Now look at only the wing section. Air moves past it from left to right, relative to the wing (the aeroplane moves left). Arrows show this relative airflow."
+     ]
+    },
+    {
+     "tick": 0,
+     "op": "ADD",
+     "id": "wind0",
+     "kind": "arrow",
+     "geom": [
+      40,
+      140,
+      140,
+      140,
+      12
+     ],
+     "style": {
+      "width": 2,
+      "color": "teal"
+     }
+    },
+    {
+     "tick": 2,
+     "op": "ADD",
+     "id": "wind-l",
+     "kind": "diagramText",
+     "geom": [
+      90,
+      118,
+      "Relative airflow",
+      1
+     ],
+     "style": {
+      "fontSize": [
+       1,
+       18
+      ]
+     }
+    },
+    {
+     "tick": 3,
+     "op": "ADD",
+     "id": "wind1",
+     "kind": "arrow",
+     "geom": [
+      40,
+      180,
+      140,
+      180,
+      12
+     ],
+     "style": {
+      "width": 2,
+      "color": "teal"
+     }
+    },
+    {
+     "tick": 5,
+     "op": "ADD",
+     "id": "foil",
+     "kind": "ellipse",
+     "geom": [
+      300,
+      180,
+      110,
+      12
+     ],
+     "style": {
+      "width": 3,
+      "fill": "#CCCCCC"
+     }
+    },
+    {
+     "tick": 5,
+     "op": "ADD",
+     "id": "chord",
+     "kind": "line",
+     "geom": [
+      190,
+      180,
+      410,
+      180
+     ],
+     "style": {
+      "width": 2,
+      "dash": [
+       8,
+       5
+      ],
+      "color": "black"
+     }
+    },
+    {
+     "tick": 5,
+     "op": "ADD",
+     "id": "angle-lbl",
+     "kind": "diagramText",
+     "geom": [
+      300,
+      330,
+      "Angle of attack = 0 degrees",
+      1
+     ],
+     "style": {
+      "fontSize": [
+       1,
+       24
+      ],
+      "extended": {
+       "fontWeight": 700
+      }
+     }
+    },
+    {
+     "tick": 6,
+     "op": "ADD",
+     "id": "wind2",
+     "kind": "arrow",
+     "geom": [
+      40,
+      220,
+      140,
+      220,
+      12
+     ],
+     "style": {
+      "width": 2,
+      "color": "teal"
+     }
+    },
+    {
+     "tick": 8,
+     "op": "ADD",
+     "id": "chord-l",
+     "kind": "diagramText",
+     "geom": [
+      415,
+      170,
+      "chord line",
+      0
+     ],
+     "style": {
+      "fontSize": [
+       1,
+       18
+      ]
+     }
+    },
+    {
+     "tick": 20,
+     "op": "SET_TEXT",
+     "id": "explain",
+     "text": "The chord line joins the front and back of the wing. The angle of attack is the angle between the chord line and the relative airflow. Here it is 0 degrees."
+    },
+    {
+     "tick": 20,
+     "op": "ADD",
+     "id": "lift",
+     "kind": "arrow",
+     "geom": [
+      300,
+      170,
+      300,
+      120,
+      12
+     ],
+     "style": {
+      "width": 5,
+      "color": "blue"
+     }
+    },
+    {
+     "tick": 22,
+     "op": "ADD",
+     "id": "lift-l",
+     "kind": "diagramText",
+     "geom": [
+      316,
+      130,
+      "Lift (small)",
+      0
+     ],
+     "style": {
+      "fontSize": [
+       1,
+       18
+      ],
+      "color": "blue"
+     }
+    },
+    {
+     "tick": 60,
+     "op": "ANIMATE",
+     "id": "foil",
+     "property": 2,
+     "to": 50,
+     "duration": 25,
+     "easing": 3
+    },
+    {
+     "tick": 60,
+     "op": "ANIMATE",
+     "id": "chord",
+     "property": 2,
+     "to": 50,
+     "duration": 25,
+     "easing": 3
+    },
+    {
+     "tick": 60,
+     "op": "SET_TEXT",
+     "id": "explain",
+     "text": "Tilt the wing nose up a little. Lift grows at small angles. Lift always points perpendicular to the relative airflow, so it stays straight up here."
+    },
+    {
+     "tick": 86,
+     "op": "SET_TEXT",
+     "id": "angle-lbl",
+     "text": "Angle of attack = 5 degrees"
+    },
+    {
+     "tick": 86,
+     "op": "SET_GEOM",
+     "id": "lift",
+     "geom": [
+      300,
+      170,
+      300,
+      90,
+      12
+     ]
+    },
+    {
+     "tick": 86,
+     "op": "SET_TEXT",
+     "id": "lift-l",
+     "text": "Lift (more)"
+    },
+    {
+     "tick": 110,
+     "op": "ANIMATE",
+     "id": "foil",
+     "property": 2,
+     "to": 100,
+     "duration": 25,
+     "easing": 3
+    },
+    {
+     "tick": 110,
+     "op": "ANIMATE",
+     "id": "chord",
+     "property": 2,
+     "to": 100,
+     "duration": 25,
+     "easing": 3
+    },
+    {
+     "tick": 136,
+     "op": "SET_TEXT",
+     "id": "angle-lbl",
+     "text": "Angle of attack = 10 degrees"
+    },
+    {
+     "tick": 136,
+     "op": "SET_GEOM",
+     "id": "lift",
+     "geom": [
+      300,
+      170,
+      300,
+      55,
+      12
+     ]
+    },
+    {
+     "tick": 136,
+     "op": "SET_TEXT",
+     "id": "lift-l",
+     "text": "Lift (more)"
+    },
+    {
+     "tick": 160,
+     "op": "ANIMATE",
+     "id": "foil",
+     "property": 2,
+     "to": 160,
+     "duration": 25,
+     "easing": 3
+    },
+    {
+     "tick": 160,
+     "op": "ANIMATE",
+     "id": "chord",
+     "property": 2,
+     "to": 160,
+     "duration": 25,
+     "easing": 3
+    },
+    {
+     "tick": 160,
+     "op": "SET_TEXT",
+     "id": "explain",
+     "text": "At about this angle, lift is close to its largest. This is a qualitative picture, not a measurement."
+    },
+    {
+     "tick": 186,
+     "op": "SET_TEXT",
+     "id": "angle-lbl",
+     "text": "Angle of attack = 16 degrees"
+    },
+    {
+     "tick": 186,
+     "op": "SET_GEOM",
+     "id": "lift",
+     "geom": [
+      300,
+      170,
+      300,
+      40,
+      12
+     ]
+    },
+    {
+     "tick": 186,
+     "op": "SET_TEXT",
+     "id": "lift-l",
+     "text": "Lift (near maximum)"
+    },
+    {
+     "tick": 210,
+     "op": "ANIMATE",
+     "id": "foil",
+     "property": 2,
+     "to": 220,
+     "duration": 25,
+     "easing": 3
+    },
+    {
+     "tick": 210,
+     "op": "ANIMATE",
+     "id": "chord",
+     "property": 2,
+     "to": 220,
+     "duration": 25,
+     "easing": 3
+    },
+    {
+     "tick": 210,
+     "op": "SET_TEXT",
+     "id": "explain",
+     "text": "Tilt too far and the smooth airflow breaks away from the wing: this is a stall, and lift falls. So a bigger angle does not always mean more lift."
+    },
+    {
+     "tick": 236,
+     "op": "SET_TEXT",
+     "id": "angle-lbl",
+     "text": "Angle of attack = 22 degrees"
+    },
+    {
+     "tick": 236,
+     "op": "SET_GEOM",
+     "id": "lift",
+     "geom": [
+      300,
+      170,
+      300,
+      125,
+      12
+     ]
+    },
+    {
+     "tick": 236,
+     "op": "SET_TEXT",
+     "id": "lift-l",
+     "text": "Lift (much less: stall)"
+    },
+    {
+     "tick": 262,
+     "op": "SET_TEXT",
+     "id": "explain",
+     "text": "Arrow lengths show a general trend only. The real stall angle depends on the wing, and this is not flight advice."
+    }
+   ]
+  },
+  {
+   "id": "check",
+   "title": "Check",
+   "durationTicks": 300,
+   "view": [
+    600,
+    360
+   ],
+   "events": [
+    {
+     "tick": 0,
+     "op": "ADD",
+     "id": "heading",
+     "kind": "reflowText",
+     "geom": [
+      1,
+      0,
+      "Balance of forces"
+     ]
+    },
+    {
+     "tick": 0,
+     "op": "ADD",
+     "id": "explain",
+     "kind": "reflowText",
+     "geom": [
+      2,
+      0,
+      "In the idealised steady, straight, level flight case, forces balance in pairs."
+     ]
+    },
+    {
+     "tick": 0,
+     "op": "ADD",
+     "id": "fuse",
+     "kind": "ellipse",
+     "geom": [
+      300,
+      185,
+      120,
+      24
+     ],
+     "style": {
+      "width": 3
+     }
+    },
+    {
+     "tick": 0,
+     "op": "ADD",
+     "id": "wing",
+     "kind": "rect",
+     "geom": [
+      255,
+      190,
+      100,
+      8,
+      3
+     ],
+     "style": {
+      "width": 3,
+      "fill": "#CCCCCC"
+     }
+    },
+    {
+     "tick": 0,
+     "op": "ADD",
+     "id": "tail",
+     "kind": "polygon",
+     "geom": [
+      [
+       [
+        385,
+        172
+       ],
+       [
+        425,
+        120
+       ],
+       [
+        440,
+        120
+       ],
+       [
+        418,
+        176
+       ]
+      ],
+      true
+     ],
+     "style": {
+      "width": 3
+     }
+    },
+    {
+     "tick": 0,
+     "op": "ADD",
+     "id": "w",
+     "kind": "arrow",
+     "geom": [
+      300,
+      190,
+      300,
+      280,
+      14
+     ],
+     "style": {
+      "width": 5
+     }
+    },
+    {
+     "tick": 0,
+     "op": "ADD",
+     "id": "w-l",
+     "kind": "diagramText",
+     "geom": [
+      316,
+      270,
+      "Weight",
+      0
+     ],
+     "style": {
+      "fontSize": [
+       1,
+       22
+      ]
+     }
+    },
+    {
+     "tick": 0,
+     "op": "ADD",
+     "id": "l",
+     "kind": "arrow",
+     "geom": [
+      300,
+      180,
+      300,
+      90,
+      14
+     ],
+     "style": {
+      "width": 5,
+      "color": "blue"
+     }
+    },
+    {
+     "tick": 0,
+     "op": "ADD",
+     "id": "l-l",
+     "kind": "diagramText",
+     "geom": [
+      316,
+      108,
+      "Lift",
+      0
+     ],
+     "style": {
+      "fontSize": [
+       1,
+       22
+      ],
+      "color": "blue"
+     }
+    },
+    {
+     "tick": 0,
+     "op": "ADD",
+     "id": "t",
+     "kind": "arrow",
+     "geom": [
+      178,
+      185,
+      100,
+      185,
+      14
+     ],
+     "style": {
+      "width": 5,
+      "color": "green"
+     }
+    },
+    {
+     "tick": 0,
+     "op": "ADD",
+     "id": "t-l",
+     "kind": "diagramText",
+     "geom": [
+      100,
+      160,
+      "Thrust",
+      0
+     ],
+     "style": {
+      "fontSize": [
+       1,
+       22
+      ],
+      "color": "green"
+     }
+    },
+    {
+     "tick": 0,
+     "op": "ADD",
+     "id": "d",
+     "kind": "arrow",
+     "geom": [
+      422,
+      185,
+      500,
+      185,
+      14
+     ],
+     "style": {
+      "width": 5,
+      "color": "red"
+     }
+    },
+    {
+     "tick": 0,
+     "op": "ADD",
+     "id": "d-l",
+     "kind": "diagramText",
+     "geom": [
+      500,
+      160,
+      "Drag",
+      2
+     ],
+     "style": {
+      "fontSize": [
+       1,
+       22
+      ],
+      "color": "red"
+     }
+    },
+    {
+     "tick": 40,
+     "op": "SET_TEXT",
+     "id": "explain",
+     "text": "Vertical balance: lift = weight. Horizontal balance: thrust = drag. Together the net force is zero, so velocity stays constant."
+    },
+    {
+     "tick": 110,
+     "op": "SET_TEXT",
+     "id": "explain",
+     "text": "Recap. Four forces: lift, weight, thrust, drag. Lift is perpendicular to the relative airflow. Angle of attack changes lift, but only up to a limit."
+    },
+    {
+     "tick": 150,
+     "op": "QUESTION_SHOW",
+     "question": "q1",
+     "policy": 0
+    },
+    {
+     "tick": 200,
+     "op": "SET_TEXT",
+     "id": "explain",
+     "text": "Try the question below. Conceptual model only; not flight training."
+    }
+   ]
+  }
+ ],
+ "questions": [
+  {
+   "id": "q1",
+   "kind": 1,
+   "prompt": "In steady straight level flight (simplified), which force balances weight?",
+   "options": [
+    "Lift",
+    "Thrust",
+    "Drag",
+    "Nothing: weight is unbalanced"
+   ],
+   "correct": 0,
+   "explanation": "With no climb or descent, the net vertical force is zero, so lift equals weight. Thrust balances drag.",
+   "concept": "lift-balances-weight"
+  }
+ ],
+ "simulations": []
+}

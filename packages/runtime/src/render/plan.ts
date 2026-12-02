@@ -140,6 +140,7 @@ function pivotOf(object: SceneObject, geom: CborValue): { x: number; y: number }
   if (own) return own;
   switch (object.type) {
     case T.CIRCLE: case T.ELLIPSE: case T.ARC: case T.DIAGRAM_TEXT: case T.NUMERIC_LABEL: return { x: at(0), y: at(1) };
+    case T.IMAGE: return { x: at(1) + at(3) / 2, y: at(2) + at(4) / 2 };
     default: return { x: at(0) + at(2) / 2, y: at(1) + at(3) / 2 };
   }
 }

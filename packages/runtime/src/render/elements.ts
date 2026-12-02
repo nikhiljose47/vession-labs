@@ -217,8 +217,11 @@ export function elementFor(type: number, geom: CborValue, style: ResolvedStyle, 
       return graphElement(geom, style);
     case T.IMAGE: {
       const x = n(geom, 1), y = n(geom, 2), width = n(geom, 3), height = n(geom, 4);
-      if (verifiedImageUrl) return { tag: 'image', attrs: { href: verifiedImageUrl, x, y, width, height, preserveAspectRatio: 'xMidYMid meet', role: 'img', 'aria-label': 'Verified lesson image' } };
-      return { tag: 'g', attrs: { role: 'img', 'aria-label': `Image asset ${n(geom, 0)} unavailable: verified asset resolver not configured` }, children: [
+      const imagePaint = paintOf(style, pivotOverride(style) ?? { x: x + width / 2, y: y + height / 2 });
+      const appearance = { ...(imagePaint.transform ? { transform: imagePaint.transform } : {}),
+        ...(imagePaint.opacity !== undefined ? { opacity: imagePaint.opacity } : {}) };
+      if (verifiedImageUrl) return { tag: 'image', attrs: { href: verifiedImageUrl, x, y, width, height, ...appearance, preserveAspectRatio: 'xMidYMid meet', role: 'img', 'aria-label': 'Verified lesson image' } };
+      return { tag: 'g', attrs: { ...appearance, role: 'img', 'aria-label': `Image asset ${n(geom, 0)} unavailable: verified asset resolver not configured` }, children: [
         { tag: 'rect', attrs: { x, y, width, height, fill: '#fff', stroke: '#555', 'stroke-dasharray': '4 3' } },
         { tag: 'text', attrs: { x: x + width / 2, y: y + height / 2, 'text-anchor': 'middle', fill: '#000', 'font-size': 20 }, text: 'Image unavailable' },
       ] };

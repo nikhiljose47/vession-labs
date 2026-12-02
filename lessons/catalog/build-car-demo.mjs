@@ -4,6 +4,7 @@
 import { readFile, writeFile, mkdir } from 'node:fs/promises';
 import { instantiate } from './instantiate.mjs';
 import { teachingCue } from './cue.mjs';
+import { rollingWheelEvents } from './motion.mjs';
 
 const entry = JSON.parse(await readFile(new URL('./car-side/entry.json', import.meta.url), 'utf8'));
 const OX = 40, OY = 120, GROUND = OY + 150, DIST = 300, RADIUS = 30;
@@ -20,8 +21,8 @@ const events = [
   ...teachingCue({ id: 'cue-radius', target: 'wheel-front-hub', from: [470, 345], tick: 10, revealTicks: 6, holdTicks: 30 }),
   { tick: 60, op: 'SET_TEXT', id: 'note', text: 'The car moves 300 units. Each wheel turns distance / radius = 300 / 30 = 10 radians (about 1.6 turns).' },
   ...teachingCue({ id: 'cue-follow', target: 'wheel-front-hub', from: [470, 345], tick: 62, revealTicks: 4, holdTicks: 44 }),
-  ...parts.map((p) => ({ tick: 62, op: 'ANIMATE', id: p.id, property: 1, to: [DIST, 0], duration: 50, easing: 0 })),
-  ...parts.filter((p) => p.id.endsWith('-spokes')).map((p) => ({ tick: 62, op: 'ANIMATE', id: p.id, property: 2, to: tenths, duration: 50, easing: 0 })),
+  ...rollingWheelEvents({ parts: parts.map((p) => p.id), wheels: parts.filter((p) => p.id.endsWith('-spokes')).map((p) => p.id),
+    distance: DIST, radius: RADIUS, startTick: 62, duration: 50 }),
   { tick: 125, op: 'SET_TEXT', id: 'note', text: 'Rolling without slipping: the wheel turned 10 radians while the car moved 300 units. Simplified model: constant speed, no slip.' },
 ];
 events.sort((a, b) => a.tick - b.tick);

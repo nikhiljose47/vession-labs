@@ -84,6 +84,24 @@ Author it in one local frame with closed cubic/quadratic paths, distinct region 
 licence; do not import raw SVG or web artwork (SVG assets are rejected by the player); set `reviewStatus` honestly.
 
 ## Geometry helpers (authoring only)
+
+`importRasterPng(bytes, { id, alt, provenance, rights })` from `raster-import.mjs` accepts only
+static, non-interlaced 8-bit RGB/RGBA PNGs within its byte and pixel limits. It returns sanitized
+PNG bytes, an existing-schema asset descriptor, and the original hash and caller-declared rights.
+Ancillary metadata is stripped; animation and RGB transparency chunks are refused. It fetches
+nothing and does not establish legal rights or human review. WebP import is not implemented.
+
+`rollingWheelEvents({ parts, wheels, distance, radius, startTick, duration })` from `motion.mjs`
+emits linear native translation and rotation tracks for a no-slip roll from zero motion offsets.
+Wheels must be named parts with their pivots at their centres; the normal compiler still validates
+references, overlapping tracks and scene duration. It is an authoring recipe, not tire physics.
+
+`collision1dEvents(...)` in `collision.mjs` emits native linear tracks for one ideal contact on a
+straight line. It takes millimetres, millimetres per second, kilograms, a milli restitution, and a
+board-units-per-metre scale. It refuses overlapping starts and contacts or displacements that cannot
+be represented exactly in the authored ticks and board units. `build-collision-demo.mjs` writes an
+unreviewed local example without overwriting an existing one; this is not a general physics engine.
+
 [`geometry.mjs`](geometry.mjs) returns plain native data: `sampleCurve`, `smoothPath` (Catmull-Rom to cubic commands, open or closed),
 `ellipsePath`, `gearPath` (simplified trapezoid teeth), `latticePoints`, `bondLine` and `moleculeParts` (atoms, trimmed bonds, label anchors).
 Inputs are finite and bounded (512 points, 60 teeth, 64 atoms); degenerate sizes throw. Example: the water entry was produced by

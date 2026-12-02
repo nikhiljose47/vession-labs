@@ -75,4 +75,22 @@ describe('R03 author-set pivot', () => {
     const turned = Array.from(host.querySelectorAll('g')).some((g) => /rotate\(90(?:\.0+)? 100 100\)/.test(g.getAttribute('transform') ?? ''));
     expect(turned).toBe(true);
   });
+
+  it('rotates an image around its rectangle centre and restores the same pivot on seek', async () => {
+    const source = JSON.parse(lesson([
+      { tick: 0, op: 'ADD', id: 'photo', kind: 'image', geom: ['photo', 100, 200, 80, 60, 0], style: { opacity: 500 } },
+      { tick: 0, op: 'ANIMATE', id: 'photo', property: 2, to: 900, duration: 50, easing: 0 },
+    ]));
+    source.assets = [{ id: 'photo', kind: 1, sha256: '0'.repeat(64), sizeBytes: 8,
+      mime: 'image/png', width: 2, height: 2, durationTicks: 0, alt: 'Test image' }];
+    const result = compile(JSON.stringify(source));
+    expect(result.diagnostics.filter((d) => d.severity === 'error')).toEqual([]);
+    const host = document.createElement('div'); document.body.append(host);
+    player = mountPlayer(host, result.lesson!);
+    expect(host.querySelector('[data-object-id="1"]')?.getAttribute('opacity')).toBe('0.5');
+    const rotation = () => Array.from(host.querySelectorAll('[transform]')).map((e) => e.getAttribute('transform')).join(' ');
+    await player.seek(5); expect(rotation()).toMatch(/rotate\(90(?:\.0+)? 140 230\)/);
+    await player.seek(2.5); expect(rotation()).toMatch(/rotate\(45(?:\.0+)? 140 230\)/);
+    await player.seek(5); expect(rotation()).toMatch(/rotate\(90(?:\.0+)? 140 230\)/);
+  });
 });

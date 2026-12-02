@@ -13,6 +13,18 @@ const element = (type: number, geom: unknown, flags = 0, values: unknown[] = [],
 const starter = compile(readFileSync(fileURLToPath(new URL('../../../lessons/fixtures/circle-starter.json', import.meta.url)), 'utf8')).lesson!;
 
 describe('geometry to SVG attributes', () => {
+  it('applies image opacity and rotation to verified images and their placeholders', () => {
+    const visual = { ...style(), opacity: 500, rotation: 900 };
+    const geom = [1, 100, 200, 80, 60, 0];
+    for (const url of [undefined, 'blob:verified']) {
+      expect(elementFor(T.IMAGE, geom, visual, [], url)?.attrs).toMatchObject({
+        opacity: 0.5, transform: 'rotate(90 140 230)',
+      });
+    }
+    const pivoted = { ...visual, pivotX: 110, pivotY: 210 };
+    expect(elementFor(T.IMAGE, geom, pivoted, [], 'blob:verified')?.attrs.transform).toBe('rotate(90 110 210)');
+  });
+
   it('maps a circle, with default paint', () => {
     expect(element(T.CIRCLE, [500, 350, 200])).toEqual({
       tag: 'circle',

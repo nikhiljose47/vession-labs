@@ -6,6 +6,27 @@ function integer(n, min, max, name) {
   if (!Number.isInteger(n) || n < min || n > max) throw new RangeError(name);
 }
 
+/** One linear, no-slip roll from zero motion offsets, in board units and authored ticks.
+ * Every wheel must be in parts and must have a centre pivot authored on its own object.
+ * The compiler still validates object existence, track overlap and scene duration.
+ */
+export function rollingWheelEvents({ parts, wheels, distance, radius, startTick, duration }) {
+  const validId = (id) => typeof id === 'string' && /^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$/.test(id);
+  if (!Array.isArray(parts) || parts.length < 1 || parts.length > 256 ||
+      parts.some((id) => !validId(id)) || new Set(parts).size !== parts.length) throw new RangeError('parts must contain 1..256 unique object ids');
+  if (!Array.isArray(wheels) || wheels.length < 1 || new Set(wheels).size !== wheels.length ||
+      wheels.some((id) => !parts.includes(id))) throw new RangeError('wheels must be unique members of parts');
+  integer(distance, -32768, 32768, 'distance');
+  integer(radius, 1, 32768, 'radius');
+  integer(startTick, 0, 8999, 'startTick');
+  integer(duration, 1, 9000 - startTick, 'duration');
+  const turn = Math.round(distance / radius * 1800 / Math.PI);
+  return [
+    ...parts.map((id) => ({ tick: startTick, op: 'ANIMATE', id, property: 1, to: [distance, 0], duration, easing: 0 })),
+    ...wheels.map((id) => ({ tick: startTick, op: 'ANIMATE', id, property: 2, to: turn, duration, easing: 0 })),
+  ];
+}
+
 /** Exact in-line crank-slider model; coordinates are quantized by the native evaluator. */
 export function crankSliderBindings({ pin, slider, cx, cy, radius, rodLength, periodTicks, startTick = 0, sliderHalfWidth = 0 }) {
   for (const n of [cx, cy, radius, rodLength, sliderHalfWidth]) {

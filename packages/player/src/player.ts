@@ -107,6 +107,7 @@ export class VessionPlayer {
   private readonly checkpointLog = new Set<string>();
   private readonly objectUrls = new Set<string>();
   private readonly pendingImageUrls = new Set<string>();
+  private readonly requestedImages = new Set<number>();
   private readonly imageResolver: PlayerOptions['resolveImageAsset'];
   private readonly resolvedImages = new Map<number, string>();
   private readonly resizeObserver: ResizeObserver | null;
@@ -1019,19 +1020,24 @@ export class VessionPlayer {
     const win = this.host.ownerDocument.defaultView;
     if (!this.imageResolver || !win?.URL?.createObjectURL || !win.crypto?.subtle) return;
     for (const object of frame.state.objects.values()) {
-      if (object.type !== 10 || this.resolvedImages.has(Number((object.geom as unknown[])[0]))) continue;
+      if (object.type !== 10 || !Array.isArray(object.geom)) continue;
       const assetId = Number((object.geom as unknown[])[0]);
+      if (this.requestedImages.has(assetId)) continue;
       const asset = this.lesson.assets.find((candidate) => candidate.id === assetId && candidate.kind === 1);
       if (!asset) continue;
+      this.requestedImages.add(assetId);
       try {
         const resolved = await this.imageResolver(assetId);
         if (!resolved || this.destroyed) continue;
+        const size = resolved instanceof Blob ? resolved.size : resolved.byteLength;
+        if (size !== asset.sizeBytes || size > 5_000_000) throw new Error('Image byte size or asset kind is invalid');
         const blob: Blob = resolved instanceof Blob ? resolved
           : resolved instanceof ArrayBuffer ? new Blob([resolved])
             : new Blob([resolved.slice().buffer]);
         const bytes = new Uint8Array(await blob.arrayBuffer());
         const verified = await verifyImageBytes(asset, this.lesson.strings, bytes,
           async (input) => new Uint8Array(await win.crypto.subtle.digest('SHA-256', input.slice().buffer as ArrayBuffer)));
+        if (this.destroyed) continue;
         if (blob.type && blob.type !== verified.mime) throw new Error('Image Blob MIME does not match its descriptor');
         const url = win.URL.createObjectURL(new Blob([verified.bytes.slice().buffer as ArrayBuffer], { type: verified.mime }));
         this.pendingImageUrls.add(url);
@@ -1048,7 +1054,7 @@ export class VessionPlayer {
         };
         image.onerror = () => { this.pendingImageUrls.delete(url); win.URL.revokeObjectURL(url); };
         image.src = url;
-      } catch (error) { this.dispatch('asseterror', { assetId, message: error instanceof Error ? error.message : 'Image validation failed' }); }
+      } catch (error) { if (!this.destroyed) this.dispatch('asseterror', { assetId, message: error instanceof Error ? error.message : 'Image validation failed' }); }
     }
   }
 

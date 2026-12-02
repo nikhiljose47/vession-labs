@@ -342,6 +342,18 @@
       "status": "IMPLEMENTED",
       "why": "vector2: independent opacity, even-odd fill, two-stop linear/radial gradients, rectangular inset clipping, uniform opacity mask. No arbitrary masks or group effects. Stroke corner join (miter/round/bevel, extended key 16, capability vector3) and authoring-only named layers (a lesson-level layers map resolved to integers) group clip windows (a clip shape on a group, capability clip2) and authoring-only scene transitions (a per-scene fade in/out lowered to REVEAL and ANIMATE, no crossfade) were added later.",
       "tested": "build only"
+    },
+    {
+      "capability": "Elliptical arc path command and compound paths",
+      "status": "IMPLEMENTED",
+      "why": "path2 (ADR 0059): command 5 [rx, ry, rotation, large, sweep, x, y] in PATH geometry, rendered as an SVG arc, sampled for MORPH and motion-along-path and for rotation pivots. Several move commands make a compound path; holes use fillRule 1. No arc on polygons, no per-arc style, no automatic conversion of existing paths.",
+      "tested": "unit and one Chromium check; touch and devices NOT RUN"
+    },
+    {
+      "capability": "Aligned multi-row derivations (DERIVATION)",
+      "status": "IMPLEMENTED",
+      "why": "Authoring-only (ADR 0060): 2-12 rows revealed one tick-list at a time, aligned on the relation sign, lowered to one formula plus SET_TEXT with phantom padding. The runtime reads the KaTeX columnalign and the accessible name omits unrevealed rows. No new opcode or capability beyond math. Typeset widths are the browser MathML layout; no word-level highlight of a changed row.",
+      "tested": "unit and one Chromium check; screen readers NOT RUN"
     }
   ],
   "expressionOperators": {

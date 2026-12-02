@@ -5,7 +5,7 @@ import { checkExpr } from './expr.js';
 import { COORD_LIMIT, type Ctx, isArr, isCoord, isDim, isInt } from './context.js';
 
 /** Path command op -> total array length including the op (spec 02 section 4). */
-const PATH_CMD_LENGTH: Readonly<Record<number, number>> = { 0: 3, 1: 3, 2: 5, 3: 7, 4: 1 };
+const PATH_CMD_LENGTH: Readonly<Record<number, number>> = { 0: 3, 1: 3, 2: 5, 3: 7, 4: 1, 5: 8 };
 
 /** Geometry array length per object type (spec 02 section 4, object kinds table). */
 export const GEOM_LENGTH: Readonly<Record<number, number>> = {
@@ -115,8 +115,16 @@ function checkPath(ctx: Ctx, cmds: CborValue, p: string): void {
     if (!isArr(c) || !isInt(c[0]) || PATH_CMD_LENGTH[c[0]] === undefined) return ctx.err('SCHEMA_INVALID', cp, 'invalid path command');
     if (c.length !== PATH_CMD_LENGTH[c[0]]) return ctx.err('SCHEMA_INVALID', cp, 'wrong path command length');
     // Count points, not commands: a cubic carries three coordinate pairs, close carries none.
-    ctx.totalPoints += (c.length - 1) / 2;
+    ctx.totalPoints += c[0] === 5 ? 1 : (c.length - 1) / 2;
     if (i === 0 && c[0] !== 0) ctx.err('SCHEMA_INVALID', `${p}/0`, 'first path command must be move');
+    if (c[0] === 5) {
+      // Elliptical arc (capability path2): [5, rx, ry, xAxisRotationDegrees, largeArc, sweep, x, y].
+      if (!isInt(c[1]) || c[1] < 1 || !isInt(c[2]) || c[2] < 1) ctx.err('SCHEMA_INVALID', cp, 'arc radii must be positive integers');
+      if (!isInt(c[3]) || c[3] < -360 || c[3] > 360) ctx.err('SCHEMA_INVALID', `${cp}/3`, 'arc axis rotation must be -360..360 degrees');
+      if ((c[4] !== 0 && c[4] !== 1) || (c[5] !== 0 && c[5] !== 1)) ctx.err('SCHEMA_INVALID', cp, 'arc large-arc and sweep flags must be 0 or 1');
+      for (const k of [1, 2, 6, 7]) if (!isCoord(c[k])) ctx.err('SCHEMA_INVALID', `${cp}/${k}`, 'coordinate out of range');
+      return;
+    }
     for (let k = 1; k < c.length; k++) if (!isCoord(c[k])) ctx.err('SCHEMA_INVALID', `${cp}/${k}`, 'coordinate out of range');
   });
 }

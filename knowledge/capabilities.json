@@ -38,7 +38,8 @@
     "expr2",
     "tween2",
     "camera2",
-    "clip2"
+    "clip2",
+    "path2"
   ],
   "mandatory": [
     "core2d",

@@ -1,7 +1,6 @@
 # Multi-line aligned derivations: authoring pattern and reveal plan
 
-Companion to [ADR 0041](../decisions/0041-aligned-derivations-typesetting.md). This is a plan,
-not a description of shipped behaviour. Nothing here has been rendered in a browser (NOT RUN);
+Companion to [ADR 0041](../decisions/0041-aligned-derivations-typesetting.md). This was a plan; the `DERIVATION` authoring construct (ADR 0060) now implements it, so use that rather than hand-writing the rows. The rest of this file is the original plan and rationale. Nothing here has been rendered in a browser (NOT RUN);
 the KaTeX parse results quoted below were measured in Node (PASS).
 
 ## 1. Shape of a derivation

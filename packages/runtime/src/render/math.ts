@@ -32,6 +32,25 @@ export function typesetMath(element: HTMLElement, source: string, fallback: stri
         if (/^(?:on|href|src|style)/i.test(attr.name)) node.removeAttribute(attr.name);
       }
     }
+    applyColumnAlignment(math);
     element.replaceChildren(element.ownerDocument.importNode(math, true));
   }).catch(() => { /* The readable fallback remains visible. */ });
+}
+
+/**
+ * MathML Core drops `columnalign`, so a browser centres every cell and an `aligned` derivation no
+ * longer lines up on its relation sign. KaTeX still writes the intended alignment as the table's
+ * `columnalign` ("right left" for `aligned`), so read it and set `text-align` on each cell. Only the
+ * three alignment keywords are accepted; anything else leaves the browser default.
+ */
+function applyColumnAlignment(math: Element): void {
+  for (const table of Array.from(math.querySelectorAll('mtable'))) {
+    const aligns = (table.getAttribute('columnalign') ?? '').split(/\s+/).filter((a) => a === 'left' || a === 'right' || a === 'center');
+    if (aligns.length === 0) continue;
+    for (const row of Array.from(table.children)) {
+      Array.from(row.children).forEach((cell, i) => {
+        if (cell.localName === 'mtd') (cell as HTMLElement).style.textAlign = aligns[i % aligns.length]!;
+      });
+    }
+  }
 }

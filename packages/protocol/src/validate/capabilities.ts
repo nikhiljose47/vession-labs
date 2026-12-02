@@ -41,8 +41,12 @@ export function deriveCapabilities(lesson: IrLesson): string[] {
 
   for (const scene of lesson.scenes) {
     const groups = new Set<number>(); // capability clip2: a clip shape on a group
+    const paths = new Set<number>(); // capability path2: an elliptical arc command (kind 5) in a path
+    const hasArc = (geom: CborValue | undefined): boolean => isArr(geom) && isArr(geom[0]) && geom[0].some((c) => isArr(c) && c[0] === 5);
     for (const e of scene.events) {
       if (e.opcode === Op.ADD && e.fields[1] === ObjectType.GROUP && typeof e.fields[0] === 'number') groups.add(e.fields[0]);
+      if (e.opcode === Op.ADD && e.fields[1] === ObjectType.PATH) { if (typeof e.fields[0] === 'number') paths.add(e.fields[0]); if (hasArc(e.fields[4])) caps.add('path2'); }
+      if ((e.opcode === Op.SET_GEOM || e.opcode === Op.MORPH) && typeof e.fields[0] === 'number' && paths.has(e.fields[0]) && hasArc(e.fields[1])) caps.add('path2');
       if ((e.opcode === Op.ADD || e.opcode === Op.PATCH_STYLE) && typeof e.fields[0] === 'number' && groups.has(e.fields[0])) {
         const hasClipKey = (value: CborValue): boolean => value instanceof Map ? [...value.keys()].some((key) => key === 13) : Array.isArray(value) && value.some(hasClipKey);
         if (e.fields.some(hasClipKey)) caps.add('clip2');

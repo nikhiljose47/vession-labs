@@ -3,8 +3,8 @@
   "rule": "quoted-name-reference-v2",
   "disclaimer": "Name references only. Not proof a test ran, passed or exercises the capability; a person reviews the listed files.",
   "summary": {
-    "total": 34,
-    "referenced": 28,
+    "total": 35,
+    "referenced": 29,
     "unreferenced": [
       "audio-tts",
       "model3d",
@@ -449,6 +449,15 @@
     },
     {
       "capability": "clip2",
+      "mandatory": false,
+      "status": "referenced",
+      "tests": [
+        "packages/authoring/test/h-batch.test.ts"
+      ],
+      "fixtures": []
+    },
+    {
+      "capability": "path2",
       "mandatory": false,
       "status": "referenced",
       "tests": [

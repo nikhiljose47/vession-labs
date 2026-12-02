@@ -90,3 +90,51 @@ describe('clipping a group (capability clip2)', () => {
     expect(JSON.stringify(r.lesson)).not.toContain('clip2');
   });
 });
+
+describe('elliptical arc command and compound paths (capability path2)', () => {
+  const path = (cmds: unknown[], extra: Record<string, unknown> = {}) => ({ tick: 0, op: 'ADD', id: 'p', kind: 'path', geom: [cmds], style: { color: 'black' }, ...extra });
+  it('an arc declares path2; a path without one does not', () => {
+    const r = compile(base({}, [path([[0, 0, 0], [5, 10, 10, 0, 0, 1, 20, 0]])]));
+    expect(errors(r)).toEqual([]);
+    expect(JSON.stringify(r.lesson)).toContain('path2');
+    expect(JSON.stringify(compile(base({}, [path([[0, 0, 0], [1, 20, 0]])])).lesson)).not.toContain('path2');
+  });
+  it.each([
+    ['a flag of 2', [5, 10, 10, 0, 2, 1, 20, 0]],
+    ['a zero radius', [5, 0, 10, 0, 0, 1, 20, 0]],
+    ['a rotation past 360', [5, 10, 10, 361, 0, 1, 20, 0]],
+    ['a wrong length', [5, 10, 10, 0, 0, 1, 20]],
+  ])('refuses %s', (_name, arc) => {
+    expect(errors(compile(base({}, [path([[0, 0, 0], arc])]))).length).toBeGreaterThan(0);
+  });
+  it('a compound path (several contours) compiles with even-odd fill and no path2', () => {
+    const r = compile(base({}, [path([[0, 0, 0], [1, 100, 0], [1, 100, 100], [4], [0, 30, 30], [1, 70, 30], [1, 70, 70], [4]], { style: { color: 'black', fill: 'red', extended: { fillRule: 1 } } })]));
+    expect(errors(r)).toEqual([]);
+    expect(JSON.stringify(r.lesson)).not.toContain('path2');
+  });
+});
+
+describe('DERIVATION (authoring only)', () => {
+  const rows = [['v', 'u + at'], ['t', '\\frac{v-u}{a}'], ['s', '<=', 'ut']];
+  const d = (extra: Record<string, unknown> = {}) => ({ tick: 0, op: 'DERIVATION', id: 'd', rows, at: [5, 10], ...extra });
+  it('lowers to one formula and one SET_TEXT per later row, with no new capability', () => {
+    const r = compile(base({}, [d()]));
+    expect(errors(r)).toEqual([]);
+    const text = JSON.stringify(r.lesson);
+    expect(text).not.toContain('path2');
+    expect(r.lesson!.scenes[0]!.events.filter((e) => e.opcode === Op.SET_TEXT).length).toBe(2);
+  });
+  it.each([
+    ['the wrong number of ticks', { at: [5] }],
+    ['ticks out of order', { at: [10, 5] }],
+    ['a tick at the derivation tick', { at: [0, 10] }],
+    ['one row', { rows: [['a', 'b']], at: [] }],
+    ['an unknown relation', { rows: [['a', '??', 'b'], ['c', 'd']] }],
+    ['an alignment marker', { rows: [['a & b', 'c'], ['d', 'e']] }],
+    ['a phantom', { rows: [['a', '\\phantom{x}'], ['d', 'e']] }],
+    ['an include', { rows: [['a', '\\input{x}'], ['d', 'e']] }],
+    ['an empty right side', { rows: [['a', ' '], ['d', 'e']] }],
+  ])('refuses %s', (_name, extra) => {
+    expect(errors(compile(base({}, [d(extra)]))).length).toBeGreaterThan(0);
+  });
+});

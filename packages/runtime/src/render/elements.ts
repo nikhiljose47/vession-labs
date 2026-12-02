@@ -1,6 +1,7 @@
 import { ObjectType as T, type CborValue, type ResolvedStyle } from '@vession/protocol';
 import { diagramFontSize, fontFamily, paintOf } from '../layout/style-css.js';
 import type { Point } from '../layout/viewport.js';
+import { arcPoints } from '../arc.js';
 import { evaluateExpression } from '../expr.js';
 import { primitive3d } from './primitive3d.js';
 
@@ -48,9 +49,17 @@ export function rotationPivot(type: number, geom: CborValue): Point | null {
   if (type === T.POLYGON && Array.isArray(g[0])) {
     for (const q of g[0].slice(0, 4096)) if (Array.isArray(q)) pts.push([Number(q[0]) || 0, Number(q[1]) || 0]);
   } else if (type === T.PATH && Array.isArray(g[0])) {
+    let cursor: [number, number] = [0, 0];
     for (const c of g[0].slice(0, 4096)) {
       if (!Array.isArray(c) || c.length < 3) continue;
+      if (c[0] === 5) {
+        // An arc contributes its sampled outline, so the pivot is the centre of what is drawn, not of its end points.
+        const end: [number, number] = [Number(c[6]) || 0, Number(c[7]) || 0];
+        for (const q of arcPoints(cursor, Number(c[1]) || 0, Number(c[2]) || 0, Number(c[3]) || 0, c[4] === 1, c[5] === 1, end, 16)) pts.push(q);
+        cursor = end; continue;
+      }
       for (let i = 1; i + 1 < c.length; i += 2) pts.push([Number(c[i]) || 0, Number(c[i + 1]) || 0]);
+      cursor = [Number(c[c.length - 2]) || 0, Number(c[c.length - 1]) || 0];
     }
   } else return null;
   if (pts.length === 0) return { x: 0, y: 0 };
@@ -59,7 +68,7 @@ export function rotationPivot(type: number, geom: CborValue): Point | null {
 }
 
 /** Path commands (spec 02 section 4): 0 move, 1 line, 2 quadratic, 3 cubic, 4 close. */
-const PATH_LETTERS: Readonly<Record<number, string>> = { 0: 'M', 1: 'L', 2: 'Q', 3: 'C', 4: 'Z' };
+const PATH_LETTERS: Readonly<Record<number, string>> = { 0: 'M', 1: 'L', 2: 'Q', 3: 'C', 4: 'Z', 5: 'A' };
 
 export function pathData(commands: CborValue): string {
   if (!Array.isArray(commands)) return '';
@@ -68,7 +77,9 @@ export function pathData(commands: CborValue): string {
     if (!Array.isArray(c) || typeof c[0] !== 'number') continue;
     const letter = PATH_LETTERS[c[0]];
     if (letter === undefined) continue;
-    parts.push(c.length > 1 ? `${letter}${c.slice(1).map((v) => round(Number(v) || 0)).join(' ')}` : letter);
+    // Arc flags (indices 4 and 5) are snapped to 0/1: a morph can interpolate them to a fraction, which SVG rejects.
+    const values = c[0] === 5 ? c.map((v, i) => (i === 4 || i === 5 ? (Number(v) >= 0.5 ? 1 : 0) : v)) : c;
+    parts.push(c.length > 1 ? `${letter}${values.slice(1).map((v) => round(Number(v) || 0)).join(' ')}` : letter);
   }
   return parts.join(' ');
 }

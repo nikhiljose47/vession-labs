@@ -3,6 +3,7 @@ import {
   type CborValue, type Color, type Diagnostic, type ErrorCode, type IrAsset, type IrEvent, type IrLesson,
   type IrNarration, type IrQuestion, type IrScene, type IrSimulation, type Style,
 } from '@vession/protocol';
+import { expandDerivation } from './derivation.js';
 import { AUTHORING_OPS, EXTENDED_KEYS, KIND_NAMES, OP_FIELD_KEYS } from './fields.js';
 import type { SourceExtendedStyle, SourceLesson, SourceScene, SourceStyle } from './source.js';
 
@@ -42,8 +43,7 @@ export function lower(source: SourceLesson): Lowered {
  * Generated events carry j = -1. An author's own opacity animation or reveal on the same object is
  * rejected by the normal validator, so a clash is reported rather than silently overridden.
  */
-function transitionEvents(s: SourceScene): { e: SourceScene['events'][number]; j: number }[] {
-  const out = s.events.map((e, j) => ({ e, j }));
+function transitionEvents(s: SourceScene, out: { e: SourceScene['events'][number]; j: number }[]): { e: SourceScene['events'][number]; j: number }[] {
   const fadeIn = s.transition?.in ?? 0, fadeOut = s.transition?.out ?? 0;
   if (fadeIn <= 0 && fadeOut <= 0) return out;
   const isRoot = (e: SourceScene['events'][number]) => e.op === 'ADD' && (e['parent'] === null || e['parent'] === undefined);
@@ -236,7 +236,7 @@ class Lowerer {
     const objects: SceneObjects = { bySlug: new Map(), nextId: 1 };
     this.sceneObjects[i] = objects;
     const events: IrEvent[] = [{ tick: 0, opcode: Op.SCENE_INIT, fields: [this.str(s.title, `${sp}/title`), 0, view[0], view[1]] }];
-    transitionEvents(s).forEach(({ e, j }) => {
+    this.expandDerivations(s, sp).forEach(({ e, j }) => {
       const ir = this.event(e, j >= 0 ? `${sp}/events/${j}` : `${sp}/transition`, objects, i);
       // Binding problems are reported on SIM_START; remember which simulation it names.
       if (ir.opcode === Op.SIM_START && typeof ir.fields[0] === 'number' && ir.fields[0] > 0) {
@@ -246,6 +246,24 @@ class Lowerer {
     });
     this.eventOps[i] = events.map((e) => e.opcode);
     return { id: i + 1, durationTicks: s.durationTicks, events };
+  }
+
+  /** Expand `DERIVATION` events (ADR 0060) and apply the scene transition; generated events carry j = -1. */
+  private expandDerivations(s: SourceScene, sp: string): { e: SourceScene['events'][number]; j: number }[] {
+    const list: { e: SourceScene['events'][number]; j: number }[] = [];
+    let expandedAny = false;
+    s.events.forEach((e, j) => {
+      if (e.op !== 'DERIVATION') { list.push({ e, j }); return; }
+      expandedAny = true;
+      const expanded = expandDerivation(e);
+      if ('message' in expanded) { this.err('SCHEMA_INVALID', `${sp}/events/${j}`, expanded.message); return; }
+      // Row 1 keeps the authored index for diagnostics; the later steps are generated.
+      expanded.events.forEach((g, k) => list.push({ e: g, j: k === 0 ? j : -1 }));
+    });
+    // Stable by tick, so a derivation step lands among the authored events of the same moment in author order.
+    // Only when a derivation was expanded: otherwise authored order is kept so ordering errors still surface.
+    if (expandedAny) list.sort((a, b) => a.e.tick - b.e.tick);
+    return transitionEvents(s, list);
   }
 
   /** A layer is an integer, or a name from the lesson's `layers` map. */

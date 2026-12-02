@@ -150,6 +150,10 @@ const EVENTS: Schema[] = [
   event('CAMERA_FOLLOW', {
     region: viewportRegion, id: slug, zoom: int, duration: nonNeg, easing: between(0, 3),
   }, ['region', 'id', 'zoom', 'duration', 'easing']),
+  event('DERIVATION', {
+    id: slug, rows: { type: 'array', minItems: 2, maxItems: 12, items: { type: 'array', minItems: 2, maxItems: 3, items: { type: 'string', maxLength: 160 } } },
+    at: list(nonNeg), region: between(2, 4), order: nonNeg,
+  }, ['id', 'rows', 'at']),
   event('HIGHLIGHT', { id: slug, color, width: pos, duration: pos }, ['id', 'color', 'width', 'duration']),
   event('LAYOUT', { mode: between(0, 3) }, ['mode']),
   event('SIM_START', { sim: slug, policy: between(0, 2) }, ['sim', 'policy']),

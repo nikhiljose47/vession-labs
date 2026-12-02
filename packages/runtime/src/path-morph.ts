@@ -31,6 +31,8 @@ export const MAX_PATH_COMMANDS = 1024;
 export const MAX_FLOW_SEGMENTS = 128;
 export const MAX_FLOW_POINTS = 8192;
 
+import { arcPoints } from './arc.js';
+
 export class PathMorphError extends Error {
   constructor(message: string) { super(message); this.name = 'PathMorphError'; }
 }
@@ -42,7 +44,7 @@ function validatePoint(p: Point): void {
 }
 const samePoint = (a: Point, b: Point): boolean => a.x === b.x && a.y === b.y;
 
-/** A path command on the wire: `[kind, ...coords]`. Kind: 0 M, 1 L, 2 Q, 3 C, 4 Z. */
+/** A path command on the wire: `[kind, ...coords]`. Kind: 0 M, 1 L, 2 Q, 3 C, 4 Z, 5 A (arc: rx ry rotation large sweep x y). */
 export type PathCommand = [number, ...number[]];
 
 /* ------------------------------------------------- Bézier length and sampling */
@@ -102,10 +104,10 @@ export function flattenPath(commands: readonly PathCommand[]): { points: Point[]
     if (!Array.isArray(cmd)) throw new PathMorphError('path command must be an array');
     const kind = cmd[0];
     const coords = cmd.slice(1);
-    const arities = [2, 2, 4, 6, 0];
-    if (!Number.isInteger(kind) || kind < 0 || kind > 4) throw new PathMorphError(`unknown path command ${kind}`);
+    const arities = [2, 2, 4, 6, 0, 7];
+    if (!Number.isInteger(kind) || kind < 0 || kind > 5) throw new PathMorphError(`unknown path command ${kind}`);
     if (coords.length !== arities[kind]) throw new PathMorphError(`command ${kind} has invalid coordinate count`);
-    for (let j = 0; j < coords.length; j += 2) validatePoint({ x: coords[j]!, y: coords[j + 1]! });
+    if (kind !== 5) for (let j = 0; j < coords.length; j += 2) validatePoint({ x: coords[j]!, y: coords[j + 1]! });
     if (kind === 0 && i > 0) throw new PathMorphError('multiple subpaths are unsupported; do not invent connecting lines');
     if (i > 0 && commands[i - 1]![0] === 4) throw new PathMorphError('commands after Close are unsupported');
     if (kind === 0) {
@@ -132,6 +134,11 @@ export function flattenPath(commands: readonly PathCommand[]): { points: Point[]
       const sampled = cubicSamples(current, p1, p2, p3);
       for (let j = 1; j < sampled.length; j++) emit(sampled[j]!);
       current = p3;
+    } else if (kind === 5) {
+      const end: [number, number] = [coords[5]!, coords[6]!];
+      validatePoint({ x: end[0], y: end[1] });
+      for (const q of arcPoints([current.x, current.y], coords[0]!, coords[1]!, coords[2]!, coords[3] === 1, coords[4] === 1, end, BEZIER_SAMPLES)) emit({ x: q[0], y: q[1] });
+      current = { x: end[0], y: end[1] };
     } else if (kind === 4) {
       // Close: line back to the most recent Move.
       emit(moveStart);

@@ -148,7 +148,7 @@ listed below is required for that op unless stated otherwise.
 | `line` | `[x1, y1, x2, y2]` |
 | `rect` | `[x, y, w, h, cornerRadius]` |
 | `ellipse` | `[cx, cy, rx, ry]` |
-| `path` | `[commands]` — each command `[0,x,y]` move, `[1,x,y]` line, `[2,cx,cy,x,y]` quadratic, `[3,c1x,c1y,c2x,c2y,x,y]` cubic, `[4]` close. The first must be a move. |
+| `path` | `[commands]` — each command `[0,x,y]` move, `[1,x,y]` line, `[2,cx,cy,x,y]` quadratic, `[3,c1x,c1y,c2x,c2y,x,y]` cubic, `[4]` close, `[5,rx,ry,rot,large,sweep,x,y]` elliptical arc (capability `path2`, ADR 0059). The first must be a move. |
 | `polygon` | `[[[x,y], ...], closed]` |
 | `diagramText` | `[x, y, text, anchor]` — anchor 0 start, 1 middle, 2 end. `y` is the text **baseline**. |
 | `reflowText` | `[region, order, text]` — flowing text outside the diagram. |
@@ -165,7 +165,7 @@ listed below is required for that op unless stated otherwise.
 
 A `path` draws anything that is not a circle, line or box: an organ, an aerofoil, a vessel, a leaf, a bracket. Verified against the live schema, validator and renderer:
 
-- Commands: `[0,x,y]` move, `[1,x,y]` line, `[2,cx,cy,x,y]` quadratic, `[3,c1x,c1y,c2x,c2y,x,y]` cubic, `[4]` close. The first command must be a move; at most 4096 commands per path.
+- Commands: `[0,x,y]` move, `[1,x,y]` line, `[2,cx,cy,x,y]` quadratic, `[3,c1x,c1y,c2x,c2y,x,y]` cubic, `[4]` close, `[5,rx,ry,rot,large,sweep,x,y]` elliptical arc to `x,y` (radii whole numbers >= 1, `rot` -360..360 degrees, `large` and `sweep` 0 or 1; `sweep` 1 turns clockwise on screen; radii too small are scaled up as in SVG). Several move commands make a compound path; give a hole the extended style `fillRule: 1` (even-odd). The first command must be a move; at most 4096 commands per path.
 - Coordinates are in the scene's `view` box. To reuse a shape, author it in one local frame and expand it (scale, offset) while writing the JSON. The format has no instancing, so every copy is its own object with its own `id`.
 - A **closed** path with a `fill` is a selectable region: the whole filled shape receives a tap. An open path is hit only on its stroke. Give every region a distinct `id`.
 - Fill is the browser's default **nonzero** rule. There is no even-odd rule, hole, clip, mask or gradient. For a cut-away or a chamber, draw the outer shape first and the inner shape on top (higher `layer`) with a different fill.
@@ -720,7 +720,7 @@ time-zero (solved) values. Seek and restart re-solve deterministically on the on
 Unreviewed native draft: `local/lessons/circuit-playback.json`. Browser, touch,
 screen-reader, device and teaching review NOT RUN.
 
-## Added in this batch (ADRs 0051-0058)
+## Added in this batch (ADRs 0051-0060)
 
 - **`ANIMATE` / `ANIMATE_REPEAT` property 6 and 7** (capability `tween2`, ADR 0053): `to` is a palette index 0-7 or `[r,g,b]`; 6 tweens the stroke/text colour, 7 the fill (a shape with no fill takes the target at once).
 - **Named layers** (ADR 0054): `"layers": {"front": 5}` at the top level, then `"layer": "front"`. Authoring only; compiles to the integer.
@@ -728,3 +728,5 @@ screen-reader, device and teaching review NOT RUN.
 - **Expression ops 17-20** (ADR 0052, capability `expr2`): asin, acos, atan (milli degrees) and pow.
 - **Beam template 18** (ADR 0051, capability `statics1`).
 
+- **Path arc command `[5,...]`** (capability `path2`, ADR 0059): elliptical arcs and compound paths (several `[0,x,y]` sub-paths, `fillRule: 1` for holes) for maps and scientific outlines. Arcs morph and move along like other commands.
+- **`DERIVATION`** (authoring only, ADR 0060): `{"op":"DERIVATION","id":"d","tick":0,"rows":[["v","u + at"],["t","rel","..."]],"at":[10,20]}` shows 2-12 rows one at a time, aligned on the relation sign (`=`, `<`, `>`, `<=`, `>=`, `~`, `=>`, `<=>`; default `=`). `at` has one tick per row after the first. Sides are TeX without `&`, row breaks, `phantom` or macros. Lowers to a `formula` and `SET_TEXT`; no new opcode.

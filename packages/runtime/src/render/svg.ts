@@ -224,9 +224,40 @@ export class SvgRenderer {
   }
 }
 
-/** Small safe fallback: remove TeX control syntax and retain its readable operands. */
+/** Remove every `\phantom{...}` group, balanced. Phantom text is invisible, so it must not be announced either. */
+function withoutPhantoms(source: string): string {
+  const marker = '\\phantom';
+  let out = '', i = 0;
+  while (i < source.length) {
+    const at = source.indexOf(marker, i);
+    if (at < 0) { out += source.slice(i); break; }
+    out += source.slice(i, at);
+    let j = at + marker.length;
+    while (source[j] === ' ') j++;
+    if (source[j] !== '{') { i = j; continue; }
+    let depth = 0;
+    for (; j < source.length; j++) {
+      if (source[j] === '{') depth++;
+      else if (source[j] === '}' && --depth === 0) { j++; break; }
+    }
+    i = j;
+  }
+  return out;
+}
+
+/**
+ * Small safe fallback: remove TeX control syntax and retain its readable operands. An `aligned`
+ * derivation reads as its revealed rows, separated by semicolons: not-yet-revealed (phantom) rows
+ * are dropped, so a screen reader never announces a step the student has not been shown.
+ */
 export function readableMath(source: string): string {
-  return source.slice(0, 16_384)
+  const visible = withoutPhantoms(source.slice(0, 16_384));
+  if (visible.includes('\\begin{aligned}')) {
+    return visible.replace(/\\(?:begin|end)\{aligned\}/g, '').split('\\\\')
+      .map((row) => readableMath(row.replace(/&/g, ' ')).replace(/\s+/g, ' ').trim())
+      .filter((row) => row.length > 0 && !/^[=<>≤≥≈]$/.test(row)).join('; ');
+  }
+  return visible
     .replace(/\\(cdot|times)\b/g, ' · ')
     .replace(/\\pi\b/g, 'π').replace(/\\theta\b/g, 'θ')
     .replace(/\\alpha\b/g, 'α').replace(/\\beta\b/g, 'β')

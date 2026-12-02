@@ -1,4 +1,5 @@
 import { ObjectType as T, type CborValue } from '@vession/protocol';
+import { arcPoints } from './arc.js';
 
 /** A point on a followed path, with the heading of the path there. */
 export interface PathSample { x: number; y: number; angleTenths: number }
@@ -56,6 +57,10 @@ export function pathPolyline(type: number, geom: CborValue): [number, number][] 
           ? quadratic(cursor, [n(command[1]), n(command[2])], end, t)
           : cubic(cursor, [n(command[1]), n(command[2])], [n(command[3]), n(command[4])], end, t));
       }
+      cursor = end;
+    } else if (op === 5) {
+      const end: [number, number] = [n(command[6]), n(command[7])];
+      for (const q of arcPoints(cursor, n(command[1]), n(command[2]), n(command[3]), command[4] === 1, command[5] === 1, end, SAMPLES_PER_CURVE)) points.push(q);
       cursor = end;
     } else if (op === 4 && points.length > 0) {
       points.push([...points[0]!] as [number, number]);

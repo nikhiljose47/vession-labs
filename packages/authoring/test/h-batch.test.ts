@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { compile } from '@vession/authoring';
+import { Op } from '@vession/protocol';
 
 const base = (extra: Record<string, unknown>, events: unknown[]): string => JSON.stringify({
   schemaVersion: 1, metadata: { lessonId: 'h-batch', revision: 1, title: 't', locale: 'en', classLevel: 9, subject: 'Mathematics', chapter: 'c', division: 'd', objectives: ['o'], sourceRefs: ['s'], layout: 0 },
@@ -50,5 +51,26 @@ describe('CAMERA_FOLLOW (capability camera2)', () => {
   it('refuses a missing object and a zoom outside 1000..8000', () => {
     expect(errors(compile(base({}, [add(), follow({ id: 'ghost' })]))).length).toBeGreaterThan(0);
     expect(errors(compile(base({}, [add(), follow({ zoom: 500 })]))).length).toBeGreaterThan(0);
+  });
+});
+
+describe('scene transition (authoring only)', () => {
+  const withTransition = (transition: unknown, events: unknown[]) => JSON.stringify({
+    schemaVersion: 1, metadata: { lessonId: 'h-trans', revision: 1, title: 't', locale: 'en', classLevel: 9, subject: 'Mathematics', chapter: 'c', division: 'd', objectives: ['o'], sourceRefs: ['s'], layout: 0 },
+    main: ['s'], scenes: [{ id: 's', title: 'S', view: [600, 400], durationTicks: 100, transition, events }],
+  });
+  it('lowers to a REVEAL fade-in and an opacity ANIMATE fade-out, with no capability', () => {
+    const r = compile(withTransition({ in: 20, out: 20 }, [add()]));
+    expect(errors(r)).toEqual([]);
+    const ops = r.lesson!.scenes[0]!.events.map((e) => e.opcode);
+    expect(ops).toContain(Op.REVEAL);
+    expect(ops).toContain(Op.ANIMATE);
+    expect(JSON.stringify(r.lesson)).not.toContain('camera2');
+  });
+  it('adds nothing when no transition is declared, and skips an object deleted before the fade-out', () => {
+    expect(compile(withTransition(undefined, [add()])).lesson!.scenes[0]!.events.map((e) => e.opcode)).not.toContain(Op.REVEAL);
+    const gone = compile(withTransition({ out: 20 }, [add(), { tick: 10, op: 'DELETE', id: 'a' }]));
+    expect(errors(gone)).toEqual([]);
+    expect(gone.lesson!.scenes[0]!.events.map((e) => e.opcode)).not.toContain(Op.ANIMATE);
   });
 });

@@ -197,6 +197,7 @@ export const LESSON_SCHEMA: Schema = {
       minItems: 1,
       items: record({
         id: slug, title: text, durationTicks: pos, view: tuple(pos, pos),
+        transition: record({ in: nonNeg, out: nonNeg }, []),
         events: {
           type: 'array',
           items: {

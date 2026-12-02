@@ -36,6 +36,43 @@ export function lower(source: SourceLesson): Lowered {
   return new Lowerer(source).run();
 }
 
+/**
+ * Expand `scene.transition` into ordinary events (no new opcode, no capability). Root objects added at tick 0
+ * get a REVEAL fade-in; root objects still alive `out` ticks before the end get an opacity ANIMATE to 0.
+ * Generated events carry j = -1. An author's own opacity animation or reveal on the same object is
+ * rejected by the normal validator, so a clash is reported rather than silently overridden.
+ */
+function transitionEvents(s: SourceScene): { e: SourceScene['events'][number]; j: number }[] {
+  const out = s.events.map((e, j) => ({ e, j }));
+  const fadeIn = s.transition?.in ?? 0, fadeOut = s.transition?.out ?? 0;
+  if (fadeIn <= 0 && fadeOut <= 0) return out;
+  const isRoot = (e: SourceScene['events'][number]) => e.op === 'ADD' && (e['parent'] === null || e['parent'] === undefined);
+  const outStart = s.durationTicks - fadeOut;
+  const roots = new Set<string>();
+  for (const { e } of out) {
+    if (e.tick > outStart) break;
+    if (isRoot(e)) roots.add(String(e['id']));
+    else if (e.op === 'DELETE') roots.delete(String(e['id']));
+    else if (e.op === 'CLEAR') roots.clear();
+  }
+  const generated: { e: SourceScene['events'][number]; at: number }[] = [];
+  if (fadeIn > 0) {
+    for (const { e } of out) {
+      if (e.tick === 0 && isRoot(e)) generated.push({ e: { tick: 0, op: 'REVEAL', id: e['id'], duration: fadeIn, mode: 2 }, at: 0 });
+    }
+  }
+  if (fadeOut > 0 && outStart > 0) {
+    for (const slug of roots) generated.push({ e: { tick: outStart, op: 'ANIMATE', id: slug, property: 4, to: 0, duration: fadeOut, easing: 0 }, at: outStart });
+  }
+  // Insert each generated event after every authored event at or before its tick, so ordering holds.
+  for (const g of generated) {
+    let at = out.length;
+    while (at > 0 && out[at - 1]!.e.tick > g.at) at--;
+    out.splice(at, 0, { e: g.e, j: -1 });
+  }
+  return out;
+}
+
 class Lowerer {
   private readonly diags: Diagnostic[] = [];
   private readonly strings: string[] = [];
@@ -199,8 +236,8 @@ class Lowerer {
     const objects: SceneObjects = { bySlug: new Map(), nextId: 1 };
     this.sceneObjects[i] = objects;
     const events: IrEvent[] = [{ tick: 0, opcode: Op.SCENE_INIT, fields: [this.str(s.title, `${sp}/title`), 0, view[0], view[1]] }];
-    s.events.forEach((e, j) => {
-      const ir = this.event(e, `${sp}/events/${j}`, objects, i);
+    transitionEvents(s).forEach(({ e, j }) => {
+      const ir = this.event(e, j >= 0 ? `${sp}/events/${j}` : `${sp}/transition`, objects, i);
       // Binding problems are reported on SIM_START; remember which simulation it names.
       if (ir.opcode === Op.SIM_START && typeof ir.fields[0] === 'number' && ir.fields[0] > 0) {
         this.simStartSource.set(`${i}:${events.length}`, ir.fields[0] - 1);

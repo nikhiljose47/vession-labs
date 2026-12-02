@@ -135,6 +135,21 @@
             "minItems": 2,
             "items": false
           },
+          "transition": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [],
+            "properties": {
+              "in": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "out": {
+                "type": "integer",
+                "minimum": 0
+              }
+            }
+          },
           "events": {
             "type": "array",
             "items": {

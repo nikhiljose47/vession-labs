@@ -47,6 +47,8 @@ export interface SourceScene {
   title: string;
   durationTicks: number;
   view?: [number, number];
+  /** Authoring-only fade in/out of the scene's root objects, lowered to existing REVEAL and ANIMATE events (ticks). */
+  transition?: { in?: number; out?: number };
   events: SourceEvent[];
 }
 

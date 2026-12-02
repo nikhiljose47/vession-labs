@@ -340,7 +340,7 @@
     {
       "capability": "Vector effects (fill-rule, gradients, clipping, independent fill/stroke opacity)",
       "status": "IMPLEMENTED",
-      "why": "vector2: independent opacity, even-odd fill, two-stop linear/radial gradients, rectangular inset clipping, uniform opacity mask. No arbitrary masks or group effects. Stroke corner join (miter/round/bevel, extended key 16, capability vector3) and authoring-only named layers (a lesson-level layers map resolved to integers) were added later.",
+      "why": "vector2: independent opacity, even-odd fill, two-stop linear/radial gradients, rectangular inset clipping, uniform opacity mask. No arbitrary masks or group effects. Stroke corner join (miter/round/bevel, extended key 16, capability vector3) and authoring-only named layers (a lesson-level layers map resolved to integers) and authoring-only scene transitions (a per-scene fade in/out lowered to REVEAL and ANIMATE, no crossfade) were added later.",
       "tested": "build only"
     }
   ],
@@ -492,7 +492,7 @@
     "vectorPaint": {
       "status": "IMPLEMENTED",
       "tested": "build only",
-      "detail": "vector2: independent opacity, even-odd fill, two-stop linear/radial gradients, rectangular inset clipping, uniform opacity mask. No arbitrary masks or group effects. Stroke corner join (miter/round/bevel, extended key 16, capability vector3) and authoring-only named layers (a lesson-level layers map resolved to integers) were added later."
+      "detail": "vector2: independent opacity, even-odd fill, two-stop linear/radial gradients, rectangular inset clipping, uniform opacity mask. No arbitrary masks or group effects. Stroke corner join (miter/round/bevel, extended key 16, capability vector3) and authoring-only named layers (a lesson-level layers map resolved to integers) and authoring-only scene transitions (a per-scene fade in/out lowered to REVEAL and ANIMATE, no crossfade) were added later."
     },
     "assemblies": {
       "status": "IMPLEMENTED",

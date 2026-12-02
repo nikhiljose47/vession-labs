@@ -1,0 +1,70 @@
+{
+  "rubricVersion": "vession-rubric-1",
+  "note": "Proposed default weights and thresholds from the quality-upgrade specification. They are defaults to be tuned, not measured results. Changing any weight or band requires a new rubricVersion; reports with different versions are never compared.",
+  "bands": [
+    { "min": 0, "label": "Needs attention" },
+    { "min": 50, "label": "Can improve" },
+    { "min": 70, "label": "Good" },
+    { "min": 85, "label": "Strong" }
+  ],
+  "scores": {
+    "VQS": {
+      "name": "Lesson quality",
+      "short": "VQS",
+      "improve": "Improve lesson",
+      "criteria": [
+        { "id": "vqs.correctness", "label": "Teaching is correct", "weight": 25, "verifiableBy": ["human"], "passCondition": "A person (or a cited reference) has checked the claims, numbers and geometry the lesson actually makes." },
+        { "id": "vqs.clarity", "label": "Clear order of ideas", "weight": 20, "verifiableBy": ["human"], "passCondition": "A person has watched the scene sequence and found each idea introduced before it is used." },
+        { "id": "vqs.readability", "label": "Easy to read pictures and words", "weight": 20, "verifiableBy": ["player", "human"], "passCondition": "Text and diagrams do not collide or clip in the real player at the checked sizes." },
+        { "id": "vqs.motion", "label": "Movement that explains", "weight": 15, "verifiableBy": ["player", "human"], "passCondition": "Moving content visibly serves the objective when played in the real player." },
+        { "id": "vqs.interaction", "label": "Things the learner can try", "weight": 10, "verifiableBy": ["player", "human"], "passCondition": "Each interaction responds correctly and offers a keyboard route and a skip path." },
+        { "id": "vqs.access", "label": "Works for every learner and screen", "weight": 10, "verifiableBy": ["player", "human"], "passCondition": "Text size, contrast, images with descriptions and small screens have been checked." }
+      ]
+    },
+    "PQS": {
+      "name": "Prompt quality",
+      "short": "PQS",
+      "improve": "Improve prompt",
+      "staticMaxRating": 3,
+      "criteria": [
+        { "id": "pqs.goals", "label": "Who is learning and what they should understand", "weight": 20, "verifiableBy": ["static", "human"] },
+        { "id": "pqs.sequence", "label": "Order, length and practice", "weight": 20, "verifiableBy": ["static", "human"] },
+        { "id": "pqs.visual", "label": "How it should look", "weight": 15, "verifiableBy": ["static", "human"] },
+        { "id": "pqs.motion", "label": "What should move and what the learner can try", "weight": 15, "verifiableBy": ["human"] },
+        { "id": "pqs.compat", "label": "Asks only for what Vession can do", "weight": 20, "verifiableBy": ["static", "human"] },
+        { "id": "pqs.output", "label": "What to hand back and how to check it", "weight": 10, "verifiableBy": ["static", "human"] }
+      ]
+    },
+    "CUS": {
+      "name": "Use of Vession tools",
+      "short": "CUS",
+      "improve": "Find useful tools",
+      "criteria": [
+        { "id": "cus.visual", "family": "visual", "label": "Pictures, labels and graphs", "weight": 25, "verifiableBy": ["player", "human"], "ops": ["ADD", "SET_TEXT", "SET_GEOM", "PATCH_STYLE"] },
+        { "id": "cus.motion", "family": "motion", "label": "Movement that teaches", "weight": 20, "verifiableBy": ["player", "human"], "ops": ["ANIMATE", "ANIMATE_REPEAT", "REVEAL", "MORPH", "PATH_FOLLOW"] },
+        { "id": "cus.connected", "family": "connected", "label": "Connected parts and simulations", "weight": 20, "verifiableBy": ["player", "human"], "ops": ["ANCHOR", "REPARENT", "SIM_START", "SET_VAR", "EMIT"] },
+        { "id": "cus.interaction", "family": "interaction", "label": "Learner actions and questions", "weight": 20, "verifiableBy": ["player", "human"], "ops": ["INTERACT", "QUESTION_SHOW", "BRANCH"] },
+        { "id": "cus.focus", "family": "focus", "label": "Focus and scene layout", "weight": 10, "verifiableBy": ["player", "human"], "ops": ["FOCUS", "CAMERA", "LAYOUT", "HIGHLIGHT", "SET_LAYER", "RESET_CAMERA"] },
+        { "id": "cus.reuse", "family": "reuse", "label": "Reusing shared objects", "weight": 5, "verifiableBy": ["player", "human"], "ops": [], "kinds": ["group", "assembly"] }
+      ],
+      "relevanceSignals": {
+        "motion": "move|moving|motion|rotate|rotat|orbit|slide|flow|travel|path|grow|change over|animat|spin|swing",
+        "connected": "simulat|parameter|variable|depends on|relationship|connected|force|velocity|pressure|circuit|current|projectile",
+        "interaction": "drag|try|explore|vary|slider|tap|choose|predict|practi[sc]e|question|quiz|check",
+        "focus": "zoom|focus|highlight|compare|emphasi[sz]e|closer",
+        "reuse": "repeat|same shape|many copies|template|catalog"
+      }
+    }
+  },
+  "unsupportedRequests": [
+    { "pattern": "freehand|handwrit|draw (?:your|their) (?:own )?answer", "capability": "Freehand drawing or handwriting answers" },
+    { "pattern": "drag(?:ging)? terms|rearrange (?:the )?equation|manipulate (?:the )?equation", "capability": "Manipulate equations by dragging terms" },
+    { "pattern": "two-finger pan|gesture pan|pinch.?pan", "capability": "Gesture pan" },
+    { "pattern": "science experiment|virtual lab", "capability": "Interactive science experiments" }
+  ],
+  "thresholds": {
+    "idleGapTicks": 300,
+    "payloadTargetBytes": 102400,
+    "staticScoringP95Ms": 200
+  }
+}

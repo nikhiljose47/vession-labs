@@ -3,6 +3,7 @@
 // nothing is parsed as HTML or evaluated.
 import { decodeLessonStrict } from '@vession/codec';
 import { mountPlayer } from '@vession/player';
+import { initBriefPlan } from './brief-plan.js';
 import { initQualityPanel } from './quality-ui.js';
 
 const TOKEN = document.querySelector('meta[name="console-token"]')?.getAttribute('content') ?? '';
@@ -1012,7 +1013,7 @@ function qSay(id, text, kind = '') { const el = $(id); if (el) { el.textContent 
 async function canonBuild() {
   return api('/api/authoring-prompt', {
     grade: $('canon-grade').value, locale: $('canon-locale').value, minutes: $('canon-minutes').value,
-    objectives: $('canon-objectives').value, chapter: $('canon-chapter').value, feedback: $('canon-feedback').value,
+    objectives: $('canon-objectives').value, plan: $('canon-plan').value, chapter: $('canon-chapter').value, feedback: $('canon-feedback').value,
   });
 }
 function canonNote(r) {
@@ -1212,6 +1213,7 @@ async function refreshQuality() {
 }
 setTimeout(() => { updateVqi(); refreshAiStatus(); refreshQuality(); }, 0);
 
+initBriefPlan({ $ });
 qualityPanel = initQualityPanel({ $, api, getRef: () => state.ref, getPlayer: () => state.player, openPlayer });
 qualityPanel.refresh('start', { immediate: true });
 

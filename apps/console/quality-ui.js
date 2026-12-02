@@ -7,13 +7,40 @@
 
 const WORDS = { 0: 'Missing or failing', 1: 'Major gaps', 2: 'Partly good', 3: 'Meets the goal', 4: 'Excellent' };
 const FAMILY_BY_CRITERION = { 'cus.visual': 'visual', 'cus.motion': 'motion', 'cus.connected': 'connected', 'cus.interaction': 'interaction', 'cus.focus': 'focus', 'cus.reuse': 'reuse' };
-const BRIEF_FIELDS = { grade: 'canon-grade', locale: 'canon-locale', minutes: 'canon-minutes', objectives: 'canon-objectives', chapter: 'canon-chapter', feedback: 'canon-feedback' };
+const BRIEF_FIELDS = { grade: 'canon-grade', locale: 'canon-locale', minutes: 'canon-minutes', objectives: 'canon-objectives', plan: 'canon-plan', chapter: 'canon-chapter', feedback: 'canon-feedback' };
 const TITLES = {
   VQS: { name: 'Lesson', ask: 'Is it good to learn from?', button: 'See lesson details' },
   PQS: { name: 'Prompt', ask: 'Is your brief clear for the AI?', button: 'See prompt details' },
   CUS: { name: 'Tools', ask: 'Does it use the right features?', button: 'See tool details' },
 };
 const FIRST_FIX = 3;
+const FEEDBACK_HEADER = 'Fix these in the lesson (from the quality check):';
+const FEEDBACK_MAX = 3800;
+
+/**
+ * The computer-found problems as plain feedback lines for the next AI draft. Only lesson-side problems
+ * and engine limits (as "do not use"); problems with the brief itself are fixed in the brief, and
+ * "needs a person" items are not instructions. Pure; returns [] when there is nothing to say.
+ */
+export function fixesAsFeedback(report) {
+  if (!report) return [];
+  const out = [];
+  for (const d of report.diagnostics) {
+    if (d.kind === 'PQS' || d.severity === 'review' || d.verification === 'unassessed') continue;
+    if (d.severity === 'engine-gap') out.push(`- Do not rely on "${d.simpleMessage.replace(/^This tool is not ready in the engine: /, '').replace(/\.$/, '')}" (engine limit); use a simpler passive alternative.`);
+    else out.push(`- ${d.simpleMessage} ${d.hint}`);
+  }
+  return [...new Set(out)];
+}
+/** Append only the lines that are not already there; never rewrite the teacher's own text. */
+export function appendFeedback(current, lines) {
+  const have = String(current ?? '');
+  const fresh = lines.filter((l) => !have.includes(l));
+  if (fresh.length === 0) return { text: have, added: 0 };
+  const base = have.includes(FEEDBACK_HEADER) || have.trim() === '' ? have.trimEnd() : `${have.trimEnd()}\n\n`;
+  const text = `${base ? `${base}\n` : ''}${have.includes(FEEDBACK_HEADER) ? '' : `${FEEDBACK_HEADER}\n`}${fresh.join('\n')}`.trimStart();
+  return { text: text.slice(0, FEEDBACK_MAX), added: fresh.length };
+}
 
 function el(tag, props = {}, ...kids) {
   const node = document.createElement(tag);
@@ -271,6 +298,17 @@ export function initQualityPanel({ $, api, getRef, getPlayer, openPlayer }) {
     } catch { say('Could not read the loaded lesson.'); }
   }
 
+  function sendFixesToFeedback() {
+    const field = $('canon-feedback');
+    const lines = fixesAsFeedback(ui.report);
+    if (!field || lines.length === 0) { say('Nothing to send: the computer found no lesson problems.'); return; }
+    const { text, added } = appendFeedback(field.value, lines);
+    if (added === 0) { say('Those fixes are already in Teacher feedback.'); return; }
+    field.value = text; field.dispatchEvent(new Event('input', { bubbles: true }));
+    field.scrollIntoView?.({ block: 'center' }); field.focus();
+    say(`Added ${added} fix${added === 1 ? '' : 'es'} to Teacher feedback. Press Copy complete prompt, then ask the AI for a new draft.`);
+  }
+
   function detailNode(r) {
     const s = scoreOf(ui.kind);
     const wrap = el('div', { id: 'q-detail', class: 'q-detail', role: 'region', 'aria-label': `Details: ${TITLES[ui.kind].name}` });
@@ -285,6 +323,7 @@ export function initQualityPanel({ $, api, getRef, getPlayer, openPlayer }) {
       const ul = el('ul', { class: 'q-list' });
       for (const d of (ui.showAll ? fixes : fixes.slice(0, FIRST_FIX))) ul.append(issueNode(d));
       wrap.append(ul);
+      if (fixesAsFeedback(r).length > 0) wrap.append(el('button', { type: 'button', id: 'q-to-feedback', text: 'Add these fixes to the prompt feedback', onclick: sendFixesToFeedback }));
       if (fixes.length > FIRST_FIX) wrap.append(el('button', { type: 'button', text: ui.showAll ? 'Show fewer' : `Show all ${fixes.length}`, onclick: () => { ui.showAll = !ui.showAll; render(); } }));
     }
     const open = s.criteria.filter((c) => c.applicability !== 'not-applicable' && c.verification !== 'verified');

@@ -63,10 +63,16 @@
               </div>
               <label for="canon-objectives">Learning objectives (one per line)</label>
               <textarea id="canon-objectives" rows="3" spellcheck="true" style="white-space:pre-wrap;font:inherit"></textarea>
+              <details id="plan-box" class="kit-parts">
+                <summary>Lesson plan per objective (optional; gives richer lessons)</summary>
+                <p class="muted" style="margin:2px 0">One group per objective line above. Say what to draw, what should move, what the learner can try, and how to check it. Leave blank what does not apply.</p>
+                <div id="plan-host"></div>
+              </details>
+              <textarea id="canon-plan" hidden aria-hidden="true" tabindex="-1"></textarea>
               <label for="canon-chapter">Chapter content (the only source of curriculum facts)</label>
               <textarea id="canon-chapter" rows="4" spellcheck="true" style="white-space:pre-wrap;font:inherit"></textarea>
               <div class="grid3">
-                <div><label for="canon-feedback">Teacher feedback to apply (optional)</label><input id="canon-feedback" type="text"></div>
+                <div><label for="canon-feedback">Teacher feedback to apply (optional)</label><textarea id="canon-feedback" rows="2" spellcheck="true" style="white-space:pre-wrap;font:inherit"></textarea></div>
                 <div><label for="kit-extra">Anything else (optional)</label><input id="kit-extra" type="text" placeholder="Curriculum, must-cover points&hellip;"></div>
               </div>
               <p id="kit-subject-note" class="muted" style="margin:2px 0"></p>

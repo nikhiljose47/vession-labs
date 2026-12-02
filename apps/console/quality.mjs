@@ -121,7 +121,7 @@ const num = (v, lo, hi, d) => { const n = Number(v); return Number.isFinite(n) ?
 export function buildAuthoringPrompt(root, brief = {}) {
   const b = {
     chapter: clean(brief.chapter, 60_000), grade: clean(brief.grade, 80), objectives: clean(brief.objectives, 3000),
-    locale: clean(brief.locale, 20) || 'en-IN', minutes: num(brief.minutes, 1, 15, 6), feedback: clean(brief.feedback, 4000),
+    locale: clean(brief.locale, 20) || 'en-IN', minutes: num(brief.minutes, 1, 15, 6), feedback: clean(brief.feedback, 4000), plan: clean(brief.plan, 8000),
     title: clean(brief.title, 200),
   };
   const warnings = [];
@@ -146,6 +146,7 @@ export function buildAuthoringPrompt(root, brief = {}) {
     `Title: ${b.title || '(choose a short title)'}\nGrade/level: ${b.grade || '[not supplied]'}\nLocale: ${b.locale}\nTarget duration: ${b.minutes} minutes (${b.minutes * 600} ticks in total across scenes)`,
     `Learning objectives:\n${fence(b.objectives || '[not supplied]')}`,
     `Chapter content (the only source of curriculum facts):\n${fence(b.chapter || '[not supplied]')}`,
+    b.plan ? `Lesson plan per objective (the teacher's intent: draw, move, learner action, check question; follow it, and use only features marked IMPLEMENTED above):\n${fence(b.plan)}` : '',
     b.feedback ? `Teacher feedback to apply:\n${fence(b.feedback)}` : '',
   ].filter(Boolean);
   const text = `${parts.join('\n\n')}\n`;

@@ -44,8 +44,8 @@ const clipShapeOf = (host: Element, wrapper: Element | null) => {
 };
 
 describe('H-C clip shape: validator lifetime rules', () => {
-  it('refuses to clip a group (the style would be dead) and a clip shape that is already in use as one', () => {
-    expect(errors([win(), group(), clip(0, 'g')])).toMatch(/group cannot be clipped/);
+  it('accepts clipping a group (capability clip2, ADR 0058) and refuses a clip shape that is already in use as one', () => {
+    expect(errors([win(), group(), clip(0, 'g')])).toBe('');
     // win clips panel; making win itself clipped later would nest.
     expect(errors([win(), panel(), { tick: 0, op: 'ADD', id: 'other', kind: 'circle', geom: [0, 0, 9] }, clip(), clip(0, 'win', 'other')]))
       .toMatch(/already used as a clip shape/);

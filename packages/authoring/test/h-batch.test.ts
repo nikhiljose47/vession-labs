@@ -74,3 +74,19 @@ describe('scene transition (authoring only)', () => {
     expect(gone.lesson!.scenes[0]!.events.map((e) => e.opcode)).not.toContain(Op.ANIMATE);
   });
 });
+
+describe('clipping a group (capability clip2)', () => {
+  const win = { tick: 0, op: 'ADD', id: 'win', kind: 'rect', geom: [150, 100, 300, 200, 0] };
+  const group = { tick: 0, op: 'ADD', id: 'g', kind: 'group', geom: [0, 0, 600, 400, 0, 600, 400] };
+  const clipG = { tick: 1, op: 'PATCH_STYLE', id: 'g', style: { extended: { clipShape: 'win' } } };
+  it('is accepted and declares clip2 (and vector3)', () => {
+    const r = compile(base({}, [win, group, clipG]));
+    expect(errors(r)).toEqual([]);
+    expect(JSON.stringify(r.lesson)).toContain('clip2');
+  });
+  it('clipping an ordinary shape needs vector3 only, not clip2', () => {
+    const r = compile(base({}, [win, add({ id: 'c' }), { tick: 1, op: 'PATCH_STYLE', id: 'c', style: { extended: { clipShape: 'win' } } }]));
+    expect(errors(r)).toEqual([]);
+    expect(JSON.stringify(r.lesson)).not.toContain('clip2');
+  });
+});

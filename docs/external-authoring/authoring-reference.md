@@ -105,7 +105,7 @@ listed below is required for that op unless stated otherwise.
 
 | `op` | Fields | Meaning |
 |---|---|---|
-| `ADD` | `id`, `kind`, `geom`, optional `parent` (slug or null), `layer` (int), `style` | Create an object. See §5, §6. |
+| `ADD` | `id`, `kind`, `geom`, optional `parent` (slug or null), `layer` (int, or a name from the lesson's top-level `layers` map, ADR 0054), `style` | Create an object. See §5, §6. |
 | `SET_GEOM` | `id`, `geom` | Replace the whole typed geometry. Cancels a running `MORPH`. |
 | `PATCH_STYLE` | `id`, `style` | Change style properties; a `null` value resets that property to its default. |
 | `SET_VISIBLE` | `id`, `visible` (bool) | Hide/show without deleting. |
@@ -119,6 +119,7 @@ listed below is required for that op unless stated otherwise.
 | `MORPH` | `id`, `geom`, `duration`, `easing` | Interpolate to another geometry of the **same type and topology**. |
 | `FOCUS` | `id` (slug or null to reset), `duration`, `dim` 0–1000 | Dim everything else. |
 | `CAMERA` | `region` (0, 5 or 6), `cx`, `cy`, `zoom`, `duration`, `easing` | Zoom 1000–8000 permille. |
+| `CAMERA_FOLLOW` | `region` (0, 5 or 6), `id` (a root object), `zoom`, `duration`, `easing` | Capability `camera2` (ADR 0056). Eases to the object, then keeps it centred while it moves. A later `CAMERA` or `RESET_CAMERA` ends it. |
 | `RESET_CAMERA` | `region` (0, 5 or 6) | |
 | `HIGHLIGHT` | `id`, `color`, `width` ≥ 1, `duration` ≥ 1 | Transient outline overlay; does not change the object's own style. |
 | `LAYOUT` | `mode` 0–3 | 0 adaptive, 1 diagram only, 2 text only, 3 compare. |
@@ -213,7 +214,7 @@ the diagram on top below that.
 | `rotation` | signed tenths of a degree | 0 |
 | `dash` | array of positive integers; `[]` is solid | solid |
 | `fontSize` | `[0, token 0..7]` or `[1, size]` | body / 24 logical units for diagram text |
-| `extended` | `{ fontWeight: 400\|600\|700, fontRole: 0..3, alt: string, lineCap: 0..2 }` | regular, sans |
+| `extended` | `{ fontWeight: 400\|600\|700, fontRole: 0..3, alt: string, lineCap: 0..2, lineJoin: 0..2 (0 miter, 1 round, 2 bevel; capability `vector3`) }` | regular, sans |
 
 Palette: `black` `#000000`, `white` `#FFFFFF`, `blue` `#0057B8`, `red` `#C62828`, `green` `#007A42`,
 `orange` `#B84D00`, `purple` `#6A1B9A`, `teal` `#007C83`. Font tokens: 0 body, 1 small, 2 subtitle,
@@ -535,7 +536,7 @@ another object and the styled object is drawn only where that shape covers it. R
 checked by `vession validate`: the shape is added **before** it is referenced; it is a
 `circle`, `rect`, `ellipse`, `path` or `polygon`; it has the **same parent** as the clipped
 object; it is not itself clipped, and a shape in use cannot be clipped later (no nesting);
-an object cannot clip itself; a group cannot be clipped. Set it with
+an object cannot clip itself; a group can be clipped (capability `clip2`, ADR 0058) and is then shown through the window as one unit. Set it with
 `ADD` or `PATCH_STYLE`. Because `extended` is replaced as a whole, a later `PATCH_STYLE`
 whose `extended` omits `clipShape` removes the clip. The shape stays an ordinary object:
 it is drawn as authored, so hide it (`SET_VISIBLE`) or give it no stroke if only the
@@ -718,3 +719,12 @@ as ordinary label values. SIM_END reset=false freezes them; reset=true restores 
 time-zero (solved) values. Seek and restart re-solve deterministically on the one clock.
 Unreviewed native draft: `local/lessons/circuit-playback.json`. Browser, touch,
 screen-reader, device and teaching review NOT RUN.
+
+## Added in this batch (ADRs 0051-0058)
+
+- **`ANIMATE` / `ANIMATE_REPEAT` property 6 and 7** (capability `tween2`, ADR 0053): `to` is a palette index 0-7 or `[r,g,b]`; 6 tweens the stroke/text colour, 7 the fill (a shape with no fill takes the target at once).
+- **Named layers** (ADR 0054): `"layers": {"front": 5}` at the top level, then `"layer": "front"`. Authoring only; compiles to the integer.
+- **Scene transition** (ADR 0057): `"transition": {"in": 20, "out": 20}` on a scene. A fade in/out of root objects (not caption text), lowered to `REVEAL` and `ANIMATE`. Not a crossfade.
+- **Expression ops 17-20** (ADR 0052, capability `expr2`): asin, acos, atan (milli degrees) and pow.
+- **Beam template 18** (ADR 0051, capability `statics1`).
+

@@ -173,6 +173,9 @@ function buildNode(
     // own alpha multiplies with it exactly once and overlapping children do not show through.
     if (samples.opacity !== 1) node.opacity = samples.opacity;
     node.children = drawOrder(state, object.id).map((child) => buildNode(state, child, geometry, strings, imageUrls, samplesFor, node.highlight));
+    // Capability clip2: a group is shown through its clip window as one unit, outside its own motion transform.
+    const groupClip = clipShapeSpec(state, object, object.style.clipShape ?? 0, geometry, strings, samplesFor);
+    if (groupClip) node.clip = { id: `vession-clip-${object.id}`, shape: groupClip };
     return node;
   }
   const style = { ...object.style, opacity: Math.round(samples.opacity * 1000), rotation: samples.motion.rotation ?? object.style.rotation, ...(samples.motion.color ? { color: Uint8Array.from(samples.motion.color) } : {}), ...(samples.motion.fill ? { fill: Uint8Array.from(samples.motion.fill) } : {}) };
@@ -239,11 +242,11 @@ const CLIP_SHAPE_TYPES: readonly number[] = [T.CIRCLE, T.RECT, T.ELLIPSE, T.PATH
  * The drawable region for a clipped object, or null when it is unclipped. The shape is drawn from
  * its own sampled geometry (so a morph or a simulation binding moves the window) in the same
  * parent coordinates as the clipped object. A missing, wrong-typed, itself-clipped or wrong-parent
- * target, or a group owner, leaves the object unclipped rather than failing a frame, and the shape
+ * target leaves the object unclipped rather than failing a frame, and the shape
  * cannot recurse.
  */
 function clipShapeSpec(state: SceneState, owner: SceneObject, clipId: number, geometry: (o: SceneObject) => CborValue, strings: readonly string[], samplesFor: (o: SceneObject) => SampledObject): ElementSpec | null {
-  if (clipId === 0 || clipId === owner.id || owner.type === T.GROUP) return null;
+  if (clipId === 0 || clipId === owner.id) return null;
   const shape = state.objects.get(clipId);
   if (!shape || shape.parent !== owner.parent || !CLIP_SHAPE_TYPES.includes(shape.type) || (shape.style.clipShape ?? 0) !== 0) return null;
   // The window follows the shape's own sampled motion too (translate, scale and rotation), so an

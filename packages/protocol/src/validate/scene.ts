@@ -272,7 +272,6 @@ class SceneChecker {
     const at = this.at(i);
     const target = this.objs.get(clip);
     if (clip === owner.selfId) return this.ctx.err('SEMANTIC_INVALID', at, 'an object cannot be its own clip shape');
-    if (owner.type === T.GROUP) this.ctx.err('SEMANTIC_INVALID', at, 'a group cannot be clipped by a clip shape (clip its members instead)');
     if (this.clipUsers.get(owner.selfId)?.size) this.ctx.err('SEMANTIC_INVALID', at, 'an object that is already used as a clip shape cannot itself be clipped (no nested clipping)');
     if (!target) return this.ctx.err('REFERENCE_INVALID', at, `clip shape ${clip} does not exist (add it before it is referenced)`);
     if (!CLIP_SHAPE_TYPES.includes(target.type)) this.ctx.err('SEMANTIC_INVALID', at, 'a clip shape must be a circle, rect, ellipse, path or polygon');

@@ -37,7 +37,8 @@
     "statics1",
     "expr2",
     "tween2",
-    "camera2"
+    "camera2",
+    "clip2"
   ],
   "mandatory": [
     "core2d",

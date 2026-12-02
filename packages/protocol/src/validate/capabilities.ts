@@ -40,7 +40,13 @@ export function deriveCapabilities(lesson: IrLesson): string[] {
   if (lesson.simulations.some((sim) => sim.bindings.some((b) => usesScientificOps(b.expr)))) caps.add('expr2');
 
   for (const scene of lesson.scenes) {
+    const groups = new Set<number>(); // capability clip2: a clip shape on a group
     for (const e of scene.events) {
+      if (e.opcode === Op.ADD && e.fields[1] === ObjectType.GROUP && typeof e.fields[0] === 'number') groups.add(e.fields[0]);
+      if ((e.opcode === Op.ADD || e.opcode === Op.PATCH_STYLE) && typeof e.fields[0] === 'number' && groups.has(e.fields[0])) {
+        const hasClipKey = (value: CborValue): boolean => value instanceof Map ? [...value.keys()].some((key) => key === 13) : Array.isArray(value) && value.some(hasClipKey);
+        if (e.fields.some(hasClipKey)) caps.add('clip2');
+      }
       if (e.opcode === Op.ADD && e.fields[1] === ObjectType.GRAPH) {
         const geom = e.fields[4];
         const series = isArr(geom) ? geom[10] : undefined;

@@ -19,7 +19,7 @@
     "test": "vitest run",
     "test:e2e": "npm run build && node tools/quality/smoke-browser.mjs",
     "audit": "node tools/quality/check-boundaries.mjs",
-    "test:catalog": "node --test lessons/catalog/svg-to-catalog.test.mjs",
+    "test:catalog": "node --test lessons/catalog/svg-to-catalog.test.mjs lessons/catalog/instantiate.test.mjs",
     "catalog:check": "node tools/quality/catalog-manifest.mjs --check",
     "registry:check": "node tools/quality/sync-capabilities.mjs --check",
     "evidence:check": "node tools/quality/capability-evidence.mjs --check",

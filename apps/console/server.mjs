@@ -194,8 +194,8 @@ function qualityInputs(body) {
   try { const v = sourceText ? JSON.parse(sourceText) : null; source = v && typeof v === 'object' && !Array.isArray(v) ? v : null; } catch { source = null; }
   const b = body.brief && typeof body.brief === 'object' ? body.brief : {};
   const brief = {};
-  for (const k of ['grade', 'objectives', 'chapter', 'minutes', 'feedback', 'title', 'locale']) brief[k] = typeof b[k] === 'string' || typeof b[k] === 'number' ? String(b[k]).slice(0, 60_000) : '';
-  const typed = ['grade', 'objectives', 'chapter', 'feedback', 'title'].some((k) => brief[k].trim() !== '');
+  for (const k of ['grade', 'objectives', 'chapter', 'minutes', 'feedback', 'title', 'locale', 'plan']) brief[k] = typeof b[k] === 'string' || typeof b[k] === 'number' ? String(b[k]).slice(0, 60_000) : '';
+  const typed = ['grade', 'objectives', 'chapter', 'feedback', 'title', 'plan'].some((k) => brief[k].trim() !== '');
   return { ref, sourceText, source, brief, promptText: typed ? buildAuthoringPrompt(ROOT, brief).text : '' };
 }
 function qualityReport(body) {
@@ -408,7 +408,7 @@ function aboutMeta() {
 
 function allowedStatic(pathname) {
   if (pathname === '/node_modules/katex/dist/katex.mjs') return pathname.slice(1);
-  if (['/apps/console/console.js', '/apps/console/quality-ui.js', '/apps/console/console.css', '/apps/console/about.js', '/apps/console/about.css'].includes(pathname)) return pathname.slice(1);
+  if (['/apps/console/console.js', '/apps/console/quality-ui.js', '/apps/console/brief-plan.js', '/apps/console/console.css', '/apps/console/about.js', '/apps/console/about.css'].includes(pathname)) return pathname.slice(1);
   if (/^\/apps\/console\/assets\/(?:0[1-8]-[a-z]+|09-engine-pipeline|10-performance-snapshot|11-roadmap)\.svg$/.test(pathname)) return pathname.slice(1);
   if (/^\/apps\/console\/prompt-kit\/(index\.json|0[1-3]-[A-Z-]+\.md|subjects\/[0-5][0-9]-[a-z-]+\.md)$/.test(pathname)) return pathname.slice(1);
   if (pathname === '/docs/external-authoring/authoring-reference.md') return pathname.slice(1);

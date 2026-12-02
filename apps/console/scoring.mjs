@@ -267,11 +267,11 @@ const lineCount = (t) => String(t ?? '').split(/\r?\n/).map((x) => x.trim()).fil
 
 function buildPqs(def, ctx) {
   const { brief, promptText, registry, rubric, ratings, promptHash, evidenceList, diagnostics, stale } = ctx;
-  const provided = promptText && promptText.length > 0 && brief && ['chapter', 'grade', 'objectives', 'title', 'feedback'].some((k) => field(brief, k) !== '');
+  const provided = promptText && promptText.length > 0 && brief && ['chapter', 'grade', 'objectives', 'title', 'feedback', 'plan'].some((k) => field(brief, k) !== '');
   const max = def.staticMaxRating ?? 3;
   const out = [];
   const has = (needle) => typeof promptText === 'string' && promptText.includes(needle);
-  const userText = norm(`${field(brief, 'objectives')} ${field(brief, 'feedback')} ${field(brief, 'title')}`);
+  const userText = norm(`${field(brief, 'objectives')} ${field(brief, 'plan')} ${field(brief, 'feedback')} ${field(brief, 'title')}`);
   for (const d of def.criteria) {
     let c = unassessed(d, { applicabilityReason: '' });
     const diag = (id, p) => diagnostics.push({ id: `${d.id}.${id}`, criterionId: d.id, kind: 'PQS', verification: 'verified', objectIds: [], ...p });

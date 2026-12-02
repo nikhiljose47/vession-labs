@@ -49,3 +49,51 @@ export function particleFlow({ ids, path, startTick = 0, endTick, periodTicks, r
   });
   return events.sort((a, b) => a.tick - b.tick);
 }
+
+/** Node and depth count of an expression, against the protocol limits (128 nodes, depth 16). */
+export function expressionSize(expr) {
+  let nodes = 0;
+  const walk = (e, depth) => {
+    nodes++;
+    let deepest = depth;
+    if (e[0] === 0 || e[0] === 1) return deepest;
+    for (let i = 1; i < e.length; i++) deepest = Math.max(deepest, walk(e[i], depth + 1));
+    return deepest;
+  };
+  const depth = walk(expr, 1);
+  return { nodes, depth };
+}
+
+/**
+ * Two-link arm solved by inverse kinematics, compiled to existing expression ops (needs capability
+ * `expr2` for ACOS and ATAN). The target is given as two expressions in absolute board pixels, for
+ * example variable leaves `[1, id]` bound to a slider or a dragged handle.
+ *
+ * Bounded domain, stated up front: the first link must be longer than the second (l1 > l2), and the
+ * target must lie to the RIGHT of the shoulder (target x > shoulder x), because the angle uses a
+ * single arctangent. A target out of reach, or on the wrong side, makes the evaluator report an
+ * error instead of drawing a wrong pose. `branch` -1 is elbow up, +1 elbow down (screen y down).
+ */
+export function twoLinkArmBindings({ shoulder, l1, l2, branch = -1, targetX, targetY, elbow, upper, fore }) {
+  const [sx, sy] = shoulder;
+  for (const n of [sx, sy, l1, l2]) if (!Number.isFinite(n) || Math.abs(n) > 10000) throw new RangeError('arm dimensions');
+  if (!(l2 > 0 && l1 > l2)) throw new RangeError('l1 must exceed l2, both positive');
+  if (branch !== 1 && branch !== -1) throw new RangeError('branch must be 1 or -1');
+  const sub = (a, b) => [3, a, b];
+  const div = (a, b) => [5, a, b];
+  const tx = sub(targetX, constant(sx)), ty = sub(targetY, constant(sy));
+  const cosB = div(sub(add(mul(tx, tx), mul(ty, ty)), constant(l1 * l1 + l2 * l2)), constant(2 * l1 * l2));
+  // l2 * sin(B) = branch * l2 * sqrt(1 - cos(B)^2); folding the sign into the constant saves a level.
+  const inner = div(mul(constant(branch * l2), [6, sub(constant(1), mul(cosB, cosB))]), add(constant(l1), mul(constant(l2), cosB)));
+  // Zero times sqrt(tx): an error when the target is left of the shoulder, otherwise it adds nothing.
+  const side = mul(constant(0), [6, tx]);
+  const angle = sub([19, div(ty, tx)], [19, inner]);
+  const ex = add(add(constant(sx), side), mul(constant(l1), [8, angle]));
+  const ey = add(add(constant(sy), side), mul(constant(l1), [7, angle]));
+  for (const e of [ex, ey]) {
+    const { nodes, depth } = expressionSize(e);
+    if (nodes > 128 || depth > 16) throw new RangeError(`arm expression too large (${nodes} nodes, depth ${depth}); use simpler target expressions`);
+  }
+  return [[elbow, 1, ex], [elbow, 2, ey], [upper, 6, ex], [upper, 7, ey], [fore, 4, ex], [fore, 5, ey],
+    [fore, 6, targetX], [fore, 7, targetY]];
+}

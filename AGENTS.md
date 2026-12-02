@@ -60,7 +60,7 @@ Rules that bind an agent:
   devices and screen readers remain unverified — never report them as PASS.
 
 The earlier v0.1 instruction to skip all tests is **spent**. `npm run check` before and after, and new
-behaviour needs a test, as everywhere else in this file.
+behaviour needs a test, as everywhere else in this file (written at the end of a batch, see Working style).
 
 ## Lessons authored outside this repository
 
@@ -263,6 +263,13 @@ Audio never enters the browser packages, Angular, or the lesson schema.
 - **Lean verification:** per task run a few focused tests, build, typecheck and the boundary audit, then
   a full `npm run check` before a commit. Exhaustive, fuzz and benchmark work belongs to the F-phase
   audit; note in the ADR what you deferred.
+- **ADRs and tests come last (owner instruction, 2026-12-02):** while building a feature batch, write
+  the code, registry and focused runtime checks only. Do not write ADRs or new test cases per task.
+  When the batch is finished, write the missing ADRs together at the end, each short and high level
+  (what changed, why, wire/version/capability effect, limits, what is NOT RUN), then add the test
+  cases. Keep a running list of owed ADRs and tests in your status messages so none is forgotten.
+  This changes the timing, not the requirement: a wire change is not releasable and a batch is not
+  done until its ADR and tests exist. Never describe a feature as tested before the tests exist.
 - **Flag model needs:** before a risky task (seek, clock, 3D, audio sync, agent safety) say whether a
   stronger model is warranted.
 - **Commits:** only when the owner asks. Write the message to a file and use `git commit -F`.
@@ -278,4 +285,6 @@ Audio never enters the browser packages, Angular, or the lesson schema.
 ## Definition of done
 
 A change is done only when `npm run check` passes (with output reported), new behaviour has a
-test, any wire/ADR-governed change has its ADR, and anything unrun is stated as NOT RUN.
+test, any wire/ADR-governed change has its ADR, and anything unrun is stated as NOT RUN. Within a
+feature batch the ADRs and tests are written at the end of the batch (see Working style), and the
+batch is not done until they exist.

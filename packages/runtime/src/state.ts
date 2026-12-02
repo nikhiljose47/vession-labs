@@ -12,6 +12,10 @@ export interface Motion {
   rotation: number | null;
   /** Property 4: animated opacity, or null while the style's opacity applies. */
   opacity: number | null;
+  /** Property 6 (capability tween2): animated stroke/text colour as RGB, or null while the style colour applies. */
+  color: [number, number, number] | null;
+  /** Property 7 (capability tween2): animated fill colour as RGB, or null while the style fill applies. */
+  fill: [number, number, number] | null;
 }
 
 export interface Reveal {

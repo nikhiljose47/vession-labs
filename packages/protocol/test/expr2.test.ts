@@ -26,7 +26,7 @@ describe('expression ops 14-16 validation', () => {
   it('rejects wrong arity and unknown ops', () => {
     expect(has(lessonWith([14, [1, 1], [1, 1]]), /operand/)).toBe(true);
     expect(has(lessonWith([14]), /operand/)).toBe(true);
-    expect(has(lessonWith([17, [1, 1]]), /unknown expression op/)).toBe(true);
+    expect(has(lessonWith([99, [1, 1]]), /unknown expression op/)).toBe(true);
   });
   it('rejects constant operands outside the domain at compile time', () => {
     expect(has(lessonWith([14, [0, 20001]]), /at most 20000/)).toBe(true);

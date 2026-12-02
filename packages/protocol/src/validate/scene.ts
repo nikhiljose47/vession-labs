@@ -18,6 +18,7 @@ import { checkGeom, GEOM_LENGTH, rootRegion, topology } from './geometry.js';
 import { ProjectileParameter } from '../projectile.js';
 import { isOscillation } from '../oscillation.js';
 import { isCircuit } from '../circuit.js';
+import { isBeam } from '../beam.js';
 
 const U32_MAX = 0xffffffff;
 const MAX_LAYER = 1000;
@@ -570,7 +571,7 @@ class SceneChecker {
   private animate(repeat = false): void {
     const o = this.obj(0);
     // Duration 0 is an instant change; only HIGHLIGHT requires a positive duration (spec 02 section 6).
-    if (!this.intIn(1, 1, 5, 'property') || !this.intIn(4, 0, 3, 'easing') || !this.intIn(3, 0, U32_MAX, 'duration')) return;
+    if (!this.intIn(1, 1, 7, 'property') || !this.intIn(4, 0, 3, 'easing') || !this.intIn(3, 0, U32_MAX, 'duration')) return;
     const prop = this.fld(1) as number;
     const to = this.fld(2);
     const pair = isArr(to) && to.length === 2 && to.every(isInt);
@@ -579,7 +580,8 @@ class SceneChecker {
         : prop === AnimProperty.ORIENTATION_3D ? pair
           : prop === AnimProperty.ROTATION ? isInt(to)
             : prop === AnimProperty.SCALE ? isInt(to) && to > 0
-              : isInt(to) && to >= 0 && to <= 1000; // OPACITY
+              : (prop === AnimProperty.COLOR || prop === AnimProperty.FILL_COLOR) ? (isInt(to) && to >= 0 && to <= 7) || (isArr(to) && to.length === 3 && to.every((c) => isInt(c) && c >= 0 && c <= 255)) // palette index or RGB
+                : isInt(to) && to >= 0 && to <= 1000; // OPACITY
     if (!valid) this.ctx.err('SCHEMA_INVALID', this.at(2), 'invalid animation target for property');
     if (prop === AnimProperty.ORIENTATION_3D && o && o.type !== T.PRIMITIVE_3D) {
       this.ctx.err('SEMANTIC_INVALID', this.p, '3D orientation applies to 3D primitives only');
@@ -765,9 +767,16 @@ class SceneChecker {
         if (target && (target.type !== T.NUMERIC_LABEL || target.parent !== 0)) this.ctx.err('SEMANTIC_INVALID', this.p, 'Circuit target must be a root numeric label');
       }
     }
+    if (isBeam(sim.templateId)) {
+      if (this.fld(1) !== 0) this.ctx.err('SEMANTIC_INVALID', this.p, 'Beam requires playback-only policy 0');
+      for (const binding of sim.bindings) {
+        const target = this.objs.get(binding.objectId);
+        if (target && (target.type !== T.NUMERIC_LABEL || target.parent !== 0)) this.ctx.err('SEMANTIC_INVALID', this.p, 'Beam target must be a root numeric label');
+      }
+    }
     for (const id of this.activeSims) {
       const other = this.ctx.lesson.simulations.find((s) => s.id === id);
-      if (other && (isCircuit(other.templateId) || isCircuit(sim.templateId) || other.templateId === SimTemplate.PROJECTILE || sim.templateId === SimTemplate.PROJECTILE || (isOscillation(other.templateId) || isContactMotion(other.templateId)) || (isOscillation(sim.templateId) || isContactMotion(sim.templateId)))) {
+      if (other && (isCircuit(other.templateId) || isCircuit(sim.templateId) || isBeam(other.templateId) || isBeam(sim.templateId) || other.templateId === SimTemplate.PROJECTILE || sim.templateId === SimTemplate.PROJECTILE || (isOscillation(other.templateId) || isContactMotion(other.templateId)) || (isOscillation(sim.templateId) || isContactMotion(sim.templateId)))) {
         if (!this.ctx.spend(other.bindings.length * sim.bindings.length, this.p)) break;
         if (other.bindings.some((a) => sim.bindings.some((b) => a.objectId === b.objectId))) this.ctx.err('SEMANTIC_INVALID', this.p, 'Physics target has overlapping active simulation bindings');
       }
@@ -801,6 +810,7 @@ class SceneChecker {
     const sim = this.ctx.lesson.simulations.find((s) => s.id === this.fld(0));
     if (!sim || !this.activeSims.has(sim.id)) return this.ctx.err('REFERENCE_INVALID', this.at(0), 'simulation is not active');
     if (isCircuit(sim.templateId)) return this.ctx.err('SEMANTIC_INVALID', this.at(0), 'Circuit variables are fixed; SET_VAR is not supported');
+    if (isBeam(sim.templateId)) return this.ctx.err('SEMANTIC_INVALID', this.at(0), 'Beam variables are fixed; SET_VAR is not supported');
     const v = sim.variables.find((x) => x.varId === this.fld(1));
     if (!v) return this.ctx.err('REFERENCE_INVALID', this.at(1), 'unknown variable');
     const val = this.fld(2);

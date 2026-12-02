@@ -1,7 +1,7 @@
 import { MANDATORY_CAPABILITIES } from '../capabilities.js';
 import type { CborValue } from '../cbor.js';
 import type { IrLesson } from '../ir.js';
-import { AssetKind, InteractionFlag, InteractionMode, ObjectType, SimTemplate } from '../objects.js';
+import { AnimProperty, AssetKind, InteractionFlag, InteractionMode, ObjectType, SimTemplate } from '../objects.js';
 import { Op } from '../opcodes.js';
 import { isArr } from './context.js';
 import { usesScientificOps } from './expr.js';
@@ -20,6 +20,8 @@ export function deriveCapabilities(lesson: IrLesson): string[] {
   if (lesson.simulations.some((sim) => sim.templateId === SimTemplate.PROJECTILE)) caps.add('projectile1');
   if (lesson.simulations.some((sim) => sim.templateId === SimTemplate.SPRING_HARMONIC)) caps.add('spring1');
   if (lesson.simulations.some((sim) => sim.templateId === SimTemplate.PENDULUM_SMALL_ANGLE)) caps.add('pendulum1');
+  if (lesson.simulations.some((sim) => sim.templateId === SimTemplate.CIRCUIT_DC)) caps.add('circuit1');
+  if (lesson.simulations.some((sim) => sim.templateId === SimTemplate.BEAM_STATICS)) caps.add('statics1');
   if (lesson.questions.length > 0) caps.add('assessment');
   for (const a of lesson.assets) {
     if (a.kind === AssetKind.IMAGE) caps.add('images');
@@ -50,7 +52,7 @@ export function deriveCapabilities(lesson: IrLesson): string[] {
         if (e.fields.some(hasVectorStyle)) caps.add('vector2');
         // ADR 0044: a clip shape (extended key 13) is unreadable before `vector3`, so it declares it.
         const hasClipShape = (value: CborValue): boolean => value instanceof Map
-          ? [...value.keys()].some((key) => key === 13)
+          ? [...value.keys()].some((key) => key === 13 || key === 16)
           : Array.isArray(value) && value.some(hasClipShape);
         if (e.fields.some(hasClipShape)) caps.add('vector3');
         // R03: an author-set pivot (extended keys 14/15) is unreadable before `rig1`.
@@ -84,7 +86,9 @@ export function deriveCapabilities(lesson: IrLesson): string[] {
         }
         case Op.SIM_START: caps.add('simulations'); break;
         // B01-b/B01-c: an older player rejects these opcodes outright, so they join `motion2`.
-        case Op.ANIMATE_REPEAT: case Op.PATH_FOLLOW: caps.add('motion2'); break;
+        case Op.ANIMATE_REPEAT: case Op.PATH_FOLLOW: caps.add('motion2'); if (e.opcode === Op.ANIMATE_REPEAT && (e.fields[1] === AnimProperty.COLOR || e.fields[1] === AnimProperty.FILL_COLOR)) caps.add('tween2'); break;
+        // A colour tween is unreadable before `tween2` (a player would reject property 6), so it declares it.
+        case Op.ANIMATE: if (e.fields[1] === AnimProperty.COLOR || e.fields[1] === AnimProperty.FILL_COLOR) caps.add('tween2'); break;
         /*
          * `environment` (ADR 0038) is the gate for the particle layer. A player built before it
          * cannot decode opcode 0x21 at all, so a lesson that emits must not negotiate as playable

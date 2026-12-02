@@ -15,3 +15,4 @@ export * from './validate/index.js';
 
 export * from './contact.js';
 export * from './circuit.js';
+export * from './beam.js';

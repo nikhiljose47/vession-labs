@@ -33,7 +33,10 @@
     "pendulum1",
     "braking1",
     "bounce1",
-    "expr2"
+    "circuit1",
+    "statics1",
+    "expr2",
+    "tween2"
   ],
   "mandatory": [
     "core2d",

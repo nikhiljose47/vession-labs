@@ -3,14 +3,15 @@
   "rule": "quoted-name-reference-v2",
   "disclaimer": "Name references only. Not proof a test ran, passed or exercises the capability; a person reviews the listed files.",
   "summary": {
-    "total": 29,
-    "referenced": 24,
+    "total": 32,
+    "referenced": 26,
     "unreferenced": [
       "audio-tts",
       "model3d",
       "interaction2",
       "vector2",
-      "assemblies"
+      "assemblies",
+      "statics1"
     ],
     "referencedOnlyByFixture": []
   },
@@ -142,6 +143,7 @@
         "lessons/reference/ai-forward-pass.json",
         "lessons/reference/astronomy-kepler-orbits.json",
         "lessons/reference/chemistry-balancing.json",
+        "lessons/reference/civil-beam-drag-load.json",
         "lessons/reference/civil-beam-reactions.json",
         "lessons/reference/electrical-parallel-dc.json",
         "lessons/reference/geography-water-cycle.json",
@@ -268,6 +270,7 @@
         "lessons/examples/immersive-07-piston-ideal-gas-pressure.json",
         "lessons/examples/immersive-08-single-qubit-bloch-sphere.json",
         "lessons/examples/immersive-09-continuity-narrowing-pipe.json",
+        "lessons/reference/civil-beam-drag-load.json",
         "lessons/templates/interactive/compare-two-objects.json",
         "lessons/templates/interactive/concept-reinforcement.json",
         "lessons/templates/interactive/drag-and-observe.json",
@@ -332,6 +335,7 @@
       "mandatory": false,
       "status": "referenced",
       "tests": [
+        "packages/authoring/test/h-batch.test.ts",
         "packages/player/test/hc-clip-pivot-compat.test.ts",
         "packages/player/test/r02-clip-shape.test.ts"
       ],
@@ -400,12 +404,37 @@
       "fixtures": []
     },
     {
+      "capability": "circuit1",
+      "mandatory": false,
+      "status": "referenced",
+      "tests": [
+        "packages/player/test/ha-circuit.test.ts"
+      ],
+      "fixtures": []
+    },
+    {
+      "capability": "statics1",
+      "mandatory": false,
+      "status": "unreferenced",
+      "tests": [],
+      "fixtures": []
+    },
+    {
       "capability": "expr2",
       "mandatory": false,
       "status": "referenced",
       "tests": [
         "packages/player/test/expr2-mounted.test.ts",
         "packages/protocol/test/expr2.test.ts"
+      ],
+      "fixtures": []
+    },
+    {
+      "capability": "tween2",
+      "mandatory": false,
+      "status": "referenced",
+      "tests": [
+        "packages/authoring/test/h-batch.test.ts"
       ],
       "fixtures": []
     }

@@ -6,6 +6,7 @@ import { AssetKind, QuestionKind, SimTemplate } from '../objects.js';
 import { projectileParameters } from '../projectile.js';
 import { isOscillation, oscillationParameters } from '../oscillation.js';
 import { circuitNetlist, isCircuit } from '../circuit.js';
+import { beamParameters, isBeam } from '../beam.js';
 import { checkExpr } from './expr.js';
 import { hasLoneSurrogate } from '../cbor.js';
 import { type Ctx, isArr, isInt, isU32, onGrid } from './context.js';
@@ -176,6 +177,7 @@ export function checkSimulations(ctx: Ctx): void {
     if (simulations.filter((s) => s.templateId === template).length > 1) ctx.err('LIMIT_EXCEEDED', '/simulations', `Only one physics simulation of template ${template} is supported per lesson`);
   }
   if (simulations.filter((s) => isCircuit(s.templateId)).length > 1) ctx.err('LIMIT_EXCEEDED', '/simulations', 'Only one circuit is supported per lesson');
+  if (simulations.filter((s) => isBeam(s.templateId)).length > 1) ctx.err('LIMIT_EXCEEDED', '/simulations', 'Only one beam is supported per lesson');
   if (simulations.filter((s) => s.templateId === SimTemplate.PROJECTILE).length > 1) ctx.err('LIMIT_EXCEEDED', '/simulations', 'Only one projectile is supported per lesson');
   if (simulations.length > LIMITS.maxSimulations) ctx.err('LIMIT_EXCEEDED', '/simulations', 'too many simulations');
   const ids = new Set<number>();
@@ -183,10 +185,14 @@ export function checkSimulations(ctx: Ctx): void {
     const p = `/simulations/${i}`;
     if (!isU32(s.id) || ids.has(s.id)) ctx.err('SCHEMA_INVALID', `${p}/id`, 'simulation id must be unique');
     ids.add(s.id);
-    if (!isInt(s.templateId) || !Object.values(SimTemplate).includes(s.templateId as typeof SimTemplate[keyof typeof SimTemplate])) ctx.err('SCHEMA_INVALID', `${p}/templateId`, 'template must be 1..10 or 15');
+    if (!isInt(s.templateId) || !Object.values(SimTemplate).includes(s.templateId as typeof SimTemplate[keyof typeof SimTemplate])) ctx.err('SCHEMA_INVALID', `${p}/templateId`, 'template must be 1..10, 15 or 18');
     if (isContactMotion(s.templateId)) {
       try { contactParameters(s); }
       catch (error) { ctx.err('SEMANTIC_INVALID', p, error instanceof Error ? error.message : 'Invalid contact motion'); }
+    }
+    if (isBeam(s.templateId)) {
+      try { beamParameters(s); }
+      catch (error) { ctx.err('SEMANTIC_INVALID', p, error instanceof Error ? error.message : 'Invalid beam'); }
     }
     if (isCircuit(s.templateId)) {
       try { circuitNetlist(s); }

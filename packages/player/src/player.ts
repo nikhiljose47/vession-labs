@@ -1,4 +1,4 @@
-import { isCircuit, QuestionKind, Region, SimTemplate, type IrLesson, type IrQuestion } from '@vession/protocol';
+import { isBeam, isCircuit, QuestionKind, Region, SimTemplate, type IrLesson, type IrQuestion } from '@vession/protocol';
 import { createGraphPreview } from './graph-preview.js';
 import { buildRenderPlan, PlaybackController, PlayerStatus, SvgRenderer, type Camera, type CameraView, type PlaybackFrame } from '@vession/runtime';
 import { InteractionController } from './interaction.js';
@@ -775,7 +775,7 @@ export class VessionPlayer {
           card.append(preview.node);
         }
         // ADR 0048: circuit parameters and outputs are fixed; no controls, only the labels the lesson binds.
-        for (const variable of isCircuit(sim.templateId) ? [] : sim.variables) {
+        for (const variable of isCircuit(sim.templateId) || isBeam(sim.templateId) ? [] : sim.variables) {
           const label = doc.createElement('div');
           label.className = 'vp-simulation-variable';
           const name = doc.createElement('span');

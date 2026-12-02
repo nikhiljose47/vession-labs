@@ -21,7 +21,7 @@ describe('C01 bounded expression evaluation', () => {
     expect(() => evaluateExpression([1, 5], vars)).toThrow(ExpressionError);
     expect(() => evaluateExpression([5, [0, 1000], [0, 0]], vars)).toThrow(/zero/);
     expect(() => evaluateExpression([6, [0, -1]], vars)).toThrow(/nonnegative/);
-    expect(() => evaluateExpression([17], vars)).toThrow(/Unknown/); // 14-16 are ADR 0048; 17 is the first unknown op
+    expect(() => evaluateExpression([99], vars)).toThrow(/Unknown/); // 14-16 are ADR 0048; 20 are ADR 0048 extensions; 99 is unknown
     // Op 12 exists since ADR 0036 but is an error wherever no scene clock was supplied.
     expect(() => evaluateExpression([12], vars)).toThrow(/Scene time is not available/);
     let deep: unknown = [0, 1];

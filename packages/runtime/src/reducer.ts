@@ -4,11 +4,14 @@ import {
   type CborValue, type Color, type IrEvent, type IrLesson, type IrScene,
 } from '@vession/protocol';
 import { ease, lerp, progress } from './easing.js';
+import { colorToRgb } from './layout/style-css.js';
 import { trackEnd, trackRestingProgress } from './motion.js';
 import { anchorBasePoint, emitterEnd, snapshotAnchorTracks } from './particles.js';
 import { followerOrigin, pathPolyline, samplePolyline } from './path-motion.js';
 import type { Camera, CameraView, SceneObject, SceneState } from './state.js';
 import { startSimulation, setSimulationValues, freezePhysics, resetSimulation, simulationInitialValues } from './simulation.js';
+/** An ANIMATE colour target: a palette index or an RGB triple, normalised to RGB so it can be interpolated. */
+const wireColorRgb = (to: CborValue): [number, number, number] => typeof to === 'number' ? colorToRgb(to) : [...(to as number[])] as [number, number, number];
 
 /** What the reducer may read besides the event itself. It never fetches or runs code. */
 export interface ReducerContext {
@@ -167,7 +170,7 @@ export function applyEvent(state: SceneState, e: IrEvent, ctx: ReducerContext): 
         geom: copy(geom),
         style: resolveStyle(STYLE_DEFAULTS, styleFromWire(e.styleFlags ?? 0, values, false)),
         visible: true, children: [],
-        motion: { translate: [0, 0], scale: 1000, orientation: [0, 0], rotation: null, opacity: null },
+        motion: { translate: [0, 0], scale: 1000, orientation: [0, 0], rotation: null, opacity: null, color: null, fill: null },
         reveal: null,
       };
       state.objects.set(id, o);
@@ -189,6 +192,8 @@ export function applyEvent(state: SceneState, e: IrEvent, ctx: ReducerContext): 
       // An explicit style value takes over from an earlier animation of the same property.
       if ('rotation' in patch) { o.motion.rotation = null; dropTracks(state, o.id, 'animate', AnimProperty.ROTATION); }
       if ('opacity' in patch) { o.motion.opacity = null; dropTracks(state, o.id, 'animate', AnimProperty.OPACITY); }
+      if ('fill' in patch) { o.motion.fill = null; dropTracks(state, o.id, 'animate', AnimProperty.FILL_COLOR); }
+      if ('color' in patch) { o.motion.color = null; dropTracks(state, o.id, 'animate', AnimProperty.COLOR); }
       return;
     }
 
@@ -252,7 +257,8 @@ export function applyEvent(state: SceneState, e: IrEvent, ctx: ReducerContext): 
 
     case Op.ANIMATE: {
       const o = object(state, f[0]);
-      const [, property, to, duration, easing] = f as [number, number, CborValue, number, number];
+      const [, property, rawTo, duration, easing] = f as [number, number, CborValue, number, number];
+      const to = (property === AnimProperty.COLOR || property === AnimProperty.FILL_COLOR) ? wireColorRgb(rawTo) : rawTo;
       const m = o.motion;
       let from: CborValue;
       // Start values are sampled at the start tick (spec 02 section 6). Overlapping animations
@@ -263,6 +269,8 @@ export function applyEvent(state: SceneState, e: IrEvent, ctx: ReducerContext): 
         case AnimProperty.SCALE: from = m.scale; m.scale = to as number; break;
         case AnimProperty.OPACITY: from = m.opacity ?? o.style.opacity; m.opacity = to as number; break;
         case AnimProperty.ORIENTATION_3D: from = [...m.orientation]; m.orientation = [...(to as [number, number])]; break;
+        case AnimProperty.COLOR: from = [...(m.color ?? colorToRgb(o.style.color))]; m.color = [...(to as [number, number, number])]; break;
+        case AnimProperty.FILL_COLOR: from = [...(m.fill ?? (o.style.fill === null ? (to as number[]) : colorToRgb(o.style.fill)))]; m.fill = [...(to as [number, number, number])]; break;
         default: return fail(`unknown ANIMATE property ${property}`);
       }
       dropTracks(state, o.id, 'animate', property);
@@ -273,8 +281,9 @@ export function applyEvent(state: SceneState, e: IrEvent, ctx: ReducerContext): 
 
     case Op.ANIMATE_REPEAT: {
       const o = object(state, f[0]);
-      const [, property, to, duration, easing, repeatCount, repeatMode, startDelayTicks] =
+      const [, property, rawTo, duration, easing, repeatCount, repeatMode, startDelayTicks] =
         f as [number, number, CborValue, number, number, number, number, number];
+      const to = (property === AnimProperty.COLOR || property === AnimProperty.FILL_COLOR) ? wireColorRgb(rawTo) : rawTo;
       const m = o.motion;
       let from: CborValue;
       switch (property) {
@@ -283,6 +292,8 @@ export function applyEvent(state: SceneState, e: IrEvent, ctx: ReducerContext): 
         case AnimProperty.SCALE: from = m.scale; break;
         case AnimProperty.OPACITY: from = m.opacity ?? o.style.opacity; break;
         case AnimProperty.ORIENTATION_3D: from = [...m.orientation]; break;
+        case AnimProperty.COLOR: from = [...(m.color ?? colorToRgb(o.style.color))]; break;
+        case AnimProperty.FILL_COLOR: from = [...(m.fill ?? (o.style.fill === null ? (to as number[]) : colorToRgb(o.style.fill)))]; break;
         default: return fail(`unknown ANIMATE_REPEAT property ${property}`);
       }
       // The resting pose is applied at once, exactly as ANIMATE applies its end value: a
@@ -295,6 +306,8 @@ export function applyEvent(state: SceneState, e: IrEvent, ctx: ReducerContext): 
         case AnimProperty.SCALE: m.scale = end as number; break;
         case AnimProperty.OPACITY: m.opacity = end as number; break;
         case AnimProperty.ORIENTATION_3D: m.orientation = [...(end as [number, number])]; break;
+        case AnimProperty.COLOR: m.color = [...(end as [number, number, number])]; break;
+        case AnimProperty.FILL_COLOR: m.fill = [...(end as [number, number, number])]; break;
       }
       dropTracks(state, o.id, 'animate', property);
       dropPathTracks(state, o.id, property);

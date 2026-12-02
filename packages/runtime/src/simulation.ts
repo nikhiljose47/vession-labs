@@ -1,6 +1,7 @@
-import { BindableProperty as P, ObjectType as T, SimTemplate, CircuitParameter, circuitNetlist, isCircuit, projectileParameters, isOscillation, oscillationParameters, isContactMotion, contactParameters, type CborValue, type IrLesson, type IrSimulation } from '@vession/protocol';
+import { BindableProperty as P, ObjectType as T, SimTemplate, CircuitParameter, circuitNetlist, isCircuit, BeamParameter, beamParameters, isBeam, projectileParameters, isOscillation, oscillationParameters, isContactMotion, contactParameters, type CborValue, type IrLesson, type IrSimulation } from '@vession/protocol';
 import { analyticDragProjectile, spring, pendulum, braking, analyticBouncingBall } from './integrator.js';
 import { solveDC, type Component } from './circuit.js';
+import { solveBeam } from './statics.js';
 import { evaluateExpression, ExpressionError, readsSceneTime } from './expr.js';
 import type { SceneObject, SceneState, SimulationState } from './state.js';
 import { geometryTemplateError } from './template-geometry.js';
@@ -32,10 +33,13 @@ function setGeometry(object: SceneObject, property: number, milli: number): void
         : property === P.X1 ? 0 : property === P.Y1 ? 1 : property === P.X2 ? 2 : property === P.Y2 ? 3
           : property === P.RADIUS || property === P.WIDTH ? 2
             : property === P.HEIGHT ? 3 : property === P.ANGLE_START_TENTHS ? 3 : 4;
+  // Defined size behaviour: a bound size below zero draws as zero (an empty chart bar, a collapsed part).
+  // Zero is allowed and draws nothing visible; only a non-integer or out-of-range size is an error.
+  if (new Set<number>([P.RADIUS, P.WIDTH, P.HEIGHT]).has(property) && typeof g[index] === 'number' && (g[index] as number) < 0) g[index] = 0;
   const applied = g[index];
   if (typeof applied !== 'number' || !Number.isSafeInteger(applied)) fail('Bound output must be an integer');
   if (new Set<number>([P.X, P.Y, P.X1, P.Y1, P.X2, P.Y2]).has(property) && Math.abs(applied) > 32768) fail('Bound coordinate is outside the supported range');
-  if (new Set<number>([P.RADIUS, P.WIDTH, P.HEIGHT]).has(property) && (applied <= 0 || applied > 65536)) fail('Bound size must remain positive and within range');
+  if (new Set<number>([P.RADIUS, P.WIDTH, P.HEIGHT]).has(property) && (applied < 0 || applied > 65536)) fail('Bound size is outside the supported range');
   object.geom = g;
 }
 
@@ -114,10 +118,32 @@ export function circuitOutputs(sim: IrSimulation): Map<number, number> {
   return out;
 }
 
+/**
+ * Solve the authored beam once (statics.ts) and return the declared outputs as integers:
+ * reactions in newtons and peak moment in N.m, rounded once. A pure function of fixed parameters.
+ */
+export function beamOutputs(sim: IrSimulation): Map<number, number> {
+  const beam = beamParameters(sim);
+  const solution = solveBeam({ lengthMm: beam.spanMm, pointLoads: [{ position: beam.loadPositionMm, magnitude: beam.loadN }], distributedLoads: [] });
+  const all = new Map<number, number>([
+    [BeamParameter.REACTION_LEFT_OUT, solution.reactionLeft],
+    [BeamParameter.REACTION_RIGHT_OUT, solution.reactionRight],
+    [BeamParameter.PEAK_MOMENT_OUT, Math.abs(solution.peakMoment.value) / 1000],
+  ]);
+  const out = new Map<number, number>();
+  for (const id of beam.outputs) {
+    const value = Math.round(all.get(id)!);
+    if (!Number.isSafeInteger(value)) fail('Beam output is outside the supported range');
+    out.set(id, value + 0);
+  }
+  return out;
+}
+
 /** Authored initial values; a circuit also carries its solved outputs (its time-zero state). */
 export function simulationInitialValues(sim: IrSimulation): Map<number, number> {
   const values = new Map(sim.variables.map((v) => [v.varId, v.initialMilli] as const));
   if (isCircuit(sim.templateId)) for (const [id, value] of circuitOutputs(sim)) values.set(id, value);
+  if (isBeam(sim.templateId)) for (const [id, value] of beamOutputs(sim)) values.set(id, value);
   return values;
 }
 
@@ -152,6 +178,7 @@ export function setSimulationValues(state: SceneState, lesson: IrLesson, simId: 
   const sim = lesson.simulations.find((item) => item.id === simId);
   if (!run || !sim) return false;
   if (isCircuit(sim.templateId)) { state.simulationError = 'Circuit values are fixed and cannot be changed'; return false; }
+  if (isBeam(sim.templateId)) { state.simulationError = 'Beam values are fixed and cannot be changed'; return false; }
   const values = new Map<number, number>();
   try {
     for (const [varId, raw] of requested) {
@@ -173,7 +200,7 @@ export function setSimulationVariable(state: SceneState, lesson: IrLesson, simId
 export function resetSimulation(state: SceneState, lesson: IrLesson, simId: number): boolean {
   const sim = lesson.simulations.find((item) => item.id === simId);
   if (!sim) return false;
-  if (isCircuit(sim.templateId)) {
+  if (isCircuit(sim.templateId) || isBeam(sim.templateId)) {
     if (!state.simulations.has(simId)) return false;
     try { recalculate(state, lesson, new Map([[simId, simulationInitialValues(sim)]])); return true; }
     catch (error) { state.simulationError = error instanceof Error ? error.message : 'Circuit reset failed'; return false; }

@@ -8,6 +8,7 @@ export interface SourceExtendedStyle {
   fontRole?: number;
   alt?: string;
   lineCap?: number;
+  lineJoin?: number;
   strokeOpacity?: number;
   fillOpacity?: number;
   fillRule?: number;
@@ -110,6 +111,8 @@ export interface SourceLesson {
   schemaVersion: 1;
   metadata: SourceMetadata;
   main: string[];
+  /** Optional named layers, resolved to their integers at compile time (authoring only). */
+  layers?: Record<string, number>;
   scenes: SourceScene[];
   questions?: SourceQuestion[];
   assets?: SourceAsset[];

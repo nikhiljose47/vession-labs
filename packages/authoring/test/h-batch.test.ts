@@ -1,0 +1,40 @@
+import { describe, expect, it } from 'vitest';
+import { compile } from '@vession/authoring';
+
+const base = (extra: Record<string, unknown>, events: unknown[]): string => JSON.stringify({
+  schemaVersion: 1, metadata: { lessonId: 'h-batch', revision: 1, title: 't', locale: 'en', classLevel: 9, subject: 'Mathematics', chapter: 'c', division: 'd', objectives: ['o'], sourceRefs: ['s'], layout: 0 },
+  main: ['s'], ...extra, scenes: [{ id: 's', title: 'S', view: [600, 400], durationTicks: 20, events }],
+});
+const add = (extra: Record<string, unknown> = {}) => ({ tick: 0, op: 'ADD', id: 'a', kind: 'circle', geom: [300, 200, 80], style: { color: 'blue' }, ...extra });
+const errors = (r: ReturnType<typeof compile>) => r.diagnostics.filter((d) => d.severity === 'error');
+
+describe('named layers (authoring only)', () => {
+  it('resolve to the integer and need no capability', () => {
+    const r = compile(base({ layers: { front: 5 } }, [add({ layer: 'front' })]));
+    expect(errors(r)).toEqual([]);
+    expect(r.lesson!.scenes[0]!.events.find((e) => e.fields[0] === 1 && e.fields.length > 3)!.fields[3]).toBe(5);
+  });
+  it('refuse an undeclared name, including a prototype key', () => {
+    expect(errors(compile(base({ layers: { front: 5 } }, [add({ layer: 'nope' })]))).length).toBeGreaterThan(0);
+    expect(errors(compile(base({}, [add({ layer: 'toString' })]))).length).toBeGreaterThan(0);
+  });
+});
+
+describe('lineJoin and colour tween capabilities', () => {
+  it('lineJoin needs vector3; a plain lesson does not', () => {
+    const withJoin = compile(base({}, [add({ style: { color: 'blue', extended: { lineJoin: 1 } } })]));
+    expect(errors(withJoin)).toEqual([]);
+    expect(JSON.stringify(withJoin.lesson)).toContain('vector3');
+    expect(JSON.stringify(compile(base({}, [add()])).lesson)).not.toContain('vector3');
+  });
+  it('refuses lineJoin 3', () => {
+    expect(errors(compile(base({}, [add({ style: { color: 'blue', extended: { lineJoin: 3 } } })]))).length).toBeGreaterThan(0);
+  });
+  it.each([6, 7])('property %i declares tween2; a bad target is refused', (property) => {
+    const ok = compile(base({}, [add(), { tick: 0, op: 'ANIMATE', id: 'a', property, to: 3, duration: 10, easing: 0 }]));
+    expect(errors(ok)).toEqual([]);
+    expect(JSON.stringify(ok.lesson)).toContain('tween2');
+    const bad = compile(base({}, [add(), { tick: 0, op: 'ANIMATE', id: 'a', property, to: [0, 0, 300], duration: 10, easing: 0 }]));
+    expect(errors(bad).length).toBeGreaterThan(0);
+  });
+});

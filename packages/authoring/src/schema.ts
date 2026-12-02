@@ -26,6 +26,8 @@ const between = (minimum: number, maximum: number): Schema => ({ type: 'integer'
 const oneOfValues = (...values: number[]): Schema => ({ enum: values });
 const orNull = (s: Schema): Schema => ({ anyOf: [nil, s] });
 const list = (items: Schema): Schema => ({ type: 'array', items });
+/** A layer is a small integer, or the name of an entry in the lesson's top-level `layers` map (authoring only; the wire keeps the integer). */
+const layerRef: Schema = { anyOf: [{ type: 'integer' }, { type: 'string', pattern: '^[A-Za-z0-9][A-Za-z0-9_-]*$', maxLength: 64 }] };
 const tuple = (...items: Schema[]): Schema => ({ type: 'array', prefixItems: items, minItems: items.length, items: false });
 
 const color: Schema = {
@@ -53,6 +55,7 @@ function styleSchema(nullable: boolean): Schema {
           fontRole: between(0, 3),
           alt: text,
           lineCap: between(0, 2),
+          lineJoin: between(0, 2),
           strokeOpacity: between(0, 1000),
           fillOpacity: between(0, 1000),
           fillRule: between(0, 1),
@@ -112,7 +115,7 @@ const geomArray: Schema = { type: 'array' };
 const EVENTS: Schema[] = [
   {
     ...event('ADD', {
-      id: slug, kind: { enum: [...KIND_NAMES] }, parent: orNull(slug), layer: int, geom: geomArray, style: styleSchema(false),
+      id: slug, kind: { enum: [...KIND_NAMES] }, parent: orNull(slug), layer: layerRef, geom: geomArray, style: styleSchema(false),
     }, ['id', 'kind', 'geom']),
     allOf: KIND_NAMES.map((kind) => ({
       if: { properties: { kind: { const: kind } }, required: ['kind'] },
@@ -124,14 +127,14 @@ const EVENTS: Schema[] = [
   event('SET_VISIBLE', { id: slug, visible: bool }, ['id', 'visible']),
   event('DELETE', { id: slug }, ['id']),
   event('CLEAR', { scope: between(0, 3) }, ['scope']),
-  event('SET_LAYER', { id: slug, layer: int }, ['id', 'layer']),
+  event('SET_LAYER', { id: slug, layer: layerRef }, ['id', 'layer']),
   event('ANCHOR', { id: slug, property: between(1, 3), anchor: anchorDescriptor }, ['id', 'property', 'anchor']),
-  event('REPARENT', { id: slug, parent: orNull(slug), layer: int }, ['id', 'parent', 'layer']),
+  event('REPARENT', { id: slug, parent: orNull(slug), layer: layerRef }, ['id', 'parent', 'layer']),
   event('ANIMATE', {
-    id: slug, property: between(1, 5), to: { anyOf: [int, tuple(int, int)] }, duration: nonNeg, easing: between(0, 3),
+    id: slug, property: between(1, 7), to: { anyOf: [int, tuple(int, int), tuple(int, int, int)] }, duration: nonNeg, easing: between(0, 3),
   }, ['id', 'property', 'to', 'duration', 'easing']),
   event('ANIMATE_REPEAT', {
-    id: slug, property: between(1, 5), to: { anyOf: [int, tuple(int, int)] }, duration: nonNeg,
+    id: slug, property: between(1, 7), to: { anyOf: [int, tuple(int, int), tuple(int, int, int)] }, duration: nonNeg,
     easing: between(0, 3), repeat: between(1, 1024), mode: between(0, 1), delay: nonNeg,
   }, ['id', 'property', 'to', 'duration', 'easing', 'repeat', 'mode', 'delay']),
   event('PATH_FOLLOW', {
@@ -185,6 +188,7 @@ export const LESSON_SCHEMA: Schema = {
       layout: { const: 0 },
     }, ['lessonId', 'revision', 'title', 'locale', 'classLevel', 'subject', 'chapter', 'division', 'objectives', 'sourceRefs', 'layout']),
     main: { type: 'array', minItems: 1, items: slug },
+    layers: { type: 'object', propertyNames: { pattern: '^[A-Za-z0-9][A-Za-z0-9_-]*$', maxLength: 64 }, additionalProperties: between(-1000, 1000) },
     scenes: {
       type: 'array',
       minItems: 1,
@@ -211,7 +215,7 @@ export const LESSON_SCHEMA: Schema = {
       mime: text, width: nonNeg, height: nonNeg, durationTicks: nonNeg, alt: orNull(text),
     }, ['id', 'kind', 'sha256', 'sizeBytes', 'mime', 'width', 'height', 'durationTicks', 'alt'])),
     simulations: list(record({
-      id: slug, templateId: { enum: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 15] },
+      id: slug, templateId: { enum: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 15, 18] },
       variables: list(tuple(nonNeg, text, int, int, pos, int)),
       bindings: list(tuple(slug, between(1, 13), { $ref: '#/$defs/expression' })),
       description: text,

@@ -14,6 +14,11 @@ export const EXPR_MOD = 13;
 export const EXPR_EXP = 14;
 export const EXPR_LN = 15;
 export const EXPR_LOG10 = 16;
+/** Inverse trig (degrees, milli) and power (non-negative base). Same capability `expr2`. */
+export const EXPR_ASIN = 17;
+export const EXPR_ACOS = 18;
+export const EXPR_ATAN = 19;
+export const EXPR_POW = 20;
 /** Largest EXP operand in milli; e^20 * 1000 is a safe integer. Mirrors the protocol validator. */
 export const EXPR_EXP_MAX_MILLI = 20_000;
 
@@ -83,6 +88,21 @@ export function evaluateExpression(expression: CborValue, variables: ReadonlyMap
           if (operand < 1) throw new ExpressionError('Logarithm requires a positive operand of at least 0.001');
           result = Math.round((op === EXPR_LN ? Math.log(operand / 1000) : Math.log10(operand / 1000)) * 1000);
         }
+        break;
+      }
+      case EXPR_ASIN: case EXPR_ACOS: case EXPR_ATAN: {
+        // Operand is a milli ratio, result is milli degrees, rounded once at this node.
+        const operand = Math.round(arg(1));
+        if (op !== EXPR_ATAN && (operand < -1000 || operand > 1000)) throw new ExpressionError('Inverse sine and cosine require an operand within -1 to 1');
+        const radians = op === EXPR_ASIN ? Math.asin(operand / 1000) : op === EXPR_ACOS ? Math.acos(operand / 1000) : Math.atan(operand / 1000);
+        result = Math.round(radians * 180 / Math.PI * 1000);
+        break;
+      }
+      case EXPR_POW: {
+        const base = Math.round(arg(1)), exponent = Math.round(arg(2));
+        if (base < 0) throw new ExpressionError('Power requires a non-negative base');
+        if (base === 0 && exponent <= 0) throw new ExpressionError('Zero to a non-positive power is undefined');
+        result = Math.round(Math.pow(base / 1000, exponent / 1000) * 1000);
         break;
       }
       default: throw new ExpressionError(`Unknown expression operation ${op}`);

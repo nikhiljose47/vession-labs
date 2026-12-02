@@ -95,10 +95,10 @@ describe('ADR 0048 budgets and unchanged behaviour', () => {
     const wide = (d: number): unknown => (d === 0 ? leaf : [10, wide(d - 1), wide(d - 1)]);
     expect(() => run(wide(6))).toThrow(/limits/); // 63 ops + 64 leaves * 2 = 191 nodes
   });
-  it('leaves ops 0-13 untouched and rejects op 17', () => {
+  it('leaves ops 0-13 untouched and rejects op 99', () => {
     expect(run([6, c(4000)])).toBe(2000);
     expect(run([13, c(-500), c(2000)])).toBe(1500);
     expect(evaluateExpression([12], new Map(), 4500)).toBe(4500);
-    expect(() => run([17, c(0)])).toThrow(/Unknown/);
+    expect(() => run([99, c(0)])).toThrow(/Unknown/);
   });
 });

@@ -174,7 +174,7 @@ function buildNode(
     node.children = drawOrder(state, object.id).map((child) => buildNode(state, child, geometry, strings, imageUrls, samplesFor, node.highlight));
     return node;
   }
-  const style = { ...object.style, opacity: Math.round(samples.opacity * 1000), rotation: samples.motion.rotation ?? object.style.rotation };
+  const style = { ...object.style, opacity: Math.round(samples.opacity * 1000), rotation: samples.motion.rotation ?? object.style.rotation, ...(samples.motion.color ? { color: Uint8Array.from(samples.motion.color) } : {}), ...(samples.motion.fill ? { fill: Uint8Array.from(samples.motion.fill) } : {}) };
   const element = elementFor(object.type, geom, style, strings, imageUrls.get(object.id), samples.motion.orientation);
   if (element && samples.revealProgress !== null && samples.revealProgress !== undefined) {
     element.attrs.pathLength = 1;

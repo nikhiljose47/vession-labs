@@ -1,6 +1,12 @@
 import { PALETTE, type Color, type ResolvedStyle } from '@vession/protocol';
 
 /** A wire colour as a CSS colour. Palette indices and 3-byte RGB are the only valid forms. */
+/** RGB triple for a wire colour (palette index or 3-byte RGB). */
+export function colorToRgb(color: Color): [number, number, number] {
+  const hex = colorToCss(color).slice(1);
+  return [parseInt(hex.slice(0, 2), 16), parseInt(hex.slice(2, 4), 16), parseInt(hex.slice(4, 6), 16)];
+}
+
 export function colorToCss(color: Color): string {
   if (typeof color === 'number') return `#${PALETTE[color] ?? PALETTE[0]}`;
   const hex = Array.from(color, (b) => b.toString(16).padStart(2, '0')).join('');
@@ -46,6 +52,7 @@ export const fontFamily = (role: number): string => FONT_STACKS[role] ?? FONT_ST
 
 /** Line cap (spec 02 section 5): 0 butt, 1 round, 2 square. */
 export const LINE_CAPS: readonly string[] = ['butt', 'round', 'square'];
+export const LINE_JOINS: readonly string[] = ['miter', 'round', 'bevel'];
 
 /** Stroke and fill attributes shared by every drawn shape. */
 export interface PaintAttributes {
@@ -56,6 +63,7 @@ export interface PaintAttributes {
   opacity?: number;
   'stroke-opacity'?: number;
   'fill-opacity'?: number;
+  'stroke-linejoin'?: string;
   'fill-rule'?: string;
   'stroke-dasharray'?: string;
   transform?: string;
@@ -75,6 +83,7 @@ export function paintOf(style: ResolvedStyle, centre?: { x: number; y: number } 
   if (style.opacity !== 1000) attrs.opacity = style.opacity / 1000;
     if (style.strokeOpacity !== undefined && style.strokeOpacity !== 1000) attrs['stroke-opacity'] = style.strokeOpacity / 1000;
     if (style.fillOpacity !== undefined && style.fillOpacity !== 1000) attrs['fill-opacity'] = style.fillOpacity / 1000;
+    if (style.lineJoin !== undefined && style.lineJoin !== 0) attrs['stroke-linejoin'] = LINE_JOINS[style.lineJoin] ?? 'miter';
     if (style.fillRule === 1) attrs['fill-rule'] = 'evenodd';
   if (style.dash.length > 0) attrs['stroke-dasharray'] = style.dash.join(' ');
   if (style.rotation !== 0 && centre) attrs.transform = `rotate(${style.rotation / 10} ${centre.x} ${centre.y})`;

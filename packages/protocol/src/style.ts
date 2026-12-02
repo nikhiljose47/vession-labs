@@ -51,7 +51,9 @@ export const ExtendedStyle = { FONT_WEIGHT: 1, FONT_ROLE: 2, ALT_STRING_ID: 3, L
   /** R02 / ADR 0044: object id of a shape (same parent) that clips this object. Needs capability `vector3`. */
   CLIP_SHAPE: 13,
   /** R03: author-set rotation/scale pivot in the object's parent coordinates; both or neither. Needs `rig1`. */
-  PIVOT_X: 14, PIVOT_Y: 15 } as const;
+  PIVOT_X: 14, PIVOT_Y: 15,
+  /** Stroke corner join: 0 miter, 1 round, 2 bevel. Needs capability `vector3`; absent means the miter default. */
+  LINE_JOIN: 16 } as const;
 
 // A Map, not an object literal: a key such as "toString" must never resolve to a prototype member.
 const EXT_RULES: ReadonlyMap<number, (v: number) => boolean> = new Map([
@@ -70,6 +72,7 @@ const EXT_RULES: ReadonlyMap<number, (v: number) => boolean> = new Map([
   [ExtendedStyle.CLIP_SHAPE, (v: number) => v >= 1],
   [ExtendedStyle.PIVOT_X, (v: number) => v >= -32768 && v <= 32768],
   [ExtendedStyle.PIVOT_Y, (v: number) => v >= -32768 && v <= 32768],
+  [ExtendedStyle.LINE_JOIN, (v: number) => v >= 0 && v <= 2],
 ]);
 
 const extRule = (k: unknown) => (typeof k === 'number' ? EXT_RULES.get(k) : undefined);
@@ -188,6 +191,7 @@ export interface ResolvedStyle {
   fontRole: number;
   altStringId: number | null;
   lineCap: number;
+  lineJoin?: number;
   strokeOpacity?: number;
   fillOpacity?: number;
   fillRule?: number;
@@ -243,6 +247,7 @@ export function resolveStyle(base: Readonly<ResolvedStyle>, style: Style): Resol
     out.fontRole = ext.get(ExtendedStyle.FONT_ROLE) ?? STYLE_DEFAULTS.fontRole;
     out.altStringId = ext.get(ExtendedStyle.ALT_STRING_ID) ?? STYLE_DEFAULTS.altStringId;
     out.lineCap = ext.get(ExtendedStyle.LINE_CAP) ?? STYLE_DEFAULTS.lineCap;
+    out.lineJoin = ext.get(ExtendedStyle.LINE_JOIN) ?? 0;
     out.strokeOpacity = ext.get(ExtendedStyle.STROKE_OPACITY) ?? 1000;
     out.fillOpacity = ext.get(ExtendedStyle.FILL_OPACITY) ?? 1000;
     out.fillRule = ext.get(ExtendedStyle.FILL_RULE) ?? 0;

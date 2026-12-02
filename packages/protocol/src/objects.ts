@@ -29,7 +29,7 @@ export const VIEWPORT_REGIONS: readonly number[] = [Region.DIAGRAM, Region.COMPA
 export const AnchorKind = { CENTER: 1, START: 2, END: 3, MIDPOINT: 4, CIRCLE_EDGE: 5 } as const;
 export const AnchorTarget = { POSITION: 1, LINE_START: 2, LINE_END: 3 } as const;
 
-export const AnimProperty = { TRANSLATION: 1, ROTATION: 2, SCALE: 3, OPACITY: 4, ORIENTATION_3D: 5 } as const;
+export const AnimProperty = { TRANSLATION: 1, ROTATION: 2, SCALE: 3, OPACITY: 4, ORIENTATION_3D: 5, COLOR: 6, FILL_COLOR: 7 } as const;
 
 export const BindableProperty = {
   X: 1, Y: 2, RADIUS: 3, X1: 4, Y1: 5, X2: 6, Y2: 7, WIDTH: 8, HEIGHT: 9,
@@ -107,7 +107,7 @@ export const TextRole = {
 export const MAX_TEXT_ROLE = 7;
 
 export const AssetKind = { IMAGE: 1, AUDIO: 2, MODEL: 3 } as const;
-export const SimTemplate = { CIRCLE_CHORD: 1, GRAPH: 2, NUMBER_CLASSIFICATION: 3, TRIANGLE_ANGLE: 4, PRIMITIVE_3D: 5, PROJECTILE: 6, BRAKING: 7, SPRING_HARMONIC: 8, PENDULUM_SMALL_ANGLE: 9, BOUNCING_BALL: 10, CIRCUIT_DC: 15 } as const;
+export const SimTemplate = { CIRCLE_CHORD: 1, GRAPH: 2, NUMBER_CLASSIFICATION: 3, TRIANGLE_ANGLE: 4, PRIMITIVE_3D: 5, PROJECTILE: 6, BRAKING: 7, SPRING_HARMONIC: 8, PENDULUM_SMALL_ANGLE: 9, BOUNCING_BALL: 10, BEAM_STATICS: 18, CIRCUIT_DC: 15 } as const;
 
 const T = ObjectType;
 

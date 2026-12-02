@@ -373,6 +373,25 @@ export class InteractionController {
     padEl.setAttribute('stroke-width', String(Math.max(1, (MIN_TOUCH_PX - shortest) / scale)));
     padEl.setAttribute('aria-hidden', 'true');
     (padEl as unknown as HTMLElement).style.pointerEvents = 'all';
+    // A group object (an arrow is a line plus a head) draws through its children. A shallow copy
+    // is an empty group that hits nothing, so a thin arrow could only be grabbed on its own stroke.
+    // Copy the children, strip their object ids and dash settings, and make each one a wide
+    // transparent hit area. Rebuilt every pass because a simulation re-derives the geometry.
+    if (el.children.length > 0) {
+      const width = padEl.getAttribute('stroke-width')!;
+      const clones = Array.from(el.children).map((child) => {
+        const clone = child.cloneNode(true) as Element;
+        for (const node of [clone, ...Array.from(clone.querySelectorAll('*'))]) {
+          for (const name of ['data-object-id', 'pathLength', 'stroke-dasharray', 'stroke-dashoffset']) node.removeAttribute(name);
+          node.setAttribute('fill', 'transparent');
+          node.setAttribute('stroke', 'transparent');
+          node.setAttribute('stroke-width', width);
+          node.setAttribute('pointer-events', 'all');
+        }
+        return clone;
+      });
+      padEl.replaceChildren(...clones);
+    }
     if (padEl.parentNode !== parent) parent.insertBefore(padEl, el);
   }
 
@@ -937,6 +956,9 @@ export class InteractionController {
     } else if (d.mode !== InteractionMode.TAP_REVEAL) {
       this.unbind();
       this.current = null;
+      // A skipped, non-blocking activity must not leave its prompt and Skip control on the board:
+      // nothing is interactive any more. A completed one keeps its success text as feedback.
+      if (how === 'skipped') { this.bar.hidden = true; this.message.textContent = ''; }
     }
     this.host.resolved(d, how);
   }

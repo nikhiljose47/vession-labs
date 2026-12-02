@@ -120,6 +120,8 @@ export function sampleObject(state: SceneState, object: SceneObject, tick: numbe
       case AnimProperty.SCALE: motion.scale = value as number; break;
       case AnimProperty.OPACITY: motion.opacity = value as number; break;
       case AnimProperty.ORIENTATION_3D: motion.orientation = value as [number, number]; break;
+      case AnimProperty.FILL_COLOR: motion.fill = (value as number[]).map((c) => Math.max(0, Math.min(255, Math.round(c)))) as [number, number, number]; break;
+      case AnimProperty.COLOR: motion.color = (value as number[]).map((c) => Math.max(0, Math.min(255, Math.round(c)))) as [number, number, number]; break;
     }
   }
 

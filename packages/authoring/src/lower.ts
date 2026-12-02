@@ -211,6 +211,15 @@ class Lowerer {
     return { id: i + 1, durationTicks: s.durationTicks, events };
   }
 
+  /** A layer is an integer, or a name from the lesson's `layers` map. */
+  private layer(v: unknown, path: string): number {
+    if (v === undefined || v === null) return 0;
+    if (typeof v === 'number') return v;
+    const value = typeof v === 'string' && Object.hasOwn(this.src.layers ?? {}, v) ? this.src.layers![v] : undefined;
+    if (value === undefined) { this.err('SCHEMA_INVALID', path, `unknown layer name ${JSON.stringify(v)}; declare it in the lesson's layers map`); return 0; }
+    return value;
+  }
+
   private event(e: SourceScene['events'][number], ep: string, scene: SceneObjects, sceneIndex: number): IrEvent {
     const opcode = AUTHORING_OPS[e.op]!; // the schema admits only known ops
     let styleFlags: number | undefined;
@@ -233,7 +242,7 @@ class Lowerer {
           if (e['mode'] === 8) return this.ref(this.simIds, v, path, 'simulation');
           return typeof v === 'number' ? v : this.objRef(scene, v, path);
         case 'parent': return v === null || v === undefined ? 0 : this.objRef(scene, v, path);
-        case 'layer': return (v as number | undefined) ?? 0;
+        case 'layer': return this.layer(v, path);
         case 'geom': {
           const kind = opcode === Op.ADD ? String(e['kind']) : scene.bySlug.get(String(e['id']))?.kind;
           return this.geom(kind, v as CborValue[], path);
@@ -322,6 +331,7 @@ class Lowerer {
     if (ext.fontRole !== undefined) out.set(EXTENDED_KEYS.fontRole, ext.fontRole);
     if (ext.alt !== undefined) out.set(EXTENDED_KEYS.alt, this.str(ext.alt, `${path}/alt`));
     if (ext.lineCap !== undefined) out.set(EXTENDED_KEYS.lineCap, ext.lineCap);
+    if (ext.lineJoin !== undefined) out.set(EXTENDED_KEYS.lineJoin, ext.lineJoin);
     if (ext.strokeOpacity !== undefined) out.set(EXTENDED_KEYS.strokeOpacity, ext.strokeOpacity);
     if (ext.fillOpacity !== undefined) out.set(EXTENDED_KEYS.fillOpacity, ext.fillOpacity);
     if (ext.fillRule !== undefined) out.set(EXTENDED_KEYS.fillRule, ext.fillRule);

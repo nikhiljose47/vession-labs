@@ -23,6 +23,31 @@
       "Touch, stylus, physical devices, screen readers, human and cross-engine reviews NOT RUN"
     ]
   },
+  "beamStaticsPlayback": {
+    "status": "IMPLEMENTED",
+    "capability": "statics1",
+    "templateId": 18,
+    "authoring": "Fixed integer parameters: variable 1 span in mm (1..100000), 2 load position from the pin in mm (0..span), 3 downward load in N (1..10000000). Declared output slots 101 reaction at the pin (N), 102 reaction at the roller (N), 103 peak moment (N.m), each bound to a root numeric label with [1, outputId]; labels show kN and kN.m. SIM_START policy 0.",
+    "tested": "Hand-solved check through the compiled lesson (9 kN, 3 kN, 18 kN.m for 12 kN at 2 m on 8 m) and the existing statics solver tests. No dedicated mounted-player, seek or negative-case tests yet. Real-browser review NOT RUN.",
+    "rules": [
+      "One simply supported beam, ideal pin and roller, one fixed downward point load; solved once at SIM_START through solveBeam",
+      "No interaction, SET_VAR, distributed loads, trusses, shear or moment diagrams, or deflection",
+      "Touch, stylus, physical devices, screen readers, human and cross-engine reviews NOT RUN"
+    ]
+  },
+  "kinematicsAuthoring": {
+    "status": "IMPLEMENTED",
+    "capability": "expr2",
+    "tested": "Checked ad hoc against the reviewed kinematics.ts twoLinkIK over 1476 reachable targets per elbow side: elbow position within 0.123 px and forearm length within 0.116 px (fixed-point rounding, worst near full extension); unreachable and left-of-shoulder targets raise an evaluator error. No dedicated test file yet. Real-browser playback NOT RUN.",
+    "what": "Authoring-time helpers in lessons/catalog/motion.mjs that compile to existing expression ops, with no wire change: crankSliderBindings (time-driven in-line crank-slider) and twoLinkArmBindings (two-link arm solved by inverse kinematics from target expressions, using the arctangent op 19, so capability expr2).",
+    "limits": "Two-link arm needs l1 > l2 and a target to the right of the shoulder; one arm per expression budget (128 nodes, depth 16), checked by the helper. Not general linkages, gears or chains: kinematics.ts joint chains and gear trains are still libraries without playback."
+  },
+  "boundSizeBehaviour": {
+    "status": "IMPLEMENTED",
+    "tested": "Checked ad hoc on a compiled lesson: a rect height bound to a signed variable draws as 0 at -5, -20 and 0, and as 40 at 40, with no simulation error; the existing 1164-test run still passes. No dedicated test yet. Real-browser rendering of a zero-size shape NOT RUN.",
+    "what": "A simulation binding that drives a circle radius or a rect width or height below zero now draws that size as zero instead of failing the whole simulation; zero is allowed and draws nothing visible. A non-integer or out-of-range size (above 65536) is still an error ('Bound size is outside the supported range'). Chart bars with empty bins and collapsing parts therefore need no max(1, ...) workaround.",
+    "limits": "Runtime behaviour only, no wire change. An older runtime still fails such a lesson with its own error, which is a clean failure and not a silent one. No compile-time warning is produced for an expression that can go negative."
+  },
   "brakingBouncePlayback": {
     "status": "IMPLEMENTED",
     "capabilities": [
@@ -197,7 +222,7 @@
       "mode": "DRAG_PARAM",
       "code": 8,
       "status": "IMPLEMENTED",
-      "tested": "NOT TESTED - no unit test and never tried with a pointer in a browser",
+      "tested": "mounted-player jsdom tests on lessons/reference/civil-beam-drag-load.json (pointer drag, keyboard, skip, cancel, seek, scale change; packages/player/test/ofi-drag-load.test.ts) + one real-Chromium pass with a mouse and the keyboard on that lesson. Touch, stylus, physical devices and screen readers NOT RUN",
       "adr": "0037",
       "needs": [
         "object (the handle the student drags)",
@@ -217,7 +242,9 @@
       "rules": [
         "This is how a student-driven resize or 2D rotation is authored: bind the size or angle to a simulation variable and drag the object. Direct RESIZE and 2D ROTATE of scene geometry remain DEFERRED",
         "Learner variable edits last for the current playback pass. Seek and restart restore authored values; snapshots exclude learner edits. Browser verification pending.",
-        "Do not hardcode organs or physics: the binding is generic and every dependent value comes from the authored expression"
+        "Do not hardcode organs or physics: the binding is generic and every dependent value comes from the authored expression",
+        "The simulation must use SIM_START policy 1 or 2: policy 0 refuses learner edits, so the drag would do nothing. With policy 1 the Continue hold keeps the clock stopped while the student drags; the INTERACT is then non-blocking, and completion on release ends the activity (the sliders remain for further exploration)",
+        "Author the teaching of the result in a later passive scene or text so a student who skips still learns it (see lessons/reference/civil-beam-drag-load.json)"
       ]
     }
   ],
@@ -313,12 +340,23 @@
     {
       "capability": "Vector effects (fill-rule, gradients, clipping, independent fill/stroke opacity)",
       "status": "IMPLEMENTED",
-      "why": "vector2: independent opacity, even-odd fill, two-stop linear/radial gradients, rectangular inset clipping, uniform opacity mask. No arbitrary masks or group effects.",
+      "why": "vector2: independent opacity, even-odd fill, two-stop linear/radial gradients, rectangular inset clipping, uniform opacity mask. No arbitrary masks or group effects. Stroke corner join (miter/round/bevel, extended key 16, capability vector3) and authoring-only named layers (a lesson-level layers map resolved to integers) were added later.",
       "tested": "build only"
     }
   ],
   "expressionOperators": {
     "note": "Scientific expression ops added by ADR 0048. Ops 0-13 are unchanged.",
+    "asin_acos_atan_pow": {
+      "status": "IMPLEMENTED",
+      "capability": "expr2",
+      "tested": "Checked by hand values through the built runtime (asin 0.5 = 30 deg, acos 0.5 = 60 deg, atan 1 = 45 deg, pow 2^3 = 8, pow 4^0.5 = 2) and the domain errors; no dedicated test file yet. No ADR written yet: owed before release. Real-browser playback NOT RUN",
+      "what": "Expression ops 17 ASIN, 18 ACOS, 19 ATAN (one operand, milli ratio in, milli degrees out) and 20 POW (base, exponent, both milli). Valid wherever ops 14-16 are, and derive the same capability.",
+      "rules": [
+        "ASIN and ACOS need an operand within -1..1 (-1000..1000 milli), otherwise an error; ATAN accepts any value",
+        "POW needs a non-negative base; 0 to a zero or negative power is an error; an overflowing result is an error, never Infinity",
+        "Operands are rounded to integer milli and the result rounded once at the node"
+      ]
+    },
     "exp_ln_log10": {
       "status": "IMPLEMENTED",
       "tested": "unit tests (packages/runtime/test/expr2.test.ts, packages/protocol/test/expr2.test.ts) and a mounted-player jsdom test (packages/player/test/expr2-mounted.test.ts). Real-browser playback NOT RUN",
@@ -384,7 +422,7 @@
       ]
     },
     "ops": [
-      "ANIMATE property 1 translation [x,y] offset, 2 rotation tenths of a degree (clockwise), 3 scale permille, 4 opacity permille, 5 orientation [yawTenths, pitchTenths]; easing 0 linear, 1 ease-in, 2 ease-out, 3 ease-in-out",
+      "ANIMATE property 1 translation [x,y] offset, 2 rotation tenths of a degree (clockwise), 3 scale permille, 4 opacity permille, 5 orientation [yawTenths, pitchTenths], 6 colour and 7 fill colour (capability tween2: palette index 0-7 or [r,g,b], interpolated in RGB; 6 is stroke/text colour, 7 the fill; a shape with no fill takes the target at once); easing 0 linear, 1 ease-in, 2 ease-out, 3 ease-in-out",
       "REVEAL mode 0 stroke drawing, 1 text, 2 fade",
       "MORPH same-topology geometry",
       "CAMERA / RESET_CAMERA",
@@ -453,7 +491,7 @@
     "vectorPaint": {
       "status": "IMPLEMENTED",
       "tested": "build only",
-      "detail": "vector2: independent opacity, even-odd fill, two-stop linear/radial gradients, rectangular inset clipping, uniform opacity mask. No arbitrary masks or group effects."
+      "detail": "vector2: independent opacity, even-odd fill, two-stop linear/radial gradients, rectangular inset clipping, uniform opacity mask. No arbitrary masks or group effects. Stroke corner join (miter/round/bevel, extended key 16, capability vector3) and authoring-only named layers (a lesson-level layers map resolved to integers) were added later."
     },
     "assemblies": {
       "status": "IMPLEMENTED",

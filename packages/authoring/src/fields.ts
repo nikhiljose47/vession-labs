@@ -54,4 +54,4 @@ export const OP_FIELD_KEYS: Readonly<Record<number, readonly string[]>> = {
 
 /** Extended-style source keys and their wire keys (spec 02 section 5). */
 export const EXTENDED_KEYS = { fontWeight: 1, fontRole: 2, alt: 3, lineCap: 4, strokeOpacity: 5, fillOpacity: 6, fillRule: 7,
-  gradient: 8, gradientColor: 9, gradientAngle: 10, clipInset: 11, maskOpacity: 12, clipShape: 13, pivotX: 14, pivotY: 15 } as const;
+  gradient: 8, gradientColor: 9, gradientAngle: 10, clipInset: 11, maskOpacity: 12, clipShape: 13, pivotX: 14, pivotY: 15, lineJoin: 16 } as const;

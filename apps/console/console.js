@@ -3,6 +3,7 @@
 // nothing is parsed as HTML or evaluated.
 import { decodeLessonStrict } from '@vession/codec';
 import { mountPlayer } from '@vession/player';
+import { initQualityPanel } from './quality-ui.js';
 
 const TOKEN = document.querySelector('meta[name="console-token"]')?.getAttribute('content') ?? '';
 const $ = (id) => document.getElementById(id);
@@ -395,6 +396,7 @@ async function runJob(payload) {
     focusState.problem = ok ? null : `${job.label} stopped (exit ${job.exitCode})`;
     renderFocus();
     await showResult(job);
+    if (job.action === 'compile' || job.action === 'validate' || job.action === 'review') qualityPanel?.refresh('job', { immediate: true });
     return job;
   } catch (error) {
     problem(error.message);
@@ -1197,7 +1199,9 @@ $('imp-copy').onclick = async () => {
 };
 $('imp-dl').onclick = () => download(new Blob([quality.notes], { type: 'text/markdown;charset=utf-8' }), quality.notesName);
 
+let qualityPanel = null;
 async function refreshQuality() {
+  qualityPanel?.refresh('load', { immediate: true });
   if (!state.ref) { quality.feedback = []; quality.reviews = []; renderFeedback(); renderReviews(null); renderSummary(); return; }
   try {
     const ref = encodeURIComponent(state.ref);
@@ -1207,3 +1211,6 @@ async function refreshQuality() {
   } catch { /* a lesson that cannot be read has no feedback to show */ }
 }
 setTimeout(() => { updateVqi(); refreshAiStatus(); refreshQuality(); }, 0);
+
+qualityPanel = initQualityPanel({ $, api, getRef: () => state.ref, getPlayer: () => state.player, openPlayer });
+qualityPanel.refresh('start', { immediate: true });

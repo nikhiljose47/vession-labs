@@ -27,6 +27,35 @@
       @media(max-width:480px){.system-bar{display:grid;grid-template-columns:1fr 1fr}.system-intro,.system-live{grid-column:span 2}.system-intro{margin-right:0}.system-bar>a{justify-self:start}.system-footnote{grid-column:span 2}}      h2{font-size:.95rem;margin:0 0 6px;font-weight:700}
       h3{font-size:.8rem;margin:0 0 4px;font-weight:600;color:var(--muted)}
 
+
+      /* Quality check: three independent scores. 16px text, 44px targets, never colour alone. */
+      #qscore{font-size:1rem;line-height:1.5}
+      #qscore h2{font-size:1.15rem}#qscore h3{font-size:1.05rem;color:var(--text)}#qscore h4{font-size:1rem;margin:10px 0 4px;color:var(--text)}
+      #qscore button,#qscore select,#qscore input[type=text]{min-height:44px;min-width:44px;font-size:1rem}
+      #qscore textarea{font:inherit;font-size:1rem;width:100%}
+      #qscore label{display:block;margin:8px 0 2px;font-weight:600}
+      #qscore .q-check{display:flex;gap:8px;align-items:center;font-weight:400}#qscore .q-check input{width:24px;height:24px}
+      .q-head{display:flex;gap:10px;align-items:center;flex-wrap:wrap}.q-head h2{margin:0;margin-right:auto}
+      #q-status,#q-busy{font-size:.95rem;color:var(--muted)}
+      .q-cards{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:10px 0}
+      @media(max-width:760px){.q-cards{grid-template-columns:1fr}}
+      .q-card{border:2px solid var(--border);border-radius:var(--radius);padding:12px;background:#fff}
+      .q-card.selected{border-color:#000}.q-card.pending{opacity:.75}
+      .q-card h3{margin:0 0 4px}.q-num{font-size:1.6rem;font-weight:800;margin:0}.q-band{font-weight:700;margin:2px 0}
+      .q-small{font-size:.95rem;color:#3f4b5b;margin:3px 0}.q-adv{font-style:italic}
+      .q-block{border:2px solid #000;border-left-width:10px;background:#fff;padding:10px 12px;margin:8px 0;border-radius:6px}
+      .q-detail{border-top:2px solid var(--border);margin-top:8px;padding-top:6px}
+      .q-next{border:2px solid #000;border-radius:var(--radius);padding:10px 14px;margin:8px 0;background:#fff}
+      .q-next h4{margin-top:0;font-size:1.1rem}.q-msg{font-weight:700}
+      .q-row{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0}
+      .q-form{border:2px dashed var(--muted);border-radius:var(--radius);padding:10px 14px;margin:8px 0}
+      .q-tech{display:grid;grid-template-columns:max-content 1fr;gap:2px 12px;margin:6px 0}.q-tech dt{font-weight:700}.q-tech dd{margin:0;overflow-wrap:anywhere}
+      .q-table{width:100%;border-collapse:collapse;font-size:.95rem}.q-table th,.q-table td{border-bottom:1px solid var(--border);padding:6px;text-align:left;vertical-align:top}
+      .q-extra{margin:8px 0}.q-extra summary{min-height:44px;display:flex;align-items:center;cursor:pointer;font-weight:600}
+      .q-stale .q-num{text-decoration:none}
+      @media(max-width:760px){.q-table thead{position:absolute;left:-9999px}.q-table tr{display:block;border-bottom:2px solid var(--border);margin-bottom:6px}.q-table th,.q-table td{display:block;border:0}}
+      @media(prefers-reduced-motion:reduce){*{scroll-behavior:auto!important;transition:none!important}}
+
       /* Layout: one main column; the player lives in a popup dialog */
       .shell{display:flex;align-items:flex-start}
       .content{flex:1;min-width:0;max-width:1080px;margin:0 auto;padding:14px 18px}
@@ -244,6 +273,21 @@
     </section>
     <div class="shell">
       <div class="content">
+        <section id="qscore" aria-labelledby="h-q" aria-busy="false">
+          <div class="q-head">
+            <h2 id="h-q">Quality check</h2>
+            <span id="q-busy"></span>
+            <span id="q-status" role="status" aria-live="polite"></span>
+            <button id="q-next" type="button" disabled>Review next issue</button>
+            <button id="q-recheck" type="button">Recheck</button>
+          </div>
+          <p class="q-small">Three separate checks. They are never added together. Scores are quality guides, not marks for you or your learners, and a number is only final once every check has evidence.</p>
+          <div id="q-blocking" class="q-block" role="alert" hidden></div>
+          <p id="q-empty">Choose a lesson to check its quality.</p>
+          <div id="q-cards" class="q-cards"></div>
+          <div id="q-detail-host"></div>
+          <p><button id="q-fill" type="button">Fill empty brief fields from this lesson</button></p>
+        </section>
         <section id="drop" aria-labelledby="h-start">
           <div class="sec-head"><h2 id="h-start">1. Load a lesson or create new content</h2><button type="button" class="info-btn" data-info="choose" aria-label="Info: choose" title="Info">i</button></div>
           <div class="row">

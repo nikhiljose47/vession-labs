@@ -16,7 +16,10 @@ import { createReadStream, existsSync, mkdirSync, readFileSync, readdirSync, rea
 import { createServer } from 'node:http';
 import { dirname, extname, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { convertProposal } from '../../packages/authoring/dist/index.js';
+import { compile as compileLesson, convertProposal } from '../../packages/authoring/dist/index.js';
+import { gzipSync } from 'node:zlib';
+import { buildReport, compareReports, snapshotOf } from './scoring.mjs';
+import { appendHistory, listHistory, listRatings, loadProfile, loadRegistry, loadRubric, saveProfileDecision, saveRating, validateRating } from './quality-store.mjs';
 // Lessons may declare a bare language ("en"); narration needs a regional code.
 const narrationLocale = (l) => typeof l !== 'string' ? null : (/^[a-z]{2}$/i.test(l) ? `${l.toLowerCase()}-IN` : l);
 import { makePlan, validatePlan } from '../../tools/build/dist/narration/script.js';
@@ -176,6 +179,59 @@ function aiStatus() {
   if (!loaded.config) return { configured: false, note: 'No AI is configured. Copy authoring prompt, paste it into any AI chat, then import the reply. Reports and notes work without an AI.' };
   const caps = loaded.config.capabilities ?? { imageAnalysis: false };
   return { configured: true, provider: `command:${loaded.config.command.split(/[\\/]/).pop()}`, timeoutSeconds: loaded.config.timeoutSeconds, imageAnalysis: caps.imageAnalysis === true, tokenUsage: 'not reported by a command-type tool', liveCall: 'NOT RUN: nothing is sent until you press an AI button and confirm.' };
+}
+
+// --- Quality scores (VQS / PQS / CUS): deterministic, local, no model call -------------------------------
+const reportCache = new Map();
+function qualityInputs(body) {
+  const ref = body.ref ? parseRef(body.ref) : null;
+  let sourceText = '';
+  if (ref) {
+    const path = inside(ref.rel);
+    if (path && existsSync(path)) sourceText = typeof body.text === 'string' && body.text.length <= 2_000_000 ? body.text : readFileSync(path, 'utf8');
+  }
+  let source = null;
+  try { const v = sourceText ? JSON.parse(sourceText) : null; source = v && typeof v === 'object' && !Array.isArray(v) ? v : null; } catch { source = null; }
+  const b = body.brief && typeof body.brief === 'object' ? body.brief : {};
+  const brief = {};
+  for (const k of ['grade', 'objectives', 'chapter', 'minutes', 'feedback', 'title', 'locale']) brief[k] = typeof b[k] === 'string' || typeof b[k] === 'number' ? String(b[k]).slice(0, 60_000) : '';
+  const typed = ['grade', 'objectives', 'chapter', 'feedback', 'title'].some((k) => brief[k].trim() !== '');
+  return { ref, sourceText, source, brief, promptText: typed ? buildAuthoringPrompt(ROOT, brief).text : '' };
+}
+function qualityReport(body) {
+  const started = globalThis.performance.now();
+  const rubric = loadRubric(ROOT);
+  const registry = loadRegistry(ROOT, aboutMeta().runtime ?? 'unknown');
+  const { ref, sourceText, source, brief, promptText } = qualityInputs(body);
+  const lessonId = ref?.id ?? null;
+  const ratings = lessonId ? listRatings(ROOT, lessonId) : [];
+  const profile = lessonId ? loadProfile(ROOT, lessonId) : { revision: 0, families: {} };
+  const key = createHash('sha256').update(JSON.stringify([rubric.rubricVersion, registry.hash, sourceText, promptText, profile, ratings.map((r) => r.id)])).digest('hex');
+  let comp = null;
+  let report = reportCache.get(key);
+  let cached = true;
+  if (!report) {
+    cached = false;
+    if (source) {
+      try {
+        const r = compileLesson(sourceText);
+        const errors = r.diagnostics.filter((d) => d.severity === 'error').map((d) => ({ path: d.path ?? '', message: d.message }));
+        comp = { ok: errors.length === 0 && Boolean(r.bytes), errors, canonicalBytes: r.bytes?.length ?? 0, gzipBytes: r.bytes ? gzipSync(r.bytes).length : null };
+      } catch (error) { comp = { ok: false, errors: [{ path: '', message: String(error?.message ?? error).slice(0, 300) }], canonicalBytes: 0 }; }
+    } else if (sourceText) comp = { ok: false, errors: [{ path: '', message: 'The file is not valid JSON.' }], canonicalBytes: 0 };
+    report = buildReport({ source, sourceText, compile: comp, brief, promptText, registry, rubric, ratings, profile, now: new Date().toISOString() });
+    if (reportCache.size >= 24) reportCache.delete(reportCache.keys().next().value);
+    reportCache.set(key, report);
+  }
+  let history = [];
+  let compared = null;
+  if (lessonId) {
+    if (body.recheck === true) appendHistory(ROOT, snapshotOf(report));
+    history = listHistory(ROOT, lessonId);
+    const prev = [...history].reverse().find((h) => h.sourceHash !== report.sourceHash || h.promptHash !== report.promptHash || JSON.stringify(h.scores) !== JSON.stringify(snapshotOf(report).scores));
+    if (prev) compared = Object.fromEntries(['VQS', 'PQS', 'CUS'].map((k) => [k, compareReports({ rubricVersion: prev.rubricVersion, targetProfile: { hash: prev.profileHash }, scores: prev.scores }, report, k)]));
+  }
+  return { report, cached, history, compared, timingMs: Math.round((globalThis.performance.now() - started) * 10) / 10 };
 }
 
 function listRuns() {
@@ -350,7 +406,7 @@ function aboutMeta() {
 
 function allowedStatic(pathname) {
   if (pathname === '/node_modules/katex/dist/katex.mjs') return pathname.slice(1);
-  if (['/apps/console/console.js', '/apps/console/about.js', '/apps/console/about.css'].includes(pathname)) return pathname.slice(1);
+  if (['/apps/console/console.js', '/apps/console/quality-ui.js', '/apps/console/about.js', '/apps/console/about.css'].includes(pathname)) return pathname.slice(1);
   if (/^\/apps\/console\/assets\/(?:0[1-8]-[a-z]+|09-engine-pipeline|10-performance-snapshot|11-roadmap)\.svg$/.test(pathname)) return pathname.slice(1);
   if (/^\/apps\/console\/prompt-kit\/(index\.json|0[1-3]-[A-Z-]+\.md|subjects\/[0-5][0-9]-[a-z-]+\.md)$/.test(pathname)) return pathname.slice(1);
   if (pathname === '/docs/external-authoring/authoring-reference.md') return pathname.slice(1);
@@ -538,6 +594,23 @@ const server = createServer(async (req, res) => {
     if (pathname === '/api/authoring-prompt') {
       // Nothing is sent anywhere: the prompt is built from local files and returned for the user to copy.
       return send(res, 200, buildAuthoringPrompt(ROOT, body));
+    }
+    if (pathname === '/api/quality-report') {
+      return send(res, 200, qualityReport(body));
+    }
+    if (pathname === '/api/quality-rating') {
+      const ref = parseRef(body.ref);
+      const ctx = ref && lessonContext(ref);
+      if (!ctx) return fail(res, 400, 'Choose a lesson first.');
+      const { sourceText, promptText } = qualityInputs(body);
+      const made = validateRating(body, { rubric: loadRubric(ROOT), lessonId: ctx.lessonId, sourceHash: sourceText ? createHash('sha256').update(sourceText).digest('hex') : null, promptHash: promptText ? createHash('sha256').update(promptText).digest('hex') : null });
+      return made.error ? fail(res, 400, made.error) : send(res, 200, { saved: saveRating(ROOT, made.record, new Date().toISOString()) });
+    }
+    if (pathname === '/api/quality-profile') {
+      const ref = parseRef(body.ref);
+      if (!ref) return fail(res, 400, 'Choose a lesson first.');
+      const made = saveProfileDecision(ROOT, ref.id, body, new Date().toISOString());
+      return made.error ? fail(res, 400, made.error) : send(res, 200, made);
     }
     if (pathname === '/api/feedback') {
       const ref = parseRef(body.ref);

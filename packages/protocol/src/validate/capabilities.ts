@@ -20,6 +20,7 @@ export function deriveCapabilities(lesson: IrLesson): string[] {
   if (lesson.simulations.some((sim) => sim.templateId === SimTemplate.PROJECTILE)) caps.add('projectile1');
   if (lesson.simulations.some((sim) => sim.templateId === SimTemplate.SPRING_HARMONIC)) caps.add('spring1');
   if (lesson.simulations.some((sim) => sim.templateId === SimTemplate.PENDULUM_SMALL_ANGLE)) caps.add('pendulum1');
+  // ADR 0048 (circuit playback): derived from actual template use, so an older runtime refuses it.
   if (lesson.simulations.some((sim) => sim.templateId === SimTemplate.CIRCUIT_DC)) caps.add('circuit1');
   if (lesson.simulations.some((sim) => sim.templateId === SimTemplate.BEAM_STATICS)) caps.add('statics1');
   if (lesson.questions.length > 0) caps.add('assessment');

@@ -237,3 +237,21 @@ dialog.info li{margin:3px 0}
 .q-extra{margin:8px 0}.q-extra summary{min-height:var(--tap);display:flex;align-items:center;cursor:pointer;font-weight:600}
 @media(max-width:760px){.q-table thead{position:absolute;left:-9999px}.q-table tr{display:block;border-bottom:2px solid var(--border);margin-bottom:6px}.q-table th,.q-table td{display:block;border:0}}
 @media(prefers-reduced-motion:reduce){*{scroll-behavior:auto!important;transition:none!important}}
+
+/* Gauges and workflow */
+.q-gauge{width:104px;height:104px;display:block;margin:2px auto}
+.q-arc{fill:none;stroke-width:11}
+.q-arc-track{stroke:#e8edf4}.q-arc-earned{stroke:#101820}.q-arc-lost{stroke:#d9822b}.q-arc-unchecked{stroke:#b9c3d0}
+.q-gauge-n{font-size:26px;font-weight:800;text-anchor:middle;fill:#101820}.q-gauge-of{font-size:10px;text-anchor:middle;fill:#5a6a7e}
+.q-card{text-align:center}.q-card .q-row{justify-content:center}
+.q-legend{display:flex;gap:4px 10px;flex-wrap:wrap;justify-content:center;margin:2px 0;font-size:var(--fs-sm)}
+.q-sw::before{content:"";display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:4px;vertical-align:-1px}
+.q-sw-earned::before{background:#101820}.q-sw-lost::before{background:#d9822b}.q-sw-unchecked::before{background:#b9c3d0}
+.q-flow-box h3,.q-weak h3{font-size:var(--fs-lg);color:var(--text);margin:8px 0 4px}
+.q-flow{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+@media(max-width:760px){.q-flow{grid-template-columns:1fr 1fr}}
+.q-flow li button{width:100%;flex-direction:column;align-items:flex-start;text-align:left;min-height:54px;padding:5px 8px;gap:1px;border-width:2px}
+.q-flow li{position:relative}.q-flow li:not(:last-child)::after{content:"\2192";position:absolute;right:-9px;top:50%;transform:translateY(-50%);font-weight:700;color:var(--muted);z-index:1}
+@media(max-width:760px){.q-flow li:not(:last-child)::after{display:none}}
+.q-flow-n{font-weight:700}.q-flag{font-size:var(--fs-xs);font-weight:700;text-transform:uppercase;border:1px solid currentColor;border-radius:4px;padding:0 4px;margin-top:2px}
+.q-weak-row .q-row{margin-top:4px}

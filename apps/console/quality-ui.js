@@ -42,7 +42,7 @@ export function plainVerdict(score, blocked) {
 const basisOf = (s) => (s.status === 'complete' ? 'Fully checked.' : s.status === 'provisional' ? 'Partly checked by a person.' : s.advisoryValue !== null ? 'Computer check only. No person has reviewed it.' : '');
 
 export function initQualityPanel({ $, api, getRef, getPlayer, openPlayer }) {
-  const ui = { report: null, pending: false, token: 0, kind: 'VQS', showAll: false, history: [], compared: null, timer: 0, form: null, timing: null, lastAt: null };
+  const ui = { report: null, pending: false, token: 0, kind: 'VQS', stage: '', showAll: false, history: [], compared: null, timer: 0, form: null, timing: null, lastAt: null };
   const root = $('qscore');
   if (!root) return { refresh() {} };
 
@@ -129,20 +129,76 @@ export function initQualityPanel({ $, api, getRef, getPlayer, openPlayer }) {
     return form;
   }
 
+  /** A circular gauge out of 100: earned (dark), room to improve (orange), not checked (light). Words repeat the numbers. */
+  function gaugeNode(s, v) {
+    const NS = 'http://www.w3.org/2000/svg'; const R = 42; const C = 2 * Math.PI * R;
+    const svg = document.createElementNS(NS, 'svg');
+    svg.setAttribute('viewBox', '0 0 100 100'); svg.setAttribute('class', 'q-gauge'); svg.setAttribute('role', 'img');
+    const p = s.parts ?? { earned: 0, lost: 0, unchecked: 100 };
+    svg.setAttribute('aria-label', `${TITLES[s.kind].name}: ${v.n === null ? 'cannot tell yet' : `about ${v.n} out of 100`}. ${p.earned} earned, ${p.lost} room to improve, ${p.unchecked} not checked.`);
+    const arc = (from, len, cls) => {
+      if (len <= 0) return;
+      const c = document.createElementNS(NS, 'circle');
+      c.setAttribute('cx', '50'); c.setAttribute('cy', '50'); c.setAttribute('r', String(R)); c.setAttribute('class', `q-arc ${cls}`);
+      c.setAttribute('stroke-dasharray', `${C * len / 100} ${C}`); c.setAttribute('stroke-dashoffset', String(-C * from / 100));
+      c.setAttribute('transform', 'rotate(-90 50 50)');
+      svg.append(c);
+    };
+    arc(0, 100, 'q-arc-track');
+    arc(0, p.earned, 'q-arc-earned'); arc(p.earned, p.lost, 'q-arc-lost'); arc(p.earned + p.lost, p.unchecked, 'q-arc-unchecked');
+    const t1 = document.createElementNS(NS, 'text'); t1.setAttribute('x', '50'); t1.setAttribute('y', '52'); t1.setAttribute('class', 'q-gauge-n'); t1.textContent = v.n === null ? '?' : String(v.n);
+    const t2 = document.createElementNS(NS, 'text'); t2.setAttribute('x', '50'); t2.setAttribute('y', '66'); t2.setAttribute('class', 'q-gauge-of'); t2.textContent = '/ 100';
+    svg.append(t1, t2);
+    return svg;
+  }
+
   function cardNode(s, blocked) {
     const v = plainVerdict(s, blocked);
     const t = TITLES[s.kind];
-    const selected = ui.kind === s.kind;
+    const selected = ui.kind === s.kind && !ui.stage;
     const card = el('article', { class: `q-card${selected ? ' selected' : ''}${ui.pending ? ' pending' : ''}`, 'aria-labelledby': `qc-${s.kind}` });
-    card.append(el('h3', { id: `qc-${s.kind}`, text: t.name }), el('p', { class: 'q-ask', text: t.ask }));
+    card.append(el('h3', { id: `qc-${s.kind}`, text: t.name }), el('p', { class: 'q-ask', text: t.ask }), gaugeNode(s, v));
     card.append(el('p', { class: 'q-word', text: `${v.icon} ${v.word}` }));
-    if (v.n !== null && !blocked) card.append(el('p', { class: 'q-small', text: `About ${v.n} out of 100. ${basisOf(s)}` }));
-    else if (v.n === null) card.append(el('p', { class: 'q-small', text: s.kind === 'PQS' ? 'Write a short brief in the box below.' : 'Not enough to judge yet.' }));
+    const p = s.parts;
+    if (p) card.append(el('p', { class: 'q-legend' }, el('span', { class: 'q-sw q-sw-earned', text: `${p.earned} earned` }), el('span', { class: 'q-sw q-sw-lost', text: `${p.lost} to improve` }), el('span', { class: 'q-sw q-sw-unchecked', text: `${p.unchecked} not checked` })));
+    if (v.n !== null && !blocked) card.append(el('p', { class: 'q-small', text: basisOf(s) }));
+    else if (v.n === null) card.append(el('p', { class: 'q-small', text: s.kind === 'PQS' ? 'Write a short brief in the box above.' : 'Not enough to judge yet.' }));
     const cmp = ui.compared?.[s.kind];
     if (cmp?.comparable && cmp.scoreDelta !== null) card.append(el('p', { class: 'q-small', text: `Since last check: ${cmp.scoreDelta > 0 ? '+' : ''}${cmp.scoreDelta} points.` }));
     else if (cmp && !cmp.comparable) card.append(el('p', { class: 'q-small', text: 'Cannot compare with the last check (the scoring rules or profile changed).' }));
-    card.append(el('button', { type: 'button', class: selected ? 'primary' : '', 'aria-expanded': selected, 'aria-controls': 'q-detail', text: t.button, onclick: () => { ui.kind = s.kind; ui.showAll = false; render(); } }));
+    card.append(el('button', { type: 'button', class: selected ? 'primary' : '', 'aria-expanded': selected, 'aria-controls': 'q-detail', text: t.button, onclick: () => { ui.kind = s.kind; ui.stage = ''; ui.showAll = false; render(); } }));
     return card;
+  }
+
+  /** The workflow in order, with where problems come from. Choosing a stage lists its problems across all three scores. */
+  function flowNode(r) {
+    const worst = r.stages.reduce((m, x) => (x.pointsLost > (m?.pointsLost ?? 0) ? x : m), null);
+    const box = el('div', { class: 'q-flow-box' }, el('h3', { text: 'Where does the problem come from?' }));
+    const ol = el('ol', { class: 'q-flow' });
+    r.stages.forEach((st, i) => {
+      const note = st.id === 'review' ? `${st.checksUnchecked} not checked` : st.id === 'engine' ? `${st.issues} limit(s)` : `${st.issues} problem(s), ${st.pointsLost} points`;
+      ol.append(el('li', {}, el('button', { type: 'button', class: ui.stage === st.id ? 'primary' : '', 'aria-pressed': ui.stage === st.id, onclick: () => { ui.stage = ui.stage === st.id ? '' : st.id; ui.showAll = false; render(); } },
+        el('span', { class: 'q-flow-n', text: `${i + 1}. ${st.label}` }), el('span', { class: 'q-small', text: note }), worst && worst.id === st.id ? el('span', { class: 'q-flag', text: 'most points lost here' }) : null)));
+    });
+    box.append(ol);
+    return box;
+  }
+
+  function weakestNode(r) {
+    const box = el('div', { class: 'q-weak' }, el('h3', { text: 'Weakest parts: fix these first' }));
+    if (r.weakest.length === 0) { box.append(el('p', { class: 'q-small', text: 'No part is clearly losing points. Anything "not checked" still needs a person.' })); return box; }
+    const stageLabel = Object.fromEntries(r.stages.map((x) => [x.id, x.label]));
+    const ul = el('ul', { class: 'q-list' });
+    for (const w of r.weakest) {
+      const d = r.diagnostics.find((x) => x.id === w.diagnosticId);
+      ul.append(el('li', { class: 'q-issue q-weak-row' },
+        el('p', { class: 'q-msg', text: w.label }),
+        el('p', { class: 'q-small', text: `${TITLES[w.kind].name} score: about ${w.lost} points to gain${w.estimate ? ' (estimate)' : ''}. Comes from: ${stageLabel[w.stage]}.` }),
+        el('div', { class: 'q-row' }, el('button', { type: 'button', class: 'primary', text: d ? 'Go fix it' : 'Review it', onclick: () => { ui.kind = w.kind; if (d) show(d); else openForm({ kind: w.kind, criterionId: w.criterionId }); } }),
+          el('button', { type: 'button', text: 'See the score', onclick: () => { ui.kind = w.kind; ui.stage = ''; render(); } }))));
+    }
+    box.append(ul);
+    return box;
   }
 
   function issueNode(d) {
@@ -218,9 +274,12 @@ export function initQualityPanel({ $, api, getRef, getPlayer, openPlayer }) {
   function detailNode(r) {
     const s = scoreOf(ui.kind);
     const wrap = el('div', { id: 'q-detail', class: 'q-detail', role: 'region', 'aria-label': `Details: ${TITLES[ui.kind].name}` });
-    wrap.append(el('h3', { text: `${TITLES[ui.kind].name}: what to do` }));
-    const fixes = diagsFor(ui.kind).filter((d) => d.severity !== 'engine-gap' && d.severity !== 'review');
-    wrap.append(el('h4', { text: 'Fix first' }));
+    wrap.append(el('h3', { text: ui.stage ? 'Problems at this stage' : `${TITLES[ui.kind].name}: what to do` }));
+    const st = ui.stage ? r.stages.find((x) => x.id === ui.stage) : null;
+    const pool = st ? r.diagnostics.filter((d) => d.stage === st.id) : diagsFor(ui.kind);
+    const fixes = st && (st.id === 'engine' || st.id === 'review') ? pool : pool.filter((d) => d.severity !== 'engine-gap' && d.severity !== 'review');
+    if (st) wrap.append(el('p', { class: 'q-small' }, el('strong', { text: `How to fix problems from "${st.label}": ` }), document.createTextNode(st.fix)), el('button', { type: 'button', text: 'Show by score instead', onclick: () => { ui.stage = ''; render(); } }));
+    wrap.append(el('h4', { text: st ? `Problems from: ${st.label}` : 'Fix first' }));
     if (fixes.length === 0) wrap.append(el('p', { text: 'The computer found nothing to fix. That does not prove it is good; open "Needs a person to check" below.' }));
     else {
       const ul = el('ul', { class: 'q-list' });
@@ -266,7 +325,7 @@ export function initQualityPanel({ $, api, getRef, getPlayer, openPlayer }) {
       blocking.append(el('strong', { text: '! Serious problem: ' }), el('span', { text: r.blocking.map((b) => `${b.simpleMessage} ${b.detail ?? ''}`).join(' ') }));
     }
     for (const s of r.scores) cards.append(cardNode(s, r.blocking.length > 0));
-    detail.append(detailNode(r));
+    detail.append(flowNode(r), weakestNode(r), detailNode(r));
     root.setAttribute('aria-busy', String(ui.pending));
     root.classList.toggle('q-stale', ui.pending);
   }

@@ -460,6 +460,7 @@ export function buildReport(input) {
   };
   const scores = [mk('VQS', vqsCriteria), mk('PQS', pqsCriteria), mk('CUS', cus.criteria)];
 
+  annotate(scores, diagnostics);
   const verifiedAny = (list) => list.some((c) => c.verification === 'verified');
   const sizes = comp?.canonicalBytes ? { vesBytes: comp.canonicalBytes, gzipBytes: comp.gzipBytes ?? null, targetBytes: rubric.thresholds.payloadTargetBytes, overTarget: (comp.gzipBytes ?? 0) > rubric.thresholds.payloadTargetBytes } : null;
   diagnostics.sort((a, b) => (SEV_ORDER[a.severity] ?? 9) - (SEV_ORDER[b.severity] ?? 9) || (b.impact ?? 0) - (a.impact ?? 0) || (a.tick ?? 1e9) - (b.tick ?? 1e9) || (a.id < b.id ? -1 : 1));
@@ -468,7 +469,7 @@ export function buildReport(input) {
     schemaVersion: SCHEMA_VERSION, rubricVersion: rubric.rubricVersion, lessonId: source?.metadata?.lessonId ?? null,
     sourceHash, promptHash, engineVersion: registry.engineVersion ?? 'unknown', registryHash: registry.hash, generatedAt: now,
     targetProfile: { id: 'default', revision: profile.revision, hash: sha256(JSON.stringify([rubric.rubricVersion, profile.families ?? {}])).slice(0, 16), families: profile.families ?? {} },
-    scores, diagnostics, evidence: evidenceList, blocking, ready: blocking.length === 0 && scores.every((s) => s.status === 'complete'),
+    scores, diagnostics, stages: stageSummary(scores, diagnostics), weakest: weakestParts(scores, diagnostics), evidence: evidenceList, blocking, ready: blocking.length === 0 && scores.every((s) => s.status === 'complete'),
     staleRatings: stale, engineGaps: cus.gaps, cusCounts: cus.counts,
     indicators: {
       instructionSize: sizes, assets: { count: facts.assets, bytes: facts.assetBytes, note: 'Counted separately from lesson instructions.' },
@@ -478,6 +479,61 @@ export function buildReport(input) {
       scenes: facts.sceneCount, totalSeconds: Math.round(facts.totalTicks / 10),
     },
   };
+}
+
+// --- 5. Where the points are lost, and at which workflow stage -------------------------------------------
+
+/** The workflow, in the order work flows. A problem is fixed at the stage it comes from. */
+export const STAGES = Object.freeze([
+  { id: 'brief', label: 'Your brief', fix: 'Edit the brief (grade, objectives, length) in the box above.' },
+  { id: 'lesson', label: 'Lesson file', fix: 'Edit the lesson JSON (or ask the AI to), then press Recheck.' },
+  { id: 'engine', label: 'Engine', fix: 'An engine limit. Use the simpler alternative; this needs an engine change, not a lesson change.' },
+  { id: 'review', label: 'Needs a person', fix: 'Watch the lesson in the player and record your review.' },
+]);
+const STAGE_OF_KIND = { PQS: 'brief', VQS: 'lesson', CUS: 'lesson' };
+const diagStage = (d) => (d.severity === 'engine-gap' ? 'engine' : d.severity === 'review' || d.verification === 'unassessed' ? 'review' : STAGE_OF_KIND[d.kind] ?? 'lesson');
+
+/**
+ * Split each score's weight pool into earned / lost / not checked (as points of 100) and tag every
+ * criterion and problem with the stage it comes from. A rating or an estimate gives earned and lost;
+ * a criterion with neither is "not checked", never lost. Mutates the freshly built score objects.
+ */
+function annotate(scores, diagnostics) {
+  for (const s of scores) {
+    const A = s.criteria.reduce((n, c) => n + (c.applicability === 'not-applicable' ? 0 : c.weight), 0);
+    let earned = 0; let lost = 0;
+    for (const c of s.criteria) {
+      c.stage = STAGE_OF_KIND[s.kind];
+      c.earned = 0; c.lost = 0; c.unchecked = 0;
+      if (A === 0 || c.applicability === 'not-applicable') continue;
+      const r = c.verification === 'verified' && Number.isInteger(c.rating) ? c.rating : Number.isInteger(c.estimate) ? c.estimate : null;
+      if (r === null) { c.unchecked = c.weight / A * 100; continue; }
+      c.earned = c.weight * r / 4 / A * 100; c.lost = c.weight * (4 - r) / 4 / A * 100;
+      earned += c.earned; lost += c.lost;
+    }
+    const e = Math.round(earned); const l = Math.min(100 - e, Math.round(lost));
+    s.parts = A === 0 ? { earned: 0, lost: 0, unchecked: 0 } : { earned: e, lost: l, unchecked: 100 - e - l };
+  }
+  for (const d of diagnostics) d.stage = diagStage(d);
+}
+
+function stageSummary(scores, diagnostics) {
+  return STAGES.map((st) => ({
+    id: st.id, label: st.label, fix: st.fix,
+    issues: diagnostics.filter((d) => d.stage === st.id).length,
+    pointsLost: Math.round(scores.flatMap((s) => s.criteria).filter((c) => c.stage === st.id).reduce((n, c) => n + c.lost, 0)),
+    checksUnchecked: st.id === 'review' ? scores.flatMap((s) => s.criteria).filter((c) => c.unchecked > 0).length : 0,
+  }));
+}
+
+/** The criteria losing the most points, each with the first problem that explains it. */
+function weakestParts(scores, diagnostics) {
+  return scores.flatMap((s) => s.criteria.map((c) => ({ c, s })))
+    .filter(({ c }) => c.lost >= 0.5)
+    .sort((a, b) => b.c.lost - a.c.lost || (a.c.id < b.c.id ? -1 : 1))
+    .slice(0, 5)
+    .map(({ c, s }) => ({ criterionId: c.id, kind: s.kind, label: c.label, lost: Math.round(c.lost), stage: c.stage,
+      diagnosticId: diagnostics.find((d) => d.criterionId === c.id && d.stage !== 'review')?.id ?? null, estimate: c.verification !== 'verified' }));
 }
 
 /** Compact snapshot for local history (no criteria text). */

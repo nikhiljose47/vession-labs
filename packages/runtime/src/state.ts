@@ -100,6 +100,8 @@ export interface Camera extends CameraView {
   startTick: number;
   durationTicks: number;
   easing: number;
+  /** Capability camera2: object id kept centred once the move has eased in; cx/cy hold its static centre for chaining. */
+  follow?: number;
 }
 
 export interface SimulationState {

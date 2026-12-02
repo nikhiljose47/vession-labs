@@ -147,6 +147,9 @@ const EVENTS: Schema[] = [
   event('CAMERA', {
     region: viewportRegion, cx: int, cy: int, zoom: int, duration: nonNeg, easing: between(0, 3),
   }, ['region', 'cx', 'cy', 'zoom', 'duration', 'easing']),
+  event('CAMERA_FOLLOW', {
+    region: viewportRegion, id: slug, zoom: int, duration: nonNeg, easing: between(0, 3),
+  }, ['region', 'id', 'zoom', 'duration', 'easing']),
   event('HIGHLIGHT', { id: slug, color, width: pos, duration: pos }, ['id', 'color', 'width', 'duration']),
   event('LAYOUT', { mode: between(0, 3) }, ['mode']),
   event('SIM_START', { sim: slug, policy: between(0, 2) }, ['sim', 'policy']),

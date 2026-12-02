@@ -36,7 +36,8 @@
     "circuit1",
     "statics1",
     "expr2",
-    "tween2"
+    "tween2",
+    "camera2"
   ],
   "mandatory": [
     "core2d",
@@ -74,6 +75,7 @@
     "INTERACT",
     "ANIMATE_REPEAT",
     "PATH_FOLLOW",
-    "EMIT"
+    "EMIT",
+    "CAMERA_FOLLOW"
   ]
 }

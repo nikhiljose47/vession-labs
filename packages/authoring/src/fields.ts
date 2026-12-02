@@ -35,6 +35,7 @@ export const OP_FIELD_KEYS: Readonly<Record<number, readonly string[]>> = {
   [Op.MORPH]: ['id', 'geom', 'duration', 'easing'],
   [Op.FOCUS]: ['id', 'duration', 'dim'],
   [Op.CAMERA]: ['region', 'cx', 'cy', 'zoom', 'duration', 'easing'],
+  [Op.CAMERA_FOLLOW]: ['region', 'id', 'zoom', 'duration', 'easing'],
   [Op.HIGHLIGHT]: ['id', 'color', 'width', 'duration'],
   [Op.LAYOUT]: ['mode'],
   [Op.SIM_START]: ['sim', 'policy'],

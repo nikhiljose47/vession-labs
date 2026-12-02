@@ -379,6 +379,18 @@ export function applyEvent(state: SceneState, e: IrEvent, ctx: ReducerContext): 
       return;
     }
 
+    case Op.CAMERA_FOLLOW: {
+      const [region, id, zoomPermille, duration, easing] = f as number[] as [number, number, number, number, number];
+      const target = object(state, id);
+      const g = Array.isArray(target.geom) ? target.geom : [];
+      const at = (i: number) => (typeof g[i] === 'number' ? g[i] as number : 0);
+      const round = target.type === ObjectType.CIRCLE || target.type === ObjectType.ELLIPSE || target.type === ObjectType.ARC;
+      const cx = round ? at(0) : at(0) + at(2) / 2, cy = round ? at(1) : at(1) + at(3) / 2;
+      const from = cameraAt(state, region, e.tick) ?? defaultView(state);
+      state.cameras.set(region, { cx, cy, zoomPermille, from, startTick: e.tick, durationTicks: duration, easing, follow: target.id });
+      return;
+    }
+
     case Op.RESET_CAMERA:
       state.cameras.delete(f[0] as number);
       return;

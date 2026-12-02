@@ -8,6 +8,7 @@ import type { CameraView, SceneObject, SceneState } from '../state.js';
 import { sampleObject, revealedText, type SampledObject } from '../motion.js';
 import { sampleSimulations } from '../simulation.js';
 import { rotationPivot, pivotOverride, elementFor, type ElementSpec } from './elements.js';
+import { ease, lerp, progress } from '../easing.js';
 import { cameraAt } from '../reducer.js';
 import { particlesAt } from '../particles.js';
 import { particleNode } from './particles.js';
@@ -342,6 +343,17 @@ export function buildRenderPlan(state: SceneState, options: PlanOptions): Render
     let camera: CameraView | null = options.reducedMotion && authoredCamera
       ? { cx: authoredCamera.cx, cy: authoredCamera.cy, zoomPermille: authoredCamera.zoomPermille }
       : cameraAt(state, region, state.tick);
+    if (authoredCamera?.follow !== undefined && !options.reducedMotion) {
+      // The camera eases from where it was to the followed object's live centre, then tracks it exactly.
+      const target = state.objects.get(authoredCamera.follow);
+      if (target) {
+        const sample = samplesFor(target);
+        const pivot = pivotOf(target, geometry(target));
+        const p = ease(authoredCamera.easing, progress(authoredCamera.startTick, authoredCamera.durationTicks, state.tick));
+        const live = { x: pivot.x + sample.motion.translate[0], y: pivot.y + sample.motion.translate[1] };
+        camera = { cx: lerp(authoredCamera.from.cx, live.x, p), cy: lerp(authoredCamera.from.cy, live.y, p), zoomPermille: lerp(authoredCamera.from.zoomPermille, authoredCamera.zoomPermille, p) };
+      }
+    }
     const cameraOverride = options.cameraOverrides?.get(region);
     if (options.cameraOverrides?.has(region)) camera = cameraOverride
       ? cameraOverride : null;

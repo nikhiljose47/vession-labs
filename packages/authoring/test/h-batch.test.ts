@@ -38,3 +38,17 @@ describe('lineJoin and colour tween capabilities', () => {
     expect(errors(bad).length).toBeGreaterThan(0);
   });
 });
+
+describe('CAMERA_FOLLOW (capability camera2)', () => {
+  const follow = (extra: Record<string, unknown> = {}) => ({ tick: 0, op: 'CAMERA_FOLLOW', region: 0, id: 'a', zoom: 2000, duration: 10, easing: 0, ...extra });
+  it('compiles and declares camera2; a plain lesson does not', () => {
+    const r = compile(base({}, [add(), follow()]));
+    expect(errors(r)).toEqual([]);
+    expect(JSON.stringify(r.lesson)).toContain('camera2');
+    expect(JSON.stringify(compile(base({}, [add()])).lesson)).not.toContain('camera2');
+  });
+  it('refuses a missing object and a zoom outside 1000..8000', () => {
+    expect(errors(compile(base({}, [add(), follow({ id: 'ghost' })]))).length).toBeGreaterThan(0);
+    expect(errors(compile(base({}, [add(), follow({ zoom: 500 })]))).length).toBeGreaterThan(0);
+  });
+});

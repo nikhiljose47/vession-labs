@@ -1977,6 +1977,50 @@
                   "required": [
                     "tick",
                     "op",
+                    "region",
+                    "id",
+                    "zoom",
+                    "duration",
+                    "easing"
+                  ],
+                  "properties": {
+                    "tick": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "op": {
+                      "const": "CAMERA_FOLLOW"
+                    },
+                    "region": {
+                      "enum": [
+                        0,
+                        5,
+                        6
+                      ]
+                    },
+                    "id": {
+                      "$ref": "#/$defs/slug"
+                    },
+                    "zoom": {
+                      "type": "integer"
+                    },
+                    "duration": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "easing": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 3
+                    }
+                  }
+                },
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "tick",
+                    "op",
                     "id",
                     "color",
                     "width",

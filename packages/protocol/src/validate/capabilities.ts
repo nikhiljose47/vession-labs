@@ -96,6 +96,7 @@ export function deriveCapabilities(lesson: IrLesson): string[] {
          * there; the manifest check refuses with UNSUPPORTED_CAPABILITY before any byte is drawn.
          */
         case Op.EMIT: caps.add('environment'); break;
+        case Op.CAMERA_FOLLOW: caps.add('camera2'); break;
         case Op.BRANCH: caps.add('branches'); break;
         case Op.FOCUS: caps.add('focus'); break;
         case Op.MORPH: caps.add('morph'); break;

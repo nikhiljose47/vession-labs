@@ -426,6 +426,7 @@
       "REVEAL mode 0 stroke drawing, 1 text, 2 fade",
       "MORPH same-topology geometry",
       "CAMERA / RESET_CAMERA",
+      "CAMERA_FOLLOW (capability camera2): the camera eases to a root object, then keeps it centred while it moves; reduced motion shows the start centre",
       "HIGHLIGHT / FOCUS",
       "group objects: ANIMATE a group to move its children together"
     ],

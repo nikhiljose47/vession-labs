@@ -143,6 +143,7 @@ class SceneChecker {
     [Op.MORPH]: () => this.morph(),
     [Op.FOCUS]: () => this.focus(),
     [Op.CAMERA]: () => this.camera(),
+    [Op.CAMERA_FOLLOW]: () => this.cameraFollow(),
     [Op.HIGHLIGHT]: () => this.highlight(),
     [Op.LAYOUT]: () => { this.intIn(0, 0, 3, 'mode'); },
     [Op.SIM_START]: () => this.simStart(),
@@ -736,6 +737,16 @@ class SceneChecker {
     this.intIn(3, 1000, 8000, 'zoom');
     this.intIn(5, 0, 3, 'easing');
     if (this.intIn(4, 0, U32_MAX, 'duration')) this.transitionEnd(4);
+  }
+
+  /** Capability `camera2`: the camera keeps a root object centred. The object must exist and be a root. */
+  private cameraFollow(): void {
+    this.viewportRegion(0, 'camera region');
+    const o = this.obj(1);
+    if (o && o.parent !== 0) this.ctx.err('SEMANTIC_INVALID', this.at(1), 'the followed object must be a root object, not a group child');
+    this.intIn(2, 1000, 8000, 'zoom');
+    this.intIn(4, 0, 3, 'easing');
+    if (this.intIn(3, 0, U32_MAX, 'duration')) this.transitionEnd(3);
   }
 
   private highlight(): void {

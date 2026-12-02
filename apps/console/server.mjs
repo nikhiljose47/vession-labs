@@ -401,12 +401,14 @@ function aboutMeta() {
     capability = typeof p?.capability === 'string' ? p.capability : null;
   } catch { /* registry unreadable */ }
   const lessons = listLessons();
-  return { runtime: version('runtime'), player: version('player'), wire, capability, demo: lessons.some((l) => l.ref === DEMO_LESSON) || lessons.some((l) => l.dir === 'samples') };
+  let capabilities = null;
+  try { const c = JSON.parse(readFileSync(join(ROOT, 'knowledge/capabilities.json'), 'utf8')).capabilities; capabilities = Array.isArray(c) ? c.length : null; } catch { /* registry unreadable */ }
+  return { runtime: version('runtime'), player: version('player'), wire, capability, capabilities, lessons: lessons.length, demo: lessons.some((l) => l.ref === DEMO_LESSON) || lessons.some((l) => l.dir === 'samples') };
 }
 
 function allowedStatic(pathname) {
   if (pathname === '/node_modules/katex/dist/katex.mjs') return pathname.slice(1);
-  if (['/apps/console/console.js', '/apps/console/quality-ui.js', '/apps/console/about.js', '/apps/console/about.css'].includes(pathname)) return pathname.slice(1);
+  if (['/apps/console/console.js', '/apps/console/quality-ui.js', '/apps/console/console.css', '/apps/console/about.js', '/apps/console/about.css'].includes(pathname)) return pathname.slice(1);
   if (/^\/apps\/console\/assets\/(?:0[1-8]-[a-z]+|09-engine-pipeline|10-performance-snapshot|11-roadmap)\.svg$/.test(pathname)) return pathname.slice(1);
   if (/^\/apps\/console\/prompt-kit\/(index\.json|0[1-3]-[A-Z-]+\.md|subjects\/[0-5][0-9]-[a-z-]+\.md)$/.test(pathname)) return pathname.slice(1);
   if (pathname === '/docs/external-authoring/authoring-reference.md') return pathname.slice(1);

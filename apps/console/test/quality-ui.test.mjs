@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { buildReport, snapshotOf } from '../scoring.mjs';
 import { loadRegistry, loadRubric } from '../quality-store.mjs';
-import { initQualityPanel } from '../quality-ui.js';
+import { initQualityPanel, plainVerdict } from '../quality-ui.js';
 
 const ROOT = join(import.meta.dirname, '..', '..', '..');
 const rubric = loadRubric(ROOT);
@@ -28,30 +28,41 @@ const withOverlap = () => {
 
 function mount(api, extra = {}) {
   document.body.innerHTML = `${section}<input id="canon-grade"><input id="canon-locale"><input id="canon-minutes"><textarea id="canon-objectives"></textarea><textarea id="canon-chapter"></textarea><input id="canon-feedback"><div id="player"></div>`;
-  return initQualityPanel({ $: byId, api, getRef: () => 'examples/x', getPlayer: () => extra.player ?? null, openPlayer: extra.openPlayer ?? (() => {}) });
+  return initQualityPanel({ $: byId, api, getRef: () => (extra.ref === undefined ? 'examples/x' : extra.ref), getPlayer: () => extra.player ?? null, openPlayer: extra.openPlayer ?? (() => {}) });
 }
-const button = (root, label) => [...root.querySelectorAll('button')].find((b) => b.textContent === label);
-const findIssue = (needle) => { for (let i = 0; i < 8 && !byId('q-detail').textContent.includes(needle); i += 1) byId('q-next').click(); };
+const button = (root, label) => [...root.querySelectorAll('button')].find((b) => (label instanceof RegExp ? label.test(b.textContent) : b.textContent === label));
+const findIssue = (needle) => { if (!byId('q-detail').textContent.includes(needle)) button(byId('q-detail'), /^Show all/)?.click(); expect(byId('q-detail').textContent).toContain(needle); };
 
 describe('quality panel', () => {
   beforeEach(() => { document.body.innerHTML = ''; });
 
-  it('shows three independent cards with plain words and no combined score', async () => {
+  it('shows three plain-word cards and no combined score', async () => {
     const panel = mount(vi.fn(async () => reply(make())));
     await panel.refresh('t', { immediate: true });
     const cards = document.querySelectorAll('#q-cards article');
-    expect([...cards].map((c) => c.querySelector('h3').textContent)).toEqual(['Lesson quality', 'Prompt quality', 'Use of Vession tools']);
-    expect(byId('q-cards').textContent).toContain('Not checked yet');
-    expect(byId('q-cards').textContent).toContain('Source-only estimate');
-    expect(byId('q-cards').textContent).not.toMatch(/combined|overall/i);
+    expect([...cards].map((c) => c.querySelector('h3').textContent)).toEqual(['Lesson', 'Prompt', 'Tools']);
+    expect(byId('q-cards').textContent).toMatch(/Okay|Good|Needs work|Can't tell yet/);
+    expect(byId('q-cards').textContent).toContain('Computer check only');
+    expect(byId('q-cards').textContent).not.toMatch(/combined|overall|provisional|coverage/i);
   });
 
-  it('asks the user to choose a lesson, and a blocking error is announced as an alert', async () => {
-    const empty = buildReport({ source: null, sourceText: '', compile: null, registry, rubric, now: 'x' });
-    const panel = mount(vi.fn(async () => reply(empty)));
+  it('maps numbers to plain words and lets a problem override a good word', () => {
+    const s = (n) => ({ value: null, provisionalValue: n, advisoryValue: null });
+    expect([90, 70, 69, 50, 49].map((n) => plainVerdict(s(n), false).word)).toEqual(['Good', 'Good', 'Okay', 'Okay', 'Needs work']);
+    expect(plainVerdict(s(null), false).word).toBe("Can't tell yet");
+    expect(plainVerdict(s(95), true).word).toBe('Has a problem');
+  });
+
+  it('does nothing until a lesson is chosen', async () => {
+    const api = vi.fn();
+    const panel = mount(api, { ref: null });
     await panel.refresh('t', { immediate: true });
-    expect(byId('q-empty').hidden).toBe(false);
-    expect(byId('q-empty').textContent).toContain('Choose a lesson to check its quality');
+    expect(api).not.toHaveBeenCalled();
+    expect(byId('q-cards').children).toHaveLength(0);
+    expect(byId('q-empty').textContent).toContain('Choose a lesson above first');
+  });
+
+  it('a blocking error is announced as an alert', async () => {
     const bad = make({ compile: { ok: false, errors: [{ path: '/x', message: 'broken' }], canonicalBytes: 0 } });
     const p2 = mount(vi.fn(async () => reply(bad)));
     await p2.refresh('t', { immediate: true });
@@ -73,6 +84,7 @@ describe('quality panel', () => {
     await panel.refresh('b', { immediate: true });
     release(); await first; await settle();
     expect(byId('qscore').getAttribute('aria-busy')).toBe('false');
+    byId('q-detail').querySelector('details').open = true;
     expect(byId('q-detail-host').textContent).toContain(newer.sourceHash.slice(0, 8));
     expect(byId('q-detail-host').textContent).not.toContain(older.sourceHash.slice(0, 8));
   });
@@ -85,8 +97,8 @@ describe('quality panel', () => {
     const seen = [];
     document.querySelector('.vp-seek').addEventListener('input', (e) => seen.push(e.target.value));
     await panel.refresh('t', { immediate: true });
-    button(byId('q-cards'), 'Improve lesson').click();
-    findIssue('Radius');
+    button(byId('q-cards'), 'See lesson details').click();
+    findIssue('Diameter');
     button(byId('q-detail'), 'Show me').click();
     expect(open).toHaveBeenCalled();
     expect(seen).toHaveLength(1);
@@ -94,7 +106,7 @@ describe('quality panel', () => {
 
     const lonely = mount(api, { player: null });
     await lonely.refresh('t', { immediate: true });
-    findIssue('Radius');
+    findIssue('Diameter');
     button(byId('q-detail'), 'Show me').click();
     expect(byId('q-status').textContent).toMatch(/Run the lesson first/);
   });
@@ -104,7 +116,7 @@ describe('quality panel', () => {
     const api = vi.fn(async (path) => (path === '/api/quality-rating' ? { saved: {} } : reply(report)));
     const panel = mount(api);
     await panel.refresh('t', { immediate: true });
-    button(byId('q-detail'), 'Mark reviewed').click();
+    button(byId('q-detail'), 'Review').click();
     const form = byId('q-detail').querySelector('form');
     expect(form.querySelector('#q-form-note').required).toBe(true);
     expect(form.querySelector('select[name=rating]').value).toBe('3');
@@ -136,7 +148,7 @@ describe('quality panel', () => {
     };
     const panel = mount(vi.fn(async () => reply(report, { history: [snapshotOf(report)], compared })));
     await panel.refresh('t', { immediate: true });
-    expect(byId('q-cards').textContent).toContain('not comparable');
-    expect(byId('q-cards').textContent).toContain('+5 points, +10% checked');
+    expect(byId('q-cards').textContent).toContain('Cannot compare');
+    expect(byId('q-cards').textContent).toContain('+5 points');
   });
 });

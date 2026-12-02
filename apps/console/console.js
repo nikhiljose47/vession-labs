@@ -1214,3 +1214,9 @@ setTimeout(() => { updateVqi(); refreshAiStatus(); refreshQuality(); }, 0);
 
 qualityPanel = initQualityPanel({ $, api, getRef: () => state.ref, getPlayer: () => state.player, openPlayer });
 qualityPanel.refresh('start', { immediate: true });
+
+// Status banner: counts come from this install (the server reads its own registry); a failure leaves the dashes.
+api('/api/about').then((a) => {
+  const set = (id, v) => { const el = $(id); if (el && v !== null && v !== undefined) el.textContent = String(v); };
+  set('sb-runtime', a.runtime ? `v${a.runtime}` : null); set('sb-wire', a.wire); set('sb-caps', a.capabilities); set('sb-lessons', a.lessons);
+}).catch(() => { /* banner keeps its dashes */ });

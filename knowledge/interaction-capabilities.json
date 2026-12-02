@@ -1,5 +1,50 @@
 {
   "note": "The Caretaker's single source of truth for what the installed runtime can actually do. Hand-maintained to match the code (ADR 0025). `status` is IMPLEMENTED / DEFERRED / UNSUPPORTED and is independent of `tested`, which records whether a check has actually been run. Never author an operation that is not IMPLEMENTED here, and never advertise a DEFERRED or UNSUPPORTED capability to a user.",
+  "projectilePlayback": {
+    "status": "IMPLEMENTED",
+    "capability": "projectile1",
+    "templateId": 6,
+    "adr": "0045",
+    "tested": "Independent SI analytic references and mounted compiled-player start, fractional time, pause, seek, restart, freeze/reset, and 30/60/144 Hz histories. Real-browser visual check NOT RUN: debugging socket connection failed.",
+    "what": "One root circle, fixed vx/vy in integer m/s, downward gravity in 0.001 m/s^2, linear drag in integer 1/s (0..10), explicit origin and scale; at most 10 seconds. Existing single clock and derived simulation overlay.",
+    "limits": "One projectile per lesson, policy 0, fixed parameters only; no interaction, collisions, landing or trails. See ADR 0045 and authoring reference for exact parameter IDs, bounds and binding expressions. Touch, physical devices, screen readers and cross-engine repeatability NOT RUN."
+  },
+  "circuitPlayback": {
+    "status": "IMPLEMENTED",
+    "capability": "circuit1",
+    "templateId": 15,
+    "adr": "0048",
+    "authoring": "Fixed integer parameters: source millivolts and 1..6 resistor slots between nodes 0..4; optional output slots bound to root numeric labels with [1, outputId]. See authoring reference for IDs and ranges.",
+    "tested": "Hand-solved series, parallel and bridge circuits with KCL/KVL residual checks, topology and bounds rejections, old-runtime capability refusal, and compiled mounted-player seek, pause, restart and SIM_END tests. Real-browser review NOT RUN.",
+    "rules": [
+      "One ideal DC source and linear resistors only; solved once at SIM_START, shown through numeric label values",
+      "Floating, singular, invalid or over-budget networks are rejected with diagnostics",
+      "No interaction, sliders, SET_VAR, transient, AC, switches or general circuit simulation",
+      "Touch, stylus, physical devices, screen readers, human and cross-engine reviews NOT RUN"
+    ]
+  },
+  "brakingBouncePlayback": {
+    "status": "IMPLEMENTED",
+    "capabilities": [
+      "braking1",
+      "bounce1"
+    ],
+    "templateIds": [
+      7,
+      10
+    ],
+    "adr": "0047",
+    "authoring": "Eight fixed parameter variables and exactly X/Y origin bindings to one root circle, policy 0, at most one per template, duration <=10000ms. See authoring reference for parameter-specific scales and safe envelopes.",
+    "tested": "217 focused tests passed across 11 files, including independent SI and compiled/mounted playback references. Real browser review NOT RUN: in-app browser connection timed out at 127.0.0.1:4173. No browser version or viewport measured.",
+    "rules": [
+      "Passive fixed-parameter playback through the existing simulation system, scene clock and renderer; no new interaction mode or slider",
+      "Braking supports both signs and stationary objects, opposing acceleration and no reversal",
+      "Bounce is vertical, y down, with an explicit center-contact floor, constant gravity and normal restitution; zero gravity and resting contact are defined",
+      "No geometry collision inference, drag, spin, deforming ball, wheel mechanics or physical result outside the bounded model",
+      "SIM_END freezes or resets to time-zero output; seek/restart are deterministic, DELETE/CLEAR detach",
+      "Touch, stylus, physical devices, screen readers, performance, human and cross-engine reviews NOT RUN"
+    ]
+  },
   "protocol": {
     "major": 1,
     "minor": 0,
@@ -272,11 +317,33 @@
       "tested": "build only"
     }
   ],
+  "expressionOperators": {
+    "note": "Scientific expression ops added by ADR 0048. Ops 0-13 are unchanged.",
+    "exp_ln_log10": {
+      "status": "IMPLEMENTED",
+      "tested": "unit tests (packages/runtime/test/expr2.test.ts, packages/protocol/test/expr2.test.ts) and a mounted-player jsdom test (packages/player/test/expr2-mounted.test.ts). Real-browser playback NOT RUN",
+      "capability": "expr2",
+      "adr": "0048",
+      "what": "Expression ops 14 EXP, 15 LN, 16 LOG10, each [op, operand] with milli operand and milli result. Valid in simulation bindings and graph plot expressions.",
+      "rules": [
+        "Precision is 0.001: the operand is rounded to integer milli, evaluated in binary64, and the result rounded to milli at that node. exp(-5) is stored as 0.007",
+        "EXP needs an operand of at most 20 (20000 milli); a larger one is an error and a very negative one gives 0. LN and LOG10 need an operand of at least 0.001; zero, negatives and values that round to 0 are errors",
+        "A constant operand outside its domain is a compile-time diagnostic; a variable-dependent operand is guarded at runtime, where a failed binding keeps the last valid visual state",
+        "Operands must be dimensionless or ratio; the result is dimensionless",
+        "pow(b, y) for b > 0 is exp(y * ln b), with about 4 milli of error for 2^3. Nothing is claimed bit-identical across JavaScript engines",
+        "Any lesson using ops 14-16 derives expr2 and will not play on a runtime built before ADR 0048"
+      ]
+    },
+    "unsupported": {
+      "status": "UNSUPPORTED",
+      "what": "pow as an op, asin, acos, atan, atan2, hyperbolic functions, floor/ceil/round, arbitrary-base log and any numeric format finer than milli. Author a baked sampled series or a passive alternative and record the gap."
+    }
+  },
   "motion": {
     "note": "Authored 2D motion already exists and is reused unchanged. 1 tick = 100 ms; the player samples it at fractional ticks every animation frame.",
     "timeDrivenBindings": {
       "status": "IMPLEMENTED",
-      "tested": "unit tests only (packages/runtime/test/b01-scene-time.test.ts); never watched in a browser",
+      "tested": "unit tests (packages/runtime/test/b01-scene-time.test.ts) and, since R01, a mounted-player jsdom test (packages/player/test/r01-evaluation-order.test.ts). Before R01 the player dropped these bindings on geometry; that defect is fixed. Real-browser playback NOT RUN",
       "capability": "motion2",
       "adr": "0036",
       "what": "A simulation binding may read scene-local playback time with expression op 12 (milli ticks, clamped to the scene duration) and bound it with op 13, a non-negative remainder. With ops 7/8 (sin/cos in degrees) this expresses a ramp, a sawtooth or an oscillation in closed form, replacing a staircase of SET_GEOM keyframes.",
@@ -290,7 +357,7 @@
     },
     "looping": {
       "status": "IMPLEMENTED",
-      "tested": "NOT TESTED - no unit test and never watched in a browser",
+      "tested": "mounted-player jsdom test (packages/player/test/r01-evaluation-order.test.ts): ping-pong scale exact at leg boundaries, after the end, after backward seek and restart. Real-browser playback NOT RUN",
       "capability": "motion2",
       "adr": "0037",
       "what": "ANIMATE_REPEAT (0x1f): id, property, to, duration, easing, repeat 1-1024, mode 0 restart / 1 ping-pong, delay. One iteration lasts `duration`; the whole motion lasts delay + duration * repeat and must fit inside the scene.",
@@ -304,7 +371,7 @@
     },
     "pathFollowing": {
       "status": "IMPLEMENTED",
-      "tested": "NOT TESTED - no unit test and never watched in a browser",
+      "tested": "mounted-player jsdom test (packages/player/test/r01-evaluation-order.test.ts): position at mid and end, no drift while paused, exact after backward seek and restart. Real-browser playback NOT RUN",
       "capability": "motion2",
       "adr": "0037",
       "what": "PATH_FOLLOW (0x20): id, path, from/to progress 0-1000 by ARC LENGTH, duration, easing, flags (1 tangent-facing rotation, 2 reverse, 4 ping-pong), repeat 1-1024. The followed object must be a path or polygon.",
@@ -331,7 +398,7 @@
       "Anchors follow evaluated source translation, rotation and scale in a shared parent. Browser verification pending.",
       "Two ANIMATEs may not overlap on the same property of one object; a duration of 0 sets the value immediately, and a later ANIMATE of the same property replaces any unfinished earlier one",
       "Rotation interpolates linearly from the current angle to the authored one, in signed tenths of a degree: to turn the long way round or more than once, author the angle you mean (3600 is one full clockwise turn). There is no shortest-path rule",
-      "No looping and no repeat or ping-pong opcode: author a bounded oscillation as a short chain of finite ANIMATE segments that settles on an end pose",
+      "Bounded looping is ANIMATE_REPEAT (see \"looping\"): a finite count, restart or ping-pong. There is no infinite loop, so author the count you mean; a chain of finite ANIMATE segments is still valid",
       "Under reduced motion every animation shows its end pose immediately; no teaching step may depend on the movement itself being watched"
     ]
   },
@@ -349,7 +416,7 @@
     "options": "The seventh geometry value, 0..511. Bit 0 (1) draws a wireframe with no face fills. Bit 1 (2) drops the dashed hidden edges, for an opaque solid. Bit 2 (4) is RESERVED and must be zero; the validator rejects it. Bits 3-8 are the perspective camera distance in half-extents of the solid, so the value is (halfExtents << 3): 0 keeps parallel projection, 8 is a very near camera and 64 (camera 8) is a gentle perspective. Using the slot, the square pyramid, or a three-dimension cuboid adds the 'solids2' capability, so a player that predates R2-02 rejects the lesson instead of misreading it.",
     "drawing": "Parallel (orthographic) projection by default, drawn from ordinary vector paths: no WebGL, textures or shadow assets. Visible edges solid, hidden edges dashed grey OVER the filled faces unless bit 1 says otherwise. Faces are filled and flat-shaded from one fixed light in view space, quantised to six steps, and visible faces are depth-sorted far to near (exact for these convex solids only, not a general mesh sort). The lesson's own style drives it: style.color and style.width draw the edges, and style.fill is the teaching tint, mixed with white into the shade ramp. With no fill set, the ramp is neutral grey, which is what every lesson written before R2-02 gets. A cylinder and cone fill their curved side as bounded angular strips plus the facing cap; a sphere is a circular silhouette with discs stepping toward the light. Sphere shows an equator, two latitudes, three meridians and two marked points so that a turn is visible.",
     "perspective": "Flat-faced solids only (cube, cuboid, square pyramid). A curved solid ignores the camera and stays parallel, because a perspective image of its rim is a conic that the rim samples do not describe; drawing it from these samples would be an approximation presented as exact. ADR 0039 replaces ADR 0034's all-or-nothing near-plane guard with real clipping: a solid that reaches through the near plane is CUT by it and the rest is drawn in perspective, and the aria-label then says part of it is cut away by the near plane. The near plane sits halfway between the solid's centre and the camera, so the projection can never magnify by more than two and a clipped solid stays inside its own box. The parallel fallback remains only for a camera so degenerate that no vertex is in front of the plane at all, which a centred solid cannot reach. No lesson in the repository uses the camera option, so this changed nothing that ships.",
-    "anchorsAndPicking": "Faces, edges and vertices have stable ids taken from the shape's topology, not from draw order (a box face is 'x+'..'z-' and a corner is 'x+y-z+'; a pyramid has 'base' and 'side0'..'side3'; a cylinder has 'side', 'top' and 'base'). Each filled face carries its id as a data-solid-face attribute on the drawn element. Interactive face, edge and vertex PICKING is NOT implemented and is not advertised: only ROTATE_SOLID turns a solid. Labels anchored to a projected vertex are still NOT implemented as an authored feature; see 'anchors3d' for the projected positions the renderer now publishes, and label with text beside the solid.",
+    "anchorsAndPicking": "Faces, edges and vertices have stable ids taken from the shape's topology, not from draw order (a box face is 'x+'..'z-' and a corner is 'x+y-z+'; a pyramid has 'base' and 'side0'..'side3'; a cylinder has 'side', 'top' and 'base'). Each filled face carries its id as a data-solid-face attribute on the drawn element. Interactive PICK_FACE (a whole face of a cube, cuboid or square pyramid, or a part of an assembly) and ROTATE_SOLID are implemented; edge and vertex PICKING is NOT implemented. Labels anchored to a projected vertex are still NOT implemented as an authored feature; see 'anchors3d' for the projected positions the renderer now publishes, and label with text beside the solid.",
     "status": "IMPLEMENTED",
     "tested": "unit + browser pass (mouse): six solids turned and tilted, perspective and near-plane fallback checked (ADR 0034); ADR 0039 adds 25 unit tests for the camera, anchors, section, explode and near-plane clipping. Section and exploded view are NOT RUN in a browser: no host supplies a view vector that would drive them. Touch, stylus, physical devices and screen readers remain NOT RUN.",
     "renderer": "2D vector only, by decision (ADR 0039 section 2): no WebGL, even as an optional dependency, and no second renderer. The cost is stated rather than hidden: there is NO general depth test. Two solids that interpenetrate are not resolved, one solid never occludes another, and the painter's depth sort is exact only for the single convex body each primitive draws. A lesson that needs two objects to cut through each other cannot be authored.",
@@ -423,6 +490,49 @@
       "tested": "showcase compiled; expert review NOT RUN",
       "detail": "Two-state ventricular cavity illustration only; not complete cardiac-cycle physiology."
     }
+  },
+  "authoredPivot": {
+    "note": "Author-set rotation and scale pivot (R03). A drawing/motion feature, not an interaction.",
+    "status": "IMPLEMENTED",
+    "capability": "rig1",
+    "authoring": "style.extended.pivotX and pivotY together, integers -32768..32768, in the object's parent coordinates. Works on any drawable and on groups. Without them every type keeps its own pivot exactly as before",
+    "tested": "unit + mounted-player jsdom tests (packages/player/test/r03-pivot.test.ts, hc-clip-pivot-compat.test.ts: text labels, scale, anchors that follow a hinged rect) and ONE real-Chromium run: a hinged rect turned 90 degrees about its authored hinge, measured box matched the analytic value, backward seek restored it. Anchors and labels in a real browser, dragging, touch: NOT RUN (ADR 0050)",
+    "rules": [
+      "Set both values or neither; one alone is a validation error",
+      "The pivot is a fixed point in parent coordinates and does not move with the object's own translation",
+      "This is a hinge only: no joint chains, link lengths, gear ratios or inverse kinematics (see docs/9plus/HIGH-MODEL-HANDOFF.md)",
+      "A player older than rig1 refuses the lesson"
+    ]
+  },
+  "clipShape": {
+    "note": "Arbitrary vector clip window (ADR 0044). A drawing effect, not an interaction: it changes what is visible and what receives pointer events.",
+    "status": "IMPLEMENTED",
+    "capability": "vector3",
+    "authoring": "style.extended.clipShape = the id of an earlier circle, rect, ellipse, path or polygon with the same parent, set with ADD or PATCH_STYLE",
+    "tested": "unit + mounted-player jsdom tests (packages/player/test/r02-clip-shape.test.ts, hc-clip-pivot-compat.test.ts) and real-Chromium runs: pixels cut to the window, picking follows the clip, window moved by SET_GEOM and restored on backward seek, a moving clipped object slides through a fixed window, draw order kept across seek. Touch, other browsers and screen readers NOT RUN",
+    "rules": [
+      "The shape is an ordinary object and is drawn as authored; hide it or leave it unstroked if only the window should show",
+      "The window is fixed in parent coordinates (the clipped object's own motion slides through it) and follows the shape's geometry and its own translate, scale and rotate animations (ADR 0044 amendment)",
+      "REPARENT of the clipped object or its shape alone, and DELETE of a shape still in use, are validation errors; clipShape wins over clipInset",
+      "No nested clipping, no group clipping, no soft-edged or luminance mask",
+      "A player older than vector3 refuses the lesson; CLEAR leaves survivors unclipped"
+    ]
+  },
+  "oscillationPlayback": {
+    "status": "IMPLEMENTED",
+    "capabilities": ["spring1", "pendulum1"],
+    "adr": "0046",
+    "authoring": "Native simulation templates 8 (harmonic spring) and 9 (small-angle pendulum), eight fixed parameters and exactly X/Y bindings to one root circle; policy 0. See authoring-reference.md and ADR 0046 for units and ranges.",
+    "tested": "Focused independent SI and mounted-player tests PASS. Browser evidence and limitations recorded in docs/9plus/HA-spring-pendulum-playback.md. Human teaching review, touch, screen readers and physical devices NOT RUN.",
+    "rules": [
+      "Passive playback, not a new interaction mode: no adjustable physical parameters or sliders",
+      "One spring and one pendulum per lesson; no overlapping simulation bindings on their targets",
+      "Uses the existing scene clock, derived overlay and renderer; seek and restart reconstruct parameters only",
+      "Spring has no damping or gravity sag; pendulum uses the linear angular approximation, at most 15 degrees, released from rest",
+      "No deforming spring, dynamic rod or connected assembly is provided; use passive explanations and omit misleading static connectors during motion",
+      "SIM_END freezes the end sample or restores time-zero position on reset; DELETE/CLEAR detach bindings",
+      "Old players without the template's own capability reject the manifest; projectile1 does not cover either motion"
+    ]
   },
   "particles": {
     "note": "The bounded particle and environment layer (ADR 0038). Decoration that sets a scene, never teaching: a student who cannot see it must lose nothing. It is NOT a physics engine, a fluid solver or a collision system, and it must never be advertised as one.",

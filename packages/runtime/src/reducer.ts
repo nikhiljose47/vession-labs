@@ -8,7 +8,7 @@ import { trackEnd, trackRestingProgress } from './motion.js';
 import { anchorBasePoint, emitterEnd, snapshotAnchorTracks } from './particles.js';
 import { followerOrigin, pathPolyline, samplePolyline } from './path-motion.js';
 import type { Camera, CameraView, SceneObject, SceneState } from './state.js';
-import { startSimulation, setSimulationValues } from './simulation.js';
+import { startSimulation, setSimulationValues, freezePhysics, resetSimulation, simulationInitialValues } from './simulation.js';
 
 /** What the reducer may read besides the event itself. It never fetches or runs code. */
 export interface ReducerContext {
@@ -394,9 +394,9 @@ export function applyEvent(state: SceneState, e: IrEvent, ctx: ReducerContext): 
       if (!running) fail(`simulation ${id} is not running`);
       const sim = ctx.lesson.simulations.find((s) => s.id === id)!;
       // Reset restores authored initial values; otherwise the last authored values freeze (spec 05 section 4).
-      if (f[1] === true) setSimulationValues(state, ctx.lesson, sim.id,
-        new Map(sim.variables.map((v) => [v.varId, v.initialMilli])));
-      const frozen = f[1] === true ? new Map(sim.variables.map((v) => [v.varId, v.initialMilli])) : new Map(running.values);
+      if (f[1] === true) resetSimulation(state, ctx.lesson, sim.id);
+      freezePhysics(state, id, e.tick, f[1] === true);
+      const frozen = f[1] === true ? simulationInitialValues(sim) : new Map(running.values);
       const endedBindings = state.simulationBindings.get(id) ?? [];
       state.endedSimulations.set(id, frozen);
       state.simulations.delete(id);

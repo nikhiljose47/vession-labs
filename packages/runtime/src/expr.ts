@@ -10,6 +10,13 @@ export const EXPR_SCENE_TIME = 12;
 /** AST op for a non-negative remainder, so a sawtooth needs no loop construct (ADR 0036). */
 export const EXPR_MOD = 13;
 
+/** Scientific ops (ADR 0048, capability `expr2`): e^x, natural log, base-10 log. Operands and results are milli. */
+export const EXPR_EXP = 14;
+export const EXPR_LN = 15;
+export const EXPR_LOG10 = 16;
+/** Largest EXP operand in milli; e^20 * 1000 is a safe integer. Mirrors the protocol validator. */
+export const EXPR_EXP_MAX_MILLI = 20_000;
+
 /**
  * True when an expression reads scene time anywhere. A binding for which this holds is evaluated
  * in the derived sampling pass, never written into persistent scene state (ADR 0036 section 3).
@@ -21,7 +28,7 @@ export function readsSceneTime(expression: CborValue): boolean {
 }
 
 /**
- * Evaluate protocol AST ops 0-13. Constants/variables use milli units; trig input is degrees.
+ * Evaluate protocol AST ops 0-16 (14-16 are ADR 0048). Constants/variables use milli units; trig input is degrees.
  * `timeMilli` is scene-local playback time in milli ticks; leaving it undefined makes op 12 an
  * error, so a time-dependent expression can never be evaluated in a context that has no clock.
  */
@@ -65,6 +72,18 @@ export function evaluateExpression(expression: CborValue, variables: ReadonlyMap
         const value = arg(1), period = arg(2);
         if (period <= 0) throw new ExpressionError('Modulo requires a positive divisor');
         result = ((value % period) + period) % period; break;
+      }
+      case EXPR_EXP: case EXPR_LN: case EXPR_LOG10: {
+        // Quantise the operand to integer milli, evaluate in binary64, round the result at this node (ADR 0048 section 4).
+        const operand = Math.round(arg(1));
+        if (op === EXPR_EXP) {
+          if (operand > EXPR_EXP_MAX_MILLI) throw new ExpressionError('Exponential operand must be at most 20');
+          result = Math.round(Math.exp(operand / 1000) * 1000);
+        } else {
+          if (operand < 1) throw new ExpressionError('Logarithm requires a positive operand of at least 0.001');
+          result = Math.round((op === EXPR_LN ? Math.log(operand / 1000) : Math.log10(operand / 1000)) * 1000);
+        }
+        break;
       }
       default: throw new ExpressionError(`Unknown expression operation ${op}`);
     }

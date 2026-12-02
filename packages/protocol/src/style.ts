@@ -47,7 +47,11 @@ function checkColor(c: CborValue, path: string): Color {
 /** Extended style keys (spec 02 section 5). Key 3 is a string id; its range is checked by the validator. */
 export const ExtendedStyle = { FONT_WEIGHT: 1, FONT_ROLE: 2, ALT_STRING_ID: 3, LINE_CAP: 4,
   STROKE_OPACITY: 5, FILL_OPACITY: 6, FILL_RULE: 7, GRADIENT: 8, GRADIENT_COLOR: 9, GRADIENT_ANGLE: 10,
-  CLIP_INSET: 11, MASK_OPACITY: 12 } as const;
+  CLIP_INSET: 11, MASK_OPACITY: 12,
+  /** R02 / ADR 0044: object id of a shape (same parent) that clips this object. Needs capability `vector3`. */
+  CLIP_SHAPE: 13,
+  /** R03: author-set rotation/scale pivot in the object's parent coordinates; both or neither. Needs `rig1`. */
+  PIVOT_X: 14, PIVOT_Y: 15 } as const;
 
 // A Map, not an object literal: a key such as "toString" must never resolve to a prototype member.
 const EXT_RULES: ReadonlyMap<number, (v: number) => boolean> = new Map([
@@ -63,6 +67,9 @@ const EXT_RULES: ReadonlyMap<number, (v: number) => boolean> = new Map([
   [ExtendedStyle.GRADIENT_ANGLE, (v: number) => v >= -3600 && v <= 3600],
   [ExtendedStyle.CLIP_INSET, (v: number) => v >= 0 && v <= 499],
   [ExtendedStyle.MASK_OPACITY, (v: number) => v >= 0 && v <= 1000],
+  [ExtendedStyle.CLIP_SHAPE, (v: number) => v >= 1],
+  [ExtendedStyle.PIVOT_X, (v: number) => v >= -32768 && v <= 32768],
+  [ExtendedStyle.PIVOT_Y, (v: number) => v >= -32768 && v <= 32768],
 ]);
 
 const extRule = (k: unknown) => (typeof k === 'number' ? EXT_RULES.get(k) : undefined);
@@ -189,6 +196,11 @@ export interface ResolvedStyle {
   gradientAngle?: number;
   clipInset?: number;
   maskOpacity?: number;
+  /** Object id of the clip shape, 0 for none (ADR 0044). */
+  clipShape?: number;
+  /** Author-set pivot (parent coordinates), null when the type's own pivot applies (R03). */
+  pivotX?: number | null;
+  pivotY?: number | null;
 }
 
 /**
@@ -239,6 +251,9 @@ export function resolveStyle(base: Readonly<ResolvedStyle>, style: Style): Resol
     out.gradientAngle = ext.get(ExtendedStyle.GRADIENT_ANGLE) ?? 0;
     out.clipInset = ext.get(ExtendedStyle.CLIP_INSET) ?? 0;
     out.maskOpacity = ext.get(ExtendedStyle.MASK_OPACITY) ?? 1000;
+    out.clipShape = ext.get(ExtendedStyle.CLIP_SHAPE) ?? 0;
+    out.pivotX = ext.get(ExtendedStyle.PIVOT_X) ?? null;
+    out.pivotY = ext.get(ExtendedStyle.PIVOT_Y) ?? null;
   }
   return out;
 }

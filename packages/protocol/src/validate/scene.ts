@@ -1,3 +1,4 @@
+import { isContactMotion } from '../contact.js';
 import type { CborValue } from '../cbor.js';
 import type { IrEvent, IrNarration, IrScene } from '../ir.js';
 import { LIMITS } from '../limits.js';
@@ -8,15 +9,21 @@ import {
   MAX_DIRECTION_TENTHS, MAX_EMIT_RATE_MILLI, MAX_PARTICLE_KIND, MAX_PARTICLE_LIFETIME_TICKS,
   MAX_PARTICLE_SIZE_MILLI, MAX_PARTICLE_SPEED_MILLI, MAX_SPREAD_TENTHS,
   ObjectType as T, PATH_FOLLOW_FLAG_MASK, Region, REFLOW_TYPES, SOLID_FACE_IDS, TEXT_TYPES,
-  VIEWPORT_REGIONS,
+  VIEWPORT_REGIONS, SimTemplate,
 } from '../objects.js';
 import { Op, OP_ARITY } from '../opcodes.js';
 import { ExtendedStyle, isWireColor, styleFromWire } from '../style.js';
 import { COORD_LIMIT, type Ctx, isArr, isCoord, isInt, onGrid } from './context.js';
 import { checkGeom, GEOM_LENGTH, rootRegion, topology } from './geometry.js';
+import { ProjectileParameter } from '../projectile.js';
+import { isOscillation } from '../oscillation.js';
+import { isCircuit } from '../circuit.js';
 
 const U32_MAX = 0xffffffff;
 const MAX_LAYER = 1000;
+
+/** Object types that may serve as a clip region (ADR 0044). */
+const CLIP_SHAPE_TYPES: readonly number[] = [T.CIRCLE, T.RECT, T.ELLIPSE, T.PATH, T.POLYGON];
 
 interface Obj {
   type: number;
@@ -26,6 +33,8 @@ interface Obj {
   geom: CborValue;
   /** Layout region; meaningful for root objects, and decides what each CLEAR scope removes. */
   region: number;
+  /** The object id that clips this one (ADR 0044), if any. */
+  clip?: number;
 }
 
 /** What a BRANCH needs to know about its target, computed once per lesson rather than per event. */
@@ -85,6 +94,8 @@ class SceneChecker {
   private readonly anchors = new Map<number, Map<number, number>>();
   /** source object -> objects anchored to it */
   private readonly anchoredBy = new Map<number, Set<number>>();
+  /** clip shape -> objects it clips (ADR 0044); the reverse of `Obj.clip`. */
+  private readonly clipUsers = new Map<number, Set<number>>();
   private readonly activeSims = new Set<number>();
   /** Simulations started at least once in this scene; a restart is not a second activation. */
   private readonly startedSims = new Set<number>();
@@ -115,9 +126,13 @@ class SceneChecker {
     [Op.SCENE_INIT]: () => this.sceneInit(),
     [Op.ADD]: () => this.add(),
     [Op.SET_GEOM]: () => this.setGeom(),
-    [Op.PATCH_STYLE]: () => { this.obj(0); this.checkStyle(1, true); },
+    [Op.PATCH_STYLE]: () => {
+      const o = this.obj(0);
+      const clip = this.checkStyle(1, true, o ? { selfId: this.fld(0) as number, parent: o.parent, type: o.type } : undefined);
+      if (o && clip !== undefined) this.setClip(this.fld(0) as number, o, clip === 0 ? undefined : clip);
+    },
     [Op.SET_VISIBLE]: () => { this.obj(0); this.bool(1); },
-    [Op.DELETE]: () => { if (this.obj(0)) this.remove(this.fld(0) as number); },
+    [Op.DELETE]: () => { if (this.obj(0)) this.remove(this.fld(0) as number, true); },
     [Op.CLEAR]: () => this.clear(),
     [Op.SET_LAYER]: () => { this.obj(0); this.intIn(1, -MAX_LAYER, MAX_LAYER, 'layer'); },
     [Op.ANCHOR]: () => this.anchor(),
@@ -217,16 +232,50 @@ class SceneChecker {
   }
 
   /** Validate a style value array; an extended alt-text id is a string reference like any other. */
-  private checkStyle(i: number, allowNull: boolean): void {
+  private checkStyle(i: number, allowNull: boolean, owner?: { selfId: number; parent: number; type: number }): number | undefined {
     const values = this.fld(i);
-    if (!isArr(values)) return this.ctx.err('SCHEMA_INVALID', this.at(i), 'styleValues must be an array');
+    if (!isArr(values)) { this.ctx.err('SCHEMA_INVALID', this.at(i), 'styleValues must be an array'); return undefined; }
     try {
       const style = styleFromWire(this.e.styleFlags ?? 0, values, allowNull);
       const alt = style.extended?.get(ExtendedStyle.ALT_STRING_ID);
       if (alt !== undefined) this.ctx.strRef(alt, this.at(i));
+      // `extended` replaces the whole group, so its presence without key 13 clears the clip.
+      if (style.extended === undefined) return undefined;
+      if ((style.extended?.has(ExtendedStyle.PIVOT_X) ?? false) !== (style.extended?.has(ExtendedStyle.PIVOT_Y) ?? false)) {
+        this.ctx.err('SEMANTIC_INVALID', this.at(i), 'pivotX and pivotY must be set together');
+      }
+      const clip = style.extended?.get(ExtendedStyle.CLIP_SHAPE);
+      if (clip === undefined) return 0;
+      if (owner) this.checkClipShape(clip, owner, i);
+      return clip;
     } catch (x) {
       this.ctx.err('SCHEMA_INVALID', this.at(i), (x as Error).message);
+      return undefined;
     }
+  }
+
+  /** ADR 0044: a clip shape is an earlier, drawable, un-clipped object that shares the clipped object's parent. */
+  /** Record (or clear) which shape clips `id`, keeping the reverse index in step. */
+  private setClip(id: number, o: Obj, clip: number | undefined): void {
+    if (o.clip !== undefined) {
+      const users = this.clipUsers.get(o.clip);
+      users?.delete(id);
+      if (users?.size === 0) this.clipUsers.delete(o.clip);
+    }
+    o.clip = clip;
+    if (clip !== undefined) this.setOf(this.clipUsers, clip).add(id);
+  }
+
+  private checkClipShape(clip: number, owner: { selfId: number; parent: number; type: number }, i: number): void {
+    const at = this.at(i);
+    const target = this.objs.get(clip);
+    if (clip === owner.selfId) return this.ctx.err('SEMANTIC_INVALID', at, 'an object cannot be its own clip shape');
+    if (owner.type === T.GROUP) this.ctx.err('SEMANTIC_INVALID', at, 'a group cannot be clipped by a clip shape (clip its members instead)');
+    if (this.clipUsers.get(owner.selfId)?.size) this.ctx.err('SEMANTIC_INVALID', at, 'an object that is already used as a clip shape cannot itself be clipped (no nested clipping)');
+    if (!target) return this.ctx.err('REFERENCE_INVALID', at, `clip shape ${clip} does not exist (add it before it is referenced)`);
+    if (!CLIP_SHAPE_TYPES.includes(target.type)) this.ctx.err('SEMANTIC_INVALID', at, 'a clip shape must be a circle, rect, ellipse, path or polygon');
+    else if (target.parent !== owner.parent) this.ctx.err('SEMANTIC_INVALID', at, 'a clip shape must share the parent of the object it clips');
+    else if (target.clip !== undefined) this.ctx.err('SEMANTIC_INVALID', at, 'a clip shape cannot itself be clipped (no nested clipping)');
   }
 
   /** A transition must finish within the scene (spec 02 section 2). Field i is an int already. */
@@ -292,19 +341,45 @@ class SceneChecker {
   }
 
   /** Remove an object and all descendants; cancel their tracks and every anchor touching them. */
-  private remove(rootId: number): void {
+  private remove(rootId: number, explicit: boolean): void {
     const root = this.objs.get(rootId);
     if (root) this.detach(rootId, root);
     const stack = [rootId];
+    const gone: Array<{ id: number; clip: number | undefined }> = [];
     while (stack.length > 0) {
       const id = stack.pop()!;
       if (!this.objs.has(id)) continue;
+      gone.push({ id, clip: this.objs.get(id)!.clip });
       for (const c of this.children.get(id) ?? []) stack.push(c);
       this.children.delete(id);
       this.objs.delete(id);
       this.retired.add(id);
       this.tracks.delete(id);
       this.cancelAnchors(id);
+    }
+    this.releaseClips(gone, explicit);
+  }
+
+  /**
+   * ADR 0044 lifetime: an object leaving the scene stops being a clip shape and stops being clipped.
+   * Deleting a shape that a surviving object still uses is an authoring error for an explicit
+   * DELETE (the window would silently vanish); a CLEAR is a wholesale reset, so it just unclips.
+   */
+  private releaseClips(gone: ReadonlyArray<{ id: number; clip: number | undefined }>, explicit: boolean): void {
+    const goneSet = new Set(gone.map((g) => g.id));
+    for (const { id, clip } of gone) {
+      if (clip !== undefined) {
+        const users = this.clipUsers.get(clip);
+        users?.delete(id);
+        if (users?.size === 0) this.clipUsers.delete(clip);
+      }
+      for (const user of [...(this.clipUsers.get(id) ?? [])]) {
+        const owner = this.objs.get(user);
+        if (!owner || goneSet.has(user)) continue;
+        if (explicit) this.ctx.err('SEMANTIC_INVALID', this.p, `object ${id} is the clip shape of object ${user}; clear that clipShape (PATCH_STYLE) or delete object ${user} first`);
+        this.setClip(user, owner, undefined);
+      }
+      this.clipUsers.delete(id);
     }
   }
 
@@ -373,11 +448,12 @@ class SceneChecker {
 
     if (!isInt(layer) || Math.abs(layer) > MAX_LAYER) this.ctx.err('SCHEMA_INVALID', this.at(3), 'layer must be a small integer');
     checkGeom(this.ctx, type, geom!, this.at(4));
-    this.checkStyle(5, false);
+    const clip = this.checkStyle(5, false, { selfId: id, parent: parentId, type });
 
     if (this.objs.has(id)) return; // keep the original on a duplicate id
     const o: Obj = { type, parent: parentId, geom: geom!, region: parentId === 0 ? rootRegion(type, geom!) : Region.DIAGRAM };
     this.objs.set(id, o);
+    if (clip) this.setClip(id, o, clip);
     this.attach(id, o);
     if (this.objs.size > LIMITS.maxObjectsPerScene && !this.objectCapReported) {
       this.objectCapReported = true;
@@ -401,7 +477,7 @@ class SceneChecker {
     const regions = CLEAR_SCOPE_REGIONS[this.fld(0) as number]!;
     // Only roots that are actually removed are visited, so CLEAR costs O(removed), not O(board).
     const sets = regions === 'all' ? [this.children.get(0)] : regions.map((r) => this.rootsByRegion.get(r));
-    for (const set of sets) for (const id of [...(set ?? [])]) this.remove(id);
+    for (const set of sets) for (const id of [...(set ?? [])]) this.remove(id, false);
   }
 
   private anchor(): void {
@@ -465,6 +541,17 @@ class SceneChecker {
       if (np === id || this.isAncestor(id, np)) return this.ctx.err('SEMANTIC_INVALID', this.p, 'reparent would create a cycle');
       if (this.depth(np) + 1 + this.subtreeHeight(id) >= LIMITS.maxNestingDepth) {
         return this.ctx.err('LIMIT_EXCEEDED', this.at(1), 'group nesting too deep');
+      }
+    }
+
+    // ADR 0044: a clip shape and the object it clips share a parent. Moving either alone would break
+    // that silently at render time, so refuse and ask for the clip to be cleared first.
+    if (o.clip !== undefined && this.objs.get(o.clip)?.parent !== np) {
+      return this.ctx.err('SEMANTIC_INVALID', this.p, `object ${id} is clipped by object ${o.clip}, which would no longer share its parent; clear clipShape first`);
+    }
+    for (const user of this.clipUsers.get(id) ?? []) {
+      if (this.objs.get(user)?.parent !== np) {
+        return this.ctx.err('SEMANTIC_INVALID', this.p, `object ${id} is the clip shape of object ${user}, which would no longer share its parent; clear that clipShape first`);
       }
     }
 
@@ -661,6 +748,30 @@ class SceneChecker {
     this.intIn(1, 0, 2, 'policy');
     const sim = this.ctx.lesson.simulations.find((s) => s.id === this.fld(0));
     if (!sim) return this.ctx.err('REFERENCE_INVALID', this.at(0), 'unknown simulation');
+    if (sim.templateId === SimTemplate.PROJECTILE || (isOscillation(sim.templateId) || isContactMotion(sim.templateId))) {
+      const name = sim.templateId === SimTemplate.PROJECTILE ? 'Projectile' : 'Physics motion';
+      const duration = sim.variables.find((v) => v.varId === ProjectileParameter.DURATION_MS)?.initialMilli;
+      if (this.fld(1) !== 0) this.ctx.err('SEMANTIC_INVALID', this.p, `${name} requires playback-only policy 0`);
+      if (duration === undefined || duration > (this.scene.durationTicks - this.e.tick) * 100) this.ctx.err('SEMANTIC_INVALID', this.p, `${name} duration must fit after SIM_START in the scene`);
+      for (const binding of sim.bindings) {
+        const target = this.objs.get(binding.objectId);
+        if (target && (target.type !== T.CIRCLE || target.parent !== 0)) this.ctx.err('SEMANTIC_INVALID', this.p, `${name} target must be a root circle`);
+      }
+    }
+    if (isCircuit(sim.templateId)) {
+      if (this.fld(1) !== 0) this.ctx.err('SEMANTIC_INVALID', this.p, 'Circuit requires playback-only policy 0');
+      for (const binding of sim.bindings) {
+        const target = this.objs.get(binding.objectId);
+        if (target && (target.type !== T.NUMERIC_LABEL || target.parent !== 0)) this.ctx.err('SEMANTIC_INVALID', this.p, 'Circuit target must be a root numeric label');
+      }
+    }
+    for (const id of this.activeSims) {
+      const other = this.ctx.lesson.simulations.find((s) => s.id === id);
+      if (other && (isCircuit(other.templateId) || isCircuit(sim.templateId) || other.templateId === SimTemplate.PROJECTILE || sim.templateId === SimTemplate.PROJECTILE || (isOscillation(other.templateId) || isContactMotion(other.templateId)) || (isOscillation(sim.templateId) || isContactMotion(sim.templateId)))) {
+        if (!this.ctx.spend(other.bindings.length * sim.bindings.length, this.p)) break;
+        if (other.bindings.some((a) => sim.bindings.some((b) => a.objectId === b.objectId))) this.ctx.err('SEMANTIC_INVALID', this.p, 'Physics target has overlapping active simulation bindings');
+      }
+    }
     // "Activated in exactly one scene" counts scenes, so a restart in the same scene is fine.
     if (!this.startedSims.has(sim.id)) {
       this.startedSims.add(sim.id);
@@ -689,6 +800,7 @@ class SceneChecker {
   private setVar(): void {
     const sim = this.ctx.lesson.simulations.find((s) => s.id === this.fld(0));
     if (!sim || !this.activeSims.has(sim.id)) return this.ctx.err('REFERENCE_INVALID', this.at(0), 'simulation is not active');
+    if (isCircuit(sim.templateId)) return this.ctx.err('SEMANTIC_INVALID', this.at(0), 'Circuit variables are fixed; SET_VAR is not supported');
     const v = sim.variables.find((x) => x.varId === this.fld(1));
     if (!v) return this.ctx.err('REFERENCE_INVALID', this.at(1), 'unknown variable');
     const val = this.fld(2);

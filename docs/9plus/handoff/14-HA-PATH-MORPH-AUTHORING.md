@@ -1,0 +1,7 @@
+# Parallel task: path-morph authoring support
+
+Implement a bounded **authoring-time** helper that uses the existing reviewed path-morph library to prepare two compatible paths for the existing `MORPH` operation. This runs alongside player/protocol tasks; do not add runtime, wire, schema or capability changes. Read `AGENTS.md`, `README.md`, `docs/9plus/HB-standalone-review.md`, `docs/9plus/H6-path-morph.md`, the existing authoring reference, `packages/runtime/src/path-morph.ts` and its tests.
+
+Use a separate worktree with a verified snapshot of relevant staged, unstaged and untracked work; a fresh worktree includes only committed files. Preserve the user's work. Make resampling explicit and opt-in: validate compatible open/closed topology, bounds and point count; report unsupported or ambiguous multi-contour shapes rather than guessing. Make the approximation visible to the author and avoid claiming the original curves remain exact. Produce a small unreviewed native demonstration under `local/lessons/` using only existing supported operations.
+
+Add a few meaningful focused checks for endpoints, interpolation, closure, malformed paths and work limits; compile the demo with the existing compiler. Defer full `npm run check`, browser/device checks and overall reports to the final review; mark visual review NOT RUN until a person watches it. Return a short status with files changed, commands/results and limitations; no separate report, commit, push or deployment.

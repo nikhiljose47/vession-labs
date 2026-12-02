@@ -1,0 +1,913 @@
+{
+ "schemaVersion": 1,
+ "metadata": {
+  "lessonId": "ref-electrical-parallel-dc",
+  "revision": 1,
+  "title": "Current in a parallel circuit",
+  "locale": "en-IN",
+  "classLevel": 12,
+  "subject": "Electrical engineering",
+  "chapter": "DC circuits",
+  "division": "A",
+  "objectives": [
+   "Read a simple circuit with a battery and two parallel resistors",
+   "Use I = V / R in each branch and add branch currents",
+   "Predict how the equivalent resistance changes when a branch is added"
+  ],
+  "sourceRefs": [
+   "Ohm's law and Kirchhoff's current law (any introductory circuits text)",
+   "Numbers checked against packages/runtime/src/circuit.ts (solveDC) at 6 states"
+  ],
+  "layout": 0
+ },
+ "main": [
+  "circuit",
+  "check"
+ ],
+ "scenes": [
+  {
+   "id": "circuit",
+   "title": "Parallel circuit",
+   "durationTicks": 380,
+   "view": [
+    800,
+    580
+   ],
+   "events": [
+    {
+     "tick": 0,
+     "op": "ADD",
+     "id": "heading",
+     "kind": "reflowText",
+     "geom": [
+      1,
+      0,
+      "Current in a parallel circuit"
+     ]
+    },
+    {
+     "tick": 0,
+     "op": "ADD",
+     "id": "explain",
+     "kind": "reflowText",
+     "geom": [
+      2,
+      0,
+      "A battery pushes charge round a circuit. Here two resistors share the same battery, one in each branch."
+     ]
+    },
+    {
+     "tick": 10,
+     "op": "ADD",
+     "id": "w-top",
+     "kind": "line",
+     "geom": [
+      120,
+      120,
+      560,
+      120
+     ],
+     "style": {
+      "width": 4
+     }
+    },
+    {
+     "tick": 10,
+     "op": "ADD",
+     "id": "w-bot",
+     "kind": "line",
+     "geom": [
+      120,
+      440,
+      560,
+      440
+     ],
+     "style": {
+      "width": 4
+     }
+    },
+    {
+     "tick": 10,
+     "op": "ADD",
+     "id": "w-bat-up",
+     "kind": "line",
+     "geom": [
+      120,
+      120,
+      120,
+      250
+     ],
+     "style": {
+      "width": 4
+     }
+    },
+    {
+     "tick": 10,
+     "op": "ADD",
+     "id": "w-bat-dn",
+     "kind": "line",
+     "geom": [
+      120,
+      310,
+      120,
+      440
+     ],
+     "style": {
+      "width": 4
+     }
+    },
+    {
+     "tick": 10,
+     "op": "ADD",
+     "id": "w1-up",
+     "kind": "line",
+     "geom": [
+      320,
+      120,
+      320,
+      250
+     ],
+     "style": {
+      "width": 4
+     }
+    },
+    {
+     "tick": 10,
+     "op": "ADD",
+     "id": "w1-dn",
+     "kind": "line",
+     "geom": [
+      320,
+      350,
+      320,
+      440
+     ],
+     "style": {
+      "width": 4
+     }
+    },
+    {
+     "tick": 10,
+     "op": "ADD",
+     "id": "w2-up",
+     "kind": "line",
+     "geom": [
+      560,
+      120,
+      560,
+      250
+     ],
+     "style": {
+      "width": 4
+     }
+    },
+    {
+     "tick": 10,
+     "op": "ADD",
+     "id": "w2-dn",
+     "kind": "line",
+     "geom": [
+      560,
+      350,
+      560,
+      440
+     ],
+     "style": {
+      "width": 4
+     }
+    },
+    {
+     "tick": 10,
+     "op": "REVEAL",
+     "id": "w-top",
+     "duration": 10,
+     "mode": 0
+    },
+    {
+     "tick": 10,
+     "op": "REVEAL",
+     "id": "w-bot",
+     "duration": 10,
+     "mode": 0
+    },
+    {
+     "tick": 10,
+     "op": "REVEAL",
+     "id": "w-bat-up",
+     "duration": 10,
+     "mode": 0
+    },
+    {
+     "tick": 10,
+     "op": "REVEAL",
+     "id": "w-bat-dn",
+     "duration": 10,
+     "mode": 0
+    },
+    {
+     "tick": 10,
+     "op": "REVEAL",
+     "id": "w1-up",
+     "duration": 10,
+     "mode": 0
+    },
+    {
+     "tick": 10,
+     "op": "REVEAL",
+     "id": "w1-dn",
+     "duration": 10,
+     "mode": 0
+    },
+    {
+     "tick": 10,
+     "op": "REVEAL",
+     "id": "w2-up",
+     "duration": 10,
+     "mode": 0
+    },
+    {
+     "tick": 10,
+     "op": "REVEAL",
+     "id": "w2-dn",
+     "duration": 10,
+     "mode": 0
+    },
+    {
+     "tick": 20,
+     "op": "ADD",
+     "id": "plate-pos",
+     "kind": "line",
+     "geom": [
+      85,
+      250,
+      155,
+      250
+     ],
+     "style": {
+      "width": 6
+     }
+    },
+    {
+     "tick": 20,
+     "op": "ADD",
+     "id": "plate-neg",
+     "kind": "line",
+     "geom": [
+      102,
+      310,
+      138,
+      310
+     ],
+     "style": {
+      "width": 6
+     }
+    },
+    {
+     "tick": 20,
+     "op": "ADD",
+     "id": "sign-pos",
+     "kind": "diagramText",
+     "geom": [
+      170,
+      262,
+      "+",
+      0
+     ],
+     "style": {
+      "fontSize": [
+       1,
+       34
+      ]
+     }
+    },
+    {
+     "tick": 20,
+     "op": "ADD",
+     "id": "sign-neg",
+     "kind": "diagramText",
+     "geom": [
+      170,
+      335,
+      "−",
+      0
+     ],
+     "style": {
+      "fontSize": [
+       1,
+       34
+      ]
+     }
+    },
+    {
+     "tick": 20,
+     "op": "SET_TEXT",
+     "id": "explain",
+     "text": "The battery is the long and short pair of plates. Its long plate is the positive side."
+    },
+    {
+     "tick": 40,
+     "op": "ADD",
+     "id": "res1",
+     "kind": "rect",
+     "geom": [
+      300,
+      250,
+      40,
+      100,
+      0
+     ],
+     "style": {
+      "width": 4
+     }
+    },
+    {
+     "tick": 40,
+     "op": "ADD",
+     "id": "res2",
+     "kind": "rect",
+     "geom": [
+      540,
+      250,
+      40,
+      100,
+      0
+     ],
+     "style": {
+      "width": 4
+     }
+    },
+    {
+     "tick": 40,
+     "op": "SET_TEXT",
+     "id": "explain",
+     "text": "Each box is a resistor. Resistance R, in ohms (Ω), says how hard it is for current to get through."
+    },
+    {
+     "tick": 50,
+     "op": "ADD",
+     "id": "battery-value",
+     "kind": "numericLabel",
+     "geom": [
+      10,
+      292,
+      6000,
+      0,
+      "",
+      " V"
+     ],
+     "style": {
+      "fontSize": [
+       1,
+       30
+      ]
+     }
+    },
+    {
+     "tick": 50,
+     "op": "ADD",
+     "id": "r1-value",
+     "kind": "numericLabel",
+     "geom": [
+      355,
+      310,
+      30000,
+      0,
+      "R1 = ",
+      " Ω"
+     ],
+     "style": {
+      "fontSize": [
+       1,
+       30
+      ]
+     }
+    },
+    {
+     "tick": 50,
+     "op": "ADD",
+     "id": "r2-value",
+     "kind": "numericLabel",
+     "geom": [
+      595,
+      310,
+      60000,
+      0,
+      "R2 = ",
+      " Ω"
+     ],
+     "style": {
+      "fontSize": [
+       1,
+       30
+      ]
+     }
+    },
+    {
+     "tick": 80,
+     "op": "SET_TEXT",
+     "id": "explain",
+     "text": "By convention, current is drawn leaving the + side, going round, and returning to the − side. (The electrons that actually move go the opposite way.)"
+    },
+    {
+     "tick": 90,
+     "op": "ADD",
+     "id": "i1-arrow",
+     "kind": "arrow",
+     "geom": [
+      320,
+      135,
+      320,
+      147,
+      10
+     ],
+     "style": {
+      "width": 5,
+      "color": "blue"
+     }
+    },
+    {
+     "tick": 90,
+     "op": "ADD",
+     "id": "i2-arrow",
+     "kind": "arrow",
+     "geom": [
+      560,
+      135,
+      560,
+      141,
+      10
+     ],
+     "style": {
+      "width": 5,
+      "color": "blue"
+     }
+    },
+    {
+     "tick": 90,
+     "op": "ADD",
+     "id": "i-arrow",
+     "kind": "arrow",
+     "geom": [
+      140,
+      95,
+      158,
+      95,
+      10
+     ],
+     "style": {
+      "width": 5,
+      "color": "red"
+     }
+    },
+    {
+     "tick": 90,
+     "op": "ADD",
+     "id": "i1-value",
+     "kind": "numericLabel",
+     "geom": [
+      355,
+      395,
+      200,
+      2,
+      "I1 = ",
+      " A"
+     ],
+     "style": {
+      "fontSize": [
+       1,
+       30
+      ]
+     }
+    },
+    {
+     "tick": 90,
+     "op": "ADD",
+     "id": "i2-value",
+     "kind": "numericLabel",
+     "geom": [
+      595,
+      395,
+      100,
+      2,
+      "I2 = ",
+      " A"
+     ],
+     "style": {
+      "fontSize": [
+       1,
+       30
+      ]
+     }
+    },
+    {
+     "tick": 110,
+     "op": "SET_TEXT",
+     "id": "explain",
+     "text": "Each branch has the full battery voltage across it, so I = V ÷ R. With V = 6 V: I1 = 6 ÷ 30 = 0.20 A and I2 = 6 ÷ 60 = 0.10 A."
+    },
+    {
+     "tick": 150,
+     "op": "ADD",
+     "id": "i-value",
+     "kind": "numericLabel",
+     "geom": [
+      20,
+      500,
+      300,
+      2,
+      "Total I = ",
+      " A"
+     ],
+     "style": {
+      "fontSize": [
+       1,
+       30
+      ]
+     }
+    },
+    {
+     "tick": 150,
+     "op": "ADD",
+     "id": "req-value",
+     "kind": "numericLabel",
+     "geom": [
+      20,
+      545,
+      20000,
+      1,
+      "Req = ",
+      " Ω"
+     ],
+     "style": {
+      "fontSize": [
+       1,
+       30
+      ]
+     }
+    },
+    {
+     "tick": 150,
+     "op": "SET_TEXT",
+     "id": "explain",
+     "text": "At the junction the currents add: I = I1 + I2 = 0.20 + 0.10 = 0.30 A. The battery sees one equivalent resistance Req = V ÷ I = 20.0 Ω."
+    },
+    {
+     "tick": 210,
+     "op": "SET_TEXT",
+     "id": "explain",
+     "text": "Predict: if you lower R2, what happens to I2, to the total current, and to Req? Then test it."
+    },
+    {
+     "tick": 230,
+     "op": "SIM_START",
+     "sim": "parallel",
+     "policy": 1
+    },
+    {
+     "tick": 230,
+     "op": "SET_TEXT",
+     "id": "explain",
+     "text": "Change the battery voltage V and the resistances R1 and R2. Watch the arrows and numbers. Press Continue when you are ready."
+    },
+    {
+     "tick": 300,
+     "op": "SET_TEXT",
+     "id": "explain",
+     "text": "A smaller resistance lets more current through. Req is always smaller than the smaller of R1 and R2, because the second branch gives the current another path."
+    },
+    {
+     "tick": 300,
+     "op": "ADD",
+     "id": "assume",
+     "kind": "diagramText",
+     "geom": [
+      400,
+      30,
+      "Ideal battery and wires.",
+      1
+     ],
+     "style": {
+      "fontSize": [
+       1,
+       34
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "check",
+   "title": "Check your understanding",
+   "durationTicks": 90,
+   "view": [
+    800,
+    580
+   ],
+   "events": [
+    {
+     "tick": 0,
+     "op": "ADD",
+     "id": "check-heading",
+     "kind": "reflowText",
+     "geom": [
+      1,
+      0,
+      "Check your understanding"
+     ]
+    },
+    {
+     "tick": 5,
+     "op": "QUESTION_SHOW",
+     "question": "q-currents",
+     "policy": 0
+    },
+    {
+     "tick": 45,
+     "op": "QUESTION_SHOW",
+     "question": "q-more-branches",
+     "policy": 0
+    }
+   ]
+  }
+ ],
+ "questions": [
+  {
+   "id": "q-currents",
+   "kind": 1,
+   "prompt": "A 12 V battery is connected across a 40 Ω resistor and a 60 Ω resistor in parallel. What is the total current?",
+   "options": [
+    "0.50 A",
+    "0.12 A",
+    "0.30 A",
+    "0.50 A"
+   ],
+   "correct": 0,
+   "concept": "parallel-circuits",
+   "explanation": "Each branch has 12 V across it. I1 = 12 ÷ 40 = 0.30 A and I2 = 12 ÷ 60 = 0.20 A. The currents add at the junction: 0.30 + 0.20 = 0.50 A. Adding the resistances (100 Ω) would be the series rule, which does not apply here."
+  },
+  {
+   "id": "q-more-branches",
+   "kind": 1,
+   "prompt": "You connect a second resistor in parallel with the first one. What happens to the total resistance Req the battery sees?",
+   "options": [
+    "It decreases",
+    "It increases",
+    "It stays the same",
+    "It becomes zero"
+   ],
+   "correct": 0,
+   "concept": "parallel-circuits",
+   "explanation": "A new branch is a new path for current, so for the same voltage more current flows in total. More current for the same voltage means a smaller Req. For example, 40 Ω alone draws 0.30 A from 12 V, but with a 60 Ω branch added it draws 0.50 A, so Req falls from 40 Ω to 24.0 Ω."
+  }
+ ],
+ "assets": [],
+ "simulations": [
+  {
+   "id": "parallel",
+   "templateId": 5,
+   "description": "Two resistors in parallel across a battery",
+   "variables": [
+    [
+     0,
+     "Battery voltage V (V)",
+     2000,
+     12000,
+     1000,
+     6000
+    ],
+    [
+     1,
+     "Resistance R1 (Ω)",
+     10000,
+     100000,
+     5000,
+     30000
+    ],
+    [
+     2,
+     "Resistance R2 (Ω)",
+     10000,
+     100000,
+     5000,
+     60000
+    ]
+   ],
+   "bindings": [
+    [
+     "battery-value",
+     13,
+     [
+      1,
+      0
+     ]
+    ],
+    [
+     "r1-value",
+     13,
+     [
+      1,
+      1
+     ]
+    ],
+    [
+     "r2-value",
+     13,
+     [
+      1,
+      2
+     ]
+    ],
+    [
+     "i1-arrow",
+     7,
+     [
+      2,
+      [
+       0,
+       135000
+      ],
+      [
+       4,
+       [
+        0,
+        60000
+       ],
+       [
+        5,
+        [
+         1,
+         0
+        ],
+        [
+         1,
+         1
+        ]
+       ]
+      ]
+     ]
+    ],
+    [
+     "i2-arrow",
+     7,
+     [
+      2,
+      [
+       0,
+       135000
+      ],
+      [
+       4,
+       [
+        0,
+        60000
+       ],
+       [
+        5,
+        [
+         1,
+         0
+        ],
+        [
+         1,
+         2
+        ]
+       ]
+      ]
+     ]
+    ],
+    [
+     "i-arrow",
+     6,
+     [
+      2,
+      [
+       0,
+       140000
+      ],
+      [
+       4,
+       [
+        0,
+        60000
+       ],
+       [
+        2,
+        [
+         5,
+         [
+          1,
+          0
+         ],
+         [
+          1,
+          1
+         ]
+        ],
+        [
+         5,
+         [
+          1,
+          0
+         ],
+         [
+          1,
+          2
+         ]
+        ]
+       ]
+      ]
+     ]
+    ],
+    [
+     "i1-value",
+     13,
+     [
+      5,
+      [
+       1,
+       0
+      ],
+      [
+       1,
+       1
+      ]
+     ]
+    ],
+    [
+     "i2-value",
+     13,
+     [
+      5,
+      [
+       1,
+       0
+      ],
+      [
+       1,
+       2
+      ]
+     ]
+    ],
+    [
+     "i-value",
+     13,
+     [
+      2,
+      [
+       5,
+       [
+        1,
+        0
+       ],
+       [
+        1,
+        1
+       ]
+      ],
+      [
+       5,
+       [
+        1,
+        0
+       ],
+       [
+        1,
+        2
+       ]
+      ]
+     ]
+    ],
+    [
+     "req-value",
+     13,
+     [
+      5,
+      [
+       4,
+       [
+        1,
+        1
+       ],
+       [
+        1,
+        2
+       ]
+      ],
+      [
+       2,
+       [
+        1,
+        1
+       ],
+       [
+        1,
+        2
+       ]
+      ]
+     ]
+    ]
+   ]
+  }
+ ],
+ "narration": []
+}

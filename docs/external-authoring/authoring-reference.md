@@ -354,16 +354,18 @@ geometry through expressions. The runtime, not the lesson, does the arithmetic.
 ```
 
 - `templateId`: 1 circle-chord, 2 coordinate graph, 3 number classification, 4 triangle angle,
-  5 primitive-3D exploration.
+  5 primitive-3D exploration, 6 bounded projectile playback, 7 braking, 8 harmonic spring,
+  9 small-angle pendulum, 10 bouncing ball, 15 bounded DC resistor circuit (see playback sections below).
 - `variables[]`: `[varId, name, minMilli, maxMilli, stepMilli, initialMilli]`. Values are milli
   (1000 = 1.0); the step must be positive and the initial value must be in range and on the grid.
+  Templates 6 through 10 and 15 instead use the explicit fixed parameter scales listed below.
 - `bindings[]`: `[objectSlug, propertyId, expression]`. Bindable property ids: 1 x, 2 y, 3 radius,
   4 x1, 5 y1, 6 x2, 7 y2, 8 width, 9 height, 10 rotationTenths, 11 angleStartTenths,
   12 angleSweepTenths, 13 numeric value (milli). The object must be in the scene that starts the
   simulation, and its type must accept that property.
 - **Expression AST** (all operands milli): `[0,constant]`, `[1,varId]`, `[2,a,b]` add, `[3,a,b]`
   subtract, `[4,a,b]` multiply, `[5,a,b]` divide, `[6,a]` sqrt, `[7,a]` sin (degrees), `[8,a]` cos
-  (degrees), `[9,a,b]` min, `[10,a,b]` max, `[11,a]` abs, `[12]` scene time, `[13,a,b]` remainder.
+  (degrees), `[9,a,b]` min, `[10,a,b]` max, `[11,a]` abs, `[12]` scene time, `[13,a,b]` remainder, `[14,a]` e^x, `[15,a]` natural log, `[16,a]` log10.
   Depth ≤ 16, nodes ≤ 128. Nothing else is
   allowed; there is no variable-to-variable reference and no cycles.
 - **Scene time** (`[12]`, ADR 0036) is scene-local playback time in milli ticks — tick 3 is `3000` —
@@ -373,6 +375,14 @@ geometry through expressions. The runtime, not the lesson, does the arithmetic.
   frame and never stored, so it drives continuous motion without a `SET_GEOM` keyframe staircase; an
   `ANIMATE` on the same property overrides it. Any lesson using `[12]` requires the `motion2`
   capability and will not play on an older runtime.
+- **Scientific operators** (`[14,a]` exp, `[15,a]` ln, `[16,a]` log10; ADR 0048) take a milli operand
+  and return milli, rounded to 0.001 at each node. `[14,x]` needs `x <= 20000` (20.0); `[15,x]` and `[16,x]`
+  need `x >= 1` (0.001); a literal outside that is a compile error and a computed one fails the binding
+  at runtime, keeping the last valid picture. They work in bindings and graph plots, take dimensionless
+  operands only, and make the lesson require `expr2`. Sigmoid is `[5,[0,1000],[2,[0,1000],[14,[3,[0,0],x]]]]`;
+  pH is `[3,[0,0],[16,c]]`; `b^y` for `b>0` is `[14,[4,y,[15,b]]]` (about 0.05% error). Not available:
+  a pow operator, asin/acos/atan, hyperbolic functions, rounding functions and anything finer than milli,
+  so tiny values such as exp(-8) collapse to 0.
 - A simulation must be started in exactly one scene.
 
 Templates 1 and 4 also render their own small diagram with a draggable handle **when the simulation
@@ -516,8 +526,195 @@ and `extended.fillRule` (0 nonzero, 1 even-odd). These multiply the object's ove
 Gradients use the object's bounding box. These fields require the `vector2` capability;
 older lessons retain their existing encoding. `extended.clipInset` (0–499 permille)
 clips to an inset rectangle in the object's bounding box. `extended.maskOpacity`
-(0–1000) applies a uniform rectangular opacity mask. Arbitrary shape masks and
-cross-object clipping are not implemented. These effects currently apply to drawable
-objects, not group containers; degenerate zero-area bounds are unsuitable for them.
-Compilation has been checked; browser appearance remains unverified.
+(0–1000) applies a uniform rectangular opacity mask. Arbitrary shape masks are not
+implemented. These effects currently apply to drawable objects, not group containers;
+degenerate zero-area bounds are unsuitable for them. Compilation has been checked.
 
+**Clip shape (`extended.clipShape`, capability `vector3`, ADR 0044).** Set it to the id of
+another object and the styled object is drawn only where that shape covers it. Rules, all
+checked by `vession validate`: the shape is added **before** it is referenced; it is a
+`circle`, `rect`, `ellipse`, `path` or `polygon`; it has the **same parent** as the clipped
+object; it is not itself clipped, and a shape in use cannot be clipped later (no nesting);
+an object cannot clip itself; a group cannot be clipped. Set it with
+`ADD` or `PATCH_STYLE`. Because `extended` is replaced as a whole, a later `PATCH_STYLE`
+whose `extended` omits `clipShape` removes the clip. The shape stays an ordinary object:
+it is drawn as authored, so hide it (`SET_VISIBLE`) or give it no stroke if only the
+window should show. The window is fixed in the parent's coordinates: animating the
+**clipped object's** translate or scale slides it through the window. The window itself moves
+when the shape's geometry changes (`SET_GEOM`, `MORPH`, a simulation binding) or when the
+shape is animated (translate, scale, rotate). `clipShape` wins over `clipInset` on the same
+object (the inset is dropped). Moving either object with `REPARENT` alone is an error (clear
+the clip, move both, set it again). Deleting a shape that is still in use is an error: delete
+the clipped object first (`CLEAR` simply unclips what survives). A player older than
+`vector3` refuses the lesson. Verified: validator and mounted-player tests, and one real
+Chromium run (pixels cut to the window, picking follows the clip, order preserved across seek);
+touch, other browsers and screen readers NOT RUN.
+
+# Projectile playback (ADR 0045)
+
+Template 6 (`projectile1`) plays one root circle under constant downward gravity
+and optional linear drag. Use SIM_START policy 0. No sliders or collision.
+The existing simulation record and lowering are unchanged. Exactly eight fixed
+variables `[id,name,value,value,1,value]`:
+
+| ID | Value and integer range |
+|---|---|
+| 1,2 | vx,vy in m/s, -100..100 (upward vy negative) |
+| 3 | g in m/s² times 1000, 0..20000; Earth 9810 |
+| 4 | drag rate in 1/s, 0..10; zero means vacuum |
+| 5 | duration in ms, 1..10000, must fit after SIM_START |
+| 6 | scale in board units/mm times 1000, 1..1000 |
+| 7,8 | board origin in milli board units, ±30000000 |
+
+Bindings must be `["ball",1,[1,7]]` and `["ball",2,[1,8]]` to the same
+root circle. Physical launch is (0,0) mm. At elapsed t milliseconds after
+SIM_START, board position is origin/1000 + scale/1000 times physical mm.
+Fractional scene ticks use 100 ms/tick; outputs round to integer board units.
+No angle conversion. Only exactly representable integer inputs are accepted.
+Whole-flight conservative envelope must fit ±30000 board units; reduce speed,
+duration or scale if rejected. Author layout to fit the viewport separately.
+At duration the endpoint holds; SIM_END reset=false freezes its position,
+reset=true restores launch. One projectile per lesson. Other active simulations
+cannot bind its object. No landing, rebound, adjustable drag or other solvers.
+Reference draft: `local/lessons/projectile-playback.json` (unreviewed).
+
+# Spring and small-angle pendulum playback (ADR 0046)
+
+Template 8 derives `spring1`; template 9 derives `pendulum1`. Both use SIM_START
+policy 0 and the unchanged simulation lowerer. At most one of each per lesson.
+Do not declare `projectile1` as a substitute. Use exactly eight fixed variables
+`[id,name,value,value,1,value]`, with the following template-specific scales:
+
+| ID | Spring 8 | Pendulum 9 |
+|---|---|---|
+| 1 | amplitude mm, 0..10000 | length mm, 100..10000 |
+| 2 | stiffness N/m ×1000, 1..1000000 | angle tenths of degree, -150..150 |
+| 3 | mass grams, 100..100000 | gravity m/s² ×1000, 1..20000 (Earth 9810) |
+| 4 | phase milliradians, -3142..3142 | reserved, must be 0 |
+| 5 | duration ms, 1..60000; must fit after SIM_START | same |
+| 6 | board units/mm ×1000, 1..1000 | same |
+| 7,8 | equilibrium x,y in milli board units, ±30000000 | pivot x,y, same range |
+
+Example spring values: `[500,4000,1000,0,8000,200,300000,180000]`;
+1 kg mass, 4 N/m stiffness, amplitude 0.5 m, period pi seconds.
+Example pendulum values: `[1000,150,9810,0,8000,150,300000,80000]`;
+1 m length, released from rest at 15 degrees, period approximately 2.00607 s.
+Bind exactly `["bob",1,[1,7]]` and `["bob",2,[1,8]]` to one root circle.
+Parameter and binding order may be reversed. No other active simulation may
+bind that object. Sliders and mutable physical inputs are not supported.
+
+The spring moves horizontally about equilibrium: x=A cos(omega t+phase),
+omega=sqrt(k/m). Pendulum angle theta=theta0 cos(sqrt(g/L)t), with bob
+coordinates (L sin(theta), L cos(theta)) relative to the pivot; positive angle
+points right of downward vertical. **This is a small-angle approximation, at
+most 15 degrees, with zero initial angular velocity.** It is not an exact
+nonlinear pendulum: the leading period correction at 15 degrees is about 0.43%.
+State that limitation in the lesson; do not claim nonlinear energy conservation.
+Spring damping, gravity sag, arbitrary initial velocity and coupling are absent.
+
+The same fractional scene clock drives both: elapsed ms=100*(tick-startTick),
+clamped to duration. Map physical mm using scale/1000 board units/mm, add origin,
+then round once (at most 0.5 board unit per component). Whole-motion conservative
+envelopes must fit ±30000 board units; viewport fit is a separate author duty.
+Unsafe parameters/mapping are rejected; no automatic rescale or clipping.
+SIM_END reset=false freezes its end-tick position; reset=true restores its
+displaced time-zero position. Duration holds its endpoint; seek/restart and
+DELETE/CLEAR use existing lifecycle behavior. Authored animation has existing
+precedence. No connected dynamic rod or deforming spring is provided: omit that
+connection during live motion and explain it passively, rather than drawing a
+static connector which ceases to meet the bob. Reference unreviewed draft:
+`local/lessons/spring-pendulum-playback.json`.
+
+
+
+# Braking and bouncing-ball playback (ADR 0047)
+
+Template 7 derives braking1; template 10 derives bounce1. Wire 1.0 and
+schemaVersion 1 remain. At most one of each per lesson; SIM_START policy 0.
+Exactly eight fixed variables [id,name,value,value,1,value], identified by ID:
+
+| ID | Braking 7 | Bounce 10 |
+|---|---|---|
+| 1 | initial signed velocity m/s, -100..100 | initial height above center-contact floor mm, 0..10000 |
+| 2 | deceleration magnitude m/s² times 1000, 1..20000 | initial signed downward velocity m/s, -100..100 |
+| 3 | exactly 0 | downward gravity m/s² times 1000, 0..20000 |
+| 4 | exactly 0 | restitution times 1000, 0..1000 |
+| 5 | duration ms, 1..10000 | same |
+| 6 | board units/mm times 1000, 1..1000 | same |
+| 7,8 | origin x,y in milli board units, ±30000000 | x, center-contact floor y, same range |
+
+Bindings must be [["target",1,[1,7]],["target",2,[1,8]]] on one root circle.
+No active simulation may share that target. No mutable physics sliders.
+Braking example values: [4,2000,0,0,5000,100,100000,300000]: 4 m/s right,
+2 m/s² opposing acceleration, stopping in 2 s after 4 m, at x=500 board units.
+Negative initial velocity mirrors this; zero velocity stays stopped.
+Bounce example: [2000,0,10000,500,5000,100,500000,500000]: 2m drop,
+g=10 m/s², e=.5, x=500, center-contact floor=500, initial center y=300.
+For radius 12 draw the visible floor at y=512. Geometry does not supply collisions.
+
+Both use the existing clock: elapsed ms=(fractional scene tick-SIM_START tick)*100.
+Queries clamp to duration; SIM_END freezes its sample, reset=true restores
+time-zero output (bounce above the floor); delete/CLEAR detach. Final geometry
+is Math.round(origin/1000+scale*physicalMillimetres/1000), error at most .5 board
+unit per component plus 1e-6 numerical allowance. No hidden rescaling.
+
+Braking uses opposite constant acceleration until stopping, then holds; no
+friction/engine model. Bounce is a vertical point-center model, y down, constant
+gravity and an immovable floor: at impact vyAfter=-e*vyBefore, normal energy
+ratio e². Initial downward floor contact reflects immediately, stationary contact
+rests, e=0 sticks, e=1 repeats elastically, 0<e<1 rests at the geometric impact
+accumulation time. Zero gravity gives straight/reflected flight. No air drag,
+horizontal motion, spin, deformation, sound or geometry-based collision inference.
+
+Whole-interval envelope: braking d=abs(v)*u-a*u²/2, u=min(T,abs(v)/a),
+a=parameter2/1e6 in mm/ms². Require abs(originX)/1000+scale*d/1000<=30000
+and abs(originY)/1000<=30000. Bounce H=height+abs(vy)*T+g*T²/2,
+g=parameter3/1e6; require abs(originX)/1000<=30000 and
+abs(originY)/1000+scale*H/1000<=30000. Conservative bounds may reject safe
+individual trajectories; reduce duration/scale/speed. Duration must fit the scene.
+Each query has constant-count arithmetic, including repeated impacts; no collision
+loop, trajectory cache, authored executable expression or second clock.
+Cross-engine bit identity and physical realism beyond these models are not promised.
+
+Unreviewed native draft: local/lessons/braking-bounce-playback.json.
+Compile/mounted tests passed; browser timed out connecting to the local demo.
+Human teaching, touch, stylus, screen-reader, physical-device and performance
+reviews remain NOT RUN. H-A remains partial; remaining integrations are separate.
+
+
+# Bounded DC circuit playback (ADR 0048)
+
+Template 15 derives `circuit1`. Wire 1.0 and schemaVersion 1 remain. One ideal DC
+source (+ node 1, - node 0) and 1 to 6 resistors between nodes 0..4; nodes numbered
+0..N without gaps; at most one circuit per lesson; SIM_START policy 0. Templates 11-14
+and 16-17 are reserved and rejected. Not SPICE: no capacitors, inductors, switches,
+diodes, current sources or time dependence. All variables are fixed `[id,name,v,v,1,v]`:
+
+| ID | Meaning | Range |
+|---|---|---|
+| 1 | source voltage in millivolts | 1..100000 |
+| 10k+1, 10k+2 | resistor k node A, node B (k=1..6, contiguous from 1) | 0..4, A != B |
+| 10k+3 | resistor k ohms | 1..1000000 |
+| 100+n | output slot: node n voltage in mV (n=1..4) | declare `[id,name,0,0,1,0]` |
+| 110+k | output slot: slot k current A to B in microamperes, signed | same |
+| 120 | output slot: current delivered by the source in microamperes | same |
+
+Declare only the outputs you bind (an output must exist for the network: node <= highest
+node, slot <= resistor count). Bindings are `["label", 13, [1, outputId]]`, one per label,
+each on a root `numericLabel` (geometry `[x,y,0,3,prefix,suffix]`). With 3 decimals a
+voltage label reads volts and a current label reads milliamperes. No other property or
+expression is accepted. `SET_VAR` is rejected; there are no sliders; policy must be 0.
+
+Rejected with a named node or slot: floating node (no path to ground), unused node number,
+slot gap or partial slot, resistor with A = B, source with no resistor, values outside the
+ranges, adjustable parameters, authored non-zero outputs, wrong binding.
+
+Series example (10 V, 100 + 200 ohm; hand solution V2 = 6.667 V, I = 33.333 mA):
+variables `[1,"V",10000,10000,1,10000]`, slot 1 `[11,..,1,1,1,1] [12,..,2,2,1,2] [13,..,100,100,1,100]`,
+slot 2 `[21,..,2,..] [22,..,0,..] [23,..,200,..]`, outputs 102, 111, 120.
+
+Outputs are solved once at SIM_START (rounded once; error at most half a unit) and persist
+as ordinary label values. SIM_END reset=false freezes them; reset=true restores the
+time-zero (solved) values. Seek and restart re-solve deterministically on the one clock.
+Unreviewed native draft: `local/lessons/circuit-playback.json`. Browser, touch,
+screen-reader, device and teaching review NOT RUN.

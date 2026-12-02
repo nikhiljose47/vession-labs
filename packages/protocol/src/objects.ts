@@ -107,7 +107,7 @@ export const TextRole = {
 export const MAX_TEXT_ROLE = 7;
 
 export const AssetKind = { IMAGE: 1, AUDIO: 2, MODEL: 3 } as const;
-export const SimTemplate = { CIRCLE_CHORD: 1, GRAPH: 2, NUMBER_CLASSIFICATION: 3, TRIANGLE_ANGLE: 4, PRIMITIVE_3D: 5 } as const;
+export const SimTemplate = { CIRCLE_CHORD: 1, GRAPH: 2, NUMBER_CLASSIFICATION: 3, TRIANGLE_ANGLE: 4, PRIMITIVE_3D: 5, PROJECTILE: 6, BRAKING: 7, SPRING_HARMONIC: 8, PENDULUM_SMALL_ANGLE: 9, BOUNCING_BALL: 10, CIRCUIT_DC: 15 } as const;
 
 const T = ObjectType;
 

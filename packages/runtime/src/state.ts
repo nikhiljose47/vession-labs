@@ -99,6 +99,12 @@ export interface Camera extends CameraView {
 }
 
 export interface SimulationState {
+  /** Fixed ADR 0045 parameters; no sampler or history in snapshots. */
+  projectile?: number[];
+  /** ADR 0046 fixed parameters only, cloneable across seek snapshots. */
+  oscillation?: { template: number; parameters: number[] };
+  /** ADR 0047: cloneable fixed parameters, no sampler/cache. */
+  contact?: { template: number; parameters: number[] };
   policy: number;
   startTick: number;
   /** varId -> value in milli units. */

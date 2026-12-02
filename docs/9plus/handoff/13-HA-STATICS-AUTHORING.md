@@ -1,0 +1,7 @@
+# Parallel task: statics authoring support
+
+Implement a bounded **authoring-time** helper for a simply-supported beam using the existing reviewed statics solver and existing `schemaVersion: 1` lesson primitives. This runs alongside player/protocol tasks; do not change runtime playback, protocol, shared schemas or capability declarations. Read `AGENTS.md`, `README.md`, `docs/9plus/HB-standalone-review.md`, `docs/9plus/H5-statics-solver.md`, `packages/runtime/src/statics.ts`, and `lessons/reference/build-civil-beam.mjs` before starting.
+
+Use a separate worktree with a verified snapshot of relevant staged, unstaged and untracked work; a fresh worktree includes only committed files. Preserve the user's work. Create task-specific authoring helper files, keeping unreviewed lesson sources under `local/lessons/`. Produce one useful beam example with reactions and a shear or moment diagram, explicit units and ideal-support assumptions. Verify all numbers and graph geometry against independent hand calculations. Avoid structural design or safety-approval claims. Keep computation bounded and reject invalid or unstable inputs clearly.
+
+Add a few meaningful focused checks for valid and invalid inputs and the worked example; compile the demo with the existing compiler. Defer full `npm run check`, browser/device checks and overall reports to the final review. Do not claim expert approval or a subject score. Return a short status with files changed, commands/results and limitations; no separate report, commit, push or deployment.

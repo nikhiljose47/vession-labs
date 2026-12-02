@@ -61,6 +61,9 @@ function styleSchema(nullable: boolean): Schema {
           gradientAngle: between(-3600, 3600),
           clipInset: between(0, 499),
           maskOpacity: between(0, 1000),
+          clipShape: slug,
+          pivotX: between(-32768, 32768),
+          pivotY: between(-32768, 32768),
         },
       }),
     },
@@ -208,7 +211,7 @@ export const LESSON_SCHEMA: Schema = {
       mime: text, width: nonNeg, height: nonNeg, durationTicks: nonNeg, alt: orNull(text),
     }, ['id', 'kind', 'sha256', 'sizeBytes', 'mime', 'width', 'height', 'durationTicks', 'alt'])),
     simulations: list(record({
-      id: slug, templateId: between(1, 5),
+      id: slug, templateId: { enum: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 15] },
       variables: list(tuple(nonNeg, text, int, int, pos, int)),
       bindings: list(tuple(slug, between(1, 13), { $ref: '#/$defs/expression' })),
       description: text,

@@ -36,6 +36,11 @@ const TEXT_ANCHORS: readonly string[] = ['start', 'middle', 'end'];
  * Before ADR 0032 both pivoted about the logical origin (0,0), which threw them off the board.
  * Null for every other type, which carries its own pivot in `elementFor`.
  */
+/** The author-set pivot (R03), or null when the object type's own pivot applies. */
+export function pivotOverride(style: ResolvedStyle): Point | null {
+  return typeof style.pivotX === 'number' && typeof style.pivotY === 'number' ? { x: style.pivotX, y: style.pivotY } : null;
+}
+
 export function rotationPivot(type: number, geom: CborValue): Point | null {
   const g = Array.isArray(geom) ? geom : [];
   const pts: number[][] = [];
@@ -190,7 +195,7 @@ function graphElement(geom: CborValue, style: ResolvedStyle): ElementSpec {
  */
 export function elementFor(type: number, geom: CborValue, style: ResolvedStyle, strings: readonly string[], verifiedImageUrl?: string, orientation: readonly number[] = [0, 0]): ElementSpec | null {
   const centre = { x: 0, y: 0 };
-  const paint = (c?: Point) => paintOf(style, c ?? null) as unknown as Record<string, string | number>;
+  const paint = (c?: Point) => paintOf(style, pivotOverride(style) ?? c ?? null) as unknown as Record<string, string | number>;
 
   switch (type) {
     case T.PRIMITIVE_3D:
@@ -271,7 +276,7 @@ export function elementFor(type: number, geom: CborValue, style: ResolvedStyle, 
       };
       const opacity = paint()['opacity'];
       if (opacity !== undefined) attrs['opacity'] = opacity;
-      const rotation = paintOf(style, position).transform;
+      const rotation = paintOf(style, pivotOverride(style) ?? position).transform; // R03: a label follows an authored hinge
       if (rotation) attrs['transform'] = rotation;
       return { tag: 'text', attrs, text };
     }

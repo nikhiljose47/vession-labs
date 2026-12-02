@@ -1,0 +1,1147 @@
+{
+ "schemaVersion": 1,
+ "metadata": {
+  "lessonId": "ref-math-circle-chords",
+  "revision": 1,
+  "title": "Chords of a circle",
+  "locale": "en-IN",
+  "classLevel": 9,
+  "subject": "Mathematics",
+  "chapter": "Circles",
+  "division": "A",
+  "objectives": [
+   "Identify a chord, its central angle and its distance from the centre",
+   "Use Pythagoras to find a chord length from the radius and the distance",
+   "Explain why the diameter is the longest chord"
+  ],
+  "sourceRefs": [
+   "Standard circle geometry: the perpendicular from the centre bisects a chord; L = 2√(r² − d²) (any school geometry text)",
+   "Expressions checked against the textbook relation and endpoint-on-circle at 7 states"
+  ],
+  "layout": 0
+ },
+ "main": [
+  "chords",
+  "check"
+ ],
+ "scenes": [
+  {
+   "id": "chords",
+   "title": "Chords and the centre",
+   "durationTicks": 400,
+   "view": [
+    800,
+    580
+   ],
+   "events": [
+    {
+     "tick": 0,
+     "op": "ADD",
+     "id": "heading",
+     "kind": "reflowText",
+     "geom": [
+      1,
+      0,
+      "Chords of a circle"
+     ]
+    },
+    {
+     "tick": 0,
+     "op": "ADD",
+     "id": "explain",
+     "kind": "reflowText",
+     "geom": [
+      2,
+      0,
+      "A circle is every point at the same distance, the radius r, from one point, the centre O."
+     ]
+    },
+    {
+     "tick": 0,
+     "op": "ADD",
+     "id": "circle",
+     "kind": "circle",
+     "geom": [
+      280,
+      290,
+      125
+     ],
+     "style": {
+      "width": 4
+     }
+    },
+    {
+     "tick": 0,
+     "op": "REVEAL",
+     "id": "circle",
+     "duration": 12,
+     "mode": 0
+    },
+    {
+     "tick": 10,
+     "op": "ADD",
+     "id": "centre",
+     "kind": "circle",
+     "geom": [
+      280,
+      290,
+      6
+     ],
+     "style": {
+      "fill": "black"
+     }
+    },
+    {
+     "tick": 10,
+     "op": "ADD",
+     "id": "centre-label",
+     "kind": "diagramText",
+     "geom": [
+      250,
+      276,
+      "O",
+      1
+     ],
+     "style": {
+      "fontSize": [
+       1,
+       34
+      ]
+     }
+    },
+    {
+     "tick": 30,
+     "op": "SET_TEXT",
+     "id": "explain",
+     "text": "A chord is a straight line joining two points on the circle."
+    },
+    {
+     "tick": 40,
+     "op": "ADD",
+     "id": "chord",
+     "kind": "line",
+     "geom": [
+      192,
+      378,
+      368,
+      378
+     ],
+     "style": {
+      "width": 6,
+      "color": "blue"
+     }
+    },
+    {
+     "tick": 40,
+     "op": "REVEAL",
+     "id": "chord",
+     "duration": 10,
+     "mode": 0
+    },
+    {
+     "tick": 50,
+     "op": "ADD",
+     "id": "a-label",
+     "kind": "diagramText",
+     "geom": [
+      168,
+      390,
+      "A",
+      1
+     ],
+     "style": {
+      "fontSize": [
+       1,
+       34
+      ]
+     }
+    },
+    {
+     "tick": 50,
+     "op": "ADD",
+     "id": "b-label",
+     "kind": "diagramText",
+     "geom": [
+      392,
+      390,
+      "B",
+      1
+     ],
+     "style": {
+      "fontSize": [
+       1,
+       34
+      ]
+     }
+    },
+    {
+     "tick": 70,
+     "op": "SET_TEXT",
+     "id": "explain",
+     "text": "Draw the two radii OA and OB. The angle between them, φ, is the central angle of the chord."
+    },
+    {
+     "tick": 70,
+     "op": "ADD",
+     "id": "radius-a",
+     "kind": "line",
+     "geom": [
+      280,
+      290,
+      192,
+      378
+     ],
+     "style": {
+      "width": 3,
+      "dash": [
+       10,
+       8
+      ]
+     }
+    },
+    {
+     "tick": 70,
+     "op": "ADD",
+     "id": "radius-b",
+     "kind": "line",
+     "geom": [
+      280,
+      290,
+      368,
+      378
+     ],
+     "style": {
+      "width": 3,
+      "dash": [
+       10,
+       8
+      ]
+     }
+    },
+    {
+     "tick": 110,
+     "op": "SET_TEXT",
+     "id": "explain",
+     "text": "Now drop a perpendicular from O to the chord. Its length d is the distance of the chord from the centre. It cuts the chord exactly in half."
+    },
+    {
+     "tick": 110,
+     "op": "ADD",
+     "id": "perp",
+     "kind": "line",
+     "geom": [
+      280,
+      290,
+      280,
+      378
+     ],
+     "style": {
+      "width": 4,
+      "color": "green"
+     }
+    },
+    {
+     "tick": 110,
+     "op": "ADD",
+     "id": "d-label",
+     "kind": "diagramText",
+     "geom": [
+      294,
+      334,
+      "d",
+      0
+     ],
+     "style": {
+      "fontSize": [
+       1,
+       34
+      ]
+     }
+    },
+    {
+     "tick": 160,
+     "op": "SET_TEXT",
+     "id": "explain",
+     "text": "The right triangle has sides d and half the chord, and hypotenuse r. So r² = d² + (L/2)², which gives L = 2√(r² − d²). Check: r = 50, d = 35.4: L = 2√(2500 − 1250) = 70.7."
+    },
+    {
+     "tick": 200,
+     "op": "ADD",
+     "id": "r-value",
+     "kind": "numericLabel",
+     "geom": [
+      550,
+      120,
+      50000,
+      0,
+      "r = ",
+      ""
+     ],
+     "style": {
+      "fontSize": [
+       1,
+       34
+      ]
+     }
+    },
+    {
+     "tick": 200,
+     "op": "ADD",
+     "id": "phi-value",
+     "kind": "numericLabel",
+     "geom": [
+      550,
+      170,
+      90000,
+      0,
+      "φ = ",
+      "°"
+     ],
+     "style": {
+      "fontSize": [
+       1,
+       34
+      ]
+     }
+    },
+    {
+     "tick": 200,
+     "op": "ADD",
+     "id": "d-value",
+     "kind": "numericLabel",
+     "geom": [
+      550,
+      220,
+      35355,
+      1,
+      "d = ",
+      ""
+     ],
+     "style": {
+      "fontSize": [
+       1,
+       34
+      ]
+     }
+    },
+    {
+     "tick": 200,
+     "op": "ADD",
+     "id": "l-value",
+     "kind": "numericLabel",
+     "geom": [
+      550,
+      270,
+      70711,
+      1,
+      "L = ",
+      ""
+     ],
+     "style": {
+      "fontSize": [
+       1,
+       34
+      ]
+     }
+    },
+    {
+     "tick": 200,
+     "op": "SET_TEXT",
+     "id": "explain",
+     "text": "Predict: as the chord moves away from the centre, does it get longer or shorter? What is the longest chord? Then test it."
+    },
+    {
+     "tick": 240,
+     "op": "SIM_START",
+     "sim": "chord",
+     "policy": 1
+    },
+    {
+     "tick": 240,
+     "op": "SET_TEXT",
+     "id": "explain",
+     "text": "Change the radius r and the central angle φ. Watch d and L. Press Continue when you are ready."
+    },
+    {
+     "tick": 320,
+     "op": "SET_TEXT",
+     "id": "explain",
+     "text": "At φ = 180° the chord passes through the centre: d = 0 and L = 2r, the diameter, the longest chord. As φ shrinks toward 0°, the chord gets shorter and slides out toward the edge, until it would just touch the circle at one point (a tangent)."
+    },
+    {
+     "tick": 320,
+     "op": "ADD",
+     "id": "assume",
+     "kind": "diagramText",
+     "geom": [
+      400,
+      30,
+      "Lengths are in the same unit as r.",
+      1
+     ],
+     "style": {
+      "fontSize": [
+       1,
+       34
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "check",
+   "title": "Check your understanding",
+   "durationTicks": 90,
+   "view": [
+    800,
+    580
+   ],
+   "events": [
+    {
+     "tick": 0,
+     "op": "ADD",
+     "id": "check-heading",
+     "kind": "reflowText",
+     "geom": [
+      1,
+      0,
+      "Check your understanding"
+     ]
+    },
+    {
+     "tick": 5,
+     "op": "QUESTION_SHOW",
+     "question": "q-length",
+     "policy": 0
+    },
+    {
+     "tick": 45,
+     "op": "QUESTION_SHOW",
+     "question": "q-longest",
+     "policy": 0
+    }
+   ]
+  }
+ ],
+ "questions": [
+  {
+   "id": "q-length",
+   "kind": 1,
+   "prompt": "A chord of a circle of radius 50 is 30 from the centre. How long is the chord?",
+   "options": [
+    "80",
+    "60",
+    "40",
+    "100"
+   ],
+   "correct": 0,
+   "concept": "chord-length",
+   "explanation": "The perpendicular from the centre bisects the chord. Half the chord, the distance 30 and the radius 50 form a right triangle, so half the chord is √(50² − 30²) = √1600 = 40. The whole chord is 2 × 40 = 80. 40 is only half of it."
+  },
+  {
+   "id": "q-longest",
+   "kind": 1,
+   "prompt": "Which chord of a circle is the longest, and how far is it from the centre?",
+   "options": [
+    "The diameter, at distance 0",
+    "Any chord at half the radius",
+    "The chord at distance equal to the radius",
+    "All chords are the same length"
+   ],
+   "correct": 0,
+   "concept": "chord-length",
+   "explanation": "The length is L = 2√(r² − d²), which is biggest when d is smallest. The smallest possible d is 0, which is a chord through the centre: the diameter, L = 2r. As d grows to r the length falls to 0, which is a tangent touching at one point."
+  }
+ ],
+ "assets": [],
+ "simulations": [
+  {
+   "id": "chord",
+   "templateId": 5,
+   "description": "Circle radius and chord central angle",
+   "variables": [
+    [
+     0,
+     "Radius r",
+     20000,
+     100000,
+     5000,
+     50000
+    ],
+    [
+     1,
+     "Central angle φ (degrees)",
+     10000,
+     180000,
+     10000,
+     90000
+    ]
+   ],
+   "bindings": [
+    [
+     "circle",
+     3,
+     [
+      4,
+      [
+       0,
+       2500
+      ],
+      [
+       1,
+       0
+      ]
+     ]
+    ],
+    [
+     "chord",
+     4,
+     [
+      3,
+      [
+       0,
+       280000
+      ],
+      [
+       4,
+       [
+        4,
+        [
+         0,
+         2500
+        ],
+        [
+         1,
+         0
+        ]
+       ],
+       [
+        7,
+        [
+         4,
+         [
+          0,
+          500
+         ],
+         [
+          1,
+          1
+         ]
+        ]
+       ]
+      ]
+     ]
+    ],
+    [
+     "chord",
+     6,
+     [
+      2,
+      [
+       0,
+       280000
+      ],
+      [
+       4,
+       [
+        4,
+        [
+         0,
+         2500
+        ],
+        [
+         1,
+         0
+        ]
+       ],
+       [
+        7,
+        [
+         4,
+         [
+          0,
+          500
+         ],
+         [
+          1,
+          1
+         ]
+        ]
+       ]
+      ]
+     ]
+    ],
+    [
+     "chord",
+     5,
+     [
+      2,
+      [
+       0,
+       290000
+      ],
+      [
+       4,
+       [
+        4,
+        [
+         0,
+         2500
+        ],
+        [
+         1,
+         0
+        ]
+       ],
+       [
+        8,
+        [
+         4,
+         [
+          0,
+          500
+         ],
+         [
+          1,
+          1
+         ]
+        ]
+       ]
+      ]
+     ]
+    ],
+    [
+     "chord",
+     7,
+     [
+      2,
+      [
+       0,
+       290000
+      ],
+      [
+       4,
+       [
+        4,
+        [
+         0,
+         2500
+        ],
+        [
+         1,
+         0
+        ]
+       ],
+       [
+        8,
+        [
+         4,
+         [
+          0,
+          500
+         ],
+         [
+          1,
+          1
+         ]
+        ]
+       ]
+      ]
+     ]
+    ],
+    [
+     "radius-a",
+     6,
+     [
+      3,
+      [
+       0,
+       280000
+      ],
+      [
+       4,
+       [
+        4,
+        [
+         0,
+         2500
+        ],
+        [
+         1,
+         0
+        ]
+       ],
+       [
+        7,
+        [
+         4,
+         [
+          0,
+          500
+         ],
+         [
+          1,
+          1
+         ]
+        ]
+       ]
+      ]
+     ]
+    ],
+    [
+     "radius-a",
+     7,
+     [
+      2,
+      [
+       0,
+       290000
+      ],
+      [
+       4,
+       [
+        4,
+        [
+         0,
+         2500
+        ],
+        [
+         1,
+         0
+        ]
+       ],
+       [
+        8,
+        [
+         4,
+         [
+          0,
+          500
+         ],
+         [
+          1,
+          1
+         ]
+        ]
+       ]
+      ]
+     ]
+    ],
+    [
+     "radius-b",
+     6,
+     [
+      2,
+      [
+       0,
+       280000
+      ],
+      [
+       4,
+       [
+        4,
+        [
+         0,
+         2500
+        ],
+        [
+         1,
+         0
+        ]
+       ],
+       [
+        7,
+        [
+         4,
+         [
+          0,
+          500
+         ],
+         [
+          1,
+          1
+         ]
+        ]
+       ]
+      ]
+     ]
+    ],
+    [
+     "radius-b",
+     7,
+     [
+      2,
+      [
+       0,
+       290000
+      ],
+      [
+       4,
+       [
+        4,
+        [
+         0,
+         2500
+        ],
+        [
+         1,
+         0
+        ]
+       ],
+       [
+        8,
+        [
+         4,
+         [
+          0,
+          500
+         ],
+         [
+          1,
+          1
+         ]
+        ]
+       ]
+      ]
+     ]
+    ],
+    [
+     "perp",
+     7,
+     [
+      2,
+      [
+       0,
+       290000
+      ],
+      [
+       4,
+       [
+        4,
+        [
+         0,
+         2500
+        ],
+        [
+         1,
+         0
+        ]
+       ],
+       [
+        8,
+        [
+         4,
+         [
+          0,
+          500
+         ],
+         [
+          1,
+          1
+         ]
+        ]
+       ]
+      ]
+     ]
+    ],
+    [
+     "d-label",
+     2,
+     [
+      2,
+      [
+       0,
+       290000
+      ],
+      [
+       4,
+       [
+        0,
+        1250
+       ],
+       [
+        4,
+        [
+         1,
+         0
+        ],
+        [
+         8,
+         [
+          4,
+          [
+           0,
+           500
+          ],
+          [
+           1,
+           1
+          ]
+         ]
+        ]
+       ]
+      ]
+     ]
+    ],
+    [
+     "a-label",
+     1,
+     [
+      3,
+      [
+       3,
+       [
+        0,
+        280000
+       ],
+       [
+        4,
+        [
+         4,
+         [
+          0,
+          2500
+         ],
+         [
+          1,
+          0
+         ]
+        ],
+        [
+         7,
+         [
+          4,
+          [
+           0,
+           500
+          ],
+          [
+           1,
+           1
+          ]
+         ]
+        ]
+       ]
+      ],
+      [
+       0,
+       24000
+      ]
+     ]
+    ],
+    [
+     "a-label",
+     2,
+     [
+      2,
+      [
+       2,
+       [
+        0,
+        290000
+       ],
+       [
+        4,
+        [
+         4,
+         [
+          0,
+          2500
+         ],
+         [
+          1,
+          0
+         ]
+        ],
+        [
+         8,
+         [
+          4,
+          [
+           0,
+           500
+          ],
+          [
+           1,
+           1
+          ]
+         ]
+        ]
+       ]
+      ],
+      [
+       0,
+       36000
+      ]
+     ]
+    ],
+    [
+     "b-label",
+     1,
+     [
+      2,
+      [
+       2,
+       [
+        0,
+        280000
+       ],
+       [
+        4,
+        [
+         4,
+         [
+          0,
+          2500
+         ],
+         [
+          1,
+          0
+         ]
+        ],
+        [
+         7,
+         [
+          4,
+          [
+           0,
+           500
+          ],
+          [
+           1,
+           1
+          ]
+         ]
+        ]
+       ]
+      ],
+      [
+       0,
+       24000
+      ]
+     ]
+    ],
+    [
+     "b-label",
+     2,
+     [
+      2,
+      [
+       2,
+       [
+        0,
+        290000
+       ],
+       [
+        4,
+        [
+         4,
+         [
+          0,
+          2500
+         ],
+         [
+          1,
+          0
+         ]
+        ],
+        [
+         8,
+         [
+          4,
+          [
+           0,
+           500
+          ],
+          [
+           1,
+           1
+          ]
+         ]
+        ]
+       ]
+      ],
+      [
+       0,
+       36000
+      ]
+     ]
+    ],
+    [
+     "r-value",
+     13,
+     [
+      1,
+      0
+     ]
+    ],
+    [
+     "phi-value",
+     13,
+     [
+      1,
+      1
+     ]
+    ],
+    [
+     "d-value",
+     13,
+     [
+      4,
+      [
+       1,
+       0
+      ],
+      [
+       8,
+       [
+        4,
+        [
+         0,
+         500
+        ],
+        [
+         1,
+         1
+        ]
+       ]
+      ]
+     ]
+    ],
+    [
+     "l-value",
+     13,
+     [
+      4,
+      [
+       0,
+       2000
+      ],
+      [
+       4,
+       [
+        1,
+        0
+       ],
+       [
+        7,
+        [
+         4,
+         [
+          0,
+          500
+         ],
+         [
+          1,
+          1
+         ]
+        ]
+       ]
+      ]
+     ]
+    ]
+   ]
+  }
+ ],
+ "narration": []
+}

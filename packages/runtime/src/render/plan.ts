@@ -7,7 +7,7 @@ import { drawOrder } from '../replay.js';
 import type { CameraView, SceneObject, SceneState } from '../state.js';
 import { sampleObject, revealedText, type SampledObject } from '../motion.js';
 import { sampleSimulations } from '../simulation.js';
-import { rotationPivot, elementFor, type ElementSpec } from './elements.js';
+import { rotationPivot, pivotOverride, elementFor, type ElementSpec } from './elements.js';
 import { cameraAt } from '../reducer.js';
 import { particlesAt } from '../particles.js';
 import { particleNode } from './particles.js';
@@ -26,6 +26,14 @@ export interface DiagramNode {
   /** Group rotation, tenths of a degree, about the group's own centre in parent logical coordinates. */
   motionRotation?: { tenths: number; cx: number; cy: number };
   highlight?: { color: string; width: number } | null;
+  /**
+   * ADR 0044 (amended): an arbitrary clip region, resolved in the PARENT's coordinates. The renderer
+   * applies it on a wrapper OUTSIDE the object's motion transform, so a clipped object can slide
+   * through a fixed window. Absent for every object without a valid `clipShape`.
+   */
+  clip?: { id: string; shape: ElementSpec };
+  /** Groups only: isolated group alpha in 0..1; absent means fully opaque. */
+  opacity?: number;
   revealProgress?: number | null;
   children: DiagramNode[];
 }
@@ -90,7 +98,7 @@ export interface PlanOptions {
    * Geometry for an object before anchoring. B03 passes sampled geometry here so animation
    * and morphing feed into anchors, which are applied afterwards (spec 04 section 3).
    */
-  geometryOf?: (object: SceneObject) => CborValue;
+  geometryOf?: (object: SceneObject, sampled: SampledObject) => CborValue;
   /** Player-owned view overrides are kept outside semantic seek snapshots. */
   cameraOverrides?: ReadonlyMap<number, CameraView | null>;
   /** Object-id to verified, host-created image URL. Lesson data never supplies these URLs. */
@@ -123,6 +131,8 @@ function occupiedRegions(state: SceneState): Set<number> {
  * same point feeds the drawn transform and, through the live DOM, hit mapping.
  */
 function pivotOf(object: SceneObject, geom: CborValue): { x: number; y: number } {
+  const authored = pivotOverride(object.style);
+  if (authored) return authored;
   const g = Array.isArray(geom) ? geom : [];
   const at = (i: number) => typeof g[i] === 'number' ? g[i] as number : 0;
   const own = rotationPivot(object.type, geom);
@@ -140,10 +150,14 @@ function buildNode(
   strings: readonly string[],
   imageUrls: ReadonlyMap<number, string>,
   samplesFor: (o: SceneObject) => SampledObject,
+  inheritedHighlight: DiagramNode['highlight'] = null,
 ): DiagramNode {
   const geom = geometry(object);
   const samples = samplesFor(object);
-  const node: DiagramNode = { id: object.id, type: object.type, visible: object.visible, element: null, children: [], highlight: samples.highlight ? { color: colorToCss(samples.highlight.color), width: samples.highlight.width } : null, revealProgress: samples.revealProgress };
+  // A highlight on a group outlines every descendant that has no highlight of its own, so it is
+  // drawn once per element and never stacked.
+  const ownHighlight = samples.highlight ? { color: colorToCss(samples.highlight.color), width: samples.highlight.width } : null;
+  const node: DiagramNode = { id: object.id, type: object.type, visible: object.visible, element: null, children: [], highlight: ownHighlight ?? inheritedHighlight, revealProgress: samples.revealProgress };
   const scale = samples.motion.scale / 1000;
   const pivot = pivotOf(object, geom);
   if (scale !== 1 || samples.motion.translate[0] !== 0 || samples.motion.translate[1] !== 0) {
@@ -154,7 +168,10 @@ function buildNode(
     if (turn !== 0) node.motionRotation = { tenths: turn, cx: pivot.x, cy: pivot.y };
     const [x, y, width, height, , viewW, viewH] = (Array.isArray(geom) ? geom : []) as number[];
     node.localTransform = fitViewBox(viewW ?? 1000, viewH ?? 750, { x: x ?? 0, y: y ?? 0, width: width ?? 0, height: height ?? 0 });
-    node.children = drawOrder(state, object.id).map((child) => buildNode(state, child, geometry, strings, imageUrls, samplesFor));
+    // Group opacity is isolated: the renderer composites the whole group as one layer, so a child's
+    // own alpha multiplies with it exactly once and overlapping children do not show through.
+    if (samples.opacity !== 1) node.opacity = samples.opacity;
+    node.children = drawOrder(state, object.id).map((child) => buildNode(state, child, geometry, strings, imageUrls, samplesFor, node.highlight));
     return node;
   }
   const style = { ...object.style, opacity: Math.round(samples.opacity * 1000), rotation: samples.motion.rotation ?? object.style.rotation };
@@ -186,10 +203,14 @@ function buildNode(
     element.attrs.fill = `url(#${gradientId})`;
     node.element = { tag: 'g', attrs: {}, children: [{ tag: 'defs', attrs: {}, children: [gradient] }, element] };
   }
-  if (node.element && ((style.clipInset ?? 0) > 0 || (style.maskOpacity ?? 1000) !== 1000)) {
+  const clipSpec = node.element ? clipShapeSpec(state, object, style.clipShape ?? 0, geometry, strings, samplesFor) : null;
+  // ADR 0044: a valid clip shape wins over the rectangular inset, which is then ignored entirely.
+  const insetOnly = !clipSpec && (style.clipInset ?? 0) > 0;
+  if (clipSpec) node.clip = { id: `vession-clip-${object.id}`, shape: clipSpec };
+  if (node.element && (insetOnly || (style.maskOpacity ?? 1000) !== 1000)) {
     const defs: ElementSpec[] = [];
     const attrs: Record<string, string | number> = {};
-    if (style.clipInset) {
+    if (insetOnly && style.clipInset) {
       const id = `vession-clip-${object.id}`, inset = style.clipInset / 1000;
       defs.push({ tag: 'clipPath', attrs: { id, clipPathUnits: 'objectBoundingBox' }, children: [
         { tag: 'rect', attrs: { x: inset, y: inset, width: 1 - 2 * inset, height: 1 - 2 * inset } },
@@ -208,6 +229,38 @@ function buildNode(
       { tag: 'g', attrs, children: [node.element] } ] };
   }
   return node;
+}
+
+/** Object types a clip shape may be; mirrors the validator (ADR 0044). */
+const CLIP_SHAPE_TYPES: readonly number[] = [T.CIRCLE, T.RECT, T.ELLIPSE, T.PATH, T.POLYGON];
+
+/**
+ * The drawable region for a clipped object, or null when it is unclipped. The shape is drawn from
+ * its own sampled geometry (so a morph or a simulation binding moves the window) in the same
+ * parent coordinates as the clipped object. A missing, wrong-typed, itself-clipped or wrong-parent
+ * target, or a group owner, leaves the object unclipped rather than failing a frame, and the shape
+ * cannot recurse.
+ */
+function clipShapeSpec(state: SceneState, owner: SceneObject, clipId: number, geometry: (o: SceneObject) => CborValue, strings: readonly string[], samplesFor: (o: SceneObject) => SampledObject): ElementSpec | null {
+  if (clipId === 0 || clipId === owner.id || owner.type === T.GROUP) return null;
+  const shape = state.objects.get(clipId);
+  if (!shape || shape.parent !== owner.parent || !CLIP_SHAPE_TYPES.includes(shape.type) || (shape.style.clipShape ?? 0) !== 0) return null;
+  // The window follows the shape's own sampled motion too (translate, scale and rotation), so an
+  // ANIMATE on the shape moves the window; this is composed here, never applied to the owner.
+  const geom = geometry(shape);
+  const motion = samplesFor(shape).motion;
+  const spec = elementFor(shape.type, geom, { ...shape.style, opacity: 1000, rotation: motion.rotation ?? shape.style.rotation }, strings, undefined, [0, 0]);
+  if (!spec) return null;
+  const scale = motion.scale / 1000;
+  const [tx, ty] = motion.translate;
+  let transform = spec.attrs['transform'];
+  if (scale !== 1 || tx !== 0 || ty !== 0) {
+    const pivot = pivotOf(shape, geom);
+    const move = `matrix(${scale} 0 0 ${scale} ${tx + pivot.x * (1 - scale)} ${ty + pivot.y * (1 - scale)})`;
+    transform = transform ? `${move} ${transform}` : move;
+  }
+  const attrs = { ...spec.attrs, fill: '#000', stroke: 'none', ...(transform ? { transform } : {}) };
+  return { tag: spec.tag, attrs, ...(spec.children ? { children: spec.children } : {}) };
 }
 
 function textBlock(object: SceneObject, geom: CborValue, strings: readonly string[]): TextBlock {
@@ -246,7 +299,11 @@ export function buildRenderPlan(state: SceneState, options: PlanOptions): Render
     if (orientation) result.motion.orientation = [...orientation];
     return result;
   };
-  const base = options.geometryOf ?? ((o: SceneObject) => samplesFor(o).geom);
+  // The host may post-process geometry (e.g. attach a loaded model), but it always starts from this
+  // plan's own sample, which already carries the derived simulation output (R01: the player used to
+  // re-sample without it and silently dropped every time-driven x/y/size binding).
+  const hostGeometry = options.geometryOf;
+  const base = hostGeometry ? (o: SceneObject) => hostGeometry(o, samplesFor(o)) : (o: SceneObject) => samplesFor(o).geom;
   // Anchor descriptors refer to the source's displayed position in their shared parent.
   // Sampled geometry alone omits the SVG motion transform (including path following).
   const anchored = solveAnchors(state, base, (object, geom, point) => {

@@ -1,0 +1,404 @@
+{
+ "schemaVersion": 1,
+ "metadata": {
+  "lessonId": "ref-chemistry-balancing",
+  "revision": 1,
+  "title": "Balance a chemical equation",
+  "locale": "en-IN",
+  "classLevel": 10,
+  "subject": "Chemistry",
+  "chapter": "Chemical equations",
+  "division": "A",
+  "objectives": [
+   "Count each element on both sides of an equation",
+   "Balance H2 + O2 → H2O using coefficients",
+   "Explain why subscripts are not changed when balancing"
+  ],
+  "sourceRefs": [
+   "OpenStax Chemistry 2e, 4.1 Writing and Balancing Chemical Equations: https://openstax.org/books/chemistry-2e/pages/4-1-writing-and-balancing-chemical-equations",
+   "Atom counts in 2 H2 + O2 → 2 H2O checked directly from the formulas"
+  ],
+  "layout": 0
+ },
+ "main": [
+  "balance",
+  "check"
+ ],
+ "scenes": [
+  {
+   "id": "balance",
+   "title": "Count atoms on both sides",
+   "durationTicks": 280,
+   "view": [
+    800,
+    500
+   ],
+   "events": [
+    {
+     "tick": 0,
+     "op": "ADD",
+     "id": "heading",
+     "kind": "reflowText",
+     "geom": [
+      1,
+      0,
+      "Balance the equation"
+     ]
+    },
+    {
+     "tick": 0,
+     "op": "ADD",
+     "id": "explain",
+     "kind": "reflowText",
+     "geom": [
+      2,
+      0,
+      "Hydrogen reacts with oxygen to form water. How many molecules of each are needed so no atoms disappear?"
+     ]
+    },
+    {
+     "tick": 15,
+     "op": "ADD",
+     "id": "reactants",
+     "kind": "diagramText",
+     "geom": [
+      90,
+      160,
+      "Reactants",
+      0
+     ],
+     "style": {
+      "fontSize": [
+       1,
+       34
+      ]
+     }
+    },
+    {
+     "tick": 15,
+     "op": "ADD",
+     "id": "products",
+     "kind": "diagramText",
+     "geom": [
+      515,
+      160,
+      "Products",
+      0
+     ],
+     "style": {
+      "fontSize": [
+       1,
+       34
+      ]
+     }
+    },
+    {
+     "tick": 35,
+     "op": "ADD",
+     "id": "equation-left",
+     "kind": "diagramText",
+     "geom": [
+      100,
+      245,
+      "H2  +  O2",
+      0
+     ],
+     "style": {
+      "fontSize": [
+       1,
+       34
+      ]
+     }
+    },
+    {
+     "tick": 35,
+     "op": "ADD",
+     "id": "equation-arrow",
+     "kind": "diagramText",
+     "geom": [
+      365,
+      245,
+      "→",
+      0
+     ],
+     "style": {
+      "fontSize": [
+       1,
+       34
+      ]
+     }
+    },
+    {
+     "tick": 35,
+     "op": "ADD",
+     "id": "equation-right",
+     "kind": "diagramText",
+     "geom": [
+      510,
+      245,
+      "H2O",
+      0
+     ],
+     "style": {
+      "fontSize": [
+       1,
+       34
+      ]
+     }
+    },
+    {
+     "tick": 55,
+     "op": "ADD",
+     "id": "h-left",
+     "kind": "numericLabel",
+     "geom": [
+      115,
+      330,
+      2000,
+      0,
+      "Hydrogen atoms on left: ",
+      ""
+     ],
+     "style": {
+      "fontSize": [
+       1,
+       30
+      ]
+     }
+    },
+    {
+     "tick": 55,
+     "op": "ADD",
+     "id": "h-right",
+     "kind": "numericLabel",
+     "geom": [
+      115,
+      380,
+      4000,
+      0,
+      "Hydrogen atoms on right: ",
+      ""
+     ],
+     "style": {
+      "fontSize": [
+       1,
+       30
+      ]
+     }
+    },
+    {
+     "tick": 55,
+     "op": "ADD",
+     "id": "o-left",
+     "kind": "numericLabel",
+     "geom": [
+      500,
+      330,
+      2000,
+      0,
+      "Oxygen atoms on left: ",
+      ""
+     ],
+     "style": {
+      "fontSize": [
+       1,
+       30
+      ]
+     }
+    },
+    {
+     "tick": 55,
+     "op": "ADD",
+     "id": "o-right",
+     "kind": "numericLabel",
+     "geom": [
+      500,
+      380,
+      2000,
+      0,
+      "Oxygen atoms on right: ",
+      ""
+     ],
+     "style": {
+      "fontSize": [
+       1,
+       30
+      ]
+     }
+    },
+    {
+     "tick": 75,
+     "op": "SET_TEXT",
+     "id": "explain",
+     "text": "A coefficient counts whole molecules. It multiplies every atom in that formula; it does not change the formula itself."
+    },
+    {
+     "tick": 110,
+     "op": "SET_TEXT",
+     "id": "explain",
+     "text": "Predict the coefficient before H2 that makes the hydrogen counts equal. Oxygen already matches. Move the slider and check."
+    },
+    {
+     "tick": 130,
+     "op": "SIM_START",
+     "sim": "balance",
+     "policy": 1
+    },
+    {
+     "tick": 130,
+     "op": "SET_TEXT",
+     "id": "explain",
+     "text": "Adjust the H2 coefficient. The hydrogen count changes; the oxygen count stays equal. Press Continue when ready."
+    },
+    {
+     "tick": 200,
+     "op": "SET_TEXT",
+     "id": "explain",
+     "text": "At coefficient 2, the equation is 2 H2 + O2 → 2 H2O. Both sides have 4 hydrogen atoms and 2 oxygen atoms. Atoms are conserved."
+    },
+    {
+     "tick": 200,
+     "op": "ADD",
+     "id": "assumption",
+     "kind": "diagramText",
+     "geom": [
+      20,
+      40,
+      "Simplified molecule-count diagram; formulas are fixed.",
+      0
+     ],
+     "style": {
+      "fontSize": [
+       1,
+       27
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "check",
+   "title": "Check your understanding",
+   "durationTicks": 90,
+   "view": [
+    800,
+    500
+   ],
+   "events": [
+    {
+     "tick": 0,
+     "op": "ADD",
+     "id": "check-heading",
+     "kind": "reflowText",
+     "geom": [
+      1,
+      0,
+      "Check your understanding"
+     ]
+    },
+    {
+     "tick": 5,
+     "op": "QUESTION_SHOW",
+     "question": "q-coefficient",
+     "policy": 0
+    },
+    {
+     "tick": 45,
+     "op": "QUESTION_SHOW",
+     "question": "q-subscript",
+     "policy": 0
+    }
+   ]
+  }
+ ],
+ "questions": [
+  {
+   "id": "q-coefficient",
+   "kind": 1,
+   "prompt": "Which coefficient balances H2 + O2 → H2O?",
+   "options": [
+    "1 before H2",
+    "2 before H2 and 2 before H2O",
+    "2 before O2 only",
+    "4 before H2O"
+   ],
+   "correct": 1,
+   "concept": "conservation-of-atoms",
+   "explanation": "2 H2 + O2 → 2 H2O has 4 hydrogen atoms and 2 oxygen atoms on each side. A coefficient multiplies a formula."
+  },
+  {
+   "id": "q-subscript",
+   "kind": 1,
+   "prompt": "When balancing an equation, why do we change coefficients instead of subscripts?",
+   "options": [
+    "A subscript changes which substance the formula represents",
+    "Subscripts do not count atoms",
+    "Coefficients change the element",
+    "Either change means the same thing"
+   ],
+   "correct": 0,
+   "concept": "coefficient-vs-subscript",
+   "explanation": "A coefficient changes how many molecules take part. Changing a subscript changes the formula and therefore the substance; it is not balancing the original reaction."
+  }
+ ],
+ "assets": [],
+ "simulations": [
+  {
+   "id": "balance",
+   "templateId": 5,
+   "description": "Balance hydrogen and oxygen atom counts",
+   "variables": [
+    [
+     0,
+     "Coefficient before H2",
+     1000,
+     3000,
+     1000,
+     1000
+    ]
+   ],
+   "bindings": [
+    [
+     "h-left",
+     13,
+     [
+      4,
+      [
+       0,
+       2000
+      ],
+      [
+       1,
+       0
+      ]
+     ]
+    ],
+    [
+     "h-right",
+     13,
+     [
+      0,
+      4000
+     ]
+    ],
+    [
+     "o-left",
+     13,
+     [
+      0,
+      2000
+     ]
+    ],
+    [
+     "o-right",
+     13,
+     [
+      0,
+      2000
+     ]
+    ]
+   ]
+  }
+ ],
+ "narration": []
+}

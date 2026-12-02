@@ -53,10 +53,27 @@ export class SvgRenderer {
   }
 
   private renderNodes(nodes: readonly DiagramNode[], parent: Element, live: Set<string>, transform: Transform): void {
+    // The elements this call owns directly under `parent`, in plan (draw) order. An element that
+    // moves between wrappers (a clip or motion starting mid-lesson, then a seek back) is re-appended
+    // by `element()`, which would leave it above later siblings; the pass at the end restores order.
+    const owned: Element[] = [];
     for (const node of nodes) {
       let target = parent;
+      if (node.clip) {
+        // ADR 0044 (amended): the clip lives on a wrapper outside the motion transform, so its
+        // user space is the parent's and a moving object slides through a fixed window.
+        const wrap = this.element(`clip:${node.id}`, 'g', parent, live);
+        // Set by hand: applySpec would also prune the wrapper's live children.
+        wrap.setAttribute('clip-path', `url(#${this.definitionPrefix}${node.clip.id})`);
+        const defs = this.element(`clipdefs:${node.id}`, 'defs', wrap, live);
+        applySpec(this.doc, defs, { tag: 'defs', attrs: {}, children: [{ tag: 'clipPath', attrs: { id: node.clip.id, clipPathUnits: 'userSpaceOnUse' }, children: [node.clip.shape] }] }, this.definitionPrefix);
+        target = wrap;
+        owned.push(wrap);
+      }
       if (node.motionTransform || node.motionRotation) {
-        target = this.element(`motion:${node.id}`, 'g', parent, live);
+        const outer = target === parent;
+        target = this.element(`motion:${node.id}`, 'g', target, live);
+        if (outer) owned.push(target);
         // Order: parent <- translate/scale <- rotate about the group centre (rotation is applied first, locally).
         const turn = node.motionRotation ? ` rotate(${node.motionRotation.tenths / 10} ${node.motionRotation.cx} ${node.motionRotation.cy})` : '';
         target.setAttribute('transform', `${node.motionTransform ? matrix(node.motionTransform) : ''}${turn}`.trim());
@@ -65,6 +82,9 @@ export class SvgRenderer {
         const group = this.element(`object:${node.id}`, 'g', target, live);
         group.setAttribute('transform', matrix(node.localTransform));
         setDisplay(group, node.visible);
+        if (node.opacity !== undefined) group.setAttribute('opacity', String(node.opacity));
+        else group.removeAttribute('opacity');
+        if (target === parent) owned.push(group);
         this.renderNodes(node.children, group, live, compose(transform, node.localTransform));
         continue;
       }
@@ -72,12 +92,19 @@ export class SvgRenderer {
       const element = this.element(`object:${node.id}`, node.element.tag, target, live);
       applySpec(this.doc, element, node.element, this.definitionPrefix);
       setDisplay(element, node.visible);
+      if (target === parent) owned.push(element);
       if (node.highlight) {
         const overlay = this.element(`highlight:${node.id}`, node.element.tag, target, live);
         applySpec(this.doc, overlay, withHighlight(node.element, node.highlight.color, node.highlight.width), `${this.definitionPrefix}highlight-`);
         overlay.setAttribute('aria-hidden', 'true');
         overlay.setAttribute('pointer-events', 'none');
+        setDisplay(overlay, node.visible);
+        if (target === parent) owned.push(overlay);
       }
+    }
+    for (let i = 1; i < owned.length; i++) {
+      const before = owned[i - 1]!, el = owned[i]!;
+      if (!(before.compareDocumentPosition(el) & 4 /* DOCUMENT_POSITION_FOLLOWING */)) parent.insertBefore(el, before.nextSibling);
     }
   }
 

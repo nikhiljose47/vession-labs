@@ -1,0 +1,457 @@
+{
+ "schemaVersion": 1,
+ "metadata": {
+  "lessonId": "ref-medicine-blood-flow",
+  "revision": 1,
+  "title": "A simplified blood-flow pathway",
+  "locale": "en-IN",
+  "classLevel": 8,
+  "subject": "Medicine",
+  "chapter": "Heart and circulation",
+  "division": "A",
+  "objectives": [
+   "Trace blood from the body through the right heart to the lungs",
+   "Trace blood from the lungs through the left heart to the body",
+   "Recognize that the diagram is a simplified pathway"
+  ],
+  "sourceRefs": [
+   "National Heart, Lung, and Blood Institute (NIH), How the Heart Works: https://www.nhlbi.nih.gov/health/heart",
+   "National Heart, Lung, and Blood Institute (NIH), How Blood Flows through the Heart: https://www.nhlbi.nih.gov/health/heart/blood-flow"
+  ],
+  "layout": 0
+ },
+ "main": [
+  "flow",
+  "check"
+ ],
+ "scenes": [
+  {
+   "id": "flow",
+   "title": "A simplified blood-flow pathway",
+   "durationTicks": 360,
+   "view": [
+    800,
+    420
+   ],
+   "events": [
+    {
+     "tick": 0,
+     "op": "ADD",
+     "id": "heading",
+     "kind": "reflowText",
+     "geom": [
+      1,
+      0,
+      "Trace the path of blood"
+     ]
+    },
+    {
+     "tick": 0,
+     "op": "ADD",
+     "id": "explain",
+     "kind": "reflowText",
+     "geom": [
+      2,
+      0,
+      "Blood travels in a route through the heart, lungs and body. Can you predict where it goes after returning from the body?"
+     ]
+    },
+    {
+     "tick": 20,
+     "op": "ADD",
+     "id": "body-return",
+     "kind": "diagramText",
+     "geom": [
+      80,
+      210,
+      "Body",
+      1
+     ],
+     "style": {
+      "fontSize": [
+       1,
+       34
+      ]
+     }
+    },
+    {
+     "tick": 20,
+     "op": "ADD",
+     "id": "right-heart",
+     "kind": "diagramText",
+     "geom": [
+      240,
+      210,
+      "Right heart",
+      1
+     ],
+     "style": {
+      "fontSize": [
+       1,
+       34
+      ]
+     }
+    },
+    {
+     "tick": 20,
+     "op": "ADD",
+     "id": "lungs",
+     "kind": "diagramText",
+     "geom": [
+      400,
+      210,
+      "Lungs",
+      1
+     ],
+     "style": {
+      "fontSize": [
+       1,
+       34
+      ]
+     }
+    },
+    {
+     "tick": 20,
+     "op": "ADD",
+     "id": "left-heart",
+     "kind": "diagramText",
+     "geom": [
+      560,
+      210,
+      "Left heart",
+      1
+     ],
+     "style": {
+      "fontSize": [
+       1,
+       34
+      ]
+     }
+    },
+    {
+     "tick": 20,
+     "op": "ADD",
+     "id": "body-out",
+     "kind": "diagramText",
+     "geom": [
+      720,
+      210,
+      "Body",
+      1
+     ],
+     "style": {
+      "fontSize": [
+       1,
+       34
+      ]
+     }
+    },
+    {
+     "tick": 40,
+     "op": "ADD",
+     "id": "path-1",
+     "kind": "arrow",
+     "geom": [
+      105,
+      260,
+      215,
+      260,
+      12
+     ]
+    },
+    {
+     "tick": 40,
+     "op": "ADD",
+     "id": "path-2",
+     "kind": "arrow",
+     "geom": [
+      265,
+      260,
+      375,
+      260,
+      12
+     ]
+    },
+    {
+     "tick": 40,
+     "op": "ADD",
+     "id": "path-3",
+     "kind": "arrow",
+     "geom": [
+      425,
+      260,
+      535,
+      260,
+      12
+     ]
+    },
+    {
+     "tick": 40,
+     "op": "ADD",
+     "id": "path-4",
+     "kind": "arrow",
+     "geom": [
+      585,
+      260,
+      695,
+      260,
+      12
+     ]
+    },
+    {
+     "tick": 55,
+     "op": "ADD",
+     "id": "from-body",
+     "kind": "diagramText",
+     "geom": [
+      160,
+      315,
+      "returns to heart",
+      1
+     ],
+     "style": {
+      "fontSize": [
+       1,
+       27
+      ]
+     }
+    },
+    {
+     "tick": 55,
+     "op": "ADD",
+     "id": "to-lungs",
+     "kind": "diagramText",
+     "geom": [
+      320,
+      315,
+      "sent to lungs",
+      1
+     ],
+     "style": {
+      "fontSize": [
+       1,
+       27
+      ]
+     }
+    },
+    {
+     "tick": 55,
+     "op": "ADD",
+     "id": "from-lungs",
+     "kind": "diagramText",
+     "geom": [
+      480,
+      315,
+      "returns to heart",
+      1
+     ],
+     "style": {
+      "fontSize": [
+       1,
+       27
+      ]
+     }
+    },
+    {
+     "tick": 55,
+     "op": "ADD",
+     "id": "to-body",
+     "kind": "diagramText",
+     "geom": [
+      640,
+      315,
+      "sent to body",
+      1
+     ],
+     "style": {
+      "fontSize": [
+       1,
+       27
+      ]
+     }
+    },
+    {
+     "tick": 70,
+     "op": "ADD",
+     "id": "blood",
+     "kind": "circle",
+     "geom": [
+      80,
+      260,
+      13
+     ],
+     "style": {
+      "fill": "black"
+     }
+    },
+    {
+     "tick": 90,
+     "op": "SET_TEXT",
+     "id": "explain",
+     "text": "Blood returning from the body enters the right side of the heart and is pumped to the lungs."
+    },
+    {
+     "tick": 140,
+     "op": "SET_TEXT",
+     "id": "explain",
+     "text": "After passing through the lungs, blood returns to the left side of the heart. The heart then pumps it to the body."
+    },
+    {
+     "tick": 185,
+     "op": "SET_TEXT",
+     "id": "explain",
+     "text": "The route uses four heart chambers. This simplified view groups each side together; it leaves out valves and smaller vessels."
+    },
+    {
+     "tick": 220,
+     "op": "SET_TEXT",
+     "id": "explain",
+     "text": "Predict what comes after the lungs. Trace the sequence with the slider and check."
+    },
+    {
+     "tick": 240,
+     "op": "SIM_START",
+     "sim": "blood-route",
+     "policy": 1
+    },
+    {
+     "tick": 240,
+     "op": "SET_TEXT",
+     "id": "explain",
+     "text": "Move the marker from the body, through the heart and lungs, and back to the body. Press Continue when ready."
+    },
+    {
+     "tick": 300,
+     "op": "SET_TEXT",
+     "id": "explain",
+     "text": "Recap: body → right heart → lungs → left heart → body. This is a teaching schematic, not a scale drawing."
+    },
+    {
+     "tick": 300,
+     "op": "ADD",
+     "id": "note",
+     "kind": "diagramText",
+     "geom": [
+      400,
+      60,
+      "Simplified pathway; not to scale.",
+      1
+     ],
+     "style": {
+      "fontSize": [
+       1,
+       27
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "check",
+   "title": "Check your understanding",
+   "durationTicks": 90,
+   "view": [
+    800,
+    420
+   ],
+   "events": [
+    {
+     "tick": 0,
+     "op": "ADD",
+     "id": "check-heading",
+     "kind": "reflowText",
+     "geom": [
+      1,
+      0,
+      "Check your understanding"
+     ]
+    },
+    {
+     "tick": 5,
+     "op": "QUESTION_SHOW",
+     "question": "q-after-body",
+     "policy": 0
+    },
+    {
+     "tick": 45,
+     "op": "QUESTION_SHOW",
+     "question": "q-after-lungs",
+     "policy": 0
+    }
+   ]
+  }
+ ],
+ "questions": [
+  {
+   "id": "q-after-body",
+   "kind": 1,
+   "prompt": "In this simplified route, where does blood go after returning from the body?",
+   "options": [
+    "To the right side of the heart",
+    "Directly to the left side of the heart",
+    "Back to the body without entering the heart",
+    "To the kidneys first"
+   ],
+   "correct": 0,
+   "concept": "circulation-path",
+   "explanation": "The route shown is body → right heart → lungs → left heart → body. The diagram groups chambers and omits smaller vessels."
+  },
+  {
+   "id": "q-after-lungs",
+   "kind": 1,
+   "prompt": "After passing through the lungs, where does blood return?",
+   "options": [
+    "The left side of the heart",
+    "The right side of the heart",
+    "Directly to the kidneys",
+    "It leaves the circulatory system"
+   ],
+   "correct": 0,
+   "concept": "circulation-path",
+   "explanation": "Blood returns from the lungs to the left side of the heart before being pumped to the body."
+  }
+ ],
+ "assets": [],
+ "simulations": [
+  {
+   "id": "blood-route",
+   "templateId": 5,
+   "description": "Trace the simplified blood-flow sequence",
+   "variables": [
+    [
+     0,
+     "Blood-flow stage",
+     0,
+     4000,
+     1000,
+     0
+    ]
+   ],
+   "bindings": [
+    [
+     "blood",
+     1,
+     [
+      2,
+      [
+       0,
+       80000
+      ],
+      [
+       4,
+       [
+        0,
+        160000
+       ],
+       [
+        1,
+        0
+       ]
+      ]
+     ]
+    ]
+   ]
+  }
+ ],
+ "narration": []
+}

@@ -1,0 +1,5674 @@
+{
+ "schemaVersion": 1,
+ "metadata": {
+  "lessonId": "ref-stats-distribution",
+  "revision": 1,
+  "title": "Describing a distribution",
+  "locale": "en-IN",
+  "classLevel": 11,
+  "subject": "Statistics",
+  "chapter": "Descriptive statistics",
+  "division": "A",
+  "objectives": [
+   "Read a dot plot, histogram and box plot of the same data",
+   "Compare how the mean and the median respond to an extreme value",
+   "Distinguish population and sample standard deviation"
+  ],
+  "sourceRefs": [
+   "Standard descriptive statistics (any introductory statistics text). Quartiles: Tukey’s hinges. Sample SD divides by n−1, population by n",
+   "Expressions verified against lessons/reference/stats.mjs at all 40 positions"
+  ],
+  "layout": 0
+ },
+ "main": [
+  "distribution",
+  "check"
+ ],
+ "scenes": [
+  {
+   "id": "distribution",
+   "title": "Describing a distribution",
+   "durationTicks": 460,
+   "view": [
+    800,
+    760
+   ],
+   "events": [
+    {
+     "tick": 0,
+     "op": "ADD",
+     "id": "heading",
+     "kind": "reflowText",
+     "geom": [
+      1,
+      0,
+      "Describing a distribution"
+     ]
+    },
+    {
+     "tick": 0,
+     "op": "ADD",
+     "id": "explain",
+     "kind": "reflowText",
+     "geom": [
+      2,
+      0,
+      "Nine students timed how long they took to finish a short quiz, in minutes. Eight times are the black dots. The ninth, the ring, can move."
+     ]
+    },
+    {
+     "tick": 0,
+     "op": "ADD",
+     "id": "dp-axis",
+     "kind": "line",
+     "geom": [
+      60,
+      235,
+      740,
+      235
+     ],
+     "style": {
+      "width": 3
+     }
+    },
+    {
+     "tick": 0,
+     "op": "ADD",
+     "id": "dp-t0",
+     "kind": "line",
+     "geom": [
+      60,
+      235,
+      60,
+      245
+     ],
+     "style": {
+      "width": 2
+     }
+    },
+    {
+     "tick": 0,
+     "op": "ADD",
+     "id": "dp-l0",
+     "kind": "diagramText",
+     "geom": [
+      60,
+      271,
+      "0",
+      1
+     ],
+     "style": {
+      "fontSize": [
+       1,
+       26
+      ]
+     }
+    },
+    {
+     "tick": 0,
+     "op": "ADD",
+     "id": "dp-t5",
+     "kind": "line",
+     "geom": [
+      145,
+      235,
+      145,
+      245
+     ],
+     "style": {
+      "width": 2
+     }
+    },
+    {
+     "tick": 0,
+     "op": "ADD",
+     "id": "dp-l5",
+     "kind": "diagramText",
+     "geom": [
+      145,
+      271,
+      "5",
+      1
+     ],
+     "style": {
+      "fontSize": [
+       1,
+       26
+      ]
+     }
+    },
+    {
+     "tick": 0,
+     "op": "ADD",
+     "id": "dp-t10",
+     "kind": "line",
+     "geom": [
+      230,
+      235,
+      230,
+      245
+     ],
+     "style": {
+      "width": 2
+     }
+    },
+    {
+     "tick": 0,
+     "op": "ADD",
+     "id": "dp-l10",
+     "kind": "diagramText",
+     "geom": [
+      230,
+      271,
+      "10",
+      1
+     ],
+     "style": {
+      "fontSize": [
+       1,
+       26
+      ]
+     }
+    },
+    {
+     "tick": 0,
+     "op": "ADD",
+     "id": "dp-t15",
+     "kind": "line",
+     "geom": [
+      315,
+      235,
+      315,
+      245
+     ],
+     "style": {
+      "width": 2
+     }
+    },
+    {
+     "tick": 0,
+     "op": "ADD",
+     "id": "dp-l15",
+     "kind": "diagramText",
+     "geom": [
+      315,
+      271,
+      "15",
+      1
+     ],
+     "style": {
+      "fontSize": [
+       1,
+       26
+      ]
+     }
+    },
+    {
+     "tick": 0,
+     "op": "ADD",
+     "id": "dp-t20",
+     "kind": "line",
+     "geom": [
+      400,
+      235,
+      400,
+      245
+     ],
+     "style": {
+      "width": 2
+     }
+    },
+    {
+     "tick": 0,
+     "op": "ADD",
+     "id": "dp-l20",
+     "kind": "diagramText",
+     "geom": [
+      400,
+      271,
+      "20",
+      1
+     ],
+     "style": {
+      "fontSize": [
+       1,
+       26
+      ]
+     }
+    },
+    {
+     "tick": 0,
+     "op": "ADD",
+     "id": "dp-t25",
+     "kind": "line",
+     "geom": [
+      485,
+      235,
+      485,
+      245
+     ],
+     "style": {
+      "width": 2
+     }
+    },
+    {
+     "tick": 0,
+     "op": "ADD",
+     "id": "dp-l25",
+     "kind": "diagramText",
+     "geom": [
+      485,
+      271,
+      "25",
+      1
+     ],
+     "style": {
+      "fontSize": [
+       1,
+       26
+      ]
+     }
+    },
+    {
+     "tick": 0,
+     "op": "ADD",
+     "id": "dp-t30",
+     "kind": "line",
+     "geom": [
+      570,
+      235,
+      570,
+      245
+     ],
+     "style": {
+      "width": 2
+     }
+    },
+    {
+     "tick": 0,
+     "op": "ADD",
+     "id": "dp-l30",
+     "kind": "diagramText",
+     "geom": [
+      570,
+      271,
+      "30",
+      1
+     ],
+     "style": {
+      "fontSize": [
+       1,
+       26
+      ]
+     }
+    },
+    {
+     "tick": 0,
+     "op": "ADD",
+     "id": "dp-t35",
+     "kind": "line",
+     "geom": [
+      655,
+      235,
+      655,
+      245
+     ],
+     "style": {
+      "width": 2
+     }
+    },
+    {
+     "tick": 0,
+     "op": "ADD",
+     "id": "dp-l35",
+     "kind": "diagramText",
+     "geom": [
+      655,
+      271,
+      "35",
+      1
+     ],
+     "style": {
+      "fontSize": [
+       1,
+       26
+      ]
+     }
+    },
+    {
+     "tick": 0,
+     "op": "ADD",
+     "id": "dp-t40",
+     "kind": "line",
+     "geom": [
+      740,
+      235,
+      740,
+      245
+     ],
+     "style": {
+      "width": 2
+     }
+    },
+    {
+     "tick": 0,
+     "op": "ADD",
+     "id": "dp-l40",
+     "kind": "diagramText",
+     "geom": [
+      740,
+      271,
+      "40",
+      1
+     ],
+     "style": {
+      "fontSize": [
+       1,
+       26
+      ]
+     }
+    },
+    {
+     "tick": 10,
+     "op": "ADD",
+     "id": "dot-0",
+     "kind": "circle",
+     "geom": [
+      128,
+      215,
+      9
+     ],
+     "style": {
+      "fill": "black"
+     }
+    },
+    {
+     "tick": 11,
+     "op": "ADD",
+     "id": "dot-1",
+     "kind": "circle",
+     "geom": [
+      162,
+      215,
+      9
+     ],
+     "style": {
+      "fill": "black"
+     }
+    },
+    {
+     "tick": 12,
+     "op": "ADD",
+     "id": "dot-2",
+     "kind": "circle",
+     "geom": [
+      179,
+      215,
+      9
+     ],
+     "style": {
+      "fill": "black"
+     }
+    },
+    {
+     "tick": 13,
+     "op": "ADD",
+     "id": "dot-3",
+     "kind": "circle",
+     "geom": [
+      196,
+      215,
+      9
+     ],
+     "style": {
+      "fill": "black"
+     }
+    },
+    {
+     "tick": 14,
+     "op": "ADD",
+     "id": "dot-4",
+     "kind": "circle",
+     "geom": [
+      213,
+      215,
+      9
+     ],
+     "style": {
+      "fill": "black"
+     }
+    },
+    {
+     "tick": 15,
+     "op": "ADD",
+     "id": "dot-5",
+     "kind": "circle",
+     "geom": [
+      247,
+      215,
+      9
+     ],
+     "style": {
+      "fill": "black"
+     }
+    },
+    {
+     "tick": 16,
+     "op": "ADD",
+     "id": "dot-6",
+     "kind": "circle",
+     "geom": [
+      264,
+      215,
+      9
+     ],
+     "style": {
+      "fill": "black"
+     }
+    },
+    {
+     "tick": 17,
+     "op": "ADD",
+     "id": "dot-7",
+     "kind": "circle",
+     "geom": [
+      298,
+      215,
+      9
+     ],
+     "style": {
+      "fill": "black"
+     }
+    },
+    {
+     "tick": 20,
+     "op": "ADD",
+     "id": "ring",
+     "kind": "circle",
+     "geom": [
+      281,
+      215,
+      12
+     ],
+     "style": {
+      "width": 5
+     }
+    },
+    {
+     "tick": 20,
+     "op": "ADD",
+     "id": "dp-title",
+     "kind": "diagramText",
+     "geom": [
+      740,
+      190,
+      "Dot plot (minutes)",
+      2
+     ],
+     "style": {
+      "fontSize": [
+       1,
+       28
+      ]
+     }
+    },
+    {
+     "tick": 40,
+     "op": "ADD",
+     "id": "mean-line",
+     "kind": "line",
+     "geom": [
+      219,
+      135,
+      219,
+      235
+     ],
+     "style": {
+      "width": 5,
+      "dash": [
+       10,
+       8
+      ]
+     }
+    },
+    {
+     "tick": 40,
+     "op": "ADD",
+     "id": "mean-value",
+     "kind": "numericLabel",
+     "geom": [
+      20,
+      40,
+      9333,
+      2,
+      "Mean (dashed) = ",
+      ""
+     ],
+     "style": {
+      "fontSize": [
+       1,
+       30
+      ]
+     }
+    },
+    {
+     "tick": 40,
+     "op": "SET_TEXT",
+     "id": "explain",
+     "text": "The mean (dashed line) adds up all nine times and divides by 9. It is the balance point of the dots."
+    },
+    {
+     "tick": 80,
+     "op": "ADD",
+     "id": "median-line",
+     "kind": "line",
+     "geom": [
+      213,
+      135,
+      213,
+      235
+     ],
+     "style": {
+      "width": 5
+     }
+    },
+    {
+     "tick": 80,
+     "op": "ADD",
+     "id": "median-value",
+     "kind": "numericLabel",
+     "geom": [
+      20,
+      82,
+      9000,
+      2,
+      "Median (solid) = ",
+      ""
+     ],
+     "style": {
+      "fontSize": [
+       1,
+       30
+      ]
+     }
+    },
+    {
+     "tick": 80,
+     "op": "SET_TEXT",
+     "id": "explain",
+     "text": "The median (solid line) is the middle value when the times are put in order: the 5th of 9. Half the students are at or below it."
+    },
+    {
+     "tick": 120,
+     "op": "ADD",
+     "id": "hg-title",
+     "kind": "diagramText",
+     "geom": [
+      20,
+      322,
+      "Histogram: students per 5-minute bin",
+      0
+     ],
+     "style": {
+      "fontSize": [
+       1,
+       28
+      ]
+     }
+    },
+    {
+     "tick": 120,
+     "op": "ADD",
+     "id": "hg-axis",
+     "kind": "line",
+     "geom": [
+      60,
+      530,
+      740,
+      530
+     ],
+     "style": {
+      "width": 3
+     }
+    },
+    {
+     "tick": 120,
+     "op": "ADD",
+     "id": "hg-t0",
+     "kind": "line",
+     "geom": [
+      60,
+      530,
+      60,
+      540
+     ],
+     "style": {
+      "width": 2
+     }
+    },
+    {
+     "tick": 120,
+     "op": "ADD",
+     "id": "hg-l0",
+     "kind": "diagramText",
+     "geom": [
+      60,
+      566,
+      "0",
+      1
+     ],
+     "style": {
+      "fontSize": [
+       1,
+       26
+      ]
+     }
+    },
+    {
+     "tick": 120,
+     "op": "ADD",
+     "id": "hg-t5",
+     "kind": "line",
+     "geom": [
+      145,
+      530,
+      145,
+      540
+     ],
+     "style": {
+      "width": 2
+     }
+    },
+    {
+     "tick": 120,
+     "op": "ADD",
+     "id": "hg-l5",
+     "kind": "diagramText",
+     "geom": [
+      145,
+      566,
+      "5",
+      1
+     ],
+     "style": {
+      "fontSize": [
+       1,
+       26
+      ]
+     }
+    },
+    {
+     "tick": 120,
+     "op": "ADD",
+     "id": "hg-t10",
+     "kind": "line",
+     "geom": [
+      230,
+      530,
+      230,
+      540
+     ],
+     "style": {
+      "width": 2
+     }
+    },
+    {
+     "tick": 120,
+     "op": "ADD",
+     "id": "hg-l10",
+     "kind": "diagramText",
+     "geom": [
+      230,
+      566,
+      "10",
+      1
+     ],
+     "style": {
+      "fontSize": [
+       1,
+       26
+      ]
+     }
+    },
+    {
+     "tick": 120,
+     "op": "ADD",
+     "id": "hg-t15",
+     "kind": "line",
+     "geom": [
+      315,
+      530,
+      315,
+      540
+     ],
+     "style": {
+      "width": 2
+     }
+    },
+    {
+     "tick": 120,
+     "op": "ADD",
+     "id": "hg-l15",
+     "kind": "diagramText",
+     "geom": [
+      315,
+      566,
+      "15",
+      1
+     ],
+     "style": {
+      "fontSize": [
+       1,
+       26
+      ]
+     }
+    },
+    {
+     "tick": 120,
+     "op": "ADD",
+     "id": "hg-t20",
+     "kind": "line",
+     "geom": [
+      400,
+      530,
+      400,
+      540
+     ],
+     "style": {
+      "width": 2
+     }
+    },
+    {
+     "tick": 120,
+     "op": "ADD",
+     "id": "hg-l20",
+     "kind": "diagramText",
+     "geom": [
+      400,
+      566,
+      "20",
+      1
+     ],
+     "style": {
+      "fontSize": [
+       1,
+       26
+      ]
+     }
+    },
+    {
+     "tick": 120,
+     "op": "ADD",
+     "id": "hg-t25",
+     "kind": "line",
+     "geom": [
+      485,
+      530,
+      485,
+      540
+     ],
+     "style": {
+      "width": 2
+     }
+    },
+    {
+     "tick": 120,
+     "op": "ADD",
+     "id": "hg-l25",
+     "kind": "diagramText",
+     "geom": [
+      485,
+      566,
+      "25",
+      1
+     ],
+     "style": {
+      "fontSize": [
+       1,
+       26
+      ]
+     }
+    },
+    {
+     "tick": 120,
+     "op": "ADD",
+     "id": "hg-t30",
+     "kind": "line",
+     "geom": [
+      570,
+      530,
+      570,
+      540
+     ],
+     "style": {
+      "width": 2
+     }
+    },
+    {
+     "tick": 120,
+     "op": "ADD",
+     "id": "hg-l30",
+     "kind": "diagramText",
+     "geom": [
+      570,
+      566,
+      "30",
+      1
+     ],
+     "style": {
+      "fontSize": [
+       1,
+       26
+      ]
+     }
+    },
+    {
+     "tick": 120,
+     "op": "ADD",
+     "id": "hg-t35",
+     "kind": "line",
+     "geom": [
+      655,
+      530,
+      655,
+      540
+     ],
+     "style": {
+      "width": 2
+     }
+    },
+    {
+     "tick": 120,
+     "op": "ADD",
+     "id": "hg-l35",
+     "kind": "diagramText",
+     "geom": [
+      655,
+      566,
+      "35",
+      1
+     ],
+     "style": {
+      "fontSize": [
+       1,
+       26
+      ]
+     }
+    },
+    {
+     "tick": 120,
+     "op": "ADD",
+     "id": "hg-t40",
+     "kind": "line",
+     "geom": [
+      740,
+      530,
+      740,
+      540
+     ],
+     "style": {
+      "width": 2
+     }
+    },
+    {
+     "tick": 120,
+     "op": "ADD",
+     "id": "hg-l40",
+     "kind": "diagramText",
+     "geom": [
+      740,
+      566,
+      "40",
+      1
+     ],
+     "style": {
+      "fontSize": [
+       1,
+       26
+      ]
+     }
+    },
+    {
+     "tick": 120,
+     "op": "ADD",
+     "id": "hg-yaxis",
+     "kind": "line",
+     "geom": [
+      60,
+      530,
+      60,
+      380
+     ],
+     "style": {
+      "width": 3
+     }
+    },
+    {
+     "tick": 120,
+     "op": "ADD",
+     "id": "hg-y1",
+     "kind": "line",
+     "geom": [
+      52,
+      500,
+      60,
+      500
+     ],
+     "style": {
+      "width": 2
+     }
+    },
+    {
+     "tick": 120,
+     "op": "ADD",
+     "id": "hg-y2",
+     "kind": "line",
+     "geom": [
+      52,
+      470,
+      60,
+      470
+     ],
+     "style": {
+      "width": 2
+     }
+    },
+    {
+     "tick": 120,
+     "op": "ADD",
+     "id": "hg-y3",
+     "kind": "line",
+     "geom": [
+      52,
+      440,
+      60,
+      440
+     ],
+     "style": {
+      "width": 2
+     }
+    },
+    {
+     "tick": 120,
+     "op": "ADD",
+     "id": "hg-y4",
+     "kind": "line",
+     "geom": [
+      52,
+      410,
+      60,
+      410
+     ],
+     "style": {
+      "width": 2
+     }
+    },
+    {
+     "tick": 120,
+     "op": "ADD",
+     "id": "hg-y5",
+     "kind": "line",
+     "geom": [
+      52,
+      380,
+      60,
+      380
+     ],
+     "style": {
+      "width": 2
+     }
+    },
+    {
+     "tick": 120,
+     "op": "ADD",
+     "id": "bar-0",
+     "kind": "rect",
+     "geom": [
+      62,
+      500,
+      81,
+      30,
+      0
+     ],
+     "style": {
+      "fill": "#BBDEFB",
+      "width": 2
+     }
+    },
+    {
+     "tick": 120,
+     "op": "ADD",
+     "id": "cnt-0",
+     "kind": "numericLabel",
+     "geom": [
+      95,
+      492,
+      1000,
+      0,
+      "",
+      ""
+     ],
+     "style": {
+      "fontSize": [
+       1,
+       26
+      ]
+     }
+    },
+    {
+     "tick": 120,
+     "op": "ADD",
+     "id": "bar-1",
+     "kind": "rect",
+     "geom": [
+      147,
+      410,
+      81,
+      120,
+      0
+     ],
+     "style": {
+      "fill": "#BBDEFB",
+      "width": 2
+     }
+    },
+    {
+     "tick": 120,
+     "op": "ADD",
+     "id": "cnt-1",
+     "kind": "numericLabel",
+     "geom": [
+      180,
+      402,
+      4000,
+      0,
+      "",
+      ""
+     ],
+     "style": {
+      "fontSize": [
+       1,
+       26
+      ]
+     }
+    },
+    {
+     "tick": 120,
+     "op": "ADD",
+     "id": "bar-2",
+     "kind": "rect",
+     "geom": [
+      232,
+      410,
+      81,
+      120,
+      0
+     ],
+     "style": {
+      "fill": "#BBDEFB",
+      "width": 2
+     }
+    },
+    {
+     "tick": 120,
+     "op": "ADD",
+     "id": "cnt-2",
+     "kind": "numericLabel",
+     "geom": [
+      265,
+      402,
+      4000,
+      0,
+      "",
+      ""
+     ],
+     "style": {
+      "fontSize": [
+       1,
+       26
+      ]
+     }
+    },
+    {
+     "tick": 120,
+     "op": "ADD",
+     "id": "bar-3",
+     "kind": "rect",
+     "geom": [
+      317,
+      529,
+      81,
+      1,
+      0
+     ],
+     "style": {
+      "fill": "#BBDEFB",
+      "width": 2
+     }
+    },
+    {
+     "tick": 120,
+     "op": "ADD",
+     "id": "cnt-3",
+     "kind": "numericLabel",
+     "geom": [
+      350,
+      521,
+      0,
+      0,
+      "",
+      ""
+     ],
+     "style": {
+      "fontSize": [
+       1,
+       26
+      ]
+     }
+    },
+    {
+     "tick": 120,
+     "op": "ADD",
+     "id": "bar-4",
+     "kind": "rect",
+     "geom": [
+      402,
+      529,
+      81,
+      1,
+      0
+     ],
+     "style": {
+      "fill": "#BBDEFB",
+      "width": 2
+     }
+    },
+    {
+     "tick": 120,
+     "op": "ADD",
+     "id": "cnt-4",
+     "kind": "numericLabel",
+     "geom": [
+      435,
+      521,
+      0,
+      0,
+      "",
+      ""
+     ],
+     "style": {
+      "fontSize": [
+       1,
+       26
+      ]
+     }
+    },
+    {
+     "tick": 120,
+     "op": "ADD",
+     "id": "bar-5",
+     "kind": "rect",
+     "geom": [
+      487,
+      529,
+      81,
+      1,
+      0
+     ],
+     "style": {
+      "fill": "#BBDEFB",
+      "width": 2
+     }
+    },
+    {
+     "tick": 120,
+     "op": "ADD",
+     "id": "cnt-5",
+     "kind": "numericLabel",
+     "geom": [
+      520,
+      521,
+      0,
+      0,
+      "",
+      ""
+     ],
+     "style": {
+      "fontSize": [
+       1,
+       26
+      ]
+     }
+    },
+    {
+     "tick": 120,
+     "op": "ADD",
+     "id": "bar-6",
+     "kind": "rect",
+     "geom": [
+      572,
+      529,
+      81,
+      1,
+      0
+     ],
+     "style": {
+      "fill": "#BBDEFB",
+      "width": 2
+     }
+    },
+    {
+     "tick": 120,
+     "op": "ADD",
+     "id": "cnt-6",
+     "kind": "numericLabel",
+     "geom": [
+      605,
+      521,
+      0,
+      0,
+      "",
+      ""
+     ],
+     "style": {
+      "fontSize": [
+       1,
+       26
+      ]
+     }
+    },
+    {
+     "tick": 120,
+     "op": "ADD",
+     "id": "bar-7",
+     "kind": "rect",
+     "geom": [
+      657,
+      529,
+      81,
+      1,
+      0
+     ],
+     "style": {
+      "fill": "#BBDEFB",
+      "width": 2
+     }
+    },
+    {
+     "tick": 120,
+     "op": "ADD",
+     "id": "cnt-7",
+     "kind": "numericLabel",
+     "geom": [
+      690,
+      521,
+      0,
+      0,
+      "",
+      ""
+     ],
+     "style": {
+      "fontSize": [
+       1,
+       26
+      ]
+     }
+    },
+    {
+     "tick": 120,
+     "op": "SET_TEXT",
+     "id": "explain",
+     "text": "The histogram groups the times into 5-minute bins. Each bar is a count of students, so the heights always add up to 9."
+    },
+    {
+     "tick": 170,
+     "op": "ADD",
+     "id": "bp-title",
+     "kind": "diagramText",
+     "geom": [
+      20,
+      615,
+      "Box plot",
+      0
+     ],
+     "style": {
+      "fontSize": [
+       1,
+       28
+      ]
+     }
+    },
+    {
+     "tick": 170,
+     "op": "ADD",
+     "id": "bp-axis",
+     "kind": "line",
+     "geom": [
+      60,
+      690,
+      740,
+      690
+     ],
+     "style": {
+      "width": 3
+     }
+    },
+    {
+     "tick": 170,
+     "op": "ADD",
+     "id": "bp-t0",
+     "kind": "line",
+     "geom": [
+      60,
+      690,
+      60,
+      700
+     ],
+     "style": {
+      "width": 2
+     }
+    },
+    {
+     "tick": 170,
+     "op": "ADD",
+     "id": "bp-l0",
+     "kind": "diagramText",
+     "geom": [
+      60,
+      726,
+      "0",
+      1
+     ],
+     "style": {
+      "fontSize": [
+       1,
+       26
+      ]
+     }
+    },
+    {
+     "tick": 170,
+     "op": "ADD",
+     "id": "bp-t5",
+     "kind": "line",
+     "geom": [
+      145,
+      690,
+      145,
+      700
+     ],
+     "style": {
+      "width": 2
+     }
+    },
+    {
+     "tick": 170,
+     "op": "ADD",
+     "id": "bp-l5",
+     "kind": "diagramText",
+     "geom": [
+      145,
+      726,
+      "5",
+      1
+     ],
+     "style": {
+      "fontSize": [
+       1,
+       26
+      ]
+     }
+    },
+    {
+     "tick": 170,
+     "op": "ADD",
+     "id": "bp-t10",
+     "kind": "line",
+     "geom": [
+      230,
+      690,
+      230,
+      700
+     ],
+     "style": {
+      "width": 2
+     }
+    },
+    {
+     "tick": 170,
+     "op": "ADD",
+     "id": "bp-l10",
+     "kind": "diagramText",
+     "geom": [
+      230,
+      726,
+      "10",
+      1
+     ],
+     "style": {
+      "fontSize": [
+       1,
+       26
+      ]
+     }
+    },
+    {
+     "tick": 170,
+     "op": "ADD",
+     "id": "bp-t15",
+     "kind": "line",
+     "geom": [
+      315,
+      690,
+      315,
+      700
+     ],
+     "style": {
+      "width": 2
+     }
+    },
+    {
+     "tick": 170,
+     "op": "ADD",
+     "id": "bp-l15",
+     "kind": "diagramText",
+     "geom": [
+      315,
+      726,
+      "15",
+      1
+     ],
+     "style": {
+      "fontSize": [
+       1,
+       26
+      ]
+     }
+    },
+    {
+     "tick": 170,
+     "op": "ADD",
+     "id": "bp-t20",
+     "kind": "line",
+     "geom": [
+      400,
+      690,
+      400,
+      700
+     ],
+     "style": {
+      "width": 2
+     }
+    },
+    {
+     "tick": 170,
+     "op": "ADD",
+     "id": "bp-l20",
+     "kind": "diagramText",
+     "geom": [
+      400,
+      726,
+      "20",
+      1
+     ],
+     "style": {
+      "fontSize": [
+       1,
+       26
+      ]
+     }
+    },
+    {
+     "tick": 170,
+     "op": "ADD",
+     "id": "bp-t25",
+     "kind": "line",
+     "geom": [
+      485,
+      690,
+      485,
+      700
+     ],
+     "style": {
+      "width": 2
+     }
+    },
+    {
+     "tick": 170,
+     "op": "ADD",
+     "id": "bp-l25",
+     "kind": "diagramText",
+     "geom": [
+      485,
+      726,
+      "25",
+      1
+     ],
+     "style": {
+      "fontSize": [
+       1,
+       26
+      ]
+     }
+    },
+    {
+     "tick": 170,
+     "op": "ADD",
+     "id": "bp-t30",
+     "kind": "line",
+     "geom": [
+      570,
+      690,
+      570,
+      700
+     ],
+     "style": {
+      "width": 2
+     }
+    },
+    {
+     "tick": 170,
+     "op": "ADD",
+     "id": "bp-l30",
+     "kind": "diagramText",
+     "geom": [
+      570,
+      726,
+      "30",
+      1
+     ],
+     "style": {
+      "fontSize": [
+       1,
+       26
+      ]
+     }
+    },
+    {
+     "tick": 170,
+     "op": "ADD",
+     "id": "bp-t35",
+     "kind": "line",
+     "geom": [
+      655,
+      690,
+      655,
+      700
+     ],
+     "style": {
+      "width": 2
+     }
+    },
+    {
+     "tick": 170,
+     "op": "ADD",
+     "id": "bp-l35",
+     "kind": "diagramText",
+     "geom": [
+      655,
+      726,
+      "35",
+      1
+     ],
+     "style": {
+      "fontSize": [
+       1,
+       26
+      ]
+     }
+    },
+    {
+     "tick": 170,
+     "op": "ADD",
+     "id": "bp-t40",
+     "kind": "line",
+     "geom": [
+      740,
+      690,
+      740,
+      700
+     ],
+     "style": {
+      "width": 2
+     }
+    },
+    {
+     "tick": 170,
+     "op": "ADD",
+     "id": "bp-l40",
+     "kind": "diagramText",
+     "geom": [
+      740,
+      726,
+      "40",
+      1
+     ],
+     "style": {
+      "fontSize": [
+       1,
+       26
+      ]
+     }
+    },
+    {
+     "tick": 170,
+     "op": "ADD",
+     "id": "box-whisker",
+     "kind": "line",
+     "geom": [
+      128,
+      655,
+      298,
+      655
+     ],
+     "style": {
+      "width": 3
+     }
+    },
+    {
+     "tick": 170,
+     "op": "ADD",
+     "id": "box-min",
+     "kind": "line",
+     "geom": [
+      128,
+      644,
+      128,
+      666
+     ],
+     "style": {
+      "width": 3
+     }
+    },
+    {
+     "tick": 170,
+     "op": "ADD",
+     "id": "box-max",
+     "kind": "line",
+     "geom": [
+      298,
+      644,
+      298,
+      666
+     ],
+     "style": {
+      "width": 3
+     }
+    },
+    {
+     "tick": 170,
+     "op": "ADD",
+     "id": "box-box",
+     "kind": "rect",
+     "geom": [
+      179,
+      633,
+      85,
+      44,
+      0
+     ],
+     "style": {
+      "width": 3
+     }
+    },
+    {
+     "tick": 170,
+     "op": "ADD",
+     "id": "box-median",
+     "kind": "line",
+     "geom": [
+      213,
+      633,
+      213,
+      677
+     ],
+     "style": {
+      "width": 6
+     }
+    },
+    {
+     "tick": 170,
+     "op": "ADD",
+     "id": "q1-value",
+     "kind": "numericLabel",
+     "geom": [
+      20,
+      124,
+      7000,
+      2,
+      "Q1 = ",
+      ""
+     ],
+     "style": {
+      "fontSize": [
+       1,
+       30
+      ]
+     }
+    },
+    {
+     "tick": 170,
+     "op": "ADD",
+     "id": "q3-value",
+     "kind": "numericLabel",
+     "geom": [
+      400,
+      124,
+      12000,
+      2,
+      "Q3 = ",
+      ""
+     ],
+     "style": {
+      "fontSize": [
+       1,
+       30
+      ]
+     }
+    },
+    {
+     "tick": 170,
+     "op": "SET_TEXT",
+     "id": "explain",
+     "text": "The box covers the middle half of the data, from Q1 to Q3. The thick line is the median. Whiskers reach the smallest and largest value. Here Q1 is the 3rd value and Q3 the 7th (Tukey’s hinges)."
+    },
+    {
+     "tick": 220,
+     "op": "ADD",
+     "id": "sds-value",
+     "kind": "numericLabel",
+     "geom": [
+      400,
+      40,
+      3391,
+      2,
+      "s (sample) = ",
+      ""
+     ],
+     "style": {
+      "fontSize": [
+       1,
+       30
+      ]
+     }
+    },
+    {
+     "tick": 220,
+     "op": "ADD",
+     "id": "sdp-value",
+     "kind": "numericLabel",
+     "geom": [
+      400,
+      82,
+      3197,
+      2,
+      "σ (population) = ",
+      ""
+     ],
+     "style": {
+      "fontSize": [
+       1,
+       30
+      ]
+     }
+    },
+    {
+     "tick": 220,
+     "op": "SET_TEXT",
+     "id": "explain",
+     "text": "Spread: the standard deviation. σ divides by n and describes exactly these nine students. s divides by n − 1 and is used when the nine are only a sample of a bigger group."
+    },
+    {
+     "tick": 280,
+     "op": "SET_TEXT",
+     "id": "explain",
+     "text": "Predict: if you drag the ring far to the right, which numbers change a lot, and which hardly move? Then test it."
+    },
+    {
+     "tick": 310,
+     "op": "SIM_START",
+     "sim": "dist",
+     "policy": 1
+    },
+    {
+     "tick": 310,
+     "op": "SET_TEXT",
+     "id": "explain",
+     "text": "Move the ring along the number line. Watch the mean, the median, the bars and the box. Press Continue when you are ready."
+    },
+    {
+     "tick": 380,
+     "op": "SET_TEXT",
+     "id": "explain",
+     "text": "The mean and the standard deviations react strongly to one far-away value, but the median and the quartiles barely move. This shows what changes; it does not say why the value is far away."
+    }
+   ]
+  },
+  {
+   "id": "check",
+   "title": "Check your understanding",
+   "durationTicks": 90,
+   "view": [
+    800,
+    760
+   ],
+   "events": [
+    {
+     "tick": 0,
+     "op": "ADD",
+     "id": "check-heading",
+     "kind": "reflowText",
+     "geom": [
+      1,
+      0,
+      "Check your understanding"
+     ]
+    },
+    {
+     "tick": 5,
+     "op": "QUESTION_SHOW",
+     "question": "q-outlier",
+     "policy": 0
+    },
+    {
+     "tick": 45,
+     "op": "QUESTION_SHOW",
+     "question": "q-sd",
+     "policy": 0
+    }
+   ]
+  }
+ ],
+ "questions": [
+  {
+   "id": "q-outlier",
+   "kind": 1,
+   "prompt": "The ninth time moves from 13 minutes to 39 minutes. Which summary changes the most?",
+   "options": [
+    "The mean",
+    "The median",
+    "The first quartile Q1",
+    "They all change by the same amount"
+   ],
+   "correct": 0,
+   "concept": "center-and-spread",
+   "explanation": "The mean goes from 9.33 to 12.22, because it uses every value, including the far one. The median stays 9 and Q1 stays 7: moving the largest value further right does not change which value is 5th or 3rd in order."
+  },
+  {
+   "id": "q-sd",
+   "kind": 1,
+   "prompt": "You timed every student in a class of nine and want the spread of that class only. Which standard deviation describes it?",
+   "options": [
+    "σ, dividing by n = 9 (3.20)",
+    "s, dividing by n − 1 = 8 (3.39)",
+    "Either one, they are always equal",
+    "The mean"
+   ],
+   "correct": 0,
+   "concept": "standard-deviation",
+   "explanation": "You have the whole group, so there is nothing to estimate beyond it: divide by n. Dividing by n − 1 is for a sample of a bigger group, and it gives a slightly larger value (3.39 compared with 3.20). They are equal only when n is very large."
+  }
+ ],
+ "assets": [],
+ "simulations": [
+  {
+   "id": "dist",
+   "templateId": 5,
+   "description": "Move the ninth value",
+   "variables": [
+    [
+     0,
+     "Ninth time (minutes)",
+     0,
+     39000,
+     1000,
+     13000
+    ]
+   ],
+   "bindings": [
+    [
+     "ring",
+     1,
+     [
+      2,
+      [
+       0,
+       60000
+      ],
+      [
+       4,
+       [
+        0,
+        17000
+       ],
+       [
+        3,
+        [
+         1,
+         0
+        ],
+        [
+         0,
+         0
+        ]
+       ]
+      ]
+     ]
+    ],
+    [
+     "mean-line",
+     4,
+     [
+      2,
+      [
+       0,
+       60000
+      ],
+      [
+       4,
+       [
+        0,
+        17000
+       ],
+       [
+        3,
+        [
+         5,
+         [
+          2,
+          [
+           0,
+           71000
+          ],
+          [
+           1,
+           0
+          ]
+         ],
+         [
+          0,
+          9000
+         ]
+        ],
+        [
+         0,
+         0
+        ]
+       ]
+      ]
+     ]
+    ],
+    [
+     "mean-line",
+     6,
+     [
+      2,
+      [
+       0,
+       60000
+      ],
+      [
+       4,
+       [
+        0,
+        17000
+       ],
+       [
+        3,
+        [
+         5,
+         [
+          2,
+          [
+           0,
+           71000
+          ],
+          [
+           1,
+           0
+          ]
+         ],
+         [
+          0,
+          9000
+         ]
+        ],
+        [
+         0,
+         0
+        ]
+       ]
+      ]
+     ]
+    ],
+    [
+     "median-line",
+     4,
+     [
+      2,
+      [
+       0,
+       60000
+      ],
+      [
+       4,
+       [
+        0,
+        17000
+       ],
+       [
+        3,
+        [
+         10,
+         [
+          0,
+          8000
+         ],
+         [
+          9,
+          [
+           0,
+           9000
+          ],
+          [
+           1,
+           0
+          ]
+         ]
+        ],
+        [
+         0,
+         0
+        ]
+       ]
+      ]
+     ]
+    ],
+    [
+     "median-line",
+     6,
+     [
+      2,
+      [
+       0,
+       60000
+      ],
+      [
+       4,
+       [
+        0,
+        17000
+       ],
+       [
+        3,
+        [
+         10,
+         [
+          0,
+          8000
+         ],
+         [
+          9,
+          [
+           0,
+           9000
+          ],
+          [
+           1,
+           0
+          ]
+         ]
+        ],
+        [
+         0,
+         0
+        ]
+       ]
+      ]
+     ]
+    ],
+    [
+     "mean-value",
+     13,
+     [
+      5,
+      [
+       2,
+       [
+        0,
+        71000
+       ],
+       [
+        1,
+        0
+       ]
+      ],
+      [
+       0,
+       9000
+      ]
+     ]
+    ],
+    [
+     "median-value",
+     13,
+     [
+      10,
+      [
+       0,
+       8000
+      ],
+      [
+       9,
+       [
+        0,
+        9000
+       ],
+       [
+        1,
+        0
+       ]
+      ]
+     ]
+    ],
+    [
+     "q1-value",
+     13,
+     [
+      10,
+      [
+       0,
+       6000
+      ],
+      [
+       9,
+       [
+        0,
+        7000
+       ],
+       [
+        1,
+        0
+       ]
+      ]
+     ]
+    ],
+    [
+     "q3-value",
+     13,
+     [
+      10,
+      [
+       0,
+       11000
+      ],
+      [
+       9,
+       [
+        0,
+        12000
+       ],
+       [
+        1,
+        0
+       ]
+      ]
+     ]
+    ],
+    [
+     "sds-value",
+     13,
+     [
+      6,
+      [
+       5,
+       [
+        2,
+        [
+         2,
+         [
+          3,
+          [
+           0,
+           707000
+          ],
+          [
+           4,
+           [
+            0,
+            142000
+           ],
+           [
+            5,
+            [
+             2,
+             [
+              0,
+              71000
+             ],
+             [
+              1,
+              0
+             ]
+            ],
+            [
+             0,
+             9000
+            ]
+           ]
+          ]
+         ],
+         [
+          4,
+          [
+           0,
+           8000
+          ],
+          [
+           4,
+           [
+            5,
+            [
+             2,
+             [
+              0,
+              71000
+             ],
+             [
+              1,
+              0
+             ]
+            ],
+            [
+             0,
+             9000
+            ]
+           ],
+           [
+            5,
+            [
+             2,
+             [
+              0,
+              71000
+             ],
+             [
+              1,
+              0
+             ]
+            ],
+            [
+             0,
+             9000
+            ]
+           ]
+          ]
+         ]
+        ],
+        [
+         4,
+         [
+          3,
+          [
+           1,
+           0
+          ],
+          [
+           5,
+           [
+            2,
+            [
+             0,
+             71000
+            ],
+            [
+             1,
+             0
+            ]
+           ],
+           [
+            0,
+            9000
+           ]
+          ]
+         ],
+         [
+          3,
+          [
+           1,
+           0
+          ],
+          [
+           5,
+           [
+            2,
+            [
+             0,
+             71000
+            ],
+            [
+             1,
+             0
+            ]
+           ],
+           [
+            0,
+            9000
+           ]
+          ]
+         ]
+        ]
+       ],
+       [
+        0,
+        8000
+       ]
+      ]
+     ]
+    ],
+    [
+     "sdp-value",
+     13,
+     [
+      6,
+      [
+       5,
+       [
+        2,
+        [
+         2,
+         [
+          3,
+          [
+           0,
+           707000
+          ],
+          [
+           4,
+           [
+            0,
+            142000
+           ],
+           [
+            5,
+            [
+             2,
+             [
+              0,
+              71000
+             ],
+             [
+              1,
+              0
+             ]
+            ],
+            [
+             0,
+             9000
+            ]
+           ]
+          ]
+         ],
+         [
+          4,
+          [
+           0,
+           8000
+          ],
+          [
+           4,
+           [
+            5,
+            [
+             2,
+             [
+              0,
+              71000
+             ],
+             [
+              1,
+              0
+             ]
+            ],
+            [
+             0,
+             9000
+            ]
+           ],
+           [
+            5,
+            [
+             2,
+             [
+              0,
+              71000
+             ],
+             [
+              1,
+              0
+             ]
+            ],
+            [
+             0,
+             9000
+            ]
+           ]
+          ]
+         ]
+        ],
+        [
+         4,
+         [
+          3,
+          [
+           1,
+           0
+          ],
+          [
+           5,
+           [
+            2,
+            [
+             0,
+             71000
+            ],
+            [
+             1,
+             0
+            ]
+           ],
+           [
+            0,
+            9000
+           ]
+          ]
+         ],
+         [
+          3,
+          [
+           1,
+           0
+          ],
+          [
+           5,
+           [
+            2,
+            [
+             0,
+             71000
+            ],
+            [
+             1,
+             0
+            ]
+           ],
+           [
+            0,
+            9000
+           ]
+          ]
+         ]
+        ]
+       ],
+       [
+        0,
+        9000
+       ]
+      ]
+     ]
+    ],
+    [
+     "box-whisker",
+     4,
+     [
+      2,
+      [
+       0,
+       60000
+      ],
+      [
+       4,
+       [
+        0,
+        17000
+       ],
+       [
+        3,
+        [
+         9,
+         [
+          0,
+          4000
+         ],
+         [
+          1,
+          0
+         ]
+        ],
+        [
+         0,
+         0
+        ]
+       ]
+      ]
+     ]
+    ],
+    [
+     "box-whisker",
+     6,
+     [
+      2,
+      [
+       0,
+       60000
+      ],
+      [
+       4,
+       [
+        0,
+        17000
+       ],
+       [
+        3,
+        [
+         10,
+         [
+          0,
+          14000
+         ],
+         [
+          1,
+          0
+         ]
+        ],
+        [
+         0,
+         0
+        ]
+       ]
+      ]
+     ]
+    ],
+    [
+     "box-min",
+     4,
+     [
+      2,
+      [
+       0,
+       60000
+      ],
+      [
+       4,
+       [
+        0,
+        17000
+       ],
+       [
+        3,
+        [
+         9,
+         [
+          0,
+          4000
+         ],
+         [
+          1,
+          0
+         ]
+        ],
+        [
+         0,
+         0
+        ]
+       ]
+      ]
+     ]
+    ],
+    [
+     "box-min",
+     6,
+     [
+      2,
+      [
+       0,
+       60000
+      ],
+      [
+       4,
+       [
+        0,
+        17000
+       ],
+       [
+        3,
+        [
+         9,
+         [
+          0,
+          4000
+         ],
+         [
+          1,
+          0
+         ]
+        ],
+        [
+         0,
+         0
+        ]
+       ]
+      ]
+     ]
+    ],
+    [
+     "box-max",
+     4,
+     [
+      2,
+      [
+       0,
+       60000
+      ],
+      [
+       4,
+       [
+        0,
+        17000
+       ],
+       [
+        3,
+        [
+         10,
+         [
+          0,
+          14000
+         ],
+         [
+          1,
+          0
+         ]
+        ],
+        [
+         0,
+         0
+        ]
+       ]
+      ]
+     ]
+    ],
+    [
+     "box-max",
+     6,
+     [
+      2,
+      [
+       0,
+       60000
+      ],
+      [
+       4,
+       [
+        0,
+        17000
+       ],
+       [
+        3,
+        [
+         10,
+         [
+          0,
+          14000
+         ],
+         [
+          1,
+          0
+         ]
+        ],
+        [
+         0,
+         0
+        ]
+       ]
+      ]
+     ]
+    ],
+    [
+     "box-box",
+     1,
+     [
+      2,
+      [
+       0,
+       60000
+      ],
+      [
+       4,
+       [
+        0,
+        17000
+       ],
+       [
+        3,
+        [
+         10,
+         [
+          0,
+          6000
+         ],
+         [
+          9,
+          [
+           0,
+           7000
+          ],
+          [
+           1,
+           0
+          ]
+         ]
+        ],
+        [
+         0,
+         0
+        ]
+       ]
+      ]
+     ]
+    ],
+    [
+     "box-box",
+     8,
+     [
+      3,
+      [
+       2,
+       [
+        0,
+        60000
+       ],
+       [
+        4,
+        [
+         0,
+         17000
+        ],
+        [
+         3,
+         [
+          10,
+          [
+           0,
+           11000
+          ],
+          [
+           9,
+           [
+            0,
+            12000
+           ],
+           [
+            1,
+            0
+           ]
+          ]
+         ],
+         [
+          0,
+          0
+         ]
+        ]
+       ]
+      ],
+      [
+       2,
+       [
+        0,
+        60000
+       ],
+       [
+        4,
+        [
+         0,
+         17000
+        ],
+        [
+         3,
+         [
+          10,
+          [
+           0,
+           6000
+          ],
+          [
+           9,
+           [
+            0,
+            7000
+           ],
+           [
+            1,
+            0
+           ]
+          ]
+         ],
+         [
+          0,
+          0
+         ]
+        ]
+       ]
+      ]
+     ]
+    ],
+    [
+     "box-median",
+     4,
+     [
+      2,
+      [
+       0,
+       60000
+      ],
+      [
+       4,
+       [
+        0,
+        17000
+       ],
+       [
+        3,
+        [
+         10,
+         [
+          0,
+          8000
+         ],
+         [
+          9,
+          [
+           0,
+           9000
+          ],
+          [
+           1,
+           0
+          ]
+         ]
+        ],
+        [
+         0,
+         0
+        ]
+       ]
+      ]
+     ]
+    ],
+    [
+     "box-median",
+     6,
+     [
+      2,
+      [
+       0,
+       60000
+      ],
+      [
+       4,
+       [
+        0,
+        17000
+       ],
+       [
+        3,
+        [
+         10,
+         [
+          0,
+          8000
+         ],
+         [
+          9,
+          [
+           0,
+           9000
+          ],
+          [
+           1,
+           0
+          ]
+         ]
+        ],
+        [
+         0,
+         0
+        ]
+       ]
+      ]
+     ]
+    ],
+    [
+     "bar-0",
+     9,
+     [
+      10,
+      [
+       0,
+       1000
+      ],
+      [
+       4,
+       [
+        0,
+        30000
+       ],
+       [
+        2,
+        [
+         0,
+         1000
+        ],
+        [
+         4,
+         [
+          9,
+          [
+           10,
+           [
+            2,
+            [
+             3,
+             [
+              1,
+              0
+             ],
+             [
+              0,
+              0
+             ]
+            ],
+            [
+             0,
+             1000
+            ]
+           ],
+           [
+            0,
+            0
+           ]
+          ],
+          [
+           0,
+           1000
+          ]
+         ],
+         [
+          9,
+          [
+           10,
+           [
+            3,
+            [
+             0,
+             5000
+            ],
+            [
+             1,
+             0
+            ]
+           ],
+           [
+            0,
+            0
+           ]
+          ],
+          [
+           0,
+           1000
+          ]
+         ]
+        ]
+       ]
+      ]
+     ]
+    ],
+    [
+     "bar-0",
+     2,
+     [
+      3,
+      [
+       0,
+       530000
+      ],
+      [
+       10,
+       [
+        0,
+        1000
+       ],
+       [
+        4,
+        [
+         0,
+         30000
+        ],
+        [
+         2,
+         [
+          0,
+          1000
+         ],
+         [
+          4,
+          [
+           9,
+           [
+            10,
+            [
+             2,
+             [
+              3,
+              [
+               1,
+               0
+              ],
+              [
+               0,
+               0
+              ]
+             ],
+             [
+              0,
+              1000
+             ]
+            ],
+            [
+             0,
+             0
+            ]
+           ],
+           [
+            0,
+            1000
+           ]
+          ],
+          [
+           9,
+           [
+            10,
+            [
+             3,
+             [
+              0,
+              5000
+             ],
+             [
+              1,
+              0
+             ]
+            ],
+            [
+             0,
+             0
+            ]
+           ],
+           [
+            0,
+            1000
+           ]
+          ]
+         ]
+        ]
+       ]
+      ]
+     ]
+    ],
+    [
+     "cnt-0",
+     13,
+     [
+      2,
+      [
+       0,
+       1000
+      ],
+      [
+       4,
+       [
+        9,
+        [
+         10,
+         [
+          2,
+          [
+           3,
+           [
+            1,
+            0
+           ],
+           [
+            0,
+            0
+           ]
+          ],
+          [
+           0,
+           1000
+          ]
+         ],
+         [
+          0,
+          0
+         ]
+        ],
+        [
+         0,
+         1000
+        ]
+       ],
+       [
+        9,
+        [
+         10,
+         [
+          3,
+          [
+           0,
+           5000
+          ],
+          [
+           1,
+           0
+          ]
+         ],
+         [
+          0,
+          0
+         ]
+        ],
+        [
+         0,
+         1000
+        ]
+       ]
+      ]
+     ]
+    ],
+    [
+     "cnt-0",
+     2,
+     [
+      3,
+      [
+       0,
+       522000
+      ],
+      [
+       10,
+       [
+        0,
+        1000
+       ],
+       [
+        4,
+        [
+         0,
+         30000
+        ],
+        [
+         2,
+         [
+          0,
+          1000
+         ],
+         [
+          4,
+          [
+           9,
+           [
+            10,
+            [
+             2,
+             [
+              3,
+              [
+               1,
+               0
+              ],
+              [
+               0,
+               0
+              ]
+             ],
+             [
+              0,
+              1000
+             ]
+            ],
+            [
+             0,
+             0
+            ]
+           ],
+           [
+            0,
+            1000
+           ]
+          ],
+          [
+           9,
+           [
+            10,
+            [
+             3,
+             [
+              0,
+              5000
+             ],
+             [
+              1,
+              0
+             ]
+            ],
+            [
+             0,
+             0
+            ]
+           ],
+           [
+            0,
+            1000
+           ]
+          ]
+         ]
+        ]
+       ]
+      ]
+     ]
+    ],
+    [
+     "bar-1",
+     9,
+     [
+      10,
+      [
+       0,
+       1000
+      ],
+      [
+       4,
+       [
+        0,
+        30000
+       ],
+       [
+        2,
+        [
+         0,
+         4000
+        ],
+        [
+         4,
+         [
+          9,
+          [
+           10,
+           [
+            2,
+            [
+             3,
+             [
+              1,
+              0
+             ],
+             [
+              0,
+              5000
+             ]
+            ],
+            [
+             0,
+             1000
+            ]
+           ],
+           [
+            0,
+            0
+           ]
+          ],
+          [
+           0,
+           1000
+          ]
+         ],
+         [
+          9,
+          [
+           10,
+           [
+            3,
+            [
+             0,
+             10000
+            ],
+            [
+             1,
+             0
+            ]
+           ],
+           [
+            0,
+            0
+           ]
+          ],
+          [
+           0,
+           1000
+          ]
+         ]
+        ]
+       ]
+      ]
+     ]
+    ],
+    [
+     "bar-1",
+     2,
+     [
+      3,
+      [
+       0,
+       530000
+      ],
+      [
+       10,
+       [
+        0,
+        1000
+       ],
+       [
+        4,
+        [
+         0,
+         30000
+        ],
+        [
+         2,
+         [
+          0,
+          4000
+         ],
+         [
+          4,
+          [
+           9,
+           [
+            10,
+            [
+             2,
+             [
+              3,
+              [
+               1,
+               0
+              ],
+              [
+               0,
+               5000
+              ]
+             ],
+             [
+              0,
+              1000
+             ]
+            ],
+            [
+             0,
+             0
+            ]
+           ],
+           [
+            0,
+            1000
+           ]
+          ],
+          [
+           9,
+           [
+            10,
+            [
+             3,
+             [
+              0,
+              10000
+             ],
+             [
+              1,
+              0
+             ]
+            ],
+            [
+             0,
+             0
+            ]
+           ],
+           [
+            0,
+            1000
+           ]
+          ]
+         ]
+        ]
+       ]
+      ]
+     ]
+    ],
+    [
+     "cnt-1",
+     13,
+     [
+      2,
+      [
+       0,
+       4000
+      ],
+      [
+       4,
+       [
+        9,
+        [
+         10,
+         [
+          2,
+          [
+           3,
+           [
+            1,
+            0
+           ],
+           [
+            0,
+            5000
+           ]
+          ],
+          [
+           0,
+           1000
+          ]
+         ],
+         [
+          0,
+          0
+         ]
+        ],
+        [
+         0,
+         1000
+        ]
+       ],
+       [
+        9,
+        [
+         10,
+         [
+          3,
+          [
+           0,
+           10000
+          ],
+          [
+           1,
+           0
+          ]
+         ],
+         [
+          0,
+          0
+         ]
+        ],
+        [
+         0,
+         1000
+        ]
+       ]
+      ]
+     ]
+    ],
+    [
+     "cnt-1",
+     2,
+     [
+      3,
+      [
+       0,
+       522000
+      ],
+      [
+       10,
+       [
+        0,
+        1000
+       ],
+       [
+        4,
+        [
+         0,
+         30000
+        ],
+        [
+         2,
+         [
+          0,
+          4000
+         ],
+         [
+          4,
+          [
+           9,
+           [
+            10,
+            [
+             2,
+             [
+              3,
+              [
+               1,
+               0
+              ],
+              [
+               0,
+               5000
+              ]
+             ],
+             [
+              0,
+              1000
+             ]
+            ],
+            [
+             0,
+             0
+            ]
+           ],
+           [
+            0,
+            1000
+           ]
+          ],
+          [
+           9,
+           [
+            10,
+            [
+             3,
+             [
+              0,
+              10000
+             ],
+             [
+              1,
+              0
+             ]
+            ],
+            [
+             0,
+             0
+            ]
+           ],
+           [
+            0,
+            1000
+           ]
+          ]
+         ]
+        ]
+       ]
+      ]
+     ]
+    ],
+    [
+     "bar-2",
+     9,
+     [
+      10,
+      [
+       0,
+       1000
+      ],
+      [
+       4,
+       [
+        0,
+        30000
+       ],
+       [
+        2,
+        [
+         0,
+         3000
+        ],
+        [
+         4,
+         [
+          9,
+          [
+           10,
+           [
+            2,
+            [
+             3,
+             [
+              1,
+              0
+             ],
+             [
+              0,
+              10000
+             ]
+            ],
+            [
+             0,
+             1000
+            ]
+           ],
+           [
+            0,
+            0
+           ]
+          ],
+          [
+           0,
+           1000
+          ]
+         ],
+         [
+          9,
+          [
+           10,
+           [
+            3,
+            [
+             0,
+             15000
+            ],
+            [
+             1,
+             0
+            ]
+           ],
+           [
+            0,
+            0
+           ]
+          ],
+          [
+           0,
+           1000
+          ]
+         ]
+        ]
+       ]
+      ]
+     ]
+    ],
+    [
+     "bar-2",
+     2,
+     [
+      3,
+      [
+       0,
+       530000
+      ],
+      [
+       10,
+       [
+        0,
+        1000
+       ],
+       [
+        4,
+        [
+         0,
+         30000
+        ],
+        [
+         2,
+         [
+          0,
+          3000
+         ],
+         [
+          4,
+          [
+           9,
+           [
+            10,
+            [
+             2,
+             [
+              3,
+              [
+               1,
+               0
+              ],
+              [
+               0,
+               10000
+              ]
+             ],
+             [
+              0,
+              1000
+             ]
+            ],
+            [
+             0,
+             0
+            ]
+           ],
+           [
+            0,
+            1000
+           ]
+          ],
+          [
+           9,
+           [
+            10,
+            [
+             3,
+             [
+              0,
+              15000
+             ],
+             [
+              1,
+              0
+             ]
+            ],
+            [
+             0,
+             0
+            ]
+           ],
+           [
+            0,
+            1000
+           ]
+          ]
+         ]
+        ]
+       ]
+      ]
+     ]
+    ],
+    [
+     "cnt-2",
+     13,
+     [
+      2,
+      [
+       0,
+       3000
+      ],
+      [
+       4,
+       [
+        9,
+        [
+         10,
+         [
+          2,
+          [
+           3,
+           [
+            1,
+            0
+           ],
+           [
+            0,
+            10000
+           ]
+          ],
+          [
+           0,
+           1000
+          ]
+         ],
+         [
+          0,
+          0
+         ]
+        ],
+        [
+         0,
+         1000
+        ]
+       ],
+       [
+        9,
+        [
+         10,
+         [
+          3,
+          [
+           0,
+           15000
+          ],
+          [
+           1,
+           0
+          ]
+         ],
+         [
+          0,
+          0
+         ]
+        ],
+        [
+         0,
+         1000
+        ]
+       ]
+      ]
+     ]
+    ],
+    [
+     "cnt-2",
+     2,
+     [
+      3,
+      [
+       0,
+       522000
+      ],
+      [
+       10,
+       [
+        0,
+        1000
+       ],
+       [
+        4,
+        [
+         0,
+         30000
+        ],
+        [
+         2,
+         [
+          0,
+          3000
+         ],
+         [
+          4,
+          [
+           9,
+           [
+            10,
+            [
+             2,
+             [
+              3,
+              [
+               1,
+               0
+              ],
+              [
+               0,
+               10000
+              ]
+             ],
+             [
+              0,
+              1000
+             ]
+            ],
+            [
+             0,
+             0
+            ]
+           ],
+           [
+            0,
+            1000
+           ]
+          ],
+          [
+           9,
+           [
+            10,
+            [
+             3,
+             [
+              0,
+              15000
+             ],
+             [
+              1,
+              0
+             ]
+            ],
+            [
+             0,
+             0
+            ]
+           ],
+           [
+            0,
+            1000
+           ]
+          ]
+         ]
+        ]
+       ]
+      ]
+     ]
+    ],
+    [
+     "bar-3",
+     9,
+     [
+      10,
+      [
+       0,
+       1000
+      ],
+      [
+       4,
+       [
+        0,
+        30000
+       ],
+       [
+        2,
+        [
+         0,
+         0
+        ],
+        [
+         4,
+         [
+          9,
+          [
+           10,
+           [
+            2,
+            [
+             3,
+             [
+              1,
+              0
+             ],
+             [
+              0,
+              15000
+             ]
+            ],
+            [
+             0,
+             1000
+            ]
+           ],
+           [
+            0,
+            0
+           ]
+          ],
+          [
+           0,
+           1000
+          ]
+         ],
+         [
+          9,
+          [
+           10,
+           [
+            3,
+            [
+             0,
+             20000
+            ],
+            [
+             1,
+             0
+            ]
+           ],
+           [
+            0,
+            0
+           ]
+          ],
+          [
+           0,
+           1000
+          ]
+         ]
+        ]
+       ]
+      ]
+     ]
+    ],
+    [
+     "bar-3",
+     2,
+     [
+      3,
+      [
+       0,
+       530000
+      ],
+      [
+       10,
+       [
+        0,
+        1000
+       ],
+       [
+        4,
+        [
+         0,
+         30000
+        ],
+        [
+         2,
+         [
+          0,
+          0
+         ],
+         [
+          4,
+          [
+           9,
+           [
+            10,
+            [
+             2,
+             [
+              3,
+              [
+               1,
+               0
+              ],
+              [
+               0,
+               15000
+              ]
+             ],
+             [
+              0,
+              1000
+             ]
+            ],
+            [
+             0,
+             0
+            ]
+           ],
+           [
+            0,
+            1000
+           ]
+          ],
+          [
+           9,
+           [
+            10,
+            [
+             3,
+             [
+              0,
+              20000
+             ],
+             [
+              1,
+              0
+             ]
+            ],
+            [
+             0,
+             0
+            ]
+           ],
+           [
+            0,
+            1000
+           ]
+          ]
+         ]
+        ]
+       ]
+      ]
+     ]
+    ],
+    [
+     "cnt-3",
+     13,
+     [
+      2,
+      [
+       0,
+       0
+      ],
+      [
+       4,
+       [
+        9,
+        [
+         10,
+         [
+          2,
+          [
+           3,
+           [
+            1,
+            0
+           ],
+           [
+            0,
+            15000
+           ]
+          ],
+          [
+           0,
+           1000
+          ]
+         ],
+         [
+          0,
+          0
+         ]
+        ],
+        [
+         0,
+         1000
+        ]
+       ],
+       [
+        9,
+        [
+         10,
+         [
+          3,
+          [
+           0,
+           20000
+          ],
+          [
+           1,
+           0
+          ]
+         ],
+         [
+          0,
+          0
+         ]
+        ],
+        [
+         0,
+         1000
+        ]
+       ]
+      ]
+     ]
+    ],
+    [
+     "cnt-3",
+     2,
+     [
+      3,
+      [
+       0,
+       522000
+      ],
+      [
+       10,
+       [
+        0,
+        1000
+       ],
+       [
+        4,
+        [
+         0,
+         30000
+        ],
+        [
+         2,
+         [
+          0,
+          0
+         ],
+         [
+          4,
+          [
+           9,
+           [
+            10,
+            [
+             2,
+             [
+              3,
+              [
+               1,
+               0
+              ],
+              [
+               0,
+               15000
+              ]
+             ],
+             [
+              0,
+              1000
+             ]
+            ],
+            [
+             0,
+             0
+            ]
+           ],
+           [
+            0,
+            1000
+           ]
+          ],
+          [
+           9,
+           [
+            10,
+            [
+             3,
+             [
+              0,
+              20000
+             ],
+             [
+              1,
+              0
+             ]
+            ],
+            [
+             0,
+             0
+            ]
+           ],
+           [
+            0,
+            1000
+           ]
+          ]
+         ]
+        ]
+       ]
+      ]
+     ]
+    ],
+    [
+     "bar-4",
+     9,
+     [
+      10,
+      [
+       0,
+       1000
+      ],
+      [
+       4,
+       [
+        0,
+        30000
+       ],
+       [
+        2,
+        [
+         0,
+         0
+        ],
+        [
+         4,
+         [
+          9,
+          [
+           10,
+           [
+            2,
+            [
+             3,
+             [
+              1,
+              0
+             ],
+             [
+              0,
+              20000
+             ]
+            ],
+            [
+             0,
+             1000
+            ]
+           ],
+           [
+            0,
+            0
+           ]
+          ],
+          [
+           0,
+           1000
+          ]
+         ],
+         [
+          9,
+          [
+           10,
+           [
+            3,
+            [
+             0,
+             25000
+            ],
+            [
+             1,
+             0
+            ]
+           ],
+           [
+            0,
+            0
+           ]
+          ],
+          [
+           0,
+           1000
+          ]
+         ]
+        ]
+       ]
+      ]
+     ]
+    ],
+    [
+     "bar-4",
+     2,
+     [
+      3,
+      [
+       0,
+       530000
+      ],
+      [
+       10,
+       [
+        0,
+        1000
+       ],
+       [
+        4,
+        [
+         0,
+         30000
+        ],
+        [
+         2,
+         [
+          0,
+          0
+         ],
+         [
+          4,
+          [
+           9,
+           [
+            10,
+            [
+             2,
+             [
+              3,
+              [
+               1,
+               0
+              ],
+              [
+               0,
+               20000
+              ]
+             ],
+             [
+              0,
+              1000
+             ]
+            ],
+            [
+             0,
+             0
+            ]
+           ],
+           [
+            0,
+            1000
+           ]
+          ],
+          [
+           9,
+           [
+            10,
+            [
+             3,
+             [
+              0,
+              25000
+             ],
+             [
+              1,
+              0
+             ]
+            ],
+            [
+             0,
+             0
+            ]
+           ],
+           [
+            0,
+            1000
+           ]
+          ]
+         ]
+        ]
+       ]
+      ]
+     ]
+    ],
+    [
+     "cnt-4",
+     13,
+     [
+      2,
+      [
+       0,
+       0
+      ],
+      [
+       4,
+       [
+        9,
+        [
+         10,
+         [
+          2,
+          [
+           3,
+           [
+            1,
+            0
+           ],
+           [
+            0,
+            20000
+           ]
+          ],
+          [
+           0,
+           1000
+          ]
+         ],
+         [
+          0,
+          0
+         ]
+        ],
+        [
+         0,
+         1000
+        ]
+       ],
+       [
+        9,
+        [
+         10,
+         [
+          3,
+          [
+           0,
+           25000
+          ],
+          [
+           1,
+           0
+          ]
+         ],
+         [
+          0,
+          0
+         ]
+        ],
+        [
+         0,
+         1000
+        ]
+       ]
+      ]
+     ]
+    ],
+    [
+     "cnt-4",
+     2,
+     [
+      3,
+      [
+       0,
+       522000
+      ],
+      [
+       10,
+       [
+        0,
+        1000
+       ],
+       [
+        4,
+        [
+         0,
+         30000
+        ],
+        [
+         2,
+         [
+          0,
+          0
+         ],
+         [
+          4,
+          [
+           9,
+           [
+            10,
+            [
+             2,
+             [
+              3,
+              [
+               1,
+               0
+              ],
+              [
+               0,
+               20000
+              ]
+             ],
+             [
+              0,
+              1000
+             ]
+            ],
+            [
+             0,
+             0
+            ]
+           ],
+           [
+            0,
+            1000
+           ]
+          ],
+          [
+           9,
+           [
+            10,
+            [
+             3,
+             [
+              0,
+              25000
+             ],
+             [
+              1,
+              0
+             ]
+            ],
+            [
+             0,
+             0
+            ]
+           ],
+           [
+            0,
+            1000
+           ]
+          ]
+         ]
+        ]
+       ]
+      ]
+     ]
+    ],
+    [
+     "bar-5",
+     9,
+     [
+      10,
+      [
+       0,
+       1000
+      ],
+      [
+       4,
+       [
+        0,
+        30000
+       ],
+       [
+        2,
+        [
+         0,
+         0
+        ],
+        [
+         4,
+         [
+          9,
+          [
+           10,
+           [
+            2,
+            [
+             3,
+             [
+              1,
+              0
+             ],
+             [
+              0,
+              25000
+             ]
+            ],
+            [
+             0,
+             1000
+            ]
+           ],
+           [
+            0,
+            0
+           ]
+          ],
+          [
+           0,
+           1000
+          ]
+         ],
+         [
+          9,
+          [
+           10,
+           [
+            3,
+            [
+             0,
+             30000
+            ],
+            [
+             1,
+             0
+            ]
+           ],
+           [
+            0,
+            0
+           ]
+          ],
+          [
+           0,
+           1000
+          ]
+         ]
+        ]
+       ]
+      ]
+     ]
+    ],
+    [
+     "bar-5",
+     2,
+     [
+      3,
+      [
+       0,
+       530000
+      ],
+      [
+       10,
+       [
+        0,
+        1000
+       ],
+       [
+        4,
+        [
+         0,
+         30000
+        ],
+        [
+         2,
+         [
+          0,
+          0
+         ],
+         [
+          4,
+          [
+           9,
+           [
+            10,
+            [
+             2,
+             [
+              3,
+              [
+               1,
+               0
+              ],
+              [
+               0,
+               25000
+              ]
+             ],
+             [
+              0,
+              1000
+             ]
+            ],
+            [
+             0,
+             0
+            ]
+           ],
+           [
+            0,
+            1000
+           ]
+          ],
+          [
+           9,
+           [
+            10,
+            [
+             3,
+             [
+              0,
+              30000
+             ],
+             [
+              1,
+              0
+             ]
+            ],
+            [
+             0,
+             0
+            ]
+           ],
+           [
+            0,
+            1000
+           ]
+          ]
+         ]
+        ]
+       ]
+      ]
+     ]
+    ],
+    [
+     "cnt-5",
+     13,
+     [
+      2,
+      [
+       0,
+       0
+      ],
+      [
+       4,
+       [
+        9,
+        [
+         10,
+         [
+          2,
+          [
+           3,
+           [
+            1,
+            0
+           ],
+           [
+            0,
+            25000
+           ]
+          ],
+          [
+           0,
+           1000
+          ]
+         ],
+         [
+          0,
+          0
+         ]
+        ],
+        [
+         0,
+         1000
+        ]
+       ],
+       [
+        9,
+        [
+         10,
+         [
+          3,
+          [
+           0,
+           30000
+          ],
+          [
+           1,
+           0
+          ]
+         ],
+         [
+          0,
+          0
+         ]
+        ],
+        [
+         0,
+         1000
+        ]
+       ]
+      ]
+     ]
+    ],
+    [
+     "cnt-5",
+     2,
+     [
+      3,
+      [
+       0,
+       522000
+      ],
+      [
+       10,
+       [
+        0,
+        1000
+       ],
+       [
+        4,
+        [
+         0,
+         30000
+        ],
+        [
+         2,
+         [
+          0,
+          0
+         ],
+         [
+          4,
+          [
+           9,
+           [
+            10,
+            [
+             2,
+             [
+              3,
+              [
+               1,
+               0
+              ],
+              [
+               0,
+               25000
+              ]
+             ],
+             [
+              0,
+              1000
+             ]
+            ],
+            [
+             0,
+             0
+            ]
+           ],
+           [
+            0,
+            1000
+           ]
+          ],
+          [
+           9,
+           [
+            10,
+            [
+             3,
+             [
+              0,
+              30000
+             ],
+             [
+              1,
+              0
+             ]
+            ],
+            [
+             0,
+             0
+            ]
+           ],
+           [
+            0,
+            1000
+           ]
+          ]
+         ]
+        ]
+       ]
+      ]
+     ]
+    ],
+    [
+     "bar-6",
+     9,
+     [
+      10,
+      [
+       0,
+       1000
+      ],
+      [
+       4,
+       [
+        0,
+        30000
+       ],
+       [
+        2,
+        [
+         0,
+         0
+        ],
+        [
+         4,
+         [
+          9,
+          [
+           10,
+           [
+            2,
+            [
+             3,
+             [
+              1,
+              0
+             ],
+             [
+              0,
+              30000
+             ]
+            ],
+            [
+             0,
+             1000
+            ]
+           ],
+           [
+            0,
+            0
+           ]
+          ],
+          [
+           0,
+           1000
+          ]
+         ],
+         [
+          9,
+          [
+           10,
+           [
+            3,
+            [
+             0,
+             35000
+            ],
+            [
+             1,
+             0
+            ]
+           ],
+           [
+            0,
+            0
+           ]
+          ],
+          [
+           0,
+           1000
+          ]
+         ]
+        ]
+       ]
+      ]
+     ]
+    ],
+    [
+     "bar-6",
+     2,
+     [
+      3,
+      [
+       0,
+       530000
+      ],
+      [
+       10,
+       [
+        0,
+        1000
+       ],
+       [
+        4,
+        [
+         0,
+         30000
+        ],
+        [
+         2,
+         [
+          0,
+          0
+         ],
+         [
+          4,
+          [
+           9,
+           [
+            10,
+            [
+             2,
+             [
+              3,
+              [
+               1,
+               0
+              ],
+              [
+               0,
+               30000
+              ]
+             ],
+             [
+              0,
+              1000
+             ]
+            ],
+            [
+             0,
+             0
+            ]
+           ],
+           [
+            0,
+            1000
+           ]
+          ],
+          [
+           9,
+           [
+            10,
+            [
+             3,
+             [
+              0,
+              35000
+             ],
+             [
+              1,
+              0
+             ]
+            ],
+            [
+             0,
+             0
+            ]
+           ],
+           [
+            0,
+            1000
+           ]
+          ]
+         ]
+        ]
+       ]
+      ]
+     ]
+    ],
+    [
+     "cnt-6",
+     13,
+     [
+      2,
+      [
+       0,
+       0
+      ],
+      [
+       4,
+       [
+        9,
+        [
+         10,
+         [
+          2,
+          [
+           3,
+           [
+            1,
+            0
+           ],
+           [
+            0,
+            30000
+           ]
+          ],
+          [
+           0,
+           1000
+          ]
+         ],
+         [
+          0,
+          0
+         ]
+        ],
+        [
+         0,
+         1000
+        ]
+       ],
+       [
+        9,
+        [
+         10,
+         [
+          3,
+          [
+           0,
+           35000
+          ],
+          [
+           1,
+           0
+          ]
+         ],
+         [
+          0,
+          0
+         ]
+        ],
+        [
+         0,
+         1000
+        ]
+       ]
+      ]
+     ]
+    ],
+    [
+     "cnt-6",
+     2,
+     [
+      3,
+      [
+       0,
+       522000
+      ],
+      [
+       10,
+       [
+        0,
+        1000
+       ],
+       [
+        4,
+        [
+         0,
+         30000
+        ],
+        [
+         2,
+         [
+          0,
+          0
+         ],
+         [
+          4,
+          [
+           9,
+           [
+            10,
+            [
+             2,
+             [
+              3,
+              [
+               1,
+               0
+              ],
+              [
+               0,
+               30000
+              ]
+             ],
+             [
+              0,
+              1000
+             ]
+            ],
+            [
+             0,
+             0
+            ]
+           ],
+           [
+            0,
+            1000
+           ]
+          ],
+          [
+           9,
+           [
+            10,
+            [
+             3,
+             [
+              0,
+              35000
+             ],
+             [
+              1,
+              0
+             ]
+            ],
+            [
+             0,
+             0
+            ]
+           ],
+           [
+            0,
+            1000
+           ]
+          ]
+         ]
+        ]
+       ]
+      ]
+     ]
+    ],
+    [
+     "bar-7",
+     9,
+     [
+      10,
+      [
+       0,
+       1000
+      ],
+      [
+       4,
+       [
+        0,
+        30000
+       ],
+       [
+        2,
+        [
+         0,
+         0
+        ],
+        [
+         4,
+         [
+          9,
+          [
+           10,
+           [
+            2,
+            [
+             3,
+             [
+              1,
+              0
+             ],
+             [
+              0,
+              35000
+             ]
+            ],
+            [
+             0,
+             1000
+            ]
+           ],
+           [
+            0,
+            0
+           ]
+          ],
+          [
+           0,
+           1000
+          ]
+         ],
+         [
+          9,
+          [
+           10,
+           [
+            3,
+            [
+             0,
+             40000
+            ],
+            [
+             1,
+             0
+            ]
+           ],
+           [
+            0,
+            0
+           ]
+          ],
+          [
+           0,
+           1000
+          ]
+         ]
+        ]
+       ]
+      ]
+     ]
+    ],
+    [
+     "bar-7",
+     2,
+     [
+      3,
+      [
+       0,
+       530000
+      ],
+      [
+       10,
+       [
+        0,
+        1000
+       ],
+       [
+        4,
+        [
+         0,
+         30000
+        ],
+        [
+         2,
+         [
+          0,
+          0
+         ],
+         [
+          4,
+          [
+           9,
+           [
+            10,
+            [
+             2,
+             [
+              3,
+              [
+               1,
+               0
+              ],
+              [
+               0,
+               35000
+              ]
+             ],
+             [
+              0,
+              1000
+             ]
+            ],
+            [
+             0,
+             0
+            ]
+           ],
+           [
+            0,
+            1000
+           ]
+          ],
+          [
+           9,
+           [
+            10,
+            [
+             3,
+             [
+              0,
+              40000
+             ],
+             [
+              1,
+              0
+             ]
+            ],
+            [
+             0,
+             0
+            ]
+           ],
+           [
+            0,
+            1000
+           ]
+          ]
+         ]
+        ]
+       ]
+      ]
+     ]
+    ],
+    [
+     "cnt-7",
+     13,
+     [
+      2,
+      [
+       0,
+       0
+      ],
+      [
+       4,
+       [
+        9,
+        [
+         10,
+         [
+          2,
+          [
+           3,
+           [
+            1,
+            0
+           ],
+           [
+            0,
+            35000
+           ]
+          ],
+          [
+           0,
+           1000
+          ]
+         ],
+         [
+          0,
+          0
+         ]
+        ],
+        [
+         0,
+         1000
+        ]
+       ],
+       [
+        9,
+        [
+         10,
+         [
+          3,
+          [
+           0,
+           40000
+          ],
+          [
+           1,
+           0
+          ]
+         ],
+         [
+          0,
+          0
+         ]
+        ],
+        [
+         0,
+         1000
+        ]
+       ]
+      ]
+     ]
+    ],
+    [
+     "cnt-7",
+     2,
+     [
+      3,
+      [
+       0,
+       522000
+      ],
+      [
+       10,
+       [
+        0,
+        1000
+       ],
+       [
+        4,
+        [
+         0,
+         30000
+        ],
+        [
+         2,
+         [
+          0,
+          0
+         ],
+         [
+          4,
+          [
+           9,
+           [
+            10,
+            [
+             2,
+             [
+              3,
+              [
+               1,
+               0
+              ],
+              [
+               0,
+               35000
+              ]
+             ],
+             [
+              0,
+              1000
+             ]
+            ],
+            [
+             0,
+             0
+            ]
+           ],
+           [
+            0,
+            1000
+           ]
+          ],
+          [
+           9,
+           [
+            10,
+            [
+             3,
+             [
+              0,
+              40000
+             ],
+             [
+              1,
+              0
+             ]
+            ],
+            [
+             0,
+             0
+            ]
+           ],
+           [
+            0,
+            1000
+           ]
+          ]
+         ]
+        ]
+       ]
+      ]
+     ]
+    ]
+   ]
+  }
+ ],
+ "narration": []
+}

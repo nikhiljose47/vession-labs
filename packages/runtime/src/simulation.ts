@@ -1,4 +1,6 @@
-import { BindableProperty as P, ObjectType as T, type CborValue, type IrLesson, type IrSimulation } from '@vession/protocol';
+import { BindableProperty as P, ObjectType as T, SimTemplate, CircuitParameter, circuitNetlist, isCircuit, projectileParameters, isOscillation, oscillationParameters, isContactMotion, contactParameters, type CborValue, type IrLesson, type IrSimulation } from '@vession/protocol';
+import { analyticDragProjectile, spring, pendulum, braking, analyticBouncingBall } from './integrator.js';
+import { solveDC, type Component } from './circuit.js';
 import { evaluateExpression, ExpressionError, readsSceneTime } from './expr.js';
 import type { SceneObject, SceneState, SimulationState } from './state.js';
 import { geometryTemplateError } from './template-geometry.js';
@@ -85,6 +87,40 @@ function recalculate(state: SceneState, lesson: IrLesson, replacements: Readonly
   state.simulationError = null;
 }
 
+/**
+ * ADR 0048: solve the authored resistor network once and return the declared output slots as
+ * integers (node voltages in mV, currents in microamperes), rounded once. DC is time-invariant,
+ * so the result is a pure function of the fixed parameters; the protocol never solves.
+ */
+export function circuitOutputs(sim: IrSimulation): Map<number, number> {
+  const net = circuitNetlist(sim);
+  const parts: Component[] = [{ id: 'V', kind: 'V', from: 1, to: 0, value: net.sourceMilliVolts / 1000 },
+    ...net.resistors.map((r): Component => ({ id: `R${r.slot}`, kind: 'R', from: r.a, to: r.b, value: r.ohms }))];
+  const solution = solveDC(parts);
+  const current = (slot: number): number => solution.branchCurrents.get(`R${slot}`)!;
+  // Source current by KCL at node 1 (the source's + terminal): what the resistors draw from it.
+  let delivered = 0;
+  for (const r of net.resistors) delivered += r.a === 1 ? current(r.slot) : r.b === 1 ? -current(r.slot) : 0;
+  const all = new Map<number, number>();
+  for (const [node, volts] of solution.nodeVoltages) if (node > 0) all.set(CircuitParameter.NODE_OUT + node, volts * 1e3);
+  for (const r of net.resistors) all.set(CircuitParameter.CURRENT_OUT + r.slot, current(r.slot) * 1e6);
+  all.set(CircuitParameter.SOURCE_OUT, delivered * 1e6);
+  const out = new Map<number, number>();
+  for (const id of net.outputs) {
+    const value = Math.round(all.get(id)!);
+    if (!Number.isSafeInteger(value)) fail('Circuit output is outside the supported range');
+    out.set(id, value + 0); // + 0 normalises -0 to 0
+  }
+  return out;
+}
+
+/** Authored initial values; a circuit also carries its solved outputs (its time-zero state). */
+export function simulationInitialValues(sim: IrSimulation): Map<number, number> {
+  const values = new Map(sim.variables.map((v) => [v.varId, v.initialMilli] as const));
+  if (isCircuit(sim.templateId)) for (const [id, value] of circuitOutputs(sim)) values.set(id, value);
+  return values;
+}
+
 function snapVariable(sim: IrSimulation, varId: number, raw: number): number {
   const variable = sim.variables.find((item) => item.varId === varId);
   if (!variable) fail(`Variable ${varId} is unavailable`);
@@ -95,12 +131,15 @@ function snapVariable(sim: IrSimulation, varId: number, raw: number): number {
 
 export function startSimulation(state: SceneState, lesson: IrLesson, sim: IrSimulation, policy: number, tick: number): void {
   try {
+    const parameters = sim.templateId === SimTemplate.PROJECTILE ? projectileParameters(sim) : undefined;
     const bindings = sim.bindings.map((binding) => structuredClone(binding));
     state.simulationBindings.set(sim.id, bindings);
     baseline(state, bindings);
-    const values = new Map(sim.variables.map((v) => [v.varId, v.initialMilli]));
+    const values = simulationInitialValues(sim);
     recalculate(state, lesson, new Map([[sim.id, values]]), sim.id);
-    state.simulations.set(sim.id, { policy, startTick: tick, values });
+    const contact = isContactMotion(sim.templateId) ? { template: sim.templateId, parameters: contactParameters(sim) } : undefined;
+    const oscillation = isOscillation(sim.templateId) ? { template: sim.templateId, parameters: oscillationParameters(sim) } : undefined;
+    state.simulations.set(sim.id, { policy, startTick: tick, values, ...(parameters ? { projectile: parameters } : {}), ...(oscillation ? { oscillation } : {}), ...(contact ? { contact } : {}) });
     state.endedSimulations.delete(sim.id);
   } catch (error) {
     state.simulationBindings.delete(sim.id);
@@ -112,6 +151,7 @@ export function setSimulationValues(state: SceneState, lesson: IrLesson, simId: 
   const run = state.simulations.get(simId);
   const sim = lesson.simulations.find((item) => item.id === simId);
   if (!run || !sim) return false;
+  if (isCircuit(sim.templateId)) { state.simulationError = 'Circuit values are fixed and cannot be changed'; return false; }
   const values = new Map<number, number>();
   try {
     for (const [varId, raw] of requested) {
@@ -133,11 +173,57 @@ export function setSimulationVariable(state: SceneState, lesson: IrLesson, simId
 export function resetSimulation(state: SceneState, lesson: IrLesson, simId: number): boolean {
   const sim = lesson.simulations.find((item) => item.id === simId);
   if (!sim) return false;
+  if (isCircuit(sim.templateId)) {
+    if (!state.simulations.has(simId)) return false;
+    try { recalculate(state, lesson, new Map([[simId, simulationInitialValues(sim)]])); return true; }
+    catch (error) { state.simulationError = error instanceof Error ? error.message : 'Circuit reset failed'; return false; }
+  }
   return setSimulationValues(state, lesson, simId, new Map(sim.variables.map((variable) => [variable.varId, variable.initialMilli])));
 }
 
 /** One object's derived, time-driven simulation output at a tick. Never persisted. */
 export interface SampledSimulation { geom: CborValue | null; rotationTenths: number | null }
+
+/** Closed form: constant work for cold/warm seek, no history or checkpoints. */
+function projectilePosition(run: SimulationState, tick: number): [number, number] {
+  const [vx, vy, g, k, duration, scale, ox, oy] = run.projectile! as [number, number, number, number, number, number, number, number];
+  const sample = analyticDragProjectile({ x0Milli: 0, y0Milli: 0, vx0MilliPerMs: vx, vy0MilliPerMs: vy,
+    gMicroMilliPerMs2: g, kMilliPerMs: k, durationMs: duration })((tick - run.startTick) * 100);
+  return [ox + scale * sample.xMilli, oy + scale * sample.yMilli];
+}
+
+function physicsPosition(run: SimulationState, tick: number): [number, number] {
+  if (run.contact) {
+    const [a, b, g, e, duration, scale, ox, oy] = run.contact.parameters as [number, number, number, number, number, number, number, number];
+    const sample = run.contact.template === SimTemplate.BRAKING
+      ? braking({ x0Milli: 0, v0MilliPerMs: a, aMicroMilliPerMs2: -Math.sign(a) * b, durationMs: duration })
+      : analyticBouncingBall({ x0Milli: 0, y0Milli: -a, vx0MilliPerMs: 0, vy0MilliPerMs: b,
+        gMicroMilliPerMs2: g, floorYMilli: 0, restitution: e, durationMs: duration });
+    const point = sample((tick - run.startTick) * 100);
+    return [ox + scale * point.xMilli, oy + scale * point.yMilli];
+  }
+  if (!run.oscillation) return projectilePosition(run, tick);
+  const [a, b, c, d, duration, scale, ox, oy] = run.oscillation.parameters as [number, number, number, number, number, number, number, number];
+  const sample = run.oscillation.template === SimTemplate.SPRING_HARMONIC
+    ? spring({ x0Milli: 0, amplitudeMilli: a, kMilliNewtonPerMetre: b, mMilli: c, phaseMilli: d, durationMs: duration })
+    : pendulum({ pivotXMilli: 0, pivotYMilli: 0, lengthMilli: a, initialAngleTenths: b, gMicroMilliPerMs2: c, durationMs: duration });
+  const point = sample((tick - run.startTick) * 100);
+  return [ox + scale * point.xMilli, oy + scale * point.yMilli];
+}
+
+/** SIM_END commits only this template's final derived coordinates, or launch on reset. */
+export function freezePhysics(state: SceneState, simId: number, tick: number, reset: boolean): void {
+  const run = state.simulations.get(simId);
+  if (!run || (!run.projectile && !run.oscillation && !run.contact)) return;
+  const [x, y] = physicsPosition(run, reset ? run.startTick : tick);
+  for (const binding of state.simulationBindings.get(simId) ?? []) {
+    const object = state.objects.get(binding.objectId);
+    if (object) setGeometry(object, binding.propertyId, binding.propertyId === P.X ? x : y);
+  }
+}
+
+/** Retained for callers of the first projectile slice. */
+export const freezeProjectile = freezePhysics;
 
 /**
  * Evaluate every time-driven binding at a (possibly fractional) scene tick, on top of the
@@ -150,6 +236,23 @@ export function sampleSimulations(state: SceneState, tick: number): Map<number, 
   if (state.simulations.size === 0) return out;
   const timeMilli = Math.round(Math.max(0, Math.min(state.durationTicks, tick)) * 1000);
   for (const [simId, run] of state.simulations) {
+    if (run.projectile || run.oscillation || run.contact) {
+      try {
+        const [x, y] = physicsPosition(run, tick);
+        const staged = new Map<number, SampledSimulation>();
+        for (const binding of state.simulationBindings.get(simId) ?? []) {
+          const object = state.objects.get(binding.objectId);
+          if (!object) continue;
+          const entry = staged.get(object.id) ?? { geom: null, rotationTenths: null };
+          const target = { ...object, geom: structuredClone(entry.geom ?? object.geom) } as SceneObject;
+          setGeometry(target, binding.propertyId, binding.propertyId === P.X ? x : y);
+          entry.geom = target.geom;
+          staged.set(object.id, entry);
+        }
+        for (const [id, entry] of staged) out.set(id, entry);
+      } catch { /* ADR 0036: preserve persistent geometry on derived failure. */ }
+      continue;
+    }
     for (const binding of state.simulationBindings.get(simId) ?? []) {
       if (!readsSceneTime(binding.expr)) continue;
       const object = state.objects.get(binding.objectId);

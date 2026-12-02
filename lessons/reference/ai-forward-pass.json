@@ -1,0 +1,1330 @@
+{
+ "schemaVersion": 1,
+ "metadata": {
+  "lessonId": "ref-ai-forward-pass",
+  "revision": 1,
+  "title": "A neural network, one step at a time",
+  "locale": "en-IN",
+  "classLevel": 11,
+  "subject": "Artificial intelligence",
+  "chapter": "Neural networks",
+  "division": "A",
+  "objectives": [
+   "Follow numbers through a small network (weights, sums, ReLU, output)",
+   "Explain why a ReLU node can switch off",
+   "Tell inference from training"
+  ],
+  "sourceRefs": [
+   "Standard feed-forward network with ReLU activation (any introductory machine-learning text); weights chosen by the lesson author, not trained",
+   "Expressions verified against an independent forward pass at 1,089 input/weight combinations"
+  ],
+  "layout": 0
+ },
+ "main": [
+  "forward",
+  "check"
+ ],
+ "scenes": [
+  {
+   "id": "forward",
+   "title": "A forward pass",
+   "durationTicks": 560,
+   "view": [
+    800,
+    600
+   ],
+   "events": [
+    {
+     "tick": 0,
+     "op": "ADD",
+     "id": "heading",
+     "kind": "reflowText",
+     "geom": [
+      1,
+      0,
+      "A neural network, one step at a time"
+     ]
+    },
+    {
+     "tick": 0,
+     "op": "ADD",
+     "id": "explain",
+     "kind": "reflowText",
+     "geom": [
+      2,
+      0,
+      "A neural network is a chain of small calculations. Each circle holds a number. We will follow the numbers from left to right."
+     ]
+    },
+    {
+     "tick": 10,
+     "op": "ADD",
+     "id": "n-x1",
+     "kind": "circle",
+     "geom": [
+      110,
+      200,
+      34
+     ],
+     "style": {
+      "width": 4,
+      "fill": "#E3F2FD"
+     }
+    },
+    {
+     "tick": 10,
+     "op": "ADD",
+     "id": "n-x2",
+     "kind": "circle",
+     "geom": [
+      110,
+      420,
+      24
+     ],
+     "style": {
+      "width": 4,
+      "fill": "#E3F2FD"
+     }
+    },
+    {
+     "tick": 10,
+     "op": "ADD",
+     "id": "lbl-inputs",
+     "kind": "diagramText",
+     "geom": [
+      110,
+      85,
+      "inputs",
+      1
+     ],
+     "style": {
+      "fontSize": [
+       1,
+       28
+      ]
+     }
+    },
+    {
+     "tick": 10,
+     "op": "SET_TEXT",
+     "id": "explain",
+     "text": "On the left are the inputs, the numbers we give the network. The size of each circle grows with its number."
+    },
+    {
+     "tick": 40,
+     "op": "ADD",
+     "id": "n-h1",
+     "kind": "circle",
+     "geom": [
+      400,
+      200,
+      34
+     ],
+     "style": {
+      "width": 4
+     }
+    },
+    {
+     "tick": 40,
+     "op": "ADD",
+     "id": "n-h2",
+     "kind": "circle",
+     "geom": [
+      400,
+      420,
+      24
+     ],
+     "style": {
+      "width": 4
+     }
+    },
+    {
+     "tick": 40,
+     "op": "ADD",
+     "id": "lbl-hidden",
+     "kind": "diagramText",
+     "geom": [
+      400,
+      38,
+      "hidden layer",
+      1
+     ],
+     "style": {
+      "fontSize": [
+       1,
+       28
+      ]
+     }
+    },
+    {
+     "tick": 40,
+     "op": "ADD",
+     "id": "n-out",
+     "kind": "circle",
+     "geom": [
+      690,
+      310,
+      30
+     ],
+     "style": {
+      "width": 4,
+      "fill": "#E3F2FD"
+     }
+    },
+    {
+     "tick": 40,
+     "op": "ADD",
+     "id": "lbl-output",
+     "kind": "diagramText",
+     "geom": [
+      690,
+      215,
+      "output",
+      1
+     ],
+     "style": {
+      "fontSize": [
+       1,
+       28
+      ]
+     }
+    },
+    {
+     "tick": 40,
+     "op": "SET_TEXT",
+     "id": "explain",
+     "text": "In the middle is a hidden layer, and on the right the output, the network’s answer."
+    },
+    {
+     "tick": 70,
+     "op": "ADD",
+     "id": "e-x1-h1",
+     "kind": "line",
+     "geom": [
+      110,
+      200,
+      400,
+      200
+     ],
+     "style": {
+      "width": 3
+     }
+    },
+    {
+     "tick": 70,
+     "op": "ADD",
+     "id": "e-x1-h2",
+     "kind": "line",
+     "geom": [
+      110,
+      200,
+      400,
+      420
+     ],
+     "style": {
+      "width": 3
+     }
+    },
+    {
+     "tick": 70,
+     "op": "ADD",
+     "id": "e-x2-h1",
+     "kind": "line",
+     "geom": [
+      110,
+      420,
+      400,
+      200
+     ],
+     "style": {
+      "width": 3
+     }
+    },
+    {
+     "tick": 70,
+     "op": "ADD",
+     "id": "e-x2-h2",
+     "kind": "line",
+     "geom": [
+      110,
+      420,
+      400,
+      420
+     ],
+     "style": {
+      "width": 3
+     }
+    },
+    {
+     "tick": 70,
+     "op": "ADD",
+     "id": "e-h1-out",
+     "kind": "line",
+     "geom": [
+      400,
+      200,
+      690,
+      310
+     ],
+     "style": {
+      "width": 3
+     }
+    },
+    {
+     "tick": 70,
+     "op": "ADD",
+     "id": "e-h2-out",
+     "kind": "line",
+     "geom": [
+      400,
+      420,
+      690,
+      310
+     ],
+     "style": {
+      "width": 3
+     }
+    },
+    {
+     "tick": 70,
+     "op": "ADD",
+     "id": "wl-x1-h1",
+     "kind": "numericLabel",
+     "geom": [
+      235,
+      188,
+      1000,
+      1,
+      "",
+      ""
+     ],
+     "style": {
+      "fontSize": [
+       1,
+       26
+      ]
+     }
+    },
+    {
+     "tick": 70,
+     "op": "ADD",
+     "id": "wl-x1-h2",
+     "kind": "diagramText",
+     "geom": [
+      200,
+      255,
+      "-1",
+      0
+     ],
+     "style": {
+      "fontSize": [
+       1,
+       26
+      ]
+     }
+    },
+    {
+     "tick": 70,
+     "op": "ADD",
+     "id": "wl-x2-h1",
+     "kind": "diagramText",
+     "geom": [
+      200,
+      391,
+      "0.5",
+      0
+     ],
+     "style": {
+      "fontSize": [
+       1,
+       26
+      ]
+     }
+    },
+    {
+     "tick": 70,
+     "op": "ADD",
+     "id": "wl-x2-h2",
+     "kind": "diagramText",
+     "geom": [
+      235,
+      448,
+      "1",
+      0
+     ],
+     "style": {
+      "fontSize": [
+       1,
+       26
+      ]
+     }
+    },
+    {
+     "tick": 70,
+     "op": "ADD",
+     "id": "wl-h1-out",
+     "kind": "diagramText",
+     "geom": [
+      520,
+      236,
+      "0.8",
+      0
+     ],
+     "style": {
+      "fontSize": [
+       1,
+       26
+      ]
+     }
+    },
+    {
+     "tick": 70,
+     "op": "ADD",
+     "id": "wl-h2-out",
+     "kind": "diagramText",
+     "geom": [
+      520,
+      405,
+      "0.6",
+      0
+     ],
+     "style": {
+      "fontSize": [
+       1,
+       26
+      ]
+     }
+    },
+    {
+     "tick": 70,
+     "op": "SET_TEXT",
+     "id": "explain",
+     "text": "Each line carries a number called a weight. A value travelling along a line is multiplied by that weight. The weights are fixed numbers here."
+    },
+    {
+     "tick": 110,
+     "op": "ADD",
+     "id": "v-x1",
+     "kind": "numericLabel",
+     "geom": [
+      60,
+      140,
+      1000,
+      1,
+      "x1 = ",
+      ""
+     ],
+     "style": {
+      "fontSize": [
+       1,
+       28
+      ]
+     }
+    },
+    {
+     "tick": 110,
+     "op": "ADD",
+     "id": "v-x2",
+     "kind": "numericLabel",
+     "geom": [
+      60,
+      503,
+      0,
+      1,
+      "x2 = ",
+      ""
+     ],
+     "style": {
+      "fontSize": [
+       1,
+       28
+      ]
+     }
+    },
+    {
+     "tick": 110,
+     "op": "SET_TEXT",
+     "id": "explain",
+     "text": "Example: the inputs are x1 = 1 and x2 = 0."
+    },
+    {
+     "tick": 140,
+     "op": "HIGHLIGHT",
+     "id": "e-x1-h1",
+     "color": "orange",
+     "width": 8,
+     "duration": 30
+    },
+    {
+     "tick": 140,
+     "op": "HIGHLIGHT",
+     "id": "e-x2-h1",
+     "color": "orange",
+     "width": 8,
+     "duration": 30
+    },
+    {
+     "tick": 140,
+     "op": "SET_TEXT",
+     "id": "explain",
+     "text": "Hidden node 1 adds up its weighted inputs: z1 = 1 × 1 + 0.5 × 0 = 1.0. Then ReLU keeps positive numbers as they are, so h1 = 1.0."
+    },
+    {
+     "tick": 150,
+     "op": "ADD",
+     "id": "v-z1",
+     "kind": "numericLabel",
+     "geom": [
+      315,
+      92,
+      1000,
+      2,
+      "z1 = ",
+      ""
+     ],
+     "style": {
+      "fontSize": [
+       1,
+       28
+      ]
+     }
+    },
+    {
+     "tick": 150,
+     "op": "ADD",
+     "id": "v-h1",
+     "kind": "numericLabel",
+     "geom": [
+      315,
+      138,
+      1000,
+      2,
+      "h1 = ",
+      ""
+     ],
+     "style": {
+      "fontSize": [
+       1,
+       28
+      ]
+     }
+    },
+    {
+     "tick": 200,
+     "op": "HIGHLIGHT",
+     "id": "e-x1-h2",
+     "color": "orange",
+     "width": 8,
+     "duration": 30
+    },
+    {
+     "tick": 200,
+     "op": "HIGHLIGHT",
+     "id": "e-x2-h2",
+     "color": "orange",
+     "width": 8,
+     "duration": 30
+    },
+    {
+     "tick": 200,
+     "op": "SET_TEXT",
+     "id": "explain",
+     "text": "Hidden node 2 adds its weighted inputs plus a bias of 0.5: z2 = −1 × 1 + 1 × 0 + 0.5 = -0.5. ReLU turns any negative number into 0, so h2 = 0. This node is “switched off” for these inputs."
+    },
+    {
+     "tick": 210,
+     "op": "ADD",
+     "id": "v-z2",
+     "kind": "numericLabel",
+     "geom": [
+      315,
+      490,
+      -500,
+      2,
+      "z2 = ",
+      ""
+     ],
+     "style": {
+      "fontSize": [
+       1,
+       28
+      ]
+     }
+    },
+    {
+     "tick": 210,
+     "op": "ADD",
+     "id": "v-h2",
+     "kind": "numericLabel",
+     "geom": [
+      315,
+      532,
+      0,
+      2,
+      "h2 = ",
+      ""
+     ],
+     "style": {
+      "fontSize": [
+       1,
+       28
+      ]
+     }
+    },
+    {
+     "tick": 260,
+     "op": "HIGHLIGHT",
+     "id": "e-h1-out",
+     "color": "blue",
+     "width": 8,
+     "duration": 30
+    },
+    {
+     "tick": 260,
+     "op": "HIGHLIGHT",
+     "id": "e-h2-out",
+     "color": "blue",
+     "width": 8,
+     "duration": 30
+    },
+    {
+     "tick": 260,
+     "op": "SET_TEXT",
+     "id": "explain",
+     "text": "The output adds 0.8 × h1 + 0.6 × h2 and a bias of −0.2: 0.8 × 1 + 0.6 × 0 − 0.2 = 0.6. Following numbers through the network like this is called a forward pass."
+    },
+    {
+     "tick": 270,
+     "op": "ADD",
+     "id": "v-out",
+     "kind": "numericLabel",
+     "geom": [
+      600,
+      395,
+      600,
+      2,
+      "out = ",
+      ""
+     ],
+     "style": {
+      "fontSize": [
+       1,
+       28
+      ]
+     }
+    },
+    {
+     "tick": 320,
+     "op": "SET_TEXT",
+     "id": "explain",
+     "text": "Running a network with fixed weights is inference. Training is a different process that adjusts the weights from examples. You are not training anything here. Also, this output is only a number, not a probability or a decision."
+    },
+    {
+     "tick": 380,
+     "op": "SET_TEXT",
+     "id": "explain",
+     "text": "Predict: if you make the weight on the top edge negative, what happens to h1 and to the output? Then test it."
+    },
+    {
+     "tick": 400,
+     "op": "SIM_START",
+     "sim": "nn",
+     "policy": 1
+    },
+    {
+     "tick": 400,
+     "op": "SET_TEXT",
+     "id": "explain",
+     "text": "Change the inputs x1 and x2 and the top weight w. Watch the circles, z, h and the output. Press Continue when you are ready."
+    },
+    {
+     "tick": 470,
+     "op": "SET_TEXT",
+     "id": "explain",
+     "text": "Try a very negative w: h1 becomes 0 and stays 0 however big x1 is. When a ReLU node is off, it passes no information forward."
+    }
+   ]
+  },
+  {
+   "id": "check",
+   "title": "Check your understanding",
+   "durationTicks": 90,
+   "view": [
+    800,
+    600
+   ],
+   "events": [
+    {
+     "tick": 0,
+     "op": "ADD",
+     "id": "check-heading",
+     "kind": "reflowText",
+     "geom": [
+      1,
+      0,
+      "Check your understanding"
+     ]
+    },
+    {
+     "tick": 5,
+     "op": "QUESTION_SHOW",
+     "question": "q-output",
+     "policy": 0
+    },
+    {
+     "tick": 45,
+     "op": "QUESTION_SHOW",
+     "question": "q-training",
+     "policy": 0
+    }
+   ]
+  }
+ ],
+ "questions": [
+  {
+   "id": "q-output",
+   "kind": 1,
+   "prompt": "The inputs are x1 = 1 and x2 = 0 with w = 1. What is the output of the network?",
+   "options": [
+    "0.6",
+    "0.3",
+    "0.8",
+    "1.4"
+   ],
+   "correct": 0,
+   "concept": "forward-pass",
+   "explanation": "h1 = ReLU(1) = 1. For h2, z2 = −0.5, and ReLU makes it 0. Output = 0.8 × 1 + 0.6 × 0 − 0.2 = 0.6. If you forget ReLU you get 0.3, if you forget the output bias you get 0.8."
+  },
+  {
+   "id": "q-training",
+   "kind": 1,
+   "prompt": "You move the weight slider and watch the output change. Is the network learning?",
+   "options": [
+    "No. You are running a different set of weights; learning means an automatic process adjusts weights from examples",
+    "Yes, changing a weight is what learning is",
+    "Yes, because the output changed",
+    "No, because the network has no weights"
+   ],
+   "correct": 0,
+   "concept": "training-vs-inference",
+   "explanation": "The output changes because you changed an input to the calculation, a weight. Training would use many examples and a rule to change the weights automatically so the outputs improve. Here nothing measures whether the output is right, so no learning happens."
+  }
+ ],
+ "assets": [],
+ "simulations": [
+  {
+   "id": "nn",
+   "templateId": 5,
+   "description": "Neural network inputs and one weight",
+   "variables": [
+    [
+     0,
+     "Input x1",
+     0,
+     1000,
+     100,
+     1000
+    ],
+    [
+     1,
+     "Input x2",
+     0,
+     1000,
+     100,
+     0
+    ],
+    [
+     2,
+     "Weight w (x1 to h1)",
+     -2000,
+     2000,
+     500,
+     1000
+    ]
+   ],
+   "bindings": [
+    [
+     "n-x1",
+     3,
+     [
+      2,
+      [
+       0,
+       24000
+      ],
+      [
+       4,
+       [
+        0,
+        10000
+       ],
+       [
+        1,
+        0
+       ]
+      ]
+     ]
+    ],
+    [
+     "n-x2",
+     3,
+     [
+      2,
+      [
+       0,
+       24000
+      ],
+      [
+       4,
+       [
+        0,
+        10000
+       ],
+       [
+        1,
+        1
+       ]
+      ]
+     ]
+    ],
+    [
+     "n-h1",
+     3,
+     [
+      2,
+      [
+       0,
+       24000
+      ],
+      [
+       4,
+       [
+        0,
+        10000
+       ],
+       [
+        10,
+        [
+         0,
+         0
+        ],
+        [
+         2,
+         [
+          2,
+          [
+           4,
+           [
+            1,
+            2
+           ],
+           [
+            1,
+            0
+           ]
+          ],
+          [
+           4,
+           [
+            0,
+            500
+           ],
+           [
+            1,
+            1
+           ]
+          ]
+         ],
+         [
+          0,
+          0
+         ]
+        ]
+       ]
+      ]
+     ]
+    ],
+    [
+     "n-h2",
+     3,
+     [
+      2,
+      [
+       0,
+       24000
+      ],
+      [
+       4,
+       [
+        0,
+        10000
+       ],
+       [
+        10,
+        [
+         0,
+         0
+        ],
+        [
+         2,
+         [
+          2,
+          [
+           4,
+           [
+            0,
+            -1000
+           ],
+           [
+            1,
+            0
+           ]
+          ],
+          [
+           4,
+           [
+            0,
+            1000
+           ],
+           [
+            1,
+            1
+           ]
+          ]
+         ],
+         [
+          0,
+          500
+         ]
+        ]
+       ]
+      ]
+     ]
+    ],
+    [
+     "n-out",
+     3,
+     [
+      2,
+      [
+       0,
+       24000
+      ],
+      [
+       4,
+       [
+        0,
+        10000
+       ],
+       [
+        2,
+        [
+         3,
+         [
+          2,
+          [
+           4,
+           [
+            0,
+            800
+           ],
+           [
+            10,
+            [
+             0,
+             0
+            ],
+            [
+             2,
+             [
+              2,
+              [
+               4,
+               [
+                1,
+                2
+               ],
+               [
+                1,
+                0
+               ]
+              ],
+              [
+               4,
+               [
+                0,
+                500
+               ],
+               [
+                1,
+                1
+               ]
+              ]
+             ],
+             [
+              0,
+              0
+             ]
+            ]
+           ]
+          ],
+          [
+           4,
+           [
+            0,
+            600
+           ],
+           [
+            10,
+            [
+             0,
+             0
+            ],
+            [
+             2,
+             [
+              2,
+              [
+               4,
+               [
+                0,
+                -1000
+               ],
+               [
+                1,
+                0
+               ]
+              ],
+              [
+               4,
+               [
+                0,
+                1000
+               ],
+               [
+                1,
+                1
+               ]
+              ]
+             ],
+             [
+              0,
+              500
+             ]
+            ]
+           ]
+          ]
+         ],
+         [
+          0,
+          200
+         ]
+        ],
+        [
+         0,
+         0
+        ]
+       ]
+      ]
+     ]
+    ],
+    [
+     "wl-x1-h1",
+     13,
+     [
+      1,
+      2
+     ]
+    ],
+    [
+     "v-x1",
+     13,
+     [
+      1,
+      0
+     ]
+    ],
+    [
+     "v-x2",
+     13,
+     [
+      1,
+      1
+     ]
+    ],
+    [
+     "v-z1",
+     13,
+     [
+      2,
+      [
+       2,
+       [
+        4,
+        [
+         1,
+         2
+        ],
+        [
+         1,
+         0
+        ]
+       ],
+       [
+        4,
+        [
+         0,
+         500
+        ],
+        [
+         1,
+         1
+        ]
+       ]
+      ],
+      [
+       0,
+       0
+      ]
+     ]
+    ],
+    [
+     "v-h1",
+     13,
+     [
+      10,
+      [
+       0,
+       0
+      ],
+      [
+       2,
+       [
+        2,
+        [
+         4,
+         [
+          1,
+          2
+         ],
+         [
+          1,
+          0
+         ]
+        ],
+        [
+         4,
+         [
+          0,
+          500
+         ],
+         [
+          1,
+          1
+         ]
+        ]
+       ],
+       [
+        0,
+        0
+       ]
+      ]
+     ]
+    ],
+    [
+     "v-z2",
+     13,
+     [
+      2,
+      [
+       2,
+       [
+        4,
+        [
+         0,
+         -1000
+        ],
+        [
+         1,
+         0
+        ]
+       ],
+       [
+        4,
+        [
+         0,
+         1000
+        ],
+        [
+         1,
+         1
+        ]
+       ]
+      ],
+      [
+       0,
+       500
+      ]
+     ]
+    ],
+    [
+     "v-h2",
+     13,
+     [
+      10,
+      [
+       0,
+       0
+      ],
+      [
+       2,
+       [
+        2,
+        [
+         4,
+         [
+          0,
+          -1000
+         ],
+         [
+          1,
+          0
+         ]
+        ],
+        [
+         4,
+         [
+          0,
+          1000
+         ],
+         [
+          1,
+          1
+         ]
+        ]
+       ],
+       [
+        0,
+        500
+       ]
+      ]
+     ]
+    ],
+    [
+     "v-out",
+     13,
+     [
+      2,
+      [
+       3,
+       [
+        2,
+        [
+         4,
+         [
+          0,
+          800
+         ],
+         [
+          10,
+          [
+           0,
+           0
+          ],
+          [
+           2,
+           [
+            2,
+            [
+             4,
+             [
+              1,
+              2
+             ],
+             [
+              1,
+              0
+             ]
+            ],
+            [
+             4,
+             [
+              0,
+              500
+             ],
+             [
+              1,
+              1
+             ]
+            ]
+           ],
+           [
+            0,
+            0
+           ]
+          ]
+         ]
+        ],
+        [
+         4,
+         [
+          0,
+          600
+         ],
+         [
+          10,
+          [
+           0,
+           0
+          ],
+          [
+           2,
+           [
+            2,
+            [
+             4,
+             [
+              0,
+              -1000
+             ],
+             [
+              1,
+              0
+             ]
+            ],
+            [
+             4,
+             [
+              0,
+              1000
+             ],
+             [
+              1,
+              1
+             ]
+            ]
+           ],
+           [
+            0,
+            500
+           ]
+          ]
+         ]
+        ]
+       ],
+       [
+        0,
+        200
+       ]
+      ],
+      [
+       0,
+       0
+      ]
+     ]
+    ]
+   ]
+  }
+ ],
+ "narration": []
+}

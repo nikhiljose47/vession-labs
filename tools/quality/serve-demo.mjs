@@ -27,6 +27,7 @@ function allowedPath(pathname) {
   if (pathname === '/local/geometry-explorers.ves') return pathname.slice(1);
   if (pathname === '/local/graph-classification.ves') return pathname.slice(1);
   if (pathname === '/local/motion-solids-demo.ves') return pathname.slice(1);
+  if (/^\/local\/reference\/[a-z0-9-]{1,64}\.ves$/.test(pathname)) return pathname.slice(1); // reference lessons (git-ignored local/)
   if (/^\/local\/audio\/export\/[A-Za-z0-9._-]{1,64}\/(lesson\.ves|manifest\.json|assets\/[0-9a-f]{64})$/.test(pathname)) return pathname.slice(1);
   const match = /^\/packages\/(protocol|codec|runtime|player)\/dist\/[A-Za-z0-9_./-]+\.m?js$/.exec(pathname);
   return match ? pathname.slice(1) : null;

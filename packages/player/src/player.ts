@@ -1,4 +1,4 @@
-import { QuestionKind, Region, SimTemplate, type IrLesson, type IrQuestion } from '@vession/protocol';
+import { isCircuit, QuestionKind, Region, SimTemplate, type IrLesson, type IrQuestion } from '@vession/protocol';
 import { createGraphPreview } from './graph-preview.js';
 import { buildRenderPlan, PlaybackController, PlayerStatus, SvgRenderer, type Camera, type CameraView, type PlaybackFrame } from '@vession/runtime';
 import { InteractionController } from './interaction.js';
@@ -673,9 +673,8 @@ export class VessionPlayer {
     }
     const finalPlan = buildRenderPlan(frame.state, {
       orientationOverrides: this.three.orientations,
-      geometryOf: object => {
-        const geom = sampleObject(frame.state, object, frame.sceneTick, this.lesson.strings,
-          this.reducedMotionOverride ?? this.motionPreference?.matches ?? false).geom;
+      geometryOf: (object, sampled) => {
+        const geom = sampled.geom; // carries derived simulation output (R01)
         if (object.type !== ObjectType.PRIMITIVE_3D || !Array.isArray(geom) || geom[4] !== 6 || !Array.isArray(geom[5])) return geom;
         const edges = this.models.get(Number(geom[5][0]));
         return edges ? [...geom.slice(0, 5), [edges]] : geom;
@@ -735,7 +734,8 @@ export class VessionPlayer {
   }
 
   private updateSimulations(frame: PlaybackFrame): void {
-    const active = [...frame.state.simulations.entries()];
+    // Physics playback parameters have template-specific scales and are fixed, not generic milli sliders.
+    const active = [...frame.state.simulations.entries()].filter(([, run]) => !run.projectile && !run.oscillation && !run.contact);
     const signature = active.map(([id]) => {
       const sim = this.lesson.simulations.find((item) => item.id === id);
       return sim ? `${id}:${sim.variables.map((v) => v.varId).join(',')}` : String(id);
@@ -774,7 +774,8 @@ export class VessionPlayer {
           this.geometryPreviews.set(simId, preview);
           card.append(preview.node);
         }
-        for (const variable of sim.variables) {
+        // ADR 0048: circuit parameters and outputs are fixed; no controls, only the labels the lesson binds.
+        for (const variable of isCircuit(sim.templateId) ? [] : sim.variables) {
           const label = doc.createElement('div');
           label.className = 'vp-simulation-variable';
           const name = doc.createElement('span');

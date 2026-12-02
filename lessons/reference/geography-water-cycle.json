@@ -1,0 +1,451 @@
+{
+ "schemaVersion": 1,
+ "metadata": {
+  "lessonId": "ref-geography-water-cycle",
+  "revision": 1,
+  "title": "A route through the water cycle",
+  "locale": "en-IN",
+  "classLevel": 7,
+  "subject": "Geography",
+  "chapter": "Water on Earth",
+  "division": "A",
+  "objectives": [
+   "Name evaporation, condensation and precipitation",
+   "Trace runoff and infiltration after water reaches land",
+   "Explain that the water cycle has many connected routes"
+  ],
+  "sourceRefs": [
+   "U.S. Geological Survey, Water Cycle: https://www.usgs.gov/special-topics/water-science-school/science/water-cycle",
+   "U.S. Geological Survey, Evaporation and the Water Cycle: https://www.usgs.gov/water-science-school/science/evaporation-and-water-cycle"
+  ],
+  "layout": 0
+ },
+ "main": [
+  "route",
+  "check"
+ ],
+ "scenes": [
+  {
+   "id": "route",
+   "title": "A route through the water cycle",
+   "durationTicks": 330,
+   "view": [
+    800,
+    420
+   ],
+   "events": [
+    {
+     "tick": 0,
+     "op": "ADD",
+     "id": "heading",
+     "kind": "reflowText",
+     "geom": [
+      1,
+      0,
+      "Follow one water parcel"
+     ]
+    },
+    {
+     "tick": 0,
+     "op": "ADD",
+     "id": "explain",
+     "kind": "reflowText",
+     "geom": [
+      2,
+      0,
+      "Where can water go after it leaves the ocean? Trace one simplified route through the water cycle."
+     ]
+    },
+    {
+     "tick": 20,
+     "op": "ADD",
+     "id": "ocean",
+     "kind": "diagramText",
+     "geom": [
+      80,
+      220,
+      "Ocean",
+      1
+     ],
+     "style": {
+      "fontSize": [
+       1,
+       34
+      ]
+     }
+    },
+    {
+     "tick": 20,
+     "op": "ADD",
+     "id": "air",
+     "kind": "diagramText",
+     "geom": [
+      240,
+      220,
+      "Air and cloud",
+      1
+     ],
+     "style": {
+      "fontSize": [
+       1,
+       34
+      ]
+     }
+    },
+    {
+     "tick": 20,
+     "op": "ADD",
+     "id": "land",
+     "kind": "diagramText",
+     "geom": [
+      400,
+      220,
+      "Land",
+      1
+     ],
+     "style": {
+      "fontSize": [
+       1,
+       34
+      ]
+     }
+    },
+    {
+     "tick": 20,
+     "op": "ADD",
+     "id": "river",
+     "kind": "diagramText",
+     "geom": [
+      560,
+      220,
+      "River and ground",
+      1
+     ],
+     "style": {
+      "fontSize": [
+       1,
+       34
+      ]
+     }
+    },
+    {
+     "tick": 20,
+     "op": "ADD",
+     "id": "return",
+     "kind": "diagramText",
+     "geom": [
+      720,
+      220,
+      "Ocean",
+      1
+     ],
+     "style": {
+      "fontSize": [
+       1,
+       34
+      ]
+     }
+    },
+    {
+     "tick": 40,
+     "op": "ADD",
+     "id": "route-1",
+     "kind": "arrow",
+     "geom": [
+      105,
+      270,
+      215,
+      270,
+      12
+     ]
+    },
+    {
+     "tick": 40,
+     "op": "ADD",
+     "id": "route-2",
+     "kind": "arrow",
+     "geom": [
+      265,
+      270,
+      375,
+      270,
+      12
+     ]
+    },
+    {
+     "tick": 40,
+     "op": "ADD",
+     "id": "route-3",
+     "kind": "arrow",
+     "geom": [
+      425,
+      270,
+      535,
+      270,
+      12
+     ]
+    },
+    {
+     "tick": 40,
+     "op": "ADD",
+     "id": "route-4",
+     "kind": "arrow",
+     "geom": [
+      585,
+      270,
+      695,
+      270,
+      12
+     ]
+    },
+    {
+     "tick": 55,
+     "op": "ADD",
+     "id": "evaporate",
+     "kind": "diagramText",
+     "geom": [
+      160,
+      320,
+      "evaporation",
+      1
+     ],
+     "style": {
+      "fontSize": [
+       1,
+       28
+      ]
+     }
+    },
+    {
+     "tick": 55,
+     "op": "ADD",
+     "id": "condense",
+     "kind": "diagramText",
+     "geom": [
+      320,
+      320,
+      "condensation",
+      1
+     ],
+     "style": {
+      "fontSize": [
+       1,
+       28
+      ]
+     }
+    },
+    {
+     "tick": 55,
+     "op": "ADD",
+     "id": "precipitate",
+     "kind": "diagramText",
+     "geom": [
+      480,
+      320,
+      "precipitation",
+      1
+     ],
+     "style": {
+      "fontSize": [
+       1,
+       28
+      ]
+     }
+    },
+    {
+     "tick": 55,
+     "op": "ADD",
+     "id": "flow",
+     "kind": "diagramText",
+     "geom": [
+      640,
+      320,
+      "runoff / infiltration",
+      1
+     ],
+     "style": {
+      "fontSize": [
+       1,
+       28
+      ]
+     }
+    },
+    {
+     "tick": 70,
+     "op": "ADD",
+     "id": "parcel",
+     "kind": "circle",
+     "geom": [
+      80,
+      270,
+      13
+     ],
+     "style": {
+      "fill": "black"
+     }
+    },
+    {
+     "tick": 90,
+     "op": "SET_TEXT",
+     "id": "explain",
+     "text": "Evaporation moves liquid water into the air as vapor. Cooling can condense vapor into droplets; precipitation returns water to Earth."
+    },
+    {
+     "tick": 140,
+     "op": "SET_TEXT",
+     "id": "explain",
+     "text": "Some water flows over land; some infiltrates into the ground. This diagram shows one route, not every path or store."
+    },
+    {
+     "tick": 185,
+     "op": "SET_TEXT",
+     "id": "explain",
+     "text": "Predict what happens after rainfall reaches land. Use the slider to trace the simplified route and check your idea."
+    },
+    {
+     "tick": 205,
+     "op": "SIM_START",
+     "sim": "water-route",
+     "policy": 1
+    },
+    {
+     "tick": 205,
+     "op": "SET_TEXT",
+     "id": "explain",
+     "text": "Move the parcel across the stages. The labels name the processes between stores. Press Continue when ready."
+    },
+    {
+     "tick": 270,
+     "op": "SET_TEXT",
+     "id": "explain",
+     "text": "Water can collect in rivers, soil, groundwater, ice and oceans. Energy from the Sun and gravity help move it through the cycle."
+    },
+    {
+     "tick": 270,
+     "op": "ADD",
+     "id": "note",
+     "kind": "diagramText",
+     "geom": [
+      400,
+      60,
+      "Schematic route; not to scale.",
+      1
+     ],
+     "style": {
+      "fontSize": [
+       1,
+       27
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "check",
+   "title": "Check your understanding",
+   "durationTicks": 90,
+   "view": [
+    800,
+    420
+   ],
+   "events": [
+    {
+     "tick": 0,
+     "op": "ADD",
+     "id": "check-heading",
+     "kind": "reflowText",
+     "geom": [
+      1,
+      0,
+      "Check your understanding"
+     ]
+    },
+    {
+     "tick": 5,
+     "op": "QUESTION_SHOW",
+     "question": "q-vapor",
+     "policy": 0
+    },
+    {
+     "tick": 45,
+     "op": "QUESTION_SHOW",
+     "question": "q-ground",
+     "policy": 0
+    }
+   ]
+  }
+ ],
+ "questions": [
+  {
+   "id": "q-vapor",
+   "kind": 1,
+   "prompt": "What process changes liquid water into water vapor?",
+   "options": [
+    "Condensation",
+    "Evaporation",
+    "Precipitation",
+    "Infiltration"
+   ],
+   "correct": 1,
+   "concept": "water-cycle-processes",
+   "explanation": "Evaporation changes liquid water into vapor. Condensation is the change from vapor to liquid droplets."
+  },
+  {
+   "id": "q-ground",
+   "kind": 1,
+   "prompt": "After water reaches land, which two routes are shown in this simplified diagram?",
+   "options": [
+    "Runoff and infiltration",
+    "Combustion and melting",
+    "Condensation and freezing",
+    "Only evaporation"
+   ],
+   "correct": 0,
+   "concept": "water-cycle-stores",
+   "explanation": "Some water flows over land as runoff; some infiltrates into the ground. The diagram is simplified and does not show every route."
+  }
+ ],
+ "assets": [],
+ "simulations": [
+  {
+   "id": "water-route",
+   "templateId": 5,
+   "description": "Trace one simplified route through the water cycle",
+   "variables": [
+    [
+     0,
+     "Water parcel stage",
+     0,
+     4000,
+     1000,
+     0
+    ]
+   ],
+   "bindings": [
+    [
+     "parcel",
+     1,
+     [
+      2,
+      [
+       0,
+       80000
+      ],
+      [
+       4,
+       [
+        0,
+        160000
+       ],
+       [
+        1,
+        0
+       ]
+      ]
+     ]
+    ]
+   ]
+  }
+ ],
+ "narration": []
+}

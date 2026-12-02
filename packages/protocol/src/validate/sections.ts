@@ -1,7 +1,11 @@
+import { isContactMotion, contactParameters } from '../contact.js';
 import { isCapability, MANDATORY_CAPABILITIES, OPTIONAL_CAPABILITIES } from '../capabilities.js';
 import type { IrNarration } from '../ir.js';
 import { LIMITS } from '../limits.js';
-import { AssetKind, QuestionKind } from '../objects.js';
+import { AssetKind, QuestionKind, SimTemplate } from '../objects.js';
+import { projectileParameters } from '../projectile.js';
+import { isOscillation, oscillationParameters } from '../oscillation.js';
+import { circuitNetlist, isCircuit } from '../circuit.js';
 import { checkExpr } from './expr.js';
 import { hasLoneSurrogate } from '../cbor.js';
 import { type Ctx, isArr, isInt, isU32, onGrid } from './context.js';
@@ -168,13 +172,34 @@ export function checkQuestions(ctx: Ctx): void {
 
 export function checkSimulations(ctx: Ctx): void {
   const { simulations } = ctx.lesson;
+  for (const template of [SimTemplate.SPRING_HARMONIC, SimTemplate.PENDULUM_SMALL_ANGLE, SimTemplate.BRAKING, SimTemplate.BOUNCING_BALL]) {
+    if (simulations.filter((s) => s.templateId === template).length > 1) ctx.err('LIMIT_EXCEEDED', '/simulations', `Only one physics simulation of template ${template} is supported per lesson`);
+  }
+  if (simulations.filter((s) => isCircuit(s.templateId)).length > 1) ctx.err('LIMIT_EXCEEDED', '/simulations', 'Only one circuit is supported per lesson');
+  if (simulations.filter((s) => s.templateId === SimTemplate.PROJECTILE).length > 1) ctx.err('LIMIT_EXCEEDED', '/simulations', 'Only one projectile is supported per lesson');
   if (simulations.length > LIMITS.maxSimulations) ctx.err('LIMIT_EXCEEDED', '/simulations', 'too many simulations');
   const ids = new Set<number>();
   simulations.forEach((s, i) => {
     const p = `/simulations/${i}`;
     if (!isU32(s.id) || ids.has(s.id)) ctx.err('SCHEMA_INVALID', `${p}/id`, 'simulation id must be unique');
     ids.add(s.id);
-    if (!isInt(s.templateId) || s.templateId < 1 || s.templateId > 5) ctx.err('SCHEMA_INVALID', `${p}/templateId`, 'template must be 1..5');
+    if (!isInt(s.templateId) || !Object.values(SimTemplate).includes(s.templateId as typeof SimTemplate[keyof typeof SimTemplate])) ctx.err('SCHEMA_INVALID', `${p}/templateId`, 'template must be 1..10 or 15');
+    if (isContactMotion(s.templateId)) {
+      try { contactParameters(s); }
+      catch (error) { ctx.err('SEMANTIC_INVALID', p, error instanceof Error ? error.message : 'Invalid contact motion'); }
+    }
+    if (isCircuit(s.templateId)) {
+      try { circuitNetlist(s); }
+      catch (error) { ctx.err('SEMANTIC_INVALID', p, error instanceof Error ? error.message : 'Invalid circuit'); }
+    }
+    if (isOscillation(s.templateId)) {
+      try { oscillationParameters(s); }
+      catch (error) { ctx.err('SEMANTIC_INVALID', p, error instanceof Error ? error.message : 'Invalid oscillation'); }
+    }
+    if (s.templateId === SimTemplate.PROJECTILE) {
+      try { projectileParameters(s); }
+      catch (error) { ctx.err('SEMANTIC_INVALID', p, error instanceof Error ? error.message : 'Invalid projectile'); }
+    }
     ctx.strRef(s.descriptionStringId, `${p}/descriptionStringId`);
     if (s.variables.length > LIMITS.maxSimVariables) ctx.err('LIMIT_EXCEEDED', `${p}/variables`, 'too many variables');
     if (s.bindings.length > LIMITS.maxSimBindings) ctx.err('LIMIT_EXCEEDED', `${p}/bindings`, 'too many bindings');

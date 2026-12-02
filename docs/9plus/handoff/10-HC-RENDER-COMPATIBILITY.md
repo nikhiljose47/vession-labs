@@ -1,0 +1,7 @@
+# H-C: clip, pivot and old-lesson compatibility review
+
+Work independently in a separate worktree. Read `AGENTS.md`, `README.md`, `docs/9plus/PROGRESS.md`, `docs/9plus/H7.1-review-clipshape-pivot.md`, ADR 0044, relevant rendering/protocol specs and existing tests. Preserve the user's staged, unstaged and untracked work: a new worktree needs a verified snapshot of required uncommitted files. Do not commit, push or deploy.
+
+Review and correct clipShape target deletion/lifetime, transforms, clipInset precedence, seek/snapshots and capability negotiation; review pivot pairing, rotation, anchors and old lesson byte compatibility. Examine group opacity and FOCUS changes for old-lesson behavior, and document the version/capability decision. Include the necessary pivot ADR if a wire/style change exists. Extend the existing renderer, validator and clock; do not change goldens to make tests pass.
+
+Add focused positive, negative and mounted-player seek tests, plus old-lesson compatibility tests. Attempt real-browser visual checks and report actual evidence or NOT RUN. Run focused tests, typecheck, lint and boundary audit. The owner deferred full `npm run check` to the final overall verification; report NOT RUN. Update relevant registry/reference only if necessary. Do not create a separate report: return a short status with changed files, command results, compatibility effects and limitations. Coordinate shared protocol/renderer files when integrating other agents' changes.

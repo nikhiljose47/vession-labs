@@ -16,6 +16,11 @@ export interface SourceExtendedStyle {
   gradientAngle?: number;
   clipInset?: number;
   maskOpacity?: number;
+  /** Id of an earlier shape with the same parent that clips this object (ADR 0044). */
+  clipShape?: string;
+  /** Rotation/scale pivot in parent coordinates; set both (ADR pending, capability rig1). */
+  pivotX?: number;
+  pivotY?: number;
 }
 
 export interface SourceStyle {

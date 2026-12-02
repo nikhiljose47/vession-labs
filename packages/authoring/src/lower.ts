@@ -239,7 +239,7 @@ class Lowerer {
           return this.geom(kind, v as CborValue[], path);
         }
         case 'style': {
-          const wire = this.style(v as SourceStyle | undefined, opcode === Op.PATCH_STYLE, path);
+          const wire = this.style(v as SourceStyle | undefined, opcode === Op.PATCH_STYLE, path, scene);
           styleFlags = wire.flags;
           return wire.values;
         }
@@ -296,7 +296,7 @@ class Lowerer {
     return out;
   }
 
-  private style(s: SourceStyle | undefined, allowNull: boolean, path: string): { flags: number; values: CborValue[] } {
+  private style(s: SourceStyle | undefined, allowNull: boolean, path: string, scene: SceneObjects): { flags: number; values: CborValue[] } {
     if (s === undefined) return { flags: 0, values: [] };
     const style: Style = {};
     if (s.color !== undefined) style.color = s.color === null ? null : this.color(s.color);
@@ -306,7 +306,7 @@ class Lowerer {
     if (s.rotation !== undefined) style.rotation = s.rotation;
     if (s.dash !== undefined) style.dash = s.dash;
     if (s.fontSize !== undefined) style.fontSize = s.fontSize;
-    if (s.extended !== undefined) style.extended = s.extended === null ? null : this.extended(s.extended, `${path}/extended`);
+    if (s.extended !== undefined) style.extended = s.extended === null ? null : this.extended(s.extended, `${path}/extended`, scene);
     try {
       return styleToWire(style, allowNull);
     } catch (x) {
@@ -316,7 +316,7 @@ class Lowerer {
     }
   }
 
-  private extended(ext: SourceExtendedStyle, path: string): Map<number, number> {
+  private extended(ext: SourceExtendedStyle, path: string, scene: SceneObjects): Map<number, number> {
     const out = new Map<number, number>();
     if (ext.fontWeight !== undefined) out.set(EXTENDED_KEYS.fontWeight, ext.fontWeight);
     if (ext.fontRole !== undefined) out.set(EXTENDED_KEYS.fontRole, ext.fontRole);
@@ -330,6 +330,9 @@ class Lowerer {
     if (ext.gradientAngle !== undefined) out.set(EXTENDED_KEYS.gradientAngle, ext.gradientAngle);
     if (ext.clipInset !== undefined) out.set(EXTENDED_KEYS.clipInset, ext.clipInset);
     if (ext.maskOpacity !== undefined) out.set(EXTENDED_KEYS.maskOpacity, ext.maskOpacity);
+    if (ext.pivotX !== undefined) out.set(EXTENDED_KEYS.pivotX, ext.pivotX);
+    if (ext.pivotY !== undefined) out.set(EXTENDED_KEYS.pivotY, ext.pivotY);
+    if (ext.clipShape !== undefined) out.set(EXTENDED_KEYS.clipShape, this.objRef(scene, ext.clipShape, `${path}/clipShape`));
     return out;
   }
 

@@ -1,0 +1,413 @@
+{
+  "generatedFrom": "packages/protocol CAPABILITIES; regenerate with `node tools/quality/capability-evidence.mjs`",
+  "rule": "quoted-name-reference-v2",
+  "disclaimer": "Name references only. Not proof a test ran, passed or exercises the capability; a person reviews the listed files.",
+  "summary": {
+    "total": 29,
+    "referenced": 24,
+    "unreferenced": [
+      "audio-tts",
+      "model3d",
+      "interaction2",
+      "vector2",
+      "assemblies"
+    ],
+    "referencedOnlyByFixture": []
+  },
+  "capabilities": [
+    {
+      "capability": "core2d",
+      "mandatory": true,
+      "status": "referenced",
+      "tests": [
+        "packages/authoring/test/compile.test.ts",
+        "packages/authoring/test/external-example.test.ts",
+        "packages/authoring/test/motion-demo.test.ts",
+        "packages/authoring/test/proposal.test.ts",
+        "packages/codec/test/envelope.test.ts",
+        "packages/codec/test/golden.test.ts",
+        "packages/codec/test/manifest.test.ts",
+        "packages/protocol/test/emit-particles.test.ts",
+        "packages/protocol/test/expr2.test.ts",
+        "packages/protocol/test/regressions.test.ts",
+        "packages/protocol/test/review-findings.test.ts",
+        "packages/protocol/test/validate.test.ts",
+        "packages/protocol/test/version.test.ts",
+        "packages/runtime/test/f-loader.test.ts",
+        "packages/runtime/test/f-rollback.test.ts",
+        "packages/runtime/test/particles.test.ts",
+        "packages/runtime/test/typography.test.ts"
+      ],
+      "fixtures": [
+        "packages/test-fixtures/golden/v1/features.ir.json",
+        "packages/test-fixtures/golden/v1/minimal.ir.json"
+      ]
+    },
+    {
+      "capability": "math",
+      "mandatory": false,
+      "status": "referenced",
+      "tests": [
+        "packages/codec/test/golden.test.ts",
+        "packages/protocol/test/validate.test.ts",
+        "packages/protocol/test/version.test.ts"
+      ],
+      "fixtures": [
+        "packages/test-fixtures/golden/v1/features.ir.json"
+      ]
+    },
+    {
+      "capability": "responsive",
+      "mandatory": true,
+      "status": "referenced",
+      "tests": [
+        "packages/authoring/test/compile.test.ts",
+        "packages/authoring/test/external-example.test.ts",
+        "packages/authoring/test/proposal.test.ts",
+        "packages/codec/test/envelope.test.ts",
+        "packages/codec/test/golden.test.ts",
+        "packages/codec/test/manifest.test.ts",
+        "packages/protocol/test/emit-particles.test.ts",
+        "packages/protocol/test/expr2.test.ts",
+        "packages/protocol/test/regressions.test.ts",
+        "packages/protocol/test/review-findings.test.ts",
+        "packages/protocol/test/validate.test.ts",
+        "packages/protocol/test/version.test.ts",
+        "packages/runtime/test/f-loader.test.ts",
+        "packages/runtime/test/f-rollback.test.ts",
+        "packages/runtime/test/particles.test.ts",
+        "packages/runtime/test/typography.test.ts"
+      ],
+      "fixtures": [
+        "packages/test-fixtures/golden/v1/features.ir.json",
+        "packages/test-fixtures/golden/v1/minimal.ir.json"
+      ]
+    },
+    {
+      "capability": "audio-recorded",
+      "mandatory": false,
+      "status": "referenced",
+      "tests": [
+        "packages/codec/test/envelope.test.ts"
+      ],
+      "fixtures": []
+    },
+    {
+      "capability": "audio-tts",
+      "mandatory": false,
+      "status": "unreferenced",
+      "tests": [],
+      "fixtures": []
+    },
+    {
+      "capability": "images",
+      "mandatory": false,
+      "status": "referenced",
+      "tests": [
+        "packages/authoring/test/compile.test.ts",
+        "packages/codec/test/manifest.test.ts",
+        "packages/runtime/test/f-loader.test.ts",
+        "packages/runtime/test/f-rollback.test.ts"
+      ],
+      "fixtures": []
+    },
+    {
+      "capability": "simulations",
+      "mandatory": false,
+      "status": "referenced",
+      "tests": [
+        "packages/codec/test/envelope.test.ts",
+        "packages/codec/test/golden.test.ts",
+        "packages/protocol/test/expr2.test.ts",
+        "packages/protocol/test/regressions.test.ts",
+        "packages/protocol/test/review-findings.test.ts",
+        "packages/protocol/test/validate.test.ts"
+      ],
+      "fixtures": [
+        "lessons/examples/class8-maths-circles-intro-01.json",
+        "lessons/examples/class8-maths-motion-solids-demo-01.json",
+        "lessons/examples/immersive-01-crystal-unit-cells.json",
+        "lessons/examples/immersive-02-heart-chambers-blood-flow.json",
+        "lessons/examples/immersive-03-dna-to-rna-to-protein.json",
+        "lessons/examples/immersive-04-aircraft-forces-wing-angle.json",
+        "lessons/examples/immersive-05-two-link-robot-arm.json",
+        "lessons/examples/immersive-06-moon-phases-sunlight.json",
+        "lessons/examples/immersive-07-piston-ideal-gas-pressure.json",
+        "lessons/examples/immersive-08-single-qubit-bloch-sphere.json",
+        "lessons/examples/immersive-09-continuity-narrowing-pipe.json",
+        "lessons/fixtures/circle-starter.json",
+        "lessons/fixtures/geometry-explorers.json",
+        "lessons/fixtures/graph-classification.json",
+        "lessons/fixtures/spec03-example.json",
+        "lessons/reference/ai-forward-pass.json",
+        "lessons/reference/astronomy-kepler-orbits.json",
+        "lessons/reference/chemistry-balancing.json",
+        "lessons/reference/civil-beam-reactions.json",
+        "lessons/reference/electrical-parallel-dc.json",
+        "lessons/reference/geography-water-cycle.json",
+        "lessons/reference/math-circle-chords.json",
+        "lessons/reference/medicine-blood-flow.json",
+        "lessons/reference/physics-projectile.json",
+        "lessons/reference/stats-distribution.json",
+        "packages/test-fixtures/golden/v1/features.ir.json",
+        "packages/test-fixtures/golden/v1/minimal.ir.json"
+      ]
+    },
+    {
+      "capability": "graph",
+      "mandatory": false,
+      "status": "referenced",
+      "tests": [
+        "packages/protocol/test/regressions.test.ts"
+      ],
+      "fixtures": [
+        "lessons/examples/immersive-07-piston-ideal-gas-pressure.json",
+        "lessons/fixtures/graph-classification.json"
+      ]
+    },
+    {
+      "capability": "primitive3d",
+      "mandatory": false,
+      "status": "referenced",
+      "tests": [
+        "packages/authoring/test/motion-demo.test.ts",
+        "packages/protocol/test/version.test.ts"
+      ],
+      "fixtures": [
+        "lessons/catalog/fcc-unit-cell/entry.json",
+        "lessons/examples/class8-maths-motion-solids-demo-01.json",
+        "lessons/examples/immersive-01-crystal-unit-cells.json",
+        "lessons/examples/immersive-08-single-qubit-bloch-sphere.json"
+      ]
+    },
+    {
+      "capability": "model3d",
+      "mandatory": false,
+      "status": "unreferenced",
+      "tests": [],
+      "fixtures": []
+    },
+    {
+      "capability": "branches",
+      "mandatory": false,
+      "status": "referenced",
+      "tests": [
+        "packages/codec/test/golden.test.ts",
+        "packages/protocol/test/review-findings.test.ts",
+        "packages/protocol/test/validate.test.ts"
+      ],
+      "fixtures": [
+        "packages/test-fixtures/golden/v1/features.ir.json"
+      ]
+    },
+    {
+      "capability": "assessment",
+      "mandatory": false,
+      "status": "referenced",
+      "tests": [
+        "packages/authoring/test/compile.test.ts",
+        "packages/authoring/test/external-example.test.ts",
+        "packages/codec/test/envelope.test.ts",
+        "packages/codec/test/golden.test.ts",
+        "packages/protocol/test/review-findings.test.ts",
+        "packages/protocol/test/validate.test.ts"
+      ],
+      "fixtures": [
+        "packages/test-fixtures/golden/v1/features.ir.json"
+      ]
+    },
+    {
+      "capability": "focus",
+      "mandatory": false,
+      "status": "referenced",
+      "tests": [
+        "packages/codec/test/golden.test.ts"
+      ],
+      "fixtures": [
+        "lessons/catalog/concave-mirror/entry.json",
+        "lessons/catalog/manifest.json",
+        "packages/test-fixtures/golden/v1/features.ir.json"
+      ]
+    },
+    {
+      "capability": "morph",
+      "mandatory": false,
+      "status": "referenced",
+      "tests": [
+        "packages/authoring/test/motion-demo.test.ts",
+        "packages/codec/test/golden.test.ts",
+        "packages/protocol/test/emit-particles.test.ts",
+        "packages/protocol/test/regressions.test.ts",
+        "packages/protocol/test/review-findings.test.ts",
+        "packages/runtime/test/reducer.test.ts"
+      ],
+      "fixtures": [
+        "packages/test-fixtures/golden/v1/features.ir.json"
+      ]
+    },
+    {
+      "capability": "interaction",
+      "mandatory": false,
+      "status": "referenced",
+      "tests": [
+        "packages/authoring/test/external-example.test.ts",
+        "packages/authoring/test/motion-demo.test.ts",
+        "packages/protocol/test/ofi-interact.test.ts",
+        "packages/runtime/test/ofi-playback.test.ts"
+      ],
+      "fixtures": [
+        "lessons/catalog/fcc-unit-cell/entry.json",
+        "lessons/examples/class8-maths-circles-intro-01.json",
+        "lessons/examples/class8-maths-motion-solids-demo-01.json",
+        "lessons/examples/immersive-01-crystal-unit-cells.json",
+        "lessons/examples/immersive-02-heart-chambers-blood-flow.json",
+        "lessons/examples/immersive-03-dna-to-rna-to-protein.json",
+        "lessons/examples/immersive-04-aircraft-forces-wing-angle.json",
+        "lessons/examples/immersive-05-two-link-robot-arm.json",
+        "lessons/examples/immersive-06-moon-phases-sunlight.json",
+        "lessons/examples/immersive-07-piston-ideal-gas-pressure.json",
+        "lessons/examples/immersive-08-single-qubit-bloch-sphere.json",
+        "lessons/examples/immersive-09-continuity-narrowing-pipe.json",
+        "lessons/templates/interactive/compare-two-objects.json",
+        "lessons/templates/interactive/concept-reinforcement.json",
+        "lessons/templates/interactive/drag-and-observe.json",
+        "lessons/templates/interactive/guided-problem-solving.json",
+        "lessons/templates/interactive/identify-misconception.json",
+        "lessons/templates/interactive/predict-and-reveal.json",
+        "lessons/templates/interactive/scientific-observation.json",
+        "lessons/templates/interactive/select-diagram-component.json"
+      ]
+    },
+    {
+      "capability": "solids2",
+      "mandatory": false,
+      "status": "referenced",
+      "tests": [
+        "packages/authoring/test/motion-demo.test.ts"
+      ],
+      "fixtures": []
+    },
+    {
+      "capability": "interaction2",
+      "mandatory": false,
+      "status": "unreferenced",
+      "tests": [],
+      "fixtures": []
+    },
+    {
+      "capability": "motion2",
+      "mandatory": false,
+      "status": "referenced",
+      "tests": [
+        "packages/protocol/test/emit-particles.test.ts"
+      ],
+      "fixtures": []
+    },
+    {
+      "capability": "vector2",
+      "mandatory": false,
+      "status": "unreferenced",
+      "tests": [],
+      "fixtures": []
+    },
+    {
+      "capability": "assemblies",
+      "mandatory": false,
+      "status": "unreferenced",
+      "tests": [],
+      "fixtures": []
+    },
+    {
+      "capability": "environment",
+      "mandatory": false,
+      "status": "referenced",
+      "tests": [
+        "packages/protocol/test/emit-particles.test.ts",
+        "packages/runtime/test/particles.test.ts"
+      ],
+      "fixtures": []
+    },
+    {
+      "capability": "vector3",
+      "mandatory": false,
+      "status": "referenced",
+      "tests": [
+        "packages/player/test/hc-clip-pivot-compat.test.ts",
+        "packages/player/test/r02-clip-shape.test.ts"
+      ],
+      "fixtures": []
+    },
+    {
+      "capability": "rig1",
+      "mandatory": false,
+      "status": "referenced",
+      "tests": [
+        "packages/player/test/hc-clip-pivot-compat.test.ts",
+        "packages/player/test/r03-pivot.test.ts"
+      ],
+      "fixtures": []
+    },
+    {
+      "capability": "projectile1",
+      "mandatory": false,
+      "status": "referenced",
+      "tests": [
+        "packages/player/test/ha-circuit.test.ts",
+        "packages/player/test/ha-contact.test.ts",
+        "packages/player/test/ha-oscillation.test.ts",
+        "packages/player/test/ha-projectile.test.ts"
+      ],
+      "fixtures": []
+    },
+    {
+      "capability": "spring1",
+      "mandatory": false,
+      "status": "referenced",
+      "tests": [
+        "packages/player/test/ha-circuit.test.ts",
+        "packages/player/test/ha-oscillation.test.ts"
+      ],
+      "fixtures": []
+    },
+    {
+      "capability": "pendulum1",
+      "mandatory": false,
+      "status": "referenced",
+      "tests": [
+        "packages/player/test/ha-circuit.test.ts",
+        "packages/player/test/ha-oscillation.test.ts"
+      ],
+      "fixtures": []
+    },
+    {
+      "capability": "braking1",
+      "mandatory": false,
+      "status": "referenced",
+      "tests": [
+        "packages/player/test/ha-circuit.test.ts",
+        "packages/player/test/ha-contact.test.ts"
+      ],
+      "fixtures": []
+    },
+    {
+      "capability": "bounce1",
+      "mandatory": false,
+      "status": "referenced",
+      "tests": [
+        "packages/player/test/ha-circuit.test.ts",
+        "packages/player/test/ha-contact.test.ts"
+      ],
+      "fixtures": []
+    },
+    {
+      "capability": "expr2",
+      "mandatory": false,
+      "status": "referenced",
+      "tests": [
+        "packages/player/test/expr2-mounted.test.ts",
+        "packages/protocol/test/expr2.test.ts"
+      ],
+      "fixtures": []
+    }
+  ]
+}

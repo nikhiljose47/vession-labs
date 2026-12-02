@@ -1,0 +1,753 @@
+{
+ "schemaVersion": 1,
+ "metadata": {
+  "lessonId": "ref-astronomy-kepler-orbits",
+  "revision": 1,
+  "title": "Orbits and Kepler’s third law",
+  "locale": "en-IN",
+  "classLevel": 10,
+  "subject": "Astronomy",
+  "chapter": "Orbital motion",
+  "division": "A",
+  "objectives": [
+   "Read an orbit diagram with the Sun at the centre and distances in AU",
+   "Use T² = a³ to find an orbital period or a distance",
+   "Explain why farther planets have longer years and move more slowly"
+  ],
+  "sourceRefs": [
+   "Kepler’s third law, T² = a³ with T in years and a in AU (standard astronomy textbooks); circular-orbit approximation",
+   "Expressions verified against independent formulas at 48 states; law checked against a standard planetary table (table values to be re-checked against a primary source before release)"
+  ],
+  "layout": 0
+ },
+ "main": [
+  "orbits",
+  "check"
+ ],
+ "scenes": [
+  {
+   "id": "orbits",
+   "title": "Orbits and Kepler’s law",
+   "durationTicks": 500,
+   "view": [
+    800,
+    650
+   ],
+   "events": [
+    {
+     "tick": 0,
+     "op": "ADD",
+     "id": "heading",
+     "kind": "reflowText",
+     "geom": [
+      1,
+      0,
+      "Orbits and Kepler’s third law"
+     ]
+    },
+    {
+     "tick": 0,
+     "op": "ADD",
+     "id": "explain",
+     "kind": "reflowText",
+     "geom": [
+      2,
+      0,
+      "Planets travel around the Sun. Some take a short time to go round, others a very long time. Is there a pattern?"
+     ]
+    },
+    {
+     "tick": 0,
+     "op": "ADD",
+     "id": "sun",
+     "kind": "circle",
+     "geom": [
+      290,
+      300,
+      14
+     ],
+     "style": {
+      "fill": "black"
+     }
+    },
+    {
+     "tick": 30,
+     "op": "ADD",
+     "id": "orbit-earth",
+     "kind": "circle",
+     "geom": [
+      290,
+      300,
+      50
+     ],
+     "style": {
+      "width": 3
+     }
+    },
+    {
+     "tick": 30,
+     "op": "REVEAL",
+     "id": "orbit-earth",
+     "duration": 12,
+     "mode": 0
+    },
+    {
+     "tick": 30,
+     "op": "SET_TEXT",
+     "id": "explain",
+     "text": "The Earth’s path (solid circle) is 1 unit from the Sun. We call this distance 1 astronomical unit, 1 AU. One trip around takes 1 year."
+    },
+    {
+     "tick": 40,
+     "op": "ADD",
+     "id": "earth",
+     "kind": "circle",
+     "geom": [
+      340,
+      300,
+      8
+     ],
+     "style": {
+      "fill": "black"
+     }
+    },
+    {
+     "tick": 100,
+     "op": "ADD",
+     "id": "orbit-planet",
+     "kind": "circle",
+     "geom": [
+      290,
+      300,
+      200
+     ],
+     "style": {
+      "width": 3,
+      "dash": [
+       10,
+       8
+      ]
+     }
+    },
+    {
+     "tick": 100,
+     "op": "REVEAL",
+     "id": "orbit-planet",
+     "duration": 12,
+     "mode": 0
+    },
+    {
+     "tick": 100,
+     "op": "SET_TEXT",
+     "id": "explain",
+     "text": "Another planet (the hollow ring, dashed path) orbits 4 AU from the Sun: 4 times farther than the Earth. Do you think its year is 4 times as long?"
+    },
+    {
+     "tick": 110,
+     "op": "ADD",
+     "id": "planet",
+     "kind": "circle",
+     "geom": [
+      490,
+      300,
+      11
+     ],
+     "style": {
+      "width": 5
+     }
+    },
+    {
+     "tick": 160,
+     "op": "ADD",
+     "id": "a-value",
+     "kind": "numericLabel",
+     "geom": [
+      570,
+      70,
+      4000,
+      1,
+      "a = ",
+      " AU"
+     ],
+     "style": {
+      "fontSize": [
+       1,
+       26
+      ]
+     }
+    },
+    {
+     "tick": 160,
+     "op": "ADD",
+     "id": "t-value",
+     "kind": "numericLabel",
+     "geom": [
+      570,
+      115,
+      8000,
+      2,
+      "T = ",
+      " yr"
+     ],
+     "style": {
+      "fontSize": [
+       1,
+       26
+      ]
+     }
+    },
+    {
+     "tick": 160,
+     "op": "SET_TEXT",
+     "id": "explain",
+     "text": "a is the planet’s distance from the Sun in AU. T is the time for one full orbit, its year, in Earth years."
+    },
+    {
+     "tick": 220,
+     "op": "ADD",
+     "id": "t2-value",
+     "kind": "numericLabel",
+     "geom": [
+      570,
+      160,
+      64000,
+      2,
+      "T² = ",
+      ""
+     ],
+     "style": {
+      "fontSize": [
+       1,
+       26
+      ]
+     }
+    },
+    {
+     "tick": 220,
+     "op": "ADD",
+     "id": "a3-value",
+     "kind": "numericLabel",
+     "geom": [
+      570,
+      205,
+      64000,
+      2,
+      "a³ = ",
+      ""
+     ],
+     "style": {
+      "fontSize": [
+       1,
+       26
+      ]
+     }
+    },
+    {
+     "tick": 220,
+     "op": "SET_TEXT",
+     "id": "explain",
+     "text": "Johannes Kepler found the pattern: T squared equals a cubed (T² = a³). For a = 4: a³ = 64, so T² = 64 and T = 8.00 years, not 4."
+    },
+    {
+     "tick": 280,
+     "op": "ADD",
+     "id": "v-value",
+     "kind": "numericLabel",
+     "geom": [
+      570,
+      250,
+      500,
+      2,
+      "speed ÷ Earth = ",
+      ""
+     ],
+     "style": {
+      "fontSize": [
+       1,
+       26
+      ]
+     }
+    },
+    {
+     "tick": 280,
+     "op": "SET_TEXT",
+     "id": "explain",
+     "text": "Far planets also move slower along their path, and they have farther to go, so their year is longer than the distance alone suggests."
+    },
+    {
+     "tick": 330,
+     "op": "ADD",
+     "id": "time-value",
+     "kind": "numericLabel",
+     "geom": [
+      570,
+      295,
+      0,
+      2,
+      "t = ",
+      " yr"
+     ],
+     "style": {
+      "fontSize": [
+       1,
+       26
+      ]
+     }
+    },
+    {
+     "tick": 330,
+     "op": "SET_TEXT",
+     "id": "explain",
+     "text": "Predict: when the Earth has gone round 4 times, where is the outer planet? Then test it with the time slider."
+    },
+    {
+     "tick": 360,
+     "op": "SIM_START",
+     "sim": "orbit",
+     "policy": 1
+    },
+    {
+     "tick": 360,
+     "op": "SET_TEXT",
+     "id": "explain",
+     "text": "Change the planet’s distance a and move time t forward. Compare the black dot (Earth) with the ring (your planet). Press Continue when you are ready."
+    },
+    {
+     "tick": 430,
+     "op": "SET_TEXT",
+     "id": "explain",
+     "text": "For every distance, T² and a³ stay equal. Real orbits are slightly oval and the planets and the Sun are far smaller than drawn here; the distances are to scale, the bodies are not."
+    },
+    {
+     "tick": 430,
+     "op": "ADD",
+     "id": "legend",
+     "kind": "diagramText",
+     "geom": [
+      20,
+      590,
+      "● Earth     ○ your planet",
+      0
+     ],
+     "style": {
+      "fontSize": [
+       1,
+       26
+      ]
+     }
+    },
+    {
+     "tick": 430,
+     "op": "ADD",
+     "id": "assume",
+     "kind": "diagramText",
+     "geom": [
+      20,
+      625,
+      "Distances to scale; bodies not. Circular orbits.",
+      0
+     ],
+     "style": {
+      "fontSize": [
+       1,
+       26
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "check",
+   "title": "Check your understanding",
+   "durationTicks": 90,
+   "view": [
+    800,
+    650
+   ],
+   "events": [
+    {
+     "tick": 0,
+     "op": "ADD",
+     "id": "check-heading",
+     "kind": "reflowText",
+     "geom": [
+      1,
+      0,
+      "Check your understanding"
+     ]
+    },
+    {
+     "tick": 5,
+     "op": "QUESTION_SHOW",
+     "question": "q-period",
+     "policy": 0
+    },
+    {
+     "tick": 45,
+     "op": "QUESTION_SHOW",
+     "question": "q-speed",
+     "policy": 0
+    }
+   ]
+  }
+ ],
+ "questions": [
+  {
+   "id": "q-period",
+   "kind": 1,
+   "prompt": "A planet orbits 4 AU from the Sun. How long is its year, in Earth years?",
+   "options": [
+    "8 years",
+    "4 years",
+    "16 years",
+    "2 years"
+   ],
+   "correct": 0,
+   "concept": "keplers-third-law",
+   "explanation": "T² = a³ = 4³ = 64, so T = √64 = 8 years. It is not 4 years: the year grows faster than the distance. (T = a^1.5, which is 8.00 for a = 4.)"
+  },
+  {
+   "id": "q-speed",
+   "kind": 1,
+   "prompt": "Compared with the Earth, how does a planet at 4 AU move along its orbit?",
+   "options": [
+    "Slower, at half the Earth’s speed",
+    "Faster, at twice the Earth’s speed",
+    "At the same speed",
+    "It stays still"
+   ],
+   "correct": 0,
+   "concept": "orbital-speed",
+   "explanation": "Its path is 4 times longer (2π × 4 AU) and it takes 8 years, so its speed is 4 ÷ 8 = 0.5 of the Earth’s, which is 1 ÷ √4. Farther planets move more slowly."
+  }
+ ],
+ "assets": [],
+ "simulations": [
+  {
+   "id": "orbit",
+   "templateId": 5,
+   "description": "Orbit distance and time",
+   "variables": [
+    [
+     0,
+     "Planet distance a (AU)",
+     400,
+     5200,
+     100,
+     4000
+    ],
+    [
+     1,
+     "Time t (years)",
+     0,
+     12000,
+     250,
+     0
+    ]
+   ],
+   "bindings": [
+    [
+     "orbit-planet",
+     3,
+     [
+      4,
+      [
+       0,
+       50000
+      ],
+      [
+       1,
+       0
+      ]
+     ]
+    ],
+    [
+     "planet",
+     1,
+     [
+      2,
+      [
+       0,
+       290000
+      ],
+      [
+       4,
+       [
+        4,
+        [
+         0,
+         50000
+        ],
+        [
+         1,
+         0
+        ]
+       ],
+       [
+        8,
+        [
+         5,
+         [
+          4,
+          [
+           0,
+           360000
+          ],
+          [
+           1,
+           1
+          ]
+         ],
+         [
+          4,
+          [
+           6,
+           [
+            1,
+            0
+           ]
+          ],
+          [
+           1,
+           0
+          ]
+         ]
+        ]
+       ]
+      ]
+     ]
+    ],
+    [
+     "planet",
+     2,
+     [
+      3,
+      [
+       0,
+       300000
+      ],
+      [
+       4,
+       [
+        4,
+        [
+         0,
+         50000
+        ],
+        [
+         1,
+         0
+        ]
+       ],
+       [
+        7,
+        [
+         5,
+         [
+          4,
+          [
+           0,
+           360000
+          ],
+          [
+           1,
+           1
+          ]
+         ],
+         [
+          4,
+          [
+           6,
+           [
+            1,
+            0
+           ]
+          ],
+          [
+           1,
+           0
+          ]
+         ]
+        ]
+       ]
+      ]
+     ]
+    ],
+    [
+     "earth",
+     1,
+     [
+      2,
+      [
+       0,
+       290000
+      ],
+      [
+       4,
+       [
+        0,
+        50000
+       ],
+       [
+        8,
+        [
+         4,
+         [
+          0,
+          360000
+         ],
+         [
+          1,
+          1
+         ]
+        ]
+       ]
+      ]
+     ]
+    ],
+    [
+     "earth",
+     2,
+     [
+      3,
+      [
+       0,
+       300000
+      ],
+      [
+       4,
+       [
+        0,
+        50000
+       ],
+       [
+        7,
+        [
+         4,
+         [
+          0,
+          360000
+         ],
+         [
+          1,
+          1
+         ]
+        ]
+       ]
+      ]
+     ]
+    ],
+    [
+     "a-value",
+     13,
+     [
+      1,
+      0
+     ]
+    ],
+    [
+     "t-value",
+     13,
+     [
+      4,
+      [
+       6,
+       [
+        1,
+        0
+       ]
+      ],
+      [
+       1,
+       0
+      ]
+     ]
+    ],
+    [
+     "t2-value",
+     13,
+     [
+      4,
+      [
+       4,
+       [
+        6,
+        [
+         1,
+         0
+        ]
+       ],
+       [
+        1,
+        0
+       ]
+      ],
+      [
+       4,
+       [
+        6,
+        [
+         1,
+         0
+        ]
+       ],
+       [
+        1,
+        0
+       ]
+      ]
+     ]
+    ],
+    [
+     "a3-value",
+     13,
+     [
+      4,
+      [
+       1,
+       0
+      ],
+      [
+       4,
+       [
+        1,
+        0
+       ],
+       [
+        1,
+        0
+       ]
+      ]
+     ]
+    ],
+    [
+     "v-value",
+     13,
+     [
+      5,
+      [
+       0,
+       1000
+      ],
+      [
+       6,
+       [
+        1,
+        0
+       ]
+      ]
+     ]
+    ],
+    [
+     "time-value",
+     13,
+     [
+      1,
+      1
+     ]
+    ]
+   ]
+  }
+ ],
+ "narration": []
+}

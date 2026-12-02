@@ -1,9 +1,10 @@
 import { MANDATORY_CAPABILITIES } from '../capabilities.js';
 import type { CborValue } from '../cbor.js';
 import type { IrLesson } from '../ir.js';
-import { AssetKind, InteractionFlag, InteractionMode, ObjectType } from '../objects.js';
+import { AssetKind, InteractionFlag, InteractionMode, ObjectType, SimTemplate } from '../objects.js';
 import { Op } from '../opcodes.js';
 import { isArr } from './context.js';
+import { usesScientificOps } from './expr.js';
 
 /** Expression op 12, scene-local playback time (ADR 0036). */
 const EXPR_SCENE_TIME = 12;
@@ -14,6 +15,11 @@ const readsSceneTime = (expr: CborValue): boolean =>
 /** Derive the required capability list from what the lesson actually uses (spec 02 section 8). */
 export function deriveCapabilities(lesson: IrLesson): string[] {
   const caps = new Set<string>(MANDATORY_CAPABILITIES);
+  if (lesson.simulations.some((sim) => sim.templateId === SimTemplate.BRAKING)) caps.add('braking1');
+  if (lesson.simulations.some((sim) => sim.templateId === SimTemplate.BOUNCING_BALL)) caps.add('bounce1');
+  if (lesson.simulations.some((sim) => sim.templateId === SimTemplate.PROJECTILE)) caps.add('projectile1');
+  if (lesson.simulations.some((sim) => sim.templateId === SimTemplate.SPRING_HARMONIC)) caps.add('spring1');
+  if (lesson.simulations.some((sim) => sim.templateId === SimTemplate.PENDULUM_SMALL_ANGLE)) caps.add('pendulum1');
   if (lesson.questions.length > 0) caps.add('assessment');
   for (const a of lesson.assets) {
     if (a.kind === AssetKind.IMAGE) caps.add('images');
@@ -27,13 +33,31 @@ export function deriveCapabilities(lesson: IrLesson): string[] {
    */
   if (lesson.simulations.some((sim) => sim.bindings.some((b) => readsSceneTime(b.expr)))) caps.add('motion2');
 
+  // ADR 0048: exp/ln/log10 are unknown to an older evaluator, hence `expr2` (bindings and graph plots).
+  if (lesson.simulations.some((sim) => sim.bindings.some((b) => usesScientificOps(b.expr)))) caps.add('expr2');
+
   for (const scene of lesson.scenes) {
     for (const e of scene.events) {
+      if (e.opcode === Op.ADD && e.fields[1] === ObjectType.GRAPH) {
+        const geom = e.fields[4];
+        const series = isArr(geom) ? geom[10] : undefined;
+        if (isArr(series) && series.some((s) => isArr(s) && s[0] === 2 && usesScientificOps(s[1]!))) caps.add('expr2');
+      }
       if (e.opcode === Op.ADD || e.opcode === Op.PATCH_STYLE) {
         const hasVectorStyle = (value: CborValue): boolean => value instanceof Map
           ? [...value.keys()].some((key) => typeof key === 'number' && key >= 5 && key <= 12)
           : Array.isArray(value) && value.some(hasVectorStyle);
         if (e.fields.some(hasVectorStyle)) caps.add('vector2');
+        // ADR 0044: a clip shape (extended key 13) is unreadable before `vector3`, so it declares it.
+        const hasClipShape = (value: CborValue): boolean => value instanceof Map
+          ? [...value.keys()].some((key) => key === 13)
+          : Array.isArray(value) && value.some(hasClipShape);
+        if (e.fields.some(hasClipShape)) caps.add('vector3');
+        // R03: an author-set pivot (extended keys 14/15) is unreadable before `rig1`.
+        const hasPivot = (value: CborValue): boolean => value instanceof Map
+          ? [...value.keys()].some((key) => key === 14 || key === 15)
+          : Array.isArray(value) && value.some(hasPivot);
+        if (e.fields.some(hasPivot)) caps.add('rig1');
       }
       switch (e.opcode) {
         case Op.ADD: {

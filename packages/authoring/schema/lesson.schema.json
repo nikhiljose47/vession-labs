@@ -362,6 +362,19 @@
                               "type": "integer",
                               "minimum": 0,
                               "maximum": 1000
+                            },
+                            "clipShape": {
+                              "$ref": "#/$defs/slug"
+                            },
+                            "pivotX": {
+                              "type": "integer",
+                              "minimum": -32768,
+                              "maximum": 32768
+                            },
+                            "pivotY": {
+                              "type": "integer",
+                              "minimum": -32768,
+                              "maximum": 32768
                             }
                           }
                         }
@@ -1316,6 +1329,19 @@
                                   "type": "integer",
                                   "minimum": 0,
                                   "maximum": 1000
+                                },
+                                "clipShape": {
+                                  "$ref": "#/$defs/slug"
+                                },
+                                "pivotX": {
+                                  "type": "integer",
+                                  "minimum": -32768,
+                                  "maximum": 32768
+                                },
+                                "pivotY": {
+                                  "type": "integer",
+                                  "minimum": -32768,
+                                  "maximum": 32768
                                 }
                               }
                             }
@@ -2450,9 +2476,19 @@
             "$ref": "#/$defs/slug"
           },
           "templateId": {
-            "type": "integer",
-            "minimum": 1,
-            "maximum": 5
+            "enum": [
+              1,
+              2,
+              3,
+              4,
+              5,
+              6,
+              7,
+              8,
+              9,
+              10,
+              15
+            ]
           },
           "variables": {
             "type": "array",

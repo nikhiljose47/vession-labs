@@ -1,5 +1,5 @@
 {
-  "generatedFrom": "PROTOCOL_SUPPORT and AUTHORING_OPS; regenerate with the caretaker, never edit by hand",
+  "generatedFrom": "PROTOCOL_SUPPORT and AUTHORING_OPS; regenerate with `node tools/quality/sync-capabilities.mjs`, never edit by hand",
   "wire": {
     "major": 1,
     "maxMinor": 0
@@ -19,7 +19,21 @@
     "assessment",
     "focus",
     "morph",
-    "interaction"
+    "interaction",
+    "solids2",
+    "interaction2",
+    "motion2",
+    "vector2",
+    "assemblies",
+    "environment",
+    "vector3",
+    "rig1",
+    "projectile1",
+    "spring1",
+    "pendulum1",
+    "braking1",
+    "bounce1",
+    "expr2"
   ],
   "mandatory": [
     "core2d",
@@ -53,7 +67,10 @@
     "SET_VAR",
     "RESET_CAMERA",
     "SET_TEXT",
+    "END",
     "INTERACT",
-    "END"
+    "ANIMATE_REPEAT",
+    "PATH_FOLLOW",
+    "EMIT"
   ]
 }

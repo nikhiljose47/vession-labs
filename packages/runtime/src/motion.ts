@@ -76,6 +76,28 @@ function graphemes(text: string): string[] {
   return Array.from(text.normalize('NFC'));
 }
 
+/** True when `ancestorId` is a strict ancestor of `id` (bounded walk; groups nest at most 16 deep). */
+function hasAncestor(state: SceneState, id: number, ancestorId: number): boolean {
+  let parent = state.objects.get(id)?.parent ?? 0;
+  for (let depth = 0; parent !== 0 && depth < 64; depth++) {
+    if (parent === ancestorId) return true;
+    parent = state.objects.get(parent)?.parent ?? 0;
+  }
+  return false;
+}
+
+/**
+ * FOCUS dims everything outside the focused object, exactly once. The focus target, its
+ * descendants and its ancestors are never dimmed (otherwise focusing a group would dim the
+ * group's own children, or an ancestor group would dim the focused child). Dimming is applied at
+ * the topmost unrelated node; a dimmed group's children inherit it through group opacity, so
+ * alpha is never applied twice.
+ */
+function isDimmedByFocus(state: SceneState, object: SceneObject, focusedId: number): boolean {
+  if (object.id === focusedId || hasAncestor(state, object.id, focusedId) || hasAncestor(state, focusedId, object.id)) return false;
+  return object.parent === 0 || hasAncestor(state, focusedId, object.parent);
+}
+
 /**
  * Sample every transient visual property at an exact (possibly fractional) scene tick.
  * `simulation` carries the derived, time-driven simulation output for this tick (ADR 0036); it is
@@ -116,7 +138,7 @@ export function sampleObject(state: SceneState, object: SceneObject, tick: numbe
   }
   const focus = state.focus;
   const focusedId = focus && tick < focus.startTick + focus.durationTicks ? focus.objectId : null;
-  const dimmed = focusedId !== null && focusedId !== object.id;
+  const dimmed = focusedId !== null && isDimmedByFocus(state, object, focusedId);
   if (dimmed && focus) motion.opacity = Math.round((motion.opacity ?? object.style.opacity) * focus.dimPermille / 1000);
   const highlight = [...state.highlights].reverse().find((h) => h.objectId === object.id && tick < h.startTick + h.durationTicks) ?? null;
   return { geom, motion, opacity: (motion.opacity ?? object.style.opacity) / 1000, revealProgress, textRevealProgress, revealText, highlight, dimmed };

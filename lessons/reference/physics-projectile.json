@@ -1,0 +1,3995 @@
+{
+ "schemaVersion": 1,
+ "metadata": {
+  "lessonId": "ref-physics-projectile",
+  "revision": 1,
+  "title": "Projectile motion",
+  "locale": "en-IN",
+  "classLevel": 12,
+  "subject": "Physics",
+  "chapter": "Motion in two dimensions",
+  "division": "A",
+  "objectives": [
+   "Describe projectile motion as constant horizontal speed plus constant downward acceleration",
+   "Find range, maximum height and flight time from launch speed and angle",
+   "Predict how the range changes with launch angle and speed"
+  ],
+  "sourceRefs": [
+   "Standard projectile relations with g = 9.8 m/s² and no air resistance (any introductory mechanics text)",
+   "Expressions checked against independent analytic formulas at 6 states"
+  ],
+  "layout": 0
+ },
+ "main": [
+  "launch",
+  "explore",
+  "check"
+ ],
+ "scenes": [
+  {
+   "id": "launch",
+   "title": "A projectile launch",
+   "durationTicks": 199,
+   "view": [
+    800,
+    600
+   ],
+   "events": [
+    {
+     "tick": 0,
+     "op": "ADD",
+     "id": "heading",
+     "kind": "reflowText",
+     "geom": [
+      1,
+      0,
+      "Projectile motion"
+     ]
+    },
+    {
+     "tick": 0,
+     "op": "ADD",
+     "id": "explain",
+     "kind": "reflowText",
+     "geom": [
+      2,
+      0,
+      "A ball is launched at an angle. Once it leaves the launcher, gravity is the only force on it. We ignore air resistance."
+     ]
+    },
+    {
+     "tick": 0,
+     "op": "ADD",
+     "id": "ground",
+     "kind": "line",
+     "geom": [
+      40,
+      532,
+      780,
+      532
+     ],
+     "style": {
+      "width": 3
+     }
+    },
+    {
+     "tick": 0,
+     "op": "ADD",
+     "id": "launcher",
+     "kind": "line",
+     "geom": [
+      60,
+      520,
+      102,
+      478
+     ],
+     "style": {
+      "width": 8
+     }
+    },
+    {
+     "tick": 10,
+     "op": "ADD",
+     "id": "ball",
+     "kind": "circle",
+     "geom": [
+      60,
+      520,
+      10
+     ],
+     "style": {
+      "fill": "black"
+     }
+    },
+    {
+     "tick": 30,
+     "op": "SET_TEXT",
+     "id": "explain",
+     "text": "Sideways, nothing speeds it up or slows it down, so the horizontal speed stays the same. Vertically, gravity pulls it down by 9.8 m/s every second."
+    },
+    {
+     "tick": 60,
+     "op": "SET_TEXT",
+     "id": "explain",
+     "text": "Launch speed 20 m/s at 45°. Watch the ball follow a curve called a parabola."
+    },
+    {
+     "tick": 70,
+     "op": "ANIMATE",
+     "id": "ball",
+     "property": 1,
+     "to": [
+      10,
+      -10
+     ],
+     "duration": 1,
+     "easing": 0
+    },
+    {
+     "tick": 71,
+     "op": "ANIMATE",
+     "id": "ball",
+     "property": 1,
+     "to": [
+      20,
+      -18
+     ],
+     "duration": 1,
+     "easing": 0
+    },
+    {
+     "tick": 72,
+     "op": "ANIMATE",
+     "id": "ball",
+     "property": 1,
+     "to": [
+      30,
+      -27
+     ],
+     "duration": 1,
+     "easing": 0
+    },
+    {
+     "tick": 73,
+     "op": "ANIMATE",
+     "id": "ball",
+     "property": 1,
+     "to": [
+      40,
+      -34
+     ],
+     "duration": 1,
+     "easing": 0
+    },
+    {
+     "tick": 74,
+     "op": "ANIMATE",
+     "id": "ball",
+     "property": 1,
+     "to": [
+      49,
+      -41
+     ],
+     "duration": 1,
+     "easing": 0
+    },
+    {
+     "tick": 75,
+     "op": "ANIMATE",
+     "id": "ball",
+     "property": 1,
+     "to": [
+      59,
+      -47
+     ],
+     "duration": 1,
+     "easing": 0
+    },
+    {
+     "tick": 76,
+     "op": "ANIMATE",
+     "id": "ball",
+     "property": 1,
+     "to": [
+      69,
+      -52
+     ],
+     "duration": 1,
+     "easing": 0
+    },
+    {
+     "tick": 77,
+     "op": "ANIMATE",
+     "id": "ball",
+     "property": 1,
+     "to": [
+      79,
+      -57
+     ],
+     "duration": 1,
+     "easing": 0
+    },
+    {
+     "tick": 78,
+     "op": "ANIMATE",
+     "id": "ball",
+     "property": 1,
+     "to": [
+      89,
+      -61
+     ],
+     "duration": 1,
+     "easing": 0
+    },
+    {
+     "tick": 79,
+     "op": "ANIMATE",
+     "id": "ball",
+     "property": 1,
+     "to": [
+      99,
+      -65
+     ],
+     "duration": 1,
+     "easing": 0
+    },
+    {
+     "tick": 80,
+     "op": "ANIMATE",
+     "id": "ball",
+     "property": 1,
+     "to": [
+      109,
+      -67
+     ],
+     "duration": 1,
+     "easing": 0
+    },
+    {
+     "tick": 81,
+     "op": "ANIMATE",
+     "id": "ball",
+     "property": 1,
+     "to": [
+      119,
+      -69
+     ],
+     "duration": 1,
+     "easing": 0
+    },
+    {
+     "tick": 82,
+     "op": "ANIMATE",
+     "id": "ball",
+     "property": 1,
+     "to": [
+      129,
+      -71
+     ],
+     "duration": 1,
+     "easing": 0
+    },
+    {
+     "tick": 83,
+     "op": "ANIMATE",
+     "id": "ball",
+     "property": 1,
+     "to": [
+      139,
+      -71
+     ],
+     "duration": 1,
+     "easing": 0
+    },
+    {
+     "tick": 84,
+     "op": "ANIMATE",
+     "id": "ball",
+     "property": 1,
+     "to": [
+      148,
+      -71
+     ],
+     "duration": 1,
+     "easing": 0
+    },
+    {
+     "tick": 85,
+     "op": "ANIMATE",
+     "id": "ball",
+     "property": 1,
+     "to": [
+      158,
+      -71
+     ],
+     "duration": 1,
+     "easing": 0
+    },
+    {
+     "tick": 86,
+     "op": "ANIMATE",
+     "id": "ball",
+     "property": 1,
+     "to": [
+      168,
+      -69
+     ],
+     "duration": 1,
+     "easing": 0
+    },
+    {
+     "tick": 87,
+     "op": "ANIMATE",
+     "id": "ball",
+     "property": 1,
+     "to": [
+      178,
+      -67
+     ],
+     "duration": 1,
+     "easing": 0
+    },
+    {
+     "tick": 88,
+     "op": "ANIMATE",
+     "id": "ball",
+     "property": 1,
+     "to": [
+      188,
+      -64
+     ],
+     "duration": 1,
+     "easing": 0
+    },
+    {
+     "tick": 89,
+     "op": "ANIMATE",
+     "id": "ball",
+     "property": 1,
+     "to": [
+      198,
+      -61
+     ],
+     "duration": 1,
+     "easing": 0
+    },
+    {
+     "tick": 90,
+     "op": "ANIMATE",
+     "id": "ball",
+     "property": 1,
+     "to": [
+      208,
+      -57
+     ],
+     "duration": 1,
+     "easing": 0
+    },
+    {
+     "tick": 91,
+     "op": "ANIMATE",
+     "id": "ball",
+     "property": 1,
+     "to": [
+      218,
+      -52
+     ],
+     "duration": 1,
+     "easing": 0
+    },
+    {
+     "tick": 92,
+     "op": "ANIMATE",
+     "id": "ball",
+     "property": 1,
+     "to": [
+      228,
+      -46
+     ],
+     "duration": 1,
+     "easing": 0
+    },
+    {
+     "tick": 93,
+     "op": "ANIMATE",
+     "id": "ball",
+     "property": 1,
+     "to": [
+      238,
+      -40
+     ],
+     "duration": 1,
+     "easing": 0
+    },
+    {
+     "tick": 94,
+     "op": "ANIMATE",
+     "id": "ball",
+     "property": 1,
+     "to": [
+      247,
+      -33
+     ],
+     "duration": 1,
+     "easing": 0
+    },
+    {
+     "tick": 95,
+     "op": "ANIMATE",
+     "id": "ball",
+     "property": 1,
+     "to": [
+      257,
+      -26
+     ],
+     "duration": 1,
+     "easing": 0
+    },
+    {
+     "tick": 96,
+     "op": "ANIMATE",
+     "id": "ball",
+     "property": 1,
+     "to": [
+      267,
+      -17
+     ],
+     "duration": 1,
+     "easing": 0
+    },
+    {
+     "tick": 97,
+     "op": "ANIMATE",
+     "id": "ball",
+     "property": 1,
+     "to": [
+      277,
+      -8
+     ],
+     "duration": 1,
+     "easing": 0
+    },
+    {
+     "tick": 98,
+     "op": "ANIMATE",
+     "id": "ball",
+     "property": 1,
+     "to": [
+      286,
+      0
+     ],
+     "duration": 1,
+     "easing": 0
+    },
+    {
+     "tick": 104,
+     "op": "ADD",
+     "id": "landing-label",
+     "kind": "numericLabel",
+     "geom": [
+      226,
+      572,
+      40816,
+      1,
+      "Range R = ",
+      " m"
+     ],
+     "style": {
+      "fontSize": [
+       1,
+       34
+      ]
+     }
+    },
+    {
+     "tick": 104,
+     "op": "SET_TEXT",
+     "id": "explain",
+     "text": "It lands after T = 2.9 s, a distance R = 40.8 m away. The highest point is H = 10.2 m, exactly halfway along."
+    },
+    {
+     "tick": 149,
+     "op": "SET_TEXT",
+     "id": "explain",
+     "text": "Predict: which launch angle sends the ball farthest, and does a faster launch change the answer? Then test it."
+    }
+   ]
+  },
+  {
+   "id": "explore",
+   "title": "Explore launch speed and angle",
+   "durationTicks": 130,
+   "view": [
+    800,
+    600
+   ],
+   "events": [
+    {
+     "tick": 0,
+     "op": "ADD",
+     "id": "heading2",
+     "kind": "reflowText",
+     "geom": [
+      1,
+      0,
+      "Try different launches"
+     ]
+    },
+    {
+     "tick": 0,
+     "op": "ADD",
+     "id": "explain2",
+     "kind": "reflowText",
+     "geom": [
+      2,
+      0,
+      "Change the launch speed and angle. The dots show where the ball is at 12 equal time steps, from launch to landing."
+     ]
+    },
+    {
+     "tick": 0,
+     "op": "ADD",
+     "id": "ground2",
+     "kind": "line",
+     "geom": [
+      40,
+      532,
+      780,
+      532
+     ],
+     "style": {
+      "width": 3
+     }
+    },
+    {
+     "tick": 0,
+     "op": "ADD",
+     "id": "launcher2",
+     "kind": "line",
+     "geom": [
+      60,
+      520,
+      102,
+      478
+     ],
+     "style": {
+      "width": 8
+     }
+    },
+    {
+     "tick": 0,
+     "op": "ADD",
+     "id": "dot-0",
+     "kind": "circle",
+     "geom": [
+      60,
+      520,
+      6
+     ],
+     "style": {
+      "fill": "black"
+     }
+    },
+    {
+     "tick": 0,
+     "op": "ADD",
+     "id": "dot-1",
+     "kind": "circle",
+     "geom": [
+      84,
+      498,
+      6
+     ],
+     "style": {
+      "fill": "black"
+     }
+    },
+    {
+     "tick": 0,
+     "op": "ADD",
+     "id": "dot-2",
+     "kind": "circle",
+     "geom": [
+      108,
+      480,
+      6
+     ],
+     "style": {
+      "fill": "black"
+     }
+    },
+    {
+     "tick": 0,
+     "op": "ADD",
+     "id": "dot-3",
+     "kind": "circle",
+     "geom": [
+      131,
+      466,
+      6
+     ],
+     "style": {
+      "fill": "black"
+     }
+    },
+    {
+     "tick": 0,
+     "op": "ADD",
+     "id": "dot-4",
+     "kind": "circle",
+     "geom": [
+      155,
+      457,
+      6
+     ],
+     "style": {
+      "fill": "black"
+     }
+    },
+    {
+     "tick": 0,
+     "op": "ADD",
+     "id": "dot-5",
+     "kind": "circle",
+     "geom": [
+      179,
+      451,
+      6
+     ],
+     "style": {
+      "fill": "black"
+     }
+    },
+    {
+     "tick": 0,
+     "op": "ADD",
+     "id": "dot-6",
+     "kind": "circle",
+     "geom": [
+      203,
+      449,
+      9
+     ],
+     "style": {
+      "fill": "red"
+     }
+    },
+    {
+     "tick": 0,
+     "op": "ADD",
+     "id": "dot-7",
+     "kind": "circle",
+     "geom": [
+      227,
+      451,
+      6
+     ],
+     "style": {
+      "fill": "black"
+     }
+    },
+    {
+     "tick": 0,
+     "op": "ADD",
+     "id": "dot-8",
+     "kind": "circle",
+     "geom": [
+      250,
+      457,
+      6
+     ],
+     "style": {
+      "fill": "black"
+     }
+    },
+    {
+     "tick": 0,
+     "op": "ADD",
+     "id": "dot-9",
+     "kind": "circle",
+     "geom": [
+      274,
+      466,
+      6
+     ],
+     "style": {
+      "fill": "black"
+     }
+    },
+    {
+     "tick": 0,
+     "op": "ADD",
+     "id": "dot-10",
+     "kind": "circle",
+     "geom": [
+      298,
+      480,
+      6
+     ],
+     "style": {
+      "fill": "black"
+     }
+    },
+    {
+     "tick": 0,
+     "op": "ADD",
+     "id": "dot-11",
+     "kind": "circle",
+     "geom": [
+      322,
+      498,
+      6
+     ],
+     "style": {
+      "fill": "black"
+     }
+    },
+    {
+     "tick": 0,
+     "op": "ADD",
+     "id": "dot-12",
+     "kind": "circle",
+     "geom": [
+      346,
+      520,
+      6
+     ],
+     "style": {
+      "fill": "black"
+     }
+    },
+    {
+     "tick": 0,
+     "op": "ADD",
+     "id": "range-value",
+     "kind": "numericLabel",
+     "geom": [
+      420,
+      70,
+      40816,
+      1,
+      "Range R = ",
+      " m"
+     ],
+     "style": {
+      "fontSize": [
+       1,
+       30
+      ]
+     }
+    },
+    {
+     "tick": 0,
+     "op": "ADD",
+     "id": "height-value",
+     "kind": "numericLabel",
+     "geom": [
+      420,
+      115,
+      10204,
+      1,
+      "Max height H = ",
+      " m"
+     ],
+     "style": {
+      "fontSize": [
+       1,
+       30
+      ]
+     }
+    },
+    {
+     "tick": 0,
+     "op": "ADD",
+     "id": "time-value",
+     "kind": "numericLabel",
+     "geom": [
+      420,
+      160,
+      2886,
+      2,
+      "Flight time T = ",
+      " s"
+     ],
+     "style": {
+      "fontSize": [
+       1,
+       30
+      ]
+     }
+    },
+    {
+     "tick": 10,
+     "op": "SIM_START",
+     "sim": "projectile",
+     "policy": 1
+    },
+    {
+     "tick": 10,
+     "op": "SET_TEXT",
+     "id": "explain2",
+     "text": "Red dot = highest point. Try 45° and then angles on either side of it. Press Continue when you are ready."
+    },
+    {
+     "tick": 100,
+     "op": "SET_TEXT",
+     "id": "explain2",
+     "text": "Angles that add up to 90° (such as 30° and 60°) land at the same distance, and 45° goes farthest. A faster launch always goes farther and higher."
+    },
+    {
+     "tick": 100,
+     "op": "ADD",
+     "id": "assume",
+     "kind": "diagramText",
+     "geom": [
+      400,
+      578,
+      "No air resistance. g = 9.8 m/s².",
+      1
+     ],
+     "style": {
+      "fontSize": [
+       1,
+       34
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "check",
+   "title": "Check your understanding",
+   "durationTicks": 90,
+   "view": [
+    800,
+    600
+   ],
+   "events": [
+    {
+     "tick": 0,
+     "op": "ADD",
+     "id": "check-heading",
+     "kind": "reflowText",
+     "geom": [
+      1,
+      0,
+      "Check your understanding"
+     ]
+    },
+    {
+     "tick": 5,
+     "op": "QUESTION_SHOW",
+     "question": "q-angle",
+     "policy": 0
+    },
+    {
+     "tick": 45,
+     "op": "QUESTION_SHOW",
+     "question": "q-horizontal",
+     "policy": 0
+    }
+   ]
+  }
+ ],
+ "questions": [
+  {
+   "id": "q-angle",
+   "kind": 1,
+   "prompt": "Ignoring air resistance, which launch angle sends a ball the farthest when the launch speed is the same?",
+   "options": [
+    "45°",
+    "30°",
+    "60°",
+    "90°"
+   ],
+   "correct": 0,
+   "concept": "projectile-range",
+   "explanation": "The range is R = v² sin(2a) ÷ g. Its largest value happens when sin(2a) = 1, that is, 2a = 90° and a = 45°. At 20 m/s, 45° gives 40.8 m, while 30° and 60° both give 35.3 m (35.3 m). 90° goes straight up and comes straight down, so its range is zero."
+  },
+  {
+   "id": "q-horizontal",
+   "kind": 1,
+   "prompt": "At the highest point of its path, which statement is true (no air resistance)?",
+   "options": [
+    "The vertical speed is zero, but the horizontal speed is not",
+    "The ball is at rest",
+    "Both speeds are zero",
+    "The horizontal speed is zero"
+   ],
+   "correct": 0,
+   "concept": "projectile-components",
+   "explanation": "Gravity acts only downward, so it changes only the vertical speed. At the top the ball has stopped rising, so the vertical speed is zero. Nothing acts sideways, so the horizontal speed is unchanged all the way, and the ball keeps moving sideways at the top."
+  }
+ ],
+ "assets": [],
+ "simulations": [
+  {
+   "id": "projectile",
+   "templateId": 5,
+   "description": "Projectile launch speed and angle",
+   "variables": [
+    [
+     0,
+     "Launch speed v (m/s)",
+     5000,
+     30000,
+     1000,
+     20000
+    ],
+    [
+     1,
+     "Launch angle (degrees)",
+     10000,
+     80000,
+     5000,
+     45000
+    ]
+   ],
+   "bindings": [
+    [
+     "launcher2",
+     6,
+     [
+      2,
+      [
+       0,
+       60000
+      ],
+      [
+       4,
+       [
+        0,
+        60000
+       ],
+       [
+        8,
+        [
+         1,
+         1
+        ]
+       ]
+      ]
+     ]
+    ],
+    [
+     "launcher2",
+     7,
+     [
+      3,
+      [
+       0,
+       520000
+      ],
+      [
+       4,
+       [
+        0,
+        60000
+       ],
+       [
+        7,
+        [
+         1,
+         1
+        ]
+       ]
+      ]
+     ]
+    ],
+    [
+     "dot-0",
+     1,
+     [
+      2,
+      [
+       0,
+       60000
+      ],
+      [
+       4,
+       [
+        0,
+        7000
+       ],
+       [
+        4,
+        [
+         4,
+         [
+          1,
+          0
+         ],
+         [
+          8,
+          [
+           1,
+           1
+          ]
+         ]
+        ],
+        [
+         4,
+         [
+          5,
+          [
+           4,
+           [
+            0,
+            2000
+           ],
+           [
+            4,
+            [
+             1,
+             0
+            ],
+            [
+             7,
+             [
+              1,
+              1
+             ]
+            ]
+           ]
+          ],
+          [
+           0,
+           9800
+          ]
+         ],
+         [
+          0,
+          0
+         ]
+        ]
+       ]
+      ]
+     ]
+    ],
+    [
+     "dot-0",
+     2,
+     [
+      3,
+      [
+       0,
+       520000
+      ],
+      [
+       4,
+       [
+        0,
+        7000
+       ],
+       [
+        3,
+        [
+         4,
+         [
+          4,
+          [
+           1,
+           0
+          ],
+          [
+           7,
+           [
+            1,
+            1
+           ]
+          ]
+         ],
+         [
+          4,
+          [
+           5,
+           [
+            4,
+            [
+             0,
+             2000
+            ],
+            [
+             4,
+             [
+              1,
+              0
+             ],
+             [
+              7,
+              [
+               1,
+               1
+              ]
+             ]
+            ]
+           ],
+           [
+            0,
+            9800
+           ]
+          ],
+          [
+           0,
+           0
+          ]
+         ]
+        ],
+        [
+         4,
+         [
+          0,
+          4900
+         ],
+         [
+          4,
+          [
+           4,
+           [
+            5,
+            [
+             4,
+             [
+              0,
+              2000
+             ],
+             [
+              4,
+              [
+               1,
+               0
+              ],
+              [
+               7,
+               [
+                1,
+                1
+               ]
+              ]
+             ]
+            ],
+            [
+             0,
+             9800
+            ]
+           ],
+           [
+            0,
+            0
+           ]
+          ],
+          [
+           4,
+           [
+            5,
+            [
+             4,
+             [
+              0,
+              2000
+             ],
+             [
+              4,
+              [
+               1,
+               0
+              ],
+              [
+               7,
+               [
+                1,
+                1
+               ]
+              ]
+             ]
+            ],
+            [
+             0,
+             9800
+            ]
+           ],
+           [
+            0,
+            0
+           ]
+          ]
+         ]
+        ]
+       ]
+      ]
+     ]
+    ],
+    [
+     "dot-1",
+     1,
+     [
+      2,
+      [
+       0,
+       60000
+      ],
+      [
+       4,
+       [
+        0,
+        7000
+       ],
+       [
+        4,
+        [
+         4,
+         [
+          1,
+          0
+         ],
+         [
+          8,
+          [
+           1,
+           1
+          ]
+         ]
+        ],
+        [
+         4,
+         [
+          5,
+          [
+           4,
+           [
+            0,
+            2000
+           ],
+           [
+            4,
+            [
+             1,
+             0
+            ],
+            [
+             7,
+             [
+              1,
+              1
+             ]
+            ]
+           ]
+          ],
+          [
+           0,
+           9800
+          ]
+         ],
+         [
+          0,
+          83
+         ]
+        ]
+       ]
+      ]
+     ]
+    ],
+    [
+     "dot-1",
+     2,
+     [
+      3,
+      [
+       0,
+       520000
+      ],
+      [
+       4,
+       [
+        0,
+        7000
+       ],
+       [
+        3,
+        [
+         4,
+         [
+          4,
+          [
+           1,
+           0
+          ],
+          [
+           7,
+           [
+            1,
+            1
+           ]
+          ]
+         ],
+         [
+          4,
+          [
+           5,
+           [
+            4,
+            [
+             0,
+             2000
+            ],
+            [
+             4,
+             [
+              1,
+              0
+             ],
+             [
+              7,
+              [
+               1,
+               1
+              ]
+             ]
+            ]
+           ],
+           [
+            0,
+            9800
+           ]
+          ],
+          [
+           0,
+           83
+          ]
+         ]
+        ],
+        [
+         4,
+         [
+          0,
+          4900
+         ],
+         [
+          4,
+          [
+           4,
+           [
+            5,
+            [
+             4,
+             [
+              0,
+              2000
+             ],
+             [
+              4,
+              [
+               1,
+               0
+              ],
+              [
+               7,
+               [
+                1,
+                1
+               ]
+              ]
+             ]
+            ],
+            [
+             0,
+             9800
+            ]
+           ],
+           [
+            0,
+            83
+           ]
+          ],
+          [
+           4,
+           [
+            5,
+            [
+             4,
+             [
+              0,
+              2000
+             ],
+             [
+              4,
+              [
+               1,
+               0
+              ],
+              [
+               7,
+               [
+                1,
+                1
+               ]
+              ]
+             ]
+            ],
+            [
+             0,
+             9800
+            ]
+           ],
+           [
+            0,
+            83
+           ]
+          ]
+         ]
+        ]
+       ]
+      ]
+     ]
+    ],
+    [
+     "dot-2",
+     1,
+     [
+      2,
+      [
+       0,
+       60000
+      ],
+      [
+       4,
+       [
+        0,
+        7000
+       ],
+       [
+        4,
+        [
+         4,
+         [
+          1,
+          0
+         ],
+         [
+          8,
+          [
+           1,
+           1
+          ]
+         ]
+        ],
+        [
+         4,
+         [
+          5,
+          [
+           4,
+           [
+            0,
+            2000
+           ],
+           [
+            4,
+            [
+             1,
+             0
+            ],
+            [
+             7,
+             [
+              1,
+              1
+             ]
+            ]
+           ]
+          ],
+          [
+           0,
+           9800
+          ]
+         ],
+         [
+          0,
+          167
+         ]
+        ]
+       ]
+      ]
+     ]
+    ],
+    [
+     "dot-2",
+     2,
+     [
+      3,
+      [
+       0,
+       520000
+      ],
+      [
+       4,
+       [
+        0,
+        7000
+       ],
+       [
+        3,
+        [
+         4,
+         [
+          4,
+          [
+           1,
+           0
+          ],
+          [
+           7,
+           [
+            1,
+            1
+           ]
+          ]
+         ],
+         [
+          4,
+          [
+           5,
+           [
+            4,
+            [
+             0,
+             2000
+            ],
+            [
+             4,
+             [
+              1,
+              0
+             ],
+             [
+              7,
+              [
+               1,
+               1
+              ]
+             ]
+            ]
+           ],
+           [
+            0,
+            9800
+           ]
+          ],
+          [
+           0,
+           167
+          ]
+         ]
+        ],
+        [
+         4,
+         [
+          0,
+          4900
+         ],
+         [
+          4,
+          [
+           4,
+           [
+            5,
+            [
+             4,
+             [
+              0,
+              2000
+             ],
+             [
+              4,
+              [
+               1,
+               0
+              ],
+              [
+               7,
+               [
+                1,
+                1
+               ]
+              ]
+             ]
+            ],
+            [
+             0,
+             9800
+            ]
+           ],
+           [
+            0,
+            167
+           ]
+          ],
+          [
+           4,
+           [
+            5,
+            [
+             4,
+             [
+              0,
+              2000
+             ],
+             [
+              4,
+              [
+               1,
+               0
+              ],
+              [
+               7,
+               [
+                1,
+                1
+               ]
+              ]
+             ]
+            ],
+            [
+             0,
+             9800
+            ]
+           ],
+           [
+            0,
+            167
+           ]
+          ]
+         ]
+        ]
+       ]
+      ]
+     ]
+    ],
+    [
+     "dot-3",
+     1,
+     [
+      2,
+      [
+       0,
+       60000
+      ],
+      [
+       4,
+       [
+        0,
+        7000
+       ],
+       [
+        4,
+        [
+         4,
+         [
+          1,
+          0
+         ],
+         [
+          8,
+          [
+           1,
+           1
+          ]
+         ]
+        ],
+        [
+         4,
+         [
+          5,
+          [
+           4,
+           [
+            0,
+            2000
+           ],
+           [
+            4,
+            [
+             1,
+             0
+            ],
+            [
+             7,
+             [
+              1,
+              1
+             ]
+            ]
+           ]
+          ],
+          [
+           0,
+           9800
+          ]
+         ],
+         [
+          0,
+          250
+         ]
+        ]
+       ]
+      ]
+     ]
+    ],
+    [
+     "dot-3",
+     2,
+     [
+      3,
+      [
+       0,
+       520000
+      ],
+      [
+       4,
+       [
+        0,
+        7000
+       ],
+       [
+        3,
+        [
+         4,
+         [
+          4,
+          [
+           1,
+           0
+          ],
+          [
+           7,
+           [
+            1,
+            1
+           ]
+          ]
+         ],
+         [
+          4,
+          [
+           5,
+           [
+            4,
+            [
+             0,
+             2000
+            ],
+            [
+             4,
+             [
+              1,
+              0
+             ],
+             [
+              7,
+              [
+               1,
+               1
+              ]
+             ]
+            ]
+           ],
+           [
+            0,
+            9800
+           ]
+          ],
+          [
+           0,
+           250
+          ]
+         ]
+        ],
+        [
+         4,
+         [
+          0,
+          4900
+         ],
+         [
+          4,
+          [
+           4,
+           [
+            5,
+            [
+             4,
+             [
+              0,
+              2000
+             ],
+             [
+              4,
+              [
+               1,
+               0
+              ],
+              [
+               7,
+               [
+                1,
+                1
+               ]
+              ]
+             ]
+            ],
+            [
+             0,
+             9800
+            ]
+           ],
+           [
+            0,
+            250
+           ]
+          ],
+          [
+           4,
+           [
+            5,
+            [
+             4,
+             [
+              0,
+              2000
+             ],
+             [
+              4,
+              [
+               1,
+               0
+              ],
+              [
+               7,
+               [
+                1,
+                1
+               ]
+              ]
+             ]
+            ],
+            [
+             0,
+             9800
+            ]
+           ],
+           [
+            0,
+            250
+           ]
+          ]
+         ]
+        ]
+       ]
+      ]
+     ]
+    ],
+    [
+     "dot-4",
+     1,
+     [
+      2,
+      [
+       0,
+       60000
+      ],
+      [
+       4,
+       [
+        0,
+        7000
+       ],
+       [
+        4,
+        [
+         4,
+         [
+          1,
+          0
+         ],
+         [
+          8,
+          [
+           1,
+           1
+          ]
+         ]
+        ],
+        [
+         4,
+         [
+          5,
+          [
+           4,
+           [
+            0,
+            2000
+           ],
+           [
+            4,
+            [
+             1,
+             0
+            ],
+            [
+             7,
+             [
+              1,
+              1
+             ]
+            ]
+           ]
+          ],
+          [
+           0,
+           9800
+          ]
+         ],
+         [
+          0,
+          333
+         ]
+        ]
+       ]
+      ]
+     ]
+    ],
+    [
+     "dot-4",
+     2,
+     [
+      3,
+      [
+       0,
+       520000
+      ],
+      [
+       4,
+       [
+        0,
+        7000
+       ],
+       [
+        3,
+        [
+         4,
+         [
+          4,
+          [
+           1,
+           0
+          ],
+          [
+           7,
+           [
+            1,
+            1
+           ]
+          ]
+         ],
+         [
+          4,
+          [
+           5,
+           [
+            4,
+            [
+             0,
+             2000
+            ],
+            [
+             4,
+             [
+              1,
+              0
+             ],
+             [
+              7,
+              [
+               1,
+               1
+              ]
+             ]
+            ]
+           ],
+           [
+            0,
+            9800
+           ]
+          ],
+          [
+           0,
+           333
+          ]
+         ]
+        ],
+        [
+         4,
+         [
+          0,
+          4900
+         ],
+         [
+          4,
+          [
+           4,
+           [
+            5,
+            [
+             4,
+             [
+              0,
+              2000
+             ],
+             [
+              4,
+              [
+               1,
+               0
+              ],
+              [
+               7,
+               [
+                1,
+                1
+               ]
+              ]
+             ]
+            ],
+            [
+             0,
+             9800
+            ]
+           ],
+           [
+            0,
+            333
+           ]
+          ],
+          [
+           4,
+           [
+            5,
+            [
+             4,
+             [
+              0,
+              2000
+             ],
+             [
+              4,
+              [
+               1,
+               0
+              ],
+              [
+               7,
+               [
+                1,
+                1
+               ]
+              ]
+             ]
+            ],
+            [
+             0,
+             9800
+            ]
+           ],
+           [
+            0,
+            333
+           ]
+          ]
+         ]
+        ]
+       ]
+      ]
+     ]
+    ],
+    [
+     "dot-5",
+     1,
+     [
+      2,
+      [
+       0,
+       60000
+      ],
+      [
+       4,
+       [
+        0,
+        7000
+       ],
+       [
+        4,
+        [
+         4,
+         [
+          1,
+          0
+         ],
+         [
+          8,
+          [
+           1,
+           1
+          ]
+         ]
+        ],
+        [
+         4,
+         [
+          5,
+          [
+           4,
+           [
+            0,
+            2000
+           ],
+           [
+            4,
+            [
+             1,
+             0
+            ],
+            [
+             7,
+             [
+              1,
+              1
+             ]
+            ]
+           ]
+          ],
+          [
+           0,
+           9800
+          ]
+         ],
+         [
+          0,
+          417
+         ]
+        ]
+       ]
+      ]
+     ]
+    ],
+    [
+     "dot-5",
+     2,
+     [
+      3,
+      [
+       0,
+       520000
+      ],
+      [
+       4,
+       [
+        0,
+        7000
+       ],
+       [
+        3,
+        [
+         4,
+         [
+          4,
+          [
+           1,
+           0
+          ],
+          [
+           7,
+           [
+            1,
+            1
+           ]
+          ]
+         ],
+         [
+          4,
+          [
+           5,
+           [
+            4,
+            [
+             0,
+             2000
+            ],
+            [
+             4,
+             [
+              1,
+              0
+             ],
+             [
+              7,
+              [
+               1,
+               1
+              ]
+             ]
+            ]
+           ],
+           [
+            0,
+            9800
+           ]
+          ],
+          [
+           0,
+           417
+          ]
+         ]
+        ],
+        [
+         4,
+         [
+          0,
+          4900
+         ],
+         [
+          4,
+          [
+           4,
+           [
+            5,
+            [
+             4,
+             [
+              0,
+              2000
+             ],
+             [
+              4,
+              [
+               1,
+               0
+              ],
+              [
+               7,
+               [
+                1,
+                1
+               ]
+              ]
+             ]
+            ],
+            [
+             0,
+             9800
+            ]
+           ],
+           [
+            0,
+            417
+           ]
+          ],
+          [
+           4,
+           [
+            5,
+            [
+             4,
+             [
+              0,
+              2000
+             ],
+             [
+              4,
+              [
+               1,
+               0
+              ],
+              [
+               7,
+               [
+                1,
+                1
+               ]
+              ]
+             ]
+            ],
+            [
+             0,
+             9800
+            ]
+           ],
+           [
+            0,
+            417
+           ]
+          ]
+         ]
+        ]
+       ]
+      ]
+     ]
+    ],
+    [
+     "dot-6",
+     1,
+     [
+      2,
+      [
+       0,
+       60000
+      ],
+      [
+       4,
+       [
+        0,
+        7000
+       ],
+       [
+        4,
+        [
+         4,
+         [
+          1,
+          0
+         ],
+         [
+          8,
+          [
+           1,
+           1
+          ]
+         ]
+        ],
+        [
+         4,
+         [
+          5,
+          [
+           4,
+           [
+            0,
+            2000
+           ],
+           [
+            4,
+            [
+             1,
+             0
+            ],
+            [
+             7,
+             [
+              1,
+              1
+             ]
+            ]
+           ]
+          ],
+          [
+           0,
+           9800
+          ]
+         ],
+         [
+          0,
+          500
+         ]
+        ]
+       ]
+      ]
+     ]
+    ],
+    [
+     "dot-6",
+     2,
+     [
+      3,
+      [
+       0,
+       520000
+      ],
+      [
+       4,
+       [
+        0,
+        7000
+       ],
+       [
+        3,
+        [
+         4,
+         [
+          4,
+          [
+           1,
+           0
+          ],
+          [
+           7,
+           [
+            1,
+            1
+           ]
+          ]
+         ],
+         [
+          4,
+          [
+           5,
+           [
+            4,
+            [
+             0,
+             2000
+            ],
+            [
+             4,
+             [
+              1,
+              0
+             ],
+             [
+              7,
+              [
+               1,
+               1
+              ]
+             ]
+            ]
+           ],
+           [
+            0,
+            9800
+           ]
+          ],
+          [
+           0,
+           500
+          ]
+         ]
+        ],
+        [
+         4,
+         [
+          0,
+          4900
+         ],
+         [
+          4,
+          [
+           4,
+           [
+            5,
+            [
+             4,
+             [
+              0,
+              2000
+             ],
+             [
+              4,
+              [
+               1,
+               0
+              ],
+              [
+               7,
+               [
+                1,
+                1
+               ]
+              ]
+             ]
+            ],
+            [
+             0,
+             9800
+            ]
+           ],
+           [
+            0,
+            500
+           ]
+          ],
+          [
+           4,
+           [
+            5,
+            [
+             4,
+             [
+              0,
+              2000
+             ],
+             [
+              4,
+              [
+               1,
+               0
+              ],
+              [
+               7,
+               [
+                1,
+                1
+               ]
+              ]
+             ]
+            ],
+            [
+             0,
+             9800
+            ]
+           ],
+           [
+            0,
+            500
+           ]
+          ]
+         ]
+        ]
+       ]
+      ]
+     ]
+    ],
+    [
+     "dot-7",
+     1,
+     [
+      2,
+      [
+       0,
+       60000
+      ],
+      [
+       4,
+       [
+        0,
+        7000
+       ],
+       [
+        4,
+        [
+         4,
+         [
+          1,
+          0
+         ],
+         [
+          8,
+          [
+           1,
+           1
+          ]
+         ]
+        ],
+        [
+         4,
+         [
+          5,
+          [
+           4,
+           [
+            0,
+            2000
+           ],
+           [
+            4,
+            [
+             1,
+             0
+            ],
+            [
+             7,
+             [
+              1,
+              1
+             ]
+            ]
+           ]
+          ],
+          [
+           0,
+           9800
+          ]
+         ],
+         [
+          0,
+          583
+         ]
+        ]
+       ]
+      ]
+     ]
+    ],
+    [
+     "dot-7",
+     2,
+     [
+      3,
+      [
+       0,
+       520000
+      ],
+      [
+       4,
+       [
+        0,
+        7000
+       ],
+       [
+        3,
+        [
+         4,
+         [
+          4,
+          [
+           1,
+           0
+          ],
+          [
+           7,
+           [
+            1,
+            1
+           ]
+          ]
+         ],
+         [
+          4,
+          [
+           5,
+           [
+            4,
+            [
+             0,
+             2000
+            ],
+            [
+             4,
+             [
+              1,
+              0
+             ],
+             [
+              7,
+              [
+               1,
+               1
+              ]
+             ]
+            ]
+           ],
+           [
+            0,
+            9800
+           ]
+          ],
+          [
+           0,
+           583
+          ]
+         ]
+        ],
+        [
+         4,
+         [
+          0,
+          4900
+         ],
+         [
+          4,
+          [
+           4,
+           [
+            5,
+            [
+             4,
+             [
+              0,
+              2000
+             ],
+             [
+              4,
+              [
+               1,
+               0
+              ],
+              [
+               7,
+               [
+                1,
+                1
+               ]
+              ]
+             ]
+            ],
+            [
+             0,
+             9800
+            ]
+           ],
+           [
+            0,
+            583
+           ]
+          ],
+          [
+           4,
+           [
+            5,
+            [
+             4,
+             [
+              0,
+              2000
+             ],
+             [
+              4,
+              [
+               1,
+               0
+              ],
+              [
+               7,
+               [
+                1,
+                1
+               ]
+              ]
+             ]
+            ],
+            [
+             0,
+             9800
+            ]
+           ],
+           [
+            0,
+            583
+           ]
+          ]
+         ]
+        ]
+       ]
+      ]
+     ]
+    ],
+    [
+     "dot-8",
+     1,
+     [
+      2,
+      [
+       0,
+       60000
+      ],
+      [
+       4,
+       [
+        0,
+        7000
+       ],
+       [
+        4,
+        [
+         4,
+         [
+          1,
+          0
+         ],
+         [
+          8,
+          [
+           1,
+           1
+          ]
+         ]
+        ],
+        [
+         4,
+         [
+          5,
+          [
+           4,
+           [
+            0,
+            2000
+           ],
+           [
+            4,
+            [
+             1,
+             0
+            ],
+            [
+             7,
+             [
+              1,
+              1
+             ]
+            ]
+           ]
+          ],
+          [
+           0,
+           9800
+          ]
+         ],
+         [
+          0,
+          667
+         ]
+        ]
+       ]
+      ]
+     ]
+    ],
+    [
+     "dot-8",
+     2,
+     [
+      3,
+      [
+       0,
+       520000
+      ],
+      [
+       4,
+       [
+        0,
+        7000
+       ],
+       [
+        3,
+        [
+         4,
+         [
+          4,
+          [
+           1,
+           0
+          ],
+          [
+           7,
+           [
+            1,
+            1
+           ]
+          ]
+         ],
+         [
+          4,
+          [
+           5,
+           [
+            4,
+            [
+             0,
+             2000
+            ],
+            [
+             4,
+             [
+              1,
+              0
+             ],
+             [
+              7,
+              [
+               1,
+               1
+              ]
+             ]
+            ]
+           ],
+           [
+            0,
+            9800
+           ]
+          ],
+          [
+           0,
+           667
+          ]
+         ]
+        ],
+        [
+         4,
+         [
+          0,
+          4900
+         ],
+         [
+          4,
+          [
+           4,
+           [
+            5,
+            [
+             4,
+             [
+              0,
+              2000
+             ],
+             [
+              4,
+              [
+               1,
+               0
+              ],
+              [
+               7,
+               [
+                1,
+                1
+               ]
+              ]
+             ]
+            ],
+            [
+             0,
+             9800
+            ]
+           ],
+           [
+            0,
+            667
+           ]
+          ],
+          [
+           4,
+           [
+            5,
+            [
+             4,
+             [
+              0,
+              2000
+             ],
+             [
+              4,
+              [
+               1,
+               0
+              ],
+              [
+               7,
+               [
+                1,
+                1
+               ]
+              ]
+             ]
+            ],
+            [
+             0,
+             9800
+            ]
+           ],
+           [
+            0,
+            667
+           ]
+          ]
+         ]
+        ]
+       ]
+      ]
+     ]
+    ],
+    [
+     "dot-9",
+     1,
+     [
+      2,
+      [
+       0,
+       60000
+      ],
+      [
+       4,
+       [
+        0,
+        7000
+       ],
+       [
+        4,
+        [
+         4,
+         [
+          1,
+          0
+         ],
+         [
+          8,
+          [
+           1,
+           1
+          ]
+         ]
+        ],
+        [
+         4,
+         [
+          5,
+          [
+           4,
+           [
+            0,
+            2000
+           ],
+           [
+            4,
+            [
+             1,
+             0
+            ],
+            [
+             7,
+             [
+              1,
+              1
+             ]
+            ]
+           ]
+          ],
+          [
+           0,
+           9800
+          ]
+         ],
+         [
+          0,
+          750
+         ]
+        ]
+       ]
+      ]
+     ]
+    ],
+    [
+     "dot-9",
+     2,
+     [
+      3,
+      [
+       0,
+       520000
+      ],
+      [
+       4,
+       [
+        0,
+        7000
+       ],
+       [
+        3,
+        [
+         4,
+         [
+          4,
+          [
+           1,
+           0
+          ],
+          [
+           7,
+           [
+            1,
+            1
+           ]
+          ]
+         ],
+         [
+          4,
+          [
+           5,
+           [
+            4,
+            [
+             0,
+             2000
+            ],
+            [
+             4,
+             [
+              1,
+              0
+             ],
+             [
+              7,
+              [
+               1,
+               1
+              ]
+             ]
+            ]
+           ],
+           [
+            0,
+            9800
+           ]
+          ],
+          [
+           0,
+           750
+          ]
+         ]
+        ],
+        [
+         4,
+         [
+          0,
+          4900
+         ],
+         [
+          4,
+          [
+           4,
+           [
+            5,
+            [
+             4,
+             [
+              0,
+              2000
+             ],
+             [
+              4,
+              [
+               1,
+               0
+              ],
+              [
+               7,
+               [
+                1,
+                1
+               ]
+              ]
+             ]
+            ],
+            [
+             0,
+             9800
+            ]
+           ],
+           [
+            0,
+            750
+           ]
+          ],
+          [
+           4,
+           [
+            5,
+            [
+             4,
+             [
+              0,
+              2000
+             ],
+             [
+              4,
+              [
+               1,
+               0
+              ],
+              [
+               7,
+               [
+                1,
+                1
+               ]
+              ]
+             ]
+            ],
+            [
+             0,
+             9800
+            ]
+           ],
+           [
+            0,
+            750
+           ]
+          ]
+         ]
+        ]
+       ]
+      ]
+     ]
+    ],
+    [
+     "dot-10",
+     1,
+     [
+      2,
+      [
+       0,
+       60000
+      ],
+      [
+       4,
+       [
+        0,
+        7000
+       ],
+       [
+        4,
+        [
+         4,
+         [
+          1,
+          0
+         ],
+         [
+          8,
+          [
+           1,
+           1
+          ]
+         ]
+        ],
+        [
+         4,
+         [
+          5,
+          [
+           4,
+           [
+            0,
+            2000
+           ],
+           [
+            4,
+            [
+             1,
+             0
+            ],
+            [
+             7,
+             [
+              1,
+              1
+             ]
+            ]
+           ]
+          ],
+          [
+           0,
+           9800
+          ]
+         ],
+         [
+          0,
+          833
+         ]
+        ]
+       ]
+      ]
+     ]
+    ],
+    [
+     "dot-10",
+     2,
+     [
+      3,
+      [
+       0,
+       520000
+      ],
+      [
+       4,
+       [
+        0,
+        7000
+       ],
+       [
+        3,
+        [
+         4,
+         [
+          4,
+          [
+           1,
+           0
+          ],
+          [
+           7,
+           [
+            1,
+            1
+           ]
+          ]
+         ],
+         [
+          4,
+          [
+           5,
+           [
+            4,
+            [
+             0,
+             2000
+            ],
+            [
+             4,
+             [
+              1,
+              0
+             ],
+             [
+              7,
+              [
+               1,
+               1
+              ]
+             ]
+            ]
+           ],
+           [
+            0,
+            9800
+           ]
+          ],
+          [
+           0,
+           833
+          ]
+         ]
+        ],
+        [
+         4,
+         [
+          0,
+          4900
+         ],
+         [
+          4,
+          [
+           4,
+           [
+            5,
+            [
+             4,
+             [
+              0,
+              2000
+             ],
+             [
+              4,
+              [
+               1,
+               0
+              ],
+              [
+               7,
+               [
+                1,
+                1
+               ]
+              ]
+             ]
+            ],
+            [
+             0,
+             9800
+            ]
+           ],
+           [
+            0,
+            833
+           ]
+          ],
+          [
+           4,
+           [
+            5,
+            [
+             4,
+             [
+              0,
+              2000
+             ],
+             [
+              4,
+              [
+               1,
+               0
+              ],
+              [
+               7,
+               [
+                1,
+                1
+               ]
+              ]
+             ]
+            ],
+            [
+             0,
+             9800
+            ]
+           ],
+           [
+            0,
+            833
+           ]
+          ]
+         ]
+        ]
+       ]
+      ]
+     ]
+    ],
+    [
+     "dot-11",
+     1,
+     [
+      2,
+      [
+       0,
+       60000
+      ],
+      [
+       4,
+       [
+        0,
+        7000
+       ],
+       [
+        4,
+        [
+         4,
+         [
+          1,
+          0
+         ],
+         [
+          8,
+          [
+           1,
+           1
+          ]
+         ]
+        ],
+        [
+         4,
+         [
+          5,
+          [
+           4,
+           [
+            0,
+            2000
+           ],
+           [
+            4,
+            [
+             1,
+             0
+            ],
+            [
+             7,
+             [
+              1,
+              1
+             ]
+            ]
+           ]
+          ],
+          [
+           0,
+           9800
+          ]
+         ],
+         [
+          0,
+          917
+         ]
+        ]
+       ]
+      ]
+     ]
+    ],
+    [
+     "dot-11",
+     2,
+     [
+      3,
+      [
+       0,
+       520000
+      ],
+      [
+       4,
+       [
+        0,
+        7000
+       ],
+       [
+        3,
+        [
+         4,
+         [
+          4,
+          [
+           1,
+           0
+          ],
+          [
+           7,
+           [
+            1,
+            1
+           ]
+          ]
+         ],
+         [
+          4,
+          [
+           5,
+           [
+            4,
+            [
+             0,
+             2000
+            ],
+            [
+             4,
+             [
+              1,
+              0
+             ],
+             [
+              7,
+              [
+               1,
+               1
+              ]
+             ]
+            ]
+           ],
+           [
+            0,
+            9800
+           ]
+          ],
+          [
+           0,
+           917
+          ]
+         ]
+        ],
+        [
+         4,
+         [
+          0,
+          4900
+         ],
+         [
+          4,
+          [
+           4,
+           [
+            5,
+            [
+             4,
+             [
+              0,
+              2000
+             ],
+             [
+              4,
+              [
+               1,
+               0
+              ],
+              [
+               7,
+               [
+                1,
+                1
+               ]
+              ]
+             ]
+            ],
+            [
+             0,
+             9800
+            ]
+           ],
+           [
+            0,
+            917
+           ]
+          ],
+          [
+           4,
+           [
+            5,
+            [
+             4,
+             [
+              0,
+              2000
+             ],
+             [
+              4,
+              [
+               1,
+               0
+              ],
+              [
+               7,
+               [
+                1,
+                1
+               ]
+              ]
+             ]
+            ],
+            [
+             0,
+             9800
+            ]
+           ],
+           [
+            0,
+            917
+           ]
+          ]
+         ]
+        ]
+       ]
+      ]
+     ]
+    ],
+    [
+     "dot-12",
+     1,
+     [
+      2,
+      [
+       0,
+       60000
+      ],
+      [
+       4,
+       [
+        0,
+        7000
+       ],
+       [
+        4,
+        [
+         4,
+         [
+          1,
+          0
+         ],
+         [
+          8,
+          [
+           1,
+           1
+          ]
+         ]
+        ],
+        [
+         4,
+         [
+          5,
+          [
+           4,
+           [
+            0,
+            2000
+           ],
+           [
+            4,
+            [
+             1,
+             0
+            ],
+            [
+             7,
+             [
+              1,
+              1
+             ]
+            ]
+           ]
+          ],
+          [
+           0,
+           9800
+          ]
+         ],
+         [
+          0,
+          1000
+         ]
+        ]
+       ]
+      ]
+     ]
+    ],
+    [
+     "dot-12",
+     2,
+     [
+      3,
+      [
+       0,
+       520000
+      ],
+      [
+       4,
+       [
+        0,
+        7000
+       ],
+       [
+        3,
+        [
+         4,
+         [
+          4,
+          [
+           1,
+           0
+          ],
+          [
+           7,
+           [
+            1,
+            1
+           ]
+          ]
+         ],
+         [
+          4,
+          [
+           5,
+           [
+            4,
+            [
+             0,
+             2000
+            ],
+            [
+             4,
+             [
+              1,
+              0
+             ],
+             [
+              7,
+              [
+               1,
+               1
+              ]
+             ]
+            ]
+           ],
+           [
+            0,
+            9800
+           ]
+          ],
+          [
+           0,
+           1000
+          ]
+         ]
+        ],
+        [
+         4,
+         [
+          0,
+          4900
+         ],
+         [
+          4,
+          [
+           4,
+           [
+            5,
+            [
+             4,
+             [
+              0,
+              2000
+             ],
+             [
+              4,
+              [
+               1,
+               0
+              ],
+              [
+               7,
+               [
+                1,
+                1
+               ]
+              ]
+             ]
+            ],
+            [
+             0,
+             9800
+            ]
+           ],
+           [
+            0,
+            1000
+           ]
+          ],
+          [
+           4,
+           [
+            5,
+            [
+             4,
+             [
+              0,
+              2000
+             ],
+             [
+              4,
+              [
+               1,
+               0
+              ],
+              [
+               7,
+               [
+                1,
+                1
+               ]
+              ]
+             ]
+            ],
+            [
+             0,
+             9800
+            ]
+           ],
+           [
+            0,
+            1000
+           ]
+          ]
+         ]
+        ]
+       ]
+      ]
+     ]
+    ],
+    [
+     "range-value",
+     13,
+     [
+      5,
+      [
+       4,
+       [
+        4,
+        [
+         1,
+         0
+        ],
+        [
+         1,
+         0
+        ]
+       ],
+       [
+        7,
+        [
+         4,
+         [
+          0,
+          2000
+         ],
+         [
+          1,
+          1
+         ]
+        ]
+       ]
+      ],
+      [
+       0,
+       9800
+      ]
+     ]
+    ],
+    [
+     "height-value",
+     13,
+     [
+      5,
+      [
+       4,
+       [
+        4,
+        [
+         1,
+         0
+        ],
+        [
+         7,
+         [
+          1,
+          1
+         ]
+        ]
+       ],
+       [
+        4,
+        [
+         1,
+         0
+        ],
+        [
+         7,
+         [
+          1,
+          1
+         ]
+        ]
+       ]
+      ],
+      [
+       0,
+       19600
+      ]
+     ]
+    ],
+    [
+     "time-value",
+     13,
+     [
+      5,
+      [
+       4,
+       [
+        0,
+        2000
+       ],
+       [
+        4,
+        [
+         1,
+         0
+        ],
+        [
+         7,
+         [
+          1,
+          1
+         ]
+        ]
+       ]
+      ],
+      [
+       0,
+       9800
+      ]
+     ]
+    ]
+   ]
+  }
+ ],
+ "narration": []
+}

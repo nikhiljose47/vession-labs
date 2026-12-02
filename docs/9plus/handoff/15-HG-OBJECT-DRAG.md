@@ -1,0 +1,9 @@
+# H-G: drag the teaching object
+
+Implement one bounded object-first interaction, such as dragging the load on an existing beam lesson, using the existing `INTERACT`, `InteractionController` and playback clock. Inspect `AGENTS.md`, `README.md`, `docs/vession-revamp-status.md`, `knowledge/interaction-capabilities.json`, `docs/caretaker/teaching-and-ofi-policy.md`, ADR 0025 and the current player/interaction tests first. Confirm which modes are implemented and tested before authoring.
+
+Use a separate worktree with a verified snapshot of all needed staged, unstaged and untracked files; a new worktree contains only committed content. Preserve the owner's existing work. Coordinate shared player/protocol files and ADR numbers during integration.
+
+Connect the object's drag to its intended parameter only if the existing architecture can support it safely; extend the existing controller and clock, never create a parallel system. Support keyboard operation, immediate nearby feedback, skip and correct pause/resume. Keep a passive teaching explanation if the interaction is skipped. Preserve seek/restart semantics and lesson bytes. Any wire change requires a short ADR, version decision, capability gate and matching registry/reference updates. If the desired mode cannot be implemented safely in this bounded slice, explain the precise blocker and provide a supported passive fallback.
+
+Add focused controller and mounted-player tests for dragging, keyboard, skip, zoom/resize, cancellation and seeking. Attempt real-browser pointer checks: jsdom cannot establish hit-testing. Report touch, stylus, physical devices and screen readers as NOT RUN unless actually verified. Run focused checks, typecheck, lint and boundary audit; full `npm run check` is deferred. Return a short status and actual results, without a separate report. Do not commit, push, deploy or approve.

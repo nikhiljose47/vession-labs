@@ -179,6 +179,7 @@ export class VessionPlayer {
     this.renderer = new SvgRenderer(this.stage, host.ownerDocument);
     this.interaction = new InteractionController({
       stage: this.stage,
+      controlsContainer: this.root,
       text: (id) => this.lesson.strings[id] ?? '',
       position: (id) => {
         const g = this.interactionFrame?.state.objects.get(id)?.geom;
@@ -1155,7 +1156,7 @@ export class VessionPlayer {
     const style = this.host.ownerDocument.createElement('style');
     style.textContent = `
       .vession-player{box-sizing:border-box;background:#fff;color:#000;border:1px solid #222;padding:16px;font:16px/1.5 system-ui,sans-serif;max-width:100%;}
-      .vession-player *{box-sizing:border-box}.vp-title{margin:0 0 12px;font-size:1.25rem}.vp-interaction{position:absolute;left:8px;right:8px;bottom:8px;display:flex;gap:8px;align-items:center;justify-content:space-between;padding:6px 10px;background:#fff;color:#000;border:1px solid #000;font:inherit;z-index:2}.vp-interaction button{min-height:44px;padding:6px 10px;border:1px solid #222;background:#fff;color:#000;font:inherit}.vp-interaction[hidden]{display:none}.vp-stage{height:clamp(320px,58vh,720px);min-width:0;position:relative;overflow:hidden;border:1px solid #777;background:#fff}
+      .vession-player *{box-sizing:border-box}.vp-title{margin:0 0 12px;font-size:1.25rem}.vp-interaction{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;margin-top:8px;padding:6px 10px;background:#fff;color:#000;border:1px solid #000;font:inherit}.vp-interaction button{min-height:44px;padding:6px 10px;border:1px solid #222;background:#fff;color:#000;font:inherit}.vp-interaction[hidden]{display:none}.vp-stage{height:clamp(320px,58vh,720px);min-width:0;position:relative;overflow:hidden;border:1px solid #777;background:#fff}
       .vp-caption{min-height:1.5em;margin:8px 0}.vp-controls{display:flex;flex-wrap:wrap;align-items:center;gap:8px}.vp-controls button,.vp-rate-label select{min-height:40px;padding:6px 10px;background:#fff;color:#000;border:1px solid #222;border-radius:4px;font:inherit}
       .vp-assessment{display:grid;gap:12px;margin-top:16px}.vp-question{min-width:0;border:1px solid #555;padding:12px}.vp-question label{display:inline-block;margin:4px 0}.vp-question input[type=number]{min-height:40px;font:inherit}.vp-question button{min-height:40px;padding:6px 10px;margin:4px;border:1px solid #222;background:#fff;color:#000;font:inherit}
       .vp-simulations{display:grid;gap:12px;margin-top:16px}.vp-simulation{border:1px solid #555;padding:12px}.vp-simulation-variable{display:grid;grid-template-columns:minmax(8rem,1fr) minmax(8rem,2fr) 4rem;align-items:center;gap:10px;margin:8px 0}.vp-simulation input[type=range]{width:100%;accent-color:#000}.vp-simulation button,.vp-simulations>button{min-height:40px;padding:6px 10px;margin:4px;border:1px solid #222;background:#fff;color:#000;font:inherit}.vp-simulation-error{color:#8b0000;margin:0}

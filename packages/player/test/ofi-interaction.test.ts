@@ -102,6 +102,21 @@ function activate(d: InteractionDescriptor, objectRect: Rect = { left: 250, top:
 }
 
 describe('H03 tap, reveal and object targeting', () => {
+  it('places controls outside the board when a player container is supplied', () => {
+    const root = document.createElement('div');
+    const board = document.createElement('div');
+    const following = document.createElement('div');
+    root.append(board, following);
+    const external = new InteractionController({
+      stage: board, controlsContainer: root, text: () => '', position: () => null,
+      resolved: () => {}, geometry: () => null, orientation: () => [0, 0],
+      setOrientation: () => {}, simVariable: () => null, setSimVariable: () => false,
+    });
+    expect(board.nextElementSibling?.className).toBe('vp-interaction');
+    expect(board.querySelector('.vp-interaction')).toBeNull();
+    external.destroy();
+    expect(board.nextElementSibling).toBe(following);
+  });
   it('binds to the intended object and makes it discoverable and operable', () => {
     const el = activate(descriptor());
     expect(controller.activeId).toBe(1);

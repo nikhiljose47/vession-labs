@@ -10,6 +10,8 @@ import type { InteractionDescriptor } from '@vession/runtime';
 export interface InteractionHost {
   /** The board element that contains the rendered objects. */
   readonly stage: HTMLElement;
+  /** Optional container for controls outside the board. */
+  readonly controlsContainer?: HTMLElement;
   text(stringId: number): string;
   /** Current logical position (geometry x, y) of an object, if it has one. */
   position(objectId: number): [number, number] | null;
@@ -105,7 +107,8 @@ export class InteractionController {
     this.skip.textContent = 'Skip this activity';
     this.skip.addEventListener('click', this.onSkip);
     this.bar.append(this.message, this.skip);
-    host.stage.append(this.bar);
+    if (host.controlsContainer) host.controlsContainer.insertBefore(this.bar, host.stage.nextSibling);
+    else host.stage.append(this.bar);
   }
 
   /** The id of the interaction that currently owns input, or null. */

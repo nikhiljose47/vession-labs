@@ -16,17 +16,17 @@ const VIEW = map.view;
 /* ---- the event list. n is the badge number on the map and in the timeline ---- */
 const EVENTS = [
   { n: 1, key: 'Champaran', label: 'Champaran', when: '1917', y: 70 },
-  { n: 2, key: 'Kheda', label: 'Kheda', when: '1917*', y: 104 },
+  { n: 2, key: 'Kheda', label: 'Kheda', when: '1918', y: 104 },
   { n: 3, key: 'Ahmedabad', label: 'Ahmedabad', when: '1918', y: 148 },
   { n: 4, key: 'Amritsar', label: 'Jallianwala Bagh', when: '1919', y: 192 },
-  { n: 5, key: 'Calcutta', label: 'Calcutta session', when: 'Sep 1920', y: 236 },
-  { n: 6, key: 'Nagpur', label: 'Nagpur session', when: 'Dec 1920', y: 270 },
-  { n: 7, key: 'Madras', label: 'Madras session', when: '1927', y: 365 },
+  { n: 5, key: 'Calcutta', label: 'Calcutta', when: 'Sep 1920', y: 236 },
+  { n: 6, key: 'Nagpur', label: 'Nagpur', when: 'Dec 1920', y: 270 },
+  { n: 7, key: 'Madras', label: 'Madras', when: '1927', y: 365 },
   { n: 8, key: 'Dandi', label: 'Dandi March', when: '1930', y: 440 },
 ];
 const ev8 = (n) => EVENTS[n - 1];
 const AX = 490; // timeline axis x
-const BADGE = { fontSize: [1, 26] };
+const BADGE = { fontSize: [1, 30] };
 const SMALL = { fontSize: [1, 28] };
 
 /* ---- drawing helpers ---- */
@@ -44,19 +44,19 @@ const drawMap = (ev, t, mode = null) => {
 };
 const marker = (ev, t, e, shown = true) => {
   const [x, y] = PL[e.key];
-  ev.push(add_(t, `m${e.n}`, 'circle', [x, y, 15], { color: 'blue', fill: 'white', width: 3, extended: { alt: `${e.label}, event ${e.n}` } }));
-  ev.push(text(t, `mt${e.n}`, x, y + 9, String(e.n), 1, BADGE));
+  ev.push(add_(t, `m${e.n}`, 'circle', [x, y, 17], { color: 'blue', fill: 'white', width: 3, extended: { alt: `${e.label}, event ${e.n}` } }));
+  ev.push(text(t, `mt${e.n}`, x, y + 10, String(e.n), 1, BADGE));
   if (!shown) ev.push({ tick: t, op: 'SET_VISIBLE', id: `m${e.n}`, visible: false });
 };
 const timelineAxis = (ev, t) => {
   ev.push(add_(t, 'axis1', 'line', [AX, 50, AX, 300], { color: 'black', width: 3 }));
   ev.push(add_(t, 'axis2', 'line', [AX, 328, AX, 470], { color: 'black', width: 3 }));
   ev.push(text(t, 'brk', AX, 322, '~', 1, SMALL));
-  ev.push(text(t, 'note', AX + 22, 520, 'Axis broken after 1920; not to scale.', 0, { fontSize: [1, 24] }));
+  ev.push(text(t, 'note', AX + 22, 520, 'Axis broken; not to scale.', 0, { fontSize: [1, 28] }));
 };
 const timelineRow = (ev, t, e) => {
   ev.push(add_(t, `d${e.n}`, 'circle', [AX, e.y - 9, 8], { color: 'black', fill: 'white', width: 3 }));
-  ev.push(text(t, `r${e.n}`, AX + 22, e.y, `${e.n}  ${e.label}, ${e.when}`, 0, { fontSize: [1, 28] }));
+  ev.push(text(t, `r${e.n}`, AX + 22, e.y, `${e.n}  ${e.label}, ${e.when}`, 0, { fontSize: [1, 30] }));
 };
 const pulse = (ev, t, n) => { ev.push({ tick: t, op: 'HIGHLIGHT', id: `m${n}`, color: 'red', width: 6, duration: 40 }); ev.push({ tick: t, op: 'HIGHLIGHT', id: `d${n}`, color: 'red', width: 6, duration: 40 }); };
 const steps = (ev, start, gap, texts) => texts.forEach((s, i) => ev.push(i === 0 ? caption(start, 'explain', s) : setCaption(start + i * gap, 'explain', s)));
@@ -71,15 +71,15 @@ const insetBase = (ev, t, name) => {
   ev.push(add_(t, 'win', 'rect', [x0, y0, x1 - x0, y1 - y0, 0], { color: 'blue', width: 2, dash: [6, 4], extended: { alt: 'The window shown enlarged on the right' } }));
   ev.push(add_(t, 'frame', 'rect', [IX, IY, ins.size, ins.size, 0], { color: 'black', width: 2 }));
   ins.parts.forEach((part, i) => ev.push(add_(t, `ic${i}`, 'path', [part.map(([x, y], k) => [k === 0 ? 0 : 1, IX + x, IY + y])], { color: 'black', width: 2, extended: { alt: 'Enlarged outline from the Survey of India file' } })));
-  ev.push(text(t, 'icap', IX, IY + ins.size + 34, 'Enlarged window of the map', 0, { fontSize: [1, 26] }));
+  ev.push(text(t, 'icap', IX, IY + ins.size + 34, 'Enlarged window', 0, { fontSize: [1, 28] }));
   return ins;
 };
 const insetPt = (ins, [mx, my]) => [IX + Math.round((mx - ins.window[0]) * ins.f), IY + Math.round((my - ins.window[1]) * ins.f)];
 const insetMarker = (ev, t, ins, id, e, label, dy = 0) => {
   const [x, y] = insetPt(ins, PL[e.key]);
   ev.push(add_(t, `${id}`, 'circle', [x, y, 13], { color: 'blue', fill: 'white', width: 3, extended: { alt: `${e.label}, event ${e.n}` } }));
-  ev.push(text(t, `${id}n`, x, y + 8, String(e.n), 1, { fontSize: [1, 22] }));
-  ev.push(text(t, `${id}l`, x + 22, y + 9 + dy, label, 0, { fontSize: [1, 26] }));
+  ev.push(text(t, `${id}n`, x, y + 8, String(e.n), 1, { fontSize: [1, 26] }));
+  ev.push(text(t, `${id}l`, x + 22, y + 9 + dy, label, 0, { fontSize: [1, 28] }));
   return [x, y];
 };
 
@@ -89,30 +89,30 @@ const scenes = [];
 {
   const ev = []; heading(ev, 'Nationalism in India: a map and a timeline');
   drawMap(ev, 0, { duration: 120 });
-  ev.push(text(150, 'src', 20, 536, 'Outline: Survey of India, simplified. Not to scale.', 0, { fontSize: [1, 24] }));
+  ev.push(text(150, 'src', 20, 536, 'Survey of India outline, simplified. Not to scale.', 0, { fontSize: [1, 28] }));
   steps(ev, 0, 100, [
     'This is the outline of India. Watch it being drawn: the coast, the borders and the islands.',
     'In this chapter on nationalism, many important events happened in particular places. We will place eight of them on this map.',
     'Each event gets a number. We will find it on the map, find it on a timeline, and then compare events.',
     'Your syllabus map-work list names these places: three satyagrahas, Jallianwala Bagh, the Congress sessions of 1920 and 1927, and the Dandi March.',
-    'We will go in order of time, from the earliest to the Dandi March in 1930. Then you will answer six questions.',
+    'We will go by year, from the earliest to the Dandi March in 1930. Events within the same year are not ordered by date. Then you will answer six questions.',
   ]);
   scenes.push(scene('s1', 'The outline of India', 600, ev));
 }
 
 /* 2. The timeline (900 ticks) */
 {
-  const ev = []; heading(ev, 'The events in order of time');
+  const ev = []; heading(ev, 'The events by year');
   drawMap(ev, 0); timelineAxis(ev, 0);
   ev.push(reveal(0, 'axis1', 40, 0));
   steps(ev, 0, 100, [
     'First the timeline. Time runs from the top to the bottom. The earliest event is at the top.',
     'Event 1 is Champaran, in Bihar, in 1917. The chapter text says Gandhi went there to inspire peasants to struggle against the oppressive plantation system.',
-    'Events 2 and 3 are in Gujarat: Kheda, and then the cotton mill workers of Ahmedabad, in 1918. These three are the satyagraha movements.',
+    'Events 2 and 3 are in Gujarat: Kheda and the cotton mill workers of Ahmedabad, both in 1918. These three are the satyagraha movements.',
     'Event 4 is Jallianwala Bagh in 1919, at Amritsar. It followed a hartal against the Rowlatt Act in April 1919.',
     'Events 5 and 6 are two Congress sessions in 1920: Calcutta in September and Nagpur in December.',
     'Events 7 and 8 come later. The Madras session of Congress in 1927, and the Dandi March in 1930.',
-    'The star on Kheda means the sources we checked disagree: the chapter text reads 1917, a course note reads 1918. Check your own textbook edition.',
+    'Kheda is dated 1918 here, following the Gandhi Heritage Portal chronology. Some textbook reproductions give 1917; check the edition used in your classroom.',
     'Look at the gap after 1920. Seven years pass before event 7, and the break in the axis shows it.',
   ]);
   EVENTS.forEach((e, i) => { const t = 120 + i * 95; timelineRow(ev, t, e); ev.push({ tick: t, op: 'HIGHLIGHT', id: `d${e.n}`, color: 'red', width: 6, duration: 30 }); });
@@ -141,7 +141,7 @@ const scenes = [];
   // Gujarat pair: one marker for events 2 and 3
   const [gx, gy] = PL.Ahmedabad;
   ev.push(add_(280, 'mG', 'circle', [gx, gy, 18], { color: 'blue', fill: 'white', width: 3, extended: { alt: 'Gujarat: Kheda (event 2) and Ahmedabad (event 3)' } }));
-  ev.push(text(280, 'mGt', gx, gy + 9, '2·3', 1, { fontSize: [1, 22] }));
+  ev.push(text(280, 'mGt', gx, gy + 9, '2·3', 1, { fontSize: [1, 26] }));
   ev.push({ tick: 300, op: 'HIGHLIGHT', id: 'mG', color: 'red', width: 6, duration: 40 }); ev.push({ tick: 300, op: 'HIGHLIGHT', id: 'd2', color: 'red', width: 6, duration: 40 }); ev.push({ tick: 340, op: 'HIGHLIGHT', id: 'd3', color: 'red', width: 6, duration: 40 });
   scenes.push(scene('s3', 'Markers on the map', 1100, ev));
 }
@@ -152,11 +152,11 @@ const scenes = [];
   drawMap(ev, 0);
   marker(ev, 0, ev8(1));
   ev.push(add_(0, 'mG', 'circle', [PL.Ahmedabad[0], PL.Ahmedabad[1], 18], { color: 'blue', fill: 'white', width: 3 }));
-  ev.push(text(0, 'mGt', PL.Ahmedabad[0], PL.Ahmedabad[1] + 9, '2·3', 1, { fontSize: [1, 22] }));
+  ev.push(text(0, 'mGt', PL.Ahmedabad[0], PL.Ahmedabad[1] + 9, '2·3', 1, { fontSize: [1, 26] }));
   steps(ev, 0, 150, [
     'Three satyagraha movements are on your list: Champaran, Kheda and Ahmedabad. First tap the Champaran marker. It is the one in Bihar.',
     'Champaran, Bihar: the chapter text says Gandhi went to inspire the peasants to struggle against the oppressive plantation system.',
-    'Now look closer at Gujarat. Kheda and Ahmedabad are only a few kilometres apart on this map, so an enlarged window opens on the right.',
+    'Now look closer at Gujarat. Kheda and Ahmedabad are close together at this map scale, so an enlarged window opens on the right.',
     'Kheda district, Gujarat: peasants affected by crop failure and a plague epidemic could not pay the revenue. They demanded that revenue collection be relaxed.',
     'Ahmedabad: Gandhi went to organise a satyagraha among cotton mill workers, in 1918.',
     'Compare. Champaran and Kheda: peasants, and a burden on the land. Ahmedabad: workers in cotton mills, a town. Who took part differs, and so does the place.',
@@ -203,7 +203,7 @@ const scenes = [];
     'Events 5, 6 and 7 are Congress sessions: Calcutta and Nagpur in 1920, and Madras in 1927.',
     'At the Calcutta session in September 1920, the text says Gandhi convinced others of the need to start a non-cooperation movement, in support of Khilafat and for swaraj.',
     'The Nagpur session was held in December 1920, three months later. The chapter text we read does not describe it, so this lesson says only when and where.',
-    'The Madras session of 1927 is on your map-work list. Its details are pending: they were not in the chapter text we read. Use your textbook.',
+    'At Madras in December 1927, Congress adopted complete national independence as its goal. Jawaharlal Nehru moved the resolution.',
     'Now a quick check. Tap the marker for the session held in Calcutta.',
     'Order again: Calcutta, September 1920. Nagpur, December 1920. Madras, 1927. East, centre, south.',
   ]);
@@ -231,8 +231,8 @@ const scenes = [];
   for (const id of ['win', 'frame', 'icap', 'zs', 'zsn', 'zsl', 'zd', 'zdn', 'zdl']) ev.push(reveal(170, id, 12, 2));
   ev.push(add_(420, 'route', 'line', [s[0], s[1] + 13, d[0], d[1] - 13], { color: 'blue', width: 3, dash: [8, 6], extended: { alt: 'Straight line from Sabarmati to Dandi, schematic, not the walked route' } }));
   ev.push(reveal(420, 'route', 160, 0));
-  ev.push(text(600, 'rl', s[0] + 40, Math.round((s[1] + d[1]) / 2), 'straight line,', 0, { fontSize: [1, 24] }));
-  ev.push(text(600, 'rl2', s[0] + 40, Math.round((s[1] + d[1]) / 2) + 28, 'not the route', 0, { fontSize: [1, 24] }));
+  ev.push(text(600, 'rl', s[0] + 40, Math.round((s[1] + d[1]) / 2), 'straight line,', 0, { fontSize: [1, 28] }));
+  ev.push(text(600, 'rl2', s[0] + 40, Math.round((s[1] + d[1]) / 2) + 28, 'not the route', 0, { fontSize: [1, 28] }));
   ev.push({ tick: 880, op: 'HIGHLIGHT', id: 'm8', color: 'red', width: 6, duration: 60 });
   scenes.push(scene('s7', 'Dandi March', 1000, ev));
 }
@@ -258,13 +258,13 @@ const questions = [
   drawMap(ev, 0); fullBoard(ev, 0);
   for (const e of EVENTS) { if (e.n === 2 || e.n === 3) continue; marker(ev, 0, e); }
   ev.push(add_(0, 'mG', 'circle', [PL.Ahmedabad[0], PL.Ahmedabad[1], 18], { color: 'blue', fill: 'white', width: 3 }));
-  ev.push(text(0, 'mGt', PL.Ahmedabad[0], PL.Ahmedabad[1] + 9, '2·3', 1, { fontSize: [1, 22] }));
+  ev.push(text(0, 'mGt', PL.Ahmedabad[0], PL.Ahmedabad[1] + 9, '2·3', 1, { fontSize: [1, 26] }));
   EVENTS.forEach((e) => timelineRow(ev, 0, e));
   steps(ev, 0, 150, [
     'Revision. The full map and timeline are on the board. Use them to answer.',
     'Six questions follow, one at a time. Read the explanation after each answer, even when you are right.',
-    'Remember the order: 1 Champaran, 2 Kheda, 3 Ahmedabad, 4 Jallianwala Bagh, 5 Calcutta, 6 Nagpur, 7 Madras, 8 Dandi.',
-    'If a date on your own textbook differs from the starred one, trust your textbook edition and tell your teacher.',
+    'Remember the numbered places: 1 Champaran, 2 Kheda, 3 Ahmedabad, 4 Jallianwala Bagh, 5 Calcutta, 6 Nagpur, 7 Madras, 8 Dandi. Within a year, the numbers do not imply date order.',
+    'If a date in your textbook differs, check its edition and discuss the difference with your teacher.',
   ]);
   questions.forEach((x, i) => ev.push({ tick: 450 + i * 100, op: 'QUESTION_SHOW', question: x.id, policy: 0 }));
   scenes.push(scene('s8', 'Revision', 1100, ev));
@@ -280,7 +280,9 @@ const source = lesson({
     'CBSE Social Science (087) Class X syllabus 2026-27, History chapter 2 Nationalism in India and its map-work list (note: the map-work heading in that file reads 2025-26).',
     'Chapter text of India and the Contemporary World II, chapter 2, as reproduced on the SATHEE page; the printed NCERT edition was not reached, so edition and dates are unverified.',
     'Outline: Survey of India Outline_of_India shapefile, simplified; official depiction; licence not confirmed. Places projected from latitude and longitude.',
-    'UNREVIEWED: no subject expert has reviewed this lesson. Pending: Kheda 1917 or 1918, 1927 Madras session details, textbook edition.'],
+    'Kheda chronology, February to June 1918: https://dr.gandhiheritageportal.org/kheda-satyagraha',
+    'Madras resolution, 27 December 1927: https://nehruarchive.in/documents/the-resolution-on-independence-27-december-1927-7y7pv',
+    'UNREVIEWED: no subject expert has reviewed this lesson. The printed textbook edition remains unverified; the syllabus map-work heading reads 2025-26 in the file for 2026-27.'],
   scenes, questions,
 });
 console.log('wrote', write('local/lessons/nationalism-in-india.json', source));

@@ -33,7 +33,8 @@
     "pendulum1",
     "braking1",
     "bounce1",
-    "expr2"
+    "expr2",
+    "circuit1"
   ],
   "mandatory": [
     "core2d",

@@ -6,14 +6,16 @@
  */
 import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const ROOT = fileURLToPath(new URL('../..', import.meta.url));
 const CLI = join(ROOT, 'tools/build/dist/cli.js');
-const STARTER = join(ROOT, 'lessons/fixtures/circle-starter.json');
+const spec = readFileSync(join(ROOT, 'docs/spec/09-reference-lessons.md'), 'utf8');
+const starterText = /```json\s*([\s\S]*?)```/.exec(spec)?.[1];
+if (!starterText) throw new Error('Missing circle starter in the reference lesson specification');
 const GOLDEN = join(ROOT, 'packages/test-fixtures/golden/v1/features.ves');
 /** Must equal CIRCLE_STARTER_SHA256 in packages/authoring/test/compile.test.ts. */
 const STARTER_SHA256 = '7dd506102267a83385e7de2154f2f417dae6e6e6965d663721dc4b59e1d0490f';
@@ -30,7 +32,12 @@ const expectExit = (label, result, code) => {
 };
 
 const dir = mkdtempSync(join(tmpdir(), 'vession-smoke-'));
+const sourceRoot = join(ROOT, 'local/lessons');
+mkdirSync(sourceRoot, { recursive: true });
+const sourceDir = mkdtempSync(join(sourceRoot, 'smoke-'));
+const STARTER = join(sourceDir, 'circle-starter.json');
 try {
+  writeFileSync(STARTER, starterText);
   const out = join(dir, 'starter.ves');
   expectExit('validate source', vession('validate', STARTER), 0);
   expectExit('compile', vession('compile', STARTER, '--out', out), 0);
@@ -60,6 +67,7 @@ try {
   expectExit('unknown command', vession('frobnicate'), 2);
 } finally {
   rmSync(dir, { recursive: true, force: true });
+  rmSync(sourceDir, { recursive: true, force: true });
 }
 
 if (failures.length > 0) {

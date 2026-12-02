@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Generates lessons/fixtures/bench-15min.json: a SYNTHETIC full-length (9,000-tick) lesson for
+ * Generates a SYNTHETIC full-length (9,000-tick) lesson for
  * size and timing measurement only (spec 08 section 3; spec 09 section 5 "stress"). It is not
  * the representative teaching lesson — that is roadmap task C07, which needs educator review.
  *
@@ -9,12 +9,21 @@
  * correct, but captions come from a small set of templates, so text repeats more than real
  * prose would; compression ratios on this fixture are therefore optimistic.
  *
- *   node tools/quality/gen-bench-fixture.mjs
+ *   node tools/quality/gen-bench-fixture.mjs <new-file-under-local-lessons>
  */
-import { writeFileSync } from 'node:fs';
+import { realpathSync, writeFileSync } from 'node:fs';
+import { dirname, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-const OUT = fileURLToPath(new URL('../../lessons/fixtures/bench-15min.json', import.meta.url));
+const root = fileURLToPath(new URL('../../local/lessons/', import.meta.url));
+if (!process.argv[2]) throw new Error('provide a new output file under local/lessons');
+const OUT = resolve(process.argv[2]);
+const rel = relative(root, OUT);
+if (!rel || rel === '..' || rel.startsWith(`..${sep}`) || resolve(root, rel) !== OUT) throw new Error('output must be under local/lessons');
+const realRoot = realpathSync(root);
+const realParent = realpathSync(dirname(OUT));
+const realRel = relative(realRoot, realParent);
+if (realRel === '..' || realRel.startsWith(`..${sep}`) || resolve(realRoot, realRel) !== realParent) throw new Error('output directory must resolve under local/lessons');
 
 const TOPICS = [
   'Circles and their centre', 'Radius and diameter', 'Chords', 'Arcs', 'Sectors',
@@ -108,6 +117,6 @@ const lesson = {
   questions: TOPICS.map((_, s) => question(s)),
 };
 
-writeFileSync(OUT, `${JSON.stringify(lesson, null, 2)}\n`);
+writeFileSync(OUT, `${JSON.stringify(lesson, null, 2)}\n`, { flag: 'wx' });
 const events = lesson.scenes.reduce((n, sc) => n + sc.events.length, 0);
 console.log(`wrote ${OUT}: ${lesson.scenes.length} scenes, ${events} authored events, ${lesson.questions.length} questions, 9000 ticks`);

@@ -12,7 +12,7 @@ import { loadRegistry, loadRubric } from '../quality-store.mjs';
 const ROOT = join(import.meta.dirname, '..', '..', '..');
 const rubric = loadRubric(ROOT);
 const registry = loadRegistry(ROOT, 'test');
-const text = readFileSync(join(ROOT, 'lessons/examples/class8-maths-circles-intro-01.json'), 'utf8');
+const text = readFileSync(join(ROOT, 'lessons/templates/interactive/select-diagram-component.json'), 'utf8');
 const html = readFileSync(join(ROOT, 'apps/console/index.html'), 'utf8');
 const byId = (id) => document.getElementById(id);
 const make = (over = {}) => buildReport({ source: JSON.parse(text), sourceText: text, compile: { ok: true, errors: [], canonicalBytes: 1, gzipBytes: 1 }, registry, rubric, now: 'x', ...over });

@@ -11,7 +11,7 @@ const rubric = loadRubric(ROOT);
 const registry = loadRegistry(ROOT, 'test');
 const NOW = '2026-12-02T00:00:00.000Z';
 const crit = (weight, rating, extra = {}) => ({ weight, rating, applicability: 'applicable', verification: rating === null ? 'unassessed' : 'verified', ...extra });
-const lessonText = readFileSync(join(ROOT, 'lessons/examples/class8-maths-circles-intro-01.json'), 'utf8');
+const lessonText = readFileSync(join(ROOT, 'lessons/templates/interactive/select-diagram-component.json'), 'utf8');
 const lesson = () => JSON.parse(lessonText);
 const report = (over = {}) => buildReport({ source: lesson(), sourceText: lessonText, compile: { ok: true, errors: [], canonicalBytes: 2000, gzipBytes: 900 }, brief: null, promptText: '', registry, rubric, now: NOW, ...over });
 const kind = (r, k) => r.scores.find((s) => s.kind === k);
@@ -261,9 +261,9 @@ describe('report shape', () => {
     expect(JSON.stringify(a)).toBe(JSON.stringify(b));
     expect(globalThis.performance.now() - t).toBeLessThan(200);
   });
-  it('scores every shipped example lesson without throwing', () => {
-    for (const name of ['class8-maths-circles-intro-01', 'immersive-02-heart-chambers-blood-flow', 'immersive-05-two-link-robot-arm']) {
-      const text = readFileSync(join(ROOT, 'lessons/examples', `${name}.json`), 'utf8');
+  it('scores representative shipped templates without throwing', () => {
+    for (const name of ['concept-demonstration', 'scientific-labeled-diagram', 'worked-numerical-example']) {
+      const text = readFileSync(join(ROOT, 'lessons/templates', `${name}.json`), 'utf8');
       const r = report({ source: JSON.parse(text), sourceText: text });
       expect(r.scores).toHaveLength(3);
     }

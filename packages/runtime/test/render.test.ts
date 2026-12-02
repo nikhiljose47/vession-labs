@@ -10,7 +10,10 @@ const style = (flags = 0, values: unknown[] = []) => resolveStyle(STYLE_DEFAULTS
 const element = (type: number, geom: unknown, flags = 0, values: unknown[] = [], strings: string[] = []) =>
   elementFor(type, geom as never, style(flags, values), strings);
 
-const starter = compile(readFileSync(fileURLToPath(new URL('../../../lessons/fixtures/circle-starter.json', import.meta.url)), 'utf8')).lesson!;
+const spec = readFileSync(fileURLToPath(new URL('../../../docs/spec/09-reference-lessons.md', import.meta.url)), 'utf8');
+const starterSource = /```json\s*([\s\S]*?)```/.exec(spec)?.[1];
+if (!starterSource) throw new Error('Missing circle starter in the reference lesson specification');
+const starter = compile(starterSource).lesson!;
 
 describe('geometry to SVG attributes', () => {
   it('applies image opacity and rotation to verified images and their placeholders', () => {

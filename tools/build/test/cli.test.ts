@@ -1,4 +1,4 @@
-import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -7,8 +7,11 @@ import { compile } from '@vession/authoring';
 import { goldenPath, readGoldenIr, sha256Hex } from '@vession/test-fixtures';
 import { ExitCode, main } from '../src/main.js';
 
-const STARTER = fileURLToPath(new URL('../../../lessons/fixtures/circle-starter.json', import.meta.url));
-const STARTER_TEXT = readFileSync(STARTER, 'utf8');
+const spec = readFileSync(fileURLToPath(new URL('../../../docs/spec/09-reference-lessons.md', import.meta.url)), 'utf8');
+const STARTER_TEXT = /```json\s*([\s\S]*?)```/.exec(spec)?.[1];
+if (!STARTER_TEXT) throw new Error('Missing circle starter in the reference lesson specification');
+let STARTER: string;
+let sourceDir: string;
 
 async function run(...args: string[]): Promise<{ code: number; out: string; err: string }> {
   let out = '';
@@ -18,8 +21,14 @@ async function run(...args: string[]): Promise<{ code: number; out: string; err:
 }
 
 let dir: string;
-beforeEach(() => { dir = mkdtempSync(join(tmpdir(), 'vession-cli-')); });
-afterEach(() => { rmSync(dir, { recursive: true, force: true }); });
+beforeEach(() => {
+  dir = mkdtempSync(join(tmpdir(), 'vession-cli-'));
+  mkdirSync('local/lessons', { recursive: true });
+  sourceDir = mkdtempSync(join('local/lessons', 'cli-test-'));
+  STARTER = join(sourceDir, 'circle-starter.json');
+  writeFileSync(STARTER, STARTER_TEXT);
+});
+afterEach(() => { rmSync(dir, { recursive: true, force: true }); rmSync(sourceDir, { recursive: true, force: true }); });
 
 const file = (name: string, content: string | Uint8Array): string => {
   const p = join(dir, name);

@@ -5,8 +5,14 @@ import { describe, expect, it } from 'vitest';
 import { LESSON_SCHEMA, validateSchema } from '@vession/authoring';
 
 const SCHEMA_FILE = fileURLToPath(new URL('../schema/lesson.schema.json', import.meta.url));
-const fixture = (name: string): unknown =>
-  JSON.parse(readFileSync(fileURLToPath(new URL(`../../../lessons/fixtures/${name}.json`, import.meta.url)), 'utf8'));
+const fixture = (name: string): unknown => {
+  const spec = name === 'circle-starter' ? '09-reference-lessons.md' : name === 'spec03-example' ? '03-authoring-codec.md' : undefined;
+  if (!spec) throw new Error(`Unknown specification example: ${name}`);
+  const markdown = readFileSync(fileURLToPath(new URL(`../../../docs/spec/${spec}`, import.meta.url)), 'utf8');
+  const match = /```json\s*([\s\S]*?)```/.exec(markdown);
+  if (!match?.[1]) throw new Error(`Missing JSON example in ${spec}`);
+  return JSON.parse(match[1]) as unknown;
+};
 const published = `${JSON.stringify(LESSON_SCHEMA, null, 2)}\n`;
 
 /** A minimal valid lesson to mutate in tests. */

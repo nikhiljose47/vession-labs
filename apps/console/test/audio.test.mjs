@@ -26,7 +26,7 @@ async function request(method, path, body) {
 }
 
 beforeAll(async () => {
-  const source = JSON.parse(readFileSync('lessons/fixtures/circle-starter.json', 'utf8'));
+  const source = JSON.parse(readFileSync('lessons/templates/concept-demonstration.json', 'utf8'));
   source.metadata.lessonId = id;
   mkdirSync('local/lessons', { recursive: true });
   writeFileSync(`local/lessons/${id}.json`, JSON.stringify(source));
@@ -64,8 +64,10 @@ describe('Console page security policy', () => {
 
 describe('Console samples', () => {
   beforeAll(() => {
-    const source = JSON.parse(readFileSync('lessons/fixtures/circle-starter.json', 'utf8'));
+    const source = JSON.parse(readFileSync('lessons/templates/concept-demonstration.json', 'utf8'));
     source.metadata.lessonId = sampleId;
+    delete source.narration;
+    for (const scene of source.scenes) scene.events = scene.events.filter((event) => event.op !== 'NARRATE');
     mkdirSync(sampleDir, { recursive: true });
     writeFileSync(`${sampleDir}/lesson.json`, JSON.stringify(source));
     writeFileSync(`${sampleDir}/narration.txt`, 'Scene 1\n0-1.5: A radius joins the centre to the circle.\n');

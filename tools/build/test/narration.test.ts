@@ -11,7 +11,8 @@ import { checkSpeakable, makePlan, parseSource, speechText, validatePlan } from 
 import { checkVoiceForLocale, TEACHER_VOICES } from '../src/narration/voices.js';
 import type { TtsProvider } from '../src/narration/types.js';
 
-const LESSON = resolve('lessons/examples/class8-maths-circles-intro-01.json');
+const LESSON = resolve('lessons/templates/concept-demonstration.json');
+const MULTISCENE_LESSON = resolve('samples/human-anatomy-college/lesson.json');
 const hasFfmpeg = spawnSync('ffmpeg', ['-version']).status === 0 && spawnSync('ffprobe', ['-version']).status === 0;
 
 function wav(seconds: number): Uint8Array {
@@ -90,13 +91,13 @@ describe('usage protection', () => {
 describe.skipIf(!hasFfmpeg)('pipeline (needs ffmpeg)', () => {
   it('generates with a fake provider, uses the cache on repeat, imports, and exports', async () => {
     const dir = mkdtempSync(join(tmpdir(), 'vession-audio-'));
-    const bytes = new Uint8Array(readFileSync(LESSON));
+    const bytes = new Uint8Array(readFileSync(MULTISCENE_LESSON));
     const lesson = parseSource(new TextDecoder().decode(bytes));
     const planPath = join(dir, 'plan.json');
     writeFileSync(planPath, JSON.stringify(makePlan(bytes, lesson, 'en-IN', 's')));
     let calls = 0;
     const provider: TtsProvider = { name: 'sarvam', model: 'bulbul:v4-flash', synthesize: async () => { calls++; return { bytes: wav(2), mime: 'audio/wav' }; } };
-    const base = { mode: 'generate' as const, lessonPath: LESSON, planPath, out: join(dir, 'out'), cacheRoot: join(dir, 'cache'), voice: 'test-voice', allowPaid: true, force: false, budgetCap: 500, provider };
+    const base = { mode: 'generate' as const, lessonPath: MULTISCENE_LESSON, planPath, out: join(dir, 'out'), cacheRoot: join(dir, 'cache'), voice: 'test-voice', allowPaid: true, force: false, budgetCap: 500, provider };
 
     await expect(runPipeline({ ...base, allowPaid: false })).rejects.toThrow(/allow-paid/);
     const sample = await runPipeline({ ...base, out: join(dir, 'sample'), cacheRoot: join(dir, 'cache2'), maxCues: 2 });
@@ -119,7 +120,7 @@ describe.skipIf(!hasFfmpeg)('pipeline (needs ffmpeg)', () => {
     const candidate = JSON.parse(readFileSync(join(dir, 'out', 'candidate.json'), 'utf8')) as { narration: { audio: string }[] };
     expect(candidate.narration.every((n) => n.audio.startsWith('aud-'))).toBe(true);
 
-    await expect(runPipeline({ ...base, scene: 'worked-example', voice: 'other' })).rejects.toThrow(/differs from the audio already generated/);
+    await expect(runPipeline({ ...base, scene: lesson.scenes[1]!.id, voice: 'other' })).rejects.toThrow(/differs from the audio already generated/);
 
     const exported = exportBundle({ candidatePath: join(dir, 'out', 'candidate.json'), out: join(dir, 'export') });
     expect(existsSync(join(exported.dir, 'lesson.ves'))).toBe(true);

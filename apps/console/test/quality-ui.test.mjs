@@ -10,7 +10,7 @@ import { initQualityPanel, plainVerdict } from '../quality-ui.js';
 const ROOT = join(import.meta.dirname, '..', '..', '..');
 const rubric = loadRubric(ROOT);
 const registry = loadRegistry(ROOT, 'test');
-const text = readFileSync(join(ROOT, 'lessons/examples/class8-maths-circles-intro-01.json'), 'utf8');
+const text = readFileSync(join(ROOT, 'lessons/templates/interactive/select-diagram-component.json'), 'utf8');
 const html = readFileSync(join(ROOT, 'apps/console/index.html'), 'utf8');
 const section = /<section id="qscore"[\s\S]*?<\/section>/.exec(html)[0];
 const byId = (id) => document.getElementById(id);

@@ -4,9 +4,8 @@ import { describe, expect, it } from 'vitest';
 import { compile, validateSchema } from '@vession/authoring';
 
 /**
- * The worked example for the published external authoring contract
- * (docs/external-authoring/, ADR 0026): a lesson written to a brief outside this repository and
- * converted to `schemaVersion: 1` without changing the format.
+ * A shipped schemaVersion 1 template exercised through the external authoring contract
+ * (docs/external-authoring/, ADR 0026).
  *
  * It is pinned here so a schema or compiler regression is caught by the suite rather than found in
  * a browser. The numbers checked are the ones the contract promises an author: an exact authored
@@ -14,10 +13,10 @@ import { compile, validateSchema } from '@vession/authoring';
  * layout and the mathematics stay with a human reviewer, as docs/caretaker/external-lesson-review.md
  * says.
  */
-const EXAMPLE = '../../../lessons/examples/class8-maths-circles-intro-01.json';
+const EXAMPLE = '../../../lessons/templates/interactive/select-diagram-component.json';
 const text = readFileSync(fileURLToPath(new URL(EXAMPLE, import.meta.url)), 'utf8');
 
-describe('external authoring example (class8-maths-circles-intro-01)', () => {
+describe('external authoring contract (interactive template)', () => {
   it('satisfies the published JSON Schema', () => {
     expect(validateSchema(JSON.parse(text))).toEqual([]);
   });
@@ -28,9 +27,9 @@ describe('external authoring example (class8-maths-circles-intro-01)', () => {
     expect(result.bytes).toBeDefined();
   });
 
-  it('keeps the brief’s 60.0 s timeline exactly, with nothing past it', () => {
+  it('keeps the template’s 44.8 s timeline exactly, with nothing past it', () => {
     const lesson = compile(text).lesson;
-    expect(lesson?.metadata.durationTicks).toBe(600);
+    expect(lesson?.metadata.durationTicks).toBe(448);
     const main = new Set(lesson?.metadata.main ?? []);
     for (const scene of lesson?.scenes ?? []) {
       if (!main.has(scene.id)) continue;
@@ -42,7 +41,7 @@ describe('external authoring example (class8-maths-circles-intro-01)', () => {
     const first = compile(text);
     const second = compile(text);
     expect(first.lesson?.metadata.requiredCapabilities)
-      .toEqual(['assessment', 'core2d', 'interaction', 'responsive']);
+      .toEqual(['core2d', 'interaction', 'responsive']);
     expect(second.bytes).toEqual(first.bytes);
   });
 });

@@ -1,5 +1,3 @@
-import { readFileSync } from 'node:fs';
-import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { compile, convertProposal, isProposal, validateSchema } from '@vession/authoring';
 
@@ -8,10 +6,6 @@ import { compile, convertProposal, isProposal, validateSchema } from '@vession/a
  * `schemaVersion: 1` format; the schema check and the compiler still judge the result, so these
  * tests check the rewrite and then run it through them.
  */
-const FILE = '../../../lessons/external-proposals/class9-circles-180s.proposal.json';
-const sample = (): Record<string, unknown> =>
-  JSON.parse(readFileSync(fileURLToPath(new URL(FILE, import.meta.url)), 'utf8')) as Record<string, unknown>;
-
 /** A tiny valid proposal to mutate. */
 const tiny = (): Record<string, unknown> => ({
   format: 'vession.external-source.proposal', version: 1,
@@ -28,6 +22,12 @@ const tiny = (): Record<string, unknown> => ({
   events: [[0, 'S', ['title', 'e1']], [0, 'D', 'c', 10], [10, 'S', ['o', 'lab']], [50, 'S', ['e2']], [80, 'H', ['e1', 'e2']]],
 });
 
+const sample = (): Record<string, unknown> => {
+  const proposal = tiny();
+  (proposal['meta'] as Record<string, unknown>)['durationTicks'] = 1800;
+  return proposal;
+};
+
 describe('isProposal', () => {
   it('recognises the format marker only', () => {
     expect(isProposal(sample())).toBe(true);
@@ -36,7 +36,7 @@ describe('isProposal', () => {
   });
 });
 
-describe('convertProposal on the supplied Class 9 file', () => {
+describe('convertProposal on a 180-second proposal', () => {
   const result = convertProposal(sample());
   it('converts with no errors into the real format', () => {
     expect(result.errors).toEqual([]);

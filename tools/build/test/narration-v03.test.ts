@@ -13,7 +13,7 @@ import { ACADEMIC_PROFILES, findProfile, resetProfile, saveProfile } from '../sr
 import { makePlan, parseSource } from '../src/narration/script.js';
 import type { TtsProvider } from '../src/narration/types.js';
 
-const LESSON = resolve('lessons/examples/class8-maths-circles-intro-01.json');
+const LESSON = resolve('samples/human-anatomy-college/lesson.json');
 const hasFfmpeg = spawnSync('ffmpeg', ['-version']).status === 0 && spawnSync('ffprobe', ['-version']).status === 0;
 
 function wav(seconds: number, amp = 3000): Uint8Array {

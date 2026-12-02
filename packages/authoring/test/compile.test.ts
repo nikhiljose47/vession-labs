@@ -7,8 +7,14 @@ import { decodeLessonStrict } from '@vession/codec';
 import { ObjectType as T, Op } from '@vession/protocol';
 import { createRng } from '@vession/test-fixtures';
 
-const text = (name: string): string =>
-  readFileSync(fileURLToPath(new URL(`../../../lessons/fixtures/${name}.json`, import.meta.url)), 'utf8');
+const text = (name: string): string => {
+  const spec = name === 'circle-starter' ? '09-reference-lessons.md' : name === 'spec03-example' ? '03-authoring-codec.md' : undefined;
+  if (!spec) throw new Error(`Unknown specification example: ${name}`);
+  const markdown = readFileSync(fileURLToPath(new URL(`../../../docs/spec/${spec}`, import.meta.url)), 'utf8');
+  const match = /```json\s*([\s\S]*?)```/.exec(markdown);
+  if (!match?.[1]) throw new Error(`Missing JSON example in ${spec}`);
+  return match[1];
+};
 const source = (name: string): SourceLesson => JSON.parse(text(name)) as SourceLesson;
 const sha256 = (b: Uint8Array): string => createHash('sha256').update(b).digest('hex');
 

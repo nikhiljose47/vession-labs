@@ -6,7 +6,7 @@ import { decodeLessonStrict, encodeLesson } from '@vession/codec';
 import { ObjectType as T, Op, validateLesson, type IrEvent, type IrLesson } from '@vession/protocol';
 import { circle, createRng, ev, featuresLesson, line, oneScene, randomValidLesson, readGolden } from '@vession/test-fixtures';
 
-const starterText = readFileSync(fileURLToPath(new URL('../../../lessons/fixtures/circle-starter.json', import.meta.url)), 'utf8');
+const starterText = readFileSync(fileURLToPath(new URL('../../../lessons/templates/concept-demonstration.json', import.meta.url)), 'utf8');
 const equivalent = (a: IrLesson, b: IrLesson) => firstDifference(semanticTimeline(a), semanticTimeline(b)) === -1;
 const clean = (l: IrLesson) => validateLesson(l); // errors and warnings both
 const withEvents = (events: IrEvent[]) => oneScene(events);

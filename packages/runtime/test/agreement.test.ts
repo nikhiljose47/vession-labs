@@ -60,10 +60,10 @@ function reducerRows(lesson: IrLesson): Row[][] {
   return out;
 }
 
-const starter = compile(readFileSync(fileURLToPath(new URL('../../../lessons/fixtures/circle-starter.json', import.meta.url)), 'utf8')).lesson!;
+const starter = compile(readFileSync(fileURLToPath(new URL('../../../lessons/templates/concept-demonstration.json', import.meta.url)), 'utf8')).lesson!;
 
 describe('runtime reducer agrees with the independent authoring verifier', () => {
-  it.each([['features golden', featuresLesson()], ['compiled circle starter', starter]])('on the %s', (_name, lesson) => {
+  it.each([['features golden', featuresLesson()], ['compiled concept template', starter]])('on the %s', (_name, lesson) => {
     // The verifier knows nothing of simulations (ADR 0010), so geometry of simulation-bound
     // objects is simulated by the runtime and not comparable; everything else must match.
     const bound = new Set(lesson.simulations.flatMap((sim) => sim.bindings.map((b) => b.objectId)));

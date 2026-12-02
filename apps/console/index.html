@@ -19,25 +19,21 @@
     </script>
   </head>
   <body>
-    <header>
-      <h1>Vession Console</h1>
-      <span class="muted">Local only. Nothing here publishes, approves or deploys.</span>
-      <a class="navlink" id="about-link" href="/about">About Vession</a>
+    <header title="Speed figures are reported (desktop headless Chromium, Dec 1, 2026), not measured live. Counts are read from this install. Nothing here publishes, approves or deploys.">
+      <h1><span class="system-mark" aria-hidden="true">V</span>Vession Console</h1>
+      <div class="sb-group" aria-label="Vession system snapshot">
+        <span class="sb"><b id="sb-runtime">-</b>runtime</span>
+        <span class="sb"><b id="sb-wire">-</b>wire</span>
+        <span class="sb"><b id="sb-caps">-</b>capabilities</span>
+        <span class="sb"><b id="sb-lessons">-</b>lessons</span>
+        <span class="sb"><b>~60</b>FPS (reported)</span>
+        <span class="sb"><b>18.1 ms</b>seek p95</span>
+        <span class="sb"><span class="live-dot" aria-hidden="true"></span><b>Local</b>no telemetry</span>
+      </div>
+      <a class="navlink" id="about-link" href="/about" title="About Vession, with the evidence and limits behind the reported speed figures">About &amp; evidence</a>
       <button id="doctor" type="button">Check setup</button>
       <button id="cplay" type="button" class="primary big">&#9654; Run selected lesson<span id="cplay-name" class="muted" style="margin-left:6px;font-weight:400"></span></button>
     </header>
-    <section class="system-bar" aria-label="Vession system snapshot" title="Speed figures are reported (desktop headless Chromium, Dec 1, 2026), not measured live. Counts below are read from this install.">
-      <span class="sb-name"><span class="system-mark" aria-hidden="true">V</span>Vession engine</span>
-      <span class="sb"><b id="sb-runtime">-</b>runtime</span>
-      <span class="sb"><b id="sb-wire">-</b>wire format</span>
-      <span class="sb"><b id="sb-caps">-</b>capabilities</span>
-      <span class="sb"><b id="sb-lessons">-</b>lessons</span>
-      <span class="sb"><b>~60</b>FPS (reported)</span>
-      <span class="sb"><b>18.1 ms</b>seek p95</span>
-      <span class="sb"><b>867 B-2.5 KB</b>demo payloads</span>
-      <span class="sb"><span class="live-dot" aria-hidden="true"></span><b>Ready</b>local, no telemetry</span>
-      <a href="/about#performance">Evidence &amp; limits <span aria-hidden="true">&#8599;</span></a>
-    </section>
     <div class="shell">
       <div class="content">
         <section id="drop" aria-labelledby="h-start">
@@ -52,69 +48,59 @@
             <details id="vqa-legend" class="vqa-legend"><summary>What do these scores mean?</summary><p><strong>Works with Vession</strong>: can Vession actually play this file? Valid format, only supported features, objects and timing consistent.</p><p><strong>Teaching depth</strong>: does it explain step by step, cover the topics asked for, and check understanding with quiz questions?</p><p><strong>Immersive</strong>: motion, focus, things to touch, and how well the drawing fits the subject.</p><p><strong>Efficient</strong>: no repeated shapes, sensible pacing, no long silent gaps.</p><p><strong>Checked %</strong>: how much of that area could be judged from the file alone. Checks that need someone to watch the lesson, or a brief, are left out of the score; they are not counted as bad. Under 70% the score is marked provisional.</p><p>All scores are estimates from the file only, not proof of how well students learn.</p></details>
           </div>
           <div id="canon" class="kit" aria-labelledby="h-canon">
-            <h3 id="h-canon">Authoring prompt for any AI (no API needed)</h3>
-            <p class="muted" style="margin:2px 0 6px">Generated from the installed schema, capability registry and accepted teaching rules. Paste it into any AI chat, then import the reply with <em>Choose file</em> or the paste box below. Nothing is sent from here.</p>
-            <div class="grid3">
-              <div><label for="canon-grade">Grade / level</label><input id="canon-grade" type="text" placeholder="Class 8"></div>
-              <div><label for="canon-locale">Locale</label><input id="canon-locale" type="text" value="en-IN"></div>
-              <div><label for="canon-minutes">Duration (minutes, 1-15)</label><input id="canon-minutes" type="number" min="1" max="15" value="6"></div>
-            </div>
-            <label for="canon-objectives">Learning objectives (one per line)</label>
-            <textarea id="canon-objectives" rows="3" spellcheck="true" style="white-space:pre-wrap;font:inherit"></textarea>
-            <label for="canon-chapter">Chapter content (the only source of curriculum facts)</label>
-            <textarea id="canon-chapter" rows="5" spellcheck="true" style="white-space:pre-wrap;font:inherit"></textarea>
-            <label for="canon-feedback">Teacher feedback to apply (optional)</label>
-            <input id="canon-feedback" type="text">
-            <div class="row">
-              <button id="canon-copy" type="button" class="primary">Copy authoring prompt</button>
-              <button id="canon-dl" type="button">&#11015; Download .md</button>
-              <button id="canon-ai" type="button" title="Opens the existing 'Create a lesson from a brief' box, which can ask your configured AI tool after you confirm">Generate with AI (optional)</button>
-              <span id="canon-msg" class="muted" role="status" aria-live="polite"></span>
-            </div>
-            <p id="canon-ai-status" class="muted" style="margin:2px 0" aria-live="polite"></p>
-          </div>
-          <div id="kit" class="kit" aria-labelledby="h-kit">
-            <h3 id="h-kit">No lesson yet? Make one with an AI chat (ChatGPT, Claude, Gemini)</h3>
-            <ol class="kit-steps">
-              <li><strong>Pick the subject</strong> and describe the lesson below.</li>
-              <li><strong>Download or copy the prompt</strong>. It already contains the pre-prompt, the subject instructions and the authoring contract.</li>
-              <li><strong>Paste it into an AI chat</strong> and send it. Wait for the reply (one JSON lesson).</li>
-              <li><strong>Bring the reply back here</strong> (see &ldquo;Where to add the reply&rdquo; below), then press <em>Run selected lesson</em>.</li>
-            </ol>
-            <div class="grid3">
-              <div><label for="kit-subject">Which subject?</label><select id="kit-subject"><option value="">Loading subjects&hellip;</option></select></div>
-              <div><label for="kit-topic">Chapter / exact concept</label><input id="kit-topic" type="text" placeholder="Filled from the subject; edit freely"></div>
-              <div><label for="kit-level">Class or level</label><input id="kit-level" type="text" placeholder="Class 8, first-year engineering&hellip;"></div>
-            </div>
-            <div class="grid3">
-              <div><label for="kit-minutes">Duration (minutes)</label><input id="kit-minutes" type="number" min="1" max="15" value="6"></div>
-              <div><label for="kit-narration">Narration</label><select id="kit-narration"><option>text-only with optional narration cues</option><option>AI narration cues</option><option>recorded narration cues</option></select></div>
-              <div><label for="kit-extra">Anything else (optional)</label><input id="kit-extra" type="text" placeholder="Curriculum, must-cover points&hellip;"></div>
-            </div>
-            <p id="kit-subject-note" class="muted" style="margin:2px 0"></p>
-            <div class="row">
-              <button id="kit-dl-all" type="button" class="primary">&#11015; Download complete prompt (.md)</button>
-              <button id="kit-copy" type="button">Copy complete prompt</button>
-              <span id="kit-msg" class="muted" role="status" aria-live="polite"></span>
-            </div>
-            <details class="kit-parts">
-              <summary>Or download the pieces separately</summary>
-              <div class="row">
-                <button id="kit-dl-pre" type="button">&#11015; Pre-prompt</button>
-                <button id="kit-dl-subject" type="button">&#11015; Subject instructions</button>
-                <button id="kit-dl-contract" type="button">&#11015; Authoring contract</button>
-                <button id="kit-dl-brief" type="button">&#11015; Your short brief</button>
+            <h3 id="h-canon">No lesson yet? Make one with an AI chat (ChatGPT, Claude, Gemini)</h3>
+            <p class="muted" style="margin:2px 0 6px"><strong>1</strong> describe the lesson below &middot; <strong>2</strong> copy or download the prompt (it already holds the pre-prompt, subject instructions and authoring contract) &middot; <strong>3</strong> paste it into an AI chat &middot; <strong>4</strong> bring the one JSON reply back (see &ldquo;Where to add the reply&rdquo;). Nothing is sent from here.</p>
+            <div id="kit">
+              <div class="grid3">
+                <div><label for="kit-subject">Subject</label><select id="kit-subject"><option value="">Loading subjects&hellip;</option></select></div>
+                <div><label for="kit-topic">Chapter / exact concept</label><input id="kit-topic" type="text" placeholder="Filled from the subject; edit freely"></div>
+                <div><label for="canon-grade">Class / level</label><input id="canon-grade" type="text" placeholder="Class 8"></div>
               </div>
-              <p class="muted" style="margin:2px 0">Separate files: paste the pre-prompt first (or use it as project instructions), attach the contract and subject file, then send the brief.</p>
-            </details>
-            <div class="kit-where" id="kit-where">
-              <strong>Where to add the reply</strong>
-              <p class="muted" style="margin:2px 0">Save the AI's JSON as a <code>.json</code> file, or copy the reply text. Either works; the Console unwraps a <code>lessonSource</code> reply and refuses anything that is not a lesson.</p>
-              <div class="row">
-                <button id="kit-to-file" type="button">A. Use <em>Choose file</em> (above)</button>
-                <button id="kit-to-paste" type="button">B. Paste the reply into the lesson box</button>
+              <div class="grid3">
+                <div><label for="canon-minutes">Duration (minutes, 1-15)</label><input id="canon-minutes" type="number" min="1" max="15" value="6"></div>
+                <div><label for="canon-locale">Language / locale</label><input id="canon-locale" type="text" value="en-IN"></div>
+                <div><label for="kit-narration">Narration</label><select id="kit-narration"><option>text-only with optional narration cues</option><option>AI narration cues</option><option>recorded narration cues</option></select></div>
               </div>
-              <p class="muted" style="margin:2px 0">After B, press <em>Save and use this</em> in that box. Then press <em>Run selected lesson</em> (top right) and have a person watch it: a compile is not a review.</p>
+              <label for="canon-objectives">Learning objectives (one per line)</label>
+              <textarea id="canon-objectives" rows="3" spellcheck="true" style="white-space:pre-wrap;font:inherit"></textarea>
+              <label for="canon-chapter">Chapter content (the only source of curriculum facts)</label>
+              <textarea id="canon-chapter" rows="4" spellcheck="true" style="white-space:pre-wrap;font:inherit"></textarea>
+              <div class="grid3">
+                <div><label for="canon-feedback">Teacher feedback to apply (optional)</label><input id="canon-feedback" type="text"></div>
+                <div><label for="kit-extra">Anything else (optional)</label><input id="kit-extra" type="text" placeholder="Curriculum, must-cover points&hellip;"></div>
+              </div>
+              <p id="kit-subject-note" class="muted" style="margin:2px 0"></p>
+              <div class="row">
+                <button id="kit-dl-all" type="button" class="primary">&#11015; Download complete prompt (.md)</button>
+                <button id="kit-copy" type="button">Copy complete prompt</button>
+                <button id="canon-ai" type="button" title="Opens the existing 'Create a lesson from a brief' box, which can ask your configured AI tool after you confirm">Generate with AI (optional)</button>
+                <span id="kit-msg" class="muted" role="status" aria-live="polite"></span>
+              </div>
+              <p id="canon-ai-status" class="muted" style="margin:2px 0" aria-live="polite"></p>
+              <details class="kit-parts">
+                <summary>More prompt options</summary>
+                <div class="row">
+                  <button id="canon-copy" type="button">Copy schema-only authoring prompt</button>
+                  <button id="canon-dl" type="button">&#11015; Download schema-only .md</button>
+                  <span id="canon-msg" class="muted" role="status" aria-live="polite"></span>
+                </div>
+                <div class="row">
+                  <button id="kit-dl-pre" type="button">&#11015; Pre-prompt</button>
+                  <button id="kit-dl-subject" type="button">&#11015; Subject instructions</button>
+                  <button id="kit-dl-contract" type="button">&#11015; Authoring contract</button>
+                  <button id="kit-dl-brief" type="button">&#11015; Your short brief</button>
+                </div>
+                <p class="muted" style="margin:2px 0">Pieces are for pasting separately: the pre-prompt first (or as project instructions), then the contract and subject file, then the brief.</p>
+              </details>
+              <div class="kit-where" id="kit-where">
+                <strong>Where to add the reply</strong>
+                <p class="muted" style="margin:2px 0">Save the AI's JSON as a <code>.json</code> file, or copy the reply text. The Console unwraps a <code>lessonSource</code> reply and refuses anything that is not a lesson.</p>
+                <div class="row">
+                  <button id="kit-to-file" type="button">A. Use <em>Choose file</em> (above)</button>
+                  <button id="kit-to-paste" type="button">B. Paste the reply into the lesson box</button>
+                </div>
+                <p class="muted" style="margin:2px 0">After B, press <em>Save and use this</em> in that box. Then press <em>Run selected lesson</em> (top right) and have a person watch it: a compile is not a review.</p>
+              </div>
             </div>
           </div>
           <p class="notice" style="margin:8px 0 0"><strong>Two ways to load:</strong> choose a lesson file from your computer, or select an existing lesson from the list. The first available lesson loads automatically when the Console opens, and changing the selection loads it immediately. To create new content, open the <a id="prompt-folder" href="https://drive.google.com/drive/folders/1eOpLPHqU5cZouj30hQi1YA8DD3veiCQf" target="_blank" rel="noopener noreferrer">Vession prompt folder</a>, choose the relevant pre-prompt, and bring the generated lesson back here with <strong>Choose file</strong>.</p>

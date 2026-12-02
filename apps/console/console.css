@@ -4,21 +4,9 @@
 *{box-sizing:border-box}
 :root{--bg:#f3f6fb;--surface:#fff;--border:#d8e0ec;--text:#152239;--muted:#5a6a7e;--accent:#1559d1;--accent-hover:#1148a8;--ok:#0d7a3e;--bad:#c0392b;--warn:#8a6d2b;--radius:12px;--shadow:0 1px 3px rgba(0,0,0,.06)}
 body{margin:0;background:var(--bg);color:var(--text);font:var(--fs-md)/1.5 'Segoe UI',system-ui,sans-serif}
-header{position:sticky;top:0;z-index:10;background:var(--surface);border-bottom:1px solid var(--border);padding:7px 18px;display:flex;gap:10px;align-items:center;flex-wrap:wrap;box-shadow:var(--shadow)}
-header h1{font-size:var(--fs-xl);margin:0;font-weight:700;letter-spacing:-.3px}
-header .muted{margin-right:auto}
 .muted{color:var(--muted);font-size:var(--fs-md)}
 .navlink{font-size:var(--fs-md);font-weight:600;color:var(--accent);text-decoration:none;padding:4px 6px;border-radius:5px}
 .navlink:hover{text-decoration:underline}.navlink:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
-/* Slim status banner: one row, many facts, wraps (never grows tall) on narrow screens */
-.system-bar{display:flex;align-items:center;gap:4px 14px;padding:3px max(14px,calc((100vw - 1080px)/2));min-height:26px;background:#101820;color:#fff;border-bottom:1px solid #27323b;flex-wrap:wrap;font-size:var(--fs-sm)}
-.system-mark{width:16px;height:16px;border:1px solid #fff;border-radius:4px;display:inline-grid;place-items:center;font-size:var(--fs-xs);font-weight:800;margin-right:5px}
-.sb-name{display:inline-flex;align-items:center;font-weight:700;margin-right:auto;white-space:nowrap}
-.sb{white-space:nowrap;color:#aebbc2}.sb b{color:#fff;font-weight:600;margin-right:3px}
-.sb+.sb{border-left:1px solid #46515a;padding-left:12px}
-.live-dot{width:6px;height:6px;border-radius:50%;background:#69df9c;box-shadow:0 0 0 2px #69df9c30;display:inline-block;margin-right:5px}
-.system-bar>a{color:#fff;font-size:var(--fs-xs);text-decoration:none;border:1px solid #58636b;border-radius:4px;padding:1px 6px;white-space:nowrap}.system-bar>a:hover{background:#25313a}
-@media(max-width:620px){.sb+.sb{border-left:0;padding-left:0}.sb-name{margin-right:0;width:100%}}
 h2{font-size:var(--fs-lg);margin:0 0 6px;font-weight:700}
 h3{font-size:var(--fs-md);margin:0 0 4px;font-weight:600;color:var(--muted)}
 
@@ -237,3 +225,41 @@ dialog.info li{margin:3px 0}
 .q-extra{margin:8px 0}.q-extra summary{min-height:var(--tap);display:flex;align-items:center;cursor:pointer;font-weight:600}
 @media(max-width:760px){.q-table thead{position:absolute;left:-9999px}.q-table tr{display:block;border-bottom:2px solid var(--border);margin-bottom:6px}.q-table th,.q-table td{display:block;border:0}}
 @media(prefers-reduced-motion:reduce){*{scroll-behavior:auto!important;transition:none!important}}
+
+/* Gauges and workflow */
+.q-gauge{width:104px;height:104px;display:block;margin:2px auto}
+.q-arc{fill:none;stroke-width:11}
+.q-arc-track{stroke:#e8edf4}.q-arc-earned{stroke:#101820}.q-arc-lost{stroke:#d9822b}.q-arc-unchecked{stroke:#b9c3d0}
+.q-gauge-n{font-size:26px;font-weight:800;text-anchor:middle;fill:#101820}.q-gauge-of{font-size:10px;text-anchor:middle;fill:#5a6a7e}
+.q-card{text-align:center}.q-card .q-row{justify-content:center}
+.q-legend{display:flex;gap:4px 10px;flex-wrap:wrap;justify-content:center;margin:2px 0;font-size:var(--fs-sm)}
+.q-sw::before{content:"";display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:4px;vertical-align:-1px}
+.q-sw-earned::before{background:#101820}.q-sw-lost::before{background:#d9822b}.q-sw-unchecked::before{background:#b9c3d0}
+.q-flow-box h3,.q-weak h3{font-size:var(--fs-lg);color:var(--text);margin:8px 0 4px}
+.q-flow{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+@media(max-width:760px){.q-flow{grid-template-columns:1fr 1fr}}
+.q-flow li button{width:100%;flex-direction:column;align-items:flex-start;text-align:left;min-height:54px;padding:5px 8px;gap:1px;border-width:2px}
+.q-flow li{position:relative}.q-flow li:not(:last-child)::after{content:"\2192";position:absolute;right:-9px;top:50%;transform:translateY(-50%);font-weight:700;color:var(--muted);z-index:1}
+@media(max-width:760px){.q-flow li:not(:last-child)::after{display:none}}
+.q-flow-n{font-weight:700}.q-flag{font-size:var(--fs-xs);font-weight:700;text-transform:uppercase;border:1px solid currentColor;border-radius:4px;padding:0 4px;margin-top:2px}
+.q-weak-row .q-row{margin-top:4px}
+
+/* One black top bar: title, live facts, actions. Wraps on narrow screens; never grows into a second banner. */
+header{position:sticky;top:0;z-index:10;background:#000;color:#fff;border-bottom:1px solid #27323b;padding:5px 14px;display:flex;gap:6px 14px;align-items:center;flex-wrap:wrap}
+header h1{font-size:var(--fs-xl);margin:0;font-weight:700;letter-spacing:-.3px;display:flex;align-items:center;white-space:nowrap;color:#fff}
+.system-mark{width:18px;height:18px;border:1px solid #fff;border-radius:4px;display:inline-grid;place-items:center;font-size:var(--fs-xs);font-weight:800;margin-right:7px}
+.sb-group{display:flex;flex-wrap:wrap;gap:2px 0;margin-right:auto;font-size:var(--fs-sm)}
+.sb{white-space:nowrap;color:#aebbc2;padding:0 10px}.sb b{color:#fff;font-weight:600;margin-right:3px}
+.sb+.sb{border-left:1px solid #46515a}
+.live-dot{width:6px;height:6px;border-radius:50%;background:#69df9c;box-shadow:0 0 0 2px #69df9c30;display:inline-block;margin-right:5px}
+header .muted{color:#aebbc2}
+header .navlink{color:#fff}
+header button{background:#101820;border-color:#46515a;color:#fff}
+header button:hover:not(:disabled){background:#25313a;border-color:#8a96a0}
+header button.primary{background:var(--accent);border-color:var(--accent)}
+header button.primary:hover:not(:disabled){background:var(--accent-hover)}
+header a:focus-visible,header button:focus-visible{outline:2px solid #fff;outline-offset:2px}
+@media(max-width:760px){.sb-group{width:100%;margin-right:0;order:5}.sb{padding:0 8px 0 0}.sb+.sb{border-left:0}}
+#cplay-name{display:inline-block;max-width:80px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;vertical-align:bottom}
+.sb{padding:0 8px}
+.sb-group{flex:1 1 auto;min-width:0}

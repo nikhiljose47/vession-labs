@@ -921,9 +921,9 @@ function kitSlug() { return (kitSubject()?.name ?? 'general').toLowerCase().repl
 
 function kitBrief() {
   const subject = kitSubject();
-  const minutes = Math.max(1, Math.min(15, Number($('kit-minutes').value) || 6));
+  const minutes = Math.max(1, Math.min(15, Number($('canon-minutes').value) || 6));
   const topic = $('kit-topic').value.trim() || subject?.topic || '[state the exact concept]';
-  const level = $('kit-level').value.trim() || '[class or experience level]';
+  const level = $('canon-grade').value.trim() || '[class or experience level]';
   const extra = $('kit-extra').value.trim();
   return [
     `Generate: ${subject?.name ?? '[subject]'} — ${topic}, ${level}, ${minutes} minutes.`,
@@ -1030,7 +1030,7 @@ $('canon-dl').onclick = async () => {
   try { const r = await canonBuild(); download(new Blob([r.text], { type: 'text/markdown;charset=utf-8' }), 'vession-authoring-prompt.md'); qSay('canon-msg', `Downloaded. ${canonNote(r)}`, 'ok'); }
   catch (error) { qSay('canon-msg', error.message, 'bad'); }
 };
-$('canon-ai').onclick = () => { const box = $('create-box'); box.open = true; box.scrollIntoView?.({ block: 'center' }); qSay('canon-msg', 'Fill the brief and choose "Ask my configured AI tool". It asks for confirmation before anything is sent.', 'ok'); };
+$('canon-ai').onclick = () => { const box = $('create-box'); box.open = true; box.scrollIntoView?.({ block: 'center' }); qSay('kit-msg', 'Fill the brief and choose "Ask my configured AI tool". It asks for confirmation before anything is sent.', 'ok'); };
 async function refreshAiStatus() {
   try { const s = await api('/api/ai-status'); qSay('canon-ai-status', s.configured ? `AI tool configured (${s.provider}). ${s.liveCall} Token usage: ${s.tokenUsage}.` : `${s.error ? `${s.error} ` : ''}${s.note}`); }
   catch { qSay('canon-ai-status', ''); }

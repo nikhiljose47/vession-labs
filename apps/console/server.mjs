@@ -175,8 +175,8 @@ function payloadFor(ref) {
 /** Whether a provider is configured. Reads the git-ignored config; never returns a command line or secret. */
 function aiStatus() {
   const loaded = loadProviderConfig(ROOT);
-  if (loaded.error) return { configured: false, error: loaded.error, note: 'Fix local/caretaker.json, or use Copy authoring prompt and import the reply; nothing else is needed.' };
-  if (!loaded.config) return { configured: false, note: 'No AI is configured. Copy authoring prompt, paste it into any AI chat, then import the reply. Reports and notes work without an AI.' };
+  if (loaded.error) return { configured: false, error: loaded.error, note: 'Fix local/caretaker.json, or use the prompt buttons above and import the reply; nothing else is needed.' };
+  if (!loaded.config) return { configured: false, note: 'No AI is configured. Use the prompt buttons above, paste it into any AI chat, then import the reply. Reports and notes work without an AI.' };
   const caps = loaded.config.capabilities ?? { imageAnalysis: false };
   return { configured: true, provider: `command:${loaded.config.command.split(/[\\/]/).pop()}`, timeoutSeconds: loaded.config.timeoutSeconds, imageAnalysis: caps.imageAnalysis === true, tokenUsage: 'not reported by a command-type tool', liveCall: 'NOT RUN: nothing is sent until you press an AI button and confirm.' };
 }

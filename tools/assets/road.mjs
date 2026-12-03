@@ -8,6 +8,7 @@ import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { Document, NodeIO } from '@gltf-transform/core';
 import sharp from 'sharp';
 import { roadPoint } from './road-path.mjs';
+import { countPrimitives, mergeByMaterial } from './merge.mjs';
 
 const OUT = 'local/assets-prepared/road';
 await mkdir(OUT, { recursive: true });
@@ -171,12 +172,15 @@ for (let z = 0, n = 0; z <= 80; z += 2, n++) {
 }
 place('rail-face', mesh('rail-face', steel, wall, wallIndex));
 
+const before = countPrimitives(doc);
+await mergeByMaterial(doc);
+console.log(`meshes ${before} -> ${countPrimitives(doc)}`);
 const bytes = await new NodeIO().writeBinary(doc);
 await writeFile(`${OUT}/road.glb`, bytes);
 const { getBounds } = await import('@gltf-transform/core');
 const { min, max } = getBounds(scene);
 let triangles = 0;
-for (const node of scene.listChildren()) for (const p of node.getMesh().listPrimitives()) triangles += p.getIndices().getCount() / 3;
+for (const node of doc.getRoot().listNodes()) for (const p of node.getMesh()?.listPrimitives() ?? []) triangles += p.getIndices().getCount() / 3;
 
 const tonemapped = 'https://dl.polyhaven.org/file/ph-assets/HDRIs/extra/Tonemapped%20JPG/rural_asphalt_road.jpg';
 const full = existsSync(`${OUT}/sky_full.jpg`) ? await readFile(`${OUT}/sky_full.jpg`) : await fetched('sky_full.jpg', tonemapped);

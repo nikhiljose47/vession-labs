@@ -10,6 +10,7 @@ import { NodeIO, getBounds } from '@gltf-transform/core';
 import { ALL_EXTENSIONS, KHRMaterialsVariants } from '@gltf-transform/extensions';
 import { cloneDocument, dedup, prune } from '@gltf-transform/functions';
 import sharp from 'sharp';
+import { countPrimitives, mergeByMaterial } from './merge.mjs';
 
 const sha256 = (bytes) => createHash('sha256').update(bytes).digest('hex');
 const recipe = JSON.parse(await readFile(process.argv[2], 'utf8'));
@@ -61,6 +62,8 @@ for (const [name, part] of Object.entries(recipe.parts)) {
     if ((include && !include.test(label)) || exclude?.test(label)) node.setMesh(null);
   }
   await copy.transform(prune(), dedup());
+  const before = countPrimitives(copy);
+  await mergeByMaterial(copy);
   const bytes = await io.writeBinary(copy);
   const { min, max } = getBounds(copy.getRoot().listScenes()[0]);
   let triangles = 0;
@@ -73,6 +76,6 @@ for (const [name, part] of Object.entries(recipe.parts)) {
     file: `${name}.glb`, bytes: bytes.byteLength, sha256: sha256(bytes), triangles: Math.ceil(triangles),
     centre: min.map((v, i) => round((v + max[i]) / 2)), fit: round(Math.max(...max.map((v, i) => v - min[i]))), min: min.map(round), max: max.map(round),
   };
-  console.log(name.padEnd(14), `${(bytes.byteLength / 1e6).toFixed(2)} MB`, `${parts[name].triangles} triangles`);
+  console.log(name.padEnd(14), `${(bytes.byteLength / 1e6).toFixed(2)} MB`, `${parts[name].triangles} triangles`, `meshes ${before} -> ${countPrimitives(copy)}`);
 }
 await writeFile(`${out}/parts.json`, JSON.stringify({ id: recipe.id, attribution: recipe.attribution, parts }, null, 2) + '\n');

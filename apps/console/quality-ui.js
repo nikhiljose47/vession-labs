@@ -275,7 +275,7 @@ export function initQualityPanel({ $, api, getRef, getPlayer, openPlayer }) {
     box.append(dl);
     const hist = ui.history.slice(-5).reverse().map((h) => ({ h, s: h.scores.find((x) => x.kind === ui.kind) })).filter((x) => x.s);
     box.append(el('h4', { text: 'Before and after' }));
-    if (hist.length === 0) box.append(el('p', { class: 'q-small', text: 'Nothing saved yet. Press Recheck after a change to keep a snapshot.' }));
+    if (hist.length === 0) box.append(el('p', { class: 'q-small', text: 'Nothing saved yet. Analyze the lesson after a change to keep a snapshot.' }));
     else {
       const ul = el('ul', { class: 'q-small' });
       for (const { h, s: hs } of hist) { const n = hs.value ?? hs.provisionalValue; ul.append(el('li', { text: `${String(h.at).slice(0, 16).replace('T', ' ')}: ${n === null ? 'not checked yet' : `${n}/100`}, ${hs.coverage}% checked (rules ${h.rubricVersion})` })); }
@@ -354,7 +354,6 @@ export function initQualityPanel({ $, api, getRef, getPlayer, openPlayer }) {
 
   function render() {
     const r = ui.report;
-    $('q-recheck').disabled = ui.pending || !r;
     const empty = $('q-empty'); const cards = $('q-cards'); const detail = $('q-detail-host'); const blocking = $('q-blocking');
     cards.replaceChildren(); detail.replaceChildren(); blocking.hidden = true; blocking.replaceChildren();
     if (!r || r.sourceHash === null) { empty.hidden = false; empty.textContent = ui.pending ? 'Checking your changes…' : 'Choose a lesson above first. Its quality check appears here.'; return; }
@@ -369,7 +368,6 @@ export function initQualityPanel({ $, api, getRef, getPlayer, openPlayer }) {
     root.classList.toggle('q-stale', ui.pending);
   }
 
-  $('q-recheck').addEventListener('click', () => refresh('recheck', { recheck: true, immediate: true }));
   for (const id of Object.values(BRIEF_FIELDS)) $(id)?.addEventListener('input', () => refresh('prompt'));
   render();
   return { refresh };

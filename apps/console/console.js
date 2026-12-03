@@ -225,6 +225,8 @@ function setBusy(busy) {
 
 function setCurrent(ref, bump = true) {
   if (bump) state.selection++;
+  $('moment-note').hidden = true;
+  $('fb-note').value = '';
   closePlayer();
   clearPreview();
   state.ref = ref;
@@ -529,7 +531,11 @@ for (const action of ['validate', 'review', 'analyze', 'audio-plan', 'inspect'])
     const ref = ensureLesson();
     if (!ref) return;
     closePlayer(); // the result is shown in the Output panel of the main page; "Reopen player" brings the popup back
-    $('output').scrollIntoView({ block: 'nearest' });
+    if (action === 'analyze') {
+      qualityPanel?.refresh('recheck', { recheck: true, immediate: true });
+    } else {
+      $('output').scrollIntoView({ block: 'nearest' });
+    }
     await runJob({ action, ref });
   });
 }
@@ -560,6 +566,12 @@ $('rebuild').addEventListener('click', runSelected);
 let validatedSpatialText = null;
 const spatialFields = ['spatial-topic', 'spatial-title', 'spatial-minutes', 'spatial-locale', 'spatial-audience', 'spatial-theme', 'spatial-view', 'spatial-points', 'spatial-refs', 'spatial-interaction', 'visual-narration'];
 const pointNames = ['Learning objective', 'Key concept', 'Visual object', 'Sequence', 'Motion or interaction', 'Example or assessment'];
+function clearLessonPrompt() {
+  $('spatial-prompt-text').value = '';
+  $('spatial-copy').hidden = true;
+  $('prompt-preview').hidden = true;
+  $('spatial-status').textContent = '';
+}
 function addSpatialPoint() {
   const host = $('spatial-points');
   const index = host.children.length;
@@ -567,7 +579,7 @@ function addSpatialPoint() {
   const label = document.createElement('label'); label.textContent = pointNames[index] ?? `Additional point ${index + 1}`;
   const input = document.createElement('input'); input.type = 'text'; input.maxLength = 500;
   label.append(input); host.append(label);
-  $('spatial-prompt-text').value = '';
+  clearLessonPrompt();
   $('spatial-add-point').disabled = host.children.length >= 10;
   $('spatial-remove-point').disabled = host.children.length <= 6;
 }
@@ -580,13 +592,19 @@ $('spatial-remove-point').addEventListener('click', () => {
   $('spatial-add-point').disabled = false; $('spatial-remove-point').disabled = host.children.length <= 6;
   host.dispatchEvent(new Event('input', { bubbles: true }));
 });
+const styleChoices = document.querySelectorAll('input[name="lesson-style"]');
+for (const choice of styleChoices) choice.addEventListener('change', () => {
+  $('visual-mode').value = choice.value;
+  $('visual-mode').dispatchEvent(new Event('change'));
+});
 $('visual-mode').addEventListener('change', () => {
+  for (const choice of styleChoices) choice.checked = choice.value === $('visual-mode').value;
   const spatial = $('visual-mode').value === 'PURE_3D';
   $('spatial-view-group').hidden = !spatial; $('spatial-import').hidden = !spatial;
   $('visual-narration-group').hidden = spatial; $('visual-normal-note').hidden = spatial;
-  $('spatial-prompt-text').value = ''; validatedSpatialText = null; $('spatial-play').disabled = true;
+  clearLessonPrompt(); validatedSpatialText = null; $('spatial-play').disabled = true;
 });
-for (const id of spatialFields) $(id).addEventListener('input', () => { $('spatial-prompt-text').value = ''; });
+for (const id of spatialFields) $(id).addEventListener('input', clearLessonPrompt);
 const spatialBrief = () => ({
   topic: $('spatial-topic').value, title: $('spatial-title').value, minutes: $('spatial-minutes').value,
   locale: $('spatial-locale').value, audience: $('spatial-audience').value, theme: $('spatial-theme').value,
@@ -605,16 +623,24 @@ $('spatial-prompt').addEventListener('click', async () => {
     const result = mode === 'PURE_3D' ? await api('/api/spatial-prompt', brief) : await api('/api/authoring-prompt', {
       title: brief.title, grade: brief.audience, locale: brief.locale, minutes,
       objectives: brief.points.join('\n'), chapter: '',
-      plan: JSON.stringify({ topic: brief.topic, points: brief.points, sourceReferences: brief.references, theme: normalTheme, interaction: brief.interaction, narration: brief.narration }),
+      plan: JSON.stringify({ visualDirection: mode === 'MIXED'
+        ? 'Use separate scenes for 2D diagrams and 3D spatial objects within one canonical lesson.'
+        : 'Teach with 2D board diagrams.', topic: brief.topic, points: brief.points, sourceReferences: brief.references, theme: normalTheme, interaction: brief.interaction, narration: brief.narration }),
     });
     if ($('visual-mode').value !== mode || JSON.stringify(brief) !== JSON.stringify(spatialBrief())) return;
     $('spatial-prompt-text').value = result.text;
-    $('spatial-status').textContent = `Prompt ready to copy (${result.bytes} bytes; SHA-256${mode === 'NORMAL' ? ' prefix' : ''} ${result.hash}).`;
+    $('spatial-copy').hidden = false;
+    $('prompt-preview').hidden = false;
+    $('spatial-status').textContent = 'Prompt ready. Copy it into your AI assistant.';
   } catch (error) { $('spatial-status').textContent = error.message; }
 });
 $('spatial-copy').addEventListener('click', async () => {
   try { await window.navigator.clipboard.writeText($('spatial-prompt-text').value); $('spatial-status').textContent = 'Copied.'; }
-  catch { $('spatial-prompt-text').select(); $('spatial-status').textContent = 'Copy failed. Press Ctrl+C to copy the selected text.'; }
+  catch {
+    $('prompt-preview').open = true;
+    $('spatial-prompt-text').select();
+    $('spatial-status').textContent = 'Press Ctrl+C to copy the selected prompt.';
+  }
 });
 $('spatial-source').addEventListener('input', () => { validatedSpatialText = null; $('spatial-play').disabled = true; });
 $('spatial-example').addEventListener('click', async () => {
@@ -1175,12 +1201,11 @@ function fillFromPlayer() {
   qSay('fb-msg', `Filled from the player: ${mmss(Math.round(seconds * 10))}, scene ${$('fb-scene').value || 'unknown'}.`, 'ok');
   return true;
 }
-$('fb-use-player').onclick = fillFromPlayer;
 $('fb-from-player').onclick = () => {
   state.player?.pause();
   const filled = fillFromPlayer();
   closePlayer();
-  if (filled) { $('feedback-box').scrollIntoView?.({ block: 'start' }); $('fb-note').focus(); }
+  if (filled) { $('moment-note').hidden = false; $('feedback-box').scrollIntoView?.({ block: 'start' }); $('fb-note').focus(); }
 };
 $('fb-use-shot').onclick = () => {
   const pick = $('shot-pick');
@@ -1198,13 +1223,14 @@ $('fb-save').onclick = async () => {
   if (!state.ref) { qSay('fb-msg', 'Choose a lesson first.', 'warn'); return; }
   const time = $('fb-time').value.trim();
   try {
-    const { saved } = await api('/api/feedback', {
+    await api('/api/feedback', {
       ref: state.ref, tick: time === '' ? null : Math.round(Number(time) * 10), scene: $('fb-scene').value, object: $('fb-object').value,
       group: $('fb-group').value, severity: $('fb-severity').value, note: $('fb-note').value, evidence: $('fb-evidence').value,
       device: $('fb-device').value, capabilityGap: $('fb-gap').checked, capability: $('fb-capability').value, reproduced: $('fb-repro').checked,
     });
     $('fb-note').value = ''; $('fb-object').value = '';
-    qSay('fb-msg', `Saved ${saved.id} (local/feedback/feedback.jsonl, tied to source ${String(saved.sourceSha256).slice(0, 8)}).`, 'ok');
+    $('moment-note').hidden = true;
+    qSay('fb-msg', 'Your note was saved for this lesson.', 'ok');
     await refreshQuality();
   } catch (error) { qSay('fb-msg', error.message, 'bad'); }
 };

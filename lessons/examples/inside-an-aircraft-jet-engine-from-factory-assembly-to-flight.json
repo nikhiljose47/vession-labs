@@ -1,0 +1,5758 @@
+{
+  "schemaVersion": 1,
+  "metadata": {
+    "lessonId": "inside-an-aircraft-jet-engine-from-factory-assembly-to-flight",
+    "revision": 1,
+    "title": "Inside an Aircraft Jet Engine: From Factory Assembly to Flight",
+    "locale": "en-IN",
+    "classLevel": 1,
+    "subject": "Pure 3D lesson",
+    "chapter": "Inside an Aircraft Jet Engine: From Factory Assembly to Flight",
+    "division": "A",
+    "objectives": [],
+    "sourceRefs": [
+      "Imported from a VSI/1 document; no syllabus alignment has been verified"
+    ],
+    "layout": 0
+  },
+  "main": [
+    "aircraft_in_flight",
+    "factory_engine_overview",
+    "fan_and_airflow",
+    "compressor_operation",
+    "combustion_chamber",
+    "turbine_and_spools",
+    "exhaust_and_thrust",
+    "complete_aircraft_operation"
+  ],
+  "scenes": [
+    {
+      "id": "aircraft_in_flight",
+      "title": "Aircraft in flight",
+      "durationTicks": 360,
+      "events": [
+        {
+          "tick": 0,
+          "op": "SPATIAL_CAMERA",
+          "projection": "PERSPECTIVE",
+          "eye": [
+            16000000,
+            9000000,
+            -21000000
+          ],
+          "lookAt": [
+            0,
+            0,
+            0
+          ],
+          "lens": 480
+        },
+        {
+          "tick": 0,
+          "op": "SPATIAL_OBJECT",
+          "id": "aircraft",
+          "generator": "GROUP",
+          "version": 1,
+          "params": [],
+          "parent": null,
+          "transform": [
+            0,
+            0,
+            3000000,
+            0,
+            0,
+            0,
+            1000,
+            1000,
+            1000
+          ]
+        },
+        {
+          "tick": 0,
+          "op": "SPATIAL_OBJECT",
+          "id": "fuselage",
+          "generator": "CYLINDER",
+          "version": 1,
+          "params": [
+            800000,
+            9000000,
+            32
+          ],
+          "parent": "aircraft",
+          "transform": [
+            0,
+            0,
+            0,
+            900,
+            0,
+            0,
+            1000,
+            1000,
+            1000
+          ]
+        },
+        {
+          "tick": 0,
+          "op": "SPATIAL_MATERIAL",
+          "id": "fuselage",
+          "preset": "PAINT",
+          "rgb": 16054008,
+          "finish": [
+            250,
+            300,
+            1000
+          ]
+        },
+        {
+          "tick": 0,
+          "op": "SPATIAL_OBJECT",
+          "id": "nose",
+          "generator": "SPHERE",
+          "version": 1,
+          "params": [
+            800000,
+            24
+          ],
+          "parent": "aircraft",
+          "transform": [
+            0,
+            0,
+            -4500000,
+            0,
+            0,
+            0,
+            1000,
+            1000,
+            1800
+          ]
+        },
+        {
+          "tick": 0,
+          "op": "SPATIAL_MATERIAL",
+          "id": "nose",
+          "preset": "PAINT",
+          "rgb": 16054008,
+          "finish": [
+            250,
+            300,
+            1000
+          ]
+        },
+        {
+          "tick": 0,
+          "op": "SPATIAL_OBJECT",
+          "id": "tailcone",
+          "generator": "SPHERE",
+          "version": 1,
+          "params": [
+            800000,
+            20
+          ],
+          "parent": "aircraft",
+          "transform": [
+            0,
+            0,
+            4500000,
+            0,
+            0,
+            0,
+            1000,
+            1000,
+            1700
+          ]
+        },
+        {
+          "tick": 0,
+          "op": "SPATIAL_MATERIAL",
+          "id": "tailcone",
+          "preset": "PAINT",
+          "rgb": 16054008,
+          "finish": [
+            250,
+            300,
+            1000
+          ]
+        },
+        {
+          "tick": 0,
+          "op": "SPATIAL_OBJECT",
+          "id": "cockpit",
+          "generator": "SPHERE",
+          "version": 1,
+          "params": [
+            500000,
+            16
+          ],
+          "parent": "aircraft",
+          "transform": [
+            0,
+            470000,
+            -4550000,
+            0,
+            0,
+            0,
+            1200,
+            650,
+            1400
+          ]
+        },
+        {
+          "tick": 0,
+          "op": "SPATIAL_MATERIAL",
+          "id": "cockpit",
+          "preset": "GLASS",
+          "rgb": 1653070,
+          "finish": [
+            80,
+            0,
+            900
+          ]
+        },
+        {
+          "tick": 0,
+          "op": "SPATIAL_OBJECT",
+          "id": "left_wing",
+          "generator": "EXTRUDE",
+          "version": 1,
+          "params": [
+            180000,
+            4,
+            -500000,
+            -1300000,
+            -6000000,
+            1500000,
+            -6000000,
+            2200000,
+            -500000,
+            1300000
+          ],
+          "parent": "aircraft",
+          "transform": [
+            0,
+            0,
+            0,
+            900,
+            0,
+            0,
+            1000,
+            1000,
+            1000
+          ]
+        },
+        {
+          "tick": 0,
+          "op": "SPATIAL_MATERIAL",
+          "id": "left_wing",
+          "preset": "METAL",
+          "rgb": 13095128,
+          "finish": [
+            300,
+            1000,
+            1000
+          ]
+        },
+        {
+          "tick": 0,
+          "op": "SPATIAL_OBJECT",
+          "id": "right_wing",
+          "generator": "EXTRUDE",
+          "version": 1,
+          "params": [
+            180000,
+            4,
+            500000,
+            -1300000,
+            6000000,
+            1500000,
+            6000000,
+            2200000,
+            500000,
+            1300000
+          ],
+          "parent": "aircraft",
+          "transform": [
+            0,
+            0,
+            0,
+            900,
+            0,
+            0,
+            1000,
+            1000,
+            1000
+          ]
+        },
+        {
+          "tick": 0,
+          "op": "SPATIAL_MATERIAL",
+          "id": "right_wing",
+          "preset": "METAL",
+          "rgb": 13095128,
+          "finish": [
+            300,
+            1000,
+            1000
+          ]
+        },
+        {
+          "tick": 0,
+          "op": "SPATIAL_OBJECT",
+          "id": "vertical_tail",
+          "generator": "EXTRUDE",
+          "version": 1,
+          "params": [
+            150000,
+            4,
+            0,
+            0,
+            -700000,
+            2500000,
+            -1400000,
+            2500000,
+            -2100000,
+            0
+          ],
+          "parent": "aircraft",
+          "transform": [
+            0,
+            500000,
+            3300000,
+            0,
+            900,
+            0,
+            1000,
+            1000,
+            1000
+          ]
+        },
+        {
+          "tick": 0,
+          "op": "SPATIAL_MATERIAL",
+          "id": "vertical_tail",
+          "preset": "PAINT",
+          "rgb": 2648744,
+          "finish": [
+            250,
+            300,
+            1000
+          ]
+        },
+        {
+          "tick": 0,
+          "op": "SPATIAL_OBJECT",
+          "id": "horizontal_tail",
+          "generator": "EXTRUDE",
+          "version": 1,
+          "params": [
+            140000,
+            6,
+            -2500000,
+            800000,
+            -500000,
+            -700000,
+            500000,
+            -700000,
+            2500000,
+            800000,
+            2500000,
+            1300000,
+            -2500000,
+            1300000
+          ],
+          "parent": "aircraft",
+          "transform": [
+            0,
+            200000,
+            3800000,
+            900,
+            0,
+            0,
+            1000,
+            1000,
+            1000
+          ]
+        },
+        {
+          "tick": 0,
+          "op": "SPATIAL_MATERIAL",
+          "id": "horizontal_tail",
+          "preset": "METAL",
+          "rgb": 13095128,
+          "finish": [
+            300,
+            1000,
+            1000
+          ]
+        },
+        {
+          "tick": 0,
+          "op": "SPATIAL_OBJECT",
+          "id": "left_pylon",
+          "generator": "BOX",
+          "version": 1,
+          "params": [
+            450000,
+            650000,
+            1100000
+          ],
+          "parent": "aircraft",
+          "transform": [
+            -2700000,
+            -300000,
+            200000,
+            0,
+            0,
+            0,
+            1000,
+            1000,
+            1000
+          ]
+        },
+        {
+          "tick": 0,
+          "op": "SPATIAL_MATERIAL",
+          "id": "left_pylon",
+          "preset": "METAL",
+          "rgb": 9477288,
+          "finish": [
+            300,
+            1000,
+            1000
+          ]
+        },
+        {
+          "tick": 0,
+          "op": "SPATIAL_OBJECT",
+          "id": "right_pylon",
+          "generator": "BOX",
+          "version": 1,
+          "params": [
+            450000,
+            650000,
+            1100000
+          ],
+          "parent": "aircraft",
+          "transform": [
+            2700000,
+            -300000,
+            200000,
+            0,
+            0,
+            0,
+            1000,
+            1000,
+            1000
+          ]
+        },
+        {
+          "tick": 0,
+          "op": "SPATIAL_MATERIAL",
+          "id": "right_pylon",
+          "preset": "METAL",
+          "rgb": 9477288,
+          "finish": [
+            300,
+            1000,
+            1000
+          ]
+        },
+        {
+          "tick": 0,
+          "op": "SPATIAL_OBJECT",
+          "id": "left_engine",
+          "generator": "CYLINDER",
+          "version": 1,
+          "params": [
+            670000,
+            2500000,
+            32
+          ],
+          "parent": "aircraft",
+          "transform": [
+            -2700000,
+            -950000,
+            100000,
+            900,
+            0,
+            0,
+            1000,
+            1000,
+            1000
+          ]
+        },
+        {
+          "tick": 0,
+          "op": "SPATIAL_MATERIAL",
+          "id": "left_engine",
+          "preset": "PAINT",
+          "rgb": 14476781,
+          "finish": [
+            250,
+            300,
+            1000
+          ]
+        },
+        {
+          "tick": 0,
+          "op": "SPATIAL_OBJECT",
+          "id": "right_engine",
+          "generator": "CYLINDER",
+          "version": 1,
+          "params": [
+            670000,
+            2500000,
+            32
+          ],
+          "parent": "aircraft",
+          "transform": [
+            2700000,
+            -950000,
+            100000,
+            900,
+            0,
+            0,
+            1000,
+            1000,
+            1000
+          ]
+        },
+        {
+          "tick": 0,
+          "op": "SPATIAL_MATERIAL",
+          "id": "right_engine",
+          "preset": "PAINT",
+          "rgb": 14476781,
+          "finish": [
+            250,
+            300,
+            1000
+          ]
+        },
+        {
+          "tick": 0,
+          "op": "SPATIAL_OBJECT",
+          "id": "left_inlet",
+          "generator": "CYLINDER",
+          "version": 1,
+          "params": [
+            580000,
+            60000,
+            28
+          ],
+          "parent": "aircraft",
+          "transform": [
+            -2700000,
+            -950000,
+            -1180000,
+            900,
+            0,
+            0,
+            1000,
+            1000,
+            1000
+          ]
+        },
+        {
+          "tick": 0,
+          "op": "SPATIAL_MATERIAL",
+          "id": "left_inlet",
+          "preset": "MATTE",
+          "rgb": 2503746,
+          "finish": [
+            900,
+            0,
+            1000
+          ]
+        },
+        {
+          "tick": 0,
+          "op": "SPATIAL_OBJECT",
+          "id": "right_inlet",
+          "generator": "CYLINDER",
+          "version": 1,
+          "params": [
+            580000,
+            60000,
+            28
+          ],
+          "parent": "aircraft",
+          "transform": [
+            2700000,
+            -950000,
+            -1180000,
+            900,
+            0,
+            0,
+            1000,
+            1000,
+            1000
+          ]
+        },
+        {
+          "tick": 0,
+          "op": "SPATIAL_MATERIAL",
+          "id": "right_inlet",
+          "preset": "MATTE",
+          "rgb": 2503746,
+          "finish": [
+            900,
+            0,
+            1000
+          ]
+        },
+        {
+          "tick": 0,
+          "op": "SPATIAL_OBJECT",
+          "id": "left_fan",
+          "generator": "TURBINE",
+          "version": 1,
+          "params": [
+            18,
+            550000,
+            120000
+          ],
+          "parent": "aircraft",
+          "transform": [
+            -2700000,
+            -950000,
+            -1290000,
+            0,
+            0,
+            0,
+            1000,
+            1000,
+            1000
+          ]
+        },
+        {
+          "tick": 0,
+          "op": "SPATIAL_MATERIAL",
+          "id": "left_fan",
+          "preset": "METAL",
+          "rgb": 6715015,
+          "finish": [
+            300,
+            1000,
+            1000
+          ]
+        },
+        {
+          "tick": 0,
+          "op": "SPATIAL_OBJECT",
+          "id": "right_fan",
+          "generator": "TURBINE",
+          "version": 1,
+          "params": [
+            18,
+            550000,
+            120000
+          ],
+          "parent": "aircraft",
+          "transform": [
+            2700000,
+            -950000,
+            -1290000,
+            0,
+            0,
+            0,
+            1000,
+            1000,
+            1000
+          ]
+        },
+        {
+          "tick": 0,
+          "op": "SPATIAL_MATERIAL",
+          "id": "right_fan",
+          "preset": "METAL",
+          "rgb": 6715015,
+          "finish": [
+            300,
+            1000,
+            1000
+          ]
+        },
+        {
+          "tick": 0,
+          "op": "SPATIAL_OBJECT",
+          "id": "cloud_a",
+          "generator": "SPHERE",
+          "version": 1,
+          "params": [
+            1700000,
+            12
+          ],
+          "parent": null,
+          "transform": [
+            -9000000,
+            -3000000,
+            3000000,
+            0,
+            0,
+            0,
+            2000,
+            600,
+            1000
+          ]
+        },
+        {
+          "tick": 0,
+          "op": "SPATIAL_MATERIAL",
+          "id": "cloud_a",
+          "preset": "MATTE",
+          "rgb": 15397882,
+          "finish": [
+            900,
+            0,
+            1000
+          ]
+        },
+        {
+          "tick": 0,
+          "op": "SPATIAL_OBJECT",
+          "id": "cloud_b",
+          "generator": "SPHERE",
+          "version": 1,
+          "params": [
+            1300000,
+            12
+          ],
+          "parent": null,
+          "transform": [
+            -7500000,
+            -2600000,
+            3000000,
+            0,
+            0,
+            0,
+            1400,
+            700,
+            1000
+          ]
+        },
+        {
+          "tick": 0,
+          "op": "SPATIAL_MATERIAL",
+          "id": "cloud_b",
+          "preset": "MATTE",
+          "rgb": 16054524,
+          "finish": [
+            900,
+            0,
+            1000
+          ]
+        },
+        {
+          "tick": 0,
+          "op": "SPATIAL_OBJECT",
+          "id": "cloud_c",
+          "generator": "SPHERE",
+          "version": 1,
+          "params": [
+            1700000,
+            12
+          ],
+          "parent": null,
+          "transform": [
+            9000000,
+            -4000000,
+            -5000000,
+            0,
+            0,
+            0,
+            2000,
+            600,
+            1000
+          ]
+        },
+        {
+          "tick": 0,
+          "op": "SPATIAL_MATERIAL",
+          "id": "cloud_c",
+          "preset": "MATTE",
+          "rgb": 15397882,
+          "finish": [
+            900,
+            0,
+            1000
+          ]
+        },
+        {
+          "tick": 0,
+          "op": "SPATIAL_TRACK",
+          "id": "aircraft",
+          "track": "MOVE",
+          "duration": 360,
+          "params": [
+            0,
+            0,
+            -4000000
+          ]
+        },
+        {
+          "tick": 0,
+          "op": "SPATIAL_TRACK",
+          "id": "left_fan",
+          "track": "SPIN",
+          "duration": 360,
+          "params": [
+            0,
+            0,
+            1000,
+            48000
+          ]
+        },
+        {
+          "tick": 0,
+          "op": "SPATIAL_TRACK",
+          "id": "right_fan",
+          "track": "SPIN",
+          "duration": 360,
+          "params": [
+            0,
+            0,
+            1000,
+            48000
+          ]
+        },
+        {
+          "tick": 0,
+          "op": "SPATIAL_LABEL",
+          "id": "fuselage",
+          "text": "How does a modern passenger aircraft produce thrust?",
+          "duration": 70
+        },
+        {
+          "tick": 30,
+          "op": "SPATIAL_TRACK",
+          "id": null,
+          "track": "ORBIT",
+          "duration": 300,
+          "params": [
+            0,
+            1000,
+            0,
+            420
+          ]
+        },
+        {
+          "tick": 70,
+          "op": "SPATIAL_LABEL",
+          "id": "right_engine",
+          "text": "High-bypass turbofan: a large fan surrounding a gas-turbine core.",
+          "duration": 80
+        },
+        {
+          "tick": 150,
+          "op": "SPATIAL_LABEL",
+          "id": "right_wing",
+          "text": "Wings generate lift. Engines primarily provide thrust.",
+          "duration": 70
+        },
+        {
+          "tick": 220,
+          "op": "SPATIAL_LABEL",
+          "id": "left_fan",
+          "text": "The rotating fan accelerates a large mass of air rearwards.",
+          "duration": 70
+        },
+        {
+          "tick": 290,
+          "op": "SPATIAL_LABEL",
+          "id": "right_engine",
+          "text": "Illustrative 3D reconstruction. Dimensions, speeds and motion are schematic.",
+          "duration": 70
+        }
+      ]
+    },
+    {
+      "id": "factory_engine_overview",
+      "title": "Factory engine overview",
+      "durationTicks": 360,
+      "events": [
+        {
+          "tick": 0,
+          "op": "SPATIAL_CAMERA",
+          "projection": "PERSPECTIVE",
+          "eye": [
+            12000000,
+            7000000,
+            -12000000
+          ],
+          "lookAt": [
+            0,
+            -100000,
+            0
+          ],
+          "lens": 540
+        },
+        {
+          "tick": 0,
+          "op": "SPATIAL_OBJECT",
+          "id": "factory_floor",
+          "generator": "BOX",
+          "version": 1,
+          "params": [
+            11000000,
+            200000,
+            17000000
+          ],
+          "parent": null,
+          "transform": [
+            0,
+            -2200000,
+            0,
+            0,
+            0,
+            0,
+            1000,
+            1000,
+            1000
+          ]
+        },
+        {
+          "tick": 0,
+          "op": "SPATIAL_MATERIAL",
+          "id": "factory_floor",
+          "preset": "MATTE",
+          "rgb": 13949407,
+          "finish": [
+            900,
+            0,
+            1000
+          ]
+        },
+        {
+          "tick": 0,
+          "op": "SPATIAL_OBJECT",
+          "id": "stand_front",
+          "generator": "BOX",
+          "version": 1,
+          "params": [
+            2300000,
+            500000,
+            1100000
+          ],
+          "parent": null,
+          "transform": [
+            0,
+            -1850000,
+            -3000000,
+            0,
+            0,
+            0,
+            1000,
+            1000,
+            1000
+          ]
+        },
+        {
+          "tick": 0,
+          "op": "SPATIAL_MATERIAL",
+          "id": "stand_front",
+          "preset": "METAL",
+          "rgb": 5399155,
+          "finish": [
+            300,
+            1000,
+            1000
+          ]
+        },
+        {
+          "tick": 0,
+          "op": "SPATIAL_OBJECT",
+          "id": "stand_rear",
+          "generator": "BOX",
+          "version": 1,
+          "params": [
+            2300000,
+            500000,
+            1100000
+          ],
+          "parent": null,
+          "transform": [
+            0,
+            -1850000,
+            3000000,
+            0,
+            0,
+            0,
+            1000,
+            1000,
+            1000
+          ]
+        },
+        {
+          "tick": 0,
+          "op": "SPATIAL_MATERIAL",
+          "id": "stand_rear",
+          "preset": "METAL",
+          "rgb": 5399155,
+          "finish": [
+            300,
+            1000,
+            1000
+          ]
+        },
+        {
+          "tick": 0,
+          "op": "SPATIAL_OBJECT",
+          "id": "rail_left",
+          "generator": "BOX",
+          "version": 1,
+          "params": [
+            280000,
+            250000,
+            11000000
+          ],
+          "parent": null,
+          "transform": [
+            -1000000,
+            -1550000,
+            0,
+            0,
+            0,
+            0,
+            1000,
+            1000,
+            1000
+          ]
+        },
+        {
+          "tick": 0,
+          "op": "SPATIAL_MATERIAL",
+          "id": "rail_left",
+          "preset": "METAL",
+          "rgb": 6846600,
+          "finish": [
+            300,
+            1000,
+            1000
+          ]
+        },
+        {
+          "tick": 0,
+          "op": "SPATIAL_OBJECT",
+          "id": "rail_right",
+          "generator": "BOX",
+          "version": 1,
+          "params": [
+            280000,
+            250000,
+            11000000
+          ],
+          "parent": null,
+          "transform": [
+            1000000,
+            -1550000,
+            0,
+            0,
+            0,
+            0,
+            1000,
+            1000,
+            1000
+          ]
+        },
+        {
+          "tick": 0,
+          "op": "SPATIAL_MATERIAL",
+          "id": "rail_right",
+          "preset": "METAL",
+          "rgb": 6846600,
+          "finish": [
+            300,
+            1000,
+            1000
+          ]
+        },
+        {
+          "tick": 0,
+          "op": "SPATIAL_OBJECT",
+          "id": "fan",
+          "generator": "TURBINE",
+          "version": 1,
+          "params": [
+            20,
+            1500000,
+            350000
+          ],
+          "parent": null,
+          "transform": [
+            0,
+            0,
+            -5000000,
+            0,
+            0,
+            0,
+            1000,
+            1000,
+            1000
+          ]
+        },
+        {
+          "tick": 0,
+          "op": "SPATIAL_MATERIAL",
+          "id": "fan",
+          "preset": "METAL",
+          "rgb": 8492197,
+          "finish": [
+            300,
+            1000,
+            1000
+          ]
+        },
+        {
+          "tick": 0,
+          "op": "SPATIAL_OBJECT",
+          "id": "spinner",
+          "generator": "SPHERE",
+          "version": 1,
+          "params": [
+            340000,
+            18
+          ],
+          "parent": "fan",
+          "transform": [
+            0,
+            0,
+            -180000,
+            0,
+            0,
+            0,
+            1000,
+            1000,
+            1500
+          ]
+        },
+        {
+          "tick": 0,
+          "op": "SPATIAL_MATERIAL",
+          "id": "spinner",
+          "preset": "METAL",
+          "rgb": 3819606,
+          "finish": [
+            300,
+            1000,
+            1000
+          ]
+        },
+        {
+          "tick": 0,
+          "op": "SPATIAL_OBJECT",
+          "id": "compressor",
+          "generator": "GROUP",
+          "version": 1,
+          "params": [],
+          "parent": null,
+          "transform": [
+            0,
+            0,
+            -2500000,
+            0,
+            0,
+            0,
+            1000,
+            1000,
+            1000
+          ]
+        },
+        {
+          "tick": 0,
+          "op": "SPATIAL_OBJECT",
+          "id": "compressor_front",
+          "generator": "TURBINE",
+          "version": 1,
+          "params": [
+            16,
+            950000,
+            240000
+          ],
+          "parent": "compressor",
+          "transform": [
+            0,
+            0,
+            -550000,
+            0,
+            0,
+            0,
+            1000,
+            1000,
+            1000
+          ]
+        },
+        {
+          "tick": 0,
+          "op": "SPATIAL_MATERIAL",
+          "id": "compressor_front",
+          "preset": "METAL",
+          "rgb": 7445174,
+          "finish": [
+            300,
+            1000,
+            1000
+          ]
+        },
+        {
+          "tick": 0,
+          "op": "SPATIAL_OBJECT",
+          "id": "compressor_middle",
+          "generator": "TURBINE",
+          "version": 1,
+          "params": [
+            18,
+            850000,
+            240000
+          ],
+          "parent": "compressor",
+          "transform": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            1000,
+            1000,
+            1000
+          ]
+        },
+        {
+          "tick": 0,
+          "op": "SPATIAL_MATERIAL",
+          "id": "compressor_middle",
+          "preset": "METAL",
+          "rgb": 7445174,
+          "finish": [
+            300,
+            1000,
+            1000
+          ]
+        },
+        {
+          "tick": 0,
+          "op": "SPATIAL_OBJECT",
+          "id": "compressor_rear",
+          "generator": "TURBINE",
+          "version": 1,
+          "params": [
+            20,
+            750000,
+            240000
+          ],
+          "parent": "compressor",
+          "transform": [
+            0,
+            0,
+            550000,
+            0,
+            0,
+            0,
+            1000,
+            1000,
+            1000
+          ]
+        },
+        {
+          "tick": 0,
+          "op": "SPATIAL_MATERIAL",
+          "id": "compressor_rear",
+          "preset": "METAL",
+          "rgb": 7445174,
+          "finish": [
+            300,
+            1000,
+            1000
+          ]
+        },
+        {
+          "tick": 0,
+          "op": "SPATIAL_OBJECT",
+          "id": "combustor",
+          "generator": "CYLINDER",
+          "version": 1,
+          "params": [
+            800000,
+            1200000,
+            28
+          ],
+          "parent": null,
+          "transform": [
+            0,
+            0,
+            0,
+            900,
+            0,
+            0,
+            1000,
+            1000,
+            1000
+          ]
+        },
+        {
+          "tick": 0,
+          "op": "SPATIAL_MATERIAL",
+          "id": "combustor",
+          "preset": "GLASS",
+          "rgb": 14387766,
+          "finish": [
+            80,
+            0,
+            320
+          ]
+        },
+        {
+          "tick": 0,
+          "op": "SPATIAL_OBJECT",
+          "id": "turbine",
+          "generator": "GROUP",
+          "version": 1,
+          "params": [],
+          "parent": null,
+          "transform": [
+            0,
+            0,
+            2500000,
+            0,
+            0,
+            0,
+            1000,
+            1000,
+            1000
+          ]
+        },
+        {
+          "tick": 0,
+          "op": "SPATIAL_OBJECT",
+          "id": "turbine_front",
+          "generator": "TURBINE",
+          "version": 1,
+          "params": [
+            20,
+            750000,
+            300000
+          ],
+          "parent": "turbine",
+          "transform": [
+            0,
+            0,
+            -500000,
+            0,
+            0,
+            0,
+            1000,
+            1000,
+            1000
+          ]
+        },
+        {
+          "tick": 0,
+          "op": "SPATIAL_MATERIAL",
+          "id": "turbine_front",
+          "preset": "METAL",
+          "rgb": 11770495,
+          "finish": [
+            300,
+            1000,
+            1000
+          ]
+        },
+        {
+          "tick": 0,
+          "op": "SPATIAL_OBJECT",
+          "id": "turbine_rear",
+          "generator": "TURBINE",
+          "version": 1,
+          "params": [
+            24,
+            1000000,
+            300000
+          ],
+          "parent": "turbine",
+          "transform": [
+            0,
+            0,
+            350000,
+            0,
+            0,
+            0,
+            1000,
+            1000,
+            1000
+          ]
+        },
+        {
+          "tick": 0,
+          "op": "SPATIAL_MATERIAL",
+          "id": "turbine_rear",
+          "preset": "METAL",
+          "rgb": 11770495,
+          "finish": [
+            300,
+            1000,
+            1000
+          ]
+        },
+        {
+          "tick": 0,
+          "op": "SPATIAL_OBJECT",
+          "id": "exhaust",
+          "generator": "CYLINDER",
+          "version": 1,
+          "params": [
+            750000,
+            1100000,
+            28
+          ],
+          "parent": null,
+          "transform": [
+            0,
+            0,
+            5000000,
+            900,
+            0,
+            0,
+            1000,
+            1000,
+            1000
+          ]
+        },
+        {
+          "tick": 0,
+          "op": "SPATIAL_MATERIAL",
+          "id": "exhaust",
+          "preset": "GLASS",
+          "rgb": 8491425,
+          "finish": [
+            80,
+            0,
+            350
+          ]
+        },
+        {
+          "tick": 0,
+          "op": "SPATIAL_OBJECT",
+          "id": "nacelle",
+          "generator": "CYLINDER",
+          "version": 1,
+          "params": [
+            1620000,
+            8000000,
+            36
+          ],
+          "parent": null,
+          "transform": [
+            0,
+            0,
+            0,
+            900,
+            0,
+            0,
+            1000,
+            1000,
+            1000
+          ]
+        },
+        {
+          "tick": 0,
+          "op": "SPATIAL_MATERIAL",
+          "id": "nacelle",
+          "preset": "GLASS",
+          "rgb": 12967144,
+          "finish": [
+            80,
+            0,
+            170
+          ]
+        },
+        {
+          "tick": 0,
+          "op": "SPATIAL_TRACK",
+          "id": "nacelle",
+          "track": "HIDE",
+          "duration": 0,
+          "params": []
+        },
+        {
+          "tick": 0,
+          "op": "SPATIAL_TRACK",
+          "id": null,
+          "track": "ORBIT",
+          "duration": 360,
+          "params": [
+            0,
+            1000,
+            0,
+            450
+          ]
+        },
+        {
+          "tick": 0,
+          "op": "SPATIAL_LABEL",
+          "id": "fan",
+          "text": "Factory-style module overview: exploded view of a turbofan.",
+          "duration": 50
+        },
+        {
+          "tick": 50,
+          "op": "SPATIAL_LABEL",
+          "id": "compressor_front",
+          "text": "Fan and compressor modules accelerate and compress incoming air.",
+          "duration": 50
+        },
+        {
+          "tick": 100,
+          "op": "SPATIAL_LABEL",
+          "id": "combustor",
+          "text": "Combustion module: fuel adds thermal energy to compressed air.",
+          "duration": 50
+        },
+        {
+          "tick": 150,
+          "op": "SPATIAL_LABEL",
+          "id": "turbine_front",
+          "text": "Turbine module: extracts energy from expanding hot gas.",
+          "duration": 40
+        },
+        {
+          "tick": 190,
+          "op": "SPATIAL_TRACK",
+          "id": "fan",
+          "track": "MOVE",
+          "duration": 100,
+          "params": [
+            0,
+            0,
+            -3500000
+          ]
+        },
+        {
+          "tick": 190,
+          "op": "SPATIAL_TRACK",
+          "id": "compressor",
+          "track": "MOVE",
+          "duration": 100,
+          "params": [
+            0,
+            0,
+            -1750000
+          ]
+        },
+        {
+          "tick": 190,
+          "op": "SPATIAL_TRACK",
+          "id": "turbine",
+          "track": "MOVE",
+          "duration": 100,
+          "params": [
+            0,
+            0,
+            1650000
+          ]
+        },
+        {
+          "tick": 190,
+          "op": "SPATIAL_TRACK",
+          "id": "exhaust",
+          "track": "MOVE",
+          "duration": 100,
+          "params": [
+            0,
+            0,
+            3150000
+          ]
+        },
+        {
+          "tick": 190,
+          "op": "SPATIAL_LABEL",
+          "id": "exhaust",
+          "text": "Modules move into their schematic operating positions.",
+          "duration": 100
+        },
+        {
+          "tick": 290,
+          "op": "SPATIAL_TRACK",
+          "id": "nacelle",
+          "track": "SHOW",
+          "duration": 0,
+          "params": []
+        },
+        {
+          "tick": 290,
+          "op": "SPATIAL_LABEL",
+          "id": "nacelle",
+          "text": "The nacelle encloses the engine. Actual factory manufacturing and certification are not depicted.",
+          "duration": 70
+        }
+      ]
+    },
+    {
+      "id": "fan_and_airflow",
+      "title": "Fan and airflow",
+      "durationTicks": 400,
+      "events": [
+        {
+          "tick": 0,
+          "op": "SPATIAL_CAMERA",
+          "projection": "PERSPECTIVE",
+          "eye": [
+            10000000,
+            5000000,
+            -11000000
+          ],
+          "lookAt": [
+            0,
+            0,
+            0
+          ],
+          "lens": 480
+        },
+        {
+          "tick": 0,
+          "op": "SPATIAL_OBJECT",
+          "id": "nacelle",
+          "generator": "CYLINDER",
+          "version": 1,
+          "params": [
+            1850000,
+            6600000,
+            36
+          ],
+          "parent": null,
+          "transform": [
+            0,
+            0,
+            0,
+            900,
+            0,
+            0,
+            1000,
+            1000,
+            1000
+          ]
+        },
+        {
+          "tick": 0,
+          "op": "SPATIAL_MATERIAL",
+          "id": "nacelle",
+          "preset": "GLASS",
+          "rgb": 12375781,
+          "finish": [
+            80,
+            0,
+            160
+          ]
+        },
+        {
+          "tick": 0,
+          "op": "SPATIAL_OBJECT",
+          "id": "core_casing",
+          "generator": "CYLINDER",
+          "version": 1,
+          "params": [
+            830000,
+            4800000,
+            32
+          ],
+          "parent": null,
+          "transform": [
+            0,
+            0,
+            550000,
+            900,
+            0,
+            0,
+            1000,
+            1000,
+            1000
+          ]
+        },
+        {
+          "tick": 0,
+          "op": "SPATIAL_MATERIAL",
+          "id": "core_casing",
+          "preset": "METAL",
+          "rgb": 8425628,
+          "finish": [
+            300,
+            1000,
+            1000
+          ]
+        },
+        {
+          "tick": 0,
+          "op": "SPATIAL_OBJECT",
+          "id": "fan",
+          "generator": "TURBINE",
+          "version": 1,
+          "params": [
+            22,
+            1680000,
+            340000
+          ],
+          "parent": null,
+          "transform": [
+            0,
+            0,
+            -2500000,
+            0,
+            0,
+            0,
+            1000,
+            1000,
+            1000
+          ]
+        },
+        {
+          "tick": 0,
+          "op": "SPATIAL_MATERIAL",
+          "id": "fan",
+          "preset": "METAL",
+          "rgb": 7506074,
+          "finish": [
+            300,
+            1000,
+            1000
+          ]
+        },
+        {
+          "tick": 0,
+          "op": "SPATIAL_OBJECT",
+          "id": "spinner",
+          "generator": "SPHERE",
+          "version": 1,
+          "params": [
+            360000,
+            20
+          ],
+          "parent": "fan",
+          "transform": [
+            0,
+            0,
+            -200000,
+            0,
+            0,
+            0,
+            1000,
+            1000,
+            1700
+          ]
+        },
+        {
+          "tick": 0,
+          "op": "SPATIAL_MATERIAL",
+          "id": "spinner",
+          "preset": "METAL",
+          "rgb": 3754327,
+          "finish": [
+            300,
+            1000,
+            1000
+          ]
+        },
+        {
+          "tick": 0,
+          "op": "SPATIAL_OBJECT",
+          "id": "inlet_air",
+          "generator": "RADIAL",
+          "version": 1,
+          "params": [
+            3,
+            8,
+            1250000,
+            2,
+            85000,
+            8
+          ],
+          "parent": null,
+          "transform": [
+            0,
+            0,
+            -5100000,
+            0,
+            0,
+            0,
+            1000,
+            1000,
+            1000
+          ]
+        },
+        {
+          "tick": 0,
+          "op": "SPATIAL_MATERIAL",
+          "id": "inlet_air",
+          "preset": "EMISSIVE",
+          "rgb": 4438015,
+          "finish": [
+            500,
+            0,
+            1000
+          ]
+        },
+        {
+          "tick": 0,
+          "op": "SPATIAL_OBJECT",
+          "id": "bypass_air",
+          "generator": "RADIAL",
+          "version": 1,
+          "params": [
+            3,
+            8,
+            1300000,
+            2,
+            90000,
+            8
+          ],
+          "parent": null,
+          "transform": [
+            0,
+            0,
+            -2100000,
+            0,
+            0,
+            0,
+            1000,
+            1000,
+            1000
+          ]
+        },
+        {
+          "tick": 0,
+          "op": "SPATIAL_MATERIAL",
+          "id": "bypass_air",
+          "preset": "EMISSIVE",
+          "rgb": 4438015,
+          "finish": [
+            500,
+            0,
+            1000
+          ]
+        },
+        {
+          "tick": 0,
+          "op": "SPATIAL_OBJECT",
+          "id": "bypass_air_second",
+          "generator": "RADIAL",
+          "version": 1,
+          "params": [
+            3,
+            8,
+            1420000,
+            2,
+            80000,
+            8
+          ],
+          "parent": null,
+          "transform": [
+            0,
+            0,
+            -2100000,
+            0,
+            0,
+            0,
+            1000,
+            1000,
+            1000
+          ]
+        },
+        {
+          "tick": 0,
+          "op": "SPATIAL_MATERIAL",
+          "id": "bypass_air_second",
+          "preset": "EMISSIVE",
+          "rgb": 4438015,
+          "finish": [
+            500,
+            0,
+            1000
+          ]
+        },
+        {
+          "tick": 0,
+          "op": "SPATIAL_OBJECT",
+          "id": "core_air",
+          "generator": "RADIAL",
+          "version": 1,
+          "params": [
+            3,
+            6,
+            520000,
+            2,
+            80000,
+            8
+          ],
+          "parent": null,
+          "transform": [
+            0,
+            0,
+            -4800000,
+            0,
+            0,
+            0,
+            1000,
+            1000,
+            1000
+          ]
+        },
+        {
+          "tick": 0,
+          "op": "SPATIAL_MATERIAL",
+          "id": "core_air",
+          "preset": "EMISSIVE",
+          "rgb": 5626076,
+          "finish": [
+            500,
+            0,
+            1000
+          ]
+        },
+        {
+          "tick": 0,
+          "op": "SPATIAL_TRACK",
+          "id": "fan",
+          "track": "SPIN",
+          "duration": 400,
+          "params": [
+            0,
+            0,
+            1000,
+            42000
+          ]
+        },
+        {
+          "tick": 0,
+          "op": "SPATIAL_TRACK",
+          "id": "bypass_air",
+          "track": "HIDE",
+          "duration": 0,
+          "params": []
+        },
+        {
+          "tick": 0,
+          "op": "SPATIAL_TRACK",
+          "id": "bypass_air_second",
+          "track": "HIDE",
+          "duration": 0,
+          "params": []
+        },
+        {
+          "tick": 0,
+          "op": "SPATIAL_TRACK",
+          "id": "core_air",
+          "track": "HIDE",
+          "duration": 0,
+          "params": []
+        },
+        {
+          "tick": 0,
+          "op": "SPATIAL_LABEL",
+          "id": "fan",
+          "text": "Stage 1: The intake guides atmospheric air towards the rotating fan.",
+          "duration": 70
+        },
+        {
+          "tick": 50,
+          "op": "SPATIAL_TRACK",
+          "id": "inlet_air",
+          "track": "MOVE",
+          "duration": 80,
+          "params": [
+            0,
+            0,
+            -2700000
+          ]
+        },
+        {
+          "tick": 70,
+          "op": "SPATIAL_LABEL",
+          "id": "inlet_air",
+          "text": "Moving markers represent the direction of airflow, not individual molecules.",
+          "duration": 60
+        },
+        {
+          "tick": 80,
+          "op": "SPATIAL_TRACK",
+          "id": null,
+          "track": "ORBIT",
+          "duration": 270,
+          "params": [
+            0,
+            1000,
+            0,
+            480
+          ]
+        },
+        {
+          "tick": 130,
+          "op": "SPATIAL_TRACK",
+          "id": "inlet_air",
+          "track": "HIDE",
+          "duration": 0,
+          "params": []
+        },
+        {
+          "tick": 130,
+          "op": "SPATIAL_TRACK",
+          "id": "bypass_air",
+          "track": "SHOW",
+          "duration": 0,
+          "params": []
+        },
+        {
+          "tick": 130,
+          "op": "SPATIAL_TRACK",
+          "id": "bypass_air",
+          "track": "MOVE",
+          "duration": 120,
+          "params": [
+            0,
+            0,
+            4600000
+          ]
+        },
+        {
+          "tick": 130,
+          "op": "SPATIAL_LABEL",
+          "id": "bypass_air",
+          "text": "Bypass stream: air travels around the gas-turbine core.",
+          "duration": 100
+        },
+        {
+          "tick": 200,
+          "op": "SPATIAL_TRACK",
+          "id": "core_air",
+          "track": "SHOW",
+          "duration": 0,
+          "params": []
+        },
+        {
+          "tick": 200,
+          "op": "SPATIAL_TRACK",
+          "id": "core_air",
+          "track": "MOVE",
+          "duration": 100,
+          "params": [
+            0,
+            0,
+            -2000000
+          ]
+        },
+        {
+          "tick": 230,
+          "op": "SPATIAL_LABEL",
+          "id": "core_casing",
+          "text": "Core stream: a smaller portion enters the compressor and combustion system.",
+          "duration": 90
+        },
+        {
+          "tick": 270,
+          "op": "SPATIAL_TRACK",
+          "id": "bypass_air",
+          "track": "HIDE",
+          "duration": 0,
+          "params": []
+        },
+        {
+          "tick": 270,
+          "op": "SPATIAL_TRACK",
+          "id": "bypass_air_second",
+          "track": "SHOW",
+          "duration": 0,
+          "params": []
+        },
+        {
+          "tick": 270,
+          "op": "SPATIAL_TRACK",
+          "id": "bypass_air_second",
+          "track": "MOVE",
+          "duration": 130,
+          "params": [
+            0,
+            0,
+            4600000
+          ]
+        },
+        {
+          "tick": 300,
+          "op": "SPATIAL_TRACK",
+          "id": "core_air",
+          "track": "HIDE",
+          "duration": 0,
+          "params": []
+        },
+        {
+          "tick": 320,
+          "op": "SPATIAL_LABEL",
+          "id": "fan",
+          "text": "In a high-bypass turbofan, the bypass stream typically provides most of the thrust.",
+          "duration": 80
+        }
+      ]
+    },
+    {
+      "id": "compressor_operation",
+      "title": "Compressor operation",
+      "durationTicks": 400,
+      "events": [
+        {
+          "tick": 0,
+          "op": "SPATIAL_CAMERA",
+          "projection": "PERSPECTIVE",
+          "eye": [
+            8000000,
+            4000000,
+            -8000000
+          ],
+          "lookAt": [
+            0,
+            0,
+            0
+          ],
+          "lens": 430
+        },
+        {
+          "tick": 0,
+          "op": "SPATIAL_OBJECT",
+          "id": "compressor_casing",
+          "generator": "CYLINDER",
+          "version": 1,
+          "params": [
+            1160000,
+            5500000,
+            32
+          ],
+          "parent": null,
+          "transform": [
+            0,
+            0,
+            0,
+            900,
+            0,
+            0,
+            1000,
+            1000,
+            1000
+          ]
+        },
+        {
+          "tick": 0,
+          "op": "SPATIAL_MATERIAL",
+          "id": "compressor_casing",
+          "preset": "GLASS",
+          "rgb": 11913434,
+          "finish": [
+            80,
+            0,
+            150
+          ]
+        },
+        {
+          "tick": 0,
+          "op": "SPATIAL_OBJECT",
+          "id": "shaft",
+          "generator": "CYLINDER",
+          "version": 1,
+          "params": [
+            210000,
+            5200000,
+            20
+          ],
+          "parent": null,
+          "transform": [
+            0,
+            0,
+            0,
+            900,
+            0,
+            0,
+            1000,
+            1000,
+            1000
+          ]
+        },
+        {
+          "tick": 0,
+          "op": "SPATIAL_MATERIAL",
+          "id": "shaft",
+          "preset": "METAL",
+          "rgb": 5399410,
+          "finish": [
+            300,
+            1000,
+            1000
+          ]
+        },
+        {
+          "tick": 0,
+          "op": "SPATIAL_OBJECT",
+          "id": "rotor1",
+          "generator": "TURBINE",
+          "version": 1,
+          "params": [
+            18,
+            1050000,
+            280000
+          ],
+          "parent": null,
+          "transform": [
+            0,
+            0,
+            -2150000,
+            0,
+            0,
+            0,
+            1000,
+            1000,
+            1000
+          ]
+        },
+        {
+          "tick": 0,
+          "op": "SPATIAL_MATERIAL",
+          "id": "rotor1",
+          "preset": "METAL",
+          "rgb": 5083584,
+          "finish": [
+            300,
+            1000,
+            1000
+          ]
+        },
+        {
+          "tick": 0,
+          "op": "SPATIAL_OBJECT",
+          "id": "stator1",
+          "generator": "RADIAL",
+          "version": 1,
+          "params": [
+            2,
+            14,
+            840000,
+            2,
+            130000,
+            330000,
+            160000
+          ],
+          "parent": null,
+          "transform": [
+            0,
+            0,
+            -1650000,
+            0,
+            0,
+            0,
+            1000,
+            1000,
+            1000
+          ]
+        },
+        {
+          "tick": 0,
+          "op": "SPATIAL_MATERIAL",
+          "id": "stator1",
+          "preset": "METAL",
+          "rgb": 10134957,
+          "finish": [
+            300,
+            1000,
+            1000
+          ]
+        },
+        {
+          "tick": 0,
+          "op": "SPATIAL_OBJECT",
+          "id": "rotor2",
+          "generator": "TURBINE",
+          "version": 1,
+          "params": [
+            20,
+            970000,
+            280000
+          ],
+          "parent": null,
+          "transform": [
+            0,
+            0,
+            -1150000,
+            0,
+            0,
+            0,
+            1000,
+            1000,
+            1000
+          ]
+        },
+        {
+          "tick": 0,
+          "op": "SPATIAL_MATERIAL",
+          "id": "rotor2",
+          "preset": "METAL",
+          "rgb": 5083584,
+          "finish": [
+            300,
+            1000,
+            1000
+          ]
+        },
+        {
+          "tick": 0,
+          "op": "SPATIAL_OBJECT",
+          "id": "stator2",
+          "generator": "RADIAL",
+          "version": 1,
+          "params": [
+            2,
+            16,
+            770000,
+            2,
+            120000,
+            300000,
+            160000
+          ],
+          "parent": null,
+          "transform": [
+            0,
+            0,
+            -650000,
+            0,
+            0,
+            0,
+            1000,
+            1000,
+            1000
+          ]
+        },
+        {
+          "tick": 0,
+          "op": "SPATIAL_MATERIAL",
+          "id": "stator2",
+          "preset": "METAL",
+          "rgb": 10134957,
+          "finish": [
+            300,
+            1000,
+            1000
+          ]
+        },
+        {
+          "tick": 0,
+          "op": "SPATIAL_OBJECT",
+          "id": "rotor3",
+          "generator": "TURBINE",
+          "version": 1,
+          "params": [
+            22,
+            880000,
+            270000
+          ],
+          "parent": null,
+          "transform": [
+            0,
+            0,
+            -150000,
+            0,
+            0,
+            0,
+            1000,
+            1000,
+            1000
+          ]
+        },
+        {
+          "tick": 0,
+          "op": "SPATIAL_MATERIAL",
+          "id": "rotor3",
+          "preset": "METAL",
+          "rgb": 5083584,
+          "finish": [
+            300,
+            1000,
+            1000
+          ]
+        },
+        {
+          "tick": 0,
+          "op": "SPATIAL_OBJECT",
+          "id": "stator3",
+          "generator": "RADIAL",
+          "version": 1,
+          "params": [
+            2,
+            18,
+            690000,
+            2,
+            110000,
+            270000,
+            160000
+          ],
+          "parent": null,
+          "transform": [
+            0,
+            0,
+            350000,
+            0,
+            0,
+            0,
+            1000,
+            1000,
+            1000
+          ]
+        },
+        {
+          "tick": 0,
+          "op": "SPATIAL_MATERIAL",
+          "id": "stator3",
+          "preset": "METAL",
+          "rgb": 10134957,
+          "finish": [
+            300,
+            1000,
+            1000
+          ]
+        },
+        {
+          "tick": 0,
+          "op": "SPATIAL_OBJECT",
+          "id": "rotor4",
+          "generator": "TURBINE",
+          "version": 1,
+          "params": [
+            24,
+            790000,
+            250000
+          ],
+          "parent": null,
+          "transform": [
+            0,
+            0,
+            850000,
+            0,
+            0,
+            0,
+            1000,
+            1000,
+            1000
+          ]
+        },
+        {
+          "tick": 0,
+          "op": "SPATIAL_MATERIAL",
+          "id": "rotor4",
+          "preset": "METAL",
+          "rgb": 5083584,
+          "finish": [
+            300,
+            1000,
+            1000
+          ]
+        },
+        {
+          "tick": 0,
+          "op": "SPATIAL_OBJECT",
+          "id": "stator4",
+          "generator": "RADIAL",
+          "version": 1,
+          "params": [
+            2,
+            18,
+            620000,
+            2,
+            100000,
+            240000,
+            160000
+          ],
+          "parent": null,
+          "transform": [
+            0,
+            0,
+            1350000,
+            0,
+            0,
+            0,
+            1000,
+            1000,
+            1000
+          ]
+        },
+        {
+          "tick": 0,
+          "op": "SPATIAL_MATERIAL",
+          "id": "stator4",
+          "preset": "METAL",
+          "rgb": 10134957,
+          "finish": [
+            300,
+            1000,
+            1000
+          ]
+        },
+        {
+          "tick": 0,
+          "op": "SPATIAL_OBJECT",
+          "id": "rotor5",
+          "generator": "TURBINE",
+          "version": 1,
+          "params": [
+            26,
+            710000,
+            240000
+          ],
+          "parent": null,
+          "transform": [
+            0,
+            0,
+            1850000,
+            0,
+            0,
+            0,
+            1000,
+            1000,
+            1000
+          ]
+        },
+        {
+          "tick": 0,
+          "op": "SPATIAL_MATERIAL",
+          "id": "rotor5",
+          "preset": "METAL",
+          "rgb": 5083584,
+          "finish": [
+            300,
+            1000,
+            1000
+          ]
+        },
+        {
+          "tick": 0,
+          "op": "SPATIAL_OBJECT",
+          "id": "air_marker",
+          "generator": "SPHERE",
+          "version": 1,
+          "params": [
+            100000,
+            12
+          ],
+          "parent": null,
+          "transform": [
+            480000,
+            180000,
+            -3500000,
+            0,
+            0,
+            0,
+            1000,
+            1000,
+            1000
+          ]
+        },
+        {
+          "tick": 0,
+          "op": "SPATIAL_MATERIAL",
+          "id": "air_marker",
+          "preset": "EMISSIVE",
+          "rgb": 3720703,
+          "finish": [
+            500,
+            0,
+            1000
+          ]
+        },
+        {
+          "tick": 0,
+          "op": "SPATIAL_TRACK",
+          "id": "shaft",
+          "track": "SPIN",
+          "duration": 400,
+          "params": [
+            0,
+            1000,
+            0,
+            60000
+          ]
+        },
+        {
+          "tick": 0,
+          "op": "SPATIAL_TRACK",
+          "id": "rotor1",
+          "track": "SPIN",
+          "duration": 400,
+          "params": [
+            0,
+            0,
+            1000,
+            60000
+          ]
+        },
+        {
+          "tick": 0,
+          "op": "SPATIAL_TRACK",
+          "id": "rotor2",
+          "track": "SPIN",
+          "duration": 400,
+          "params": [
+            0,
+            0,
+            1000,
+            60000
+          ]
+        },
+        {
+          "tick": 0,
+          "op": "SPATIAL_TRACK",
+          "id": "rotor3",
+          "track": "SPIN",
+          "duration": 400,
+          "params": [
+            0,
+            0,
+            1000,
+            60000
+          ]
+        },
+        {
+          "tick": 0,
+          "op": "SPATIAL_TRACK",
+          "id": "rotor4",
+          "track": "SPIN",
+          "duration": 400,
+          "params": [
+            0,
+            0,
+            1000,
+            60000
+          ]
+        },
+        {
+          "tick": 0,
+          "op": "SPATIAL_TRACK",
+          "id": "rotor5",
+          "track": "SPIN",
+          "duration": 400,
+          "params": [
+            0,
+            0,
+            1000,
+            60000
+          ]
+        },
+        {
+          "tick": 0,
+          "op": "SPATIAL_TRACK",
+          "id": null,
+          "track": "ORBIT",
+          "duration": 340,
+          "params": [
+            0,
+            1000,
+            0,
+            370
+          ]
+        },
+        {
+          "tick": 0,
+          "op": "SPATIAL_LABEL",
+          "id": "rotor1",
+          "text": "Stage 2: Axial compression. Rotating blades transfer mechanical energy into the airflow.",
+          "duration": 80
+        },
+        {
+          "tick": 50,
+          "op": "SPATIAL_TRACK",
+          "id": "air_marker",
+          "track": "MOVE",
+          "duration": 290,
+          "params": [
+            480000,
+            180000,
+            3400000
+          ]
+        },
+        {
+          "tick": 80,
+          "op": "SPATIAL_LABEL",
+          "id": "stator1",
+          "text": "Stationary guide vanes redirect airflow and help convert velocity into static pressure.",
+          "duration": 80
+        },
+        {
+          "tick": 160,
+          "op": "SPATIAL_LABEL",
+          "id": "rotor3",
+          "text": "Repeated rotor-stator stages progressively raise the air pressure.",
+          "duration": 80
+        },
+        {
+          "tick": 240,
+          "op": "SPATIAL_LABEL",
+          "id": "rotor5",
+          "text": "Compressed air leaves at higher pressure and generally higher temperature.",
+          "duration": 80
+        },
+        {
+          "tick": 320,
+          "op": "SPATIAL_LABEL",
+          "id": "compressor_casing",
+          "text": "Actual blade geometry, stage counts and pressure ratios vary by engine. Air marker motion is illustrative.",
+          "duration": 80
+        }
+      ]
+    },
+    {
+      "id": "combustion_chamber",
+      "title": "Combustion chamber",
+      "durationTicks": 380,
+      "events": [
+        {
+          "tick": 0,
+          "op": "SPATIAL_CAMERA",
+          "projection": "PERSPECTIVE",
+          "eye": [
+            7000000,
+            4000000,
+            -6000000
+          ],
+          "lookAt": [
+            0,
+            0,
+            0
+          ],
+          "lens": 450
+        },
+        {
+          "tick": 0,
+          "op": "SPATIAL_OBJECT",
+          "id": "chamber",
+          "generator": "CYLINDER",
+          "version": 1,
+          "params": [
+            1150000,
+            3400000,
+            36
+          ],
+          "parent": null,
+          "transform": [
+            0,
+            0,
+            0,
+            900,
+            0,
+            0,
+            1000,
+            1000,
+            1000
+          ]
+        },
+        {
+          "tick": 0,
+          "op": "SPATIAL_MATERIAL",
+          "id": "chamber",
+          "preset": "GLASS",
+          "rgb": 12831957,
+          "finish": [
+            80,
+            0,
+            180
+          ]
+        },
+        {
+          "tick": 0,
+          "op": "SPATIAL_OBJECT",
+          "id": "inner_structure",
+          "generator": "CYLINDER",
+          "version": 1,
+          "params": [
+            360000,
+            3400000,
+            24
+          ],
+          "parent": null,
+          "transform": [
+            0,
+            0,
+            0,
+            900,
+            0,
+            0,
+            1000,
+            1000,
+            1000
+          ]
+        },
+        {
+          "tick": 0,
+          "op": "SPATIAL_MATERIAL",
+          "id": "inner_structure",
+          "preset": "METAL",
+          "rgb": 6779519,
+          "finish": [
+            300,
+            1000,
+            1000
+          ]
+        },
+        {
+          "tick": 0,
+          "op": "SPATIAL_OBJECT",
+          "id": "liner",
+          "generator": "CYLINDER",
+          "version": 1,
+          "params": [
+            910000,
+            2500000,
+            32
+          ],
+          "parent": null,
+          "transform": [
+            0,
+            0,
+            100000,
+            900,
+            0,
+            0,
+            1000,
+            1000,
+            1000
+          ]
+        },
+        {
+          "tick": 0,
+          "op": "SPATIAL_MATERIAL",
+          "id": "liner",
+          "preset": "GLASS",
+          "rgb": 11450817,
+          "finish": [
+            80,
+            0,
+            230
+          ]
+        },
+        {
+          "tick": 0,
+          "op": "SPATIAL_OBJECT",
+          "id": "compressor_exit",
+          "generator": "TURBINE",
+          "version": 1,
+          "params": [
+            18,
+            860000,
+            180000
+          ],
+          "parent": null,
+          "transform": [
+            0,
+            0,
+            -2050000,
+            0,
+            0,
+            0,
+            1000,
+            1000,
+            1000
+          ]
+        },
+        {
+          "tick": 0,
+          "op": "SPATIAL_MATERIAL",
+          "id": "compressor_exit",
+          "preset": "METAL",
+          "rgb": 6528969,
+          "finish": [
+            300,
+            1000,
+            1000
+          ]
+        },
+        {
+          "tick": 0,
+          "op": "SPATIAL_OBJECT",
+          "id": "fuel_system",
+          "generator": "TUBE",
+          "version": 1,
+          "params": [
+            90000,
+            12,
+            3,
+            0,
+            2000000,
+            -900000,
+            0,
+            1400000,
+            -900000,
+            0,
+            920000,
+            -900000
+          ],
+          "parent": null,
+          "transform": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            1000,
+            1000,
+            1000
+          ]
+        },
+        {
+          "tick": 0,
+          "op": "SPATIAL_MATERIAL",
+          "id": "fuel_system",
+          "preset": "METAL",
+          "rgb": 12362321,
+          "finish": [
+            300,
+            1000,
+            1000
+          ]
+        },
+        {
+          "tick": 0,
+          "op": "SPATIAL_OBJECT",
+          "id": "fuel_marker",
+          "generator": "SPHERE",
+          "version": 1,
+          "params": [
+            100000,
+            10
+          ],
+          "parent": null,
+          "transform": [
+            0,
+            1900000,
+            -900000,
+            0,
+            0,
+            0,
+            1000,
+            1000,
+            1000
+          ]
+        },
+        {
+          "tick": 0,
+          "op": "SPATIAL_MATERIAL",
+          "id": "fuel_marker",
+          "preset": "EMISSIVE",
+          "rgb": 15318610,
+          "finish": [
+            500,
+            0,
+            1000
+          ]
+        },
+        {
+          "tick": 0,
+          "op": "SPATIAL_OBJECT",
+          "id": "incoming_air",
+          "generator": "RADIAL",
+          "version": 1,
+          "params": [
+            3,
+            8,
+            670000,
+            2,
+            90000,
+            8
+          ],
+          "parent": null,
+          "transform": [
+            0,
+            0,
+            -3300000,
+            0,
+            0,
+            0,
+            1000,
+            1000,
+            1000
+          ]
+        },
+        {
+          "tick": 0,
+          "op": "SPATIAL_MATERIAL",
+          "id": "incoming_air",
+          "preset": "EMISSIVE",
+          "rgb": 4308991,
+          "finish": [
+            500,
+            0,
+            1000
+          ]
+        },
+        {
+          "tick": 0,
+          "op": "SPATIAL_OBJECT",
+          "id": "combustion_zone",
+          "generator": "RADIAL",
+          "version": 1,
+          "params": [
+            3,
+            8,
+            640000,
+            2,
+            220000,
+            10
+          ],
+          "parent": null,
+          "transform": [
+            0,
+            0,
+            -400000,
+            0,
+            0,
+            0,
+            1000,
+            1000,
+            1000
+          ]
+        },
+        {
+          "tick": 0,
+          "op": "SPATIAL_MATERIAL",
+          "id": "combustion_zone",
+          "preset": "EMISSIVE",
+          "rgb": 16745001,
+          "finish": [
+            500,
+            0,
+            1000
+          ]
+        },
+        {
+          "tick": 0,
+          "op": "SPATIAL_OBJECT",
+          "id": "heated_gas",
+          "generator": "RADIAL",
+          "version": 1,
+          "params": [
+            3,
+            8,
+            680000,
+            2,
+            110000,
+            8
+          ],
+          "parent": null,
+          "transform": [
+            0,
+            0,
+            50000,
+            0,
+            0,
+            0,
+            1000,
+            1000,
+            1000
+          ]
+        },
+        {
+          "tick": 0,
+          "op": "SPATIAL_MATERIAL",
+          "id": "heated_gas",
+          "preset": "EMISSIVE",
+          "rgb": 16756033,
+          "finish": [
+            500,
+            0,
+            1000
+          ]
+        },
+        {
+          "tick": 0,
+          "op": "SPATIAL_OBJECT",
+          "id": "heated_gas_next",
+          "generator": "RADIAL",
+          "version": 1,
+          "params": [
+            3,
+            8,
+            710000,
+            2,
+            100000,
+            8
+          ],
+          "parent": null,
+          "transform": [
+            0,
+            0,
+            50000,
+            0,
+            0,
+            0,
+            1000,
+            1000,
+            1000
+          ]
+        },
+        {
+          "tick": 0,
+          "op": "SPATIAL_MATERIAL",
+          "id": "heated_gas_next",
+          "preset": "EMISSIVE",
+          "rgb": 16756033,
+          "finish": [
+            500,
+            0,
+            1000
+          ]
+        },
+        {
+          "tick": 0,
+          "op": "SPATIAL_TRACK",
+          "id": "combustion_zone",
+          "track": "HIDE",
+          "duration": 0,
+          "params": []
+        },
+        {
+          "tick": 0,
+          "op": "SPATIAL_TRACK",
+          "id": "heated_gas",
+          "track": "HIDE",
+          "duration": 0,
+          "params": []
+        },
+        {
+          "tick": 0,
+          "op": "SPATIAL_TRACK",
+          "id": "heated_gas_next",
+          "track": "HIDE",
+          "duration": 0,
+          "params": []
+        },
+        {
+          "tick": 0,
+          "op": "SPATIAL_TRACK",
+          "id": "fuel_marker",
+          "track": "HIDE",
+          "duration": 0,
+          "params": []
+        },
+        {
+          "tick": 0,
+          "op": "SPATIAL_TRACK",
+          "id": "compressor_exit",
+          "track": "SPIN",
+          "duration": 380,
+          "params": [
+            0,
+            0,
+            1000,
+            60000
+          ]
+        },
+        {
+          "tick": 0,
+          "op": "SPATIAL_TRACK",
+          "id": null,
+          "track": "ORBIT",
+          "duration": 340,
+          "params": [
+            0,
+            1000,
+            0,
+            470
+          ]
+        },
+        {
+          "tick": 0,
+          "op": "SPATIAL_LABEL",
+          "id": "chamber",
+          "text": "Stage 3: Heat addition in the combustion chamber.",
+          "duration": 60
+        },
+        {
+          "tick": 10,
+          "op": "SPATIAL_TRACK",
+          "id": "incoming_air",
+          "track": "MOVE",
+          "duration": 100,
+          "params": [
+            0,
+            0,
+            -700000
+          ]
+        },
+        {
+          "tick": 60,
+          "op": "SPATIAL_LABEL",
+          "id": "incoming_air",
+          "text": "High-pressure air enters from the compressor.",
+          "duration": 60
+        },
+        {
+          "tick": 70,
+          "op": "SPATIAL_TRACK",
+          "id": "fuel_marker",
+          "track": "SHOW",
+          "duration": 0,
+          "params": []
+        },
+        {
+          "tick": 70,
+          "op": "SPATIAL_TRACK",
+          "id": "fuel_marker",
+          "track": "MOVE",
+          "duration": 50,
+          "params": [
+            0,
+            850000,
+            -900000
+          ]
+        },
+        {
+          "tick": 120,
+          "op": "SPATIAL_TRACK",
+          "id": "incoming_air",
+          "track": "HIDE",
+          "duration": 0,
+          "params": []
+        },
+        {
+          "tick": 120,
+          "op": "SPATIAL_TRACK",
+          "id": "fuel_marker",
+          "track": "HIDE",
+          "duration": 0,
+          "params": []
+        },
+        {
+          "tick": 120,
+          "op": "SPATIAL_TRACK",
+          "id": "combustion_zone",
+          "track": "SHOW",
+          "duration": 0,
+          "params": []
+        },
+        {
+          "tick": 120,
+          "op": "SPATIAL_LABEL",
+          "id": "fuel_system",
+          "text": "A controlled supply of aviation fuel mixes with part of the compressed air.",
+          "duration": 70
+        },
+        {
+          "tick": 160,
+          "op": "SPATIAL_TRACK",
+          "id": "heated_gas",
+          "track": "SHOW",
+          "duration": 0,
+          "params": []
+        },
+        {
+          "tick": 160,
+          "op": "SPATIAL_TRACK",
+          "id": "heated_gas",
+          "track": "MOVE",
+          "duration": 130,
+          "params": [
+            0,
+            0,
+            3200000
+          ]
+        },
+        {
+          "tick": 190,
+          "op": "SPATIAL_LABEL",
+          "id": "combustion_zone",
+          "text": "Normal operation uses continuous combustion, rather than repeated piston-engine explosions.",
+          "duration": 70
+        },
+        {
+          "tick": 260,
+          "op": "SPATIAL_LABEL",
+          "id": "heated_gas",
+          "text": "Heat addition raises gas temperature. Real combustors also have pressure losses.",
+          "duration": 40
+        },
+        {
+          "tick": 270,
+          "op": "SPATIAL_TRACK",
+          "id": "heated_gas_next",
+          "track": "SHOW",
+          "duration": 0,
+          "params": []
+        },
+        {
+          "tick": 270,
+          "op": "SPATIAL_TRACK",
+          "id": "heated_gas_next",
+          "track": "MOVE",
+          "duration": 110,
+          "params": [
+            0,
+            0,
+            3200000
+          ]
+        },
+        {
+          "tick": 300,
+          "op": "SPATIAL_TRACK",
+          "id": "heated_gas",
+          "track": "HIDE",
+          "duration": 0,
+          "params": []
+        },
+        {
+          "tick": 300,
+          "op": "SPATIAL_LABEL",
+          "id": "liner",
+          "text": "Additional air supports temperature management. Hot gas then enters the turbine. This is not a combustion simulation.",
+          "duration": 80
+        }
+      ]
+    },
+    {
+      "id": "turbine_and_spools",
+      "title": "Turbine and spools",
+      "durationTicks": 400,
+      "events": [
+        {
+          "tick": 0,
+          "op": "SPATIAL_CAMERA",
+          "projection": "PERSPECTIVE",
+          "eye": [
+            11000000,
+            5000000,
+            -10000000
+          ],
+          "lookAt": [
+            0,
+            0,
+            0
+          ],
+          "lens": 490
+        },
+        {
+          "tick": 0,
+          "op": "SPATIAL_OBJECT",
+          "id": "lp_spool",
+          "generator": "GROUP",
+          "version": 1,
+          "params": [],
+          "parent": null,
+          "transform": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            1000,
+            1000,
+            1000
+          ]
+        },
+        {
+          "tick": 0,
+          "op": "SPATIAL_OBJECT",
+          "id": "lp_shaft",
+          "generator": "CYLINDER",
+          "version": 1,
+          "params": [
+            140000,
+            8400000,
+            18
+          ],
+          "parent": "lp_spool",
+          "transform": [
+            0,
+            0,
+            0,
+            900,
+            0,
+            0,
+            1000,
+            1000,
+            1000
+          ]
+        },
+        {
+          "tick": 0,
+          "op": "SPATIAL_MATERIAL",
+          "id": "lp_shaft",
+          "preset": "METAL",
+          "rgb": 4357289,
+          "finish": [
+            300,
+            1000,
+            1000
+          ]
+        },
+        {
+          "tick": 0,
+          "op": "SPATIAL_OBJECT",
+          "id": "fan",
+          "generator": "TURBINE",
+          "version": 1,
+          "params": [
+            20,
+            1650000,
+            300000
+          ],
+          "parent": "lp_spool",
+          "transform": [
+            0,
+            0,
+            -4000000,
+            0,
+            0,
+            0,
+            1000,
+            1000,
+            1000
+          ]
+        },
+        {
+          "tick": 0,
+          "op": "SPATIAL_MATERIAL",
+          "id": "fan",
+          "preset": "METAL",
+          "rgb": 4357289,
+          "finish": [
+            300,
+            1000,
+            1000
+          ]
+        },
+        {
+          "tick": 0,
+          "op": "SPATIAL_OBJECT",
+          "id": "lp_compressor",
+          "generator": "TURBINE",
+          "version": 1,
+          "params": [
+            18,
+            950000,
+            250000
+          ],
+          "parent": "lp_spool",
+          "transform": [
+            0,
+            0,
+            -2700000,
+            0,
+            0,
+            0,
+            1000,
+            1000,
+            1000
+          ]
+        },
+        {
+          "tick": 0,
+          "op": "SPATIAL_MATERIAL",
+          "id": "lp_compressor",
+          "preset": "METAL",
+          "rgb": 4357289,
+          "finish": [
+            300,
+            1000,
+            1000
+          ]
+        },
+        {
+          "tick": 0,
+          "op": "SPATIAL_OBJECT",
+          "id": "lp_turbine1",
+          "generator": "TURBINE",
+          "version": 1,
+          "params": [
+            24,
+            1000000,
+            280000
+          ],
+          "parent": "lp_spool",
+          "transform": [
+            0,
+            0,
+            3150000,
+            0,
+            0,
+            0,
+            1000,
+            1000,
+            1000
+          ]
+        },
+        {
+          "tick": 0,
+          "op": "SPATIAL_MATERIAL",
+          "id": "lp_turbine1",
+          "preset": "METAL",
+          "rgb": 4357289,
+          "finish": [
+            300,
+            1000,
+            1000
+          ]
+        },
+        {
+          "tick": 0,
+          "op": "SPATIAL_OBJECT",
+          "id": "lp_turbine2",
+          "generator": "TURBINE",
+          "version": 1,
+          "params": [
+            26,
+            1140000,
+            280000
+          ],
+          "parent": "lp_spool",
+          "transform": [
+            0,
+            0,
+            3800000,
+            0,
+            0,
+            0,
+            1000,
+            1000,
+            1000
+          ]
+        },
+        {
+          "tick": 0,
+          "op": "SPATIAL_MATERIAL",
+          "id": "lp_turbine2",
+          "preset": "METAL",
+          "rgb": 4357289,
+          "finish": [
+            300,
+            1000,
+            1000
+          ]
+        },
+        {
+          "tick": 0,
+          "op": "SPATIAL_OBJECT",
+          "id": "hp_spool",
+          "generator": "GROUP",
+          "version": 1,
+          "params": [],
+          "parent": null,
+          "transform": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            1000,
+            1000,
+            1000
+          ]
+        },
+        {
+          "tick": 0,
+          "op": "SPATIAL_OBJECT",
+          "id": "hp_shaft",
+          "generator": "CYLINDER",
+          "version": 1,
+          "params": [
+            290000,
+            3900000,
+            20
+          ],
+          "parent": "hp_spool",
+          "transform": [
+            0,
+            0,
+            0,
+            900,
+            0,
+            0,
+            1000,
+            1000,
+            1000
+          ]
+        },
+        {
+          "tick": 0,
+          "op": "SPATIAL_MATERIAL",
+          "id": "hp_shaft",
+          "preset": "GLASS",
+          "rgb": 14198364,
+          "finish": [
+            80,
+            0,
+            450
+          ]
+        },
+        {
+          "tick": 0,
+          "op": "SPATIAL_OBJECT",
+          "id": "hp_compressor1",
+          "generator": "TURBINE",
+          "version": 1,
+          "params": [
+            20,
+            870000,
+            220000
+          ],
+          "parent": "hp_spool",
+          "transform": [
+            0,
+            0,
+            -1900000,
+            0,
+            0,
+            0,
+            1000,
+            1000,
+            1000
+          ]
+        },
+        {
+          "tick": 0,
+          "op": "SPATIAL_MATERIAL",
+          "id": "hp_compressor1",
+          "preset": "METAL",
+          "rgb": 13738074,
+          "finish": [
+            300,
+            1000,
+            1000
+          ]
+        },
+        {
+          "tick": 0,
+          "op": "SPATIAL_OBJECT",
+          "id": "hp_compressor2",
+          "generator": "TURBINE",
+          "version": 1,
+          "params": [
+            22,
+            780000,
+            220000
+          ],
+          "parent": "hp_spool",
+          "transform": [
+            0,
+            0,
+            -1400000,
+            0,
+            0,
+            0,
+            1000,
+            1000,
+            1000
+          ]
+        },
+        {
+          "tick": 0,
+          "op": "SPATIAL_MATERIAL",
+          "id": "hp_compressor2",
+          "preset": "METAL",
+          "rgb": 13738074,
+          "finish": [
+            300,
+            1000,
+            1000
+          ]
+        },
+        {
+          "tick": 0,
+          "op": "SPATIAL_OBJECT",
+          "id": "hp_compressor3",
+          "generator": "TURBINE",
+          "version": 1,
+          "params": [
+            24,
+            720000,
+            220000
+          ],
+          "parent": "hp_spool",
+          "transform": [
+            0,
+            0,
+            -900000,
+            0,
+            0,
+            0,
+            1000,
+            1000,
+            1000
+          ]
+        },
+        {
+          "tick": 0,
+          "op": "SPATIAL_MATERIAL",
+          "id": "hp_compressor3",
+          "preset": "METAL",
+          "rgb": 13738074,
+          "finish": [
+            300,
+            1000,
+            1000
+          ]
+        },
+        {
+          "tick": 0,
+          "op": "SPATIAL_OBJECT",
+          "id": "hp_turbine1",
+          "generator": "TURBINE",
+          "version": 1,
+          "params": [
+            22,
+            770000,
+            250000
+          ],
+          "parent": "hp_spool",
+          "transform": [
+            0,
+            0,
+            1450000,
+            0,
+            0,
+            0,
+            1000,
+            1000,
+            1000
+          ]
+        },
+        {
+          "tick": 0,
+          "op": "SPATIAL_MATERIAL",
+          "id": "hp_turbine1",
+          "preset": "METAL",
+          "rgb": 13738074,
+          "finish": [
+            300,
+            1000,
+            1000
+          ]
+        },
+        {
+          "tick": 0,
+          "op": "SPATIAL_OBJECT",
+          "id": "hp_turbine2",
+          "generator": "TURBINE",
+          "version": 1,
+          "params": [
+            24,
+            850000,
+            250000
+          ],
+          "parent": "hp_spool",
+          "transform": [
+            0,
+            0,
+            2000000,
+            0,
+            0,
+            0,
+            1000,
+            1000,
+            1000
+          ]
+        },
+        {
+          "tick": 0,
+          "op": "SPATIAL_MATERIAL",
+          "id": "hp_turbine2",
+          "preset": "METAL",
+          "rgb": 13738074,
+          "finish": [
+            300,
+            1000,
+            1000
+          ]
+        },
+        {
+          "tick": 0,
+          "op": "SPATIAL_OBJECT",
+          "id": "combustion_chamber",
+          "generator": "CYLINDER",
+          "version": 1,
+          "params": [
+            850000,
+            1350000,
+            28
+          ],
+          "parent": null,
+          "transform": [
+            0,
+            0,
+            250000,
+            900,
+            0,
+            0,
+            1000,
+            1000,
+            1000
+          ]
+        },
+        {
+          "tick": 0,
+          "op": "SPATIAL_MATERIAL",
+          "id": "combustion_chamber",
+          "preset": "GLASS",
+          "rgb": 15697225,
+          "finish": [
+            80,
+            0,
+            250
+          ]
+        },
+        {
+          "tick": 0,
+          "op": "SPATIAL_OBJECT",
+          "id": "hp_gas",
+          "generator": "RADIAL",
+          "version": 1,
+          "params": [
+            3,
+            6,
+            560000,
+            2,
+            85000,
+            8
+          ],
+          "parent": null,
+          "transform": [
+            0,
+            0,
+            800000,
+            0,
+            0,
+            0,
+            1000,
+            1000,
+            1000
+          ]
+        },
+        {
+          "tick": 0,
+          "op": "SPATIAL_MATERIAL",
+          "id": "hp_gas",
+          "preset": "EMISSIVE",
+          "rgb": 16743473,
+          "finish": [
+            500,
+            0,
+            1000
+          ]
+        },
+        {
+          "tick": 0,
+          "op": "SPATIAL_OBJECT",
+          "id": "lp_gas",
+          "generator": "RADIAL",
+          "version": 1,
+          "params": [
+            3,
+            6,
+            660000,
+            2,
+            85000,
+            8
+          ],
+          "parent": null,
+          "transform": [
+            0,
+            0,
+            2350000,
+            0,
+            0,
+            0,
+            1000,
+            1000,
+            1000
+          ]
+        },
+        {
+          "tick": 0,
+          "op": "SPATIAL_MATERIAL",
+          "id": "lp_gas",
+          "preset": "EMISSIVE",
+          "rgb": 16757068,
+          "finish": [
+            500,
+            0,
+            1000
+          ]
+        },
+        {
+          "tick": 0,
+          "op": "SPATIAL_TRACK",
+          "id": "lp_spool",
+          "track": "SPIN",
+          "duration": 400,
+          "params": [
+            0,
+            0,
+            1000,
+            36000
+          ]
+        },
+        {
+          "tick": 0,
+          "op": "SPATIAL_TRACK",
+          "id": "hp_spool",
+          "track": "SPIN",
+          "duration": 400,
+          "params": [
+            0,
+            0,
+            1000,
+            72000
+          ]
+        },
+        {
+          "tick": 0,
+          "op": "SPATIAL_TRACK",
+          "id": "lp_gas",
+          "track": "HIDE",
+          "duration": 0,
+          "params": []
+        },
+        {
+          "tick": 0,
+          "op": "SPATIAL_TRACK",
+          "id": null,
+          "track": "ORBIT",
+          "duration": 380,
+          "params": [
+            0,
+            1000,
+            0,
+            550
+          ]
+        },
+        {
+          "tick": 0,
+          "op": "SPATIAL_LABEL",
+          "id": "hp_turbine1",
+          "text": "Stage 4: Hot gas expands through turbine stages, transferring energy to their rotating blades.",
+          "duration": 80
+        },
+        {
+          "tick": 20,
+          "op": "SPATIAL_TRACK",
+          "id": "hp_gas",
+          "track": "MOVE",
+          "duration": 180,
+          "params": [
+            0,
+            0,
+            2350000
+          ]
+        },
+        {
+          "tick": 80,
+          "op": "SPATIAL_LABEL",
+          "id": "hp_compressor2",
+          "text": "The high-pressure turbine drives the high-pressure compressor through its own shaft.",
+          "duration": 80
+        },
+        {
+          "tick": 160,
+          "op": "SPATIAL_LABEL",
+          "id": "lp_turbine1",
+          "text": "The low-pressure turbine drives the fan and low-pressure compressor.",
+          "duration": 80
+        },
+        {
+          "tick": 200,
+          "op": "SPATIAL_TRACK",
+          "id": "hp_gas",
+          "track": "HIDE",
+          "duration": 0,
+          "params": []
+        },
+        {
+          "tick": 200,
+          "op": "SPATIAL_TRACK",
+          "id": "lp_gas",
+          "track": "SHOW",
+          "duration": 0,
+          "params": []
+        },
+        {
+          "tick": 200,
+          "op": "SPATIAL_TRACK",
+          "id": "lp_gas",
+          "track": "MOVE",
+          "duration": 180,
+          "params": [
+            0,
+            0,
+            4800000
+          ]
+        },
+        {
+          "tick": 240,
+          "op": "SPATIAL_LABEL",
+          "id": "hp_shaft",
+          "text": "Two concentric shafts form independent rotating assemblies called spools.",
+          "duration": 70
+        },
+        {
+          "tick": 310,
+          "op": "SPATIAL_LABEL",
+          "id": "fan",
+          "text": "A two-spool architecture is shown. Rotation is slowed for explanation; actual speeds and ratios are not represented.",
+          "duration": 90
+        }
+      ]
+    },
+    {
+      "id": "exhaust_and_thrust",
+      "title": "Exhaust and thrust",
+      "durationTicks": 380,
+      "events": [
+        {
+          "tick": 0,
+          "op": "SPATIAL_CAMERA",
+          "projection": "PERSPECTIVE",
+          "eye": [
+            10000000,
+            5000000,
+            12000000
+          ],
+          "lookAt": [
+            0,
+            0,
+            800000
+          ],
+          "lens": 490
+        },
+        {
+          "tick": 0,
+          "op": "SPATIAL_OBJECT",
+          "id": "engine_shell",
+          "generator": "CYLINDER",
+          "version": 1,
+          "params": [
+            1700000,
+            7000000,
+            36
+          ],
+          "parent": null,
+          "transform": [
+            0,
+            0,
+            0,
+            900,
+            0,
+            0,
+            1000,
+            1000,
+            1000
+          ]
+        },
+        {
+          "tick": 0,
+          "op": "SPATIAL_MATERIAL",
+          "id": "engine_shell",
+          "preset": "GLASS",
+          "rgb": 11914201,
+          "finish": [
+            80,
+            0,
+            160
+          ]
+        },
+        {
+          "tick": 0,
+          "op": "SPATIAL_OBJECT",
+          "id": "fan",
+          "generator": "TURBINE",
+          "version": 1,
+          "params": [
+            20,
+            1570000,
+            300000
+          ],
+          "parent": null,
+          "transform": [
+            0,
+            0,
+            -3000000,
+            0,
+            0,
+            0,
+            1000,
+            1000,
+            1000
+          ]
+        },
+        {
+          "tick": 0,
+          "op": "SPATIAL_MATERIAL",
+          "id": "fan",
+          "preset": "METAL",
+          "rgb": 7374230,
+          "finish": [
+            300,
+            1000,
+            1000
+          ]
+        },
+        {
+          "tick": 0,
+          "op": "SPATIAL_OBJECT",
+          "id": "core",
+          "generator": "CYLINDER",
+          "version": 1,
+          "params": [
+            800000,
+            4500000,
+            28
+          ],
+          "parent": null,
+          "transform": [
+            0,
+            0,
+            -250000,
+            900,
+            0,
+            0,
+            1000,
+            1000,
+            1000
+          ]
+        },
+        {
+          "tick": 0,
+          "op": "SPATIAL_MATERIAL",
+          "id": "core",
+          "preset": "METAL",
+          "rgb": 8557473,
+          "finish": [
+            300,
+            1000,
+            1000
+          ]
+        },
+        {
+          "tick": 0,
+          "op": "SPATIAL_OBJECT",
+          "id": "rear_turbine",
+          "generator": "TURBINE",
+          "version": 1,
+          "params": [
+            22,
+            740000,
+            280000
+          ],
+          "parent": null,
+          "transform": [
+            0,
+            0,
+            2200000,
+            0,
+            0,
+            0,
+            1000,
+            1000,
+            1000
+          ]
+        },
+        {
+          "tick": 0,
+          "op": "SPATIAL_MATERIAL",
+          "id": "rear_turbine",
+          "preset": "METAL",
+          "rgb": 12360312,
+          "finish": [
+            300,
+            1000,
+            1000
+          ]
+        },
+        {
+          "tick": 0,
+          "op": "SPATIAL_OBJECT",
+          "id": "core_nozzle",
+          "generator": "CYLINDER",
+          "version": 1,
+          "params": [
+            740000,
+            1000000,
+            28
+          ],
+          "parent": null,
+          "transform": [
+            0,
+            0,
+            2950000,
+            900,
+            0,
+            0,
+            1000,
+            1000,
+            1000
+          ]
+        },
+        {
+          "tick": 0,
+          "op": "SPATIAL_MATERIAL",
+          "id": "core_nozzle",
+          "preset": "GLASS",
+          "rgb": 8556957,
+          "finish": [
+            80,
+            0,
+            300
+          ]
+        },
+        {
+          "tick": 0,
+          "op": "SPATIAL_OBJECT",
+          "id": "cold_stream",
+          "generator": "RADIAL",
+          "version": 1,
+          "params": [
+            3,
+            8,
+            1240000,
+            2,
+            90000,
+            8
+          ],
+          "parent": null,
+          "transform": [
+            0,
+            0,
+            -2500000,
+            0,
+            0,
+            0,
+            1000,
+            1000,
+            1000
+          ]
+        },
+        {
+          "tick": 0,
+          "op": "SPATIAL_MATERIAL",
+          "id": "cold_stream",
+          "preset": "EMISSIVE",
+          "rgb": 4373247,
+          "finish": [
+            500,
+            0,
+            1000
+          ]
+        },
+        {
+          "tick": 0,
+          "op": "SPATIAL_OBJECT",
+          "id": "cold_stream_next",
+          "generator": "RADIAL",
+          "version": 1,
+          "params": [
+            3,
+            8,
+            1240000,
+            2,
+            90000,
+            8
+          ],
+          "parent": null,
+          "transform": [
+            0,
+            0,
+            -2500000,
+            0,
+            0,
+            0,
+            1000,
+            1000,
+            1000
+          ]
+        },
+        {
+          "tick": 0,
+          "op": "SPATIAL_MATERIAL",
+          "id": "cold_stream_next",
+          "preset": "EMISSIVE",
+          "rgb": 4373247,
+          "finish": [
+            500,
+            0,
+            1000
+          ]
+        },
+        {
+          "tick": 0,
+          "op": "SPATIAL_OBJECT",
+          "id": "hot_stream",
+          "generator": "RADIAL",
+          "version": 1,
+          "params": [
+            3,
+            6,
+            480000,
+            2,
+            85000,
+            8
+          ],
+          "parent": null,
+          "transform": [
+            0,
+            0,
+            2400000,
+            0,
+            0,
+            0,
+            1000,
+            1000,
+            1000
+          ]
+        },
+        {
+          "tick": 0,
+          "op": "SPATIAL_MATERIAL",
+          "id": "hot_stream",
+          "preset": "EMISSIVE",
+          "rgb": 16749622,
+          "finish": [
+            500,
+            0,
+            1000
+          ]
+        },
+        {
+          "tick": 0,
+          "op": "SPATIAL_OBJECT",
+          "id": "hot_stream_next",
+          "generator": "RADIAL",
+          "version": 1,
+          "params": [
+            3,
+            6,
+            480000,
+            2,
+            85000,
+            8
+          ],
+          "parent": null,
+          "transform": [
+            0,
+            0,
+            2400000,
+            0,
+            0,
+            0,
+            1000,
+            1000,
+            1000
+          ]
+        },
+        {
+          "tick": 0,
+          "op": "SPATIAL_MATERIAL",
+          "id": "hot_stream_next",
+          "preset": "EMISSIVE",
+          "rgb": 16749622,
+          "finish": [
+            500,
+            0,
+            1000
+          ]
+        },
+        {
+          "tick": 0,
+          "op": "SPATIAL_OBJECT",
+          "id": "thrust_arrow",
+          "generator": "GROUP",
+          "version": 1,
+          "params": [],
+          "parent": null,
+          "transform": [
+            0,
+            2400000,
+            0,
+            0,
+            0,
+            0,
+            1000,
+            1000,
+            1000
+          ]
+        },
+        {
+          "tick": 0,
+          "op": "SPATIAL_OBJECT",
+          "id": "thrust_arrow_body",
+          "generator": "BOX",
+          "version": 1,
+          "params": [
+            180000,
+            180000,
+            2500000
+          ],
+          "parent": "thrust_arrow",
+          "transform": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            1000,
+            1000,
+            1000
+          ]
+        },
+        {
+          "tick": 0,
+          "op": "SPATIAL_MATERIAL",
+          "id": "thrust_arrow_body",
+          "preset": "MATTE",
+          "rgb": 2464611,
+          "finish": [
+            900,
+            0,
+            1000
+          ]
+        },
+        {
+          "tick": 0,
+          "op": "SPATIAL_OBJECT",
+          "id": "thrust_arrow_head",
+          "generator": "EXTRUDE",
+          "version": 1,
+          "params": [
+            180000,
+            3,
+            -450000,
+            0,
+            450000,
+            0,
+            0,
+            -850000
+          ],
+          "parent": "thrust_arrow",
+          "transform": [
+            0,
+            0,
+            -1250000,
+            900,
+            0,
+            0,
+            1000,
+            1000,
+            1000
+          ]
+        },
+        {
+          "tick": 0,
+          "op": "SPATIAL_MATERIAL",
+          "id": "thrust_arrow_head",
+          "preset": "MATTE",
+          "rgb": 2464611,
+          "finish": [
+            900,
+            0,
+            1000
+          ]
+        },
+        {
+          "tick": 0,
+          "op": "SPATIAL_TRACK",
+          "id": "fan",
+          "track": "SPIN",
+          "duration": 380,
+          "params": [
+            0,
+            0,
+            1000,
+            36000
+          ]
+        },
+        {
+          "tick": 0,
+          "op": "SPATIAL_TRACK",
+          "id": "rear_turbine",
+          "track": "SPIN",
+          "duration": 380,
+          "params": [
+            0,
+            0,
+            1000,
+            36000
+          ]
+        },
+        {
+          "tick": 0,
+          "op": "SPATIAL_TRACK",
+          "id": "cold_stream_next",
+          "track": "HIDE",
+          "duration": 0,
+          "params": []
+        },
+        {
+          "tick": 0,
+          "op": "SPATIAL_TRACK",
+          "id": "hot_stream_next",
+          "track": "HIDE",
+          "duration": 0,
+          "params": []
+        },
+        {
+          "tick": 0,
+          "op": "SPATIAL_TRACK",
+          "id": "thrust_arrow",
+          "track": "HIDE",
+          "duration": 0,
+          "params": []
+        },
+        {
+          "tick": 0,
+          "op": "SPATIAL_TRACK",
+          "id": null,
+          "track": "ORBIT",
+          "duration": 330,
+          "params": [
+            0,
+            1000,
+            0,
+            -420
+          ]
+        },
+        {
+          "tick": 0,
+          "op": "SPATIAL_LABEL",
+          "id": "core_nozzle",
+          "text": "Stage 5: Exhaust nozzles discharge the engine's airflow rearwards.",
+          "duration": 70
+        },
+        {
+          "tick": 10,
+          "op": "SPATIAL_TRACK",
+          "id": "cold_stream",
+          "track": "MOVE",
+          "duration": 220,
+          "params": [
+            0,
+            0,
+            6600000
+          ]
+        },
+        {
+          "tick": 60,
+          "op": "SPATIAL_TRACK",
+          "id": "hot_stream",
+          "track": "MOVE",
+          "duration": 170,
+          "params": [
+            0,
+            0,
+            7000000
+          ]
+        },
+        {
+          "tick": 70,
+          "op": "SPATIAL_LABEL",
+          "id": "cold_stream",
+          "text": "Bypass exhaust: a large mass of air accelerated by the fan.",
+          "duration": 70
+        },
+        {
+          "tick": 140,
+          "op": "SPATIAL_LABEL",
+          "id": "hot_stream",
+          "text": "Core exhaust: hot gas remaining after the turbines extract shaft power.",
+          "duration": 80
+        },
+        {
+          "tick": 200,
+          "op": "SPATIAL_TRACK",
+          "id": "cold_stream_next",
+          "track": "SHOW",
+          "duration": 0,
+          "params": []
+        },
+        {
+          "tick": 200,
+          "op": "SPATIAL_TRACK",
+          "id": "hot_stream_next",
+          "track": "SHOW",
+          "duration": 0,
+          "params": []
+        },
+        {
+          "tick": 200,
+          "op": "SPATIAL_TRACK",
+          "id": "cold_stream_next",
+          "track": "MOVE",
+          "duration": 180,
+          "params": [
+            0,
+            0,
+            6600000
+          ]
+        },
+        {
+          "tick": 200,
+          "op": "SPATIAL_TRACK",
+          "id": "hot_stream_next",
+          "track": "MOVE",
+          "duration": 180,
+          "params": [
+            0,
+            0,
+            7000000
+          ]
+        },
+        {
+          "tick": 240,
+          "op": "SPATIAL_TRACK",
+          "id": "cold_stream",
+          "track": "HIDE",
+          "duration": 0,
+          "params": []
+        },
+        {
+          "tick": 240,
+          "op": "SPATIAL_TRACK",
+          "id": "hot_stream",
+          "track": "HIDE",
+          "duration": 0,
+          "params": []
+        },
+        {
+          "tick": 240,
+          "op": "SPATIAL_TRACK",
+          "id": "thrust_arrow",
+          "track": "SHOW",
+          "duration": 0,
+          "params": []
+        },
+        {
+          "tick": 240,
+          "op": "SPATIAL_LABEL",
+          "id": "thrust_arrow_head",
+          "text": "Forward thrust results from the rearward change in airflow momentum and any nozzle pressure contribution.",
+          "duration": 80
+        },
+        {
+          "tick": 320,
+          "op": "SPATIAL_LABEL",
+          "id": "engine_shell",
+          "text": "The markers show flow direction only, not measured velocities, mass flow or thrust.",
+          "duration": 60
+        }
+      ]
+    },
+    {
+      "id": "complete_aircraft_operation",
+      "title": "Complete aircraft operation",
+      "durationTicks": 320,
+      "events": [
+        {
+          "tick": 0,
+          "op": "SPATIAL_CAMERA",
+          "projection": "PERSPECTIVE",
+          "eye": [
+            18000000,
+            8000000,
+            -20000000
+          ],
+          "lookAt": [
+            0,
+            0,
+            0
+          ],
+          "lens": 490
+        },
+        {
+          "tick": 0,
+          "op": "SPATIAL_OBJECT",
+          "id": "aircraft",
+          "generator": "GROUP",
+          "version": 1,
+          "params": [],
+          "parent": null,
+          "transform": [
+            0,
+            0,
+            3000000,
+            0,
+            0,
+            0,
+            1000,
+            1000,
+            1000
+          ]
+        },
+        {
+          "tick": 0,
+          "op": "SPATIAL_OBJECT",
+          "id": "fuselage",
+          "generator": "CYLINDER",
+          "version": 1,
+          "params": [
+            800000,
+            9000000,
+            32
+          ],
+          "parent": "aircraft",
+          "transform": [
+            0,
+            0,
+            0,
+            900,
+            0,
+            0,
+            1000,
+            1000,
+            1000
+          ]
+        },
+        {
+          "tick": 0,
+          "op": "SPATIAL_MATERIAL",
+          "id": "fuselage",
+          "preset": "PAINT",
+          "rgb": 16054008,
+          "finish": [
+            250,
+            300,
+            1000
+          ]
+        },
+        {
+          "tick": 0,
+          "op": "SPATIAL_OBJECT",
+          "id": "nose",
+          "generator": "SPHERE",
+          "version": 1,
+          "params": [
+            800000,
+            24
+          ],
+          "parent": "aircraft",
+          "transform": [
+            0,
+            0,
+            -4500000,
+            0,
+            0,
+            0,
+            1000,
+            1000,
+            1800
+          ]
+        },
+        {
+          "tick": 0,
+          "op": "SPATIAL_MATERIAL",
+          "id": "nose",
+          "preset": "PAINT",
+          "rgb": 16054008,
+          "finish": [
+            250,
+            300,
+            1000
+          ]
+        },
+        {
+          "tick": 0,
+          "op": "SPATIAL_OBJECT",
+          "id": "tailcone",
+          "generator": "SPHERE",
+          "version": 1,
+          "params": [
+            800000,
+            20
+          ],
+          "parent": "aircraft",
+          "transform": [
+            0,
+            0,
+            4500000,
+            0,
+            0,
+            0,
+            1000,
+            1000,
+            1700
+          ]
+        },
+        {
+          "tick": 0,
+          "op": "SPATIAL_MATERIAL",
+          "id": "tailcone",
+          "preset": "PAINT",
+          "rgb": 16054008,
+          "finish": [
+            250,
+            300,
+            1000
+          ]
+        },
+        {
+          "tick": 0,
+          "op": "SPATIAL_OBJECT",
+          "id": "cockpit",
+          "generator": "SPHERE",
+          "version": 1,
+          "params": [
+            500000,
+            16
+          ],
+          "parent": "aircraft",
+          "transform": [
+            0,
+            470000,
+            -4550000,
+            0,
+            0,
+            0,
+            1200,
+            650,
+            1400
+          ]
+        },
+        {
+          "tick": 0,
+          "op": "SPATIAL_MATERIAL",
+          "id": "cockpit",
+          "preset": "GLASS",
+          "rgb": 1653070,
+          "finish": [
+            80,
+            0,
+            900
+          ]
+        },
+        {
+          "tick": 0,
+          "op": "SPATIAL_OBJECT",
+          "id": "left_wing",
+          "generator": "EXTRUDE",
+          "version": 1,
+          "params": [
+            180000,
+            4,
+            -500000,
+            -1300000,
+            -6000000,
+            1500000,
+            -6000000,
+            2200000,
+            -500000,
+            1300000
+          ],
+          "parent": "aircraft",
+          "transform": [
+            0,
+            0,
+            0,
+            900,
+            0,
+            0,
+            1000,
+            1000,
+            1000
+          ]
+        },
+        {
+          "tick": 0,
+          "op": "SPATIAL_MATERIAL",
+          "id": "left_wing",
+          "preset": "METAL",
+          "rgb": 13095128,
+          "finish": [
+            300,
+            1000,
+            1000
+          ]
+        },
+        {
+          "tick": 0,
+          "op": "SPATIAL_OBJECT",
+          "id": "right_wing",
+          "generator": "EXTRUDE",
+          "version": 1,
+          "params": [
+            180000,
+            4,
+            500000,
+            -1300000,
+            6000000,
+            1500000,
+            6000000,
+            2200000,
+            500000,
+            1300000
+          ],
+          "parent": "aircraft",
+          "transform": [
+            0,
+            0,
+            0,
+            900,
+            0,
+            0,
+            1000,
+            1000,
+            1000
+          ]
+        },
+        {
+          "tick": 0,
+          "op": "SPATIAL_MATERIAL",
+          "id": "right_wing",
+          "preset": "METAL",
+          "rgb": 13095128,
+          "finish": [
+            300,
+            1000,
+            1000
+          ]
+        },
+        {
+          "tick": 0,
+          "op": "SPATIAL_OBJECT",
+          "id": "vertical_tail",
+          "generator": "EXTRUDE",
+          "version": 1,
+          "params": [
+            150000,
+            4,
+            0,
+            0,
+            -700000,
+            2500000,
+            -1400000,
+            2500000,
+            -2100000,
+            0
+          ],
+          "parent": "aircraft",
+          "transform": [
+            0,
+            500000,
+            3300000,
+            0,
+            900,
+            0,
+            1000,
+            1000,
+            1000
+          ]
+        },
+        {
+          "tick": 0,
+          "op": "SPATIAL_MATERIAL",
+          "id": "vertical_tail",
+          "preset": "PAINT",
+          "rgb": 2648744,
+          "finish": [
+            250,
+            300,
+            1000
+          ]
+        },
+        {
+          "tick": 0,
+          "op": "SPATIAL_OBJECT",
+          "id": "horizontal_tail",
+          "generator": "EXTRUDE",
+          "version": 1,
+          "params": [
+            140000,
+            6,
+            -2500000,
+            800000,
+            -500000,
+            -700000,
+            500000,
+            -700000,
+            2500000,
+            800000,
+            2500000,
+            1300000,
+            -2500000,
+            1300000
+          ],
+          "parent": "aircraft",
+          "transform": [
+            0,
+            200000,
+            3800000,
+            900,
+            0,
+            0,
+            1000,
+            1000,
+            1000
+          ]
+        },
+        {
+          "tick": 0,
+          "op": "SPATIAL_MATERIAL",
+          "id": "horizontal_tail",
+          "preset": "METAL",
+          "rgb": 13095128,
+          "finish": [
+            300,
+            1000,
+            1000
+          ]
+        },
+        {
+          "tick": 0,
+          "op": "SPATIAL_OBJECT",
+          "id": "left_pylon",
+          "generator": "BOX",
+          "version": 1,
+          "params": [
+            450000,
+            650000,
+            1100000
+          ],
+          "parent": "aircraft",
+          "transform": [
+            -2700000,
+            -300000,
+            200000,
+            0,
+            0,
+            0,
+            1000,
+            1000,
+            1000
+          ]
+        },
+        {
+          "tick": 0,
+          "op": "SPATIAL_MATERIAL",
+          "id": "left_pylon",
+          "preset": "METAL",
+          "rgb": 9477288,
+          "finish": [
+            300,
+            1000,
+            1000
+          ]
+        },
+        {
+          "tick": 0,
+          "op": "SPATIAL_OBJECT",
+          "id": "right_pylon",
+          "generator": "BOX",
+          "version": 1,
+          "params": [
+            450000,
+            650000,
+            1100000
+          ],
+          "parent": "aircraft",
+          "transform": [
+            2700000,
+            -300000,
+            200000,
+            0,
+            0,
+            0,
+            1000,
+            1000,
+            1000
+          ]
+        },
+        {
+          "tick": 0,
+          "op": "SPATIAL_MATERIAL",
+          "id": "right_pylon",
+          "preset": "METAL",
+          "rgb": 9477288,
+          "finish": [
+            300,
+            1000,
+            1000
+          ]
+        },
+        {
+          "tick": 0,
+          "op": "SPATIAL_OBJECT",
+          "id": "left_engine",
+          "generator": "CYLINDER",
+          "version": 1,
+          "params": [
+            670000,
+            2500000,
+            32
+          ],
+          "parent": "aircraft",
+          "transform": [
+            -2700000,
+            -950000,
+            100000,
+            900,
+            0,
+            0,
+            1000,
+            1000,
+            1000
+          ]
+        },
+        {
+          "tick": 0,
+          "op": "SPATIAL_MATERIAL",
+          "id": "left_engine",
+          "preset": "GLASS",
+          "rgb": 12901609,
+          "finish": [
+            80,
+            0,
+            250
+          ]
+        },
+        {
+          "tick": 0,
+          "op": "SPATIAL_OBJECT",
+          "id": "right_engine",
+          "generator": "CYLINDER",
+          "version": 1,
+          "params": [
+            670000,
+            2500000,
+            32
+          ],
+          "parent": "aircraft",
+          "transform": [
+            2700000,
+            -950000,
+            100000,
+            900,
+            0,
+            0,
+            1000,
+            1000,
+            1000
+          ]
+        },
+        {
+          "tick": 0,
+          "op": "SPATIAL_MATERIAL",
+          "id": "right_engine",
+          "preset": "GLASS",
+          "rgb": 12901609,
+          "finish": [
+            80,
+            0,
+            250
+          ]
+        },
+        {
+          "tick": 0,
+          "op": "SPATIAL_OBJECT",
+          "id": "left_fan",
+          "generator": "TURBINE",
+          "version": 1,
+          "params": [
+            18,
+            590000,
+            130000
+          ],
+          "parent": "aircraft",
+          "transform": [
+            -2700000,
+            -950000,
+            -950000,
+            0,
+            0,
+            0,
+            1000,
+            1000,
+            1000
+          ]
+        },
+        {
+          "tick": 0,
+          "op": "SPATIAL_MATERIAL",
+          "id": "left_fan",
+          "preset": "METAL",
+          "rgb": 6715015,
+          "finish": [
+            300,
+            1000,
+            1000
+          ]
+        },
+        {
+          "tick": 0,
+          "op": "SPATIAL_OBJECT",
+          "id": "right_fan",
+          "generator": "TURBINE",
+          "version": 1,
+          "params": [
+            18,
+            590000,
+            130000
+          ],
+          "parent": "aircraft",
+          "transform": [
+            2700000,
+            -950000,
+            -950000,
+            0,
+            0,
+            0,
+            1000,
+            1000,
+            1000
+          ]
+        },
+        {
+          "tick": 0,
+          "op": "SPATIAL_MATERIAL",
+          "id": "right_fan",
+          "preset": "METAL",
+          "rgb": 6715015,
+          "finish": [
+            300,
+            1000,
+            1000
+          ]
+        },
+        {
+          "tick": 0,
+          "op": "SPATIAL_OBJECT",
+          "id": "left_compressor",
+          "generator": "TURBINE",
+          "version": 1,
+          "params": [
+            14,
+            330000,
+            150000
+          ],
+          "parent": "aircraft",
+          "transform": [
+            -2700000,
+            -950000,
+            -400000,
+            0,
+            0,
+            0,
+            1000,
+            1000,
+            1000
+          ]
+        },
+        {
+          "tick": 0,
+          "op": "SPATIAL_MATERIAL",
+          "id": "left_compressor",
+          "preset": "METAL",
+          "rgb": 6656434,
+          "finish": [
+            300,
+            1000,
+            1000
+          ]
+        },
+        {
+          "tick": 0,
+          "op": "SPATIAL_OBJECT",
+          "id": "right_compressor",
+          "generator": "TURBINE",
+          "version": 1,
+          "params": [
+            14,
+            330000,
+            150000
+          ],
+          "parent": "aircraft",
+          "transform": [
+            2700000,
+            -950000,
+            -400000,
+            0,
+            0,
+            0,
+            1000,
+            1000,
+            1000
+          ]
+        },
+        {
+          "tick": 0,
+          "op": "SPATIAL_MATERIAL",
+          "id": "right_compressor",
+          "preset": "METAL",
+          "rgb": 6656434,
+          "finish": [
+            300,
+            1000,
+            1000
+          ]
+        },
+        {
+          "tick": 0,
+          "op": "SPATIAL_OBJECT",
+          "id": "left_combustor",
+          "generator": "CYLINDER",
+          "version": 1,
+          "params": [
+            280000,
+            350000,
+            16
+          ],
+          "parent": "aircraft",
+          "transform": [
+            -2700000,
+            -950000,
+            100000,
+            900,
+            0,
+            0,
+            1000,
+            1000,
+            1000
+          ]
+        },
+        {
+          "tick": 0,
+          "op": "SPATIAL_MATERIAL",
+          "id": "left_combustor",
+          "preset": "EMISSIVE",
+          "rgb": 15244361,
+          "finish": [
+            500,
+            0,
+            1000
+          ]
+        },
+        {
+          "tick": 0,
+          "op": "SPATIAL_OBJECT",
+          "id": "right_combustor",
+          "generator": "CYLINDER",
+          "version": 1,
+          "params": [
+            280000,
+            350000,
+            16
+          ],
+          "parent": "aircraft",
+          "transform": [
+            2700000,
+            -950000,
+            100000,
+            900,
+            0,
+            0,
+            1000,
+            1000,
+            1000
+          ]
+        },
+        {
+          "tick": 0,
+          "op": "SPATIAL_MATERIAL",
+          "id": "right_combustor",
+          "preset": "EMISSIVE",
+          "rgb": 15244361,
+          "finish": [
+            500,
+            0,
+            1000
+          ]
+        },
+        {
+          "tick": 0,
+          "op": "SPATIAL_OBJECT",
+          "id": "left_turbine",
+          "generator": "TURBINE",
+          "version": 1,
+          "params": [
+            16,
+            350000,
+            140000
+          ],
+          "parent": "aircraft",
+          "transform": [
+            -2700000,
+            -950000,
+            700000,
+            0,
+            0,
+            0,
+            1000,
+            1000,
+            1000
+          ]
+        },
+        {
+          "tick": 0,
+          "op": "SPATIAL_MATERIAL",
+          "id": "left_turbine",
+          "preset": "METAL",
+          "rgb": 10058070,
+          "finish": [
+            300,
+            1000,
+            1000
+          ]
+        },
+        {
+          "tick": 0,
+          "op": "SPATIAL_OBJECT",
+          "id": "right_turbine",
+          "generator": "TURBINE",
+          "version": 1,
+          "params": [
+            16,
+            350000,
+            140000
+          ],
+          "parent": "aircraft",
+          "transform": [
+            2700000,
+            -950000,
+            700000,
+            0,
+            0,
+            0,
+            1000,
+            1000,
+            1000
+          ]
+        },
+        {
+          "tick": 0,
+          "op": "SPATIAL_MATERIAL",
+          "id": "right_turbine",
+          "preset": "METAL",
+          "rgb": 10058070,
+          "finish": [
+            300,
+            1000,
+            1000
+          ]
+        },
+        {
+          "tick": 0,
+          "op": "SPATIAL_OBJECT",
+          "id": "left_air",
+          "generator": "RADIAL",
+          "version": 1,
+          "params": [
+            3,
+            6,
+            450000,
+            2,
+            65000,
+            8
+          ],
+          "parent": "aircraft",
+          "transform": [
+            -2700000,
+            -950000,
+            1500000,
+            0,
+            0,
+            0,
+            1000,
+            1000,
+            1000
+          ]
+        },
+        {
+          "tick": 0,
+          "op": "SPATIAL_MATERIAL",
+          "id": "left_air",
+          "preset": "EMISSIVE",
+          "rgb": 4440063,
+          "finish": [
+            500,
+            0,
+            1000
+          ]
+        },
+        {
+          "tick": 0,
+          "op": "SPATIAL_OBJECT",
+          "id": "right_air",
+          "generator": "RADIAL",
+          "version": 1,
+          "params": [
+            3,
+            6,
+            450000,
+            2,
+            65000,
+            8
+          ],
+          "parent": "aircraft",
+          "transform": [
+            2700000,
+            -950000,
+            1500000,
+            0,
+            0,
+            0,
+            1000,
+            1000,
+            1000
+          ]
+        },
+        {
+          "tick": 0,
+          "op": "SPATIAL_MATERIAL",
+          "id": "right_air",
+          "preset": "EMISSIVE",
+          "rgb": 4440063,
+          "finish": [
+            500,
+            0,
+            1000
+          ]
+        },
+        {
+          "tick": 0,
+          "op": "SPATIAL_OBJECT",
+          "id": "cloud_left",
+          "generator": "SPHERE",
+          "version": 1,
+          "params": [
+            1700000,
+            12
+          ],
+          "parent": null,
+          "transform": [
+            -9000000,
+            -3000000,
+            -3000000,
+            0,
+            0,
+            0,
+            2000,
+            650,
+            1000
+          ]
+        },
+        {
+          "tick": 0,
+          "op": "SPATIAL_MATERIAL",
+          "id": "cloud_left",
+          "preset": "MATTE",
+          "rgb": 15595004,
+          "finish": [
+            900,
+            0,
+            1000
+          ]
+        },
+        {
+          "tick": 0,
+          "op": "SPATIAL_OBJECT",
+          "id": "cloud_right",
+          "generator": "SPHERE",
+          "version": 1,
+          "params": [
+            1800000,
+            12
+          ],
+          "parent": null,
+          "transform": [
+            9000000,
+            -3800000,
+            5000000,
+            0,
+            0,
+            0,
+            2000,
+            600,
+            1000
+          ]
+        },
+        {
+          "tick": 0,
+          "op": "SPATIAL_MATERIAL",
+          "id": "cloud_right",
+          "preset": "MATTE",
+          "rgb": 15595004,
+          "finish": [
+            900,
+            0,
+            1000
+          ]
+        },
+        {
+          "tick": 0,
+          "op": "SPATIAL_TRACK",
+          "id": "aircraft",
+          "track": "MOVE",
+          "duration": 320,
+          "params": [
+            0,
+            0,
+            -4000000
+          ]
+        },
+        {
+          "tick": 0,
+          "op": "SPATIAL_TRACK",
+          "id": "left_fan",
+          "track": "SPIN",
+          "duration": 320,
+          "params": [
+            0,
+            0,
+            1000,
+            36000
+          ]
+        },
+        {
+          "tick": 0,
+          "op": "SPATIAL_TRACK",
+          "id": "right_fan",
+          "track": "SPIN",
+          "duration": 320,
+          "params": [
+            0,
+            0,
+            1000,
+            36000
+          ]
+        },
+        {
+          "tick": 0,
+          "op": "SPATIAL_TRACK",
+          "id": "left_compressor",
+          "track": "SPIN",
+          "duration": 320,
+          "params": [
+            0,
+            0,
+            1000,
+            72000
+          ]
+        },
+        {
+          "tick": 0,
+          "op": "SPATIAL_TRACK",
+          "id": "right_compressor",
+          "track": "SPIN",
+          "duration": 320,
+          "params": [
+            0,
+            0,
+            1000,
+            72000
+          ]
+        },
+        {
+          "tick": 0,
+          "op": "SPATIAL_TRACK",
+          "id": "left_turbine",
+          "track": "SPIN",
+          "duration": 320,
+          "params": [
+            0,
+            0,
+            1000,
+            36000
+          ]
+        },
+        {
+          "tick": 0,
+          "op": "SPATIAL_TRACK",
+          "id": "right_turbine",
+          "track": "SPIN",
+          "duration": 320,
+          "params": [
+            0,
+            0,
+            1000,
+            36000
+          ]
+        },
+        {
+          "tick": 0,
+          "op": "SPATIAL_TRACK",
+          "id": null,
+          "track": "ORBIT",
+          "duration": 320,
+          "params": [
+            0,
+            1000,
+            0,
+            1100
+          ]
+        },
+        {
+          "tick": 0,
+          "op": "SPATIAL_LABEL",
+          "id": "right_fan",
+          "text": "Complete operating cycle: the fan draws air into the engine and accelerates the bypass stream.",
+          "duration": 60
+        },
+        {
+          "tick": 40,
+          "op": "SPATIAL_TRACK",
+          "id": "left_air",
+          "track": "MOVE",
+          "duration": 240,
+          "params": [
+            -2700000,
+            -950000,
+            5500000
+          ]
+        },
+        {
+          "tick": 40,
+          "op": "SPATIAL_TRACK",
+          "id": "right_air",
+          "track": "MOVE",
+          "duration": 240,
+          "params": [
+            2700000,
+            -950000,
+            5500000
+          ]
+        },
+        {
+          "tick": 60,
+          "op": "SPATIAL_LABEL",
+          "id": "right_compressor",
+          "text": "The compressor raises core air pressure before combustion.",
+          "duration": 50
+        },
+        {
+          "tick": 110,
+          "op": "SPATIAL_LABEL",
+          "id": "right_combustor",
+          "text": "Fuel combustion adds thermal energy to the compressed air.",
+          "duration": 50
+        },
+        {
+          "tick": 160,
+          "op": "SPATIAL_LABEL",
+          "id": "right_turbine",
+          "text": "The turbines extract shaft power to sustain fan and compressor rotation.",
+          "duration": 50
+        },
+        {
+          "tick": 210,
+          "op": "SPATIAL_LABEL",
+          "id": "right_air",
+          "text": "Rearward exhaust produces forward thrust.",
+          "duration": 50
+        },
+        {
+          "tick": 260,
+          "op": "SPATIAL_LABEL",
+          "id": "fuselage",
+          "text": "A turbofan converts fuel energy into shaft power and airflow momentum. This five-minute lesson illustrates the principal components and operating cycle.",
+          "duration": 60
+        }
+      ]
+    }
+  ],
+  "questions": [],
+  "simulations": [],
+  "narration": [],
+  "assets": []
+}

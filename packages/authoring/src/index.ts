@@ -24,3 +24,14 @@ export {
   carRecipe, jetCoreRecipe, modelPlacement, viewCamera, orbitTrack, cameraMove, cameraFocus, pinLabel, cutaway, ringInstance, spinTrack, moveTrack, labelPart, MATERIALS_3D,
   type CarOptions, type FocusOptions, type PinOptions, type JetCoreOptions, type ModelPlacement, type MaterialRecipe, type Recipe3d, type Recipe3dEvent, type View3d, type Vec3m,
 } from './recipes3d.js';
+export {
+  environmentPreset, lightingPreset, groundPath, alongPath, repeatSpaced, onSurface, relativeTo, seededRandom,
+  ENVIRONMENT_PRESETS, ENVIRONMENT_LAYERS, LIGHTING_PRESETS, ENVIRONMENT_TRIANGLE_BUDGET, PLACEMENT_LIMIT, SCENE_MATERIALS,
+  type EnvironmentPreset, type EnvironmentLayer, type EnvironmentOptions, type EnvironmentBuild, type LightingPreset, type LightingBuild,
+  type GroundPath, type Placed3d,
+} from './scene3d.js';
+export {
+  sampledTrack, countTracks, meshPhaseDeg, gearPair, crankSliderMachine, coupledEmitters, flowArrow, showDuring, SCENE_TRACK_LIMIT,
+  type SampledTrackOptions, type GearPairOptions, type GearPair, type CrankSliderOptions, type CrankSliderMachine, type RunSegment,
+  type StrokeWindow, type MachineRun, type FlowWindow, type CoupledEmitOptions,
+} from './behaviour3d.js';

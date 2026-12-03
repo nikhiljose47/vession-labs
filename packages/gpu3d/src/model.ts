@@ -104,6 +104,8 @@ export class ModelLibrary {
     g.setAttribute('normal', new Float32BufferAttribute(part.mesh.normals, 3));
     const box = new Mesh(g, new MeshPhysicalMaterial({ color: 0x8895a7, transparent: true, opacity: 0.35, roughness: 0.6, depthWrite: false }));
     box.matrixAutoUpdate = false;
+    // Owned by this placement alone: the renderer disposes it when the object is released.
+    box.userData['ownMaterial'] = true;
     box.matrix.fromArray(composeMat4(part.position, part.quaternion, part.scale));
     root.add(box);
   }

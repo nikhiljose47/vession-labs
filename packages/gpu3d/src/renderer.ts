@@ -87,7 +87,14 @@ const LEVELS = [
   { scale: 0.6, shadow: 1024, particles: 0.5 },
 ] as const;
 
-interface Placed { root: Group; material: Material; key: string }
+interface Placed { root: Group; material: Material; key: string; surfaceKey: string }
+
+/**
+ * Objects with the same material record (or the same teaching tint) share one material, so a workshop of repeated parts
+ * builds one shader state instead of one per part. Counted by users and disposed with the last one. A cut or highlighted
+ * mesh never writes to the shared material: `cut` clones it first, and highlights swap in their own.
+ */
+interface SharedSurface { material: Material; users: number }
 
 /**
  * Draws a Pure 3D scene on the GPU with Three.js: a real depth buffer, physically based materials, an image-based
@@ -106,6 +113,7 @@ export class GpuSpatialRenderer {
   private readonly key: DirectionalLight;
   private readonly floor: Mesh;
   private readonly objects = new Map<number, Placed>();
+  private readonly surfaces = new Map<string, SharedSurface>();
   private readonly meshCache: SpatialMeshCache = new Map();
   private readonly models: ModelLibrary;
   private fittedScene: number | null = null;
@@ -299,14 +307,23 @@ export class GpuSpatialRenderer {
       if (obj.generator === SpatialGenerator.GROUP || obj.generator === SpatialGenerator.INSTANCE) return;
       live.add(obj.id);
       const material = spatial.objects.get(obj.id)?.material;
-      const key = `${obj.generator}.${obj.generatorVersion}:${obj.params.join(',')}|${material ? Object.values(material).join(',') : `tint${index}`}|${obj.generator === SpatialGenerator.MODEL ? this.models.stateOf(obj.params[0]!) : ''}`;
+      const tint = SPATIAL_TINTS[index % SPATIAL_TINTS.length]!;
+      const surfaceKey = material ? `m${Object.values(material).join(',')}` : `t${tint.join(',')}`;
+      const key = `${obj.generator}.${obj.generatorVersion}:${obj.params.join(',')}|${surfaceKey}|${obj.generator === SpatialGenerator.MODEL ? this.models.stateOf(obj.params[0]!) : ''}`;
       const placed = this.objects.get(obj.id);
       if (placed && placed.key === key) return;
       if (placed) this.release(obj.id, placed);
       const root = new Group();
       root.matrixAutoUpdate = false;
-      const surface = materialFor(material, SPATIAL_TINTS[index % SPATIAL_TINTS.length]!);
-      singlePass(surface);
+      let shared = this.surfaces.get(surfaceKey);
+      if (!shared) {
+        const made = materialFor(material, tint);
+        singlePass(made);
+        shared = { material: made, users: 0 };
+        this.surfaces.set(surfaceKey, shared);
+      }
+      shared.users++;
+      const surface = shared.material;
       try {
         if (obj.generator === SpatialGenerator.MODEL) this.models.attach(root, obj, material ? surface : null, this.meshCache);
         else {
@@ -321,7 +338,7 @@ export class GpuSpatialRenderer {
         }
       } catch { /* A lesson that passed the validator cannot reach this; a damaged one draws nothing. */ }
       this.scene.add(root);
-      this.objects.set(obj.id, { root, material: surface, key });
+      this.objects.set(obj.id, { root, material: surface, key, surfaceKey });
     });
     for (const [id, placed] of this.objects) {
       if (!live.has(id)) { this.release(id, placed); }
@@ -330,7 +347,13 @@ export class GpuSpatialRenderer {
 
   private release(id: number, placed: Placed): void {
     this.scene.remove(placed.root);
-    placed.material.dispose();
+    // Materials a cutaway cloned belong to this object alone.
+    placed.root.traverse((child: Object3D) => {
+      const mesh = child as Mesh;
+      if (mesh.isMesh && (mesh.userData as { ownMaterial?: boolean }).ownMaterial && !Array.isArray(mesh.material)) mesh.material.dispose();
+    });
+    const shared = this.surfaces.get(placed.surfaceKey);
+    if (shared && --shared.users <= 0) { shared.material.dispose(); this.surfaces.delete(placed.surfaceKey); }
     this.objects.delete(id);
   }
 

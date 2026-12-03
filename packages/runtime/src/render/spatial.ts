@@ -651,8 +651,9 @@ export function spatialPlan(spatial: SpatialState, options: SpatialPlanOptions):
   }
 
   // The 2D fallback of 3D particles (ADR 0068): a thinned set of projected discs above the objects, no depth test.
+  // When the GPU adapter draws the surfaces it also draws the particles, so they are neither sampled nor drawn twice.
   const dots: ElementSpec[] = [];
-  for (const group of spatialParticlesAt(spatial, options.tick, { density: 0.34, reducedMotion: options.reducedMotion === true })) {
+  for (const group of options.surfacesHidden ? [] : spatialParticlesAt(spatial, options.tick, { density: 0.34, reducedMotion: options.reducedMotion === true })) {
     const fill = `#${group.rgb.toString(16).padStart(6, '0')}`;
     for (const particle of group.particles) {
       const view = transformPoint(rig.view, particle.position);

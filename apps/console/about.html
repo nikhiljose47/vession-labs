@@ -325,6 +325,13 @@
         <ol class="timeline">
           <li>
             <details>
+              <summary><time datetime="2026-12-03">2026-12-03</time> Reusable 3D scenes, machines and coupled flow (experimental)</summary>
+              <p>Authors can build 3D scenes from reusable recipes: a workshop bay or a vehicle test track (with layers that can be switched off and seeded props), the plain white teaching stage, and four lighting looks. Placement helpers repeat objects at a spacing, along a path, on a surface or relative to an anchor. A crank-driven piston machine with a motor and meshing gears moves on the exact crank-slider equation, at one or several speeds. Airflow and dust can follow a driving speed, with flat arrows that still show the direction when particles are off. On the graphics card, parts with the same material now share it, and particles are no longer worked out twice per frame. Demonstrated by a 58-second piston compressor lesson.</p>
+              <p><strong>Limits.</strong> The recipes are authoring tools for people with the repository; the lesson format is unchanged. Motion is ideal kinematics and the airflow is illustrative. A scene still allows 512 tracks and 12 emitters. One 720p video export of the demonstration was watched as stills; Console playback, seeking, reduced motion, devices and new tests NOT RUN.</p>
+            </details>
+          </li>
+          <li>
+            <details>
               <summary><time datetime="2026-12-03">2026-12-03</time> Smoother 3D playback (experimental)</summary>
               <p>3D models are loaded and prepared before playback starts; the drawing buffer is no longer rebuilt every frame; hidden vector surfaces are skipped; model meshes are merged by material; particles cost less; live playback draws glass without refraction (video export keeps it); rendering detail lowers itself when frames are slow. The Console now shows textured models, finds lesson assets by their declared hash and fits the whole board in the player window.</p>
               <p><strong>Limits.</strong> One desktop run of the automotive showcase in headless Chrome still fell to 22-30 frames per second in places. Other devices, touch, the Standard setting and seeking NOT RUN; no new tests.</p>

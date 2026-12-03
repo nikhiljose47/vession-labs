@@ -46,7 +46,8 @@ function whole(name: string, v: number, lo: number, hi: number): number {
 
 interface Pose { at?: Vec3m; rotate?: Vec3m; scale?: Vec3m }
 
-class Assembly {
+/** Builds one recipe's objects under an id prefix and records which ids make up each named part. */
+export class Assembly {
   readonly events: Recipe3dEvent[] = [];
   readonly parts: Record<string, string[]> = {};
   constructor(private readonly prefix: string) {}

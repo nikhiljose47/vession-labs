@@ -325,6 +325,36 @@
         <ol class="timeline">
           <li>
             <details open>
+              <summary><time datetime="2026-12-03">2026-12-03</time> Pure 3D label layout, jet-engine lesson repair, prompt stages, this developer panel</summary>
+              <p><strong>Renderer (experimental, shipped behind no flag).</strong> Pure 3D labels are laid out away from the
+                drawn objects instead of being centred over them, with a leader line back to the part they name. The label
+                size went from 22 to 33 logical units (1.5&times;, about 13 CSS px on a 390 px screen and about 21 CSS px at
+                958 px) and the weight from the browser default to 500, the nearest supported step to the requested
+                1.2&times;. A label now wraps to four short lines of about 26 characters. The GPU adapter&rsquo;s contact
+                shadow was softened from 0.22 to 0.12 opacity so it stops competing with the subject on a white board.
+                No opcode, flag, palette or golden fixture changed.</p>
+              <p><strong>Lesson.</strong> <code>inside-an-aircraft-jet-engine-from-factory-assembly-to-flight</code> was
+                repaired against user observations 001&ndash;004: every label shortened to fit without truncation; the
+                ambiguous white ovals replaced by three-lobe grey clouds; the compressor re-framed side-on with the casing
+                taken away while the stages are explained; and the turbine section split into a wide establishing scene plus
+                a new <code>turbine_close_up</code> detail scene that separates the HP spool and puts it back. Total
+                duration is unchanged at 300 s.</p>
+              <p><strong>Console.</strong> The lesson brief gained an accent-colour field and eight optional detail boxes
+                (teaching sequence, required parts, visual references, motion, camera, labels, narration cues, exclusions),
+                and the Pure 3D prompt now carries the house visual teaching rules. Three prompt stages are offered:
+                generate (the default), targeted revision of a lesson you already have, and a visual-review request that
+                states only the capabilities this build lists. This developer panel was regrouped into runtime, registry,
+                rendering and payload sections; the previous fixed &ldquo;~60 FPS&rdquo; and &ldquo;18.1 ms seek p95&rdquo;
+                badges were removed because they were not measured here.</p>
+              <p><strong>Limitations and what is NOT RUN.</strong> Observations 001&ndash;004 stay OPEN until a person
+                watches the rebuilt lesson end to end and agrees. Checked here: <code>npm run check</code> (result reported
+                in the hand-off), the lesson validates and compiles with no diagnostics, and the four reported ticks were
+                looked at by hand in a Chromium browser at 958 and 390 CSS px. Touch, stylus, physical devices, screen
+                readers and narration are NOT RUN. The ADRs and tests for this batch are still owed.</p>
+            </details>
+          </li>
+          <li>
+            <details>
               <summary><time datetime="2026-12-01">2026-12-01</time> R2 upgrade (in progress): shaded solids, pivots, held chord</summary>
               <p>Solids are now flat-shaded with optional teaching tints, optional perspective for flat-faced solids and a render-options value. Lines and arrows turn about their tail, groups rotate, and a completed chord stays put until a seek or scene change. The demo grew to three scenes (91.0 s). Two new questions were added: drag a chord at any angle, and tap a face of a pyramid. The wire version is still 1.0; a lesson that uses the new features declares <code>solids2</code> and <code>interaction2</code> capabilities, so an older player refuses it instead of misreading it. The new questions are not yet in the capability registry.</p>
               <p>Checked here: the demo compiles with no diagnostics, and <code>caretaker review</code> passed its automated checks at five sizes (see the screenshots above). Part of this work is not yet committed, and touch, stylus, devices and screen readers are <strong>NOT RUN</strong>.</p>

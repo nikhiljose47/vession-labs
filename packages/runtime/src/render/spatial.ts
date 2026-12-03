@@ -58,11 +58,24 @@ const MAX_ELEVATION = (85 * Math.PI) / 180;
 const SHADE_LEVELS = 15;
 const SEAM_WIDTH = 1.4;
 const COORD_LIMIT = 1e5;
-const LABEL_FONT = 22;
-const LABEL_LINE = 26;
-const LABEL_WRAP = 34;
-const LABEL_LINES = 3;
-const LABEL_MARGIN = 10;
+/**
+ * Label presentation (feedback 001 and 002 on the jet-engine lesson, reproduced at 958 and 390 CSS px).
+ *
+ * The board is always 1000 x 750 logical units, fitted uniformly into the diagram region, so a logical size is a
+ * fixed fraction of the device width. At 22 units a label measured about 8-9 CSS px on a 390 px screen and about
+ * 15 CSS px at 958 px. 33 units is 1.5x that: about 13 CSS px at 390 px and about 21 CSS px at 958 px. The weight
+ * goes from the browser default 400 to 500, the nearest supported step to the requested 1.2x (480); it is a named
+ * medium, not an exact multiplier.
+ */
+const LABEL_FONT = 33;
+const LABEL_LINE = 38;
+/** Reading measure in characters. Narrow on purpose: the label block then never needs more than half the board. */
+const LABEL_WRAP = 26;
+const LABEL_LINES = 4;
+const LABEL_MARGIN = 16;
+const LABEL_WEIGHT = 500;
+/** Clear space kept between a label block and any drawn object, and the reach of a leader line. */
+const LABEL_CLEARANCE = 10;
 const GENERATOR_COUNT = SPATIAL_GENERATOR_NAMES.length;
 
 const round2 = (v: number): number => Math.round(v * 100) / 100;
@@ -281,6 +294,48 @@ export function spatialObjectShown(spatial: SpatialState | undefined, id: number
   return false;
 }
 
+interface LabelRect { x0: number; y0: number; x1: number; y1: number }
+
+const rectOverlap = (a: LabelRect, b: LabelRect): number =>
+  Math.max(0, Math.min(a.x1, b.x1) - Math.max(a.x0, b.x0)) * Math.max(0, Math.min(a.y1, b.y1) - Math.max(a.y0, b.y0));
+
+/**
+ * Where one label block goes (feedback 001: text crossing the aircraft at tick 195, reported throughout).
+ *
+ * The block is tried beside its object first - above, below, left, right, then the four diagonals - and then in the
+ * four corners and the two full-width bands of the board, every candidate clamped inside the safe margin. Each is
+ * scored by how much drawn geometry it would cover, how much of an already-placed label it would cover (weighted so
+ * heavily that labels only overlap when the board offers nothing else) and how far it sits from its object. The
+ * lowest score wins, so a label lands in free space and keeps its tie to the object through the leader line the
+ * caller draws. It is a pure function of the projected boxes, so a seek places labels exactly as playback does.
+ */
+function placeLabel(anchor: LabelRect, w: number, h: number, obstacles: readonly LabelRect[], placed: readonly LabelRect[], width: number, height: number): LabelRect {
+  const halfW = w / 2, halfH = h / 2;
+  const minX = LABEL_MARGIN + halfW, maxX = Math.max(minX, width - LABEL_MARGIN - halfW);
+  const minY = LABEL_MARGIN + halfH, maxY = Math.max(minY, height - LABEL_MARGIN - halfH);
+  const ax = (anchor.x0 + anchor.x1) / 2, ay = (anchor.y0 + anchor.y1) / 2;
+  const gap = LABEL_CLEARANCE;
+  const above = anchor.y0 - gap - halfH, below = anchor.y1 + gap + halfH;
+  const left = anchor.x0 - gap - halfW, right = anchor.x1 + gap + halfW;
+  const candidates: [number, number][] = [
+    [ax, above], [ax, below], [left, ay], [right, ay],
+    [left, above], [right, above], [left, below], [right, below],
+    [minX, minY], [maxX, minY], [minX, maxY], [maxX, maxY],
+    [width / 2, minY], [width / 2, maxY],
+  ];
+  let best: LabelRect | null = null;
+  let bestScore = Infinity;
+  for (const [cxRaw, cyRaw] of candidates) {
+    const cx = clamp(cxRaw, minX, maxX), cy = clamp(cyRaw, minY, maxY);
+    const r: LabelRect = { x0: cx - halfW, y0: cy - halfH, x1: cx + halfW, y1: cy + halfH };
+    let score = 0.15 * Math.hypot(cx - ax, cy - ay);
+    for (const o of obstacles) score += 4 * rectOverlap(r, o);
+    for (const q of placed) score += 1000 * rectOverlap(r, q);
+    if (score < bestScore) { bestScore = score; best = r; }
+  }
+  return best ?? { x0: minX - halfW, y0: minY - halfH, x1: minX + halfW, y1: minY + halfH };
+}
+
 export function spatialPlan(spatial: SpatialState, options: SpatialPlanOptions): SpatialPlan {
   const frame: SpatialFrame = sampleSpatial(spatial, options.tick, options.reducedMotion === true);
   const rig = cameraRig(frame.camera, options.view ?? null);
@@ -338,41 +393,50 @@ export function spatialPlan(spatial: SpatialState, options: SpatialPlanOptions):
   });
   drawn.sort((a, b) => a.depth - b.depth || a.id - b.id);
 
-  // Labels sit above their object's drawn extent, wrapped, stacked when one object has several, and kept on the board.
-  const placed: { x0: number; y0: number; x1: number; y1: number }[] = [];
+  // Labels are laid out away from the drawn objects and from each other, with a leader line back to what they name.
+  const placed: LabelRect[] = [];
+  const leaders: ElementSpec[] = [];
   const texts: ElementSpec[] = [];
   const reading: string[] = [];
   const boxes = new Map(drawn.map((d) => [d.id, d.box] as const));
-  const used = new Map<number, number>();
+  const obstacles: LabelRect[] = [];
+  for (const d of drawn) if (d.box && shown.get(d.id) === true) obstacles.push({ x0: d.box.minX, y0: d.box.minY, x1: d.box.maxX, y1: d.box.maxY });
   for (const label of frame.labels) {
     const text = (options.strings[label.textStringId] ?? '').trim();
     const box = boxes.get(label.targetId);
     if (text === '' || !box || shown.get(label.targetId) !== true) continue;
     reading.push(text);
     // Leave room for the white outline as well as the text, even on a narrow logical board.
-    const availableWidth = Math.max(1, options.width - 2 * LABEL_MARGIN - 5);
+    const availableWidth = Math.max(1, options.width - 2 * LABEL_MARGIN - 6);
     const maxChars = Math.max(1, Math.min(LABEL_WRAP, Math.floor(availableWidth / (LABEL_FONT * 0.56))));
     const lines = wrapLabel(text, maxChars);
     const height = lines.length * LABEL_LINE;
     const widest = Math.min(availableWidth, Math.max(...lines.map((l) => l.length)) * LABEL_FONT * 0.56);
-    const x = clamp((box.minX + box.maxX) / 2, LABEL_MARGIN + widest / 2, Math.max(LABEL_MARGIN + widest / 2, options.width - LABEL_MARGIN - widest / 2));
-    const offset = used.get(label.targetId) ?? 0;
-    used.set(label.targetId, offset + height + 4);
-    let bottom = box.minY - 14 - offset;
-    const below = bottom - height < LABEL_MARGIN; // no room above the object: put the label under it
-    if (below) bottom = box.maxY + 14 + height + offset;
-    for (let tries = 0; tries < 8; tries++) {
-      const r = { x0: x - widest / 2, y0: bottom - height, x1: x + widest / 2, y1: bottom };
-      if (!placed.some((p) => r.x0 < p.x1 && r.x1 > p.x0 && r.y0 < p.y1 && r.y1 > p.y0)) break;
-      bottom += below ? LABEL_LINE : -LABEL_LINE; // move away from the object, not onto it
+    const anchor: LabelRect = { x0: box.minX, y0: box.minY, x1: box.maxX, y1: box.maxY };
+    const r = placeLabel(anchor, widest, height, obstacles, placed, options.width, options.height);
+    placed.push(r);
+    const x = (r.x0 + r.x1) / 2;
+    const bottom = r.y1;
+
+    // A leader line from the edge of the label block to the edge of the object, drawn only when they are apart.
+    const ax = (anchor.x0 + anchor.x1) / 2, ay = (anchor.y0 + anchor.y1) / 2;
+    const from = { x: clamp(ax, r.x0, r.x1), y: clamp(ay, r.y0, r.y1) };
+    const to = { x: clamp(x, anchor.x0, anchor.x1), y: clamp((r.y0 + r.y1) / 2, anchor.y0, anchor.y1) };
+    if (Math.hypot(to.x - from.x, to.y - from.y) > LABEL_CLEARANCE) {
+      leaders.push({
+        tag: 'line',
+        attrs: {
+          x1: round2(from.x), y1: round2(from.y), x2: round2(to.x), y2: round2(to.y),
+          stroke: '#111', 'stroke-width': 2, 'stroke-linecap': 'round', opacity: 0.8,
+        },
+      });
     }
-    bottom = clamp(bottom, height + LABEL_MARGIN, options.height - LABEL_MARGIN);
-    placed.push({ x0: x - widest / 2, y0: bottom - height, x1: x + widest / 2, y1: bottom });
     lines.forEach((line, i) => texts.push({
       tag: 'text',
       attrs: {
-        x: round2(x), y: round2(bottom - (lines.length - 1 - i) * LABEL_LINE), 'text-anchor': 'middle', 'font-size': LABEL_FONT, 'font-family': 'system-ui, sans-serif',
-        fill: '#111', stroke: '#fff', 'stroke-width': 5, 'stroke-linejoin': 'round', 'paint-order': 'stroke',
+        x: round2(x), y: round2(bottom - (lines.length - 1 - i) * LABEL_LINE - LABEL_LINE * 0.22), 'text-anchor': 'middle',
+        'font-size': LABEL_FONT, 'font-family': 'system-ui, sans-serif', 'font-weight': LABEL_WEIGHT,
+        fill: '#111', stroke: '#fff', 'stroke-width': 6, 'stroke-linejoin': 'round', 'paint-order': 'stroke',
         ...(maxChars < LABEL_WRAP ? { textLength: round2(Math.min(availableWidth, line.length * LABEL_FONT * 0.56)), lengthAdjust: 'spacingAndGlyphs' } : {}),
       },
       text: line,
@@ -384,7 +448,7 @@ export function spatialPlan(spatial: SpatialState, options: SpatialPlanOptions):
     nodes.push({
       id: SPATIAL_LABEL_NODE_ID, type: 0, visible: true,
       // Decoration for the eye: the same words reach assistive technology through each object's name and the reading panel.
-      element: { tag: 'g', attrs: { 'pointer-events': 'none', 'aria-hidden': 'true' }, children: texts },
+      element: { tag: 'g', attrs: { 'pointer-events': 'none', 'aria-hidden': 'true' }, children: [...leaders, ...texts] },
       children: [],
     });
   }

@@ -115,7 +115,7 @@ export class GpuSpatialRenderer {
     this.key.shadow.radius = 4;
     this.scene.add(this.key, this.key.target);
 
-    this.floor = new Mesh(new PlaneGeometry(1, 1), new ShadowMaterial({ color: 0x1b2430, opacity: 0.22 }));
+    this.floor = new Mesh(new PlaneGeometry(1, 1), new ShadowMaterial({ color: 0x1b2430, opacity: 0.12 }));
     this.floor.rotation.x = -Math.PI / 2;
     this.floor.receiveShadow = true;
     this.floor.renderOrder = -1;

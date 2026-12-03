@@ -18,7 +18,7 @@ import { dirname, extname, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { compile as compileLesson, compileSemantic, convertProposal } from '../../packages/authoring/dist/index.js';
 import { LIMITS } from '../../packages/protocol/dist/index.js';
-import { buildSpatialPrompt, spatialExample, validateSpatialImport } from './spatial.mjs';
+import { buildReviewRequest, buildRevisionPrompt, buildSpatialPrompt, spatialExample, validateSpatialImport, VARIANTS } from './spatial.mjs';
 import { gzipSync } from 'node:zlib';
 import { buildReport, compareReports, snapshotOf } from './scoring.mjs';
 import { appendHistory, listHistory, listRatings, loadProfile, loadRegistry, loadRubric, saveProfileDecision, saveRating, validateRating } from './quality-store.mjs';
@@ -403,9 +403,35 @@ function aboutMeta() {
     capability = typeof p?.capability === 'string' ? p.capability : null;
   } catch { /* registry unreadable */ }
   const lessons = listLessons();
-  let capabilities = null;
-  try { const c = JSON.parse(readFileSync(join(ROOT, 'knowledge/capabilities.json'), 'utf8')).capabilities; capabilities = Array.isArray(c) ? c.length : null; } catch { /* registry unreadable */ }
-  return { runtime: version('runtime'), player: version('player'), wire, capability, capabilities, lessons: lessons.length, demo: lessons.some((l) => l.ref === DEMO_LESSON) || lessons.some((l) => l.dir === 'samples') };
+  let capabilities = null; let capabilityNames = [];
+  try {
+    const c = JSON.parse(readFileSync(join(ROOT, 'knowledge/capabilities.json'), 'utf8')).capabilities;
+    if (Array.isArray(c)) { capabilityNames = c; capabilities = c.length; }
+  } catch { /* registry unreadable */ }
+  // Interaction modes carry their own IMPLEMENTED / DEFERRED / UNSUPPORTED status and a separate `tested` flag.
+  const modes = { implemented: 0, deferred: 0, unsupported: 0, tested: 0, total: 0 };
+  let notAvailable = null;
+  try {
+    const reg = JSON.parse(readFileSync(join(ROOT, 'knowledge/interaction-capabilities.json'), 'utf8'));
+    for (const m of Array.isArray(reg.modes) ? reg.modes : []) {
+      modes.total++;
+      if (m.status === 'IMPLEMENTED') modes.implemented++;
+      else if (m.status === 'DEFERRED') modes.deferred++;
+      else if (m.status === 'UNSUPPORTED') modes.unsupported++;
+      if (m.tested === true) modes.tested++;
+    }
+    if (Array.isArray(reg.notAvailable)) notAvailable = reg.notAvailable.length;
+  } catch { /* registry unreadable */ }
+  // The optional GPU adapter is only offered when it is actually built here (ADR 0065); the browser decides WebGL.
+  const gpuBuilt = existsSync(join(ROOT, 'packages/gpu3d/dist/index.js'));
+  let three = null;
+  try { three = JSON.parse(readFileSync(join(ROOT, 'packages/gpu3d/package.json'), 'utf8')).dependencies?.three ?? null; } catch { /* not installed */ }
+  return {
+    runtime: version('runtime'), player: version('player'), wire, capability, capabilities, capabilityNames,
+    lessons: lessons.length, demo: lessons.some((l) => l.ref === DEMO_LESSON) || lessons.some((l) => l.dir === 'samples'),
+    node: process.version, modes, notAvailable, gpuBuilt, three,
+    spatial3d: capabilityNames.includes('spatial3d'),
+  };
 }
 
 function allowedStatic(pathname) {
@@ -605,8 +631,16 @@ const server = createServer(async (req, res) => {
       const file = inside('docs/external-authoring/vsi1-reference.md');
       const registry = inside('knowledge/capabilities.json');
       if (!file || !registry) return fail(res, 503, 'Spatial authoring contract or registry is unavailable.');
-      const caps = JSON.parse(readFileSync(registry, 'utf8')).capabilities;
-      const result = buildSpatialPrompt(body, readFileSync(file, 'utf8'), Array.isArray(caps) ? caps : [], LIMITS.maxMainTicks / 600);
+      const parsed = JSON.parse(readFileSync(registry, 'utf8'));
+      const caps = Array.isArray(parsed.capabilities) ? parsed.capabilities : [];
+      const variant = VARIANTS.includes(body.variant) ? body.variant : 'GENERATE';
+      const maxMinutes = LIMITS.maxMainTicks / 600;
+      // One pass stays the default; the other two stages are opt-in and never send anything anywhere.
+      const result = variant === 'REVIEW'
+        ? buildReviewRequest(body, caps, parsed.wire)
+        : variant === 'REVISE'
+          ? buildRevisionPrompt(body, readFileSync(file, 'utf8'), caps, maxMinutes, body.currentSource, body.changes)
+          : buildSpatialPrompt(body, readFileSync(file, 'utf8'), caps, maxMinutes);
       return result.error ? fail(res, 400, result.error) : send(res, 200, { ...result, bytes: Buffer.byteLength(result.text), hash: createHash('sha256').update(result.text).digest('hex') });
     }
     if (pathname === '/api/semantic-import') {

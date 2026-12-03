@@ -25,19 +25,50 @@
     <header>
       <h1><span class="system-mark" aria-hidden="true">V</span>Vession</h1>
       <nav class="main-nav" aria-label="Main navigation"><a href="#drop">Create</a><a href="#lessons">Saved lessons</a><a id="about-link" href="/about">About</a></nav>
-      <details class="header-tools">
-      <summary>Developer tools</summary>
-      <div class="header-tools-panel">
-      <div class="sb-group" aria-label="Vession system snapshot" title="Speed figures are reported desktop measurements, not measured live. Counts are read from this install.">
+      <details class="header-tools" id="dev-tools">
+      <summary title="Runtime, registry, current lesson and payload, read from this install">Developer tools</summary>
+      <div class="header-tools-panel" id="dev-panel">
+      <h3 class="dev-h">Runtime and version</h3>
+      <div class="sb-group" aria-label="Runtime and version">
         <span class="sb"><b id="sb-runtime">-</b>runtime</span>
+        <span class="sb"><b id="sb-player">-</b>player</span>
         <span class="sb"><b id="sb-wire">-</b>wire</span>
-        <span class="sb"><b id="sb-caps">-</b>capabilities</span>
-        <span class="sb"><b id="sb-lessons">-</b>lessons</span>
-        <span class="sb"><b>~60</b>FPS (reported)</span>
-        <span class="sb"><b>18.1 ms</b>seek p95</span>
+        <span class="sb"><b id="sb-node">-</b>node</span>
         <span class="sb"><span class="live-dot" aria-hidden="true"></span><b>Local</b>no telemetry</span>
       </div>
-      <button id="doctor" type="button">Check setup</button>
+      <h3 class="dev-h">Capability registry</h3>
+      <div class="sb-group" aria-label="Capability registry">
+        <span class="sb"><b id="sb-caps">-</b>capabilities</span>
+        <span class="sb"><b id="sb-modes-impl">-</b>interaction implemented</span>
+        <span class="sb"><b id="sb-modes-def">-</b>deferred</span>
+        <span class="sb"><b id="sb-modes-unsup">-</b>unsupported</span>
+        <span class="sb"><b id="sb-modes-tested">-</b>with a test</span>
+      </div>
+      <h3 class="dev-h">Rendering</h3>
+      <div class="sb-group" aria-label="Rendering mode and backend">
+        <span class="sb"><b id="sb-spatial">-</b>Pure 3D</span>
+        <span class="sb"><b id="sb-gpu">-</b>GPU adapter</span>
+        <span class="sb"><b id="sb-webgl">-</b>WebGL2 here</span>
+        <span class="sb"><b id="sb-three">-</b>three</span>
+      </div>
+      <h3 class="dev-h">Current lesson and payload</h3>
+      <div class="sb-group" aria-label="Current lesson and payload">
+        <span class="sb"><b id="sb-lessons">-</b>lessons here</span>
+        <span class="sb"><b id="sb-current">none</b>selected</span>
+        <span class="sb"><b id="sb-source">Not measured</b>source bytes</span>
+        <span class="sb"><b id="sb-compiled">Not measured</b>compiled bytes</span>
+        <span class="sb"><b id="sb-gzip">Not measured</b>gzip bytes</span>
+      </div>
+      <p class="muted dev-note">Assets and narration audio are delivered separately and are not counted in these figures.
+        Frame rate, seek time and memory are <strong>not measured here</strong>: run <code>npm run bench</code> for those.</p>
+      <h3 class="dev-h">Actions</h3>
+      <div class="row">
+        <button id="doctor" type="button">Check setup</button>
+        <button id="dev-refresh" type="button">Refresh data</button>
+        <button id="dev-copy" type="button">Copy diagnostics</button>
+        <a class="btn-link" href="/about#log">Release log</a>
+        <span id="dev-msg" class="muted" role="status" aria-live="polite"></span>
+      </div>
       </div>
       </details>
       <button id="cplay" type="button" class="primary big">&#9654; Run selected lesson<span id="cplay-name" class="muted" style="margin-left:6px;font-weight:400"></span></button>
@@ -77,7 +108,33 @@
                 <label for="spatial-refs">Source references (optional; nothing is fetched)</label><textarea id="spatial-refs" rows="2" maxlength="2000"></textarea>
                 <label for="spatial-interaction">Interaction preference</label><select id="spatial-interaction"><option value="NONE">None</option><option value="SELECT">Select an object</option></select>
                 <div id="visual-narration-group"><label for="visual-narration">Narration preference</label><select id="visual-narration"><option value="NONE">None</option><option value="SCRIPT_ONLY">Script only</option><option value="EXISTING_AUDIO">Existing audio</option></select></div>
+                <label for="spatial-accent">Accent colour (optional, hex)</label><input id="spatial-accent" type="text" maxlength="7" placeholder="#0072b2" pattern="#[0-9a-fA-F]{6}">
               </details>
+              <details id="spatial-detail">
+                <summary>Detailed direction (all optional)</summary>
+                <p class="muted" style="margin:2px 0">Each box is carried into the prompt as request data. Leave any of them empty.</p>
+                <label for="detail-sequence">Teaching sequence</label><textarea id="detail-sequence" rows="2" maxlength="2000" placeholder="Scene order and what each scene must establish…"></textarea>
+                <label for="detail-parts">Required objects and parts</label><textarea id="detail-parts" rows="2" maxlength="2000" placeholder="Named parts that must appear, and what each one is…"></textarea>
+                <label for="detail-visualRefs">Visual reference or asset notes</label><textarea id="detail-visualRefs" rows="2" maxlength="2000" placeholder="How the subject should look; licensed assets you already hold…"></textarea>
+                <label for="detail-motion">Motion and physics</label><textarea id="detail-motion" rows="2" maxlength="2000" placeholder="What moves, in what direction, what is linked to what…"></textarea>
+                <label for="detail-camera">Camera, zoom and detail views</label><textarea id="detail-camera" rows="2" maxlength="2000" placeholder="Establishing shot, which subsystem to close in on, what to return to…"></textarea>
+                <label for="detail-labels">Labels and typography</label><textarea id="detail-labels" rows="2" maxlength="2000" placeholder="Which parts must be labelled, wording to keep, wording to avoid…"></textarea>
+                <label for="detail-narrationNotes">Narration or audio cues</label><textarea id="detail-narrationNotes" rows="2" maxlength="2000" placeholder="Spoken points to line up with the visuals…"></textarea>
+                <label for="detail-exclusions">Exclusions and accuracy constraints</label><textarea id="detail-exclusions" rows="2" maxlength="2000" placeholder="What must not be claimed, simplifications to state openly…"></textarea>
+              </details>
+              <fieldset id="spatial-stage" class="mode-switch" hidden><legend>Prompt stage</legend>
+                <div class="mode-track">
+                  <label><input type="radio" name="prompt-stage" value="GENERATE" checked><span>1. Generate</span></label>
+                  <label><input type="radio" name="prompt-stage" value="REVISE"><span>2. Revise</span></label>
+                  <label><input type="radio" name="prompt-stage" value="REVIEW"><span>3. Visual review</span></label>
+                </div>
+                <p class="muted" style="margin:4px 0">One pass (Generate) is the default. Revise rewrites a lesson you already have; Visual review asks an outside reviewer about the picture and claims no capability.</p>
+              </fieldset>
+              <div id="spatial-changes-group" hidden>
+                <label for="spatial-changes">Changes requested (stage 2)</label>
+                <textarea id="spatial-changes" rows="3" maxlength="4000" placeholder="Make the clouds recognisable; move the labels off the aircraft; add a close-up of the turbine…"></textarea>
+                <p class="muted" style="margin:2px 0">Stage 2 uses the VSI/1 source in <em>Paste VSI/1 response</em> below as the lesson to revise.</p>
+              </div>
               <button type="button" class="primary" id="spatial-prompt">Generate prompt</button>
               <button type="button" hidden id="spatial-copy">Copy prompt</button>
               <details hidden id="prompt-preview"><summary>View prompt</summary>

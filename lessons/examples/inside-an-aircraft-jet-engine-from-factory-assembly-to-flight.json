@@ -22,6 +22,7 @@
     "compressor_operation",
     "combustion_chamber",
     "turbine_and_spools",
+    "turbine_close_up",
     "exhaust_and_thrust",
     "complete_aircraft_operation"
   ],
@@ -36,14 +37,14 @@
           "op": "SPATIAL_CAMERA",
           "projection": "PERSPECTIVE",
           "eye": [
-            16000000,
-            9000000,
-            -21000000
+            11000000,
+            5500000,
+            -14000000
           ],
           "lookAt": [
             0,
-            0,
-            0
+            -500000,
+            1000000
           ],
           "lens": 480
         },
@@ -675,34 +676,54 @@
         {
           "tick": 0,
           "op": "SPATIAL_OBJECT",
-          "id": "cloud_a",
+          "id": "cloud_far",
+          "generator": "GROUP",
+          "version": 1,
+          "params": [],
+          "parent": null,
+          "transform": [
+            -12000000,
+            -1800000,
+            7000000,
+            0,
+            0,
+            0,
+            1000,
+            780,
+            900
+          ]
+        },
+        {
+          "tick": 0,
+          "op": "SPATIAL_OBJECT",
+          "id": "cloud_far_left",
           "generator": "SPHERE",
           "version": 1,
           "params": [
-            1700000,
-            12
+            1500000,
+            16
           ],
-          "parent": null,
+          "parent": "cloud_far",
           "transform": [
-            -9000000,
-            -3000000,
-            3000000,
+            -1700000,
+            -250000,
+            150000,
             0,
             0,
             0,
-            2000,
-            600,
+            1000,
+            900,
             1000
           ]
         },
         {
           "tick": 0,
           "op": "SPATIAL_MATERIAL",
-          "id": "cloud_a",
+          "id": "cloud_far_left",
           "preset": "MATTE",
-          "rgb": 15397882,
+          "rgb": 11977422,
           "finish": [
-            900,
+            950,
             0,
             1000
           ]
@@ -710,34 +731,124 @@
         {
           "tick": 0,
           "op": "SPATIAL_OBJECT",
-          "id": "cloud_b",
+          "id": "cloud_far_crown",
           "generator": "SPHERE",
           "version": 1,
           "params": [
-            1300000,
-            12
+            2100000,
+            18
           ],
+          "parent": "cloud_far",
+          "transform": [
+            0,
+            250000,
+            0,
+            0,
+            0,
+            0,
+            1000,
+            1000,
+            1000
+          ]
+        },
+        {
+          "tick": 0,
+          "op": "SPATIAL_MATERIAL",
+          "id": "cloud_far_crown",
+          "preset": "MATTE",
+          "rgb": 11977422,
+          "finish": [
+            950,
+            0,
+            1000
+          ]
+        },
+        {
+          "tick": 0,
+          "op": "SPATIAL_OBJECT",
+          "id": "cloud_far_right",
+          "generator": "SPHERE",
+          "version": 1,
+          "params": [
+            1400000,
+            16
+          ],
+          "parent": "cloud_far",
+          "transform": [
+            1800000,
+            -300000,
+            -150000,
+            0,
+            0,
+            0,
+            1000,
+            880,
+            1000
+          ]
+        },
+        {
+          "tick": 0,
+          "op": "SPATIAL_MATERIAL",
+          "id": "cloud_far_right",
+          "preset": "MATTE",
+          "rgb": 11977422,
+          "finish": [
+            950,
+            0,
+            1000
+          ]
+        },
+        {
+          "tick": 0,
+          "op": "SPATIAL_OBJECT",
+          "id": "cloud_near",
+          "generator": "GROUP",
+          "version": 1,
+          "params": [],
           "parent": null,
           "transform": [
-            -7500000,
+            12500000,
             -2600000,
-            3000000,
+            -6000000,
             0,
             0,
             0,
-            1400,
-            700,
+            850,
+            663,
+            765
+          ]
+        },
+        {
+          "tick": 0,
+          "op": "SPATIAL_OBJECT",
+          "id": "cloud_near_left",
+          "generator": "SPHERE",
+          "version": 1,
+          "params": [
+            1500000,
+            16
+          ],
+          "parent": "cloud_near",
+          "transform": [
+            -1700000,
+            -250000,
+            150000,
+            0,
+            0,
+            0,
+            1000,
+            900,
             1000
           ]
         },
         {
           "tick": 0,
           "op": "SPATIAL_MATERIAL",
-          "id": "cloud_b",
+          "id": "cloud_near_left",
           "preset": "MATTE",
-          "rgb": 16054524,
+          "rgb": 11977422,
           "finish": [
-            900,
+            950,
             0,
             1000
           ]
@@ -745,34 +856,69 @@
         {
           "tick": 0,
           "op": "SPATIAL_OBJECT",
-          "id": "cloud_c",
+          "id": "cloud_near_crown",
           "generator": "SPHERE",
           "version": 1,
           "params": [
-            1700000,
-            12
+            2100000,
+            18
           ],
-          "parent": null,
+          "parent": "cloud_near",
           "transform": [
-            9000000,
-            -4000000,
-            -5000000,
+            0,
+            250000,
             0,
             0,
             0,
-            2000,
-            600,
+            0,
+            1000,
+            1000,
             1000
           ]
         },
         {
           "tick": 0,
           "op": "SPATIAL_MATERIAL",
-          "id": "cloud_c",
+          "id": "cloud_near_crown",
           "preset": "MATTE",
-          "rgb": 15397882,
+          "rgb": 11977422,
           "finish": [
-            900,
+            950,
+            0,
+            1000
+          ]
+        },
+        {
+          "tick": 0,
+          "op": "SPATIAL_OBJECT",
+          "id": "cloud_near_right",
+          "generator": "SPHERE",
+          "version": 1,
+          "params": [
+            1400000,
+            16
+          ],
+          "parent": "cloud_near",
+          "transform": [
+            1800000,
+            -300000,
+            -150000,
+            0,
+            0,
+            0,
+            1000,
+            880,
+            1000
+          ]
+        },
+        {
+          "tick": 0,
+          "op": "SPATIAL_MATERIAL",
+          "id": "cloud_near_right",
+          "preset": "MATTE",
+          "rgb": 11977422,
+          "finish": [
+            950,
             0,
             1000
           ]
@@ -839,28 +985,28 @@
           "tick": 70,
           "op": "SPATIAL_LABEL",
           "id": "right_engine",
-          "text": "High-bypass turbofan: a large fan surrounding a gas-turbine core.",
+          "text": "High-bypass turbofan: a large fan around a gas-turbine core.",
           "duration": 80
         },
         {
           "tick": 150,
           "op": "SPATIAL_LABEL",
           "id": "right_wing",
-          "text": "Wings generate lift. Engines primarily provide thrust.",
+          "text": "Wings generate lift. Engines provide thrust.",
           "duration": 70
         },
         {
           "tick": 220,
           "op": "SPATIAL_LABEL",
           "id": "left_fan",
-          "text": "The rotating fan accelerates a large mass of air rearwards.",
+          "text": "The fan accelerates a large mass of air rearwards.",
           "duration": 70
         },
         {
           "tick": 290,
           "op": "SPATIAL_LABEL",
           "id": "right_engine",
-          "text": "Illustrative 3D reconstruction. Dimensions, speeds and motion are schematic.",
+          "text": "Illustrative 3D reconstruction. Sizes and speeds are schematic.",
           "duration": 70
         }
       ]
@@ -1581,7 +1727,7 @@
           "tick": 290,
           "op": "SPATIAL_LABEL",
           "id": "nacelle",
-          "text": "The nacelle encloses the engine. Actual factory manufacturing and certification are not depicted.",
+          "text": "The nacelle encloses the engine. Manufacturing is not depicted.",
           "duration": 70
         }
       ]
@@ -1947,7 +2093,7 @@
           "tick": 0,
           "op": "SPATIAL_LABEL",
           "id": "fan",
-          "text": "Stage 1: The intake guides atmospheric air towards the rotating fan.",
+          "text": "Stage 1: the intake guides air towards the rotating fan.",
           "duration": 70
         },
         {
@@ -1966,7 +2112,7 @@
           "tick": 70,
           "op": "SPATIAL_LABEL",
           "id": "inlet_air",
-          "text": "Moving markers represent the direction of airflow, not individual molecules.",
+          "text": "Markers show the direction of airflow, not single molecules.",
           "duration": 60
         },
         {
@@ -2041,7 +2187,7 @@
           "tick": 230,
           "op": "SPATIAL_LABEL",
           "id": "core_casing",
-          "text": "Core stream: a smaller portion enters the compressor and combustion system.",
+          "text": "Core stream: a smaller part enters the compressor and combustor.",
           "duration": 90
         },
         {
@@ -2084,7 +2230,7 @@
           "tick": 320,
           "op": "SPATIAL_LABEL",
           "id": "fan",
-          "text": "In a high-bypass turbofan, the bypass stream typically provides most of the thrust.",
+          "text": "In a high-bypass turbofan the bypass stream gives most of the thrust.",
           "duration": 80
         }
       ]
@@ -2099,14 +2245,14 @@
           "op": "SPATIAL_CAMERA",
           "projection": "PERSPECTIVE",
           "eye": [
-            8000000,
-            4000000,
-            -8000000
+            7600000,
+            1800000,
+            -1900000
           ],
           "lookAt": [
             0,
             0,
-            0
+            -200000
           ],
           "lens": 430
         },
@@ -2645,15 +2791,23 @@
             0,
             1000,
             0,
-            370
+            250
           ]
         },
         {
           "tick": 0,
           "op": "SPATIAL_LABEL",
           "id": "rotor1",
-          "text": "Stage 2: Axial compression. Rotating blades transfer mechanical energy into the airflow.",
+          "text": "Stage 2: rotating blades add energy to the airflow.",
           "duration": 80
+        },
+        {
+          "tick": 40,
+          "op": "SPATIAL_TRACK",
+          "id": "compressor_casing",
+          "track": "HIDE",
+          "duration": 0,
+          "params": []
         },
         {
           "tick": 50,
@@ -2671,28 +2825,36 @@
           "tick": 80,
           "op": "SPATIAL_LABEL",
           "id": "stator1",
-          "text": "Stationary guide vanes redirect airflow and help convert velocity into static pressure.",
+          "text": "Guide vanes redirect the flow and turn speed into pressure.",
           "duration": 80
         },
         {
           "tick": 160,
           "op": "SPATIAL_LABEL",
           "id": "rotor3",
-          "text": "Repeated rotor-stator stages progressively raise the air pressure.",
+          "text": "Repeated rotor-stator stages raise the air pressure.",
           "duration": 80
         },
         {
           "tick": 240,
           "op": "SPATIAL_LABEL",
           "id": "rotor5",
-          "text": "Compressed air leaves at higher pressure and generally higher temperature.",
+          "text": "Air leaves at higher pressure and usually higher temperature.",
           "duration": 80
+        },
+        {
+          "tick": 300,
+          "op": "SPATIAL_TRACK",
+          "id": "compressor_casing",
+          "track": "SHOW",
+          "duration": 0,
+          "params": []
         },
         {
           "tick": 320,
           "op": "SPATIAL_LABEL",
           "id": "compressor_casing",
-          "text": "Actual blade geometry, stage counts and pressure ratios vary by engine. Air marker motion is illustrative.",
+          "text": "Cutaway: the casing is drawn back. Stage counts vary by engine.",
           "duration": 80
         }
       ]
@@ -3230,7 +3392,7 @@
           "tick": 120,
           "op": "SPATIAL_LABEL",
           "id": "fuel_system",
-          "text": "A controlled supply of aviation fuel mixes with part of the compressed air.",
+          "text": "A controlled fuel supply mixes with part of the compressed air.",
           "duration": 70
         },
         {
@@ -3257,14 +3419,14 @@
           "tick": 190,
           "op": "SPATIAL_LABEL",
           "id": "combustion_zone",
-          "text": "Normal operation uses continuous combustion, rather than repeated piston-engine explosions.",
+          "text": "Combustion is continuous, not repeated piston-engine explosions.",
           "duration": 70
         },
         {
           "tick": 260,
           "op": "SPATIAL_LABEL",
           "id": "heated_gas",
-          "text": "Heat addition raises gas temperature. Real combustors also have pressure losses.",
+          "text": "Heat raises the gas temperature. Real combustors also lose pressure.",
           "duration": 40
         },
         {
@@ -3299,7 +3461,7 @@
           "tick": 300,
           "op": "SPATIAL_LABEL",
           "id": "liner",
-          "text": "Additional air supports temperature management. Hot gas then enters the turbine. This is not a combustion simulation.",
+          "text": "Extra air manages temperature. Hot gas then enters the turbine.",
           "duration": 80
         }
       ]
@@ -3307,24 +3469,661 @@
     {
       "id": "turbine_and_spools",
       "title": "Turbine and spools",
-      "durationTicks": 400,
+      "durationTicks": 240,
       "events": [
+        {
+          "tick": 0,
+          "op": "SPATIAL_OBJECT",
+          "id": "lp_spool",
+          "generator": "GROUP",
+          "version": 1,
+          "params": [],
+          "parent": null,
+          "transform": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            1000,
+            1000,
+            1000
+          ]
+        },
+        {
+          "tick": 0,
+          "op": "SPATIAL_OBJECT",
+          "id": "lp_shaft",
+          "generator": "CYLINDER",
+          "version": 1,
+          "params": [
+            140000,
+            8400000,
+            18
+          ],
+          "parent": "lp_spool",
+          "transform": [
+            0,
+            0,
+            0,
+            900,
+            0,
+            0,
+            1000,
+            1000,
+            1000
+          ]
+        },
+        {
+          "tick": 0,
+          "op": "SPATIAL_MATERIAL",
+          "id": "lp_shaft",
+          "preset": "METAL",
+          "rgb": 4357289,
+          "finish": [
+            300,
+            1000,
+            1000
+          ]
+        },
+        {
+          "tick": 0,
+          "op": "SPATIAL_OBJECT",
+          "id": "fan",
+          "generator": "TURBINE",
+          "version": 1,
+          "params": [
+            20,
+            1650000,
+            300000
+          ],
+          "parent": "lp_spool",
+          "transform": [
+            0,
+            0,
+            -4000000,
+            0,
+            0,
+            0,
+            1000,
+            1000,
+            1000
+          ]
+        },
+        {
+          "tick": 0,
+          "op": "SPATIAL_MATERIAL",
+          "id": "fan",
+          "preset": "METAL",
+          "rgb": 4357289,
+          "finish": [
+            300,
+            1000,
+            1000
+          ]
+        },
+        {
+          "tick": 0,
+          "op": "SPATIAL_OBJECT",
+          "id": "lp_compressor",
+          "generator": "TURBINE",
+          "version": 1,
+          "params": [
+            18,
+            950000,
+            250000
+          ],
+          "parent": "lp_spool",
+          "transform": [
+            0,
+            0,
+            -2700000,
+            0,
+            0,
+            0,
+            1000,
+            1000,
+            1000
+          ]
+        },
+        {
+          "tick": 0,
+          "op": "SPATIAL_MATERIAL",
+          "id": "lp_compressor",
+          "preset": "METAL",
+          "rgb": 4357289,
+          "finish": [
+            300,
+            1000,
+            1000
+          ]
+        },
+        {
+          "tick": 0,
+          "op": "SPATIAL_OBJECT",
+          "id": "lp_turbine1",
+          "generator": "TURBINE",
+          "version": 1,
+          "params": [
+            24,
+            1000000,
+            280000
+          ],
+          "parent": "lp_spool",
+          "transform": [
+            0,
+            0,
+            3150000,
+            0,
+            0,
+            0,
+            1000,
+            1000,
+            1000
+          ]
+        },
+        {
+          "tick": 0,
+          "op": "SPATIAL_MATERIAL",
+          "id": "lp_turbine1",
+          "preset": "METAL",
+          "rgb": 4357289,
+          "finish": [
+            300,
+            1000,
+            1000
+          ]
+        },
+        {
+          "tick": 0,
+          "op": "SPATIAL_OBJECT",
+          "id": "lp_turbine2",
+          "generator": "TURBINE",
+          "version": 1,
+          "params": [
+            26,
+            1140000,
+            280000
+          ],
+          "parent": "lp_spool",
+          "transform": [
+            0,
+            0,
+            3800000,
+            0,
+            0,
+            0,
+            1000,
+            1000,
+            1000
+          ]
+        },
+        {
+          "tick": 0,
+          "op": "SPATIAL_MATERIAL",
+          "id": "lp_turbine2",
+          "preset": "METAL",
+          "rgb": 4357289,
+          "finish": [
+            300,
+            1000,
+            1000
+          ]
+        },
+        {
+          "tick": 0,
+          "op": "SPATIAL_OBJECT",
+          "id": "hp_spool",
+          "generator": "GROUP",
+          "version": 1,
+          "params": [],
+          "parent": null,
+          "transform": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            1000,
+            1000,
+            1000
+          ]
+        },
+        {
+          "tick": 0,
+          "op": "SPATIAL_OBJECT",
+          "id": "hp_shaft",
+          "generator": "CYLINDER",
+          "version": 1,
+          "params": [
+            290000,
+            3900000,
+            20
+          ],
+          "parent": "hp_spool",
+          "transform": [
+            0,
+            0,
+            0,
+            900,
+            0,
+            0,
+            1000,
+            1000,
+            1000
+          ]
+        },
+        {
+          "tick": 0,
+          "op": "SPATIAL_MATERIAL",
+          "id": "hp_shaft",
+          "preset": "GLASS",
+          "rgb": 14198364,
+          "finish": [
+            80,
+            0,
+            450
+          ]
+        },
+        {
+          "tick": 0,
+          "op": "SPATIAL_OBJECT",
+          "id": "hp_compressor1",
+          "generator": "TURBINE",
+          "version": 1,
+          "params": [
+            20,
+            870000,
+            220000
+          ],
+          "parent": "hp_spool",
+          "transform": [
+            0,
+            0,
+            -1900000,
+            0,
+            0,
+            0,
+            1000,
+            1000,
+            1000
+          ]
+        },
+        {
+          "tick": 0,
+          "op": "SPATIAL_MATERIAL",
+          "id": "hp_compressor1",
+          "preset": "METAL",
+          "rgb": 13738074,
+          "finish": [
+            300,
+            1000,
+            1000
+          ]
+        },
+        {
+          "tick": 0,
+          "op": "SPATIAL_OBJECT",
+          "id": "hp_compressor2",
+          "generator": "TURBINE",
+          "version": 1,
+          "params": [
+            22,
+            780000,
+            220000
+          ],
+          "parent": "hp_spool",
+          "transform": [
+            0,
+            0,
+            -1400000,
+            0,
+            0,
+            0,
+            1000,
+            1000,
+            1000
+          ]
+        },
+        {
+          "tick": 0,
+          "op": "SPATIAL_MATERIAL",
+          "id": "hp_compressor2",
+          "preset": "METAL",
+          "rgb": 13738074,
+          "finish": [
+            300,
+            1000,
+            1000
+          ]
+        },
+        {
+          "tick": 0,
+          "op": "SPATIAL_OBJECT",
+          "id": "hp_compressor3",
+          "generator": "TURBINE",
+          "version": 1,
+          "params": [
+            24,
+            720000,
+            220000
+          ],
+          "parent": "hp_spool",
+          "transform": [
+            0,
+            0,
+            -900000,
+            0,
+            0,
+            0,
+            1000,
+            1000,
+            1000
+          ]
+        },
+        {
+          "tick": 0,
+          "op": "SPATIAL_MATERIAL",
+          "id": "hp_compressor3",
+          "preset": "METAL",
+          "rgb": 13738074,
+          "finish": [
+            300,
+            1000,
+            1000
+          ]
+        },
+        {
+          "tick": 0,
+          "op": "SPATIAL_OBJECT",
+          "id": "hp_turbine1",
+          "generator": "TURBINE",
+          "version": 1,
+          "params": [
+            22,
+            770000,
+            250000
+          ],
+          "parent": "hp_spool",
+          "transform": [
+            0,
+            0,
+            1450000,
+            0,
+            0,
+            0,
+            1000,
+            1000,
+            1000
+          ]
+        },
+        {
+          "tick": 0,
+          "op": "SPATIAL_MATERIAL",
+          "id": "hp_turbine1",
+          "preset": "METAL",
+          "rgb": 13738074,
+          "finish": [
+            300,
+            1000,
+            1000
+          ]
+        },
+        {
+          "tick": 0,
+          "op": "SPATIAL_OBJECT",
+          "id": "hp_turbine2",
+          "generator": "TURBINE",
+          "version": 1,
+          "params": [
+            24,
+            850000,
+            250000
+          ],
+          "parent": "hp_spool",
+          "transform": [
+            0,
+            0,
+            2000000,
+            0,
+            0,
+            0,
+            1000,
+            1000,
+            1000
+          ]
+        },
+        {
+          "tick": 0,
+          "op": "SPATIAL_MATERIAL",
+          "id": "hp_turbine2",
+          "preset": "METAL",
+          "rgb": 13738074,
+          "finish": [
+            300,
+            1000,
+            1000
+          ]
+        },
+        {
+          "tick": 0,
+          "op": "SPATIAL_OBJECT",
+          "id": "combustion_chamber",
+          "generator": "CYLINDER",
+          "version": 1,
+          "params": [
+            850000,
+            1350000,
+            28
+          ],
+          "parent": null,
+          "transform": [
+            0,
+            0,
+            250000,
+            900,
+            0,
+            0,
+            1000,
+            1000,
+            1000
+          ]
+        },
+        {
+          "tick": 0,
+          "op": "SPATIAL_MATERIAL",
+          "id": "combustion_chamber",
+          "preset": "GLASS",
+          "rgb": 15697225,
+          "finish": [
+            80,
+            0,
+            250
+          ]
+        },
+        {
+          "tick": 0,
+          "op": "SPATIAL_OBJECT",
+          "id": "hp_gas",
+          "generator": "RADIAL",
+          "version": 1,
+          "params": [
+            3,
+            6,
+            560000,
+            2,
+            85000,
+            8
+          ],
+          "parent": null,
+          "transform": [
+            0,
+            0,
+            800000,
+            0,
+            0,
+            0,
+            1000,
+            1000,
+            1000
+          ]
+        },
+        {
+          "tick": 0,
+          "op": "SPATIAL_MATERIAL",
+          "id": "hp_gas",
+          "preset": "EMISSIVE",
+          "rgb": 16743473,
+          "finish": [
+            500,
+            0,
+            1000
+          ]
+        },
+        {
+          "tick": 0,
+          "op": "SPATIAL_OBJECT",
+          "id": "lp_gas",
+          "generator": "RADIAL",
+          "version": 1,
+          "params": [
+            3,
+            6,
+            660000,
+            2,
+            85000,
+            8
+          ],
+          "parent": null,
+          "transform": [
+            0,
+            0,
+            2350000,
+            0,
+            0,
+            0,
+            1000,
+            1000,
+            1000
+          ]
+        },
+        {
+          "tick": 0,
+          "op": "SPATIAL_MATERIAL",
+          "id": "lp_gas",
+          "preset": "EMISSIVE",
+          "rgb": 16757068,
+          "finish": [
+            500,
+            0,
+            1000
+          ]
+        },
         {
           "tick": 0,
           "op": "SPATIAL_CAMERA",
           "projection": "PERSPECTIVE",
           "eye": [
-            11000000,
-            5000000,
-            -10000000
+            10500000,
+            2800000,
+            -1500000
           ],
           "lookAt": [
             0,
             0,
-            0
+            -200000
           ],
-          "lens": 490
+          "lens": 430
         },
+        {
+          "tick": 0,
+          "op": "SPATIAL_TRACK",
+          "id": "lp_spool",
+          "track": "SPIN",
+          "duration": 240,
+          "params": [
+            0,
+            0,
+            1000,
+            36000
+          ]
+        },
+        {
+          "tick": 0,
+          "op": "SPATIAL_TRACK",
+          "id": "hp_spool",
+          "track": "SPIN",
+          "duration": 240,
+          "params": [
+            0,
+            0,
+            1000,
+            72000
+          ]
+        },
+        {
+          "tick": 0,
+          "op": "SPATIAL_TRACK",
+          "id": "lp_gas",
+          "track": "HIDE",
+          "duration": 0,
+          "params": []
+        },
+        {
+          "tick": 0,
+          "op": "SPATIAL_TRACK",
+          "id": null,
+          "track": "ORBIT",
+          "duration": 240,
+          "params": [
+            0,
+            1000,
+            0,
+            220
+          ]
+        },
+        {
+          "tick": 0,
+          "op": "SPATIAL_LABEL",
+          "id": "hp_turbine1",
+          "text": "Stage 4: hot gas expands through the turbines and turns their blades.",
+          "duration": 80
+        },
+        {
+          "tick": 20,
+          "op": "SPATIAL_TRACK",
+          "id": "hp_gas",
+          "track": "MOVE",
+          "duration": 140,
+          "params": [
+            0,
+            0,
+            2350000
+          ]
+        },
+        {
+          "tick": 85,
+          "op": "SPATIAL_LABEL",
+          "id": "hp_compressor2",
+          "text": "The high-pressure turbine drives the high-pressure compressor.",
+          "duration": 75
+        },
+        {
+          "tick": 162,
+          "op": "SPATIAL_LABEL",
+          "id": "lp_turbine1",
+          "text": "The low-pressure turbine drives the fan and low-pressure compressor.",
+          "duration": 78
+        }
+      ]
+    },
+    {
+      "id": "turbine_close_up",
+      "title": "Turbine close-up: the two spools",
+      "durationTicks": 160,
+      "events": [
         {
           "tick": 0,
           "op": "SPATIAL_OBJECT",
@@ -3878,9 +4677,73 @@
         {
           "tick": 0,
           "op": "SPATIAL_TRACK",
+          "id": "fan",
+          "track": "HIDE",
+          "duration": 0,
+          "params": []
+        },
+        {
+          "tick": 0,
+          "op": "SPATIAL_TRACK",
+          "id": "lp_compressor",
+          "track": "HIDE",
+          "duration": 0,
+          "params": []
+        },
+        {
+          "tick": 0,
+          "op": "SPATIAL_TRACK",
+          "id": "hp_compressor1",
+          "track": "HIDE",
+          "duration": 0,
+          "params": []
+        },
+        {
+          "tick": 0,
+          "op": "SPATIAL_TRACK",
+          "id": "hp_compressor2",
+          "track": "HIDE",
+          "duration": 0,
+          "params": []
+        },
+        {
+          "tick": 0,
+          "op": "SPATIAL_TRACK",
+          "id": "hp_compressor3",
+          "track": "HIDE",
+          "duration": 0,
+          "params": []
+        },
+        {
+          "tick": 0,
+          "op": "SPATIAL_TRACK",
+          "id": "combustion_chamber",
+          "track": "HIDE",
+          "duration": 0,
+          "params": []
+        },
+        {
+          "tick": 0,
+          "op": "SPATIAL_CAMERA",
+          "projection": "PERSPECTIVE",
+          "eye": [
+            8200000,
+            2400000,
+            2000000
+          ],
+          "lookAt": [
+            0,
+            -300000,
+            2200000
+          ],
+          "lens": 420
+        },
+        {
+          "tick": 0,
+          "op": "SPATIAL_TRACK",
           "id": "lp_spool",
           "track": "SPIN",
-          "duration": 400,
+          "duration": 160,
           "params": [
             0,
             0,
@@ -3893,7 +4756,7 @@
           "op": "SPATIAL_TRACK",
           "id": "hp_spool",
           "track": "SPIN",
-          "duration": 400,
+          "duration": 160,
           "params": [
             0,
             0,
@@ -3904,7 +4767,7 @@
         {
           "tick": 0,
           "op": "SPATIAL_TRACK",
-          "id": "lp_gas",
+          "id": "hp_gas",
           "track": "HIDE",
           "duration": 0,
           "params": []
@@ -3914,69 +4777,27 @@
           "op": "SPATIAL_TRACK",
           "id": null,
           "track": "ORBIT",
-          "duration": 380,
+          "duration": 160,
           "params": [
             0,
             1000,
             0,
-            550
+            180
           ]
         },
         {
           "tick": 0,
           "op": "SPATIAL_LABEL",
-          "id": "hp_turbine1",
-          "text": "Stage 4: Hot gas expands through turbine stages, transferring energy to their rotating blades.",
-          "duration": 80
-        },
-        {
-          "tick": 20,
-          "op": "SPATIAL_TRACK",
-          "id": "hp_gas",
-          "track": "MOVE",
-          "duration": 180,
-          "params": [
-            0,
-            0,
-            2350000
-          ]
-        },
-        {
-          "tick": 80,
-          "op": "SPATIAL_LABEL",
-          "id": "hp_compressor2",
-          "text": "The high-pressure turbine drives the high-pressure compressor through its own shaft.",
-          "duration": 80
-        },
-        {
-          "tick": 160,
-          "op": "SPATIAL_LABEL",
           "id": "lp_turbine1",
-          "text": "The low-pressure turbine drives the fan and low-pressure compressor.",
-          "duration": 80
+          "text": "Closer in: the turbine stages turn two separate shafts.",
+          "duration": 52
         },
         {
-          "tick": 200,
-          "op": "SPATIAL_TRACK",
-          "id": "hp_gas",
-          "track": "HIDE",
-          "duration": 0,
-          "params": []
-        },
-        {
-          "tick": 200,
-          "op": "SPATIAL_TRACK",
-          "id": "lp_gas",
-          "track": "SHOW",
-          "duration": 0,
-          "params": []
-        },
-        {
-          "tick": 200,
+          "tick": 10,
           "op": "SPATIAL_TRACK",
           "id": "lp_gas",
           "track": "MOVE",
-          "duration": 180,
+          "duration": 120,
           "params": [
             0,
             0,
@@ -3984,18 +4805,42 @@
           ]
         },
         {
-          "tick": 240,
-          "op": "SPATIAL_LABEL",
-          "id": "hp_shaft",
-          "text": "Two concentric shafts form independent rotating assemblies called spools.",
-          "duration": 70
+          "tick": 55,
+          "op": "SPATIAL_TRACK",
+          "id": "hp_spool",
+          "track": "MOVE",
+          "duration": 45,
+          "params": [
+            0,
+            -1000000,
+            0
+          ]
         },
         {
-          "tick": 310,
+          "tick": 55,
           "op": "SPATIAL_LABEL",
-          "id": "fan",
-          "text": "A two-spool architecture is shown. Rotation is slowed for explanation; actual speeds and ratios are not represented.",
-          "duration": 90
+          "id": "hp_shaft",
+          "text": "Two concentric shafts form separate assemblies called spools.",
+          "duration": 58
+        },
+        {
+          "tick": 115,
+          "op": "SPATIAL_TRACK",
+          "id": "hp_spool",
+          "track": "MOVE",
+          "duration": 45,
+          "params": [
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "tick": 115,
+          "op": "SPATIAL_LABEL",
+          "id": "lp_shaft",
+          "text": "Two spools are shown. Rotation is slowed; real speeds are not given.",
+          "duration": 45
         }
       ]
     },
@@ -4520,7 +5365,7 @@
           "tick": 0,
           "op": "SPATIAL_LABEL",
           "id": "core_nozzle",
-          "text": "Stage 5: Exhaust nozzles discharge the engine's airflow rearwards.",
+          "text": "Stage 5: the nozzles discharge the engine's airflow rearwards.",
           "duration": 70
         },
         {
@@ -4558,7 +5403,7 @@
           "tick": 140,
           "op": "SPATIAL_LABEL",
           "id": "hot_stream",
-          "text": "Core exhaust: hot gas remaining after the turbines extract shaft power.",
+          "text": "Core exhaust: hot gas left after the turbines take shaft power.",
           "duration": 80
         },
         {
@@ -4629,14 +5474,14 @@
           "tick": 240,
           "op": "SPATIAL_LABEL",
           "id": "thrust_arrow_head",
-          "text": "Forward thrust results from the rearward change in airflow momentum and any nozzle pressure contribution.",
+          "text": "Thrust comes from the rearward change in airflow momentum.",
           "duration": 80
         },
         {
           "tick": 320,
           "op": "SPATIAL_LABEL",
           "id": "engine_shell",
-          "text": "The markers show flow direction only, not measured velocities, mass flow or thrust.",
+          "text": "Markers show flow direction only, not measured speeds or thrust.",
           "duration": 60
         }
       ]
@@ -4651,14 +5496,14 @@
           "op": "SPATIAL_CAMERA",
           "projection": "PERSPECTIVE",
           "eye": [
-            18000000,
-            8000000,
-            -20000000
+            12500000,
+            5500000,
+            -14000000
           ],
           "lookAt": [
             0,
-            0,
-            0
+            -500000,
+            1000000
           ],
           "lens": 490
         },
@@ -5512,34 +6357,54 @@
         {
           "tick": 0,
           "op": "SPATIAL_OBJECT",
-          "id": "cloud_left",
+          "id": "cloud_far",
+          "generator": "GROUP",
+          "version": 1,
+          "params": [],
+          "parent": null,
+          "transform": [
+            -12000000,
+            -2000000,
+            -6000000,
+            0,
+            0,
+            0,
+            950,
+            741,
+            855
+          ]
+        },
+        {
+          "tick": 0,
+          "op": "SPATIAL_OBJECT",
+          "id": "cloud_far_left",
           "generator": "SPHERE",
           "version": 1,
           "params": [
-            1700000,
-            12
+            1500000,
+            16
           ],
-          "parent": null,
+          "parent": "cloud_far",
           "transform": [
-            -9000000,
-            -3000000,
-            -3000000,
+            -1700000,
+            -250000,
+            150000,
             0,
             0,
             0,
-            2000,
-            650,
+            1000,
+            900,
             1000
           ]
         },
         {
           "tick": 0,
           "op": "SPATIAL_MATERIAL",
-          "id": "cloud_left",
+          "id": "cloud_far_left",
           "preset": "MATTE",
-          "rgb": 15595004,
+          "rgb": 11977422,
           "finish": [
-            900,
+            950,
             0,
             1000
           ]
@@ -5547,34 +6412,194 @@
         {
           "tick": 0,
           "op": "SPATIAL_OBJECT",
-          "id": "cloud_right",
+          "id": "cloud_far_crown",
           "generator": "SPHERE",
           "version": 1,
           "params": [
-            1800000,
-            12
+            2100000,
+            18
           ],
-          "parent": null,
+          "parent": "cloud_far",
           "transform": [
-            9000000,
-            -3800000,
-            5000000,
+            0,
+            250000,
             0,
             0,
             0,
-            2000,
-            600,
+            0,
+            1000,
+            1000,
             1000
           ]
         },
         {
           "tick": 0,
           "op": "SPATIAL_MATERIAL",
-          "id": "cloud_right",
+          "id": "cloud_far_crown",
           "preset": "MATTE",
-          "rgb": 15595004,
+          "rgb": 11977422,
           "finish": [
+            950,
+            0,
+            1000
+          ]
+        },
+        {
+          "tick": 0,
+          "op": "SPATIAL_OBJECT",
+          "id": "cloud_far_right",
+          "generator": "SPHERE",
+          "version": 1,
+          "params": [
+            1400000,
+            16
+          ],
+          "parent": "cloud_far",
+          "transform": [
+            1800000,
+            -300000,
+            -150000,
+            0,
+            0,
+            0,
+            1000,
+            880,
+            1000
+          ]
+        },
+        {
+          "tick": 0,
+          "op": "SPATIAL_MATERIAL",
+          "id": "cloud_far_right",
+          "preset": "MATTE",
+          "rgb": 11977422,
+          "finish": [
+            950,
+            0,
+            1000
+          ]
+        },
+        {
+          "tick": 0,
+          "op": "SPATIAL_OBJECT",
+          "id": "cloud_near",
+          "generator": "GROUP",
+          "version": 1,
+          "params": [],
+          "parent": null,
+          "transform": [
+            13000000,
+            -2800000,
+            7000000,
+            0,
+            0,
+            0,
             900,
+            702,
+            810
+          ]
+        },
+        {
+          "tick": 0,
+          "op": "SPATIAL_OBJECT",
+          "id": "cloud_near_left",
+          "generator": "SPHERE",
+          "version": 1,
+          "params": [
+            1500000,
+            16
+          ],
+          "parent": "cloud_near",
+          "transform": [
+            -1700000,
+            -250000,
+            150000,
+            0,
+            0,
+            0,
+            1000,
+            900,
+            1000
+          ]
+        },
+        {
+          "tick": 0,
+          "op": "SPATIAL_MATERIAL",
+          "id": "cloud_near_left",
+          "preset": "MATTE",
+          "rgb": 11977422,
+          "finish": [
+            950,
+            0,
+            1000
+          ]
+        },
+        {
+          "tick": 0,
+          "op": "SPATIAL_OBJECT",
+          "id": "cloud_near_crown",
+          "generator": "SPHERE",
+          "version": 1,
+          "params": [
+            2100000,
+            18
+          ],
+          "parent": "cloud_near",
+          "transform": [
+            0,
+            250000,
+            0,
+            0,
+            0,
+            0,
+            1000,
+            1000,
+            1000
+          ]
+        },
+        {
+          "tick": 0,
+          "op": "SPATIAL_MATERIAL",
+          "id": "cloud_near_crown",
+          "preset": "MATTE",
+          "rgb": 11977422,
+          "finish": [
+            950,
+            0,
+            1000
+          ]
+        },
+        {
+          "tick": 0,
+          "op": "SPATIAL_OBJECT",
+          "id": "cloud_near_right",
+          "generator": "SPHERE",
+          "version": 1,
+          "params": [
+            1400000,
+            16
+          ],
+          "parent": "cloud_near",
+          "transform": [
+            1800000,
+            -300000,
+            -150000,
+            0,
+            0,
+            0,
+            1000,
+            880,
+            1000
+          ]
+        },
+        {
+          "tick": 0,
+          "op": "SPATIAL_MATERIAL",
+          "id": "cloud_near_right",
+          "preset": "MATTE",
+          "rgb": 11977422,
+          "finish": [
+            950,
             0,
             1000
           ]
@@ -5686,7 +6711,7 @@
           "tick": 0,
           "op": "SPATIAL_LABEL",
           "id": "right_fan",
-          "text": "Complete operating cycle: the fan draws air into the engine and accelerates the bypass stream.",
+          "text": "Complete cycle: the fan draws air in and accelerates the bypass stream.",
           "duration": 60
         },
         {
@@ -5731,7 +6756,7 @@
           "tick": 160,
           "op": "SPATIAL_LABEL",
           "id": "right_turbine",
-          "text": "The turbines extract shaft power to sustain fan and compressor rotation.",
+          "text": "The turbines extract shaft power to keep fan and compressor turning.",
           "duration": 50
         },
         {
@@ -5745,7 +6770,7 @@
           "tick": 260,
           "op": "SPATIAL_LABEL",
           "id": "fuselage",
-          "text": "A turbofan converts fuel energy into shaft power and airflow momentum. This five-minute lesson illustrates the principal components and operating cycle.",
+          "text": "A turbofan turns fuel energy into shaft power and airflow momentum.",
           "duration": 60
         }
       ]

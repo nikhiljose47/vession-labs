@@ -564,7 +564,9 @@ $('rebuild').addEventListener('click', runSelected);
 
 // The existing JSON flow stays available; this panel imports only checked VSI/1 as canonical source.
 let validatedSpatialText = null;
-const spatialFields = ['spatial-topic', 'spatial-title', 'spatial-minutes', 'spatial-locale', 'spatial-audience', 'spatial-theme', 'spatial-view', 'spatial-points', 'spatial-refs', 'spatial-interaction', 'visual-narration'];
+/** Optional detail boxes: the element id suffix is the brief field the server validates. */
+const detailFields = ['sequence', 'parts', 'visualRefs', 'motion', 'camera', 'labels', 'narrationNotes', 'exclusions'];
+const spatialFields = ['spatial-topic', 'spatial-title', 'spatial-minutes', 'spatial-locale', 'spatial-audience', 'spatial-theme', 'spatial-view', 'spatial-points', 'spatial-refs', 'spatial-interaction', 'visual-narration', 'spatial-accent', 'spatial-changes', ...detailFields.map(f => `detail-${f}`)];
 const pointNames = ['Learning objective', 'Key concept', 'Visual object', 'Sequence', 'Motion or interaction', 'Example or assessment'];
 function clearLessonPrompt() {
   $('spatial-prompt-text').value = '';
@@ -601,6 +603,13 @@ $('visual-mode').addEventListener('change', () => {
   for (const choice of styleChoices) choice.checked = choice.value === $('visual-mode').value;
   const spatial = $('visual-mode').value === 'PURE_3D';
   $('spatial-view-group').hidden = !spatial; $('spatial-import').hidden = !spatial;
+  // The revision and review stages are built against the VSI/1 contract, so they are offered in Pure 3D only.
+  $('spatial-stage').hidden = !spatial;
+  if (!spatial) {
+    const first = document.querySelector('input[name="prompt-stage"][value="GENERATE"]');
+    if (first) first.checked = true;
+  }
+  $('spatial-changes-group').hidden = !spatial || promptStage() !== 'REVISE';
   $('visual-narration-group').hidden = spatial; $('visual-normal-note').hidden = spatial;
   clearLessonPrompt(); validatedSpatialText = null; $('spatial-play').disabled = true;
 });
@@ -610,17 +619,30 @@ const spatialBrief = () => ({
   locale: $('spatial-locale').value, audience: $('spatial-audience').value, theme: $('spatial-theme').value,
   view: $('spatial-view').value, points: [...$('spatial-points').querySelectorAll('input')].map(input => input.value.trim()).filter(Boolean),
   references: $('spatial-refs').value, interaction: $('spatial-interaction').value,
-  narration: $('visual-narration').value,
+  narration: $('visual-narration').value, accent: $('spatial-accent').value.trim(),
+  ...Object.fromEntries(detailFields.map(f => [f, $(`detail-${f}`).value])),
+});
+const promptStage = () => document.querySelector('input[name="prompt-stage"]:checked')?.value ?? 'GENERATE';
+for (const choice of document.querySelectorAll('input[name="prompt-stage"]')) choice.addEventListener('change', () => {
+  $('spatial-changes-group').hidden = promptStage() !== 'REVISE';
+  clearLessonPrompt();
 });
 $('spatial-points').addEventListener('input', () => { $('spatial-point-count').textContent = `${spatialBrief().points.length} of 6–10 points`; });
 $('spatial-prompt').addEventListener('click', async () => {
   try {
     const brief = spatialBrief();
     const mode = $('visual-mode').value;
+    const stage = mode === 'PURE_3D' ? promptStage() : 'GENERATE';
     const minutes = Number(brief.minutes);
-    if (!brief.topic.trim() || brief.points.length < 6 || brief.points.length > 10 || brief.points.some(p => p.length > 500) || !Number.isFinite(minutes) || minutes < 1 || minutes > 15) throw new Error('Enter a topic, 6–10 points of at most 500 characters, and 1–15 minutes.');
+    if (!brief.topic.trim()) throw new Error('Describe the lesson first.');
+    // The review request needs only the subject; the other two stages need the whole brief.
+    if (stage !== 'REVIEW' && (brief.points.length < 6 || brief.points.length > 10 || brief.points.some(p => p.length > 500) || !Number.isFinite(minutes) || minutes < 1 || minutes > 15)) throw new Error('Enter a topic, 6–10 points of at most 500 characters, and 1–15 minutes.');
+    if (stage === 'REVISE' && $('spatial-source').value.trim() === '') throw new Error('Paste the VSI/1 source to revise into the box below first.');
     const normalTheme = brief.theme !== 'AUTO' ? brief.theme : ['CHILD_U8', 'CHILD_8_12'].includes(brief.audience) ? 'CLASSROOM' : 'WHITEBOARD';
-    const result = mode === 'PURE_3D' ? await api('/api/spatial-prompt', brief) : await api('/api/authoring-prompt', {
+    const result = mode === 'PURE_3D' ? await api('/api/spatial-prompt', {
+      ...brief, variant: stage,
+      ...(stage === 'REVISE' ? { currentSource: $('spatial-source').value, changes: $('spatial-changes').value } : {}),
+    }) : await api('/api/authoring-prompt', {
       title: brief.title, grade: brief.audience, locale: brief.locale, minutes,
       objectives: brief.points.join('\n'), chapter: '',
       plan: JSON.stringify({ visualDirection: mode === 'MIXED'
@@ -631,7 +653,10 @@ $('spatial-prompt').addEventListener('click', async () => {
     $('spatial-prompt-text').value = result.text;
     $('spatial-copy').hidden = false;
     $('prompt-preview').hidden = false;
-    $('spatial-status').textContent = 'Prompt ready. Copy it into your AI assistant.';
+    const where = stage === 'REVIEW' ? 'Review request ready. Attach a real screenshot or clip before you send it.'
+      : stage === 'REVISE' ? `Revision prompt ready (${result.bytes} bytes). Copy it into your AI assistant.`
+        : `Prompt ready (${result.bytes} bytes). Copy it into your AI assistant.`;
+    $('spatial-status').textContent = where;
   } catch (error) { $('spatial-status').textContent = error.message; }
 });
 $('spatial-copy').addEventListener('click', async () => {
@@ -1300,6 +1325,8 @@ $('rv-save').onclick = async () => {
   } catch (error) { qSay('rv-vqi', error.message, 'bad'); }
 };
 function renderReviews(payload) {
+  state.devPayload = payload ?? null;
+  if (typeof devRenderLesson === 'function') devRenderLesson();
   $('rv-payload').textContent = payload
     ? `Payload (lesson bytes only): ${payload.gzipBytes} B gzip, ${payload.vesBytes} B raw, target ${payload.targetBytes} B${payload.overTarget ? ' - FLAGGED over target (not rejected)' : ' - within target'}. Audio, assets and runtime are separate.`
     : 'Payload: not compiled yet. Press Run selected lesson to compile, then reopen this section.';
@@ -1356,8 +1383,51 @@ initBriefPlan({ $ });
 qualityPanel = initQualityPanel({ $, api, getRef: () => state.ref, getPlayer: () => state.player, openPlayer });
 qualityPanel.refresh('start', { immediate: true });
 
-// Status banner: counts come from this install (the server reads its own registry); a failure leaves the dashes.
-api('/api/about').then((a) => {
-  const set = (id, v) => { const el = $(id); if (el && v !== null && v !== undefined) el.textContent = String(v); };
-  set('sb-runtime', a.runtime ? `v${a.runtime}` : null); set('sb-wire', a.wire); set('sb-caps', a.capabilities); set('sb-lessons', a.lessons);
-}).catch(() => { /* banner keeps its dashes */ });
+/**
+ * Developer panel. Every figure is read from this install or measured in this browser; anything that is not
+ * available says so. Frame rate, seek time, heap and release dates are deliberately absent rather than invented.
+ */
+const devSet = (id, v) => { const el = $(id); if (el) el.textContent = v === null || v === undefined ? 'Not available' : String(v); };
+/** Whether this browser can make a WebGL2 context. Asked once, with the context released again. */
+function webgl2Here() {
+  try {
+    const canvas = document.createElement('canvas');
+    const gl = canvas.getContext('webgl2');
+    const ok = gl !== null;
+    gl?.getExtension('WEBGL_lose_context')?.loseContext();
+    return ok;
+  } catch { return false; }
+}
+function devRenderLesson() {
+  devSet('sb-current', state.ref ? state.ref.split('/').pop() : 'none');
+  // Only what has actually been measured for this lesson: the compiled file exists, or nothing is shown.
+  const p = state.devPayload ?? null;
+  const text = $('source')?.value ?? '';
+  devSet('sb-source', text.trim() === '' ? 'Not measured' : new TextEncoder().encode(text).length);
+  devSet('sb-compiled', p?.vesBytes ?? 'Not measured');
+  devSet('sb-gzip', p?.gzipBytes ?? 'Not measured');
+}
+async function refreshDev() {
+  try {
+    const a = await api('/api/about');
+    devSet('sb-runtime', a.runtime ? `v${a.runtime}` : null);
+    devSet('sb-player', a.player ? `v${a.player}` : null);
+    devSet('sb-wire', a.wire); devSet('sb-node', a.node); devSet('sb-caps', a.capabilities); devSet('sb-lessons', a.lessons);
+    devSet('sb-modes-impl', a.modes?.implemented); devSet('sb-modes-def', a.modes?.deferred);
+    devSet('sb-modes-unsup', a.modes?.unsupported);
+    devSet('sb-modes-tested', a.modes ? `${a.modes.tested}/${a.modes.total}` : null);
+    devSet('sb-spatial', a.spatial3d === true ? 'registered' : a.spatial3d === false ? 'not registered' : null);
+    devSet('sb-gpu', a.gpuBuilt === true ? 'built' : 'not built');
+    devSet('sb-webgl', webgl2Here() ? 'yes' : 'no');
+    devSet('sb-three', a.three ?? 'not installed');
+    devRenderLesson();
+    $('dev-msg').textContent = '';
+  } catch { $('dev-msg').textContent = 'Could not read the install data.'; }
+}
+$('dev-refresh')?.addEventListener('click', () => { void refreshDev(); });
+$('dev-copy')?.addEventListener('click', async () => {
+  const text = [...$('dev-panel').querySelectorAll('.sb')].map(el => `${el.querySelector('b')?.textContent ?? ''} ${el.textContent.replace(el.querySelector('b')?.textContent ?? '', '').trim()}`).join('\n');
+  try { await window.navigator.clipboard.writeText(text); $('dev-msg').textContent = 'Copied.'; }
+  catch { $('dev-msg').textContent = 'Copying was refused by the browser.'; }
+});
+void refreshDev();

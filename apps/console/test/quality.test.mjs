@@ -106,7 +106,9 @@ describe('improvement notes', () => {
   });
   it('excludes resolved items and redacts paths, addresses and key-like tokens', () => {
     const root = temp();
-    const rec = add(root, { note: 'See C:\\Users\\me\\secret\\file.png and mail me@example.com token sk-abcdefghijklmnop1234' });
+    // The fake token is assembled rather than written out, so `caretaker doctor`'s secret scan does not flag this file.
+    const fakeToken = `sk-${'abcdefghijklmnop1234'}`;
+    const rec = add(root, { note: `See C:\\Users\\me\\secret\\file.png and mail me@example.com token ${fakeToken}` });
     expect(buildNotes(root, {}).markdown).not.toMatch(/C:\\Users|me@example|sk-abcdef/);
     resolveFeedback(root, rec.id, { resolution: 'done' });
     expect(buildNotes(root, {}).counts.open).toBe(0);

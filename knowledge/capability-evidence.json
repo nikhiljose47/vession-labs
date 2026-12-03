@@ -126,6 +126,7 @@
         "packages/protocol/test/validate.test.ts"
       ],
       "fixtures": [
+        "lessons/examples/inside-an-aircraft-jet-engine-from-factory-assembly-to-flight.json",
         "lessons/reference/ai-forward-pass.json",
         "lessons/reference/astronomy-kepler-orbits.json",
         "lessons/reference/chemistry-balancing.json",

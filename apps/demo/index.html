@@ -71,7 +71,7 @@
           host.append(player);
           await player.load(lesson);
         } else {
-          player = mountPlayer(host, lesson, { loadGpu, annotation: true, ...(resolveAudioAsset ? { resolveAudioAsset, resolveModelAsset: resolveAudioAsset } : {}) });
+          player = mountPlayer(host, lesson, { loadGpu, annotation: true, ...(resolveAudioAsset ? { resolveAudioAsset, resolveModelAsset: resolveAudioAsset, resolveImageAsset: resolveAudioAsset } : {}) });
         }
         message.textContent = 'Ready. Start playback with the Play button. This demo loads no external assets.';
         host.addEventListener('error', (event) => {

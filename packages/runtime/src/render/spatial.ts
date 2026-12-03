@@ -1,8 +1,8 @@
-import { ObjectType, SPATIAL_GENERATOR_NAMES, SpatialGenerator, SpatialProjection } from '@vession/protocol';
+import { ObjectType, SPATIAL_GENERATOR_NAMES, SpatialGenerator, SpatialMaterial, SpatialProjection } from '@vession/protocol';
 import type { SpatialState } from '../state.js';
 import { sampleSpatial, worldMatrices, type SpatialCameraFrame, type SpatialFrame, type SpatialObjectFrame } from '../spatial/evaluate.js';
 import { buildSpatialMesh, type SpatialBuild, type SpatialMeshCache } from '../spatial/geometry.js';
-import { add, composeMat4, cross, dot, length, mulMat4, normalize, sub, type Mat4, type Vec3 } from '../spatial/math.js';
+import { add, composeMat4, cross, dot, length, mulMat4, normalize, sub, transformPoint, type Mat4, type Vec3 } from '../spatial/math.js';
 import type { ElementSpec } from './elements.js';
 import type { DiagramNode } from './plan.js';
 
@@ -37,6 +37,8 @@ export interface SpatialPlanOptions {
   view?: SpatialViewOffset | null;
   /** Objects a selection interaction targets: each carries a dashed ring that the player shows while it is active. */
   selectable?: ReadonlySet<number>;
+  /** Areas the 2D overlay occupies, in board units: labels keep off them. */
+  avoid?: readonly { x0: number; y0: number; x1: number; y1: number }[];
   /** Built meshes, shared across frames. A caller that draws many frames should pass one and clear it per scene. */
   cache?: SpatialMeshCache;
 }
@@ -158,7 +160,12 @@ const shadeOf = (tint: readonly [number, number, number], lambert: number): stri
 };
 
 /** Project one object's triangles. Back faces are dropped, triangles are clipped to the near plane, the rest sorted far to near. */
-function projectObject(build: SpatialBuild, objectWorld: Mat4, rig: Rig, lens: Lens, tint: readonly [number, number, number]): Projected {
+function projectObject(build: SpatialBuild, objectWorld: Mat4, rig: Rig, lens: Lens, tint: readonly [number, number, number], cut?: SpatialObjectFrame['cut']): Projected {
+  // The cut plane in view space (the view is rigid): keep n . p <= limit.
+  const plane = cut ? {
+    n: [dot(cut.normal, rig.right), dot(cut.normal, rig.up), -dot(cut.normal, rig.forward)] as Vec3,
+    limit: cut.offset - dot(cut.normal, rig.eye),
+  } : null;
   const polys: Poly[] = [];
   let box: Box | null = null;
   let depthSum = 0;
@@ -191,7 +198,8 @@ function projectObject(build: SpatialBuild, objectWorld: Mat4, rig: Rig, lens: L
       const facing = lens.perspective
         ? gx * (vx[0]! + vx[1]! + vx[2]!) + gy * (vy[0]! + vy[1]! + vy[2]!) + gz * (vz[0]! + vz[1]! + vz[2]!) < 0
         : gz > 0;
-      if (!facing) continue;
+      // A cut object shows its inside, drawn in the darkest shade.
+      if (!facing && !plane) continue;
 
       // Clip against the near plane (perspective only): a corner behind the camera has no image.
       let n = 3;
@@ -210,13 +218,27 @@ function projectObject(build: SpatialBuild, objectWorld: Mat4, rig: Rig, lens: L
         }
         for (let i = 0; i < n; i++) { cx[i] = tx[i]!; cy[i] = ty[i]!; cz[i] = tz[i]!; }
       }
+      if (n >= 3 && plane) {
+        const tx: number[] = [], ty: number[] = [], tz: number[] = [];
+        const side = (i: number): number => plane.n[0] * cx[i]! + plane.n[1] * cy[i]! + plane.n[2] * cz[i]! - plane.limit;
+        for (let i = 0; i < n; i++) {
+          const j = (i + 1) % n, a = side(i), b = side(j);
+          if (a <= 0) { tx.push(cx[i]!); ty.push(cy[i]!); tz.push(cz[i]!); }
+          if (a <= 0 !== b <= 0) {
+            const u = a / (a - b);
+            tx.push(cx[i]! + (cx[j]! - cx[i]!) * u); ty.push(cy[i]! + (cy[j]! - cy[i]!) * u); tz.push(cz[i]! + (cz[j]! - cz[i]!) * u);
+          }
+        }
+        n = tx.length;
+        for (let i = 0; i < n; i++) { cx[i] = tx[i]!; cy[i] = ty[i]!; cz[i] = tz[i]!; }
+      }
       if (n < 3) continue;
 
       // Shade from the average of the three vertex normals, carried through the inverse transpose.
       const sx = nor[o]! + nor[o + 3]! + nor[o + 6]!, sy = nor[o + 1]! + nor[o + 4]! + nor[o + 7]!, sz = nor[o + 2]! + nor[o + 5]! + nor[o + 8]!;
       const nx = (c00 * sx + c01 * sy + c02 * sz) * flip, ny = (c10 * sx + c11 * sy + c12 * sz) * flip, nz = (c20 * sx + c21 * sy + c22 * sz) * flip;
       const nl = Math.hypot(nx, ny, nz);
-      const lambert = nl > 0 ? Math.max(0, (nx * LIGHT[0] + ny * LIGHT[1] + nz * LIGHT[2]) / nl) : 0;
+      const lambert = facing && nl > 0 ? Math.max(0, (nx * LIGHT[0] + ny * LIGHT[1] + nz * LIGHT[2]) / nl) : 0;
 
       let points = '';
       let depth = 0;
@@ -363,14 +385,19 @@ export function spatialPlan(spatial: SpatialState, options: SpatialPlanOptions):
     if (visible) {
       try {
         const build = buildSpatialMesh(o.generator, o.generatorVersion, o.params, cache);
-        projected = projectObject(build, world.get(o.id)!, rig, lens, SPATIAL_TINTS[index % SPATIAL_TINTS.length]!);
+        projected = projectObject(build, world.get(o.id)!, rig, lens, SPATIAL_TINTS[index % SPATIAL_TINTS.length]!, o.cut);
       } catch {
         // A lesson that passed the validator cannot reach this; a damaged one draws nothing rather than failing the frame.
       }
     }
+    // See-through materials stay see-through here too. Faces drop their seam stroke, which would double up.
+    const m = o.material;
+    const alpha = m ? Math.min(m.opacity / 1000, m.preset === SpatialMaterial.GLASS ? 0.6 : 1) : 1;
     const children: ElementSpec[] = projected.polys.map((p): ElementSpec => ({
       tag: 'polygon',
-      attrs: { class: 'vp-spatial-face', points: p.points, fill: p.fill, stroke: p.fill, 'stroke-width': SEAM_WIDTH, 'stroke-linejoin': 'round' },
+      attrs: alpha < 1
+        ? { class: 'vp-spatial-face', points: p.points, fill: p.fill, 'fill-opacity': round2(alpha), stroke: 'none' }
+        : { class: 'vp-spatial-face', points: p.points, fill: p.fill, stroke: p.fill, 'stroke-width': SEAM_WIDTH, 'stroke-linejoin': 'round' },
     }));
     if (options.selectable?.has(o.id) && projected.box) {
       const b = projected.box;
@@ -394,7 +421,8 @@ export function spatialPlan(spatial: SpatialState, options: SpatialPlanOptions):
   drawn.sort((a, b) => a.depth - b.depth || a.id - b.id);
 
   // Labels are laid out away from the drawn objects and from each other, with a leader line back to what they name.
-  const placed: LabelRect[] = [];
+  // The 2D overlay is drawn above 3D, so its areas count as already taken.
+  const placed: LabelRect[] = [...(options.avoid ?? [])];
   const leaders: ElementSpec[] = [];
   const texts: ElementSpec[] = [];
   const reading: string[] = [];
@@ -406,22 +434,39 @@ export function spatialPlan(spatial: SpatialState, options: SpatialPlanOptions):
     const box = boxes.get(label.targetId);
     if (text === '' || !box || shown.get(label.targetId) !== true) continue;
     reading.push(text);
+    // A camera move can leave the object off the board: its words stay in the reading panel, with no stray leader.
+    if (box.maxX < 0 || box.maxY < 0 || box.minX > options.width || box.minY > options.height) continue;
     // Leave room for the white outline as well as the text, even on a narrow logical board.
     const availableWidth = Math.max(1, options.width - 2 * LABEL_MARGIN - 6);
     const maxChars = Math.max(1, Math.min(LABEL_WRAP, Math.floor(availableWidth / (LABEL_FONT * 0.56))));
     const lines = wrapLabel(text, maxChars);
     const height = lines.length * LABEL_LINE;
     const widest = Math.min(availableWidth, Math.max(...lines.map((l) => l.length)) * LABEL_FONT * 0.56);
-    const anchor: LabelRect = { x0: box.minX, y0: box.minY, x1: box.maxX, y1: box.maxY };
-    const r = placeLabel(anchor, widest, height, obstacles, placed, options.width, options.height);
+    // Anchor on the visible part, so a close-up still gets a leader that ends on the board.
+    const anchor: LabelRect = { x0: Math.max(0, box.minX), y0: Math.max(0, box.minY), x1: Math.min(options.width, box.maxX), y1: Math.min(options.height, box.maxY) };
+    const manual = frame.objects.find((o) => o.id === label.targetId)?.labelPlace;
+    let r: LabelRect;
+    let point: { x: number; y: number } | null = null;
+    if (manual) {
+      // Authored position, kept on the board; the leader ends on the authored point of the object.
+      const halfW = widest / 2, halfH = height / 2;
+      const mx = clamp(manual.x * options.width, LABEL_MARGIN + halfW, options.width - LABEL_MARGIN - halfW);
+      const my = clamp(manual.y * options.height, LABEL_MARGIN + halfH, options.height - LABEL_MARGIN - halfH);
+      // Several labels on one object stack downwards from the authored position.
+      const dy = label.stack * (height + LABEL_CLEARANCE);
+      r = { x0: mx - halfW, y0: my - halfH + dy, x1: mx + halfW, y1: my + halfH + dy };
+      const p = transformPoint(mulMat4(rig.view, world.get(label.targetId)!), manual.anchor);
+      const w = lens.perspective ? -p[2] : 1;
+      if (!lens.perspective || p[2] < -lens.near) point = { x: lens.cx + (lens.k * p[0]) / w, y: lens.cy - (lens.k * p[1]) / w };
+    } else r = placeLabel(anchor, widest, height, obstacles, placed, options.width, options.height);
     placed.push(r);
     const x = (r.x0 + r.x1) / 2;
     const bottom = r.y1;
 
     // A leader line from the edge of the label block to the edge of the object, drawn only when they are apart.
     const ax = (anchor.x0 + anchor.x1) / 2, ay = (anchor.y0 + anchor.y1) / 2;
-    const from = { x: clamp(ax, r.x0, r.x1), y: clamp(ay, r.y0, r.y1) };
-    const to = { x: clamp(x, anchor.x0, anchor.x1), y: clamp((r.y0 + r.y1) / 2, anchor.y0, anchor.y1) };
+    const from = { x: clamp(point?.x ?? ax, r.x0, r.x1), y: clamp(point?.y ?? ay, r.y0, r.y1) };
+    const to = point ?? { x: clamp(x, anchor.x0, anchor.x1), y: clamp((r.y0 + r.y1) / 2, anchor.y0, anchor.y1) };
     if (Math.hypot(to.x - from.x, to.y - from.y) > LABEL_CLEARANCE) {
       leaders.push({
         tag: 'line',

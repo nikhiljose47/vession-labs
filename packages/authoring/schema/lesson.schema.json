@@ -2702,7 +2702,11 @@
                         "MOVE",
                         "ORBIT",
                         "SHOW",
-                        "HIDE"
+                        "HIDE",
+                        "CAMERA_MOVE",
+                        "CAMERA_FOCUS",
+                        "LABEL_PLACE",
+                        "CUT"
                       ]
                     },
                     "duration": {

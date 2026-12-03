@@ -741,7 +741,7 @@ describes the one-way adapter, which converts metres, degrees and seconds into t
 |---|---|
 | `SPATIAL_CAMERA` | `tick`, `projection` (`PERSPECTIVE` or `ORTHOGRAPHIC`), `eye`, `lookAt`, `lens` |
 | `SPATIAL_OBJECT` | `tick`, `id`, `generator`, `version`, `params`, optional `parent`, `transform` |
-| `SPATIAL_TRACK` | `tick`, `id` (or `null` for camera orbit), `track` (`SPIN`, `MOVE`, `ORBIT`, `SHOW`, `HIDE`), `duration`, `params` |
+| `SPATIAL_TRACK` | `tick`, `id` (`null` for `ORBIT` and `CAMERA_MOVE`), `track` (`SPIN`, `MOVE`, `ORBIT`, `SHOW`, `HIDE`, `CAMERA_MOVE`, `CAMERA_FOCUS`, `LABEL_PLACE`, `CUT`), `duration`, `params` |
 | `SPATIAL_LABEL` | `tick`, `id`, `text`, `duration` |
 | `SPATIAL_MATERIAL` | `tick` (0), `id`, `preset` (`MATTE`, `PLASTIC`, `METAL`, `PAINT`, `GLASS`, `EMISSIVE`), `rgb` (0-16,777,215, 0xRRGGBB), `finish` (`[roughness, metalness, opacity]` in permille: 0-1000 each, opacity at least 50) |
 
@@ -775,7 +775,18 @@ Track `params` are `[axisX,axisY,axisZ,milliRpm]` for `SPIN`, `[x,y,z]` for `MOV
 `[axisX,axisY,axisZ,angleTenths]` for `ORBIT`, and `[]` for `SHOW` or `HIDE`. Axis components are
 within ±1,000 and not all zero. Spin is within ±3,000,000 milli-RPM and orbit within ±36,000 tenths
 of a degree. `SHOW` and `HIDE` have duration 0; other tracks have positive tick durations, fit in the
-scene and do not overlap on the same target and channel. Only `ORBIT` targets the camera (`id: null`).
+scene and do not overlap on the same target and channel. `ORBIT` and `CAMERA_MOVE` target the camera (`id: null`).
+
+`CAMERA_MOVE` params are `[eyeX,eyeY,eyeZ,targetX,targetY,targetZ,lens]`. `CAMERA_FOCUS` names an object in `id`;
+its params are `[offsetX,offsetY,offsetZ,dirX,dirY,dirZ,distance,lens,follow]`: the aim point in the object's frame,
+the direction from it to the eye, the distance (1,000-100,000,000) and `follow` 0 or 1. `lens` uses the scene
+camera's projection. Both ease smoothly, require capability `camera3d` (experimental, ADR 0066), and camera tracks
+including `ORBIT` may not overlap.
+
+`LABEL_PLACE` (duration 0, capability `label3d`) params are `[xPermille,yPermille,anchorX,anchorY,anchorZ]`: where
+that object's labels sit on the board and where their leader ends, in the object's frame (it turns with the object).
+`CUT` (capability `cutaway3d`) params are `[nx,ny,nz,offsetFrom,offsetTo]`: points of that object with
+normal . position beyond the offset (micrometres, world) are removed. The cut is open, not capped; not on a `GROUP`. 2D objects in the same scene are drawn above 3D.
 One spin per object and one orbit per scene are allowed. A label contains 1–256 characters and has
 a positive duration that fits in the scene. Spatial selection supports non-blocking `TAP_SELECT`
 on an object with a surface, using the ordinary `INTERACT` fields; it cannot target a `GROUP`.

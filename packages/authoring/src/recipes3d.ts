@@ -225,6 +225,67 @@ export function viewCamera(view: View3d, target: Vec3m, radius: number, margin =
   };
 }
 
+/**
+ * Smooth camera move to a framed view (capability `camera3d`): the overview preset, or a move to any other part of the
+ * scene. `projection` must be the scene camera's: only CLOSE_UP views are perspective.
+ */
+export function cameraMove(tick: number, duration: number, view: View3d, target: Vec3m, radius: number, projection: 'PERSPECTIVE' | 'ORTHOGRAPHIC', margin = 1.15): Recipe3dEvent {
+  const framed = framing(view, radius, margin, projection);
+  const eye = target.map((c, i) => c + framed.away[i]! * framed.distance) as unknown as Vec3m;
+  return { tick, op: 'SPATIAL_TRACK', id: null, track: 'CAMERA_MOVE', duration, params: [...um3(eye), ...um3(target), framed.lens] };
+}
+
+export interface FocusOptions {
+  view: View3d;
+  /** Radius in metres of the sphere to frame round the part. */
+  radius: number;
+  /** The scene camera's projection. */
+  projection: 'PERSPECTIVE' | 'ORTHOGRAPHIC';
+  margin?: number;
+  /** Keep tracking the object while it moves, until the next camera track. */
+  follow?: boolean;
+  /** Point to aim at, in the object's own frame (metres); its origin by default. */
+  offset?: Vec3m;
+}
+
+/** Smooth move onto one object or part (capability `camera3d`); with `follow` it is the tracking preset. */
+export function cameraFocus(id: string, tick: number, duration: number, o: FocusOptions): Recipe3dEvent {
+  const framed = framing(o.view, o.radius, o.margin ?? 1.15, o.projection);
+  return {
+    tick, op: 'SPATIAL_TRACK', id, track: 'CAMERA_FOCUS', duration,
+    params: [...um3(o.offset ?? [0, 0, 0]), ...framed.away.map((v) => Math.round(v * 1000)), um(framed.distance), framed.lens, o.follow ? 1 : 0],
+  };
+}
+
+function framing(view: View3d, radius: number, margin: number, projection: 'PERSPECTIVE' | 'ORTHOGRAPHIC'): { away: number[]; distance: number; lens: number } {
+  bounded('radius', radius, 0.05, 40);
+  bounded('margin', margin, 0.5, 4);
+  const d = VIEW_DIRECTIONS[view], n = Math.hypot(...d);
+  const perspective = projection === 'PERSPECTIVE';
+  const fov = 35;
+  return {
+    away: d.map((v) => v / n),
+    distance: perspective ? (radius * margin) / Math.sin((fov * Math.PI) / 360) : radius * 4,
+    lens: perspective ? tenths(fov) : um(Math.max(0.1, 2 * radius * margin)),
+  };
+}
+
+/**
+ * Pin an object's labels at a board position (fractions 0..1) with the leader ending at `anchor`, a point in the
+ * object's frame (capability `label3d`). Holds until the next placement.
+ */
+export function pinLabel(id: string, tick: number, at: readonly [number, number], anchor: Vec3m = [0, 0, 0]): Recipe3dEvent {
+  return { tick, op: 'SPATIAL_TRACK', id, track: 'LABEL_PLACE', duration: 0, params: [...at.map((v) => Math.round(bounded('position', v, 0, 1) * 1000)), ...um3(anchor)] };
+}
+
+/**
+ * Slice one object with a plane (capability `cutaway3d`): what lies beyond `offset` metres along `normal` (world) is
+ * removed, easing from `from` to `to`. The cut surface is open, not capped.
+ */
+export function cutaway(id: string, tick: number, duration: number, normal: Vec3m, from: number, to: number): Recipe3dEvent {
+  return { tick, op: 'SPATIAL_TRACK', id, track: 'CUT', duration, params: [...normal.map((v) => Math.round(v * 1000)), um(from), um(to)] };
+}
+
 /** Turn the camera about the vertical axis through its target. One per scene. */
 export function orbitTrack(tick: number, duration: number, degrees: number): Recipe3dEvent {
   return { tick, op: 'SPATIAL_TRACK', id: null, track: 'ORBIT', duration, params: [0, 1000, 0, tenths(bounded('degrees', degrees, -3600, 3600))] };

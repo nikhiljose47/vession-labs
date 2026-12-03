@@ -40,7 +40,10 @@
     "camera2",
     "clip2",
     "path2",
-    "spatial3d"
+    "spatial3d",
+    "camera3d",
+    "label3d",
+    "cutaway3d"
   ],
   "mandatory": [
     "core2d",

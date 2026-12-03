@@ -18,8 +18,12 @@
 
 export const SpatialProjection = { PERSPECTIVE: 0, ORTHOGRAPHIC: 1 } as const;
 
-/** `SPATIAL_TRACK` operations. SHOW and HIDE are instants (duration 0). ORBIT moves the camera only. */
-export const SpatialTrackOp = { SPIN: 1, MOVE: 2, ORBIT: 3, SHOW: 4, HIDE: 5 } as const;
+/**
+ * `SPATIAL_TRACK` operations. SHOW and HIDE are instants (duration 0). ORBIT and CAMERA_MOVE move the camera (target 0). CAMERA_FOCUS aims the camera at the
+ * object it targets (capability `camera3d`). LABEL_PLACE, an instant, pins that object's labels (`label3d`).
+ * CUT slices that object with an animated plane (`cutaway3d`).
+ */
+export const SpatialTrackOp = { SPIN: 1, MOVE: 2, ORBIT: 3, SHOW: 4, HIDE: 5, CAMERA_MOVE: 6, CAMERA_FOCUS: 7, LABEL_PLACE: 8, CUT: 9 } as const;
 
 export const SpatialGenerator = {
   GROUP: 1, BOX: 2, SPHERE: 3, CYLINDER: 4, EXTRUDE: 5, TUBE: 6, HELIX: 7,
@@ -28,7 +32,7 @@ export const SpatialGenerator = {
 
 /**
  * `SPATIAL_MATERIAL` presets. The GPU adapter turns a preset plus the finish numbers into a physically based material;
- * the SVG renderer ignores colour and finish and keeps its fixed tints.
+ * the SVG renderer ignores colour and finish (opacity excepted) and keeps its fixed tints.
  */
 export const SpatialMaterial = { MATTE: 1, PLASTIC: 2, METAL: 3, PAINT: 4, GLASS: 5, EMISSIVE: 6 } as const;
 export const SPATIAL_MATERIAL_NAMES = ['MATTE', 'PLASTIC', 'METAL', 'PAINT', 'GLASS', 'EMISSIVE'] as const;
@@ -398,5 +402,7 @@ export function spatialGenerator(id: unknown, version: unknown): GeneratorSpec |
 
 /** The ordered positional parameter shapes of `SPATIAL_TRACK`, per operation. */
 export const SPATIAL_TRACK_PARAMS: Readonly<Record<number, number>> = {
+  [SpatialTrackOp.CAMERA_MOVE]: 7, [SpatialTrackOp.CAMERA_FOCUS]: 9,
+  [SpatialTrackOp.LABEL_PLACE]: 5, [SpatialTrackOp.CUT]: 5,
   [SpatialTrackOp.SPIN]: 4, [SpatialTrackOp.MOVE]: 3, [SpatialTrackOp.ORBIT]: 4, [SpatialTrackOp.SHOW]: 0, [SpatialTrackOp.HIDE]: 0,
 };

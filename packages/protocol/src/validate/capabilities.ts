@@ -3,6 +3,7 @@ import type { CborValue } from '../cbor.js';
 import type { IrLesson } from '../ir.js';
 import { AnimProperty, AssetKind, InteractionFlag, InteractionMode, ObjectType, SimTemplate } from '../objects.js';
 import { Op } from '../opcodes.js';
+import { SpatialTrackOp } from '../spatial.js';
 import { isArr } from './context.js';
 import { usesScientificOps } from './expr.js';
 
@@ -108,7 +109,16 @@ export function deriveCapabilities(lesson: IrLesson): string[] {
         case Op.EMIT: caps.add('environment'); break;
         case Op.CAMERA_FOLLOW: caps.add('camera2'); break;
         // Pure 3D: an older player rejects opcodes 0x23-0x26 outright, so any one of them declares `spatial3d`.
-        case Op.SPATIAL_CAMERA: case Op.SPATIAL_OBJECT: case Op.SPATIAL_TRACK: case Op.SPATIAL_LABEL: case Op.SPATIAL_MATERIAL: caps.add('spatial3d'); break;
+        case Op.SPATIAL_CAMERA: case Op.SPATIAL_OBJECT: case Op.SPATIAL_TRACK: case Op.SPATIAL_LABEL: case Op.SPATIAL_MATERIAL:
+          caps.add('spatial3d');
+          // Camera move and focus tracks: a player with `spatial3d` alone must refuse them up front.
+          if (e.opcode === Op.SPATIAL_TRACK) {
+            const op = e.fields[1];
+            if (op === SpatialTrackOp.CAMERA_MOVE || op === SpatialTrackOp.CAMERA_FOCUS) caps.add('camera3d');
+            if (op === SpatialTrackOp.LABEL_PLACE) caps.add('label3d');
+            if (op === SpatialTrackOp.CUT) caps.add('cutaway3d');
+          }
+          break;
         case Op.BRANCH: caps.add('branches'); break;
         case Op.FOCUS: caps.add('focus'); break;
         case Op.MORPH: caps.add('morph'); break;

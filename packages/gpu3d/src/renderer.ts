@@ -1,6 +1,6 @@
 import {
   ACESFilmicToneMapping, AmbientLight, BufferGeometry, DirectionalLight, Float32BufferAttribute, Group, HemisphereLight,
-  Box3, Matrix4, Mesh, type Object3D, PCFSoftShadowMap, PerspectiveCamera, PlaneGeometry, ShadowMaterial, Scene, SRGBColorSpace,
+  Box3, DoubleSide, Matrix4, Mesh, Plane, type Side, type Object3D, PCFSoftShadowMap, PerspectiveCamera, PlaneGeometry, ShadowMaterial, Scene, SRGBColorSpace,
   Sphere, Vector3, WebGLRenderer, PMREMGenerator, OrthographicCamera, type Material, type Texture,
 } from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
@@ -109,6 +109,7 @@ export class GpuSpatialRenderer {
     this.renderer.toneMapping = ACESFilmicToneMapping;
     this.renderer.toneMappingExposure = light.exposure;
     this.renderer.shadowMap.enabled = true;
+    this.renderer.localClippingEnabled = true;
     this.renderer.shadowMap.type = PCFSoftShadowMap;
     this.renderer.setClearColor(0xffffff, 0);
 
@@ -221,8 +222,27 @@ export class GpuSpatialRenderer {
       placed.root.matrix.fromArray(m);
       placed.root.matrixWorldNeedsUpdate = true;
       placed.root.visible = visible(id);
+      this.cut(placed.root, byId.get(id)?.cut);
     }
     this.scene.updateMatrixWorld(true);
+  }
+
+  /** Slice one object with its cutaway plane, showing the inside; restore it when there is none. */
+  private cut(root: Group, cut: SpatialObjectFrame['cut']): void {
+    root.traverse((child: Object3D) => {
+      const mesh = child as Mesh;
+      if (!mesh.isMesh || Array.isArray(mesh.material)) return;
+      const data = mesh.userData as { ownMaterial?: boolean; side?: Side };
+      if (!cut && !data.ownMaterial) return;
+      // A model's materials are shared between copies, so a cut mesh gets its own.
+      if (!data.ownMaterial) { data.side = mesh.material.side; mesh.material = mesh.material.clone(); data.ownMaterial = true; }
+      const material = mesh.material as Material;
+      const planes = cut ? [new Plane(new Vector3(...cut.normal).negate(), cut.offset)] : null;
+      if (!material.clippingPlanes !== !planes) material.needsUpdate = true;
+      material.clippingPlanes = planes;
+      material.clipShadows = true;
+      material.side = cut ? DoubleSide : data.side!;
+    });
   }
 
   /** Re-fit the floor shadow and the key light once per scene, so a moving part never leaves the shadow frustum. */

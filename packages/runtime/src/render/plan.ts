@@ -120,6 +120,31 @@ export interface PlanOptions {
   spatialMeshes?: SpatialMeshCache;
 }
 
+/**
+ * Rough boxes of the flat objects drawn over a Pure 3D scene (text, boxes, circles, lines), from their authored
+ * geometry. Text width is estimated; paths, polygons, groups and animated offsets are not considered.
+ */
+function overlayBoxes(state: SceneState, strings: readonly string[]): { x0: number; y0: number; x1: number; y1: number }[] {
+  const boxes: { x0: number; y0: number; x1: number; y1: number }[] = [];
+  const add = (x0: number, y0: number, x1: number, y1: number): void => {
+    boxes.push({ x0: Math.min(x0, x1) - 4, y0: Math.min(y0, y1) - 4, x1: Math.max(x0, x1) + 4, y1: Math.max(y0, y1) + 4 });
+  };
+  for (const o of state.objects.values()) {
+    if (!o.visible || rootRegion(o.type, o.geom) !== Region.DIAGRAM) continue;
+    const g = o.geom as number[];
+    if (o.type === T.RECT) add(g[0]!, g[1]!, g[0]! + g[2]!, g[1]! + g[3]!);
+    else if (o.type === T.IMAGE) add(g[1]!, g[2]!, g[1]! + g[3]!, g[2]! + g[4]!);
+    else if (o.type === T.CIRCLE) add(g[0]! - g[2]!, g[1]! - g[2]!, g[0]! + g[2]!, g[1]! + g[2]!);
+    else if (o.type === T.LINE || o.type === T.ARROW) add(g[0]!, g[1]!, g[2]!, g[3]!);
+    else if (o.type === T.DIAGRAM_TEXT) {
+      const width = (strings[g[2]!] ?? '').length * 16;
+      const left = g[0]! - (g[3] === 1 ? width / 2 : g[3] === 2 ? width : 0);
+      add(left, g[1]! - 28, left + width, g[1]! + 8);
+    }
+  }
+  return boxes;
+}
+
 /** Regions that hold a fitted diagram viewport (spec 04 section 2). */
 const VIEWPORT_REGIONS: readonly number[] = [Region.DIAGRAM, Region.COMPARE_LEFT, Region.COMPARE_RIGHT];
 
@@ -354,6 +379,7 @@ export function buildRenderPlan(state: SceneState, options: PlanOptions): Render
       width: state.view[0], height: state.view[1], tick: state.tick, strings,
       ...(options.reducedMotion !== undefined ? { reducedMotion: options.reducedMotion } : {}),
       view: options.spatialView ?? null,
+      avoid: overlayBoxes(state, strings),
       ...(options.spatialMeshes ? { cache: options.spatialMeshes } : {}),
       selectable: new Set(state.interactions.filter((i) => i.mode === InteractionMode.TAP_SELECT).map((i) => i.objectId)),
     })
@@ -387,8 +413,9 @@ export function buildRenderPlan(state: SceneState, options: PlanOptions): Render
       rect,
       transform: cameraTransform(state.view[0], state.view[1], rect, camera ? { cx: camera.cx, cy: camera.cy, zoomPermille: camera.zoomPermille } : null),
       nodes: [
-        ...members.map((o) => buildNode(state, o, geometry, strings, options.imageUrls ?? new Map(), samplesFor)),
+        // 2D is a flat overlay, always above 3D, in both renderers (the GPU canvas sits under the SVG).
         ...(region === Region.DIAGRAM && spatial ? spatial.nodes : []),
+        ...members.map((o) => buildNode(state, o, geometry, strings, options.imageUrls ?? new Map(), samplesFor)),
       ],
     });
   }

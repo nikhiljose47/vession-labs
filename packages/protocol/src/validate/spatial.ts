@@ -26,6 +26,10 @@ interface Placed { depth: number; scaleCum: number; originReach: number; generat
 export class SpatialSceneChecker {
   private readonly placed = new Map<number, Placed>();
   private cameraSeen = false;
+  private cameraTrackSeen = false;
+  private projection: number = SpatialProjection.PERSPECTIVE;
+  /** The tick the running camera move, focus or orbit ends: they share the one camera. */
+  private cameraBusyUntil = 0;
   private orbitSeen = false;
   private tracks = 0;
   private labels = 0;
@@ -58,7 +62,8 @@ export class SpatialSceneChecker {
     if (this.cameraSeen) this.err('SEMANTIC_INVALID', p, 'a scene has at most one SPATIAL_CAMERA');
     this.cameraSeen = true;
     if (e.tick !== 0) this.err('SEMANTIC_INVALID', `${p}/tick`, 'the camera is declared at tick 0; moving it is an ORBIT track');
-    if (this.orbitSeen) this.err('SEMANTIC_INVALID', p, 'the camera must be declared before its ORBIT track');
+    if (this.cameraTrackSeen) this.err('SEMANTIC_INVALID', p, 'the camera must be declared before its tracks');
+    if (projection === SpatialProjection.ORTHOGRAPHIC) this.projection = projection;
 
     if (projection !== SpatialProjection.PERSPECTIVE && projection !== SpatialProjection.ORTHOGRAPHIC) {
       this.err('SCHEMA_INVALID', at(0), 'projection must be 0 (perspective) or 1 (orthographic)');
@@ -151,23 +156,23 @@ export class SpatialSceneChecker {
     const [targetId, op, duration, params] = e.fields;
 
     if (++this.tracks > L.maxTracksPerScene) return this.err('LIMIT_EXCEEDED', p, `more than ${L.maxTracksPerScene} spatial tracks in a scene`);
-    const known = isInt(op) && op >= SpatialTrackOp.SPIN && op <= SpatialTrackOp.HIDE;
-    if (!known) return this.err('SCHEMA_INVALID', at(1), 'track op must be 1 (spin), 2 (move), 3 (orbit), 4 (show) or 5 (hide)');
+    const known = isInt(op) && op >= SpatialTrackOp.SPIN && op <= SpatialTrackOp.CUT;
+    if (!known) return this.err('SCHEMA_INVALID', at(1), 'track op must be 1 (spin), 2 (move), 3 (orbit), 4 (show), 5 (hide), 6 (camera move), 7 (camera focus), 8 (label place) or 9 (cut)');
     const wanted = SPATIAL_TRACK_PARAMS[op]!;
     if (!isArr(params) || params.length !== wanted || !params.every(isInt)) {
       return this.err('SCHEMA_INVALID', at(3), `this track op needs ${wanted} integer parameter(s)`);
     }
 
     const isCamera = targetId === 0;
-    if (op === SpatialTrackOp.ORBIT) {
-      if (!isCamera) this.err('SEMANTIC_INVALID', at(0), 'ORBIT moves the camera, so its target must be 0');
+    if (op === SpatialTrackOp.ORBIT || op === SpatialTrackOp.CAMERA_MOVE) {
+      if (!isCamera) this.err('SEMANTIC_INVALID', at(0), 'ORBIT and CAMERA_MOVE move the camera, so their target must be 0');
     } else if (isCamera || !this.has(targetId)) {
       this.err('REFERENCE_INVALID', at(0), isCamera ? 'only ORBIT may target the camera' : `unknown spatial object ${String(targetId)}`);
     }
 
-    const instant = op === SpatialTrackOp.SHOW || op === SpatialTrackOp.HIDE;
+    const instant = op === SpatialTrackOp.SHOW || op === SpatialTrackOp.HIDE || op === SpatialTrackOp.LABEL_PLACE;
     if (!isInt(duration) || duration < 0) return this.err('SCHEMA_INVALID', at(2), 'duration must be a non-negative integer');
-    if (instant && duration !== 0) this.err('SEMANTIC_INVALID', at(2), 'SHOW and HIDE are instants; duration must be 0');
+    if (instant && duration !== 0) this.err('SEMANTIC_INVALID', at(2), 'SHOW, HIDE and LABEL_PLACE are instants; duration must be 0');
     if (!instant && duration < 1) this.err('SEMANTIC_INVALID', at(2), 'duration must be at least 1 tick');
     if (e.tick + duration > this.scene.durationTicks) this.err('SEMANTIC_INVALID', at(2), 'the track extends beyond the end of the scene');
 
@@ -179,10 +184,38 @@ export class SpatialSceneChecker {
       if (!within(amount, limit)) this.err('SCHEMA_INVALID', at(3), op === SpatialTrackOp.SPIN ? 'spin rate must be within 3000 RPM' : 'an orbit must be within 3600 degrees');
     } else if (op === SpatialTrackOp.MOVE && !nums.every((c) => within(c, L.coord))) {
       this.err('SCHEMA_INVALID', at(3), 'a move target must be within 100 m');
+    } else if (op === SpatialTrackOp.CAMERA_MOVE) {
+      // [eye x y z, target x y z, lens]
+      if (!nums.slice(0, 6).every((c) => within(c, L.coord))) this.err('SCHEMA_INVALID', at(3), 'camera eye and target must be within 100 m');
+      else if (nums.slice(0, 3).every((c, i) => c === nums[i + 3])) this.err('SEMANTIC_INVALID', at(3), 'eye and target must differ');
+      this.lens(nums[6]!, at(3));
+    } else if (op === SpatialTrackOp.CAMERA_FOCUS) {
+      // [offset x y z in the object's frame, view direction x y z, distance, lens, follow]
+      if (!nums.slice(0, 3).every((c) => within(c, L.coord))) this.err('SCHEMA_INVALID', at(3), 'a focus offset must be within 100 m');
+      if (!hasDirection(nums.slice(3, 6))) this.err('SCHEMA_INVALID', at(3), 'the view direction must be non-zero with components within +/-1000');
+      if (nums[6]! < 1000 || nums[6]! > L.coord) this.err('SCHEMA_INVALID', at(3), 'a focus distance must be 1 mm..100 m (micrometres)');
+      this.lens(nums[7]!, at(3));
+      if (nums[8] !== 0 && nums[8] !== 1) this.err('SCHEMA_INVALID', at(3), 'follow must be 0 or 1');
+    }
+    if (op === SpatialTrackOp.LABEL_PLACE) {
+      // [board x permille, board y permille, anchor x y z in the object's frame]
+      if (nums.slice(0, 2).some((c) => c < 0 || c > 1000)) this.err('SCHEMA_INVALID', at(3), 'a label position is 0..1000 permille of the board');
+      if (!nums.slice(2, 5).every((c) => within(c, L.coord))) this.err('SCHEMA_INVALID', at(3), 'a label anchor must be within 100 m');
+    }
+    if (op === SpatialTrackOp.CUT) {
+      // [normal x y z, offset at start, offset at end]: points with normal . p > offset are removed.
+      if (!hasDirection(nums.slice(0, 3))) this.err('SCHEMA_INVALID', at(3), 'the cut normal must be non-zero with components within +/-1000');
+      if (!nums.slice(3, 5).every((c) => within(c, L.coord))) this.err('SCHEMA_INVALID', at(3), 'cut offsets must be within 100 m');
+      if (isInt(targetId) && this.placed.get(targetId)?.generator === SpatialGenerator.GROUP) this.err('SEMANTIC_INVALID', at(0), 'a group has no surface to cut');
+    }
+    if (op === SpatialTrackOp.ORBIT || op === SpatialTrackOp.CAMERA_MOVE || op === SpatialTrackOp.CAMERA_FOCUS) {
+      this.cameraTrackSeen = true;
+      if (e.tick < this.cameraBusyUntil) this.err('SEMANTIC_INVALID', p, 'camera tracks may not overlap');
+      this.cameraBusyUntil = e.tick + duration;
     }
 
     // Conflicts: one channel per (target, kind) may not overlap itself, and nothing is resolved by record order.
-    const target = isCamera ? 0 : (targetId as number);
+    const target = isCamera || op === SpatialTrackOp.CAMERA_FOCUS ? 0 : (targetId as number);
     if (op === SpatialTrackOp.SPIN) {
       if (this.spinning.has(target)) this.err('SEMANTIC_INVALID', p, 'one spin per object');
       this.spinning.add(target);
@@ -191,16 +224,24 @@ export class SpatialSceneChecker {
       if (this.orbitSeen) this.err('SEMANTIC_INVALID', p, 'one orbit per scene');
       this.orbitSeen = true;
     }
-    if (instant) {
+    if (op === SpatialTrackOp.SHOW || op === SpatialTrackOp.HIDE) {
       const ticks = this.instants.get(target) ?? new Set<number>();
       if (ticks.has(e.tick)) this.err('SEMANTIC_INVALID', p, 'two SHOW/HIDE events for the same object at the same tick');
       ticks.add(e.tick);
       this.instants.set(target, ticks);
-    } else {
+    } else if (!instant) {
       const key = `${target}:${op}`;
       const end = this.channelEnd.get(key);
       if (end !== undefined && e.tick < end) this.err('SEMANTIC_INVALID', p, 'overlapping tracks on the same object and channel');
       this.channelEnd.set(key, e.tick + duration);
+    }
+  }
+
+  /** A camera track's lens is read with the scene camera's projection, which no track changes. */
+  private lens(value: number, path: string): void {
+    const ortho = this.projection === SpatialProjection.ORTHOGRAPHIC;
+    if (value < (ortho ? L.spanMin : L.fovMin) || value > (ortho ? L.spanMax : L.fovMax)) {
+      this.err('SCHEMA_INVALID', path, ortho ? 'an orthographic span must be 0.1..100 m (micrometres)' : 'a perspective field of view must be 15..90 degrees (tenths)');
     }
   }
 

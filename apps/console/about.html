@@ -325,6 +325,18 @@
         <ol class="timeline">
           <li>
             <details>
+              <summary><time datetime="2026-12-03">2026-12-03</time> 3D camera moves and hybrid scenes (experimental)</summary>
+              <p>Lessons can ease the 3D camera to a framed view, focus on a named part and follow it (capability
+                <code>camera3d</code>). 2D text and drawings are now drawn above 3D in both renderers, and 3D labels keep off
+                2D text, boxes, circles and lines.</p>
+              <p>Authors can also pin a 3D label's position and leader point (<code>label3d</code>) and cut one object open
+                with a plane (<code>cutaway3d</code>). The vector renderer now shows see-through materials as see-through.</p>
+              <p><strong>Limits.</strong> Cuts are open, not capped. Not available in VSI/1. The vector
+                renderer can still draw intersecting or large objects in the wrong order. New tests NOT RUN.</p>
+            </details>
+          </li>
+          <li>
+            <details>
               <summary><time datetime="2026-12-03">2026-12-03</time> Video export v0.3 (experimental)</summary>
               <p><strong>Authoring only.</strong> Cinematic option hides interaction outlines and rings; demonstrations now move to
                 the goal and are judged by the player&rsquo;s own rule; the GPU adapter accepts a higher pixel ratio for export

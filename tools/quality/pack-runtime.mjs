@@ -16,7 +16,7 @@ import { fileURLToPath } from 'node:url';
 
 const ROOT = fileURLToPath(new URL('../..', import.meta.url));
 const OUT = join(ROOT, 'dist', 'release');
-const SHIPPED = ['protocol', 'codec', 'runtime', 'player', 'angular-adapter'];
+const SHIPPED = ['protocol', 'codec', 'runtime', 'gpu3d', 'player', 'angular-adapter'];
 const npm = process.platform === 'win32' ? 'npm.cmd' : 'npm';
 const run = (args) => execFileSync(npm, args, { cwd: ROOT, stdio: 'inherit', shell: process.platform === 'win32' });
 

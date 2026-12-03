@@ -1,10 +1,12 @@
 import {
-  deriveCapabilities, Op, PALETTE_NAMES, styleToWire, VessionError,
+  deriveCapabilities, Op, PALETTE_NAMES, SPATIAL_GENERATOR_NAMES, styleToWire, VessionError,
   type CborValue, type Color, type Diagnostic, type ErrorCode, type IrAsset, type IrEvent, type IrLesson,
   type IrNarration, type IrQuestion, type IrScene, type IrSimulation, type Style,
 } from '@vession/protocol';
 import { expandDerivation } from './derivation.js';
-import { AUTHORING_OPS, EXTENDED_KEYS, KIND_NAMES, OP_FIELD_KEYS } from './fields.js';
+import {
+  AUTHORING_OPS, EXTENDED_KEYS, KIND_NAMES, OP_FIELD_KEYS, SPATIAL_MATERIAL_PRESETS, SPATIAL_PROJECTION_NAMES, SPATIAL_TRACK_NAMES,
+} from './fields.js';
 import type { SourceExtendedStyle, SourceLesson, SourceScene, SourceStyle } from './source.js';
 
 /** Where compiled values came from, so protocol diagnostics can be reported at source paths. */
@@ -198,6 +200,16 @@ class Lowerer {
         if (kind === 'primitive3d' && g[4] === 6 && Array.isArray(g[5]) && typeof g[5][0] === 'string') used.add(g[5][0]);
       }
     }
+    // A MODEL object names its asset by 1-based position in the source asset list (see `event`, which maps it to the wire id).
+    for (const scene of this.src.scenes) {
+      for (const e of scene.events) {
+        const params = e['params'];
+        if (e.op === 'SPATIAL_OBJECT' && e['generator'] === 'MODEL' && Array.isArray(params) && typeof params[0] === 'number') {
+          const a = this.src.assets?.[params[0] - 1];
+          if (a) used.add(a.id);
+        }
+      }
+    }
     for (const n of this.src.narration ?? []) if (n.audio !== null) used.add(n.audio);
 
     const seen = new Set<string>();
@@ -284,9 +296,15 @@ class Lowerer {
       switch (key) {
         case 'id':
           if (opcode === Op.ADD) return this.define(scene, v as string, String(e['kind']), path);
-          if (opcode === Op.FOCUS && v === null) return 0; // FOCUS reset
+          // A spatial object takes the next id from the same counter as board objects, so a later INTERACT can name it.
+          if (opcode === Op.SPATIAL_OBJECT) return this.define(scene, v as string, 'spatial', path);
+          if ((opcode === Op.FOCUS || opcode === Op.SPATIAL_TRACK) && v === null) return 0; // FOCUS reset; the camera
           return this.objRef(scene, v, path);
         case 'kind': return KIND_NAMES.indexOf(v as (typeof KIND_NAMES)[number]) + 1;
+        case 'generator': return SPATIAL_GENERATOR_NAMES.indexOf(v as (typeof SPATIAL_GENERATOR_NAMES)[number]) + 1;
+        case 'track': return SPATIAL_TRACK_NAMES.indexOf(v as (typeof SPATIAL_TRACK_NAMES)[number]) + 1;
+        case 'preset': return SPATIAL_MATERIAL_PRESETS.indexOf(v as (typeof SPATIAL_MATERIAL_PRESETS)[number]) + 1;
+        case 'projection': return SPATIAL_PROJECTION_NAMES.indexOf(v as (typeof SPATIAL_PROJECTION_NAMES)[number]);
         case 'object': return this.objRef(scene, v, path);
         case 'path': return this.objRef(scene, v, path); // PATH_FOLLOW's followed path object
         // A number here is PICK_FACE's one-based face index, not an object (ADR 0035); the
@@ -324,6 +342,13 @@ class Lowerer {
         case 'question': return this.ref(this.questionIds, v, path, 'question');
         case 'wrongScene': return this.ref(this.sceneIds, v, path, 'scene');
         case 'cue': return this.ref(this.cueIds, v, path, 'narration cue');
+        case 'params': {
+          if (opcode !== Op.SPATIAL_OBJECT || e['generator'] !== 'MODEL' || !Array.isArray(v) || typeof v[0] !== 'number') return v as CborValue;
+          const named = this.src.assets?.[v[0] - 1];
+          const wire = named ? this.assetIds.get(named.id) : undefined;
+          if (wire === undefined) { this.err('REFERENCE_INVALID', path, `MODEL names asset position ${v[0]}, which the lesson does not declare`); return v as CborValue; }
+          return [wire, ...(v.slice(1) as number[])];
+        }
         default: return v as CborValue; // integers and booleans carry over unchanged
       }
     });

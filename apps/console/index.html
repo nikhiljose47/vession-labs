@@ -10,6 +10,9 @@
       {
         "imports": {
           "katex": "/node_modules/katex/dist/katex.mjs",
+          "three": "/node_modules/three/build/three.module.js",
+          "three/addons/": "/node_modules/three/examples/jsm/",
+          "@vession/gpu3d": "/packages/gpu3d/dist/index.js",
           "@vession/codec": "/packages/codec/dist/index.js",
           "@vession/player": "/packages/player/dist/index.js",
           "@vession/runtime": "/packages/runtime/dist/index.js",
@@ -38,6 +41,38 @@
       <div class="content">
         <section id="drop" aria-labelledby="h-start">
           <div class="sec-head"><h2 id="h-start">1. Load a lesson or create new content</h2><button type="button" class="info-btn" data-info="choose" aria-label="Info: choose" title="Info">i</button></div>
+          <details id="spatial-builder">
+            <summary>Generate a visual lesson</summary>
+            <label for="visual-mode">Mode</label><select id="visual-mode"><option value="NORMAL">Normal</option><option value="PURE_3D">Pure 3D</option></select>
+            <p id="visual-normal-note">Normal prompts use the existing authoring contract; import the JSON response below.</p>
+            <div id="spatial-fields">
+            <p>Write a brief and copy the prompt to an external AI. Nothing is sent to an AI by this page.</p>
+            <label for="spatial-topic">Topic</label><input id="spatial-topic" maxlength="200">
+            <label for="spatial-title">Lesson title (optional)</label><input id="spatial-title" maxlength="200">
+            <label for="spatial-minutes">Minutes (1–15)</label><input id="spatial-minutes" type="number" min="1" max="15" value="15">
+            <label for="spatial-locale">Language</label><input id="spatial-locale" value="en-IN" maxlength="20">
+            <label for="spatial-audience">Audience</label><select id="spatial-audience"><option>GENERAL_ADULT</option><option>CHILD_U8</option><option>CHILD_8_12</option><option>TEEN_13_17</option><option>UNDERGRADUATE</option><option>GRADUATE</option><option>WORKING_PROFESSIONAL</option><option>EXPERT</option></select>
+            <label for="spatial-theme">Theme</label><select id="spatial-theme"><option>AUTO</option><option>WHITEBOARD</option><option>TECHNICAL_CUTAWAY</option><option>CLASSROOM</option><option>SCIENTIFIC</option><option>MINIMAL_MONOCHROME</option><option>STORY_EXPLAINER</option></select>
+            <div id="spatial-view-group" hidden><label for="spatial-view">View</label><select id="spatial-view"><option>PERSPECTIVE_3D</option><option>ORTHOGRAPHIC_25D</option></select></div>
+            <p>Enter six to ten brief points.</p><div id="spatial-points"></div>
+            <button type="button" id="spatial-add-point">Add point</button><button type="button" id="spatial-remove-point">Remove last point</button>
+            <p id="spatial-point-count" aria-live="polite">0 of 6–10 points</p>
+            <label for="spatial-refs">Source references (optional; nothing is fetched)</label><textarea id="spatial-refs" rows="2" maxlength="2000"></textarea>
+            <label for="spatial-interaction">Interaction preference</label><select id="spatial-interaction"><option value="NONE">None</option><option value="SELECT">Select an object</option></select>
+            <div id="visual-narration-group"><label for="visual-narration">Narration preference</label><select id="visual-narration"><option>NONE</option><option>SCRIPT_ONLY</option><option>EXISTING_AUDIO</option></select></div>
+            <button type="button" id="spatial-prompt">Generate AI prompt</button><button type="button" id="spatial-copy">Copy prompt</button>
+            <label for="spatial-prompt-text">Generated prompt</label><textarea id="spatial-prompt-text" rows="8"></textarea>
+            <p id="spatial-status" role="status" aria-live="polite"></p>
+            <div id="spatial-import" hidden>
+            <p>VSI/1 cannot carry narration or assessment questions.</p>
+            <label for="spatial-source">Paste VSI/1 response</label><textarea id="spatial-source" rows="8" spellcheck="false"></textarea>
+            <button type="button" id="spatial-example">Load gear example</button>
+            <label for="spatial-file">Or choose a VSI/1 text file</label><input type="file" id="spatial-file" accept=".vsi,.txt,.md,text/plain">
+            <button type="button" id="spatial-validate">Validate</button><button type="button" id="spatial-play" disabled>Compile and play</button>
+            <p>Compilation does not establish teaching quality or mathematical correctness. A person must watch and review the lesson.</p>
+            </div>
+            </div>
+          </details>
           <div class="row">
             <label class="filebtn primary" for="file">Choose file<input id="file" type="file" accept=".json,application/json"></label>
             <span class="muted">or</span>

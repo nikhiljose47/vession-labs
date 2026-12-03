@@ -49,6 +49,10 @@ Rules that bind an agent:
 - **Keep the registry equal to the code.** It is hand-maintained; change it in the same commit as the code.
 - **One opcode, one controller, one clock.** Extend `INTERACT`, `InteractionController` and
   `PlaybackController`. Never add a parallel interaction system, a second timer or another renderer.
+  **One owner-approved exception (2026-12-03, [ADR 0065](docs/decisions/0065-gpu-spatial-adapter.md)):** Pure 3D (`spatial3d`)
+  may also be drawn by the optional `@vession/gpu3d` (Three.js) adapter, which only draws what `sampleSpatial` returns, owns no
+  clock, is loaded only when a host passes `loadGpu`, and falls back to the vector renderer. It is not a precedent: legacy solids
+  stay 2D vector (ADR 0039), and no other renderer, timer or interaction system may be added.
 - **Student movement is transient.** It is a visual offset; it never mutates lesson state or lesson bytes.
   Only the authored persist flag holds it, and only until the next redraw.
 - **A blocking interaction must never be the only teaching in its scene.** A student who skips it must
@@ -65,14 +69,18 @@ behaviour needs a test, as everywhere else in this file (written at the end of a
 ## Lessons authored outside this repository
 
 The external authoring contract is the **existing** `schemaVersion: 1` format ([ADR 0026](docs/decisions/0026-external-authoring-contract.md)).
-There is one authoring format, one schema and one compiler. Never add a second dialect, a parallel
+There is one canonical authoring format, one schema and one compiler. Never add a parallel
 schema or a separate compiler for an external source.
 
-The one exception is a **one-way import adapter** for the `vession.external-source.proposal` dialect
+One exception is a **one-way import adapter** for the `vession.external-source.proposal` dialect
 ([ADR 0028](docs/decisions/0028-proposal-dialect-import-adapter.md), `packages/authoring/src/proposal.ts`).
 It only rewrites such a file into `schemaVersion: 1`, which then goes through the unchanged schema check,
 validator and compiler. Keep it strict: it refuses what the proposal never defined (questions, interactions,
 demos, narration) rather than guessing. New lessons are written in `schemaVersion: 1`, not that dialect.
+
+The owner approved VSI/1 as an additional one-way import adapter on 2026-12-03. It must lower into
+`schemaVersion: 1` and pass the same schema check, validator and compiler; it must not create a second
+runtime, schema or compiler. Its decision record and full tests remain required before the batch is done.
 
 To try an external lesson by hand, run `npm run console` and open `http://127.0.0.1:4175/`
 ([`apps/console/README.md`](apps/console/README.md)): choose a file, then **Compile and play**.

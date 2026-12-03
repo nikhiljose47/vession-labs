@@ -16,6 +16,8 @@ Missing were: orbit that survives a seek and a resize, a section view, an explod
 
 ### 2. No WebGL. The 2D vector renderer stays
 
+> **Amended 2026-12-03 by [ADR 0065](0065-gpu-spatial-adapter.md):** for the `spatial3d` capability only, an optional Three.js GPU adapter is now permitted beside the vector renderer. This section still governs the legacy `primitive3d` / solids renderer, which stays 2D vector only.
+
 **Decided: depth-tested surfaces do NOT justify WebGL, not even as an optional dependency.**
 
 - **It would be a second renderer.** `AGENTS.md` asks for one drawing path. An optional WebGL path means two implementations of every solid, and its fallback is the path that gets tested last.

@@ -19,6 +19,7 @@ import { ProjectileParameter } from '../projectile.js';
 import { isOscillation } from '../oscillation.js';
 import { isCircuit } from '../circuit.js';
 import { isBeam } from '../beam.js';
+import { SpatialSceneChecker } from './spatial.js';
 
 const U32_MAX = 0xffffffff;
 const MAX_LAYER = 1000;
@@ -162,7 +163,18 @@ class SceneChecker {
     [Op.ANIMATE_REPEAT]: () => this.animate(true),
     [Op.PATH_FOLLOW]: () => this.pathFollow(),
     [Op.EMIT]: () => this.emit(),
+    [Op.SPATIAL_CAMERA]: () => this.spatial().camera(this.e, this.p),
+    [Op.SPATIAL_OBJECT]: () => this.spatial().object(this.e, this.p),
+    [Op.SPATIAL_TRACK]: () => this.spatial().track(this.e, this.p),
+    [Op.SPATIAL_LABEL]: () => this.spatial().label(this.e, this.p),
+    [Op.SPATIAL_MATERIAL]: () => this.spatial().material(this.e, this.p),
   };
+
+  /** Pure 3D records of this scene (capability `spatial3d`); created on first use so 2D scenes pay nothing. */
+  private spatialChecker: SpatialSceneChecker | undefined;
+  private spatial(): SpatialSceneChecker {
+    return (this.spatialChecker ??= new SpatialSceneChecker(this.ctx, this.scene, (id) => this.objs.has(id) || this.retired.has(id)));
+  }
 
   run(): void {
     const { events, durationTicks } = this.scene;
@@ -433,7 +445,7 @@ class SceneChecker {
   private add(): void {
     const [id, type, parent, layer, geom] = this.e.fields;
     if (!isInt(id) || id < 1 || id > U32_MAX) return this.ctx.err('SCHEMA_INVALID', this.at(0), 'object id must be >=1');
-    if (this.objs.has(id) || this.retired.has(id)) this.ctx.err('SEMANTIC_INVALID', this.at(0), `object id ${id} already used in this scene`);
+    if (this.objs.has(id) || this.retired.has(id) || this.spatialChecker?.has(id)) this.ctx.err('SEMANTIC_INVALID', this.at(0), `object id ${id} already used in this scene`);
     if (!isInt(type) || GEOM_LENGTH[type] === undefined) return this.ctx.err('SCHEMA_INVALID', this.at(1), 'object type must be 1..16');
 
     let parentId = 0;
@@ -862,6 +874,8 @@ class SceneChecker {
     if (!isInt(id) || id < 1 || id > U32_MAX) this.ctx.err('SCHEMA_INVALID', this.at(0), 'interaction id must be >=1');
     else if (this.interactionIds.has(id)) this.ctx.err('SEMANTIC_INVALID', this.at(0), 'duplicate interaction id in scene');
     else this.interactionIds.add(id);
+    // A spatial object is selectable and nothing else; the 2D board rules below do not apply to it.
+    if (this.spatialChecker?.has(this.fld(2))) return this.spatialChecker.interact(this.e.fields, this.p);
     const modeOk = this.intIn(1, 1, 8, 'mode');
     const mode = this.fld(1);
     const subject = this.obj(2);

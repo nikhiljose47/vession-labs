@@ -1,0 +1,309 @@
+import {
+  ACESFilmicToneMapping, AmbientLight, BufferGeometry, DirectionalLight, Float32BufferAttribute, Group, HemisphereLight,
+  Box3, Matrix4, Mesh, type Object3D, PCFSoftShadowMap, PerspectiveCamera, PlaneGeometry, ShadowMaterial, Scene, SRGBColorSpace,
+  Sphere, Vector3, WebGLRenderer, PMREMGenerator, OrthographicCamera, type Material, type Texture,
+} from 'three';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import {
+  buildSpatialMesh, composeMat4, SPATIAL_TINTS, sampleSpatial, viewedCamera, worldMatrices,
+  type SpatialFrame, type SpatialMesh, type SpatialMeshCache, type SpatialObjectFrame, type SpatialState, type SpatialViewOffset, type Transform,
+} from '@vession/runtime';
+import { SpatialGenerator, SpatialProjection } from '@vession/protocol';
+import { materialFor } from './materials.js';
+import { ModelLibrary, type ModelResolver } from './model.js';
+
+export interface GpuFrameOptions {
+  spatial: SpatialState;
+  /** Fractional scene tick. */
+  tick: number;
+  /** The scene's identity: shadows and the floor are re-fitted when it changes. */
+  sceneKey: number;
+  /** The learner's transient turn; never part of lesson state. */
+  view: SpatialViewOffset | null;
+  reducedMotion?: boolean;
+  /** The lesson's logical board (`state.view`): the vector plan projects into it, so the lens is defined in these units. */
+  board: { width: number; height: number };
+  /** The render plan's size (what the SVG viewBox is) and the DIAGRAM viewport transform that maps the board into it. */
+  plan: { width: number; height: number };
+  viewport: Transform;
+}
+
+export interface GpuRendererOptions {
+  /** Resolves a model asset index to its bytes (verified by the host). Absent: models are shown as fitted boxes. */
+  resolveModel?: ModelResolver;
+  /** Called when an asynchronous model finishes or fails, so the host can redraw. */
+  onModelChange?: () => void;
+  /** Receives one short sentence when a model is refused. */
+  onWarning?: (message: string) => void;
+}
+
+/** True when this document can make a WebGL2 context. Cheap and without side effects on the page. */
+export function gpuAvailable(doc: Document): boolean {
+  try {
+    const canvas = doc.createElement('canvas');
+    const gl = canvas.getContext('webgl2');
+    const ok = gl !== null;
+    (gl?.getExtension('WEBGL_lose_context') as { loseContext(): void } | null)?.loseContext();
+    return ok;
+  } catch { return false; }
+}
+
+const GEOMETRY_CACHE = new WeakMap<SpatialMesh, BufferGeometry>();
+function geometryOf(mesh: SpatialMesh): BufferGeometry {
+  let g = GEOMETRY_CACHE.get(mesh);
+  if (!g) {
+    g = new BufferGeometry();
+    g.setAttribute('position', new Float32BufferAttribute(mesh.positions, 3));
+    g.setAttribute('normal', new Float32BufferAttribute(mesh.normals, 3));
+    g.computeBoundingSphere();
+    GEOMETRY_CACHE.set(mesh, g);
+  }
+  return g;
+}
+
+interface Placed { root: Group; material: Material; key: string }
+
+/**
+ * Draws a Pure 3D scene on the GPU with Three.js: a real depth buffer, physically based materials, an image-based
+ * environment, soft shadows and a perspective or orthographic camera. It owns no time and no state: every frame is the
+ * runtime's `sampleSpatial(state, tick)`, so seek, pause and playback give the same picture as the vector renderer.
+ * The camera is matched to the vector plan's lens, so the plan's invisible hit areas and labels sit exactly over it.
+ */
+export class GpuSpatialRenderer {
+  readonly canvas: HTMLCanvasElement;
+  private readonly renderer: WebGLRenderer;
+  private readonly scene = new Scene();
+  private readonly perspective = new PerspectiveCamera();
+  private readonly orthographic = new OrthographicCamera();
+  private readonly environment: Texture;
+  private readonly key: DirectionalLight;
+  private readonly floor: Mesh;
+  private readonly objects = new Map<number, Placed>();
+  private readonly meshCache: SpatialMeshCache = new Map();
+  private readonly models: ModelLibrary;
+  private fittedScene: number | null = null;
+  private disposed = false;
+
+  constructor(host: HTMLElement, options: GpuRendererOptions = {}) {
+    const doc = host.ownerDocument;
+    this.canvas = doc.createElement('canvas');
+    this.canvas.className = 'vp-gpu-canvas';
+    this.canvas.setAttribute('aria-hidden', 'true');
+    this.canvas.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;display:block;pointer-events:none';
+    this.renderer = new WebGLRenderer({ canvas: this.canvas, antialias: true, alpha: true, powerPreference: 'high-performance', preserveDrawingBuffer: false });
+    this.renderer.outputColorSpace = SRGBColorSpace;
+    this.renderer.toneMapping = ACESFilmicToneMapping;
+    this.renderer.toneMappingExposure = 1.05;
+    this.renderer.shadowMap.enabled = true;
+    this.renderer.shadowMap.type = PCFSoftShadowMap;
+    this.renderer.setClearColor(0xffffff, 0);
+
+    // A procedural studio environment: reflections for metal and paint with no image to download.
+    const pmrem = new PMREMGenerator(this.renderer);
+    this.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+    pmrem.dispose();
+    this.scene.environment = this.environment;
+    this.scene.environmentIntensity = 0.9;
+
+    this.scene.add(new HemisphereLight(0xffffff, 0xb8c0cc, 0.55));
+    this.scene.add(new AmbientLight(0xffffff, 0.12));
+    this.key = new DirectionalLight(0xffffff, 2.4);
+    this.key.castShadow = true;
+    this.key.shadow.mapSize.set(2048, 2048);
+    this.key.shadow.bias = -0.0004;
+    this.key.shadow.normalBias = 0.02;
+    this.key.shadow.radius = 4;
+    this.scene.add(this.key, this.key.target);
+
+    this.floor = new Mesh(new PlaneGeometry(1, 1), new ShadowMaterial({ color: 0x1b2430, opacity: 0.22 }));
+    this.floor.rotation.x = -Math.PI / 2;
+    this.floor.receiveShadow = true;
+    this.floor.renderOrder = -1;
+    this.scene.add(this.floor);
+
+    this.models = new ModelLibrary({
+      ...(options.resolveModel ? { resolve: options.resolveModel } : {}),
+      onChange: () => options.onModelChange?.(),
+      ...(options.onWarning ? { onWarning: options.onWarning } : {}),
+    });
+    host.prepend(this.canvas);
+  }
+
+  /** Draw one frame. Throws nothing the host must handle: a damaged object is skipped. */
+  render(o: GpuFrameOptions): void {
+    if (this.disposed) return;
+    const frame = sampleSpatial(o.spatial, o.tick, o.reducedMotion === true);
+    const dpr = Math.min(2, Math.max(1, this.canvas.ownerDocument.defaultView?.devicePixelRatio ?? 1));
+    const w = Math.max(1, Math.round(this.canvas.clientWidth)), h = Math.max(1, Math.round(this.canvas.clientHeight));
+    this.renderer.setPixelRatio(dpr);
+    this.renderer.setSize(w, h, false);
+
+    this.syncObjects(o.spatial, frame);
+    this.pose(frame);
+    this.fitScene(frame, o);
+    this.aimCamera(frame, o, w, h);
+    this.renderer.render(this.scene, frame.camera.projection === SpatialProjection.ORTHOGRAPHIC ? this.orthographic : this.perspective);
+  }
+
+  /** Number of triangles drawn by the last frame, for the host's diagnostics. */
+  get triangles(): number { return this.renderer.info.render.triangles; }
+
+  private syncObjects(spatial: SpatialState, frame: SpatialFrame): void {
+    const live = new Set<number>();
+    frame.objects.forEach((obj, index) => {
+      if (obj.generator === SpatialGenerator.GROUP) return;
+      live.add(obj.id);
+      const material = spatial.objects.get(obj.id)?.material;
+      const key = `${obj.generator}.${obj.generatorVersion}:${obj.params.join(',')}|${material ? Object.values(material).join(',') : `tint${index}`}|${this.models.revision}`;
+      const placed = this.objects.get(obj.id);
+      if (placed && placed.key === key) return;
+      if (placed) this.release(obj.id, placed);
+      const root = new Group();
+      root.matrixAutoUpdate = false;
+      const surface = materialFor(material, SPATIAL_TINTS[index % SPATIAL_TINTS.length]!);
+      try {
+        if (obj.generator === SpatialGenerator.MODEL) this.models.attach(root, obj, material ? surface : null, this.meshCache);
+        else {
+          for (const part of buildSpatialMesh(obj.generator, obj.generatorVersion, obj.params, this.meshCache).parts) {
+            const mesh = new Mesh(geometryOf(part.mesh), surface);
+            mesh.matrixAutoUpdate = false;
+            mesh.matrix.fromArray(composeMat4(part.position, part.quaternion, part.scale));
+            mesh.castShadow = true;
+            mesh.receiveShadow = true;
+            root.add(mesh);
+          }
+        }
+      } catch { /* A lesson that passed the validator cannot reach this; a damaged one draws nothing. */ }
+      this.scene.add(root);
+      this.objects.set(obj.id, { root, material: surface, key });
+    });
+    for (const [id, placed] of this.objects) {
+      if (!live.has(id)) { this.release(id, placed); }
+    }
+  }
+
+  private release(id: number, placed: Placed): void {
+    this.scene.remove(placed.root);
+    placed.material.dispose();
+    this.objects.delete(id);
+  }
+
+  private pose(frame: SpatialFrame): void {
+    const world = worldMatrices(frame);
+    const shown = new Map<number, boolean>();
+    const byId = new Map<number, SpatialObjectFrame>(frame.objects.map((x) => [x.id, x]));
+    const visible = (id: number): boolean => {
+      const known = shown.get(id);
+      if (known !== undefined) return known;
+      const obj = byId.get(id);
+      const result = obj !== undefined && obj.visible && (obj.parent === 0 || visible(obj.parent));
+      shown.set(id, result);
+      return result;
+    };
+    for (const [id, placed] of this.objects) {
+      const m = world.get(id);
+      if (!m) { placed.root.visible = false; continue; }
+      placed.root.matrix.fromArray(m);
+      placed.root.matrixWorldNeedsUpdate = true;
+      placed.root.visible = visible(id);
+    }
+    this.scene.updateMatrixWorld(true);
+  }
+
+  /** Re-fit the floor shadow and the key light once per scene, so a moving part never leaves the shadow frustum. */
+  private fitScene(frame: SpatialFrame, o: GpuFrameOptions): void {
+    if (this.fittedScene === o.sceneKey) return;
+    const bounds = new Box3();
+    let any = false;
+    const probe = new Vector3();
+    const stationary = sampleSpatial(o.spatial, 1e9, true); // every track at its end: bounds that hold for the whole scene
+    const box = new Box3();
+    const both = [frame, stationary];
+    for (const f of both) {
+      const world = worldMatrices(f);
+      for (const obj of f.objects) {
+        const placed = this.objects.get(obj.id);
+        const m = world.get(obj.id);
+        if (!placed || !m) continue;
+        const matrix = new Matrix4().fromArray(m);
+        placed.root.traverse((child: Object3D) => {
+          const mesh = child as Mesh;
+          if (!mesh.isMesh) return;
+          const g = mesh.geometry;
+          if (!g.boundingBox) g.computeBoundingBox();
+          box.copy(g.boundingBox!).applyMatrix4(mesh.matrix).applyMatrix4(matrix);
+          if (!any) { bounds.copy(box); any = true; } else bounds.union(box);
+        });
+      }
+    }
+    if (!any) return;
+    const sphere = bounds.getBoundingSphere(new Sphere());
+    const floorY = bounds.min.y;
+    const r = Math.max(0.5, sphere.radius) * 1.3;
+    probe.copy(sphere.center);
+    this.key.position.set(probe.x - r * 0.6, probe.y + r * 1.4, probe.z + r * 0.9);
+    this.key.target.position.copy(probe);
+    const cam = this.key.shadow.camera;
+    cam.left = -r; cam.right = r; cam.top = r; cam.bottom = -r; cam.near = 0.1; cam.far = r * 6;
+    cam.updateProjectionMatrix();
+    this.key.target.updateMatrixWorld();
+    this.floor.position.set(probe.x, floorY - r * 0.01, probe.z);
+    this.floor.scale.set(r * 3, r * 3, 1);
+    this.fittedScene = o.sceneKey;
+  }
+
+  /**
+   * The camera: the evaluator's eye and target (with the learner's turn), projected with the same lens as the vector plan
+   * and then placed by the plan's viewport transform and the board's letterboxing, so a point lands on the same pixel
+   * in the canvas and in the SVG. The matrix is built by hand for that reason.
+   */
+  private aimCamera(frame: SpatialFrame, o: GpuFrameOptions, stageW: number, stageH: number): void {
+    const { eye, up } = viewedCamera(frame.camera, o.view);
+    const cam = frame.camera.projection === SpatialProjection.ORTHOGRAPHIC ? this.orthographic : this.perspective;
+    cam.position.set(...eye);
+    cam.up.set(...up);
+    cam.lookAt(new Vector3(...frame.camera.target));
+    cam.updateMatrixWorld(true);
+
+    const { width: W, height: H } = o.board;
+    const fit = Math.min(stageW / o.plan.width, stageH / o.plan.height); // SVG viewBox "meet": uniform scale, centred
+    const ox = (stageW - o.plan.width * fit) / 2, oy = (stageH - o.plan.height * fit) / 2;
+    const a = fit * o.viewport.scale;
+    const px = (lx: number): number => fit * (o.viewport.scale * lx + o.viewport.x) + ox;
+    const py = (ly: number): number => fit * (o.viewport.scale * ly + o.viewport.y) + oy;
+    const perspective = frame.camera.projection === SpatialProjection.PERSPECTIVE;
+    const distance = Math.max(1e-6, new Vector3(...eye).distanceTo(new Vector3(...frame.camera.target)));
+    const near = Math.max(1e-3, 0.02 * distance), far = Math.max(near * 10, distance * 40);
+    const k = perspective ? H / 2 / Math.tan((frame.camera.fovDegrees * Math.PI) / 360) : H / Math.max(1e-6, frame.camera.spanMetres);
+    // logical x = W/2 + k X / w ; logical y = H/2 - k Y / w ; NDC from stage pixels.
+    const sx = (2 * a * k) / stageW, tx = (2 * px(W / 2)) / stageW - 1;
+    const sy = (2 * a * k) / stageH, ty = 1 - (2 * py(H / 2)) / stageH;
+    const m = new Matrix4();
+    if (perspective) {
+      const A = -(far + near) / (far - near), B = (-2 * far * near) / (far - near);
+      // Rows: clip.x = sx X + tx (-z) ; clip.y = sy Y + ty (-z) ; clip.z = A z + B ; clip.w = -z
+      m.set(sx, 0, -tx, 0, 0, sy, -ty, 0, 0, 0, A, B, 0, 0, -1, 0);
+      this.perspective.projectionMatrix.copy(m);
+      this.perspective.projectionMatrixInverse.copy(m).invert();
+    } else {
+      const A = -2 / (far - near), B = -(far + near) / (far - near);
+      m.set(sx, 0, 0, tx, 0, sy, 0, ty, 0, 0, A, B, 0, 0, 0, 1);
+      this.orthographic.projectionMatrix.copy(m);
+      this.orthographic.projectionMatrixInverse.copy(m).invert();
+    }
+  }
+
+  dispose(): void {
+    if (this.disposed) return;
+    this.disposed = true;
+    for (const [id, placed] of [...this.objects]) this.release(id, placed);
+    this.models.dispose();
+    this.floor.geometry.dispose();
+    (this.floor.material as Material).dispose();
+    this.environment.dispose();
+    this.renderer.dispose();
+    this.renderer.forceContextLoss();
+    this.canvas.remove();
+    this.meshCache.clear();
+  }
+}

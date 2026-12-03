@@ -3,8 +3,9 @@
 How a lesson written outside this repository — by a teacher, by ChatGPT, by Codex, by any agent —
 gets into Vession, validated, compiled and reviewed.
 
-There is **one** authoring format and **one** compiler. Nothing here adds a second dialect, a second
-renderer or a second codec.
+There is **one canonical** authoring format and **one** compiler. The owner also allowed the
+[VSI/1 one-way import adapter](vsi1-reference.md) for spatial drafts; it lowers into the same
+`schemaVersion: 1` source and uses the same validator and compiler. No second renderer or codec is added.
 
 | Document | For |
 |---|---|

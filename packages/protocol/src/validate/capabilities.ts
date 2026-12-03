@@ -107,6 +107,8 @@ export function deriveCapabilities(lesson: IrLesson): string[] {
          */
         case Op.EMIT: caps.add('environment'); break;
         case Op.CAMERA_FOLLOW: caps.add('camera2'); break;
+        // Pure 3D: an older player rejects opcodes 0x23-0x26 outright, so any one of them declares `spatial3d`.
+        case Op.SPATIAL_CAMERA: case Op.SPATIAL_OBJECT: case Op.SPATIAL_TRACK: case Op.SPATIAL_LABEL: case Op.SPATIAL_MATERIAL: caps.add('spatial3d'); break;
         case Op.BRANCH: caps.add('branches'); break;
         case Op.FOCUS: caps.add('focus'); break;
         case Op.MORPH: caps.add('morph'); break;

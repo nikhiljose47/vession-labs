@@ -166,7 +166,7 @@ function clearPreview() {
 
 function mountPreview(lesson, options = {}, bundle = null) {
   clearPreview();
-  state.player = mountPlayer($('player'), lesson, { ...options, fullscreenTarget: playerWindow });
+  state.player = mountPlayer($('player'), lesson, { ...options, loadGpu: () => import('@vession/gpu3d'), fullscreenTarget: playerWindow });
   state.previewBundle = bundle;
   groupPlayerControls();
   $('preview-empty').hidden = true;
@@ -556,6 +556,106 @@ async function runSelected() {
 $('cplay').addEventListener('click', runSelected);
 $('rebuild').addEventListener('click', runSelected);
 
+// The existing JSON flow stays available; this panel imports only checked VSI/1 as canonical source.
+let validatedSpatialText = null;
+const spatialFields = ['spatial-topic', 'spatial-title', 'spatial-minutes', 'spatial-locale', 'spatial-audience', 'spatial-theme', 'spatial-view', 'spatial-points', 'spatial-refs', 'spatial-interaction', 'visual-narration'];
+const pointNames = ['Learning objective', 'Key concept', 'Visual object', 'Sequence', 'Motion or interaction', 'Example or assessment'];
+function addSpatialPoint() {
+  const host = $('spatial-points');
+  const index = host.children.length;
+  if (index >= 10) return;
+  const label = document.createElement('label'); label.textContent = pointNames[index] ?? `Additional point ${index + 1}`;
+  const input = document.createElement('input'); input.type = 'text'; input.maxLength = 500;
+  label.append(input); host.append(label);
+  $('spatial-prompt-text').value = '';
+  $('spatial-add-point').disabled = host.children.length >= 10;
+  $('spatial-remove-point').disabled = host.children.length <= 6;
+}
+for (let i = 0; i < 6; i++) addSpatialPoint();
+$('spatial-add-point').addEventListener('click', addSpatialPoint);
+$('spatial-remove-point').addEventListener('click', () => {
+  const host = $('spatial-points');
+  if (host.children.length <= 6) return;
+  host.lastElementChild?.remove();
+  $('spatial-add-point').disabled = false; $('spatial-remove-point').disabled = host.children.length <= 6;
+  host.dispatchEvent(new Event('input', { bubbles: true }));
+});
+$('visual-mode').addEventListener('change', () => {
+  const spatial = $('visual-mode').value === 'PURE_3D';
+  $('spatial-view-group').hidden = !spatial; $('spatial-import').hidden = !spatial;
+  $('visual-narration-group').hidden = spatial; $('visual-normal-note').hidden = spatial;
+  $('spatial-prompt-text').value = ''; validatedSpatialText = null; $('spatial-play').disabled = true;
+});
+for (const id of spatialFields) $(id).addEventListener('input', () => { $('spatial-prompt-text').value = ''; });
+const spatialBrief = () => ({
+  topic: $('spatial-topic').value, title: $('spatial-title').value, minutes: $('spatial-minutes').value,
+  locale: $('spatial-locale').value, audience: $('spatial-audience').value, theme: $('spatial-theme').value,
+  view: $('spatial-view').value, points: [...$('spatial-points').querySelectorAll('input')].map(input => input.value.trim()).filter(Boolean),
+  references: $('spatial-refs').value, interaction: $('spatial-interaction').value,
+  narration: $('visual-narration').value,
+});
+$('spatial-points').addEventListener('input', () => { $('spatial-point-count').textContent = `${spatialBrief().points.length} of 6–10 points`; });
+$('spatial-prompt').addEventListener('click', async () => {
+  try {
+    const brief = spatialBrief();
+    const mode = $('visual-mode').value;
+    const minutes = Number(brief.minutes);
+    if (!brief.topic.trim() || brief.points.length < 6 || brief.points.length > 10 || brief.points.some(p => p.length > 500) || !Number.isFinite(minutes) || minutes < 1 || minutes > 15) throw new Error('Enter a topic, 6–10 points of at most 500 characters, and 1–15 minutes.');
+    const normalTheme = brief.theme !== 'AUTO' ? brief.theme : ['CHILD_U8', 'CHILD_8_12'].includes(brief.audience) ? 'CLASSROOM' : 'WHITEBOARD';
+    const result = mode === 'PURE_3D' ? await api('/api/spatial-prompt', brief) : await api('/api/authoring-prompt', {
+      title: brief.title, grade: brief.audience, locale: brief.locale, minutes,
+      objectives: brief.points.join('\n'), chapter: '',
+      plan: JSON.stringify({ topic: brief.topic, points: brief.points, sourceReferences: brief.references, theme: normalTheme, interaction: brief.interaction, narration: brief.narration }),
+    });
+    if ($('visual-mode').value !== mode || JSON.stringify(brief) !== JSON.stringify(spatialBrief())) return;
+    $('spatial-prompt-text').value = result.text;
+    $('spatial-status').textContent = `Prompt ready to copy (${result.bytes} bytes; SHA-256${mode === 'NORMAL' ? ' prefix' : ''} ${result.hash}).`;
+  } catch (error) { $('spatial-status').textContent = error.message; }
+});
+$('spatial-copy').addEventListener('click', async () => {
+  try { await window.navigator.clipboard.writeText($('spatial-prompt-text').value); $('spatial-status').textContent = 'Copied.'; }
+  catch { $('spatial-prompt-text').select(); $('spatial-status').textContent = 'Copy failed. Press Ctrl+C to copy the selected text.'; }
+});
+$('spatial-source').addEventListener('input', () => { validatedSpatialText = null; $('spatial-play').disabled = true; });
+$('spatial-example').addEventListener('click', async () => {
+  try {
+    const result = await api('/api/spatial-example');
+    $('spatial-source').value = result.text; validatedSpatialText = null; $('spatial-play').disabled = true;
+    $('spatial-status').textContent = 'Example loaded. Validate before compiling.';
+  } catch (error) { $('spatial-status').textContent = error.message; }
+});
+$('spatial-file').addEventListener('change', async () => {
+  const file = $('spatial-file').files?.[0];
+  validatedSpatialText = null; $('spatial-play').disabled = true;
+  if (!file) return;
+  if (file.size > 262144) { $('spatial-status').textContent = 'The file must be at most 256 KiB.'; return; }
+  try { $('spatial-source').value = await file.text(); $('spatial-status').textContent = 'File loaded. Validate before compiling.'; }
+  catch { $('spatial-status').textContent = 'The file could not be read.'; }
+});
+$('spatial-validate').addEventListener('click', async () => {
+  const text = $('spatial-source').value;
+  validatedSpatialText = null; $('spatial-play').disabled = true;
+  try {
+    const result = await api('/api/semantic-import', { text, save: false });
+    if (text !== $('spatial-source').value) return;
+    $('spatial-status').textContent = result.ok
+      ? `Valid: ${result.sourceBytes} source bytes, ${result.stats.canonicalBytes} canonical bytes, ${result.gzipBytes} gzip bytes; ${result.counts.scenes} scenes, ${result.counts.objects} objects, ${result.counts.tracks} tracks, ${result.counts.labels} labels, ${result.counts.durationSeconds} seconds. Capabilities: ${result.stats.capabilities.join(', ')}. ${result.diagnostics.map(d => `${d.path}: ${d.message}`).join(' ')} A person must review the lesson.`
+      : result.diagnostics.map(d => `${d.path}: ${d.message}`).join('\n');
+    if (result.ok) { validatedSpatialText = text; $('spatial-play').disabled = false; }
+  } catch (error) { $('spatial-status').textContent = error.message; }
+});
+$('spatial-play').addEventListener('click', async () => {
+  const text = $('spatial-source').value;
+  if (text !== validatedSpatialText) return;
+  $('spatial-play').disabled = true;
+  try {
+    const result = await api('/api/semantic-import', { text, save: true });
+    if (!result.ok || text !== $('spatial-source').value) { $('spatial-status').textContent = 'The source changed or failed validation; validate again.'; return; }
+    await refreshLessons(result.ref); setCurrent(result.ref); $('source').value = result.text;
+    $('spatial-status').textContent = `Saved ${result.ref}. Compilation is not a human review.`;
+    await runSelected();
+  } catch (error) { $('spatial-status').textContent = error.message; }
+});
 $('doctor').addEventListener('click', () => runJob({ action: 'doctor' }));
 
 // Existing lessons load as soon as the dropdown selection changes.

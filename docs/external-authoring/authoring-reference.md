@@ -730,3 +730,58 @@ screen-reader, device and teaching review NOT RUN.
 
 - **Path arc command `[5,...]`** (capability `path2`, ADR 0059): elliptical arcs and compound paths (several `[0,x,y]` sub-paths, `fillRule: 1` for holes) for maps and scientific outlines. Arcs morph and move along like other commands.
 - **`DERIVATION`** (authoring only, ADR 0060): `{"op":"DERIVATION","id":"d","tick":0,"rows":[["v","u + at"],["t","rel","..."]],"at":[10,20]}` shows 2-12 rows one at a time, aligned on the relation sign (`=`, `<`, `>`, `<=`, `>=`, `~`, `=>`, `<=>`; default `=`). `at` has one tick per row after the first. Sides are TeX without `&`, row breaks, `phantom` or macros. Lowers to a `formula` and `SET_TEXT`; no new opcode.
+
+## Spatial events (local candidate; broader verification pending)
+
+The `spatial3d` capability adds five events to canonical `schemaVersion: 1` sources. These bounded
+integer records are checked by the protocol validator. The [VSI/1 reference](vsi1-reference.md)
+describes the one-way adapter, which converts metres, degrees and seconds into these integer units.
+
+| Event | Source fields |
+|---|---|
+| `SPATIAL_CAMERA` | `tick`, `projection` (`PERSPECTIVE` or `ORTHOGRAPHIC`), `eye`, `lookAt`, `lens` |
+| `SPATIAL_OBJECT` | `tick`, `id`, `generator`, `version`, `params`, optional `parent`, `transform` |
+| `SPATIAL_TRACK` | `tick`, `id` (or `null` for camera orbit), `track` (`SPIN`, `MOVE`, `ORBIT`, `SHOW`, `HIDE`), `duration`, `params` |
+| `SPATIAL_LABEL` | `tick`, `id`, `text`, `duration` |
+| `SPATIAL_MATERIAL` | `tick` (0), `id`, `preset` (`MATTE`, `PLASTIC`, `METAL`, `PAINT`, `GLASS`, `EMISSIVE`), `rgb` (0-16,777,215, 0xRRGGBB), `finish` (`[roughness, metalness, opacity]` in permille: 0-1000 each, opacity at least 50) |
+
+Lengths use micrometres, angles tenths of a degree, spin milli-RPM, scales permille, and time
+100 ms ticks. The nine-component `transform` is position, rotation, then scale, three integers
+each. All generators below use `version: 1`. Parameters are positional integers; lengths are
+micrometres, so 1 metre is 1,000,000. A positive size is 1–50,000,000.
+
+| Generator | `params` and limits |
+|---|---|
+| `GROUP` | `[]`; no surface of its own. |
+| `BOX` | `[width,height,depth]`; all positive sizes. |
+| `SPHERE` | `[radius,segments]`; radius positive, segments 3–128. |
+| `CYLINDER` | `[radius,height,segments]`; positive sizes, segments 3–128. |
+| `EXTRUDE` | `[depth,n,x0,y0,...]`; positive depth, 3–128 points within ±50,000,000; the closed polygon must be simple, without repeated vertices or zero area. |
+| `TUBE` | `[radius,segments,n,x0,y0,z0,...]`; positive radius, 3–128 radial segments, 2–128 points within ±50,000,000; neighbouring points differ and the path cannot double straight back. |
+| `HELIX` | `[radius,pitch,turnsMilli,tubeRadius,segments]`; sizes positive, turns 1,000–20,000, segments 8–512. |
+| `RADIAL` | `[kind,count,radius,axis,...kindParams]`; kind is 2 (`BOX`), 3 (`SPHERE`) or 4 (`CYLINDER`); count 1–64; radius 0–50,000,000; axis 0 x, 1 y or 2 z; remaining values are the chosen kind's parameters. No nesting. |
+| `GEAR` | `[teeth,module,depth]`; teeth 6–80, module and depth positive, and `module*(teeth+2)/2` at most 50,000,000. The profile is illustrative, not an engineering design. |
+| `TURBINE` | `[blades,radius,depth]`; blades 1–64, sizes positive. A stylised rotor, not an aerodynamic simulation. |
+| `MODEL` | `[assetPosition,fit,triangles]`; `assetPosition` is the 1-based position of a kind-3 asset in the source `assets` list (it is mapped to the wire asset id), `fit` is the largest dimension in micrometres (positive size), `triangles` 1-12,000 is the declared count charged to the scene budget. The asset must be a bounded GLB (see the VSI/1 reference). Drawn by the GPU renderer; the vector fallback shows the fitted box. |
+| `BALL_STICK` | `[atoms,bonds,x0,y0,z0,r0,...,i0,j0,...]`; 1–64 atoms, 0–128 bonds, coordinates within ±50,000,000 and positive radii. Bond indices are zero-based, distinct, unique pairs and cannot connect coincident points. |
+
+For an object, `transform` contains position `[x,y,z]` within ±100,000,000, rotation `[x,y,z]`
+within ±36,000 tenths of a degree, then scales `[x,y,z]` each 10–10,000 permille. Parents are
+earlier spatial objects; hierarchy is at most eight deep. `SPATIAL_CAMERA` is at tick 0, at most once
+per scene: `eye` and `lookAt` are distinct three-vectors within ±100,000,000. Perspective `lens` is
+150–900 tenths of a degree; orthographic `lens` is a span of 100,000–100,000,000 micrometres.
+
+Track `params` are `[axisX,axisY,axisZ,milliRpm]` for `SPIN`, `[x,y,z]` for `MOVE`,
+`[axisX,axisY,axisZ,angleTenths]` for `ORBIT`, and `[]` for `SHOW` or `HIDE`. Axis components are
+within ±1,000 and not all zero. Spin is within ±3,000,000 milli-RPM and orbit within ±36,000 tenths
+of a degree. `SHOW` and `HIDE` have duration 0; other tracks have positive tick durations, fit in the
+scene and do not overlap on the same target and channel. Only `ORBIT` targets the camera (`id: null`).
+One spin per object and one orbit per scene are allowed. A label contains 1–256 characters and has
+a positive duration that fits in the scene. Spatial selection supports non-blocking `TAP_SELECT`
+on an object with a surface, using the ordinary `INTERACT` fields; it cannot target a `GROUP`.
+
+Scene caps are 256 objects, 512 tracks, 128 labels, 2,048 generated instances and 12,000 estimated
+triangles; the lesson cap is 2,048 spatial objects. The conservative transformed world extent is
+at most 1,000 metres. The vector fallback has no depth buffer, so
+intersecting objects can render incorrectly there; the optional GPU renderer (ADR 0065) has one. A `SPATIAL_MATERIAL` is declared at tick 0 after its object, once per object, never on a `GROUP`. Human lesson review and broader spatial tests remain
+outstanding; the wire/version decision is recorded as a local candidate in ADR 0061.

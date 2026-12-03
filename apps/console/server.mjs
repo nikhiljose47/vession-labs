@@ -16,7 +16,9 @@ import { createReadStream, existsSync, mkdirSync, readFileSync, readdirSync, rea
 import { createServer } from 'node:http';
 import { dirname, extname, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { compile as compileLesson, convertProposal } from '../../packages/authoring/dist/index.js';
+import { compile as compileLesson, compileSemantic, convertProposal } from '../../packages/authoring/dist/index.js';
+import { LIMITS } from '../../packages/protocol/dist/index.js';
+import { buildSpatialPrompt, spatialExample, validateSpatialImport } from './spatial.mjs';
 import { gzipSync } from 'node:zlib';
 import { buildReport, compareReports, snapshotOf } from './scoring.mjs';
 import { appendHistory, listHistory, listRatings, loadProfile, loadRegistry, loadRubric, saveProfileDecision, saveRating, validateRating } from './quality-store.mjs';
@@ -408,6 +410,7 @@ function aboutMeta() {
 
 function allowedStatic(pathname) {
   if (pathname === '/node_modules/katex/dist/katex.mjs') return pathname.slice(1);
+  if (/^\/node_modules\/three\/(?:build\/three\.(?:module|core)|examples\/jsm\/(?:environments\/RoomEnvironment|loaders\/GLTFLoader|utils\/BufferGeometryUtils))\.js$/.test(pathname)) return pathname.slice(1); // optional GPU adapter (ADR 0065)
   if (['/apps/console/console.js', '/apps/console/quality-ui.js', '/apps/console/brief-plan.js', '/apps/console/areas.js', '/apps/console/console.css', '/apps/console/about.js', '/apps/console/about.css'].includes(pathname)) return pathname.slice(1);
   if (/^\/apps\/console\/assets\/(?:0[1-8]-[a-z]+|09-engine-pipeline|10-performance-snapshot|11-roadmap)\.svg$/.test(pathname)) return pathname.slice(1);
   if (/^\/apps\/console\/prompt-kit\/(index\.json|0[1-3]-[A-Z-]+\.md|subjects\/[0-5][0-9]-[a-z-]+\.md)$/.test(pathname)) return pathname.slice(1);
@@ -415,7 +418,7 @@ function allowedStatic(pathname) {
   if (/^\/docs\/(about-engine|performance|roadmap)\.md$/.test(pathname)) return pathname.slice(1);
   if (/^\/docs\/assets\/vession\/(engine-pipeline|performance-snapshot|roadmap)\.svg$/.test(pathname)) return pathname.slice(1);
   if (/^\/apps\/console\/assets\/shots\/[a-z-]+\.(png|jpg)$/.test(pathname)) return pathname.slice(1);
-  const match = /^\/packages\/(protocol|codec|runtime|player)\/dist\/[A-Za-z0-9_./-]+\.m?js$/.exec(pathname);
+  const match = /^\/packages\/(protocol|codec|runtime|player|gpu3d)\/dist\/[A-Za-z0-9_./-]+\.m?js$/.exec(pathname);
   return match ? pathname.slice(1) : null;
 }
 
@@ -446,6 +449,11 @@ const server = createServer(async (req, res) => {
 
     if (req.method === 'GET') {
       if (pathname === '/api/lessons') return send(res, 200, { lessons: listLessons() });
+      if (pathname === '/api/spatial-example') {
+        const file = inside('docs/external-authoring/vsi1-reference.md');
+        const example = file && spatialExample(readFileSync(file, 'utf8'));
+        return example ? send(res, 200, { text: example }) : fail(res, 503, 'The spatial example is unavailable.');
+      }
       if (pathname === '/api/about') return send(res, 200, aboutMeta());
       if (pathname === '/api/audio-status') {
         const ref = parseRef(q('ref'));
@@ -592,6 +600,26 @@ const server = createServer(async (req, res) => {
     if (pathname === '/api/run') {
       const started = startJob(String(body.action ?? ''), body);
       return started.error ? fail(res, started.status, started.error) : send(res, 200, publicJob(started.job));
+    }
+    if (pathname === '/api/spatial-prompt') {
+      const file = inside('docs/external-authoring/vsi1-reference.md');
+      const registry = inside('knowledge/capabilities.json');
+      if (!file || !registry) return fail(res, 503, 'Spatial authoring contract or registry is unavailable.');
+      const caps = JSON.parse(readFileSync(registry, 'utf8')).capabilities;
+      const result = buildSpatialPrompt(body, readFileSync(file, 'utf8'), Array.isArray(caps) ? caps : [], LIMITS.maxMainTicks / 600);
+      return result.error ? fail(res, 400, result.error) : send(res, 200, { ...result, bytes: Buffer.byteLength(result.text), hash: createHash('sha256').update(result.text).digest('hex') });
+    }
+    if (pathname === '/api/semantic-import') {
+      const checked = validateSpatialImport(body.text, compileSemantic);
+      if (checked.error) return fail(res, 400, checked.error);
+      const result = checked.result;
+      const summary = { ok: result.ok, diagnostics: result.diagnostics, notes: result.notes, counts: result.counts, sourceBytes: result.sourceBytes, stats: result.stats, gzipBytes: result.bytes ? gzipSync(result.bytes).byteLength : null, unsupported: result.unsupported };
+      if (!result.ok || !body.save) return send(res, 200, summary);
+      const id = result.source?.metadata?.lessonId;
+      if (typeof id !== 'string' || !SLUG_RE.test(id)) return fail(res, 400, 'Invalid generated lesson id.');
+      const text = JSON.stringify(result.source, null, 2);
+      saveLesson(id, text);
+      return send(res, 200, { ...summary, id, ref: `local/${id}`, text });
     }
     if (pathname === '/api/authoring-prompt') {
       // Nothing is sent anywhere: the prompt is built from local files and returned for the user to copy.

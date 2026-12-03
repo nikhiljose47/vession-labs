@@ -1,6 +1,6 @@
 import {
   AnimProperty, ClearScope, CLEAR_SCOPE_REGIONS, EmitAppearance, EmitMotion, ObjectType, Op, OP_NAMES,
-  resolveStyle, rootRegion, STYLE_DEFAULTS, styleFromWire, TEXT_TYPES, VessionError,
+  resolveStyle, rootRegion, SpatialTrackOp, STYLE_DEFAULTS, styleFromWire, TEXT_TYPES, VessionError,
   type CborValue, type Color, type IrEvent, type IrLesson, type IrScene,
 } from '@vession/protocol';
 import { ease, lerp, progress } from './easing.js';
@@ -8,7 +8,7 @@ import { colorToRgb } from './layout/style-css.js';
 import { trackEnd, trackRestingProgress } from './motion.js';
 import { anchorBasePoint, emitterEnd, snapshotAnchorTracks } from './particles.js';
 import { followerOrigin, pathPolyline, samplePolyline } from './path-motion.js';
-import type { Camera, CameraView, SceneObject, SceneState } from './state.js';
+import type { Camera, CameraView, SceneObject, SceneState, SpatialState } from './state.js';
 import { startSimulation, setSimulationValues, freezePhysics, resetSimulation, simulationInitialValues } from './simulation.js';
 /** An ANIMATE colour target: a palette index or an RGB triple, normalised to RGB so it can be interpolated. */
 const wireColorRgb = (to: CborValue): [number, number, number] => typeof to === 'number' ? colorToRgb(to) : [...(to as number[])] as [number, number, number];
@@ -39,6 +39,11 @@ export function createSceneState(scene: IrScene): SceneState {
     endedSimulations: new Map(), shownQuestions: [], branchPoints: [], interactions: [], emitters: [],
     explanations: new Map(), narration: null, checkpoints: [], ended: false,
   };
+}
+
+/** The scene's Pure 3D state, created by the first spatial event so 2D scenes never carry one. */
+function spatialOf(state: SceneState): SpatialState {
+  return (state.spatial ??= { camera: null, objects: new Map(), tracks: [], labels: [] });
 }
 
 function object(state: SceneState, id: unknown): SceneObject {
@@ -503,6 +508,62 @@ export function applyEvent(state: SceneState, e: IrEvent, ctx: ReducerContext): 
         anchorBase: anchor ? anchorBasePoint(anchor.type, anchor.geom) : [0, 0],
         anchorTracks: snapshotAnchorTracks(state, anchorId),
       });
+      return;
+    }
+
+    // Pure 3D (capability `spatial3d`). The validator has already bounded every value; these only record it.
+    // Positions of tracks are never integrated here: `sampleSpatial` evaluates them from the tick, so seeking
+    // and resizing reproduce the same pose.
+    case Op.SPATIAL_CAMERA: {
+      const spatial = spatialOf(state);
+      spatial.camera = {
+        projection: f[0] as number, eye: copy(f[1]) as [number, number, number],
+        target: copy(f[2]) as [number, number, number], lens: f[3] as number,
+      };
+      return;
+    }
+
+    case Op.SPATIAL_OBJECT: {
+      const spatial = spatialOf(state);
+      const transform = f[5] as number[];
+      const parent = f[4] as number;
+      if (parent !== 0 && !spatial.objects.has(parent)) fail(`spatial parent ${parent} does not exist`);
+      spatial.objects.set(f[0] as number, {
+        id: f[0] as number, generator: f[1] as number, generatorVersion: f[2] as number, params: copy(f[3]) as number[],
+        parent, order: spatial.objects.size,
+        position: [transform[0]!, transform[1]!, transform[2]!],
+        rotationTenths: [transform[3]!, transform[4]!, transform[5]!],
+        scale: [transform[6]!, transform[7]!, transform[8]!],
+        visible: true,
+      });
+      return;
+    }
+
+    case Op.SPATIAL_TRACK: {
+      const spatial = spatialOf(state);
+      const [targetId, trackOp, durationTicks, params] = f as [number, number, number, number[]];
+      if (trackOp === SpatialTrackOp.SHOW || trackOp === SpatialTrackOp.HIDE) {
+        const target = spatial.objects.get(targetId);
+        if (!target) fail(`spatial object ${targetId} does not exist`);
+        target.visible = trackOp === SpatialTrackOp.SHOW;
+        return;
+      }
+      spatial.tracks.push({ targetId, op: trackOp, startTick: e.tick, durationTicks, params: copy(params) });
+      return;
+    }
+
+    case Op.SPATIAL_LABEL: {
+      const spatial = spatialOf(state);
+      if (!spatial.objects.has(f[0] as number)) fail(`spatial object ${String(f[0])} does not exist`);
+      spatial.labels.push({ targetId: f[0] as number, textStringId: f[1] as number, startTick: e.tick, durationTicks: f[2] as number });
+      return;
+    }
+
+    case Op.SPATIAL_MATERIAL: {
+      const target = spatialOf(state).objects.get(f[0] as number);
+      if (!target) fail(`spatial object ${String(f[0])} does not exist`);
+      const finish = f[3] as number[];
+      target.material = { preset: f[1] as number, rgb: f[2] as number, roughness: finish[0]!, metalness: finish[1]!, opacity: finish[2]! };
       return;
     }
 

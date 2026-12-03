@@ -1,12 +1,13 @@
 import { isBeam, isCircuit, QuestionKind, Region, SimTemplate, type IrLesson, type IrQuestion } from '@vession/protocol';
 import { createGraphPreview } from './graph-preview.js';
-import { buildRenderPlan, PlaybackController, PlayerStatus, SvgRenderer, type Camera, type CameraView, type PlaybackFrame } from '@vession/runtime';
+import { buildRenderPlan, PlaybackController, PlayerStatus, spatialObjectShown, SvgRenderer, type Camera, type CameraView, type PlaybackFrame, type SpatialMeshCache } from '@vession/runtime';
 import { InteractionController } from './interaction.js';
 import { installPinch } from './pinch.js';
 import { createGeometryPreview } from './geometry-preview.js';
 import type { AudioResolver, VoiceMode } from './narration.js';
 import { LazyNarration } from './lazy-narration.js';
 import { ThreeControls } from './three-controls.js';
+import { SpatialControls } from './spatial-controls.js';
 import { sampleObject } from '@vession/runtime';
 import { ObjectType, AssetKind, type CborValue } from '@vession/protocol';
 import type { ClientState } from './client-api.js';
@@ -19,7 +20,29 @@ export interface PlayerEnvironment {
   cancelFrame(handle: number): void;
 }
 
+/**
+ * What the player needs from an optional GPU adapter (the `@vession/gpu3d` package satisfies it). It is described here, and
+ * supplied by the host through `PlayerOptions.loadGpu`, so a host that does not opt in never loads Three.js and the
+ * student client bundle contains no GPU code.
+ */
+export interface GpuRendererLike {
+  readonly canvas: HTMLCanvasElement;
+  render(options: {
+    spatial: NonNullable<PlaybackFrame['state']['spatial']>; tick: number; sceneKey: number; view: { yawTenths: number; pitchTenths: number } | null;
+    reducedMotion?: boolean; board: { width: number; height: number }; plan: { width: number; height: number }; viewport: { scale: number; x: number; y: number };
+  }): void;
+  dispose(): void;
+}
+export interface GpuModuleLike {
+  gpuAvailable(doc: Document): boolean;
+  GpuSpatialRenderer: new (host: HTMLElement, options: {
+    resolveModel?: (assetIndex: number) => Promise<Uint8Array | null>; onModelChange?: () => void; onWarning?: (message: string) => void;
+  }) => GpuRendererLike;
+}
+
 export interface PlayerOptions {
+  /** Opt in to GPU drawing of Pure 3D scenes: a loader for the adapter module. Absent, the vector picture is always used. */
+  loadGpu?: () => Promise<GpuModuleLike>;
   resolveModelAsset?: (assetId: number) => Promise<Uint8Array | null>;
   /** Overrides the operating system motion preference when specified. */
   reducedMotion?: boolean;
@@ -61,6 +84,12 @@ export class VessionPlayer {
   private readonly readingText: HTMLElement;
   private readingSignature = '';
   private readonly three: ThreeControls;
+  private readonly spatialControls: SpatialControls;
+  private readonly spatialMeshes: SpatialMeshCache = new Map();
+  /** Optional GPU adapter for Pure 3D (ADR 0065): loaded on first use, never for a lesson without it. */
+  private gpu: GpuRendererLike | null = null;
+  private readonly loadGpu: PlayerOptions['loadGpu'];
+  private gpuState: 'idle' | 'loading' | 'ready' | 'failed' = 'idle';
   private lastClockMs = 0;
   private readonly interaction: InteractionController;
   private interactionFrame: PlaybackFrame | null = null;
@@ -136,9 +165,11 @@ export class VessionPlayer {
     };
     this.controller = new PlaybackController(lesson);
     this.modelResolver = options.resolveModelAsset;
+    this.loadGpu = options.loadGpu;
     this.three = new ThreeControls(host.ownerDocument, () => {
       this.draw(this.controller.frame(this.nowMs()));
     });
+    this.spatialControls = new SpatialControls(host.ownerDocument, () => this.drawCurrent());
     this.narration = new LazyNarration(host.ownerDocument, lesson, options.resolveAudioAsset, (message) => {
       narrationStatus.textContent = message;
       this.dispatch('narrationstatus', { message });
@@ -177,6 +208,7 @@ export class VessionPlayer {
     reading.append(readingSummary, this.readingText);
     this.root.append(reading);
     this.root.append(this.three.node);
+    this.root.append(this.spatialControls.node);
     this.renderer = new SvgRenderer(this.stage, host.ownerDocument);
     this.interaction = new InteractionController({
       stage: this.stage,
@@ -450,6 +482,9 @@ export class VessionPlayer {
     if (this.destroyed) return;
     this.destroyed = true;
     this.three.clear();
+    this.spatialControls.clear();
+    this.spatialMeshes.clear();
+    this.disposeGpu();
     this.models.clear();
     this.motionPreference?.removeEventListener('change', this.onMotionPreferenceChange);
     this.narration.destroy();
@@ -496,6 +531,8 @@ export class VessionPlayer {
     this.interaction.reset();
     this.narration.stop();
     this.three.clear();
+    this.spatialControls.clear();
+    this.spatialMeshes.clear();
     this.controller.restart(this.nowMs());
     this.completionSent = false;
     this.cancelFrame();
@@ -661,8 +698,68 @@ export class VessionPlayer {
     catch (error) { this.reportError(error); }
   }
 
+  /**
+   * Pure 3D on the graphics card. The vector plan above stays the source of labels, names, focus rings and hit areas;
+   * this only draws the picture under it, from the same evaluator, so seek and playback agree. Any failure falls back to
+   * the vector picture for the rest of the session.
+   */
+  private drawGpu(frame: PlaybackFrame, plan: ReturnType<typeof buildRenderPlan>): void {
+    const spatial = frame.state.spatial;
+    const wanted = !!spatial && spatial.objects.size > 0;
+    if (!wanted) { this.stage.classList.remove('vp-gpu'); this.disposeGpu(); return; }
+    if (!this.spatialControls.useGpu || this.gpuState === 'failed') { this.stage.classList.remove('vp-gpu'); if (this.gpu) this.gpu.canvas.style.display = 'none'; return; }
+    if (!this.gpu) {
+      if (this.gpuState === 'idle') {
+        if (!this.loadGpu) { this.gpuState = 'failed'; this.spatialControls.setGpuState('unavailable'); return; }
+        this.gpuState = 'loading';
+        this.spatialControls.setGpuState('loading');
+        void this.loadGpu().then((mod) => {
+          if (this.destroyed) return;
+          if (!mod.gpuAvailable(this.host.ownerDocument)) throw new Error('WebGL 2 is not available');
+          this.gpu = new mod.GpuSpatialRenderer(this.stage, {
+            ...(this.modelResolver ? { resolveModel: this.modelResolver } : {}),
+            onModelChange: () => this.drawCurrent(),
+            onWarning: (message) => this.dispatch('asseterror', { message }),
+          });
+          this.gpuState = 'ready';
+          this.spatialControls.setGpuState('available');
+          this.drawCurrent();
+        }).catch(() => {
+          this.gpuState = 'failed';
+          this.spatialControls.setGpuState('unavailable');
+          this.drawCurrent();
+        });
+      }
+      return;
+    }
+    const viewport = plan.viewports.find((v) => v.region === Region.DIAGRAM);
+    if (!viewport) return;
+    try {
+      this.gpu.canvas.style.display = '';
+      this.gpu.render({
+        spatial, tick: frame.state.tick, sceneKey: frame.sceneId, view: this.spatialControls.view,
+        reducedMotion: this.reducedMotionOverride ?? this.motionPreference?.matches ?? false,
+        board: { width: frame.state.view[0], height: frame.state.view[1] }, plan: { width: plan.width, height: plan.height }, viewport: viewport.transform,
+      });
+      this.stage.classList.add('vp-gpu');
+    } catch {
+      this.gpuState = 'failed';
+      this.spatialControls.setGpuState('unavailable');
+      this.stage.classList.remove('vp-gpu');
+      this.disposeGpu();
+    }
+  }
+
+  private disposeGpu(): void {
+    this.gpu?.dispose();
+    this.gpu = null;
+    if (this.gpuState === 'ready') this.gpuState = 'idle';
+  }
+
   private draw(frame: PlaybackFrame): void {
+    if (this.lastSceneId !== null && this.lastSceneId !== frame.sceneId) this.spatialMeshes.clear();
     this.three.update(frame);
+    this.spatialControls.update(frame);
     void this.loadModels(frame);
     this.narration.update(frame, this.controller.rate);
     const width = Math.max(1, this.stage.clientWidth);
@@ -674,6 +771,8 @@ export class VessionPlayer {
       }
     }
     const finalPlan = buildRenderPlan(frame.state, {
+      spatialView: this.spatialControls.view,
+      spatialMeshes: this.spatialMeshes,
       orientationOverrides: this.three.orientations,
       geometryOf: (object, sampled) => {
         const geom = sampled.geom; // carries derived simulation output (R01)
@@ -685,7 +784,10 @@ export class VessionPlayer {
       width, height, strings: this.lesson.strings, cameraOverrides: this.cameraOverrides,
       imageUrls: this.imageUrlsForState(frame),
     });
-    const readingContent = finalPlan.text.filter(block => block.visible).map(block => block.content);
+    const readingContent = [
+      ...finalPlan.text.filter(block => block.visible).map(block => block.content),
+      ...(finalPlan.spatialLabels ?? []),
+    ];
     const readingSignature = JSON.stringify(readingContent);
     if (readingSignature !== this.readingSignature) {
       this.readingSignature = readingSignature;
@@ -696,9 +798,10 @@ export class VessionPlayer {
       }));
     }
     this.renderer.render(finalPlan);
+    this.drawGpu(frame, finalPlan);
     this.interactionFrame = frame;
     this.interaction.update(frame.sceneId, frame.state.interactions, this.controller.activeInteractionId,
-      (id) => frame.state.objects.has(id) && frame.state.objects.get(id)?.visible !== false);
+      (id) => frame.state.objects.has(id) ? frame.state.objects.get(id)?.visible !== false : spatialObjectShown(frame.state.spatial, id));
     void this.updateImages(frame);
     this.updateSimulations(frame);
     this.updateAssessment(frame);
@@ -1175,6 +1278,8 @@ export class VessionPlayer {
       .vession-player button,.vession-player select,.vession-player input[type=number]{background:#fff;color:#000;border:1px solid #222;max-width:100%}
       .vession-player fieldset{min-width:0;max-width:100%}.vession-player legend,.vp-reading{overflow-wrap:anywhere}
       .vp-reading{color:#000;background:#fff}.vp-reading summary,.vp-transcript summary{padding:8px 0;cursor:pointer}
+      .vp-gpu .vp-spatial-face{fill-opacity:0;stroke-opacity:0}.vp-gpu-canvas{z-index:0}
+      .vp-spatial-ring{display:none}.vession-player [data-vp-interactive="object"]>.vp-spatial-ring{display:inline}
       .vession-player [aria-label="3D orientation controls"] label{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
       .vession-player [aria-label="3D orientation controls"] input{flex:1;min-width:80px;max-width:100%;min-height:44px;accent-color:#000}
       .vp-controls>*{min-width:0;max-width:100%}.vp-controls label{display:flex;flex-wrap:wrap;gap:4px}.vp-controls .vp-seek{min-width:80px}

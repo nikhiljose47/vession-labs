@@ -51,7 +51,21 @@ export const OP_FIELD_KEYS: Readonly<Record<number, readonly string[]>> = {
   [Op.SET_TEXT]: ['id', 'text'],
   [Op.END]: [],
   [Op.INTERACT]: ['interaction', 'mode', 'object', 'target', 'prompt', 'flags', 'snap', 'bounds', 'success', 'retry'],
+  // Pure 3D (capability `spatial3d`). Source names are readable; the wire carries ids. `track` and `lookAt` avoid
+  // the event discriminator `op` and INTERACT's `target`. All numbers are wire units (see protocol spatial.ts).
+  [Op.SPATIAL_CAMERA]: ['projection', 'eye', 'lookAt', 'lens'],
+  [Op.SPATIAL_OBJECT]: ['id', 'generator', 'version', 'params', 'parent', 'transform'],
+  [Op.SPATIAL_TRACK]: ['id', 'track', 'duration', 'params'],
+  [Op.SPATIAL_LABEL]: ['id', 'text', 'duration'],
+  [Op.SPATIAL_MATERIAL]: ['id', 'preset', 'rgb', 'finish'],
 };
+
+/** Source names of the `SPATIAL_TRACK` operations, in wire order (index + 1 is the id). */
+export const SPATIAL_TRACK_NAMES = ['SPIN', 'MOVE', 'ORBIT', 'SHOW', 'HIDE'] as const;
+/** Source names of the `SPATIAL_MATERIAL` presets, in wire order (index + 1 is the id). */
+export const SPATIAL_MATERIAL_PRESETS = ['MATTE', 'PLASTIC', 'METAL', 'PAINT', 'GLASS', 'EMISSIVE'] as const;
+/** Source names of the camera projections, in wire order (the index is the id). */
+export const SPATIAL_PROJECTION_NAMES = ['PERSPECTIVE', 'ORTHOGRAPHIC'] as const;
 
 /** Extended-style source keys and their wire keys (spec 02 section 5). */
 export const EXTENDED_KEYS = { fontWeight: 1, fontRole: 2, alt: 3, lineCap: 4, strokeOpacity: 5, fillOpacity: 6, fillRule: 7,

@@ -3,11 +3,10 @@
   "rule": "quoted-name-reference-v2",
   "disclaimer": "Name references only. Not proof a test ran, passed or exercises the capability; a person reviews the listed files.",
   "summary": {
-    "total": 35,
-    "referenced": 28,
+    "total": 36,
+    "referenced": 30,
     "unreferenced": [
       "audio-tts",
-      "model3d",
       "solids2",
       "interaction2",
       "vector2",
@@ -108,6 +107,7 @@
       "tests": [
         "packages/authoring/test/compile.test.ts",
         "packages/codec/test/manifest.test.ts",
+        "packages/gpu3d/test/glb.test.ts",
         "packages/runtime/test/f-loader.test.ts",
         "packages/runtime/test/f-rollback.test.ts"
       ],
@@ -165,8 +165,10 @@
     {
       "capability": "model3d",
       "mandatory": false,
-      "status": "unreferenced",
-      "tests": [],
+      "status": "referenced",
+      "tests": [
+        "packages/authoring/test/spatial-gpu.test.ts"
+      ],
       "fixtures": []
     },
     {
@@ -232,6 +234,7 @@
       "tests": [
         "packages/authoring/test/external-example.test.ts",
         "packages/authoring/test/motion-demo.test.ts",
+        "packages/player/test/spatial-selection.test.ts",
         "packages/protocol/test/ofi-interact.test.ts",
         "packages/runtime/test/ofi-playback.test.ts"
       ],
@@ -427,6 +430,17 @@
       "status": "referenced",
       "tests": [
         "packages/authoring/test/h-batch.test.ts"
+      ],
+      "fixtures": []
+    },
+    {
+      "capability": "spatial3d",
+      "mandatory": false,
+      "status": "referenced",
+      "tests": [
+        "packages/authoring/test/semantic-validation.test.ts",
+        "packages/authoring/test/spatial-gpu.test.ts",
+        "packages/authoring/test/spatial-wire.test.ts"
       ],
       "fixtures": []
     }

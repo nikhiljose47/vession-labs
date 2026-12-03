@@ -78,6 +78,13 @@ was expected, not a bare error code.
 
 ## Accepted files
 
+The experimental **Generate a visual lesson** panel builds a copyable prompt locally and validates
+VSI/1 text with the existing authoring compiler. A successful import saves canonical source under
+`local/lessons/` and opens the existing player. Compilation is not a teaching or mathematical review.
+The mode selector directs Normal lessons to the existing JSON workflow. Broader end-to-end,
+accessibility and security tests from the Rapid 3D pack are
+still pending. No AI provider is contacted by the panel.
+
 | File | What happens |
 |---|---|
 | A Vession lesson (`"schemaVersion": 1`) | saved as is |

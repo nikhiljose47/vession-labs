@@ -39,7 +39,8 @@
     "tween2",
     "camera2",
     "clip2",
-    "path2"
+    "path2",
+    "spatial3d"
   ],
   "mandatory": [
     "core2d",
@@ -78,6 +79,11 @@
     "ANIMATE_REPEAT",
     "PATH_FOLLOW",
     "EMIT",
-    "CAMERA_FOLLOW"
+    "CAMERA_FOLLOW",
+    "SPATIAL_CAMERA",
+    "SPATIAL_OBJECT",
+    "SPATIAL_TRACK",
+    "SPATIAL_LABEL",
+    "SPATIAL_MATERIAL"
   ]
 }

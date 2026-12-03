@@ -9,6 +9,10 @@ export const Op = {
   BRANCH: 0x15, NARRATE: 0x16, STOP_NARRATION: 0x17, CHECKPOINT: 0x18, EXPLAIN: 0x19,
   SET_VAR: 0x1a, RESET_CAMERA: 0x1b, SET_TEXT: 0x1c, END: 0x1d, INTERACT: 0x1e,
   ANIMATE_REPEAT: 0x1f, PATH_FOLLOW: 0x20, EMIT: 0x21, CAMERA_FOLLOW: 0x22,
+  // Pure 3D (capability `spatial3d`, spatial.ts): additive, so a player without it rejects them at the opcode.
+  SPATIAL_CAMERA: 0x23, SPATIAL_OBJECT: 0x24, SPATIAL_TRACK: 0x25, SPATIAL_LABEL: 0x26,
+  // Pure 3D surface finish (same capability `spatial3d`): colour and material of one spatial object.
+  SPATIAL_MATERIAL: 0x27,
 } as const;
 export type OpName = keyof typeof Op;
 
@@ -53,6 +57,11 @@ export const OP_FIELD_NAMES: Readonly<Record<number, readonly string[]>> = {
   [Op.ANIMATE_REPEAT]: ['id', 'property', 'to', 'durationTicks', 'easing', 'repeatCount', 'repeatMode', 'startDelayTicks'],
   [Op.PATH_FOLLOW]: ['objectId', 'pathId', 'fromProgressMilli', 'toProgressMilli', 'durationTicks', 'easing', 'flags', 'repeatCount'],
   [Op.EMIT]: ['emitterId', 'kind', 'anchorId', 'durationTicks', 'seed', 'rateMilli', 'lifetimeTicks', 'maxParticles', 'motion', 'appearance'],
+  [Op.SPATIAL_CAMERA]: ['projection', 'eye', 'target', 'lens'],
+  [Op.SPATIAL_OBJECT]: ['id', 'generator', 'generatorVersion', 'params', 'parentId', 'transform'],
+  [Op.SPATIAL_TRACK]: ['targetId', 'trackOp', 'durationTicks', 'params'],
+  [Op.SPATIAL_LABEL]: ['targetId', 'textStringId', 'durationTicks'],
+  [Op.SPATIAL_MATERIAL]: ['targetId', 'preset', 'rgb', 'finish'],
 };
 
 /** Exact payload array length per opcode (spec 02 section 6). */
@@ -65,6 +74,7 @@ export const OP_ARITY: Record<number, number> = {
   [Op.SET_VAR]: 3, [Op.RESET_CAMERA]: 1, [Op.SET_TEXT]: 2, [Op.END]: 0,
   [Op.INTERACT]: 10,
   [Op.ANIMATE_REPEAT]: 8, [Op.PATH_FOLLOW]: 8, [Op.EMIT]: 10, [Op.CAMERA_FOLLOW]: 5,
+  [Op.SPATIAL_CAMERA]: 4, [Op.SPATIAL_OBJECT]: 6, [Op.SPATIAL_TRACK]: 4, [Op.SPATIAL_LABEL]: 3, [Op.SPATIAL_MATERIAL]: 4,
 };
 
 export interface EventPayload {

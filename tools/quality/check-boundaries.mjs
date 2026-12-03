@@ -22,6 +22,7 @@ const ALLOWED = {
   codec: ['protocol'],
   authoring: ['protocol', 'codec'],
   runtime: ['protocol', 'codec'],
+  gpu3d: ['protocol', 'runtime'],
   player: ['protocol', 'runtime'],
   'angular-adapter': ['player'],
   'test-fixtures': ['protocol', 'codec'],
@@ -33,10 +34,10 @@ const ALLOWED = {
  * Packages that run in a browser: no Node built-ins. `authoring` is not shipped to students,
  * but the local Studio runs it in a browser, so it must stay browser-safe too.
  */
-const BROWSER = new Set(['protocol', 'codec', 'runtime', 'player', 'angular-adapter', 'authoring']);
+const BROWSER = new Set(['protocol', 'codec', 'runtime', 'gpu3d', 'player', 'angular-adapter', 'authoring']);
 
 /** Packages delivered to students. Only these are barred from importing development-only code. */
-const SHIPPED = new Set(['protocol', 'codec', 'runtime', 'player', 'angular-adapter']);
+const SHIPPED = new Set(['protocol', 'codec', 'runtime', 'gpu3d', 'player', 'angular-adapter']);
 
 /** Never importable from a shipped package. */
 const DEV_ONLY = new Set(['test-fixtures', 'authoring', 'build-tools', 'caretaker']);

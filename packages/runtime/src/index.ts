@@ -23,5 +23,7 @@ export * from './particles.js';
 export * from './render/particles.js';
 export * from './render/elements.js';
 export * from './render/plan.js';
+export * from './render/spatial.js';
 export * from './render/svg.js';
+export * from './spatial/index.js';
 export { configureMathTypesetter, type MathTypesetter } from './render/math.js';

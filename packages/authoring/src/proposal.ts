@@ -60,7 +60,7 @@ interface Shape {
   sortY: number;
 }
 
-const slugify = (title: string): string => {
+export const slugify = (title: string): string => {
   const slug = title.normalize('NFKD').replace(/[^\x20-\x7e]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 64).replace(/-+$/g, '');
   return slug === '' ? 'imported-lesson' : slug;
 };

@@ -13,6 +13,9 @@
       {
         "imports": {
           "katex": "/node_modules/katex/dist/katex.mjs",
+          "three": "/node_modules/three/build/three.module.js",
+          "three/addons/": "/node_modules/three/examples/jsm/",
+          "@vession/gpu3d": "../../packages/gpu3d/dist/index.js",
           "@vession/codec": "../../packages/codec/dist/index.js",
           "@vession/player": "../../packages/player/dist/index.js",
           "@vession/runtime": "../../packages/runtime/dist/index.js",
@@ -31,6 +34,8 @@
       import { decodeLessonStrict } from '@vession/codec';
       import { mountPlayer } from '@vession/player';
 
+      // Opt in to the optional GPU adapter (ADR 0065); a host that omits this keeps the vector picture.
+      const loadGpu = () => import('@vession/gpu3d');
       const message = document.getElementById('message');
       const host = document.getElementById('player');
       let player;
@@ -38,6 +43,8 @@
         const geometry = new URLSearchParams(location.search).get('lesson') === 'geometry';
         const graph = new URLSearchParams(location.search).get('lesson') === 'graph';
         const motion = new URLSearchParams(location.search).get('lesson') === 'motion';
+        const rapid = new URLSearchParams(location.search).get('lesson');
+        const rapidRef = rapid !== null && /^rapid-[a-z0-9-]{1,56}$/.test(rapid) ? `/local/reference/${rapid}.ves` : null;
         const bundle = new URLSearchParams(location.search).get('bundle');
         if (bundle !== null && !/^[A-Za-z0-9._-]{1,64}$/.test(bundle)) throw new Error('bundle must be an export folder name such as en-IN');
         const bundleRoot = bundle ? `/local/audio/export/${bundle}` : null;
@@ -54,17 +61,17 @@
             return digest === entry.sha256 && bytes.length === entry.sizeBytes ? bytes : null;
           };
         }
-        const response = await fetch(bundleRoot ? `${bundleRoot}/lesson.ves` : graph ? '/local/graph-classification.ves' : motion ? '/local/motion-solids-demo.ves' : geometry ? '/local/geometry-explorers.ves' : '/packages/test-fixtures/golden/v1/minimal.ves');
+        const response = await fetch(bundleRoot ? `${bundleRoot}/lesson.ves` : rapidRef ? rapidRef : graph ? '/local/graph-classification.ves' : motion ? '/local/motion-solids-demo.ves' : geometry ? '/local/geometry-explorers.ves' : '/packages/test-fixtures/golden/v1/minimal.ves');
         if (!response.ok) throw new Error(`Could not load lesson fixture (${response.status})`);
         const lesson = decodeLessonStrict(new Uint8Array(await response.arrayBuffer()));
         if (new URLSearchParams(location.search).has('component')) {
           await import('../../packages/player/dist/register.js');
           player = document.createElement('vession-player');
-          player.configure({ reducedMotion: true });
+          player.configure({ reducedMotion: true, loadGpu });
           host.append(player);
           await player.load(lesson);
         } else {
-          player = mountPlayer(host, lesson, resolveAudioAsset ? { resolveAudioAsset } : undefined);
+          player = mountPlayer(host, lesson, { loadGpu, ...(resolveAudioAsset ? { resolveAudioAsset, resolveModelAsset: resolveAudioAsset } : {}) });
         }
         message.textContent = 'Ready. Start playback with the Play button. This demo loads no external assets.';
         host.addEventListener('error', (event) => {

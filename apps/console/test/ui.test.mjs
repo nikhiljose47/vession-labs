@@ -37,6 +37,8 @@ const routes = vi.fn(async (target, options) => {
     return { ok: true, status: 200, text: async () => body };
   }
   switch (url.pathname) {
+    case '/api/spatial-prompt': payload = { text: 'spatial prompt' }; break;
+    case '/api/authoring-prompt': payload = { text: 'normal prompt' }; break;
     case '/api/lessons': payload = { lessons: [
       { ref: sample, id: 'test-sample', dir: 'samples' },
       { ref: fixture, id: 'test-fixture', dir: 'fixtures' },
@@ -95,6 +97,24 @@ it('loads the console script without duplicate top-level audio declarations', as
   expect(byId('analyze')).toBeTruthy();
 });
 
+it('keeps the brief across modes and invalidates the previous prompt', async () => {
+  byId('spatial-topic').value = 'Gear ratios';
+  [...byId('spatial-points').querySelectorAll('input')].forEach((input, i) => { input.value = `point ${i + 1}`; });
+  byId('spatial-prompt').click();
+  await vi.waitFor(() => expect(byId('spatial-prompt-text').value).toBe('normal prompt'));
+  byId('visual-mode').value = 'PURE_3D';
+  byId('visual-mode').dispatchEvent(new Event('change'));
+  expect(byId('spatial-topic').value).toBe('Gear ratios');
+  expect(byId('spatial-prompt-text').value).toBe('');
+  expect(byId('spatial-import').hidden).toBe(false);
+  byId('spatial-prompt').click();
+  await vi.waitFor(() => expect(byId('spatial-prompt-text').value).toBe('spatial prompt'));
+  byId('visual-mode').value = 'NORMAL';
+  byId('visual-mode').dispatchEvent(new Event('change'));
+  expect(byId('spatial-import').hidden).toBe(true);
+  expect(byId('spatial-prompt-text').value).toBe('');
+});
+
 it('offers subject prompts and keeps the file and lesson pickers', async () => {
   await vi.waitFor(() => expect(byId('kit-subject').options).toHaveLength(2));
   expect(byId('file')).toBeTruthy();
@@ -133,7 +153,7 @@ it('drops the old preview and narration editor when selecting a different lesson
   await vi.waitFor(() => expect(byId('audio-voice').value).toBe('test_voice'));
   expect(byId('audio-scenes').textContent).toContain('intro');
   await compilePreview();
-  expect(mountPlayer).toHaveBeenLastCalledWith(byId('player'), {}, { fullscreenTarget: byId('player-window') });
+  expect(mountPlayer).toHaveBeenLastCalledWith(byId('player'), {}, { loadGpu: expect.any(Function), fullscreenTarget: byId('player-window') });
   expect(byId('open-player').disabled).toBe(false);
 
   await select(fixture);

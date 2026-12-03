@@ -1,5 +1,26 @@
 {
   "note": "The Caretaker's single source of truth for what the installed runtime can actually do. Hand-maintained to match the code (ADR 0025). `status` is IMPLEMENTED / DEFERRED / UNSUPPORTED and is independent of `tested`, which records whether a check has actually been run. Never author an operation that is not IMPLEMENTED here, and never advertise a DEFERRED or UNSUPPORTED capability to a user.",
+  "spatial3d": {
+    "status": "IMPLEMENTED",
+    "capability": "spatial3d",
+    "tested": "Repository tests cover generator samples and budget, playback/seek, reduced motion, projection, malformed VSI input, wire round-trip, old-runtime capability refusal, selection and reading, plus SPATIAL_MATERIAL and MODEL/A-record compilation and refusal cases and the bounded GLB inspector. In headless Chrome with software WebGL (SwiftShader) the GPU adapter drew five VSI demo lessons and one imported GLB with the vector overlay aligned (ring over the object, labels, no console errors); a Normal lesson loaded no GPU code. Hardware GPUs, frame rate, touch, stylus, physical devices and screen readers NOT RUN. Not a release approval.",
+    "what": "Spatial wire records, validator, deterministic scene-time evaluation, eleven bounded procedural generators plus MODEL (a declared GLB asset), per-object material (preset, colour, roughness, metalness, opacity) and two renderers of the same evaluator output: the SVG projection (always available, the fallback) and an optional Three.js GPU adapter (ADR 0065) with a depth buffer, physically based materials, a procedural studio environment, soft shadows on a floor and perspective or orthographic cameras. VSI/1 imports into the canonical authoring format. Camera orbit and non-blocking TAP_SELECT use the existing player and interaction controller; selection hit areas, labels and focus rings are the SVG overlay in both renderers.",
+    "renderer": "Two renderers, one evaluator and one clock. (1) SVG painter's algorithm: whole objects ordered by depth, triangles by mean depth, no depth buffer, intersecting geometry can draw wrongly; always available. (2) GPU adapter (@vession/gpu3d, Three.js, MIT) used only when the host passes loadGpu, WebGL 2 exists and the learner leaves High-quality 3D on: true depth buffer, so intersecting objects draw correctly. Any failure falls back to (1). Colour, material, shadows and imported models are drawn by the GPU adapter only; the SVG fallback keeps its fixed tints and shows a MODEL as its fitted box.",
+    "limits": "At most 256 objects, 512 tracks, 128 labels, 2048 instances and 12000 estimated triangles per scene (a MODEL is charged the triangle count its lesson declares, and the GPU adapter refuses a file with more); hierarchy depth at most 8. VSI/1 supports at most 900 seconds and 256 KiB of source, at most 16 declared model assets. A GLB is at most 5,000,000 bytes, must be binary glTF 2.0 with triangle meshes and material factors only: no textures, images, animations, skins, cameras, external files, Draco or other decoders.",
+    "notAvailable": "No textures or lighting authored by a lesson (one fixed studio light and environment), no clipping or cutaway planes (a see-through GLASS material is the available cutaway), no model animation, no per-triangle picking (selection uses the object's silhouette in the vector overlay, and a MODEL's hit area is its fitted box), no selectable groups, no board drag-to-orbit (sliders and a pad), no camera paths other than orbit, no narration or questions in VSI/1. Lesson-controlled shaders do not exist. Hardware GPU performance, touch, stylus, physical devices and screen readers NOT RUN."
+  },
+  "spatialCameraControls": {
+    "status": "IMPLEMENTED",
+    "tested": "Focused jsdom test of sliders, reset and scene change; one local browser mouse drag changed the view, and reset and a keyboard arrow changed the slider. The wider spatial feature is under development and its ADRs and broader tests are owed.",
+    "what": "Player camera orbit for spatial scenes via yaw and pitch sliders, a drag pad and reset. View offsets are transient, survive seeks within a scene and reset on scene change or restart.",
+    "limits": "Uses the existing SVG spatial projection without depth buffering. Touch, stylus, physical devices and screen readers NOT RUN. Spatial authoring and selection are not covered by this entry."
+  },
+  "spatialSelection": {
+    "status": "IMPLEMENTED",
+    "tested": "Mounted jsdom keyboard test resolves once; one local browser mouse click selected the highlighted gear and showed feedback. Spatial feature ADRs and broader tests are owed.",
+    "what": "Spatial objects can be selected through the existing TAP_SELECT interaction controller, with a dashed selection outline and keyboard and skip routes.",
+    "limits": "Only selectable visible objects with a rendered surface; selection is non-blocking in the current VSI adapter. Touch, stylus, physical devices and screen readers NOT RUN."
+  },
   "projectilePlayback": {
     "status": "IMPLEMENTED",
     "capability": "projectile1",

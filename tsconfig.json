@@ -6,6 +6,7 @@
     { "path": "packages/codec" },
     { "path": "packages/authoring" },
     { "path": "packages/runtime" },
+    { "path": "packages/gpu3d" },
     { "path": "packages/player" },
     { "path": "packages/angular-adapter" },
     { "path": "tools/build" },

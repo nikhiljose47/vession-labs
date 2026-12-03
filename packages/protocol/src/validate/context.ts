@@ -37,6 +37,8 @@ export class Ctx {
   readonly simActivations = new Map<number, number>();
   totalEvents = 0;
   totalPoints = 0;
+  /** Spatial objects declared across the whole lesson (SPATIAL_LIMITS.maxObjectsTotal). */
+  totalSpatialObjects = 0;
   private work = 0;
   private budgetReported = false;
   private readonly assetById: ReadonlyMap<number, IrAsset>;

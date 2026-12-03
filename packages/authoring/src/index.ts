@@ -10,3 +10,8 @@ export { toSourcePath, mapDiagnostics } from './source-paths.js';
 export { KIND_NAMES, AUTHORING_OPS, OP_FIELD_KEYS, EXTENDED_KEYS, type KindName } from './fields.js';
 export type * from './source.js';
 export { convertProposal, isProposal, PROPOSAL_FORMAT, type ProposalConversion } from './proposal.js';
+export {
+  parseSemantic, compileSemantic, VSI_VERSION, VSI_LIMITS, VSI_AUDIENCES, VSI_THEMES, VSI_VIEWS,
+  type SemanticParse, type SemanticCompile, type SemanticCounts, type SemanticDocument,
+  type SemanticAudience, type SemanticTheme, type SemanticView,
+} from './semantic.js';

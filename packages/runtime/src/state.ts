@@ -153,11 +153,64 @@ export interface Emitter {
   anchorTracks: Track[];
 }
 
+/** A Pure 3D object, exactly as declared on the wire (micrometres, tenths of a degree, permille). */
+export interface SpatialObjectState {
+  id: number;
+  generator: number;
+  generatorVersion: number;
+  params: number[];
+  /** 0 means a root of the spatial scene. */
+  parent: number;
+  /** Declaration order; parents always precede their children. */
+  order: number;
+  position: [number, number, number];
+  rotationTenths: [number, number, number];
+  scale: [number, number, number];
+  /** Changed only by SHOW and HIDE events, so a seek reproduces it by replaying them. */
+  visible: boolean;
+  /** From SPATIAL_MATERIAL; absent means the renderer's default finish. Used by the GPU adapter only. */
+  material?: SpatialMaterialState;
+}
+
+/** Colour and finish of one object (permille values; `rgb` is 0xRRGGBB). */
+export interface SpatialMaterialState { preset: number; rgb: number; roughness: number; metalness: number; opacity: number }
+
+/** A spin, move or orbit recorded at its start tick; evaluated at any fractional tick by `sampleSpatial`. */
+export interface SpatialTrackState {
+  /** 0 is the camera (ORBIT). */
+  targetId: number;
+  op: number;
+  startTick: number;
+  durationTicks: number;
+  params: number[];
+}
+
+export interface SpatialLabelState { targetId: number; textStringId: number; startTick: number; durationTicks: number }
+
+export interface SpatialCameraState {
+  projection: number;
+  eye: [number, number, number];
+  target: [number, number, number];
+  /** Field of view in tenths of a degree (perspective) or the visible span in micrometres (orthographic). */
+  lens: number;
+}
+
+/** Everything the Pure 3D layer needs at a tick: plain, cloneable data (capability `spatial3d`). */
+export interface SpatialState {
+  /** Null until a SPATIAL_CAMERA arrives; `sampleSpatial` then uses the documented default camera. */
+  camera: SpatialCameraState | null;
+  objects: Map<number, SpatialObjectState>;
+  tracks: SpatialTrackState[];
+  labels: SpatialLabelState[];
+}
+
 /**
  * Everything one scene needs at a tick (spec 04 section 1), as plain cloneable data: no DOM,
  * no functions. A seek snapshot is `cloneSceneState` of this.
  */
 export interface SceneState {
+  /** Present only in a scene that uses Pure 3D; absent otherwise, so no 2D scene state changes shape. */
+  spatial?: SpatialState;
   sceneId: number;
   durationTicks: number;
   /** The tick this state represents: every event with `tick <= this.tick` has been applied. */

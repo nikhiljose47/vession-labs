@@ -1,4 +1,4 @@
-import { ObjectType as T, Region, REFLOW_TYPES, rootRegion, TextRole, type CborValue, type ResolvedStyle } from '@vession/protocol';
+import { InteractionMode, ObjectType as T, Region, REFLOW_TYPES, rootRegion, TextRole, type CborValue, type ResolvedStyle } from '@vession/protocol';
 import { solveAnchors } from '../layout/anchors.js';
 import { layoutRegions, LayoutMode } from '../layout/regions.js';
 import { reflowFontSizePx, colorToCss, fontFamily } from '../layout/style-css.js';
@@ -12,6 +12,8 @@ import { ease, lerp, progress } from '../easing.js';
 import { cameraAt } from '../reducer.js';
 import { particlesAt } from '../particles.js';
 import { particleNode } from './particles.js';
+import { spatialPlan, type SpatialViewOffset } from './spatial.js';
+import type { SpatialMeshCache } from '../spatial/geometry.js';
 
 /** One drawable object, in the coordinates of its own viewport or group. */
 export interface DiagramNode {
@@ -85,6 +87,8 @@ export interface RenderPlan {
   roleAware: boolean;
   viewports: DiagramViewport[];
   text: TextBlock[];
+  /** Present only in a Pure 3D scene: the labels on screen, in words, for the text-only reading panel. */
+  spatialLabels?: string[];
 }
 
 export interface PlanOptions {
@@ -110,6 +114,10 @@ export interface PlanOptions {
    * `PARTICLE_BUDGET_LOW_TIER`. Reduced motion draws none at all.
    */
   particleBudget?: number;
+  /** Pure 3D only: the learner's temporary turn of the viewpoint, kept outside lesson state and seek snapshots. */
+  spatialView?: SpatialViewOffset | null;
+  /** Pure 3D only: built meshes shared across frames, so a spinning gear is not rebuilt sixty times a second. */
+  spatialMeshes?: SpatialMeshCache;
 }
 
 /** Regions that hold a fitted diagram viewport (spec 04 section 2). */
@@ -122,6 +130,8 @@ function occupiedRegions(state: SceneState): Set<number> {
     const o = state.objects.get(id);
     if (o) occupied.add(rootRegion(o.type, o.geom));
   }
+  // A Pure 3D scene draws on the board, even when it has no 2D object at all.
+  if (state.spatial && state.spatial.objects.size > 0) occupied.add(Region.DIAGRAM);
   return occupied;
 }
 
@@ -338,6 +348,17 @@ export function buildRenderPlan(state: SceneState, options: PlanOptions): Render
   const viewports: DiagramViewport[] = [];
   const text: TextBlock[] = [];
 
+  // Pure 3D (capability spatial3d) is a pure function of the scene state and this tick, like everything else here.
+  const spatial = state.spatial && state.spatial.objects.size > 0
+    ? spatialPlan(state.spatial, {
+      width: state.view[0], height: state.view[1], tick: state.tick, strings,
+      ...(options.reducedMotion !== undefined ? { reducedMotion: options.reducedMotion } : {}),
+      view: options.spatialView ?? null,
+      ...(options.spatialMeshes ? { cache: options.spatialMeshes } : {}),
+      selectable: new Set(state.interactions.filter((i) => i.mode === InteractionMode.TAP_SELECT).map((i) => i.objectId)),
+    })
+    : null;
+
   for (const region of VIEWPORT_REGIONS) {
     const rect = regions.get(region);
     if (!rect) continue;
@@ -365,7 +386,10 @@ export function buildRenderPlan(state: SceneState, options: PlanOptions): Render
       region,
       rect,
       transform: cameraTransform(state.view[0], state.view[1], rect, camera ? { cx: camera.cx, cy: camera.cy, zoomPermille: camera.zoomPermille } : null),
-      nodes: members.map((o) => buildNode(state, o, geometry, strings, options.imageUrls ?? new Map(), samplesFor)),
+      nodes: [
+        ...members.map((o) => buildNode(state, o, geometry, strings, options.imageUrls ?? new Map(), samplesFor)),
+        ...(region === Region.DIAGRAM && spatial ? spatial.nodes : []),
+      ],
     });
   }
 
@@ -393,7 +417,7 @@ export function buildRenderPlan(state: SceneState, options: PlanOptions): Render
   // Within a region: authored order first, then insertion order (spec 04 section 2).
   text.sort((a, b) => a.region - b.region || a.order - b.order || a.id - b.id);
 
-  return { width, height, titleStringId: state.titleStringId, regions, wide, roleAware, viewports, text };
+  return { width, height, titleStringId: state.titleStringId, regions, wide, roleAware, viewports, text, ...(spatial ? { spatialLabels: spatial.labels } : {}) };
 }
 
 /*

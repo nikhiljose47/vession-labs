@@ -1,5 +1,5 @@
-import { PALETTE_NAMES } from '@vession/protocol';
-import { KIND_NAMES, type KindName } from './fields.js';
+import { PALETTE_NAMES, SPATIAL_GENERATOR_NAMES } from '@vession/protocol';
+import { KIND_NAMES, SPATIAL_MATERIAL_PRESETS, SPATIAL_PROJECTION_NAMES, SPATIAL_TRACK_NAMES, type KindName } from './fields.js';
 
 /**
  * The authoring JSON Schema (draft 2020-12), spec 03 section 1.
@@ -172,6 +172,23 @@ const EVENTS: Schema[] = [
     interaction: pos, mode: between(1, 8), object: slug, target: { anyOf: [nil, slug, pos] }, prompt: text,
     flags: between(0, 31), snap: nonNeg, bounds: { type: 'array', maxItems: 4, items: int }, success: text, retry: text,
   }, ['interaction', 'mode', 'object', 'target', 'prompt', 'flags', 'snap', 'bounds', 'success', 'retry']),
+  // Pure 3D, capability `spatial3d` (all numbers are wire units: micrometres, tenths of a degree, milli-RPM,
+  // permille, milli-axis, ticks). Parameters are checked by the protocol validator, which owns the generator
+  // registry; the schema owns only the shape.
+  event('SPATIAL_CAMERA', {
+    projection: { enum: [...SPATIAL_PROJECTION_NAMES] }, eye: tuple(int, int, int), lookAt: tuple(int, int, int), lens: int,
+  }, ['projection', 'eye', 'lookAt', 'lens']),
+  event('SPATIAL_OBJECT', {
+    id: slug, generator: { enum: [...SPATIAL_GENERATOR_NAMES] }, version: pos, params: list(int), parent: orNull(slug),
+    transform: tuple(int, int, int, int, int, int, int, int, int),
+  }, ['id', 'generator', 'version', 'params', 'transform']),
+  event('SPATIAL_TRACK', {
+    id: orNull(slug), track: { enum: [...SPATIAL_TRACK_NAMES] }, duration: nonNeg, params: list(int),
+  }, ['id', 'track', 'duration', 'params']),
+  event('SPATIAL_LABEL', { id: slug, text, duration: pos }, ['id', 'text', 'duration']),
+  event('SPATIAL_MATERIAL', {
+    id: slug, preset: { enum: [...SPATIAL_MATERIAL_PRESETS] }, rgb: between(0, 16_777_215), finish: tuple(between(0, 1000), between(0, 1000), between(50, 1000)),
+  }, ['id', 'preset', 'rgb', 'finish']),
   event('END', {}),
 ];
 

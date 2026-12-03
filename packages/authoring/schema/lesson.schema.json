@@ -2515,6 +2515,304 @@
                   "additionalProperties": false,
                   "required": [
                     "tick",
+                    "op",
+                    "projection",
+                    "eye",
+                    "lookAt",
+                    "lens"
+                  ],
+                  "properties": {
+                    "tick": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "op": {
+                      "const": "SPATIAL_CAMERA"
+                    },
+                    "projection": {
+                      "enum": [
+                        "PERSPECTIVE",
+                        "ORTHOGRAPHIC"
+                      ]
+                    },
+                    "eye": {
+                      "type": "array",
+                      "prefixItems": [
+                        {
+                          "type": "integer"
+                        },
+                        {
+                          "type": "integer"
+                        },
+                        {
+                          "type": "integer"
+                        }
+                      ],
+                      "minItems": 3,
+                      "items": false
+                    },
+                    "lookAt": {
+                      "type": "array",
+                      "prefixItems": [
+                        {
+                          "type": "integer"
+                        },
+                        {
+                          "type": "integer"
+                        },
+                        {
+                          "type": "integer"
+                        }
+                      ],
+                      "minItems": 3,
+                      "items": false
+                    },
+                    "lens": {
+                      "type": "integer"
+                    }
+                  }
+                },
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "tick",
+                    "op",
+                    "id",
+                    "generator",
+                    "version",
+                    "params",
+                    "transform"
+                  ],
+                  "properties": {
+                    "tick": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "op": {
+                      "const": "SPATIAL_OBJECT"
+                    },
+                    "id": {
+                      "$ref": "#/$defs/slug"
+                    },
+                    "generator": {
+                      "enum": [
+                        "GROUP",
+                        "BOX",
+                        "SPHERE",
+                        "CYLINDER",
+                        "EXTRUDE",
+                        "TUBE",
+                        "HELIX",
+                        "RADIAL",
+                        "GEAR",
+                        "TURBINE",
+                        "BALL_STICK",
+                        "MODEL"
+                      ]
+                    },
+                    "version": {
+                      "type": "integer",
+                      "minimum": 1
+                    },
+                    "params": {
+                      "type": "array",
+                      "items": {
+                        "type": "integer"
+                      }
+                    },
+                    "parent": {
+                      "anyOf": [
+                        {
+                          "type": "null"
+                        },
+                        {
+                          "$ref": "#/$defs/slug"
+                        }
+                      ]
+                    },
+                    "transform": {
+                      "type": "array",
+                      "prefixItems": [
+                        {
+                          "type": "integer"
+                        },
+                        {
+                          "type": "integer"
+                        },
+                        {
+                          "type": "integer"
+                        },
+                        {
+                          "type": "integer"
+                        },
+                        {
+                          "type": "integer"
+                        },
+                        {
+                          "type": "integer"
+                        },
+                        {
+                          "type": "integer"
+                        },
+                        {
+                          "type": "integer"
+                        },
+                        {
+                          "type": "integer"
+                        }
+                      ],
+                      "minItems": 9,
+                      "items": false
+                    }
+                  }
+                },
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "tick",
+                    "op",
+                    "id",
+                    "track",
+                    "duration",
+                    "params"
+                  ],
+                  "properties": {
+                    "tick": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "op": {
+                      "const": "SPATIAL_TRACK"
+                    },
+                    "id": {
+                      "anyOf": [
+                        {
+                          "type": "null"
+                        },
+                        {
+                          "$ref": "#/$defs/slug"
+                        }
+                      ]
+                    },
+                    "track": {
+                      "enum": [
+                        "SPIN",
+                        "MOVE",
+                        "ORBIT",
+                        "SHOW",
+                        "HIDE"
+                      ]
+                    },
+                    "duration": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "params": {
+                      "type": "array",
+                      "items": {
+                        "type": "integer"
+                      }
+                    }
+                  }
+                },
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "tick",
+                    "op",
+                    "id",
+                    "text",
+                    "duration"
+                  ],
+                  "properties": {
+                    "tick": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "op": {
+                      "const": "SPATIAL_LABEL"
+                    },
+                    "id": {
+                      "$ref": "#/$defs/slug"
+                    },
+                    "text": {
+                      "type": "string"
+                    },
+                    "duration": {
+                      "type": "integer",
+                      "minimum": 1
+                    }
+                  }
+                },
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "tick",
+                    "op",
+                    "id",
+                    "preset",
+                    "rgb",
+                    "finish"
+                  ],
+                  "properties": {
+                    "tick": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "op": {
+                      "const": "SPATIAL_MATERIAL"
+                    },
+                    "id": {
+                      "$ref": "#/$defs/slug"
+                    },
+                    "preset": {
+                      "enum": [
+                        "MATTE",
+                        "PLASTIC",
+                        "METAL",
+                        "PAINT",
+                        "GLASS",
+                        "EMISSIVE"
+                      ]
+                    },
+                    "rgb": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 16777215
+                    },
+                    "finish": {
+                      "type": "array",
+                      "prefixItems": [
+                        {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 1000
+                        },
+                        {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 1000
+                        },
+                        {
+                          "type": "integer",
+                          "minimum": 50,
+                          "maximum": 1000
+                        }
+                      ],
+                      "minItems": 3,
+                      "items": false
+                    }
+                  }
+                },
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "tick",
                     "op"
                   ],
                   "properties": {

@@ -22,6 +22,7 @@ const MIME = {
 
 function allowedPath(pathname) {
   if (pathname === '/node_modules/katex/dist/katex.mjs') return pathname.slice(1);
+  if (/^\/node_modules\/three\/(?:build\/three\.(?:module|core)|examples\/jsm\/(?:environments\/RoomEnvironment|loaders\/GLTFLoader|utils\/BufferGeometryUtils))\.js$/.test(pathname)) return pathname.slice(1); // optional GPU adapter (ADR 0065)
   if (pathname === '/' || pathname === '/apps/demo/' || pathname === '/apps/demo/index.html') return 'apps/demo/index.html';
   if (pathname === '/packages/test-fixtures/golden/v1/minimal.ves') return pathname.slice(1);
   if (pathname === '/local/geometry-explorers.ves') return pathname.slice(1);
@@ -29,7 +30,7 @@ function allowedPath(pathname) {
   if (pathname === '/local/motion-solids-demo.ves') return pathname.slice(1);
   if (/^\/local\/reference\/[a-z0-9-]{1,64}\.ves$/.test(pathname)) return pathname.slice(1); // reference lessons (git-ignored local/)
   if (/^\/local\/audio\/export\/[A-Za-z0-9._-]{1,64}\/(lesson\.ves|manifest\.json|assets\/[0-9a-f]{64})$/.test(pathname)) return pathname.slice(1);
-  const match = /^\/packages\/(protocol|codec|runtime|player)\/dist\/[A-Za-z0-9_./-]+\.m?js$/.exec(pathname);
+  const match = /^\/packages\/(protocol|codec|runtime|player|gpu3d)\/dist\/[A-Za-z0-9_./-]+\.m?js$/.exec(pathname);
   return match ? pathname.slice(1) : null;
 }
 

@@ -40,3 +40,13 @@ Spec 03 §1–2 fixes the authoring JSON outline and the compile pipeline. The d
 ## Consequences
 
 Any change to an assignment rule changes compiled output and needs an amendment here. The circle starter's hash is pinned in a test.
+
+## Spatial amendment — local candidate, 2026-12-03
+
+`SPATIAL_OBJECT` definitions draw numeric ids from the same per-scene counter as `ADD`, in source
+event order. Existing `ADD` assignment is unchanged for lessons without spatial events. VSI/1 is a
+one-way import adapter: it emits the camera and object definitions before timed events, sorts timed
+records by tick and original order, and emits its non-blocking selections in reverse record order so
+the existing interaction controller offers them in the author's order. This changes the output of
+the new adapter and does not change the canonical source schema's event-order rule. See ADRs 0061
+and 0062. Full spatial compatibility and human review are NOT RUN.

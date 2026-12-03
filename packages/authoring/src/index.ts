@@ -40,10 +40,19 @@ export {
   type MechanismSpec, type BodySpec, type BodyKind, type MechanismAxis, type RelationSpec, type SpeedStage, type MechanismMarker, type MechanismRun, type Mechanism,
 } from './mechanism3d.js';
 export {
-  composeMechanism, motorGearbox, beltDrive, openBeltLoop, beltConveyor, crankPress, statusLamp, TECH_MATERIALS,
-  type MechanismFragment, type ComposedMechanism, type MotorGearboxOptions, type BeltDriveOptions, type BeltConveyorOptions, type BeltConveyorFragment, type CrankPressOptions,
+  composeMechanism, motorGearbox, beltDrive, openBeltLoop, beltConveyor, crankPress, statusLamp, TECH_MATERIALS, eventTriangles,
+  type MachineDetail, type MechanismFragment, type ComposedMechanism, type MotorGearboxOptions, type BeltDriveOptions, type BeltConveyorOptions, type BeltConveyorFragment, type CrankPressOptions,
 } from './machines3d.js';
+export {
+  DETAIL_MATERIALS, DETAIL_TRIANGLES, AXIS_Z, roundedRectProfile, roundedBox, chamferedBox, steelSection, hexBolt, boltCircle, boltRect,
+  pillowBlock, flangedPulley, motorFrame, outlineBox, MOTOR_FRAME_TRIANGLES, type DetailAxis, type SectionKind,
+} from './detail3d.js';
 export {
   titleScene, theoryScene, sidePanel, splitViewMove, easeStages, presentationIssues, PRESENT_TEXT,
   type PresentScene, type TheoryLine, type SidePanel, type PresentationIssue,
 } from './present2d.js';
+export {
+  smoothSpeed, boundsOf, unionBounds, frameBounds, shotCamera, moveToShot, splitLayout, focusOutline, dipToWhite, beatTimeline,
+  FULL_BOARD, SPEAKING_RATE_WPS,
+  type SpeedKey, type SmoothSpeed, type Bounds3, type BoardRegion, type Shot, type SplitLayout, type FocusOutline, type BeatMode, type BeatSpec, type TimedBeat,
+} from './teach3d.js';

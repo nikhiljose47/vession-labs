@@ -31,7 +31,7 @@ export interface GpuRendererLike {
   render(options: {
     spatial: NonNullable<PlaybackFrame['state']['spatial']>; tick: number; sceneKey: number; view: { yawTenths: number; pitchTenths: number } | null;
     reducedMotion?: boolean; board: { width: number; height: number }; plan: { width: number; height: number }; viewport: { scale: number; x: number; y: number };
-    quality?: 'standard' | 'high'; sky?: TexImageSource | null;
+    quality?: 'standard' | 'high'; sky?: TexImageSource | null; clipToBoard?: boolean;
   }): void;
   /** Optional: load models and ready the GPU before they first appear. */
   prepare?(models: readonly { asset: number; triangles: number; textured: boolean }[]): Promise<void>;
@@ -47,6 +47,11 @@ export interface GpuModuleLike {
 export interface PlayerOptions {
   /** Opt in to GPU drawing of Pure 3D scenes: a loader for the adapter module. Absent, the vector picture is always used. */
   loadGpu?: () => Promise<GpuModuleLike>;
+  /**
+   * C02, opt-in: keep GPU-drawn 3D inside the board rectangle, as the vector picture already is, so a letterboxed stage
+   * never shows 3D beside a split-screen panel. Default false (the earlier full-stage GPU drawing).
+   */
+  clipSpatialToBoard?: boolean;
   resolveModelAsset?: (assetId: number) => Promise<Uint8Array | null>;
   /** Overrides the operating system motion preference when specified. */
   reducedMotion?: boolean;
@@ -97,6 +102,7 @@ export class VessionPlayer {
   private gpu: GpuRendererLike | null = null;
   private readonly skies = new Map<number, HTMLImageElement | null>();
   private readonly loadGpu: PlayerOptions['loadGpu'];
+  private readonly clipSpatialToBoard: boolean;
   private gpuState: 'idle' | 'loading' | 'ready' | 'failed' = 'idle';
   /** True while 3D assets are being readied: playback waits (buffers) so nothing pops in or stalls later. */
   private preparing = false;
@@ -179,6 +185,7 @@ export class VessionPlayer {
     this.controller = new PlaybackController(lesson);
     this.modelResolver = options.resolveModelAsset;
     this.loadGpu = options.loadGpu;
+    this.clipSpatialToBoard = options.clipSpatialToBoard === true;
     this.three = new ThreeControls(host.ownerDocument, () => {
       this.draw(this.controller.frame(this.nowMs()));
     });
@@ -799,6 +806,7 @@ export class VessionPlayer {
         quality: this.spatialControls.fidelity, sky: this.skyImage(spatial.environment?.asset ?? 0),
         reducedMotion: this.reducedMotionOverride ?? this.motionPreference?.matches ?? false,
         board: { width: frame.state.view[0], height: frame.state.view[1] }, plan: { width: plan.width, height: plan.height }, viewport: viewport.transform,
+        ...(this.clipSpatialToBoard ? { clipToBoard: true } : {}),
       });
       this.stage.classList.add('vp-gpu');
     } catch {

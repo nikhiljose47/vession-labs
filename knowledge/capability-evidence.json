@@ -217,6 +217,7 @@
       "mandatory": false,
       "status": "referenced",
       "tests": [
+        "packages/authoring/test/teach3d.test.ts",
         "packages/codec/test/golden.test.ts"
       ],
       "fixtures": [

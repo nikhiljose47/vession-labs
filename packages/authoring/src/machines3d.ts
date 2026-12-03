@@ -9,9 +9,14 @@
  * no slip, belt stretch, backlash, load, torque or power are modelled.
  */
 
+import { SPATIAL_GENERATORS, SPATIAL_GENERATOR_NAMES } from '@vession/protocol';
 import { Assembly, type MaterialRecipe, type Recipe3dEvent, type Vec3m } from './recipes3d.js';
 import { mechanism, type BodySpec, type Mechanism, type MechanismRun, type MechanismSpec, type RelationSpec } from './mechanism3d.js';
 import { showDuring } from './behaviour3d.js';
+import { AXIS_Z, DETAIL_MATERIALS as DM, boltCircle, boltRect, chamferedBox, flangedPulley, hexBolt, motorFrame, roundedBox, steelSection } from './detail3d.js';
+
+/** How much technical detail a fragment draws. `basic` is the original B02 drawing (unchanged output); `high` adds C02 detail. */
+export type MachineDetail = 'basic' | 'high';
 
 const um = (m: number): number => Math.round(m * 1_000_000);
 const um3 = (v: Vec3m): number[] => v.map(um);
@@ -66,6 +71,8 @@ export interface ComposedMechanism extends Mechanism {
   parts: Record<string, string[]>;
   anchors: Record<string, { id: string; offset: Vec3m }>;
   triangles: number;
+  /** Triangles the drawn geometry can expand to, counted from the events with the generators' own cost bounds. */
+  drawnTriangles: number;
 }
 
 /** Join fragments into one validated mechanism with one driver, then draw them. */
@@ -78,7 +85,19 @@ export function composeMechanism(o: Omit<MechanismSpec, 'bodies' | 'relations'> 
     if (anchors[k]) throw new RangeError(`anchor "${k}" is declared by two fragments`);
     anchors[k] = { id: m.ids[v.body]!, offset: v.offset };
   }
-  return { ...m, events: [...m.events, ...a.events], parts: a.parts, anchors, triangles: o.fragments.reduce((n, f) => n + f.triangles, 0) };
+  return { ...m, events: [...m.events, ...a.events], parts: a.parts, anchors, triangles: o.fragments.reduce((n, f) => n + f.triangles, 0), drawnTriangles: eventTriangles(a.events) };
+}
+
+/** Upper bound on the triangles a list of SPATIAL_OBJECT events expands to (the validator's own estimate). */
+export function eventTriangles(events: readonly Recipe3dEvent[]): number {
+  let n = 0;
+  for (const e of events) {
+    if (e.op !== 'SPATIAL_OBJECT' || typeof e['generator'] !== 'string') continue;
+    const id = (SPATIAL_GENERATOR_NAMES as readonly string[]).indexOf(e['generator']) + 1;
+    const spec = SPATIAL_GENERATORS[id];
+    if (spec && e['generator'] !== 'GROUP' && e['generator'] !== 'INSTANCE' && Array.isArray(e['params']) && spec.check(e['params'] as number[]) === null) n += spec.cost(e['params'] as number[]).triangles;
+  }
+  return n;
 }
 
 const tube = (a: Assembly, part: string, name: string, r: number, len: number, parent: string, at: Vec3m, material: MaterialRecipe, sides = 24, rotate: Vec3m = FACE): string =>
@@ -102,6 +121,7 @@ export interface MotorGearboxOptions {
   phaseDeg?: number;
   /** Gear angle at tick 0 when carrying a run over from an earlier scene; it must mesh with the pinion. */
   gearPhaseDeg?: number;
+  detail?: MachineDetail;
 }
 
 /**
@@ -146,8 +166,9 @@ export function motorGearbox(o: MotorGearboxOptions): MechanismFragment & { cent
       box(a, p, `${p}_gear_mark`, [0.014, m * z2 * 0.3, 0.004], id(ids.gear), [0, m * z2 * 0.25, 0.017], T.markerRed);
       tube(a, p, `${p}_gear_hub`, 0.03, 0.05, id(ids.gear), [0, 0, 0], T.brushedMetal, 24);
       tube(a, p, `${p}_out_shaft`, 0.015, 0.34, id(ids.out), [0, 0, 0.16], T.brushedMetal, 16);
-      // Fixed casing: motor can with fins, gearbox back plate and frame, pedestals to the floor.
       const k = id(casing);
+      if (o.detail === 'high') { drawMotorGearboxHigh(a, p, { k, motor: id(ids.motor), cover: id(ids.cover), c, y, half }); return; }
+      // Fixed casing: motor can with fins, gearbox back plate and frame, pedestals to the floor.
       tube(a, p, `${p}_motor_can`, 0.1, 0.3, k, [-c / 2, 0, -0.3], T.paintedMetal, 32);
       for (const [i, dz] of [-0.4, -0.2].entries()) tube(a, p, `${p}_motor_fin_${i + 1}`, 0.108, 0.014, k, [-c / 2, 0, dz], T.darkMetal, 32);
       tube(a, p, `${p}_motor_endcap`, 0.07, 0.02, k, [-c / 2, 0, -0.46], T.darkMetal, 24);
@@ -164,6 +185,42 @@ export function motorGearbox(o: MotorGearboxOptions): MechanismFragment & { cent
   };
 }
 
+/**
+ * C02 detail for the motor and gearbox casing: a ribbed TEFC motor frame with end bells, terminal box, see-through fan
+ * cowl and bolted foot; a jaw coupling on the motor shaft; a rounded gearbox housing whose inspection cover is held by
+ * bolts (they move with the cover in an exploded view); bearings and a bolted output bearing cap; a bolted pedestal.
+ */
+function drawMotorGearboxHigh(a: Assembly, p: string, g: { k: string; motor: string; cover: string; c: number; y: number; half: { w: number; h: number } }): void {
+  const { k, c, y, half } = g;
+  const mx = -c / 2;
+  // Turning: a jaw coupling between the motor and the gearbox (two hubs and the rubber spider between them).
+  tube(a, p, `${p}_coupling_a`, 0.03, 0.022, g.motor, [0, 0, -0.108], DM.brushedSteel, 24);
+  tube(a, p, `${p}_coupling_spider`, 0.026, 0.008, g.motor, [0, 0, -0.093], DM.beltRubber, 16);
+  tube(a, p, `${p}_coupling_b`, 0.03, 0.022, g.motor, [0, 0, -0.078], DM.brushedSteel, 24);
+  // Fixed: motor frame, its pedestal to the floor.
+  motorFrame(a, p, `${p}_motor`, k, [mx, 0, -0.3], { radius: 0.1, length: 0.3, footDrop: 0.109, fanAt: -0.52 });
+  roundedBox(a, p, `${p}_motor_pedestal`, [0.2, y - 0.118, 0.24], k, [mx, -(y + 0.118) / 2, -0.3], DM.frameGrey, { radius: 0.02, axis: 'x' });
+  // Gearbox housing: rounded back plate and a frame round the gears.
+  roundedBox(a, p, `${p}_back_plate`, [2 * half.w, 2 * half.h, 0.02], k, [0, 0, -0.035], DM.housingPaint, { radius: 0.05, segments: 4 });
+  for (const s of [-1, 1]) {
+    box(a, p, `${p}_rail_${s < 0 ? 'bottom' : 'top'}`, [2 * half.w - 0.04, 0.02, 0.09], k, [0, s * half.h, 0.01], DM.housingPaint);
+    box(a, p, `${p}_rail_${s < 0 ? 'left' : 'right'}`, [0.02, 2 * half.h - 0.04, 0.09], k, [s * half.w, 0, 0.01], DM.housingPaint);
+    for (const t of [-1, 1]) chamferedBox(a, p, `${p}_corner_${s < 0 ? 'l' : 'r'}${t < 0 ? 'b' : 't'}`, [0.05, 0.05, 0.09], k, [s * (half.w - 0.015), t * (half.h - 0.015), 0.01], DM.housingPaint, { chamfer: 0.014 });
+  }
+  tube(a, p, `${p}_bearing`, 0.034, 0.03, k, [c / 2, 0, -0.06], DM.castIron, 24);
+  tube(a, p, `${p}_bearing_in`, 0.034, 0.03, k, [-c / 2, 0, -0.06], DM.castIron, 24);
+  // Cover bolts and the output bearing cap belong to the cover body: they hold it and leave with it in an exploded view.
+  for (const [i, [bx, by]] of ([[-1, -1], [1, -1], [-1, 1], [1, 1], [0, -1], [0, 1]] as const).entries()) {
+    hexBolt(a, `${p}_cover`, `${p}_cover_bolt_${i + 1}`, g.cover, [bx * (half.w - 0.015), by * (half.h - 0.015), 0.008], { size: 0.009, axis: 'z' });
+  }
+  a.add(`${p}_cover`, `${p}_out_cap`, 'CYLINDER', [um(0.042), um(0.024), 28], g.cover, { at: [c / 2, 0, 0.016], rotate: AXIS_Z }, DM.castIron);
+  boltCircle(a, `${p}_cover`, `${p}_out_cap_bolts`, g.cover, [c / 2, 0, 0.03], { count: 4, radius: 0.031, size: 0.0055, axis: 'z', startDeg: 45 });
+  // Pedestal to the floor, on a bolted base plate.
+  roundedBox(a, p, `${p}_pedestal`, [2 * half.w * 0.7, y - half.h - 0.016, 0.16], k, [0, -(y + half.h + 0.016) / 2, 0], DM.housingPaint, { radius: 0.02, axis: 'x' });
+  roundedBox(a, p, `${p}_base_plate`, [2 * half.w * 0.85, 0.016, 0.26], k, [0, -y + 0.008, 0], DM.castIron, { radius: 0.006, axis: 'x' });
+  boltRect(a, p, `${p}_base_bolts`, k, [0, -y + 0.022, 0], half.w * 0.72, 0.1, { size: 0.011 });
+}
+
 /* ------------------------------------------------------------------ belt drive */
 
 export interface BeltDriveOptions {
@@ -176,6 +233,9 @@ export interface BeltDriveOptions {
   /** Belt plane along z in the mechanism root frame (both bodies turn about z). */
   z: number;
   crossed?: false;
+  detail?: MachineDetail;
+  /** With `high` detail: a see-through guard round the belt and pulleys. */
+  guard?: boolean;
 }
 
 /**
@@ -189,6 +249,7 @@ export function beltDrive(o: BeltDriveOptions): MechanismFragment {
     triangles: 2 * (cylTris(32) + 2 * 12) + 2 * 6 * 70,
     draw(m, a) {
       const c1 = m.restPosition(o.from), c2 = m.restPosition(o.to);
+      if (o.detail === 'high') { drawBeltDriveHigh(m, a, o, d1, d2, c1, c2); return; }
       for (const [i, [body, d, c]] of ([[o.from, d1, c1], [o.to, d2, c2]] as const).entries()) {
         const dz = o.z - c[2];
         // A shaft stub from the body's own plane out to the belt plane.
@@ -202,6 +263,25 @@ export function beltDrive(o: BeltDriveOptions): MechanismFragment {
       a.add(o.name, `${o.name}_belt`, 'TUBE', [um(t), 6, loop.length, ...loop.flatMap(um3)], m.ids['root']!, {}, T.darkRubber);
     },
   };
+}
+
+/** C02 belt drive: flanged pulleys with hubs and lightening holes, a lighter four-sided belt and an optional clear guard. */
+function drawBeltDriveHigh(m: Mechanism, a: Assembly, o: BeltDriveOptions, d1: number, d2: number, c1: Vec3m, c2: Vec3m): void {
+  for (const [i, [body, d, c]] of ([[o.from, d1, c1], [o.to, d2, c2]] as const).entries()) {
+    const dz = o.z - c[2];
+    if (Math.abs(dz) > 0.02) tube(a, o.name, `${o.name}_stub_${i + 1}`, 0.013, Math.abs(dz) + 0.02, m.ids[body]!, [0, 0, dz / 2], DM.brushedSteel, 16);
+    flangedPulley(a, o.name, `${o.name}_pulley_${i + 1}`, m.ids[body]!, d, dz);
+  }
+  const t = 0.007;
+  const loop = openBeltLoop([c1[0], c1[1]], d1 / 2 + t, [c2[0], c2[1]], d2 / 2 + t, 40).map(([x, y]) => [x, y, o.z] as Vec3m);
+  a.add(o.name, `${o.name}_belt`, 'TUBE', [um(t), 4, loop.length, ...loop.flatMap(um3)], m.ids['root']!, {}, DM.beltRubber);
+  if (o.guard) {
+    const r = Math.max(d1, d2) / 2 + 0.05;
+    const x0 = Math.min(c1[0] - d1 / 2, c2[0] - d2 / 2) - 0.05, x1 = Math.max(c1[0] + d1 / 2, c2[0] + d2 / 2) + 0.05;
+    const y0 = Math.min(c1[1] - d1 / 2, c2[1] - d2 / 2) - 0.05, y1 = Math.max(c1[1] + d1 / 2, c2[1] + d2 / 2) + 0.05;
+    // A slim clear guard: the belt and pulleys stay visible through it on both renderers.
+    roundedBox(a, `${o.name}_guard`, `${o.name}_guard`, [x1 - x0, y1 - y0, 0.07], m.ids['root']!, [(x0 + x1) / 2, (y0 + y1) / 2, o.z], DM.guardClear, { radius: r * 0.9, segments: 4 });
+  }
 }
 
 /** Points round an open belt on two circles in a plane: the far arc of each pulley and the two straight spans, closed. */
@@ -238,6 +318,7 @@ export interface BeltConveyorOptions {
   /** Phases of the head and tail rollers at tick 0 (belt-coupled bodies carry their own phase between scenes). */
   rollerPhaseDeg?: number;
   tailPhaseDeg?: number;
+  detail?: MachineDetail;
 }
 
 export interface BeltConveyorFragment extends MechanismFragment {
@@ -299,6 +380,7 @@ export function beltConveyor(o: BeltConveyorOptions): BeltConveyorFragment {
     triangles: 2 * cylTris(32) + 2 * 12 + 14 * 12 + itemCount * 12,
     draw(m, a) {
       const f = m.ids[`${p}_frame`]!;
+      if (o.detail === 'high') { drawConveyorHigh(m, a, { p, f, ids, L, W, R, hy, legsH, entry, size, itemCount, offsetOf }); return; }
       for (const [body, name] of [[ids.roller, 'head'], [ids.tail, 'tail']] as const) {
         tube(a, p, `${p}_${name}_roller`, R, W + 0.02, m.ids[body]!, [0, 0, 0], T.brushedMetal, 32);
         box(a, p, `${p}_${name}_mark`, [R * 1.4, 0.012, 0.006], m.ids[body]!, [R * 0.3, 0, W / 2 + 0.014], T.markerRed);
@@ -343,6 +425,50 @@ export function beltConveyor(o: BeltConveyorOptions): BeltConveyorFragment {
   };
 }
 
+/**
+ * C02 conveyor: channel-section side frames (opening inwards), rollers on through shafts in four-bolt flange bearings,
+ * box-section legs on bolted foot plates with cross braces, the same chute, bin and workpieces as the basic drawing.
+ */
+function drawConveyorHigh(m: Mechanism, a: Assembly, g: { p: string; f: string; ids: { roller: string; tail: string; carrier: string }; L: number; W: number; R: number; hy: number; legsH: number; entry: number; size: Vec3m; itemCount: number; offsetOf: (i: number) => number }): void {
+  const { p, f, ids, L, W, R, hy, legsH, entry, size } = g;
+  const side = W / 2 + 0.03, flangeZ = side + 0.016, bossZ = side + 0.032;
+  for (const [body, name, x] of [[ids.roller, 'head', 0], [ids.tail, 'tail', L]] as const) {
+    tube(a, p, `${p}_${name}_roller`, R, W + 0.02, m.ids[body]!, [0, 0, 0], DM.brushedSteel, 32);
+    tube(a, p, `${p}_${name}_shaft`, 0.012, 2 * (bossZ + 0.012), m.ids[body]!, [0, 0, 0], DM.bearingSteel, 16);
+    box(a, p, `${p}_${name}_mark`, [R * 1.4, 0.012, 0.006], m.ids[body]!, [R * 0.3, 0, W / 2 + 0.014], T.markerRed);
+    for (const s of [-1, 1]) {
+      const tag = `${name}_${s < 0 ? 'b' : 'f'}`;
+      chamferedBox(a, p, `${p}_${tag}_flange`, [0.072, 0.072, 0.012], f, [x, 0, s * flangeZ], DM.castIron, { chamfer: 0.012 });
+      a.add(p, `${p}_${tag}_boss`, 'CYLINDER', [um(0.024), um(0.02), 24], f, { at: [x, 0, s * bossZ], rotate: AXIS_Z }, DM.castIron);
+      boltCircle(a, p, `${p}_${tag}_bolts`, f, [x, 0, s * (flangeZ + 0.007)], { count: 4, radius: 0.036, size: 0.006, axis: 'z', startDeg: 45 });
+    }
+  }
+  box(a, p, `${p}_belt_top`, [L, 0.012, W], f, [L / 2, R, 0], DM.beltRubber);
+  box(a, p, `${p}_belt_return`, [L, 0.012, W], f, [L / 2, -R, 0], DM.beltRubber);
+  const footY = -hy + 0.006;
+  for (const s of [-1, 1]) {
+    steelSection(a, p, `${p}_side_${s < 0 ? 'back' : 'front'}`, 'C', L + 2 * R + 0.06, 0.02, 0.09, f, [L / 2, R - 0.025, s * side], DM.frameGrey, { axis: 'x', thickness: 0.005, open: s < 0 ? -1 : 1 });
+    for (const [i, lx] of [0.05, L - 0.05].entries()) {
+      const tag = `${s < 0 ? 'b' : 'f'}${i + 1}`;
+      steelSection(a, p, `${p}_leg_${tag}`, 'box', legsH, 0.05, 0.05, f, [lx, -R - 0.02 - legsH / 2, s * side], DM.frameGrey, { axis: 'y', thickness: 0.006 });
+      chamferedBox(a, p, `${p}_foot_${tag}`, [0.09, 0.012, 0.09], f, [lx, footY, s * side], DM.castIron, { chamfer: 0.014, axis: 'y' });
+    }
+    // Longitudinal stretcher low between the legs of one side.
+    steelSection(a, p, `${p}_stretcher_${s < 0 ? 'b' : 'f'}`, 'box', L - 0.15, 0.03, 0.03, f, [L / 2, -hy + 0.16, s * side], DM.frameGrey, { axis: 'x', thickness: 0.004 });
+  }
+  for (const [i, lx] of [0.05, L - 0.05].entries()) steelSection(a, p, `${p}_brace_${i + 1}`, 'box', 2 * side - 0.05, 0.03, 0.03, f, [lx, -hy + 0.16, 0], DM.frameGrey, { axis: 'z', thickness: 0.004 });
+  // Feeder chute over the entry and a bin past the exit, as in the basic drawing.
+  const chuteH = 0.16;
+  box(a, p, `${p}_chute_back`, [0.025, chuteH, W * 0.8], f, [entry - size[0] / 2 - 0.03, R + 0.02 + chuteH / 2 + size[1] * 0.4, 0], DM.safetyYellow);
+  box(a, p, `${p}_chute_front`, [0.025, chuteH, W * 0.8], f, [entry + size[0] / 2 + 0.03, R + 0.02 + chuteH / 2 + size[1] * 0.4, 0], DM.safetyYellow);
+  const binX = L + R + 0.2, binH = Math.max(0.15, hy - 0.05);
+  box(a, p, `${p}_bin_floor`, [0.34, 0.02, W], f, [binX, -hy + 0.01, 0], DM.housingPaint);
+  for (const s of [-1, 1]) box(a, p, `${p}_bin_wall_${s < 0 ? 'near' : 'far'}`, [0.02, binH, W], f, [binX + s * 0.17, -hy + binH / 2, 0], DM.housingPaint);
+  for (const s of [-1, 1]) box(a, p, `${p}_bin_side_${s < 0 ? 'back' : 'front'}`, [0.34, binH, 0.02], f, [binX, -hy + binH / 2, s * W / 2], DM.housingPaint);
+  const c = m.ids[ids.carrier]!;
+  for (let i = 0; i < g.itemCount; i++) box(a, `${p}_items`, `${p}_item_${i + 1}`, size, c, [g.offsetOf(i), size[1] / 2, 0], T.workpiece);
+}
+
 /* ------------------------------------------------------------------ crank press */
 
 export interface CrankPressOptions {
@@ -357,6 +483,7 @@ export interface CrankPressOptions {
   gantryDrop: number;
   /** Clear width between the gantry posts along z. */
   span?: number;
+  detail?: MachineDetail;
 }
 
 /**
@@ -386,6 +513,7 @@ export function crankPress(o: CrankPressOptions): MechanismFragment & { ids: { c
     triangles: 4 * cylTris(24) + 12 * 12,
     draw(m, a) {
       const c = m.ids[ids.crank]!, ram = m.ids[ids.ram]!, link = m.ids[ids.link]!, g = m.ids[`${p}_gantry`]!;
+      if (o.detail === 'high') { drawPressHigh(a, p, { c, ram, link, g, r, L, span, drop, stamp }); return; }
       tube(a, p, `${p}_crank_disc`, r + 0.03, 0.02, c, [0, 0, -0.02], T.brushedMetal, 32);
       tube(a, p, `${p}_crank_pin`, 0.011, 0.06, c, [r, 0, 0.015], T.brass, 16);
       box(a, p, `${p}_crank_mark`, [r + 0.02, 0.012, 0.004], c, [(r + 0.02) / 2, 0, -0.008], T.markerRed);
@@ -401,6 +529,37 @@ export function crankPress(o: CrankPressOptions): MechanismFragment & { ids: { c
       for (const s of [-1, 1]) box(a, p, `${p}_guide_${s < 0 ? 'left' : 'right'}`, [0.015, guideLen, 0.04], g, [s * 0.035, guideTop - guideLen / 2 - 0.06, 0], T.darkMetal);
     },
   };
+}
+
+/**
+ * C02 press: I-section posts on bolted base plates and an I-section crossbeam, a bolted bearing block, a crank disc
+ * with hub, a connecting rod with big and small end eyes, a rounded ram, a punch holder and the red punch face.
+ * Every moving part keeps the body and extent of the basic drawing, so the stamp's lowest point is unchanged.
+ */
+function drawPressHigh(a: Assembly, p: string, q: { c: string; ram: string; link: string; g: string; r: number; L: number; span: number; drop: number; stamp: { stem: number; plate: number } }): void {
+  const { c, ram, link, g, r, L, span, drop, stamp } = q;
+  tube(a, p, `${p}_crank_disc`, r + 0.03, 0.02, c, [0, 0, -0.02], DM.brushedSteel, 32);
+  tube(a, p, `${p}_crank_hub`, 0.022, 0.05, c, [0, 0, -0.045], DM.blackOxide, 20);
+  tube(a, p, `${p}_crank_pin`, 0.011, 0.06, c, [r, 0, 0.015], T.brass, 16);
+  box(a, p, `${p}_crank_mark`, [r + 0.02, 0.012, 0.004], c, [(r + 0.02) / 2, 0, -0.008], T.markerRed);
+  roundedBox(a, p, `${p}_rod`, [L, 0.024, 0.014], link, [L / 2, 0, 0.03], DM.brushedSteel, { radius: 0.008 });
+  tube(a, p, `${p}_rod_big_end`, 0.02, 0.016, link, [L, 0, 0.03], DM.brushedSteel, 20);
+  tube(a, p, `${p}_rod_small_end`, 0.017, 0.016, link, [0, 0, 0.03], DM.brushedSteel, 20);
+  tube(a, p, `${p}_wrist_pin`, 0.011, 0.06, ram, [0, 0, 0.015], T.brass, 16);
+  roundedBox(a, p, `${p}_ram_stem`, [0.045, stamp.stem, 0.045], ram, [0, -stamp.stem / 2, 0], DM.brushedSteel, { radius: 0.008, axis: 'y' });
+  roundedBox(a, p, `${p}_punch_holder`, [0.12, 0.012, 0.12], ram, [0, -stamp.stem - 0.006, 0], DM.castIron, { radius: 0.012, axis: 'y' });
+  roundedBox(a, p, `${p}_stamp`, [0.11, stamp.plate - 0.012, 0.11], ram, [0, -stamp.stem - 0.012 - (stamp.plate - 0.012) / 2, 0], DM.toolRed, { radius: 0.01, axis: 'y' });
+  for (const s of [-1, 1]) {
+    const z = s * span / 2;
+    steelSection(a, p, `${p}_post_${s < 0 ? 'back' : 'front'}`, 'I', drop + 0.1, 0.06, 0.06, g, [0, -drop / 2 + 0.05, z], DM.safetyYellow, { axis: 'y', thickness: 0.008 });
+    roundedBox(a, p, `${p}_post_plate_${s < 0 ? 'back' : 'front'}`, [0.14, 0.014, 0.12], g, [0, -drop + 0.007, z], DM.castIron, { radius: 0.01, axis: 'y' });
+    boltRect(a, p, `${p}_post_bolts_${s < 0 ? 'back' : 'front'}`, g, [0, -drop + 0.02, z], 0.05, 0.042, { size: 0.008 });
+  }
+  steelSection(a, p, `${p}_beam`, 'I', span + 0.06, 0.1, 0.08, g, [0, 0.1, 0], DM.safetyYellow, { axis: 'z', thickness: 0.01 });
+  roundedBox(a, p, `${p}_bearing_block`, [0.08, 0.12, 0.06], g, [0, 0.05, -0.06], DM.castIron, { radius: 0.012 });
+  boltCircle(a, p, `${p}_bearing_bolts`, g, [0, 0.05, -0.028], { count: 4, radius: 0.04, size: 0.006, axis: 'z', startDeg: 45 });
+  const guideTop = -(L - r) + 0.02, guideLen = 0.14;
+  for (const s of [-1, 1]) box(a, p, `${p}_guide_${s < 0 ? 'left' : 'right'}`, [0.015, guideLen, 0.04], g, [s * 0.035, guideTop - guideLen / 2 - 0.06, 0], DM.blackOxide);
 }
 
 /* ------------------------------------------------------------------ indicators */

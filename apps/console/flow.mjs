@@ -332,7 +332,7 @@ export function generationPrompt(body, registry, build) {
     `Content purpose: ${brief.purpose}; presentation profile: ${profileLine(brief)}`,
     '## Presentation and choreography (follow the accepted beats in order)',
     choreographyRules(brief),
-    lowering(),
+    lowering(registry),
     `${cat.specific.label}: ${brief.specific || '(not supplied)'}`,
     fence(JSON.stringify(plan, null, 2), 'json'),
     '## Required identity (overrides the target duration above)',
@@ -343,7 +343,7 @@ export function generationPrompt(body, registry, build) {
 }
 
 /** How the beat modes are written in the existing schemaVersion 1 format; nothing here is a new field. */
-function lowering() {
+function lowering(registry = { capabilities: [] }) {
   return [
     'Writing the beats with existing operations (board 1280 x 720, y down):',
     '- TRANSITION: its own short scene (2-3 s): one diagramText title centred near y 320, fontSize [1, 52], plus at most one line below at fontSize [1, 30]; reveal with REVEAL mode 2.',
@@ -352,7 +352,25 @@ function lowering() {
     '- LABELS: only part names with leaders (SPATIAL_LABEL in 3D, or short diagramText beside the part with a leader line in 2D); hide them with SET_VISIBLE false, or end the label window, before any explanation starts.',
     '- VISUAL: no diagramText, captions or labels while it runs.',
     '- Never place explanatory text or a card whose top is below y 540.',
+    ...motion3d(registry),
   ].join('\n');
+}
+
+/**
+ * C02 3D motion, camera and highlight choreography, offered only when the live registry lists the capabilities it
+ * needs. Everything named here is an existing operation; nothing is a new field.
+ */
+function motion3d(registry) {
+  const has = (c) => registry.capabilities.includes(c);
+  if (!has('spatial3d')) return [];
+  return [
+    '3D choreography (all existing operations):',
+    '- Smooth motion: never jump between speeds. Ease a turning part up, down or into slow motion over 1.5-2.5 s with short consecutive ROTATE (or SPIN) steps whose speed follows an ease-in-out curve, each continuing exactly from the previous angle; give no track to hold still. Slow motion keeps turning the same way; it never reverses or snaps.',
+    ...(has('camera3d') ? ['- Camera: open on a framed shot of the whole object, then move with an eased CAMERA_MOVE (1.5-2.5 s) to frame the part being discussed, and return the same way. For SPLIT, frame the object inside its own half (same viewing direction, target shifted sideways); never stretch the picture.'] : []),
+    '- Highlight a component without text: a thin accent outline round it (a TUBE along the edges of its bounding box, EMISSIVE material) with one SHOW and one HIDE inside the beat. Never hide or recolour the parts themselves. An outline is not a label, so it may accompany VISUAL or SPLIT beats.',
+    '- Transitions: a 0.4-0.6 s dip through white (a full-board white rect above the picture, ANIMATE opacity 0 to 1000 at a scene end, or 1000 to 0 at a start). Number sections and subsections in titles and theory headings ("2.1 Gear ratio").',
+    '- Detail: build machines from plausible parts (rounded housings as EXTRUDE profiles, hex bolt heads as 6-sided cylinders, flanged pulleys, bearings, I- or channel-section frames) within the scene triangle budget; colour and finish come from SPATIAL_MATERIAL (MATTE, PLASTIC, METAL, PAINT, GLASS, EMISSIVE).',
+  ];
 }
 
 /** Intent checks on an imported source: identity, locale, source references and duration. */

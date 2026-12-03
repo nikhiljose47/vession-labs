@@ -31,13 +31,20 @@ export interface GpuFrameOptions {
   sky?: TexImageSource | null;
   /** A viewer's fidelity choice. It never changes time, motion or which objects are drawn. Default high. */
   quality?: 'standard' | 'high';
+  /** Host opt-in (C02): draw only inside the board's rectangle on the stage, matching the vector picture's clip. */
+  clipToBoard?: boolean;
 }
 
-/** `studio` is the default look. `technical` is flatter and brighter, with less reflection, for reading parts of a machine. */
-export type GpuLighting = 'studio' | 'technical';
+/**
+ * `studio` is the default look. `technical` is flatter and brighter, with less reflection, for reading parts of a machine.
+ * `explainer` (C02) is a technical-explainer look on white: a softer key, a cool fill from the other side and a rim
+ * light that separates silhouettes from the board, with semi-gloss paint instead of a mirror clear coat.
+ */
+export type GpuLighting = 'studio' | 'technical' | 'explainer';
 const LIGHTING = {
-  studio: { environment: 0.9, hemisphere: 0.55, ambient: 0.12, key: 2.4, exposure: 1.05 },
-  technical: { environment: 0.6, hemisphere: 0.95, ambient: 0.3, key: 1.7, exposure: 1.0 },
+  studio: { environment: 0.9, hemisphere: 0.55, ambient: 0.12, key: 2.4, exposure: 1.05, fill: 0, rim: 0 },
+  technical: { environment: 0.6, hemisphere: 0.95, ambient: 0.3, key: 1.7, exposure: 1.0, fill: 0, rim: 0 },
+  explainer: { environment: 0.8, hemisphere: 0.6, ambient: 0.14, key: 2.0, exposure: 1.02, fill: 0.7, rim: 0.9 },
 } as const;
 
 export interface GpuRendererOptions {
@@ -111,6 +118,10 @@ export class GpuSpatialRenderer {
   private readonly orthographic = new OrthographicCamera();
   private readonly environment: Texture;
   private readonly key: DirectionalLight;
+  /** Fill and rim lights of the `explainer` look; absent in the others, which are unchanged. */
+  private readonly fill: DirectionalLight | null = null;
+  private readonly rim: DirectionalLight | null = null;
+  private readonly look: GpuLighting;
   private readonly floor: Mesh;
   private readonly objects = new Map<number, Placed>();
   private readonly surfaces = new Map<string, SharedSurface>();
@@ -139,6 +150,7 @@ export class GpuSpatialRenderer {
     const doc = host.ownerDocument;
     const light = LIGHTING[options.lighting ?? 'studio'];
     this.studio = light;
+    this.look = options.lighting ?? 'studio';
     this.maxPixelRatio = Math.min(4, Math.max(1, options.maxPixelRatio ?? 2));
     this.adaptive = options.adaptive !== false;
     this.canvas = doc.createElement('canvas');
@@ -170,6 +182,11 @@ export class GpuSpatialRenderer {
     this.key.shadow.normalBias = 0.02;
     this.key.shadow.radius = 4;
     this.scene.add(this.key, this.key.target);
+    if (light.fill > 0) {
+      this.fill = new DirectionalLight(0xeef3ff, light.fill);
+      this.rim = new DirectionalLight(0xffffff, light.rim);
+      this.scene.add(this.fill, this.fill.target, this.rim, this.rim.target);
+    }
 
     this.floor = new Mesh(new PlaneGeometry(1, 1), new ShadowMaterial({ color: 0x1b2430, opacity: 0.12 }));
     this.floor.rotation.x = -Math.PI / 2;
@@ -262,7 +279,27 @@ export class GpuSpatialRenderer {
     this.clouds.update(spatialParticlesAt(o.spatial, o.tick, { density: quality === 'high' ? (this.adaptive ? level.particles : 1) : 0.5, reducedMotion: o.reducedMotion === true }), lensScale);
     const camera = frame.camera.projection === SpatialProjection.ORTHOGRAPHIC ? this.orthographic : this.perspective;
     if (this.warm) this.warmUp(camera);
+    const clip = o.clipToBoard ? this.boardRect(o, w, h) : null;
+    if (clip) {
+      // Clear the whole stage, then draw only inside the board, so nothing is left beside a split-screen panel.
+      this.renderer.setScissorTest(false);
+      this.renderer.clear();
+      this.renderer.setScissor(clip.x, clip.y, clip.w, clip.h);
+      this.renderer.setScissorTest(true);
+    }
     this.renderer.render(this.scene, camera);
+    if (clip) this.renderer.setScissorTest(false);
+  }
+
+  /** The board's rectangle on the stage in CSS pixels, origin bottom-left as WebGL scissors expect. */
+  private boardRect(o: GpuFrameOptions, stageW: number, stageH: number): { x: number; y: number; w: number; h: number } {
+    const fit = Math.min(stageW / o.plan.width, stageH / o.plan.height);
+    const ox = (stageW - o.plan.width * fit) / 2, oy = (stageH - o.plan.height * fit) / 2;
+    const x0 = fit * o.viewport.x + ox, y0 = fit * o.viewport.y + oy;
+    const bw = fit * o.viewport.scale * o.board.width, bh = fit * o.viewport.scale * o.board.height;
+    const x = Math.max(0, Math.floor(x0)), top = Math.max(0, Math.floor(y0));
+    const w = Math.min(stageW - x, Math.ceil(bw)), h = Math.min(stageH - top, Math.ceil(bh));
+    return { x, y: Math.max(0, stageH - top - h), w: Math.max(1, w), h: Math.max(1, h) };
   }
 
   /**
@@ -317,7 +354,7 @@ export class GpuSpatialRenderer {
       root.matrixAutoUpdate = false;
       let shared = this.surfaces.get(surfaceKey);
       if (!shared) {
-        const made = materialFor(material, tint);
+        const made = materialFor(material, tint, this.look === 'explainer' ? 'explainer' : 'default');
         singlePass(made);
         shared = { material: made, users: 0 };
         this.surfaces.set(surfaceKey, shared);
@@ -518,6 +555,15 @@ export class GpuSpatialRenderer {
     cam.left = -r; cam.right = r; cam.top = r; cam.bottom = -r; cam.near = 0.1; cam.far = r * 6;
     cam.updateProjectionMatrix();
     this.key.target.updateMatrixWorld();
+    if (this.fill && this.rim) {
+      // Fill from the opposite side and lower; rim from behind and above, so edges read against the white board.
+      this.fill.position.set(probe.x + r * 1.2, probe.y + r * 0.5, probe.z + r * 0.8);
+      this.fill.target.position.copy(probe);
+      this.fill.target.updateMatrixWorld();
+      this.rim.position.set(probe.x + r * 0.3, probe.y + r * 1.1, probe.z - r * 1.4);
+      this.rim.target.position.copy(probe);
+      this.rim.target.updateMatrixWorld();
+    }
     this.floor.position.set(probe.x, floorY - r * 0.01, probe.z);
     this.floor.scale.set(r * 3, r * 3, 1);
     this.fittedScene = o.sceneKey;

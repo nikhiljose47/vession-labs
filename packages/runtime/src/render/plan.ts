@@ -14,6 +14,7 @@ import { particlesAt } from '../particles.js';
 import { particleNode } from './particles.js';
 import { spatialPlan, type SpatialViewOffset } from './spatial.js';
 import type { SpatialMeshCache } from '../spatial/geometry.js';
+import type { GlbModel } from '../spatial/glb.js';
 
 /** One drawable object, in the coordinates of its own viewport or group. */
 export interface DiagramNode {
@@ -89,6 +90,8 @@ export interface RenderPlan {
   text: TextBlock[];
   /** Present only in a Pure 3D scene: the labels on screen, in words, for the text-only reading panel. */
   spatialLabels?: string[];
+  /** Pure 3D only: layout problems that could not be solved. */
+  spatialWarnings?: string[];
 }
 
 export interface PlanOptions {
@@ -116,27 +119,55 @@ export interface PlanOptions {
   particleBudget?: number;
   /** Pure 3D only: the learner's temporary turn of the viewpoint, kept outside lesson state and seek snapshots. */
   spatialView?: SpatialViewOffset | null;
+  /** Pure 3D only: decoded GLB models by asset index, for the vector picture. */
+  spatialModels?: ReadonlyMap<number, GlbModel>;
   /** Pure 3D only: built meshes shared across frames, so a spinning gear is not rebuilt sixty times a second. */
   spatialMeshes?: SpatialMeshCache;
 }
 
 /**
- * Rough boxes of the flat objects drawn over a Pure 3D scene (text, boxes, circles, lines), from their authored
- * geometry. Text width is estimated; paths, polygons, groups and animated offsets are not considered.
+ * Boxes of the flat objects drawn over a Pure 3D scene, sampled at the tick being drawn so a moving object is avoided
+ * where it is now. Conservative: text width is estimated, curves use their control points, rotation is ignored.
+ * Equations and reflowable text live in their own region outside the diagram, so no 3D label can cover them.
  */
-function overlayBoxes(state: SceneState, strings: readonly string[]): { x0: number; y0: number; x1: number; y1: number }[] {
+function overlayBoxes(state: SceneState, strings: readonly string[], samplesFor: (o: SceneObject) => SampledObject): { x0: number; y0: number; x1: number; y1: number }[] {
   const boxes: { x0: number; y0: number; x1: number; y1: number }[] = [];
-  const add = (x0: number, y0: number, x1: number, y1: number): void => {
-    boxes.push({ x0: Math.min(x0, x1) - 4, y0: Math.min(y0, y1) - 4, x1: Math.max(x0, x1) + 4, y1: Math.max(y0, y1) + 4 });
-  };
   for (const o of state.objects.values()) {
-    if (!o.visible || rootRegion(o.type, o.geom) !== Region.DIAGRAM) continue;
-    const g = o.geom as number[];
-    if (o.type === T.RECT) add(g[0]!, g[1]!, g[0]! + g[2]!, g[1]! + g[3]!);
+    if (!o.visible || o.parent !== 0 || rootRegion(o.type, o.geom) !== Region.DIAGRAM) continue;
+    const sample = samplesFor(o);
+    if (sample.opacity <= 0) continue;
+    const [dx, dy] = sample.motion.translate;
+    const pad = (o.style.width ?? 2) / 2 + 4;
+    const add = (x0: number, y0: number, x1: number, y1: number): void => {
+      boxes.push({ x0: Math.min(x0, x1) + dx - pad, y0: Math.min(y0, y1) + dy - pad, x1: Math.max(x0, x1) + dx + pad, y1: Math.max(y0, y1) + dy + pad });
+    };
+    // A box per piece of segment keeps a long diagonal from reserving its whole bounding rectangle.
+    const trail = (points: number[][]): void => {
+      for (let i = 1; i < points.length; i++) {
+        const [ax, ay] = points[i - 1] as [number, number], [bx, by] = points[i] as [number, number];
+        const steps = Math.min(8, Math.max(1, Math.ceil(Math.hypot(bx - ax, by - ay) / 80)));
+        for (let k = 0; k < steps; k++) {
+          const u = k / steps, w = (k + 1) / steps;
+          add(ax + (bx - ax) * u, ay + (by - ay) * u, ax + (bx - ax) * w, ay + (by - ay) * w);
+        }
+      }
+    };
+    const g = sample.geom as number[];
+    if (o.type === T.RECT || o.type === T.GROUP || o.type === T.GRAPH) add(g[0]!, g[1]!, g[0]! + g[2]!, g[1]! + g[3]!);
     else if (o.type === T.IMAGE) add(g[1]!, g[2]!, g[1]! + g[3]!, g[2]! + g[4]!);
-    else if (o.type === T.CIRCLE) add(g[0]! - g[2]!, g[1]! - g[2]!, g[0]! + g[2]!, g[1]! + g[2]!);
-    else if (o.type === T.LINE || o.type === T.ARROW) add(g[0]!, g[1]!, g[2]!, g[3]!);
-    else if (o.type === T.DIAGRAM_TEXT) {
+    else if (o.type === T.CIRCLE || o.type === T.ARC) add(g[0]! - g[2]!, g[1]! - g[2]!, g[0]! + g[2]!, g[1]! + g[2]!);
+    else if (o.type === T.ELLIPSE) add(g[0]! - g[2]!, g[1]! - g[3]!, g[0]! + g[2]!, g[1]! + g[3]!);
+    else if (o.type === T.LINE || o.type === T.ARROW) trail([[g[0]!, g[1]!], [g[2]!, g[3]!]]);
+    else if (o.type === T.POLYGON) {
+      const points = (sample.geom as unknown as [number[][]])[0];
+      trail([...points, points[0]!]);
+    } else if (o.type === T.PATH) {
+      const points: number[][] = [];
+      for (const command of (sample.geom as unknown as [number[][]])[0]) {
+        for (let i = 1; i + 1 < command.length; i += 2) points.push([command[i]!, command[i + 1]!]);
+      }
+      trail(points);
+    } else if (o.type === T.DIAGRAM_TEXT) {
       const width = (strings[g[2]!] ?? '').length * 16;
       const left = g[0]! - (g[3] === 1 ? width / 2 : g[3] === 2 ? width : 0);
       add(left, g[1]! - 28, left + width, g[1]! + 8);
@@ -379,7 +410,8 @@ export function buildRenderPlan(state: SceneState, options: PlanOptions): Render
       width: state.view[0], height: state.view[1], tick: state.tick, strings,
       ...(options.reducedMotion !== undefined ? { reducedMotion: options.reducedMotion } : {}),
       view: options.spatialView ?? null,
-      avoid: overlayBoxes(state, strings),
+      avoid: overlayBoxes(state, strings, samplesFor),
+      ...(options.spatialModels ? { models: options.spatialModels } : {}),
       ...(options.spatialMeshes ? { cache: options.spatialMeshes } : {}),
       selectable: new Set(state.interactions.filter((i) => i.mode === InteractionMode.TAP_SELECT).map((i) => i.objectId)),
     })
@@ -444,7 +476,7 @@ export function buildRenderPlan(state: SceneState, options: PlanOptions): Render
   // Within a region: authored order first, then insertion order (spec 04 section 2).
   text.sort((a, b) => a.region - b.region || a.order - b.order || a.id - b.id);
 
-  return { width, height, titleStringId: state.titleStringId, regions, wide, roleAware, viewports, text, ...(spatial ? { spatialLabels: spatial.labels } : {}) };
+  return { width, height, titleStringId: state.titleStringId, regions, wide, roleAware, viewports, text, ...(spatial ? { spatialLabels: spatial.labels, spatialWarnings: spatial.warnings } : {}) };
 }
 
 /*

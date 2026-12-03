@@ -9,8 +9,8 @@ import type { AudioResolver, VoiceMode } from './narration.js';
 import { LazyNarration } from './lazy-narration.js';
 import { ThreeControls } from './three-controls.js';
 import { SpatialControls } from './spatial-controls.js';
-import { sampleObject } from '@vession/runtime';
-import { ObjectType, AssetKind, type CborValue } from '@vession/protocol';
+import { extractGlbModel, sampleObject, type GlbModel } from '@vession/runtime';
+import { ObjectType, AssetKind, SpatialGenerator, type CborValue } from '@vession/protocol';
 import type { ClientState } from './client-api.js';
 
 let nextPlayerId = 0;
@@ -89,6 +89,7 @@ export class VessionPlayer {
   private readonly three: ThreeControls;
   private readonly spatialControls: SpatialControls;
   private readonly spatialMeshes: SpatialMeshCache = new Map();
+  private readonly spatialModels = new Map<number, GlbModel>();
   /** Optional GPU adapter for Pure 3D (ADR 0065): loaded on first use, never for a lesson without it. */
   private gpu: GpuRendererLike | null = null;
   private readonly loadGpu: PlayerOptions['loadGpu'];
@@ -497,6 +498,7 @@ export class VessionPlayer {
     this.spatialMeshes.clear();
     this.disposeGpu();
     this.models.clear();
+    this.spatialModels.clear();
     this.motionPreference?.removeEventListener('change', this.onMotionPreferenceChange);
     this.narration.destroy();
     this.interaction.destroy();
@@ -805,6 +807,7 @@ export class VessionPlayer {
     this.three.update(frame);
     this.spatialControls.update(frame);
     void this.loadModels(frame);
+    void this.loadSpatialModels(frame);
     this.narration.update(frame, this.controller.rate);
     const width = Math.max(1, this.stage.clientWidth);
     const height = Math.max(1, this.stage.clientHeight);
@@ -817,6 +820,7 @@ export class VessionPlayer {
     const finalPlan = buildRenderPlan(frame.state, {
       spatialView: this.spatialControls.view,
       spatialMeshes: this.spatialMeshes,
+      spatialModels: this.spatialModels,
       orientationOverrides: this.three.orientations,
       geometryOf: (object, sampled) => {
         const geom = sampled.geom; // carries derived simulation output (R01)
@@ -1206,6 +1210,31 @@ export class VessionPlayer {
         image.onerror = () => { this.pendingImageUrls.delete(url); win.URL.revokeObjectURL(url); };
         image.src = url;
       } catch (error) { if (!this.destroyed) this.dispatch('asseterror', { assetId, message: error instanceof Error ? error.message : 'Image validation failed' }); }
+    }
+  }
+
+  /** GLB models for the vector picture of a Pure 3D scene: verified like any asset, then decoded in memory. */
+  private async loadSpatialModels(frame: PlaybackFrame): Promise<void> {
+    if (!this.modelResolver) return;
+    for (const object of frame.state.spatial?.objects.values() ?? []) {
+      if (object.generator !== SpatialGenerator.MODEL) continue;
+      const id = object.params[0]!;
+      if (this.pendingModels.has(id) || this.spatialModels.has(id)) continue;
+      this.pendingModels.add(id);
+      try {
+        const asset = this.lesson.assets.find(item => item.id === id && item.kind === AssetKind.MODEL);
+        if (!asset || asset.sizeBytes > 5_000_000) throw new Error('Unsupported model descriptor');
+        const bytes = await this.modelResolver(id);
+        if (this.destroyed) return;
+        if (!bytes || bytes.byteLength !== asset.sizeBytes) throw new Error('Model byte size mismatch');
+        const hash = new Uint8Array(await this.window.crypto.subtle.digest('SHA-256', bytes.slice().buffer));
+        if (this.destroyed) return;
+        if (hash.length !== asset.sha256.length || hash.some((value, index) => value !== asset.sha256[index])) throw new Error('Model hash mismatch');
+        this.spatialModels.set(id, extractGlbModel(bytes, object.params[2]!));
+        this.draw(this.controller.frame(this.nowMs()));
+      } catch (error) {
+        if (!this.destroyed) this.dispatch('asseterror', { assetId: id, message: error instanceof Error ? error.message : 'Model unavailable' });
+      }
     }
   }
 

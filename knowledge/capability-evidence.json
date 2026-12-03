@@ -3,7 +3,7 @@
   "rule": "quoted-name-reference-v2",
   "disclaimer": "Name references only. Not proof a test ran, passed or exercises the capability; a person reviews the listed files.",
   "summary": {
-    "total": 39,
+    "total": 41,
     "referenced": 30,
     "unreferenced": [
       "audio-tts",
@@ -14,7 +14,9 @@
       "statics1",
       "camera3d",
       "label3d",
-      "cutaway3d"
+      "cutaway3d",
+      "anchor3d",
+      "instance3d"
     ],
     "referencedOnlyByFixture": []
   },
@@ -467,6 +469,20 @@
     },
     {
       "capability": "cutaway3d",
+      "mandatory": false,
+      "status": "unreferenced",
+      "tests": [],
+      "fixtures": []
+    },
+    {
+      "capability": "anchor3d",
+      "mandatory": false,
+      "status": "unreferenced",
+      "tests": [],
+      "fixtures": []
+    },
+    {
+      "capability": "instance3d",
       "mandatory": false,
       "status": "unreferenced",
       "tests": [],

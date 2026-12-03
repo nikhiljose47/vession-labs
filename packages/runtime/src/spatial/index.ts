@@ -4,3 +4,5 @@ export type { Mat4, Quat, Vec3 } from './math.js';
 export { composeMat4, mulMat4, transformPoint } from './math.js';
 export * from './evaluate.js';
 export * from './geometry.js';
+export * from './glb.js';
+export * from './cap.js';

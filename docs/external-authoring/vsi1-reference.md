@@ -28,7 +28,7 @@ A {...}          optional, declares a model file (a GLB) the scenes may place; b
 S {...}          starts a scene (one or more scenes)
 C {...}          optional camera, at most one per scene
 O {...}          an object (zero or more)
-T {...}          a track: spin, move, orbit, show or hide
+T {...}          a track: spin, move, orbit, show, hide, frame or focus
 B {...}          a timed text label on an object
 I {...}          a selection interaction on an object
 E                ends the scene (no payload)
@@ -90,6 +90,11 @@ the parent. `mat` is `{"preset","color"}` plus optional `"rough"`, `"metal"` and
 | `orbit` | `{"axis":[x,y,z],"deg":n}`, camera only, `deg` within +/-3600 | more than 0 |
 | `show`, `hide` | `{}` | exactly 0 |
 
+**Camera movement (experimental).** `frame` (id `"camera"`) eases to `{"eye":[x,y,z],"target":[x,y,z]}`; `focus` (id an
+object) eases onto it with `{"dir":[x,y,z],"distance":n,"follow":true|false}`, `dir` pointing from the object to the
+eye. Both take an optional `fov` (perspective) or `span` (orthographic), need a positive `dur`, and camera tracks,
+including `orbit`, may not overlap.
+
 Every object starts visible. `hide` and `show` change that at `start` and stay changed. One `spin` per object, one `orbit` per
 scene, and moves of one object must not overlap in time. A `show` and a `hide` of one object at the same instant, and any
 interval that runs past the end of the scene, are errors. The track `start + dur` must not exceed the scene `dur`.
@@ -140,7 +145,7 @@ by the protocol validator after conversion; the diagnostics name the line.
 
 Say so in the reply instead of approximating: narration or audio, quiz questions and assessments, 2D board drawings, formulas, graphs
 or text blocks (use a normal lesson for those), textures, images or lighting, model files other than a declared GLB, vertex lists, clipping or cutting planes (use a `GLASS` material for a see-through casing), model animation, resizing,
-dragging or rotating by the learner, more than one camera or camera moves other than `orbit`, animation of scale or of rotation other
+dragging or rotating by the learner, more than one camera or camera moves other than `orbit`, `frame` and `focus`, animation of scale or of rotation other
 than `spin`, physics or simulations, expressions of any kind, and anything fetched from a network.
 
 ## Replying

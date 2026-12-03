@@ -3,7 +3,7 @@ import type { CborValue } from '../cbor.js';
 import type { IrLesson } from '../ir.js';
 import { AnimProperty, AssetKind, InteractionFlag, InteractionMode, ObjectType, SimTemplate } from '../objects.js';
 import { Op } from '../opcodes.js';
-import { SpatialTrackOp } from '../spatial.js';
+import { SpatialGenerator, SpatialTrackOp } from '../spatial.js';
 import { isArr } from './context.js';
 import { usesScientificOps } from './expr.js';
 
@@ -112,7 +112,10 @@ export function deriveCapabilities(lesson: IrLesson): string[] {
         case Op.SPATIAL_CAMERA: case Op.SPATIAL_OBJECT: case Op.SPATIAL_TRACK: case Op.SPATIAL_LABEL: case Op.SPATIAL_MATERIAL:
           caps.add('spatial3d');
           // Camera move and focus tracks: a player with `spatial3d` alone must refuse them up front.
+          if (e.opcode === Op.SPATIAL_OBJECT && e.fields[1] === SpatialGenerator.INSTANCE) caps.add('instance3d');
           if (e.opcode === Op.SPATIAL_TRACK) {
+            // A sixth label value (anchor mode) is unreadable to a `label3d` player.
+            if (e.fields[1] === SpatialTrackOp.LABEL_PLACE && isArr(e.fields[3]) && e.fields[3].length > 5) caps.add('anchor3d');
             const op = e.fields[1];
             if (op === SpatialTrackOp.CAMERA_MOVE || op === SpatialTrackOp.CAMERA_FOCUS) caps.add('camera3d');
             if (op === SpatialTrackOp.LABEL_PLACE) caps.add('label3d');

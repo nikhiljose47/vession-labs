@@ -20,21 +20,28 @@
     "capability": "camera3d",
     "tested": "Experimental. One headless Chrome run of lessons/catalog/build-hybrid-camera-demo.mjs in the GPU (software WebGL) and vector renderers: overview, focus, follow, orbit and a backward seek. No new tests; ADR 0066 lists what is NOT RUN.",
     "what": "Authored smooth 3D camera moves (CAMERA_MOVE) and focus on a named object or part, optionally following it (CAMERA_FOCUS), plus the existing orbit; 2D objects draw above 3D.",
-    "limits": "One camera track at a time, one orbit per scene, fixed projection, not available in VSI/1. 2D overlay does not move with the 3D camera."
+    "limits": "One camera track at a time, one orbit per scene, fixed projection; VSI/1 has frame and focus on whole objects. 2D overlay does not move with the 3D camera."
   },
   "spatialLabelPlacement": {
     "status": "IMPLEMENTED",
     "capability": "label3d",
     "tested": "Experimental. One headless Chrome run of the hybrid demo in both renderers. No new tests.",
     "what": "Authored board position and leader anchor for a 3D object's labels.",
-    "limits": "The anchor turns with its object. Not available in VSI/1."
+    "limits": "Anchor frames: object (default), world, or without own spin (capability anchor3d). Pins do not move unless auto-adjust is requested. Not available in VSI/1."
   },
   "spatialCutaway": {
     "status": "IMPLEMENTED",
     "capability": "cutaway3d",
     "tested": "Experimental. One headless Chrome run of the hybrid demo in both renderers. No new tests.",
     "what": "An animated plane slices one 3D object to show its inside.",
-    "limits": "One plane per object, open (uncapped) cut. The vector renderer sorts whole objects, so a cut object resting on or around others can be drawn in the wrong order. Not available in VSI/1."
+    "limits": "One plane per object. Closed meshes get a filled section; open ones stay open. The vector renderer splits and orders faces up to a budget, then falls back to approximate order. Not available in VSI/1."
+  },
+  "spatialRingInstances": {
+    "status": "IMPLEMENTED",
+    "capability": "instance3d",
+    "tested": "Experimental. One headless Chrome run of the bearing demo in both renderers. No new tests.",
+    "what": "Name one copy in a RADIAL ring for labels, camera focus/follow and highlight.",
+    "limits": "RADIAL only; not selectable by the learner; not available in VSI/1."
   },
   "spatialSelection": {
     "status": "IMPLEMENTED",

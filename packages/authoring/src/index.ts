@@ -21,6 +21,6 @@ export {
   type StyleProfile, type StyleProfileName, type Point, type Box, type DrawOptions, type TextRole, type CardContent, type TableSpec,
 } from './draw2d.js';
 export {
-  carRecipe, jetCoreRecipe, modelPlacement, viewCamera, orbitTrack, cameraMove, cameraFocus, pinLabel, cutaway, spinTrack, moveTrack, labelPart, MATERIALS_3D,
-  type CarOptions, type FocusOptions, type JetCoreOptions, type ModelPlacement, type MaterialRecipe, type Recipe3d, type Recipe3dEvent, type View3d, type Vec3m,
+  carRecipe, jetCoreRecipe, modelPlacement, viewCamera, orbitTrack, cameraMove, cameraFocus, pinLabel, cutaway, ringInstance, spinTrack, moveTrack, labelPart, MATERIALS_3D,
+  type CarOptions, type FocusOptions, type PinOptions, type JetCoreOptions, type ModelPlacement, type MaterialRecipe, type Recipe3d, type Recipe3dEvent, type View3d, type Vec3m,
 } from './recipes3d.js';

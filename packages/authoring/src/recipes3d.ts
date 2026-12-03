@@ -274,8 +274,24 @@ function framing(view: View3d, radius: number, margin: number, projection: 'PERS
  * Pin an object's labels at a board position (fractions 0..1) with the leader ending at `anchor`, a point in the
  * object's frame (capability `label3d`). Holds until the next placement.
  */
-export function pinLabel(id: string, tick: number, at: readonly [number, number], anchor: Vec3m = [0, 0, 0]): Recipe3dEvent {
-  return { tick, op: 'SPATIAL_TRACK', id, track: 'LABEL_PLACE', duration: 0, params: [...at.map((v) => Math.round(bounded('position', v, 0, 1) * 1000)), ...um3(anchor)] };
+export function pinLabel(id: string, tick: number, at: readonly [number, number], anchor: Vec3m = [0, 0, 0], options: PinOptions = {}): Recipe3dEvent {
+  const mode = (options.frame === 'WORLD' ? 1 : options.frame === 'AXIS' ? 2 : 0) + (options.autoAdjust ? 4 : 0);
+  return {
+    tick, op: 'SPATIAL_TRACK', id, track: 'LABEL_PLACE', duration: 0,
+    params: [...at.map((v) => Math.round(bounded('position', v, 0, 1) * 1000)), ...um3(anchor), ...(mode ? [mode] : [])],
+  };
+}
+
+export interface PinOptions {
+  /** Where the anchor lives: the object (default), the world, or the object without its own spin (capability `anchor3d`). */
+  frame?: 'OBJECT' | 'WORLD' | 'AXIS';
+  /** Let the layout move this pin when it would collide. */
+  autoAdjust?: boolean;
+}
+
+/** A handle on copy `index` of a RADIAL object, for focus, labels and highlight (capability `instance3d`). */
+export function ringInstance(id: string, ring: string, index: number): Recipe3dEvent {
+  return { tick: 0, op: 'SPATIAL_OBJECT', id, generator: 'INSTANCE', version: 1, params: [index], parent: ring, transform: [0, 0, 0, 0, 0, 0, 1000, 1000, 1000] };
 }
 
 /**

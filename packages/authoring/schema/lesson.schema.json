@@ -2608,7 +2608,8 @@
                         "GEAR",
                         "TURBINE",
                         "BALL_STICK",
-                        "MODEL"
+                        "MODEL",
+                        "INSTANCE"
                       ]
                     },
                     "version": {

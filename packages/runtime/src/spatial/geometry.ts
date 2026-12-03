@@ -363,7 +363,7 @@ export function buildSpatialMesh(generator: number, version: number, params: rea
   const p = params;
   let build: SpatialBuild;
   switch (generator) {
-    case SpatialGenerator.GROUP: build = { parts: [], triangles: 0, instances: 0 }; break;
+    case SpatialGenerator.GROUP: case SpatialGenerator.INSTANCE: build = { parts: [], triangles: 0, instances: 0 }; break;
     case SpatialGenerator.BOX: build = single(boxMesh(p[0]! * UM, p[1]! * UM, p[2]! * UM)); break;
     case SpatialGenerator.SPHERE: build = single(sphereMesh(p[0]! * UM, p[1]!, sphereRings(p[1]!))); break;
     case SpatialGenerator.CYLINDER: build = single(cylinderMesh(p[0]! * UM, p[1]! * UM, p[2]!)); break;

@@ -27,7 +27,7 @@ export const SpatialTrackOp = { SPIN: 1, MOVE: 2, ORBIT: 3, SHOW: 4, HIDE: 5, CA
 
 export const SpatialGenerator = {
   GROUP: 1, BOX: 2, SPHERE: 3, CYLINDER: 4, EXTRUDE: 5, TUBE: 6, HELIX: 7,
-  RADIAL: 8, GEAR: 9, TURBINE: 10, BALL_STICK: 11, MODEL: 12,
+  RADIAL: 8, GEAR: 9, TURBINE: 10, BALL_STICK: 11, MODEL: 12, INSTANCE: 13,
 } as const;
 
 /**
@@ -39,7 +39,7 @@ export const SPATIAL_MATERIAL_NAMES = ['MATTE', 'PLASTIC', 'METAL', 'PAINT', 'GL
 
 /** Source-level names, in id order; index + 1 is the generator id. */
 export const SPATIAL_GENERATOR_NAMES = [
-  'GROUP', 'BOX', 'SPHERE', 'CYLINDER', 'EXTRUDE', 'TUBE', 'HELIX', 'RADIAL', 'GEAR', 'TURBINE', 'BALL_STICK', 'MODEL',
+  'GROUP', 'BOX', 'SPHERE', 'CYLINDER', 'EXTRUDE', 'TUBE', 'HELIX', 'RADIAL', 'GEAR', 'TURBINE', 'BALL_STICK', 'MODEL', 'INSTANCE',
 ] as const;
 
 export const SPATIAL_UNITS = {
@@ -385,13 +385,24 @@ const MODEL_SPEC: GeneratorSpec = {
   radius: (p) => p[1]!,
 };
 
+/**
+ * `[index]`: one copy inside a parent RADIAL, as a target for focus, labels and highlight (capability `instance3d`).
+ * It owns no mesh: its pose is that copy's pose, so it moves and spins with the ring.
+ */
+const INSTANCE_SPEC: GeneratorSpec = {
+  id: SpatialGenerator.INSTANCE, name: 'INSTANCE', version: 1, children: [],
+  check: (p) => exact(1, p) ?? (inRange(p[0], 0, 63) ? null : 'index must be 0..63'),
+  cost: () => ({ triangles: 0, instances: 0 }),
+  radius: () => 0,
+};
+
 /** The registry. A generator is identified by (id, version); an unknown pair is refused, never guessed. */
 export const SPATIAL_GENERATORS: Readonly<Record<number, GeneratorSpec>> = {
   [SpatialGenerator.GROUP]: GROUP_SPEC, [SpatialGenerator.BOX]: BOX_SPEC, [SpatialGenerator.SPHERE]: SPHERE_SPEC,
   [SpatialGenerator.CYLINDER]: CYLINDER_SPEC, [SpatialGenerator.EXTRUDE]: EXTRUDE_SPEC, [SpatialGenerator.TUBE]: TUBE_SPEC,
   [SpatialGenerator.HELIX]: HELIX_SPEC, [SpatialGenerator.RADIAL]: RADIAL_SPEC, [SpatialGenerator.GEAR]: GEAR_SPEC,
   [SpatialGenerator.TURBINE]: TURBINE_SPEC, [SpatialGenerator.BALL_STICK]: BALL_STICK_SPEC,
-  [SpatialGenerator.MODEL]: MODEL_SPEC,
+  [SpatialGenerator.MODEL]: MODEL_SPEC, [SpatialGenerator.INSTANCE]: INSTANCE_SPEC,
 };
 
 /** Look a generator up by id and version, or return undefined. */

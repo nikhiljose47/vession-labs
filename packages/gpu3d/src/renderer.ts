@@ -1,11 +1,11 @@
 import {
   ACESFilmicToneMapping, AmbientLight, BufferGeometry, DirectionalLight, Float32BufferAttribute, Group, HemisphereLight,
-  Box3, DoubleSide, Matrix4, Mesh, Plane, type Side, type Object3D, PCFSoftShadowMap, PerspectiveCamera, PlaneGeometry, ShadowMaterial, Scene, SRGBColorSpace,
+  Box3, Color, DoubleSide, MeshBasicMaterial, MeshPhysicalMaterial, Matrix4, Mesh, Plane, type Side, type Object3D, PCFSoftShadowMap, PerspectiveCamera, PlaneGeometry, ShadowMaterial, Scene, SRGBColorSpace,
   Sphere, Vector3, WebGLRenderer, PMREMGenerator, OrthographicCamera, type Material, type Texture,
 } from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import {
-  buildSpatialMesh, composeMat4, SPATIAL_TINTS, sampleSpatial, viewedCamera, worldMatrices,
+  buildSpatialMesh, composeMat4, cutCap, INSTANCE_HIGHLIGHT, SPATIAL_TINTS, sampleSpatial, viewedCamera, worldMatrices,
   type SpatialFrame, type SpatialMesh, type SpatialMeshCache, type SpatialObjectFrame, type SpatialState, type SpatialViewOffset, type Transform,
 } from '@vession/runtime';
 import { SpatialGenerator, SpatialProjection } from '@vession/protocol';
@@ -94,6 +94,8 @@ export class GpuSpatialRenderer {
   private readonly meshCache: SpatialMeshCache = new Map();
   private readonly models: ModelLibrary;
   private fittedScene: number | null = null;
+  private readonly sections = new Map<number, Mesh>();
+  private readonly highlights = new Map<number, MeshPhysicalMaterial>();
   private disposed = false;
 
   constructor(host: HTMLElement, options: GpuRendererOptions = {}) {
@@ -156,6 +158,8 @@ export class GpuSpatialRenderer {
 
     this.syncObjects(o.spatial, frame);
     this.pose(frame);
+    this.highlight(frame);
+    this.caps(frame);
     this.fitScene(frame, o);
     this.aimCamera(frame, o, w, h);
     this.renderer.render(this.scene, frame.camera.projection === SpatialProjection.ORTHOGRAPHIC ? this.orthographic : this.perspective);
@@ -167,7 +171,7 @@ export class GpuSpatialRenderer {
   private syncObjects(spatial: SpatialState, frame: SpatialFrame): void {
     const live = new Set<number>();
     frame.objects.forEach((obj, index) => {
-      if (obj.generator === SpatialGenerator.GROUP) return;
+      if (obj.generator === SpatialGenerator.GROUP || obj.generator === SpatialGenerator.INSTANCE) return;
       live.add(obj.id);
       const material = spatial.objects.get(obj.id)?.material;
       const key = `${obj.generator}.${obj.generatorVersion}:${obj.params.join(',')}|${material ? Object.values(material).join(',') : `tint${index}`}|${this.models.revision}`;
@@ -225,6 +229,86 @@ export class GpuSpatialRenderer {
       this.cut(placed.root, byId.get(id)?.cut);
     }
     this.scene.updateMatrixWorld(true);
+  }
+
+  /** Draw labelled (or coloured) ring copies in their highlight colour. */
+  private highlight(frame: SpatialFrame): void {
+    const labelled = new Set(frame.labels.map((l) => l.targetId));
+    const [hr, hg, hb] = INSTANCE_HIGHLIGHT;
+    const wanted = new Map<number, Map<number, number>>();
+    for (const o of frame.objects) {
+      if (o.generator !== SpatialGenerator.INSTANCE || !o.visible) continue;
+      const rgb = o.material?.rgb ?? (labelled.has(o.id) ? (hr << 16) | (hg << 8) | hb : undefined);
+      if (rgb === undefined) continue;
+      const parts = wanted.get(o.parent) ?? new Map<number, number>();
+      parts.set(o.params[0]!, rgb);
+      wanted.set(o.parent, parts);
+    }
+    for (const o of frame.objects) {
+      const placed = o.generator === SpatialGenerator.RADIAL ? this.objects.get(o.id) : undefined;
+      placed?.root.children.forEach((child, index) => {
+        const mesh = child as Mesh;
+        const rgb = wanted.get(o.id)?.get(index);
+        // A cut mesh owns its material; leave it alone.
+        if ((mesh.userData as { ownMaterial?: boolean }).ownMaterial) return;
+        if (rgb === undefined) { mesh.material = placed.material; return; }
+        let material = this.highlights.get(rgb);
+        if (!material) {
+          const colour = new Color().setHex(rgb, SRGBColorSpace);
+          material = new MeshPhysicalMaterial({ color: colour, roughness: 0.35, emissive: colour, emissiveIntensity: 0.25 });
+          this.highlights.set(rgb, material);
+        }
+        mesh.material = material;
+      });
+    }
+  }
+
+  /** Fill each cut face with the same section geometry the vector renderer uses. */
+  private caps(frame: SpatialFrame): void {
+    const live = new Set<number>();
+    frame.objects.forEach((o, index) => {
+      const placed = this.objects.get(o.id);
+      const cut = o.cut;
+      if (!cut || !placed || !placed.root.visible) return;
+      live.add(o.id);
+      const key = `${cut.normal.join()}|${cut.offset}|${placed.root.matrix.elements.join()}|${this.models.revision}`;
+      if (this.sections.get(o.id)?.userData['key'] === key) return;
+      this.dropCap(o.id);
+      const vertices: number[] = [];
+      const point = new Vector3();
+      placed.root.updateMatrixWorld(true);
+      placed.root.traverse((child: Object3D) => {
+        const mesh = child as Mesh;
+        if (!mesh.isMesh) return;
+        const position = mesh.geometry.getAttribute('position'), order = mesh.geometry.index;
+        const triangles: number[] = [];
+        for (let i = 0; i < (order ? order.count : position.count); i++) {
+          point.fromBufferAttribute(position, order ? order.getX(i) : i).applyMatrix4(mesh.matrixWorld);
+          triangles.push(point.x, point.y, point.z);
+        }
+        for (const piece of cutCap(triangles, cut.normal, cut.offset) ?? []) {
+          for (let i = 1; i + 1 < piece.length; i++) vertices.push(...piece[0]!, ...piece[i]!, ...piece[i + 1]!);
+        }
+      });
+      const geometry = new BufferGeometry();
+      geometry.setAttribute('position', new Float32BufferAttribute(vertices, 3));
+      const [r, g, b] = SPATIAL_TINTS[index % SPATIAL_TINTS.length]!.map((c) => (c + (255 - c) * 0.55) / 255) as [number, number, number];
+      // Unlit: a section is a diagram of the inside and reads the same from every angle.
+      const section = new Mesh(geometry, new MeshBasicMaterial({ color: new Color().setRGB(r, g, b, SRGBColorSpace), side: DoubleSide, toneMapped: false }));
+      section.userData['key'] = key;
+      this.scene.add(section);
+      this.sections.set(o.id, section);
+    });
+    for (const id of [...this.sections.keys()]) if (!live.has(id)) this.dropCap(id);
+  }
+
+  private dropCap(id: number): void {
+    const section = this.sections.get(id);
+    if (!section) return;
+    this.scene.remove(section);
+    section.geometry.dispose();
+    (section.material as Material).dispose();
+    this.sections.delete(id);
   }
 
   /** Slice one object with its cutaway plane, showing the inside; restore it when there is none. */
@@ -331,6 +415,8 @@ export class GpuSpatialRenderer {
   dispose(): void {
     if (this.disposed) return;
     this.disposed = true;
+    for (const id of [...this.sections.keys()]) this.dropCap(id);
+    for (const material of this.highlights.values()) material.dispose();
     for (const [id, placed] of [...this.objects]) this.release(id, placed);
     this.models.dispose();
     this.floor.geometry.dispose();

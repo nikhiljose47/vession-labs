@@ -1,9 +1,10 @@
-import { SPATIAL_DEFAULT_CAMERA, SPATIAL_UNITS, SpatialProjection, SpatialTrackOp, TICK_MS } from '@vession/protocol';
+import { SPATIAL_DEFAULT_CAMERA, SPATIAL_UNITS, SpatialGenerator, SpatialProjection, SpatialTrackOp, TICK_MS } from '@vession/protocol';
 import type { SpatialMaterialState, SpatialState, SpatialTrackState } from '../state.js';
 import {
   add, clamp01, composeMat4, lerp, mulMat4, normalize, quatFromAxisAngle, quatFromEulerTenths, quatMul, quatRotate,
   sub, type Mat4, type Quat, type Vec3, dot, cross, length, transformPoint,
 } from './math.js';
+import { buildSpatialMesh, type SpatialMeshCache } from './geometry.js';
 
 /** Metres per micrometre: the single place wire lengths become metres. */
 const UM = 1 / SPATIAL_UNITS.LENGTH;
@@ -25,8 +26,13 @@ export interface SpatialObjectFrame {
   material?: SpatialMaterialState;
   /** Cutaway: points with normal . p > offset (world metres) are not drawn. */
   cut?: { normal: Vec3; offset: number };
-  /** Authored label position (board fractions 0..1) and leader anchor (object frame, metres). */
-  labelPlace?: { x: number; y: number; anchor: Vec3 };
+  /**
+   * Authored label position (board fractions 0..1) and leader anchor in metres. Mode 0 anchors in the object's frame,
+   * 1 in the world, 2 in the object's frame without its own spin; `auto` lets the layout move a colliding pin.
+   */
+  labelPlace?: { x: number; y: number; anchor: Vec3; mode: number; auto: boolean };
+  /** The pose's rotation without the object's own spin. */
+  baseQuaternion: Quat;
 }
 
 export interface SpatialCameraFrame {
@@ -118,16 +124,18 @@ export function sampleSpatial(spatial: SpatialState, tick: number, reducedMotion
     if (list) list.push(track); else byTarget.set(track.targetId, [track]);
   }
 
+  const meshes: SpatialMeshCache = new Map();
   const poseAt = (at: number): SpatialObjectFrame[] => {
     const objects: SpatialObjectFrame[] = [];
     for (const o of spatial.objects.values()) {
       let quaternion = quatFromEulerTenths(o.rotationTenths);
+      const baseQuaternion = quaternion;
       let position: Vec3 = [o.position[0] * UM, o.position[1] * UM, o.position[2] * UM];
       let cut: SpatialObjectFrame['cut'];
       let labelPlace: SpatialObjectFrame['labelPlace'];
       for (const t of byTarget.get(o.id) ?? []) {
         if (t.op === SpatialTrackOp.LABEL_PLACE) {
-          if (at >= t.startTick) labelPlace = { x: t.params[0]! / 1000, y: t.params[1]! / 1000, anchor: [t.params[2]! * UM, t.params[3]! * UM, t.params[4]! * UM] };
+          if (at >= t.startTick) labelPlace = { x: t.params[0]! / 1000, y: t.params[1]! / 1000, anchor: [t.params[2]! * UM, t.params[3]! * UM, t.params[4]! * UM], mode: (t.params[5] ?? 0) & 3, auto: ((t.params[5] ?? 0) & 4) !== 0 };
           continue;
         }
         const u = progress(at, t);
@@ -144,9 +152,14 @@ export function sampleSpatial(spatial: SpatialState, tick: number, reducedMotion
           position = u >= 1 ? to : lerp(position, to, u);
         }
       }
+      let size: Vec3 = [o.scale[0] / SPATIAL_UNITS.SCALE, o.scale[1] / SPATIAL_UNITS.SCALE, o.scale[2] / SPATIAL_UNITS.SCALE];
+      // An instance takes the pose of its copy inside the parent ring, so it follows the ring's motion exactly.
+      const ring = o.generator === SpatialGenerator.INSTANCE ? spatial.objects.get(o.parent) : undefined;
+      const copy = ring ? buildSpatialMesh(ring.generator, ring.generatorVersion, ring.params, meshes).parts[o.params[0]!] : undefined;
+      if (copy) { position = copy.position; quaternion = copy.quaternion; size = copy.scale; }
       objects.push({
         id: o.id, generator: o.generator, generatorVersion: o.generatorVersion, params: o.params, parent: o.parent,
-        position, quaternion, scale: [o.scale[0] / SPATIAL_UNITS.SCALE, o.scale[1] / SPATIAL_UNITS.SCALE, o.scale[2] / SPATIAL_UNITS.SCALE],
+        position, quaternion, baseQuaternion, scale: size,
         visible: o.visible, ...(o.material ? { material: o.material } : {}), ...(cut ? { cut } : {}), ...(labelPlace ? { labelPlace } : {}),
       });
     }

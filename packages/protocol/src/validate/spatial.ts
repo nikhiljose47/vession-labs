@@ -15,7 +15,7 @@ const within = (v: number, limit: number): boolean => Math.abs(v) <= limit;
 const hasDirection = (a: readonly number[]): boolean => a.some((c) => c !== 0) && a.every((c) => within(c, AXIS_LIMIT));
 
 /** Where a placed object stands relative to the scene, for the parent chain and the world-extent bound. */
-interface Placed { depth: number; scaleCum: number; originReach: number; generator: number }
+interface Placed { depth: number; scaleCum: number; originReach: number; generator: number; params: readonly number[] }
 
 /**
  * Validates the Pure 3D records of ONE scene (capability `spatial3d`). It owns its own object table, kept
@@ -133,6 +133,12 @@ export class SpatialSceneChecker {
     }
 
     if (!idOk || !spec || !paramsOk || !tOk || (parentId !== 0 && !parent)) return;
+    if (spec.id === SpatialGenerator.INSTANCE) {
+      if (parent?.generator !== SpatialGenerator.RADIAL || (params as number[])[0]! >= parent.params[1]!) {
+        return this.err('REFERENCE_INVALID', at(3), 'INSTANCE needs a RADIAL parent and an index below its count');
+      }
+      if ((transform as number[]).some((v, i) => v !== (i < 6 ? 0 : 1000))) return this.err('SEMANTIC_INVALID', at(5), 'an instance takes its pose from the ring; use the identity transform');
+    }
 
     // Budget the work before anything is allocated, counting every instance.
     const cost = spec.cost(params as number[]);
@@ -147,7 +153,7 @@ export class SpatialSceneChecker {
     if (originReach + scaleCum * spec.radius(params as number[]) > L.worldExtent) {
       this.err('LIMIT_EXCEEDED', at(5), 'after parent transforms the object reaches beyond 1 km from the origin');
     }
-    this.placed.set(id as number, { depth: (parent?.depth ?? 0) + 1, scaleCum, originReach, generator: spec.id });
+    this.placed.set(id as number, { depth: (parent?.depth ?? 0) + 1, scaleCum, originReach, generator: spec.id, params: params as number[] });
   }
 
   /** `SPATIAL_TRACK [targetId, op, durationTicks, params]`, starting at the event's tick. */
@@ -159,7 +165,8 @@ export class SpatialSceneChecker {
     const known = isInt(op) && op >= SpatialTrackOp.SPIN && op <= SpatialTrackOp.CUT;
     if (!known) return this.err('SCHEMA_INVALID', at(1), 'track op must be 1 (spin), 2 (move), 3 (orbit), 4 (show), 5 (hide), 6 (camera move), 7 (camera focus), 8 (label place) or 9 (cut)');
     const wanted = SPATIAL_TRACK_PARAMS[op]!;
-    if (!isArr(params) || params.length !== wanted || !params.every(isInt)) {
+    const anchorMode = op === SpatialTrackOp.LABEL_PLACE && isArr(params) && params.length === wanted + 1;
+    if (!isArr(params) || (params.length !== wanted && !anchorMode) || !params.every(isInt)) {
       return this.err('SCHEMA_INVALID', at(3), `this track op needs ${wanted} integer parameter(s)`);
     }
 
@@ -201,12 +208,15 @@ export class SpatialSceneChecker {
       // [board x permille, board y permille, anchor x y z in the object's frame]
       if (nums.slice(0, 2).some((c) => c < 0 || c > 1000)) this.err('SCHEMA_INVALID', at(3), 'a label position is 0..1000 permille of the board');
       if (!nums.slice(2, 5).every((c) => within(c, L.coord))) this.err('SCHEMA_INVALID', at(3), 'a label anchor must be within 100 m');
+      // mode: 0 object, 1 world, 2 object without its own spin; +4 lets the layout move a pin that collides.
+      if (anchorMode && ![0, 1, 2, 4, 5, 6].includes(nums[5]!)) this.err('SCHEMA_INVALID', at(3), 'anchor mode must be 0, 1, 2 (+4 to allow adjustment)');
     }
     if (op === SpatialTrackOp.CUT) {
       // [normal x y z, offset at start, offset at end]: points with normal . p > offset are removed.
       if (!hasDirection(nums.slice(0, 3))) this.err('SCHEMA_INVALID', at(3), 'the cut normal must be non-zero with components within +/-1000');
       if (!nums.slice(3, 5).every((c) => within(c, L.coord))) this.err('SCHEMA_INVALID', at(3), 'cut offsets must be within 100 m');
-      if (isInt(targetId) && this.placed.get(targetId)?.generator === SpatialGenerator.GROUP) this.err('SEMANTIC_INVALID', at(0), 'a group has no surface to cut');
+      const kind = isInt(targetId) ? this.placed.get(targetId)?.generator : undefined;
+      if (kind === SpatialGenerator.GROUP || kind === SpatialGenerator.INSTANCE) this.err('SEMANTIC_INVALID', at(0), 'a group or instance has no surface of its own to cut');
     }
     if (op === SpatialTrackOp.ORBIT || op === SpatialTrackOp.CAMERA_MOVE || op === SpatialTrackOp.CAMERA_FOCUS) {
       this.cameraTrackSeen = true;
@@ -279,7 +289,9 @@ export class SpatialSceneChecker {
   interact(fields: readonly CborValue[], p: string): void {
     const at = (i: number): string => `${p}/fields/${i}`;
     const subject = fields[2];
-    if (isInt(subject) && this.placed.get(subject)?.generator === SpatialGenerator.GROUP) this.err('SEMANTIC_INVALID', at(2), 'a group has no surface to select; select one of its parts');
+    const kind = isInt(subject) ? this.placed.get(subject)?.generator : undefined;
+    if (kind === SpatialGenerator.GROUP) this.err('SEMANTIC_INVALID', at(2), 'a group has no surface to select; select one of its parts');
+    if (kind === SpatialGenerator.INSTANCE) this.err('SEMANTIC_INVALID', at(2), 'a ring instance cannot be selected');
     if (fields[1] !== InteractionMode.TAP_SELECT) this.err('SEMANTIC_INVALID', at(1), 'a spatial object supports TAP_SELECT (mode 1) only');
     if (fields[3] !== 0) this.err('SEMANTIC_INVALID', at(3), 'TAP_SELECT takes no target');
     if (fields[5] !== 0) this.err('SEMANTIC_INVALID', at(5), 'a spatial selection is non-blocking and takes no flags');

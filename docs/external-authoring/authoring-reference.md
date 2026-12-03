@@ -785,8 +785,12 @@ including `ORBIT` may not overlap.
 
 `LABEL_PLACE` (duration 0, capability `label3d`) params are `[xPermille,yPermille,anchorX,anchorY,anchorZ]`: where
 that object's labels sit on the board and where their leader ends, in the object's frame (it turns with the object).
+A sixth `LABEL_PLACE` value (capability `anchor3d`) sets the anchor frame: 0 object, 1 world, 2 object without its own
+spin; add 4 to let layout move a colliding pin.
+Generator `INSTANCE` (capability `instance3d`), params `[index]`, parent a `RADIAL`, identity transform, names one copy
+for labels, focus and highlight.
 `CUT` (capability `cutaway3d`) params are `[nx,ny,nz,offsetFrom,offsetTo]`: points of that object with
-normal . position beyond the offset (micrometres, world) are removed. The cut is open, not capped; not on a `GROUP`. 2D objects in the same scene are drawn above 3D.
+normal . position beyond the offset (micrometres, world) are removed. Closed meshes show a filled section; not on a `GROUP` or `INSTANCE`. 2D objects in the same scene are drawn above 3D.
 One spin per object and one orbit per scene are allowed. A label contains 1–256 characters and has
 a positive duration that fits in the scene. Spatial selection supports non-blocking `TAP_SELECT`
 on an object with a surface, using the ordinary `INTERACT` fields; it cannot target a `GROUP`.

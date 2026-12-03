@@ -43,7 +43,9 @@
     "spatial3d",
     "camera3d",
     "label3d",
-    "cutaway3d"
+    "cutaway3d",
+    "anchor3d",
+    "instance3d"
   ],
   "mandatory": [
     "core2d",

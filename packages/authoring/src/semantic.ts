@@ -171,7 +171,7 @@ interface SceneCtx {
 const PRESET_DEFAULTS: Record<(typeof SPATIAL_MATERIAL_PRESETS)[number], readonly number[]> = {
   MATTE: [900, 0, 1000], PLASTIC: [450, 0, 1000], METAL: [300, 1000, 1000], PAINT: [250, 300, 1000], GLASS: [80, 0, 350], EMISSIVE: [500, 0, 1000],
 };
-const GENERATOR_NAMES = new Set<string>(Object.keys(SpatialGenerator));
+const GENERATOR_NAMES = new Set<string>(Object.keys(SpatialGenerator).filter((n) => n !== 'INSTANCE')); // instances are canonical-only
 
 class Parser {
   readonly diagnostics: Diagnostic[] = [];
@@ -548,13 +548,23 @@ class Parser {
     return { preset, rgb: parseInt(hex[1]!, 16), finish: [rough, metal, opacity] };
   }
 
+  /** The lens of a camera track, in the scene camera's projection: `fov` degrees or `span` metres. */
+  private trackLens(p: Obj, line: number, scene: SceneCtx): number | null {
+    const ortho = scene.camera ? scene.camera.event['projection'] === 'ORTHOGRAPHIC' : this.document?.view === 'ORTHOGRAPHIC_25D';
+    if (has(p, ortho ? 'fov' : 'span')) this.err('SCHEMA_INVALID', line, ortho ? 'an orthographic view uses span' : 'a perspective view uses fov');
+    const key = ortho ? 'span' : 'fov';
+    if (!has(p, key)) return ortho ? SPATIAL_DEFAULT_CAMERA.spanUm : SPATIAL_DEFAULT_CAMERA.fovTenths;
+    const v = this.num(p[key], line, key);
+    return v === null ? null : ortho ? this.metres(v, line, key) : this.wire(v, SPATIAL_UNITS.ANGLE, line, key, 'degrees');
+  }
+
   private recordT(o: Obj, line: number, scene: SceneCtx): void {
     let ok = this.keys(o, line, 'T', ['id', 'op', 'start', 'dur', 'p']);
-    const op = this.oneOf(o['op'], ['spin', 'move', 'orbit', 'show', 'hide'] as const, line, 'op');
+    const op = this.oneOf(o['op'], ['spin', 'move', 'orbit', 'show', 'hide', 'frame', 'focus'] as const, line, 'op');
     const target = typeof o['id'] === 'string' ? o['id'] : null;
     if (target === null) { this.err('SCHEMA_INVALID', line, 'id must be an object id, or "camera" for an orbit'); ok = false; }
-    else if (op === 'orbit') { if (target !== CAMERA_ID) { this.err('SEMANTIC_INVALID', line, 'an orbit moves the camera, so its id must be "camera"'); ok = false; } }
-    else if (target === CAMERA_ID) { this.err('SEMANTIC_INVALID', line, 'the camera can only orbit'); ok = false; }
+    else if (op === 'orbit' || op === 'frame') { if (target !== CAMERA_ID) { this.err('SEMANTIC_INVALID', line, `${op} moves the camera, so its id must be "camera"`); ok = false; } }
+    else if (target === CAMERA_ID) { this.err('SEMANTIC_INVALID', line, 'the camera can only orbit or frame'); ok = false; }
     else if (!scene.objects.has(target)) { this.err('REFERENCE_INVALID', line, `"${short(target)}" is not an object defined earlier in this scene`); ok = false; }
     const startSeconds = this.num(o['start'], line, 'start');
     const durSeconds = this.num(o['dur'], line, 'dur');
@@ -596,6 +606,23 @@ class Parser {
           params = axis && tenths !== null ? [...axis, tenths] : null;
           break;
         }
+        case 'frame': {
+          if (!this.keys(p, line, 'p of a frame', ['eye', 'target'], ['fov', 'span'])) break;
+          const eye = this.metreVec(p['eye'], line, 'eye'), at = this.metreVec(p['target'], line, 'target');
+          const lens = this.trackLens(p, line, scene);
+          params = eye && at && lens !== null ? [...eye, ...at, lens] : null;
+          break;
+        }
+        case 'focus': {
+          if (!this.keys(p, line, 'p of a focus', ['dir', 'distance'], ['fov', 'span', 'follow'])) break;
+          const dir = this.axis(p['dir'], line, 'dir');
+          const d = this.num(p['distance'], line, 'distance');
+          const distance = d === null ? null : this.metres(d, line, 'distance');
+          const lens = this.trackLens(p, line, scene);
+          if (has(p, 'follow') && typeof p['follow'] !== 'boolean') { this.err('SCHEMA_INVALID', line, 'follow must be true or false'); break; }
+          params = dir && distance !== null && lens !== null ? [0, 0, 0, ...dir, distance, lens, p['follow'] === true ? 1 : 0] : null;
+          break;
+        }
         default: params = this.keys(p, line, `p of a ${op}`, []) ? [] : null;
       }
     }
@@ -608,7 +635,7 @@ class Parser {
     this.counts.tracks++;
     scene.timed.push({
       line, seq: scene.timed.length,
-      event: { tick: start, op: 'SPATIAL_TRACK', id: op === 'orbit' ? null : target, track: op.toUpperCase(), duration: dur, params },
+      event: { tick: start, op: 'SPATIAL_TRACK', id: op === 'orbit' || op === 'frame' ? null : target, track: op === 'frame' ? 'CAMERA_MOVE' : op === 'focus' ? 'CAMERA_FOCUS' : op.toUpperCase(), duration: dur, params },
     });
   }
 

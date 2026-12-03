@@ -123,8 +123,8 @@ export function initFlow({ $, api, download, onSaved }) {
   on('flow-passive', async () => { state.passive = true; await checkPlan(); });
   on('flow-accept', async () => { const r = await post('accept'); setAccepted(r.digest); step(3); say('Plan accepted. Download or copy the generation prompt.', 'ok'); });
   on('flow-reject', async () => { $('flow-plan').value = ''; invalidate('Plan rejected.'); say('Plan rejected. Paste a new one.', 'warn'); });
-  on('flow-gen-dl', async () => { saveMd(await generation(), 'vession-generation-prompt.md'); say('Downloaded. Send it to your AI, then paste the reply into the lesson source box below and press Import.', 'ok'); $('editor').open = true; });
-  on('flow-gen-copy', async () => { await window.navigator.clipboard.writeText(await generation()); say('Copied. Paste the reply into the lesson source box below and press Import.', 'ok'); $('editor').open = true; });
+  on('flow-gen-dl', async () => { saveMd(await generation(), 'vession-generation-prompt.md'); say('Downloaded. Send it to your AI, then paste the reply into the lesson source box under Open lesson or sample, then return here and press Import.', 'ok'); $('editor').open = true; });
+  on('flow-gen-copy', async () => { await window.navigator.clipboard.writeText(await generation()); say('Copied. Paste the reply into the lesson source box under Open lesson or sample, then return here and press Import.', 'ok'); $('editor').open = true; });
   on('flow-import', importSource);
   on('flow-repair', async () => { saveMd(state.repair, 'vession-repair-prompt.md'); say('Repair prompt downloaded.', 'ok'); });
   on('flow-ves', async () => { $('dl-ves').click(); });

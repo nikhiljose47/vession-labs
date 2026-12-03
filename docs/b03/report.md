@@ -23,14 +23,14 @@ Outputs (git-ignored, local): `local/lessons/equivalent-fractions.json`, `local/
 
 1. The runtime helper `encodeAnchors` matched the guard against shipping encoders. Renamed to `serializeAnchors`.
 2. The guard refused KaTeX, approved in ADR 0041. The guard now allows that one file and the notices carry its MIT licence.
-   **Owner to confirm**, since this widens a packaging rule.
+   Approved by the owner; every other third-party file is still refused.
 
 ## Limits and open items
 
 - Host contract: [client playback](../client-playback.md). React and Flutter text is guidance only; not built.
 - The portable client has no GPU hook; 3D uses the vector renderer there.
 - The manifest has no rights or licence fields.
-- Console Create redesign (uncommitted in this worktree, not part of B03) and C02 (on `main`, not in this branch) were not combined or checked here.
+- Consolidation (same day): the Console redesign and C02 were merged. In headless Chrome the guided flow, the C02 3D lesson in the player and a two-scene 720p24 MP4 (23.5 s, silent) worked from the Console page. The KaTeX exception was approved by the owner.
 - Ten-brief benchmarking: deferred until the owner asks.
 - NOT RUN: full `npm run check`, other test files, teaching-quality and fact review, narration, touch, mobile,
   physical devices, screen readers, GPU, Angular, React and Flutter host integration.

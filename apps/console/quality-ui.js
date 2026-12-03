@@ -108,7 +108,7 @@ export function initQualityPanel({ $, api, getRef, getPlayer, openPlayer, getCom
     if (a.type === 'focus-field' && usesComposer()) { editComposer(); return; }
     if (a.type === 'focus-field') { if ($('canon')) $('canon').open = true; const f = $(a.field); if (f) { f.scrollIntoView?.({ block: 'center' }); f.focus(); say('Moved to the part of the brief to change.'); } return; }
     if (a.type === 'seek') {
-      const bar = document.querySelector('#player .vp-seek');
+      const bar = document.querySelector('#win-foot .vp-seek, #player .vp-seek');
       if (!getPlayer() || !bar) { say('Run the lesson first (the Run selected lesson button), then press Show me again.'); return; }
       openPlayer();
       bar.value = String(a.tick ?? 0);

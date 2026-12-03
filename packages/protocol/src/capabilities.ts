@@ -10,6 +10,8 @@ export const CAPABILITIES = [
   'cutaway3d',
   'anchor3d',
   'instance3d',
+  'model3dpbr',
+  'pose3d', 'env3d', 'particles3d',
 ] as const;
 
 export type Capability = (typeof CAPABILITIES)[number];

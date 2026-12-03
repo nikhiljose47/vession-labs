@@ -133,6 +133,14 @@ export function sampleSpatial(spatial: SpatialState, tick: number, reducedMotion
       let position: Vec3 = [o.position[0] * UM, o.position[1] * UM, o.position[2] * UM];
       let cut: SpatialObjectFrame['cut'];
       let labelPlace: SpatialObjectFrame['labelPlace'];
+      // Absolute rotations apply first, in event order; a spin then turns about the object's own axis.
+      let euler: [number, number, number] = [o.rotationTenths[0]!, o.rotationTenths[1]!, o.rotationTenths[2]!];
+      for (const t of byTarget.get(o.id) ?? []) {
+        if (t.op !== SpatialTrackOp.ROTATE) continue;
+        const u = progress(at, t);
+        if (u > 0) euler = [0, 1, 2].map((i) => euler[i]! + (t.params[i]! - euler[i]!) * u) as [number, number, number];
+        quaternion = quatFromEulerTenths(euler);
+      }
       for (const t of byTarget.get(o.id) ?? []) {
         if (t.op === SpatialTrackOp.LABEL_PLACE) {
           if (at >= t.startTick) labelPlace = { x: t.params[0]! / 1000, y: t.params[1]! / 1000, anchor: [t.params[2]! * UM, t.params[3]! * UM, t.params[4]! * UM], mode: (t.params[5] ?? 0) & 3, auto: ((t.params[5] ?? 0) & 4) !== 0 };

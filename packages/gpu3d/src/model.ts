@@ -14,7 +14,7 @@ const hasTexture = (m: Material): boolean => Object.values(m).some((v) => typeof
 
 /**
  * Loads bounded GLB models for `MODEL` objects. The bytes come from the host's verified asset resolver, are inspected by
- * `inspectGlb` first, parsed in memory (never fetched), refused if any material holds a texture, fitted to the size the
+ * `inspectGlb` first, parsed in memory (never fetched), refused if a version 1 model holds a texture (version 2 allows bounded embedded ones), fitted to the size the
  * lesson declared, and checked against the triangle count the lesson declared. A model that is not ready, or is refused,
  * shows as a translucent fitted box, so the lesson still plays and teaches.
  */
@@ -29,15 +29,15 @@ export class ModelLibrary {
   attach(root: Group, obj: SpatialObjectFrame, override: Material | null, cache: SpatialMeshCache): void {
     const asset = obj.params[0]!, fitUm = obj.params[1]!, declared = obj.params[2]!;
     const entry = this.entries.get(asset);
-    if (!entry) this.load(asset, declared);
+    if (!entry) this.load(asset, declared, obj.generatorVersion === 2);
     if (entry?.state === 'ready') {
       const copy = entry.scene.clone(true);
-      const size = new Box3().setFromObject(copy).getSize(new Vector3());
+      const size = new Box3().setFromObject(copy, true).getSize(new Vector3());
       const largest = Math.max(size.x, size.y, size.z);
       const holder = new Group();
       if (largest > 0) {
         const factor = fitUm / 1_000_000 / largest;
-        const centre = new Box3().setFromObject(copy).getCenter(new Vector3());
+        const centre = new Box3().setFromObject(copy, true).getCenter(new Vector3());
         holder.scale.setScalar(factor);
         holder.position.copy(centre).multiplyScalar(-factor);
       }
@@ -64,7 +64,7 @@ export class ModelLibrary {
     root.add(box);
   }
 
-  private load(asset: number, declared: number): void {
+  private load(asset: number, declared: number, textured: boolean): void {
     this.entries.set(asset, { state: 'loading' });
     const resolve = this.options.resolve;
     void (async () => {
@@ -72,7 +72,7 @@ export class ModelLibrary {
       try {
         const bytes = resolve ? await resolve(asset) : null;
         if (!bytes) throw new Error('the model asset is not available');
-        const report = inspectGlb(bytes);
+        const report = inspectGlb(bytes, { textured });
         if (!report.ok) throw new Error(report.problem);
         const buffer = bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer;
         const gltf = await new GLTFLoader().parseAsync(buffer, '');
@@ -81,7 +81,7 @@ export class ModelLibrary {
           const mesh = child as Mesh;
           if (!mesh.isMesh) return;
           triangles += trianglesOf(mesh.geometry);
-          if (materialsOf(mesh).some(hasTexture)) throw new Error('the model uses a texture');
+          if (!textured && materialsOf(mesh).some(hasTexture)) throw new Error('the model uses a texture');
         });
         if (triangles > declared) throw new Error(`the model has ${triangles} triangles but the lesson declared ${declared}`);
         entry = { state: 'ready', scene: gltf.scene, triangles };
@@ -105,7 +105,10 @@ export class ModelLibrary {
         const mesh = child as Mesh;
         if (!mesh.isMesh) return;
         mesh.geometry.dispose();
-        for (const m of materialsOf(mesh)) m.dispose();
+        for (const m of materialsOf(mesh)) {
+          for (const v of Object.values(m)) if ((v as { isTexture?: boolean } | null)?.isTexture) (v as { dispose(): void }).dispose();
+          m.dispose();
+        }
       });
     }
     this.entries.clear();

@@ -23,7 +23,15 @@ export const SpatialProjection = { PERSPECTIVE: 0, ORTHOGRAPHIC: 1 } as const;
  * object it targets (capability `camera3d`). LABEL_PLACE, an instant, pins that object's labels (`label3d`).
  * CUT slices that object with an animated plane (`cutaway3d`).
  */
-export const SpatialTrackOp = { SPIN: 1, MOVE: 2, ORBIT: 3, SHOW: 4, HIDE: 5, CAMERA_MOVE: 6, CAMERA_FOCUS: 7, LABEL_PLACE: 8, CUT: 9 } as const;
+export const SpatialTrackOp = { SPIN: 1, MOVE: 2, ORBIT: 3, SHOW: 4, HIDE: 5, CAMERA_MOVE: 6, CAMERA_FOCUS: 7, LABEL_PLACE: 8, CUT: 9, ROTATE: 10 } as const;
+
+/** `SPATIAL_ENVIRONMENT` presets: sky, sun and fog the GPU adapter draws. The SVG renderer keeps the white board. */
+export const SpatialEnvironment = { STUDIO: 1, DAYLIGHT: 2, OVERCAST: 3, SUNSET: 4, INDOOR: 5 } as const;
+export const SPATIAL_ENVIRONMENT_NAMES = ['STUDIO', 'DAYLIGHT', 'OVERCAST', 'SUNSET', 'INDOOR'] as const;
+/** `SPATIAL_EMIT` kinds. All are illustrative effects, not fluid simulation. */
+export const SpatialParticle = { SMOKE: 1, DUST: 2, SPARKS: 3, EXHAUST: 4, AIRFLOW: 5, FLUID: 6 } as const;
+export const SPATIAL_PARTICLE_NAMES = ['SMOKE', 'DUST', 'SPARKS', 'EXHAUST', 'AIRFLOW', 'FLUID'] as const;
+export const SPATIAL_PARTICLE_LIMITS = { emittersPerScene: 12, particlesPerEmitter: 200, particlesPerScene: 1200, lifetimeTicks: 100, rateMilli: 200_000 } as const;
 
 export const SpatialGenerator = {
   GROUP: 1, BOX: 2, SPHERE: 3, CYLINDER: 4, EXTRUDE: 5, TUBE: 6, HELIX: 7,
@@ -75,6 +83,8 @@ export const SPATIAL_LIMITS = {
    * cost are NOT measured; raise this only with a measurement.
    */
   maxTrianglesPerScene: 12_000,
+  /** Declared triangles of `MODEL` version 2 objects in one scene. Only the GPU adapter draws them (ADR 0068). */
+  maxGpuModelTriangles: 500_000,
   /** Position and camera coordinates: +/-100 m. */
   coord: 100_000_000,
   /** Any size or radius: more than 0 and at most 50 m. */
@@ -117,7 +127,9 @@ export const SPATIAL_RESOLUTION = {
   gearFlankPoints: 4,
 } as const;
 
-export interface GeneratorCost { triangles: number; instances: number }
+export interface GeneratorCost {
+  /** Declared triangles only the GPU adapter draws (`MODEL` version 2). */
+  gpuTriangles?: number; triangles: number; instances: number }
 
 export interface GeneratorSpec {
   readonly id: number;
@@ -396,6 +408,17 @@ const INSTANCE_SPEC: GeneratorSpec = {
   radius: () => 0,
 };
 
+/**
+ * `MODEL` version 2 (capability `model3dpbr`, ADR 0068): the same parameters, but the GLB may carry embedded textures and be
+ * up to 20 MB. Its triangles are charged to the GPU model budget, because the SVG renderer only ever draws a fitted box.
+ */
+const MODEL_PBR_SPEC: GeneratorSpec = {
+  id: SpatialGenerator.MODEL, name: 'MODEL', version: 2, children: [],
+  check: (p) => exact(3, p) ?? (!inRange(p[0], 1, 128) ? 'asset must be a model asset index' : !inRange(p[1], 1, 400_000_000) ? 'fit must be up to 400 m' : !inRange(p[2], 1, L.maxGpuModelTriangles) ? `triangles must be 1..${L.maxGpuModelTriangles}` : null),
+  cost: (p) => ({ triangles: 12, instances: 1, gpuTriangles: p[2]! }),
+  radius: (p) => p[1]!,
+};
+
 /** The registry. A generator is identified by (id, version); an unknown pair is refused, never guessed. */
 export const SPATIAL_GENERATORS: Readonly<Record<number, GeneratorSpec>> = {
   [SpatialGenerator.GROUP]: GROUP_SPEC, [SpatialGenerator.BOX]: BOX_SPEC, [SpatialGenerator.SPHERE]: SPHERE_SPEC,
@@ -408,12 +431,13 @@ export const SPATIAL_GENERATORS: Readonly<Record<number, GeneratorSpec>> = {
 /** Look a generator up by id and version, or return undefined. */
 export function spatialGenerator(id: unknown, version: unknown): GeneratorSpec | undefined {
   const spec = isInt(id) ? SPATIAL_GENERATORS[id] : undefined;
+  if (spec?.id === SpatialGenerator.MODEL && version === MODEL_PBR_SPEC.version) return MODEL_PBR_SPEC;
   return spec !== undefined && spec.version === version ? spec : undefined;
 }
 
 /** The ordered positional parameter shapes of `SPATIAL_TRACK`, per operation. */
 export const SPATIAL_TRACK_PARAMS: Readonly<Record<number, number>> = {
   [SpatialTrackOp.CAMERA_MOVE]: 7, [SpatialTrackOp.CAMERA_FOCUS]: 9,
-  [SpatialTrackOp.LABEL_PLACE]: 5, [SpatialTrackOp.CUT]: 5,
+  [SpatialTrackOp.LABEL_PLACE]: 5, [SpatialTrackOp.CUT]: 5, [SpatialTrackOp.ROTATE]: 3,
   [SpatialTrackOp.SPIN]: 4, [SpatialTrackOp.MOVE]: 3, [SpatialTrackOp.ORBIT]: 4, [SpatialTrackOp.SHOW]: 0, [SpatialTrackOp.HIDE]: 0,
 };

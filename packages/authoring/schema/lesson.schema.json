@@ -2707,7 +2707,8 @@
                         "CAMERA_MOVE",
                         "CAMERA_FOCUS",
                         "LABEL_PLACE",
-                        "CUT"
+                        "CUT",
+                        "ROTATE"
                       ]
                     },
                     "duration": {
@@ -2749,6 +2750,321 @@
                     "duration": {
                       "type": "integer",
                       "minimum": 1
+                    }
+                  }
+                },
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "tick",
+                    "op",
+                    "emitter",
+                    "effect",
+                    "duration",
+                    "seed",
+                    "rate",
+                    "lifetime",
+                    "max",
+                    "motion",
+                    "look"
+                  ],
+                  "properties": {
+                    "tick": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "op": {
+                      "const": "EMIT"
+                    },
+                    "emitter": {
+                      "type": "integer",
+                      "minimum": 1
+                    },
+                    "effect": {
+                      "enum": [
+                        "DUST",
+                        "SMOKE",
+                        "BUBBLES",
+                        "RAIN",
+                        "SPEED_LINES"
+                      ]
+                    },
+                    "follow": {
+                      "anyOf": [
+                        {
+                          "type": "null"
+                        },
+                        {
+                          "$ref": "#/$defs/slug"
+                        }
+                      ]
+                    },
+                    "duration": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "seed": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "rate": {
+                      "type": "integer",
+                      "minimum": 1
+                    },
+                    "lifetime": {
+                      "type": "integer",
+                      "minimum": 1
+                    },
+                    "max": {
+                      "type": "integer",
+                      "minimum": 1
+                    },
+                    "motion": {
+                      "type": "array",
+                      "prefixItems": [
+                        {
+                          "type": "integer",
+                          "minimum": 0
+                        },
+                        {
+                          "type": "integer",
+                          "minimum": 0
+                        },
+                        {
+                          "type": "integer",
+                          "minimum": 0
+                        },
+                        {
+                          "type": "integer"
+                        }
+                      ],
+                      "minItems": 4,
+                      "items": false
+                    },
+                    "look": {
+                      "type": "array",
+                      "prefixItems": [
+                        {
+                          "type": "integer",
+                          "minimum": 1
+                        },
+                        {
+                          "type": "integer",
+                          "minimum": 0
+                        },
+                        {
+                          "type": "integer",
+                          "minimum": 0
+                        },
+                        {
+                          "type": "integer",
+                          "minimum": 0
+                        },
+                        {
+                          "type": "integer",
+                          "minimum": 0
+                        }
+                      ],
+                      "minItems": 5,
+                      "items": false
+                    }
+                  }
+                },
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "tick",
+                    "op",
+                    "environment",
+                    "settings"
+                  ],
+                  "properties": {
+                    "tick": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "op": {
+                      "const": "SPATIAL_ENVIRONMENT"
+                    },
+                    "environment": {
+                      "enum": [
+                        "STUDIO",
+                        "DAYLIGHT",
+                        "OVERCAST",
+                        "SUNSET",
+                        "INDOOR"
+                      ]
+                    },
+                    "sky": {
+                      "anyOf": [
+                        {
+                          "type": "null"
+                        },
+                        {
+                          "$ref": "#/$defs/slug"
+                        }
+                      ]
+                    },
+                    "settings": {
+                      "type": "array",
+                      "prefixItems": [
+                        {
+                          "type": "integer",
+                          "minimum": 100,
+                          "maximum": 4000
+                        },
+                        {
+                          "type": "integer",
+                          "minimum": -3600,
+                          "maximum": 3600
+                        }
+                      ],
+                      "minItems": 2,
+                      "items": false
+                    }
+                  }
+                },
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "tick",
+                    "op",
+                    "emitter",
+                    "particle",
+                    "duration",
+                    "seed",
+                    "motion",
+                    "offset",
+                    "velocity",
+                    "appearance"
+                  ],
+                  "properties": {
+                    "tick": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "op": {
+                      "const": "SPATIAL_EMIT"
+                    },
+                    "emitter": {
+                      "type": "integer",
+                      "minimum": 1
+                    },
+                    "particle": {
+                      "enum": [
+                        "SMOKE",
+                        "DUST",
+                        "SPARKS",
+                        "EXHAUST",
+                        "AIRFLOW",
+                        "FLUID"
+                      ]
+                    },
+                    "follow": {
+                      "anyOf": [
+                        {
+                          "type": "null"
+                        },
+                        {
+                          "$ref": "#/$defs/slug"
+                        }
+                      ]
+                    },
+                    "duration": {
+                      "type": "integer",
+                      "minimum": 1
+                    },
+                    "seed": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "motion": {
+                      "type": "array",
+                      "prefixItems": [
+                        {
+                          "type": "integer",
+                          "minimum": 1
+                        },
+                        {
+                          "type": "integer",
+                          "minimum": 1
+                        },
+                        {
+                          "type": "integer",
+                          "minimum": 1
+                        },
+                        {
+                          "type": "integer",
+                          "minimum": 0
+                        },
+                        {
+                          "type": "integer"
+                        }
+                      ],
+                      "minItems": 5,
+                      "items": false
+                    },
+                    "offset": {
+                      "type": "array",
+                      "prefixItems": [
+                        {
+                          "type": "integer"
+                        },
+                        {
+                          "type": "integer"
+                        },
+                        {
+                          "type": "integer"
+                        }
+                      ],
+                      "minItems": 3,
+                      "items": false
+                    },
+                    "velocity": {
+                      "type": "array",
+                      "prefixItems": [
+                        {
+                          "type": "integer"
+                        },
+                        {
+                          "type": "integer"
+                        },
+                        {
+                          "type": "integer"
+                        }
+                      ],
+                      "minItems": 3,
+                      "items": false
+                    },
+                    "appearance": {
+                      "type": "array",
+                      "prefixItems": [
+                        {
+                          "type": "integer",
+                          "minimum": 1
+                        },
+                        {
+                          "type": "integer",
+                          "minimum": 0
+                        },
+                        {
+                          "type": "integer",
+                          "minimum": 0
+                        },
+                        {
+                          "type": "integer",
+                          "minimum": 0
+                        },
+                        {
+                          "type": "integer",
+                          "minimum": 0
+                        }
+                      ],
+                      "minItems": 5,
+                      "items": false
                     }
                   }
                 },

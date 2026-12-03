@@ -168,6 +168,8 @@ class SceneChecker {
     [Op.SPATIAL_TRACK]: () => this.spatial().track(this.e, this.p),
     [Op.SPATIAL_LABEL]: () => this.spatial().label(this.e, this.p),
     [Op.SPATIAL_MATERIAL]: () => this.spatial().material(this.e, this.p),
+    [Op.SPATIAL_ENVIRONMENT]: () => this.spatial().environment(this.e, this.p),
+    [Op.SPATIAL_EMIT]: () => this.spatial().emit(this.e, this.p),
   };
 
   /** Pure 3D records of this scene (capability `spatial3d`); created on first use so 2D scenes pay nothing. */

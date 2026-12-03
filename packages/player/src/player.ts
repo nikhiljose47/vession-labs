@@ -31,6 +31,7 @@ export interface GpuRendererLike {
   render(options: {
     spatial: NonNullable<PlaybackFrame['state']['spatial']>; tick: number; sceneKey: number; view: { yawTenths: number; pitchTenths: number } | null;
     reducedMotion?: boolean; board: { width: number; height: number }; plan: { width: number; height: number }; viewport: { scale: number; x: number; y: number };
+    quality?: 'standard' | 'high'; sky?: TexImageSource | null;
   }): void;
   dispose(): void;
 }
@@ -92,6 +93,7 @@ export class VessionPlayer {
   private readonly spatialModels = new Map<number, GlbModel>();
   /** Optional GPU adapter for Pure 3D (ADR 0065): loaded on first use, never for a lesson without it. */
   private gpu: GpuRendererLike | null = null;
+  private readonly skies = new Map<number, HTMLImageElement | null>();
   private readonly loadGpu: PlayerOptions['loadGpu'];
   private gpuState: 'idle' | 'loading' | 'ready' | 'failed' = 'idle';
   private lastClockMs = 0;
@@ -784,6 +786,7 @@ export class VessionPlayer {
       this.gpu.canvas.style.display = '';
       this.gpu.render({
         spatial, tick: frame.state.tick, sceneKey: frame.sceneId, view: this.spatialControls.view,
+        quality: this.spatialControls.fidelity, sky: this.skyImage(spatial.environment?.asset ?? 0),
         reducedMotion: this.reducedMotionOverride ?? this.motionPreference?.matches ?? false,
         board: { width: frame.state.view[0], height: frame.state.view[1] }, plan: { width: plan.width, height: plan.height }, viewport: viewport.transform,
       });
@@ -794,6 +797,33 @@ export class VessionPlayer {
       this.stage.classList.remove('vp-gpu');
       this.disposeGpu();
     }
+  }
+
+  /** The sky picture of a 3D environment: resolved, hash-checked and decoded once through the image path. */
+  private skyImage(assetId: number): HTMLImageElement | null {
+    if (!assetId) return null;
+    const ready = this.skies.get(assetId);
+    if (ready !== undefined) return ready;
+    this.skies.set(assetId, null);
+    const win = this.host.ownerDocument.defaultView;
+    const asset = this.lesson.assets.find((candidate) => candidate.id === assetId && candidate.kind === 1);
+    if (!asset || !this.imageResolver || !win?.URL?.createObjectURL || !win.crypto?.subtle) return null;
+    void (async () => {
+      try {
+        const resolved = await this.imageResolver!(assetId);
+        if (!resolved || this.destroyed) return;
+        const bytes = new Uint8Array(resolved instanceof Blob ? await resolved.arrayBuffer() : resolved instanceof ArrayBuffer ? resolved : resolved.slice().buffer);
+        if (bytes.byteLength !== asset.sizeBytes || bytes.byteLength > 5_000_000) throw new Error('Image byte size or asset kind is invalid');
+        const verified = await verifyImageBytes(asset, this.lesson.strings, bytes,
+          async (input) => new Uint8Array(await win.crypto.subtle.digest('SHA-256', input.slice().buffer as ArrayBuffer)));
+        const url = win.URL.createObjectURL(new Blob([verified.bytes.slice().buffer as ArrayBuffer], { type: verified.mime }));
+        this.objectUrls.add(url);
+        const image = this.host.ownerDocument.createElement('img');
+        image.onload = () => { if (!this.destroyed) { this.skies.set(assetId, image); this.drawCurrent(); } };
+        image.src = url;
+      } catch (error) { if (!this.destroyed) this.dispatch('asseterror', { assetId, message: error instanceof Error ? error.message : 'Sky unavailable' }); }
+    })();
+    return null;
   }
 
   private disposeGpu(): void {
@@ -1217,7 +1247,8 @@ export class VessionPlayer {
   private async loadSpatialModels(frame: PlaybackFrame): Promise<void> {
     if (!this.modelResolver) return;
     for (const object of frame.state.spatial?.objects.values() ?? []) {
-      if (object.generator !== SpatialGenerator.MODEL) continue;
+      // A textured model (version 2) is GPU only; the vector picture keeps its fitted box.
+      if (object.generator !== SpatialGenerator.MODEL || object.generatorVersion !== 1) continue;
       const id = object.params[0]!;
       if (this.pendingModels.has(id) || this.spatialModels.has(id)) continue;
       this.pendingModels.add(id);
@@ -1355,7 +1386,7 @@ export class VessionPlayer {
       .vession-player button,.vession-player select,.vession-player input[type=number]{background:#fff;color:#000;border:1px solid #222;max-width:100%}
       .vession-player fieldset{min-width:0;max-width:100%}.vession-player legend,.vp-reading{overflow-wrap:anywhere}
       .vp-reading{color:#000;background:#fff}.vp-reading summary,.vp-transcript summary{padding:8px 0;cursor:pointer}
-      .vp-gpu .vp-spatial-face{fill-opacity:0;stroke-opacity:0}.vp-gpu-canvas{z-index:0}
+      .vp-gpu .vp-spatial-face{fill-opacity:0;stroke-opacity:0}.vp-gpu-canvas{z-index:0}.vp-gpu .vp-spatial-dots{display:none}
       .vp-spatial-ring{display:none}.vession-player [data-vp-interactive="object"]>.vp-spatial-ring{display:inline}
       .vession-player [aria-label="3D orientation controls"] label{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
       .vession-player [aria-label="3D orientation controls"] input{flex:1;min-width:80px;max-width:100%;min-height:44px;accent-color:#000}

@@ -1,3 +1,4 @@
+import { spatialParticlesAt } from '../spatial/particles.js';
 import { ObjectType, SPATIAL_GENERATOR_NAMES, SpatialGenerator, SpatialMaterial, SpatialProjection } from '@vession/protocol';
 import type { SpatialState } from '../state.js';
 import { sampleSpatial, worldMatrices, type SpatialCameraFrame, type SpatialFrame, type SpatialObjectFrame } from '../spatial/evaluate.js';
@@ -25,6 +26,7 @@ import type { DiagramNode } from './plan.js';
 
 /** Synthetic node id for the labels layer. Object ids are below 2,000 and particle nodes start at 1,000,000. */
 export const SPATIAL_LABEL_NODE_ID = 2_000_000;
+export const SPATIAL_PARTICLES_NODE_ID = 2_000_003;
 /** The globally ordered faces of a scene with a cutaway. */
 export const SPATIAL_FACES_NODE_ID = 2_000_001;
 /** The colour of a labelled ring copy that has no material of its own. */
@@ -455,7 +457,8 @@ export function spatialPlan(spatial: SpatialState, options: SpatialPlanOptions):
 
   interface Drawn { node: DiagramNode; depth: number; id: number; box: Box | null }
   const drawn: Drawn[] = [];
-  const ordering = frame.objects.some((o) => o.cut !== undefined);
+  // Cutting a textured model (GPU only; its vector stand-in is a box) must not re-order every other face each frame.
+  const ordering = frame.objects.some((o) => o.cut !== undefined && !(o.generator === SpatialGenerator.MODEL && o.generatorVersion === 2));
   const faces: OrderPoly<{ fill: string; alpha: number }>[] = [];
   // A ring copy with a material, or with a label showing, is drawn in its highlight colour.
   const highlights = new Map<number, Map<number, readonly [number, number, number]>>();
@@ -645,7 +648,23 @@ export function spatialPlan(spatial: SpatialState, options: SpatialPlanOptions):
     }));
   }
 
+  // The 2D fallback of 3D particles (ADR 0068): a thinned set of projected discs above the objects, no depth test.
+  const dots: ElementSpec[] = [];
+  for (const group of spatialParticlesAt(spatial, options.tick, { density: 0.34, reducedMotion: options.reducedMotion === true })) {
+    const fill = `#${group.rgb.toString(16).padStart(6, '0')}`;
+    for (const particle of group.particles) {
+      const view = transformPoint(rig.view, particle.position);
+      const at = toBoard(view, lens);
+      if (!at) continue;
+      const radius = Math.min(60, (lens.k * particle.size) / 2 / (lens.perspective ? -view[2] : 1));
+      dots.push({ tag: 'circle', attrs: { cx: round2(at.x), cy: round2(at.y), r: round2(radius), fill, 'fill-opacity': round2(particle.opacity * 0.6) } });
+    }
+  }
+
   const nodes = drawn.map((d) => d.node);
+  if (dots.length > 0) {
+    nodes.push({ id: SPATIAL_PARTICLES_NODE_ID, type: 0, visible: true, element: { tag: 'g', attrs: { class: 'vp-spatial-dots', 'pointer-events': 'none', 'aria-hidden': 'true' }, children: dots }, children: [] });
+  }
   if (layer.length > 0) {
     nodes.unshift({ id: SPATIAL_FACES_NODE_ID, type: 0, visible: true, element: { tag: 'g', attrs: { 'pointer-events': 'none', 'aria-hidden': 'true' }, children: layer }, children: [] });
   }

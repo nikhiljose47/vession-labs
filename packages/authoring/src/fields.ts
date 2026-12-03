@@ -57,11 +57,14 @@ export const OP_FIELD_KEYS: Readonly<Record<number, readonly string[]>> = {
   [Op.SPATIAL_OBJECT]: ['id', 'generator', 'version', 'params', 'parent', 'transform'],
   [Op.SPATIAL_TRACK]: ['id', 'track', 'duration', 'params'],
   [Op.SPATIAL_LABEL]: ['id', 'text', 'duration'],
+  [Op.EMIT]: ['emitter', 'effect', 'follow', 'duration', 'seed', 'rate', 'lifetime', 'max', 'motion', 'look'],
   [Op.SPATIAL_MATERIAL]: ['id', 'preset', 'rgb', 'finish'],
+  [Op.SPATIAL_ENVIRONMENT]: ['environment', 'sky', 'settings'],
+  [Op.SPATIAL_EMIT]: ['emitter', 'particle', 'follow', 'duration', 'seed', 'motion', 'offset', 'velocity', 'appearance'],
 };
 
 /** Source names of the `SPATIAL_TRACK` operations, in wire order (index + 1 is the id). */
-export const SPATIAL_TRACK_NAMES = ['SPIN', 'MOVE', 'ORBIT', 'SHOW', 'HIDE', 'CAMERA_MOVE', 'CAMERA_FOCUS', 'LABEL_PLACE', 'CUT'] as const;
+export const SPATIAL_TRACK_NAMES = ['SPIN', 'MOVE', 'ORBIT', 'SHOW', 'HIDE', 'CAMERA_MOVE', 'CAMERA_FOCUS', 'LABEL_PLACE', 'CUT', 'ROTATE'] as const;
 /** Source names of the `SPATIAL_MATERIAL` presets, in wire order (index + 1 is the id). */
 export const SPATIAL_MATERIAL_PRESETS = ['MATTE', 'PLASTIC', 'METAL', 'PAINT', 'GLASS', 'EMISSIVE'] as const;
 /** Source names of the camera projections, in wire order (the index is the id). */

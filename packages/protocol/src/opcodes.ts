@@ -13,6 +13,8 @@ export const Op = {
   SPATIAL_CAMERA: 0x23, SPATIAL_OBJECT: 0x24, SPATIAL_TRACK: 0x25, SPATIAL_LABEL: 0x26,
   // Pure 3D surface finish (same capability `spatial3d`): colour and material of one spatial object.
   SPATIAL_MATERIAL: 0x27,
+  // ADR 0068: sky and lighting (`env3d`) and seeded 3D particles (`particles3d`).
+  SPATIAL_ENVIRONMENT: 0x28, SPATIAL_EMIT: 0x29,
 } as const;
 export type OpName = keyof typeof Op;
 
@@ -62,6 +64,8 @@ export const OP_FIELD_NAMES: Readonly<Record<number, readonly string[]>> = {
   [Op.SPATIAL_TRACK]: ['targetId', 'trackOp', 'durationTicks', 'params'],
   [Op.SPATIAL_LABEL]: ['targetId', 'textStringId', 'durationTicks'],
   [Op.SPATIAL_MATERIAL]: ['targetId', 'preset', 'rgb', 'finish'],
+  [Op.SPATIAL_ENVIRONMENT]: ['preset', 'asset', 'params'],
+  [Op.SPATIAL_EMIT]: ['emitterId', 'kind', 'targetId', 'durationTicks', 'seed', 'motion', 'offset', 'velocity', 'appearance'],
 };
 
 /** Exact payload array length per opcode (spec 02 section 6). */
@@ -75,6 +79,7 @@ export const OP_ARITY: Record<number, number> = {
   [Op.INTERACT]: 10,
   [Op.ANIMATE_REPEAT]: 8, [Op.PATH_FOLLOW]: 8, [Op.EMIT]: 10, [Op.CAMERA_FOLLOW]: 5,
   [Op.SPATIAL_CAMERA]: 4, [Op.SPATIAL_OBJECT]: 6, [Op.SPATIAL_TRACK]: 4, [Op.SPATIAL_LABEL]: 3, [Op.SPATIAL_MATERIAL]: 4,
+  [Op.SPATIAL_ENVIRONMENT]: 3, [Op.SPATIAL_EMIT]: 9,
 };
 
 export interface EventPayload {

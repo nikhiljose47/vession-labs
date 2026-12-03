@@ -338,10 +338,10 @@ class Parser {
     const sha = typeof o['sha256'] === 'string' && /^[0-9a-f]{64}$/.test(o['sha256']) ? o['sha256'] : null;
     if (!sha) this.err('SCHEMA_INVALID', line, 'sha256 must be 64 lowercase hex digits (the SHA-256 of the GLB file)');
     const bytes = this.whole(o['bytes'], line, 'bytes');
-    if (bytes !== null && (bytes < 1 || bytes > LIMITS.maxModelBytes)) this.err('LIMIT_EXCEEDED', line, `bytes must be 1 to ${LIMITS.maxModelBytes}`);
+    if (bytes !== null && (bytes < 1 || bytes > 5_000_000 /* MODEL version 1 */)) this.err('LIMIT_EXCEEDED', line, `bytes must be 1 to ${5_000_000 /* MODEL version 1 */}`);
     if (id && this.modelAssets.some((a) => a.id === id)) this.err('SCHEMA_INVALID', line, `the asset id "${id}" is used twice`);
     if (this.modelAssets.length >= VSI_LIMITS.assets) { this.err('LIMIT_EXCEEDED', line, `more than ${VSI_LIMITS.assets} assets`); return; }
-    if (id && sha && bytes !== null && bytes >= 1 && bytes <= LIMITS.maxModelBytes) this.modelAssets.push({ id, sha256: sha, bytes });
+    if (id && sha && bytes !== null && bytes >= 1 && bytes <= 5_000_000 /* MODEL version 1 */) this.modelAssets.push({ id, sha256: sha, bytes });
   }
 
   private recordS(o: Obj, line: number): void {

@@ -45,7 +45,11 @@
     "label3d",
     "cutaway3d",
     "anchor3d",
-    "instance3d"
+    "instance3d",
+    "model3dpbr",
+    "pose3d",
+    "env3d",
+    "particles3d"
   ],
   "mandatory": [
     "core2d",
@@ -89,6 +93,8 @@
     "SPATIAL_OBJECT",
     "SPATIAL_TRACK",
     "SPATIAL_LABEL",
-    "SPATIAL_MATERIAL"
+    "SPATIAL_MATERIAL",
+    "SPATIAL_ENVIRONMENT",
+    "SPATIAL_EMIT"
   ]
 }

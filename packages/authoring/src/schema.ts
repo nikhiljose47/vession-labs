@@ -1,4 +1,4 @@
-import { PALETTE_NAMES, SPATIAL_GENERATOR_NAMES } from '@vession/protocol';
+import { PALETTE_NAMES, SPATIAL_ENVIRONMENT_NAMES, SPATIAL_GENERATOR_NAMES, SPATIAL_PARTICLE_NAMES } from '@vession/protocol';
 import { KIND_NAMES, SPATIAL_MATERIAL_PRESETS, SPATIAL_PROJECTION_NAMES, SPATIAL_TRACK_NAMES, type KindName } from './fields.js';
 
 /**
@@ -186,6 +186,17 @@ const EVENTS: Schema[] = [
     id: orNull(slug), track: { enum: [...SPATIAL_TRACK_NAMES] }, duration: nonNeg, params: list(int),
   }, ['id', 'track', 'duration', 'params']),
   event('SPATIAL_LABEL', { id: slug, text, duration: pos }, ['id', 'text', 'duration']),
+  event('EMIT', {
+    emitter: pos, effect: { enum: ['DUST', 'SMOKE', 'BUBBLES', 'RAIN', 'SPEED_LINES'] }, follow: orNull(slug), duration: nonNeg, seed: nonNeg,
+    rate: pos, lifetime: pos, max: pos, motion: tuple(nonNeg, nonNeg, nonNeg, int), look: tuple(pos, nonNeg, nonNeg, nonNeg, nonNeg),
+  }, ['emitter', 'effect', 'duration', 'seed', 'rate', 'lifetime', 'max', 'motion', 'look']),
+  event('SPATIAL_ENVIRONMENT', {
+    environment: { enum: [...SPATIAL_ENVIRONMENT_NAMES] }, sky: orNull(slug), settings: tuple(between(100, 4000), between(-3600, 3600)),
+  }, ['environment', 'settings']),
+  event('SPATIAL_EMIT', {
+    emitter: pos, particle: { enum: [...SPATIAL_PARTICLE_NAMES] }, follow: orNull(slug), duration: pos, seed: nonNeg,
+    motion: tuple(pos, pos, pos, nonNeg, int), offset: tuple(int, int, int), velocity: tuple(int, int, int), appearance: tuple(pos, nonNeg, nonNeg, nonNeg, nonNeg),
+  }, ['emitter', 'particle', 'duration', 'seed', 'motion', 'offset', 'velocity', 'appearance']),
   event('SPATIAL_MATERIAL', {
     id: slug, preset: { enum: [...SPATIAL_MATERIAL_PRESETS] }, rgb: between(0, 16_777_215), finish: tuple(between(0, 1000), between(0, 1000), between(50, 1000)),
   }, ['id', 'preset', 'rgb', 'finish']),

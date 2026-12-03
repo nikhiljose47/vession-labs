@@ -8,6 +8,25 @@ import { composeMat4, cross, mulMat4, normalize, sub, transformPoint, type Mat4,
 
 export const GLB_LIMITS = { bytes: 5_000_000, jsonBytes: 1_000_000, nodes: 512, meshes: 128, materials: 64, primitives: 512, accessors: 2048 } as const;
 
+/** Bounds of a textured model (`MODEL` version 2, ADR 0068). Images must be embedded PNG or JPEG. */
+export const GLB_TEXTURED_LIMITS = { bytes: 20_000_000, images: 64, imageSide: 4096, decodedTextureBytes: 256_000_000 } as const;
+const TEXTURED_EXTENSIONS = new Set(['KHR_materials_iridescence', 'KHR_materials_sheen', 'KHR_materials_anisotropy', 'KHR_texture_transform']);
+
+/** Width and height from a PNG or JPEG header, or null. Reads only; never decodes. */
+function imageSize(b: Uint8Array, mime: unknown): [number, number] | null {
+  const v = new DataView(b.buffer, b.byteOffset, b.byteLength);
+  if (mime === 'image/png') return b.length >= 24 && v.getUint32(0) === 0x89504e47 ? [v.getUint32(16), v.getUint32(20)] : null;
+  if (mime !== 'image/jpeg' || b.length < 4 || v.getUint16(0) !== 0xffd8) return null;
+  for (let at = 2; at + 9 < b.length;) {
+    if (b[at] !== 0xff) return null;
+    const marker = b[at + 1]!;
+    if (marker === 0xff) { at++; continue; }
+    if (marker >= 0xc0 && marker <= 0xc3) return [v.getUint16(at + 7), v.getUint16(at + 5)];
+    at += 2 + v.getUint16(at + 2);
+  }
+  return null;
+}
+
 /** Extensions a model may use: material factors are fine; anything that needs a decoder or a network is not. */
 const ALLOWED_EXTENSIONS = new Set([
   'KHR_materials_clearcoat', 'KHR_materials_emissive_strength', 'KHR_materials_ior', 'KHR_materials_specular', 'KHR_materials_transmission',
@@ -26,14 +45,16 @@ export interface GlbReport { ok: boolean; problem?: string; json?: GlbJson }
 const fail = (problem: string): GlbReport => ({ ok: false, problem });
 const list = (v: unknown): unknown[] => (Array.isArray(v) ? v : []);
 
-export function inspectGlb(bytes: Uint8Array): GlbReport {
+export function inspectGlb(bytes: Uint8Array, options: { textured?: boolean } = {}): GlbReport {
   if (!(bytes instanceof Uint8Array) || bytes.byteLength < 20) return fail('not a GLB: too short');
-  if (bytes.byteLength > GLB_LIMITS.bytes) return fail(`the model is ${bytes.byteLength} bytes; the limit is ${GLB_LIMITS.bytes}`);
+  const textured = options.textured === true;
+  const limit = textured ? GLB_TEXTURED_LIMITS.bytes : GLB_LIMITS.bytes;
+  if (bytes.byteLength > limit) return fail(`the model is ${bytes.byteLength} bytes; the limit is ${limit}`);
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
   if (view.getUint32(0, true) !== 0x46546c67) return fail('not a GLB: missing the glTF magic');
   if (view.getUint32(4, true) !== 2) return fail('only glTF version 2 is supported');
   if (view.getUint32(8, true) !== bytes.byteLength) return fail('the GLB length field does not match the file');
-  let at = 12, json: GlbJson | null = null, binary = 0;
+  let at = 12, json: GlbJson | null = null, binary = 0, bin: Uint8Array | null = null;
   while (at + 8 <= bytes.byteLength) {
     const length = view.getUint32(at, true), type = view.getUint32(at + 4, true);
     const start = at + 8;
@@ -41,19 +62,33 @@ export function inspectGlb(bytes: Uint8Array): GlbReport {
     if (type === 0x4e4f534a && json === null) {
       if (length > GLB_LIMITS.jsonBytes) return fail('the JSON chunk is too large');
       try { json = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(bytes.subarray(start, start + length))) as GlbJson; } catch { return fail('the JSON chunk is not valid JSON'); }
-    } else if (type === 0x004e4942) binary++;
+    } else if (type === 0x004e4942) { binary++; bin = bytes.subarray(start, start + length); }
     at = start + length;
   }
   if (at !== bytes.byteLength) return fail('stray bytes after the last GLB chunk');
   if (!json || typeof json !== 'object' || Array.isArray(json)) return fail('no JSON chunk');
   if (binary > 1) return fail('more than one binary chunk');
   if (list(json.buffers).some((b) => (b as { uri?: unknown } | null)?.uri !== undefined)) return fail('the model refers to a buffer by URI; only the GLB binary chunk is allowed');
-  if (list(json.images).length > 0 || list(json.textures).length > 0) return fail('textures and images are not allowed; use material colours');
+  if (!textured && (list(json.images).length > 0 || list(json.textures).length > 0)) return fail('textures and images are not allowed; use material colours');
+  if (list(json.images).length > GLB_TEXTURED_LIMITS.images) return fail('too many images');
+  const views = list((json as { bufferViews?: unknown }).bufferViews) as ({ byteOffset?: number; byteLength?: number } | null)[];
+  let decoded = 0;
+  for (const image of list(json.images) as ({ uri?: unknown; bufferView?: number; mimeType?: unknown } | null)[]) {
+    if (!image || image.uri !== undefined) return fail('an image must be embedded in the GLB');
+    const view = views[image.bufferView ?? -1];
+    const from = view?.byteOffset ?? 0, length = view?.byteLength ?? 0;
+    if (!bin || !view || !(from >= 0 && length > 0 && from + length <= bin.byteLength)) return fail('an image runs past the model data');
+    const dims = imageSize(bin.subarray(from, from + length), image.mimeType);
+    if (!dims) return fail('only PNG and JPEG textures are allowed');
+    if (dims[0] > GLB_TEXTURED_LIMITS.imageSide || dims[1] > GLB_TEXTURED_LIMITS.imageSide) return fail('a texture is larger than 4096 pixels');
+    decoded += (dims[0] * dims[1] * 4 * 4) / 3;
+  }
+  if (decoded > GLB_TEXTURED_LIMITS.decodedTextureBytes) return fail('the textures need too much memory');
   for (const [name, v] of [['animations', json.animations], ['skins', json.skins], ['cameras', json.cameras]] as const) {
     if (list(v).length > 0) return fail(`${name} are not supported`);
   }
   for (const ext of [...list(json.extensionsUsed), ...list(json.extensionsRequired)]) {
-    if (typeof ext !== 'string' || !ALLOWED_EXTENSIONS.has(ext)) return fail(`the extension ${String(ext).slice(0, 40)} is not allowed`);
+    if (typeof ext !== 'string' || !(ALLOWED_EXTENSIONS.has(ext) || (textured && TEXTURED_EXTENSIONS.has(ext)))) return fail(`the extension ${String(ext).slice(0, 40)} is not allowed`);
   }
   if (list(json.nodes).length > GLB_LIMITS.nodes) return fail('too many nodes');
   if (list(json.meshes).length > GLB_LIMITS.meshes) return fail('too many meshes');

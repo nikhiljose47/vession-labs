@@ -5,10 +5,11 @@ import {
 } from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import {
-  buildSpatialMesh, composeMat4, cutCap, INSTANCE_HIGHLIGHT, SPATIAL_TINTS, sampleSpatial, viewedCamera, worldMatrices,
+  buildSpatialMesh, composeMat4, cutCap, INSTANCE_HIGHLIGHT, SPATIAL_TINTS, sampleSpatial, spatialParticlesAt, viewedCamera, worldMatrices,
   type SpatialFrame, type SpatialMesh, type SpatialMeshCache, type SpatialObjectFrame, type SpatialState, type SpatialViewOffset, type Transform,
 } from '@vession/runtime';
 import { SpatialGenerator, SpatialProjection } from '@vession/protocol';
+import { Atmosphere, ParticleClouds } from './atmosphere.js';
 import { materialFor } from './materials.js';
 import { ModelLibrary, type ModelResolver } from './model.js';
 
@@ -26,6 +27,10 @@ export interface GpuFrameOptions {
   /** The render plan's size (what the SVG viewBox is) and the DIAGRAM viewport transform that maps the board into it. */
   plan: { width: number; height: number };
   viewport: Transform;
+  /** The lesson's verified sky picture, when its environment names one and it has loaded. */
+  sky?: TexImageSource | null;
+  /** A viewer's fidelity choice. It never changes time, motion or which objects are drawn. Default high. */
+  quality?: 'standard' | 'high';
 }
 
 /** `studio` is the default look. `technical` is flatter and brighter, with less reflection, for reading parts of a machine. */
@@ -97,10 +102,16 @@ export class GpuSpatialRenderer {
   private readonly sections = new Map<number, Mesh>();
   private readonly highlights = new Map<number, MeshPhysicalMaterial>();
   private disposed = false;
+  private readonly atmosphere: Atmosphere;
+  private readonly clouds: ParticleClouds;
+  private readonly studio: (typeof LIGHTING)[GpuLighting];
+  private quality: 'standard' | 'high' = 'high';
+  private lit = false;
 
   constructor(host: HTMLElement, options: GpuRendererOptions = {}) {
     const doc = host.ownerDocument;
     const light = LIGHTING[options.lighting ?? 'studio'];
+    this.studio = light;
     this.maxPixelRatio = Math.min(4, Math.max(1, options.maxPixelRatio ?? 2));
     this.canvas = doc.createElement('canvas');
     this.canvas.className = 'vp-gpu-canvas';
@@ -143,6 +154,8 @@ export class GpuSpatialRenderer {
       onChange: () => options.onModelChange?.(),
       ...(options.onWarning ? { onWarning: options.onWarning } : {}),
     });
+    this.atmosphere = new Atmosphere(this.scene, doc);
+    this.clouds = new ParticleClouds(this.scene);
     host.prepend(this.canvas);
   }
 
@@ -152,7 +165,15 @@ export class GpuSpatialRenderer {
     const frame = sampleSpatial(o.spatial, o.tick, o.reducedMotion === true);
     const w = Math.max(1, Math.round(this.canvas.clientWidth)), h = Math.max(1, Math.round(this.canvas.clientHeight));
     const wanted = Math.min(this.maxPixelRatio, Math.max(1, this.canvas.ownerDocument.defaultView?.devicePixelRatio ?? 1));
-    const dpr = Math.min(wanted, this.renderer.capabilities.maxTextureSize / Math.max(w, h));
+    const quality = o.quality ?? 'high';
+    if (quality !== this.quality) {
+      this.quality = quality;
+      const side = quality === 'high' ? 2048 : 1024;
+      this.key.shadow.mapSize.set(side, side);
+      this.key.shadow.map?.dispose();
+      this.key.shadow.map = null;
+    }
+    const dpr = Math.min(wanted, quality === 'high' ? this.maxPixelRatio : 1, this.renderer.capabilities.maxTextureSize / Math.max(w, h));
     this.renderer.setPixelRatio(dpr);
     this.renderer.setSize(w, h, false);
 
@@ -161,8 +182,45 @@ export class GpuSpatialRenderer {
     this.highlight(frame);
     this.caps(frame);
     this.fitScene(frame, o);
+    this.environmentOf(o, frame);
     this.aimCamera(frame, o, w, h);
+    // Point sprites are sized in canvas pixels: pixels per metre at one metre of view depth.
+    const lensScale = Math.abs(this.perspective.projectionMatrix.elements[5]!) * (h * dpr) / 2;
+    this.clouds.update(spatialParticlesAt(o.spatial, o.tick, { density: quality === 'high' ? 1 : 0.5, reducedMotion: o.reducedMotion === true }), lensScale);
     this.renderer.render(this.scene, frame.camera.projection === SpatialProjection.ORTHOGRAPHIC ? this.orthographic : this.perspective);
+  }
+
+  /**
+   * An outdoor or indoor environment replaces the studio look. The sun and its shadow follow the camera's subject, so a
+   * long road keeps sharp shadows where the viewer is looking; the studio floor is hidden because the lesson has ground.
+   */
+  private environmentOf(o: GpuFrameOptions, frame: SpatialFrame): void {
+    const env = o.spatial.environment;
+    if (!env) {
+      if (!this.lit) return;
+      this.lit = false;
+      this.fittedScene = null;
+      this.atmosphere.clear(this.environment, this.studio.environment);
+      this.renderer.toneMappingExposure = this.studio.exposure;
+      this.floor.visible = true;
+      this.key.color.setHex(0xffffff);
+      this.key.intensity = this.studio.key;
+      return;
+    }
+    this.lit = true;
+    const look = this.atmosphere.apply(env.preset, env.asset ? o.sky ?? null : null, env.rotationTenths);
+    this.renderer.toneMappingExposure = env.exposure / 1000;
+    this.floor.visible = false;
+    this.key.color.setHex(look.sunColour);
+    this.key.intensity = look.sun;
+    const [tx, ty, tz] = frame.camera.target;
+    const reach = 14;
+    this.key.position.set(tx + look.sunDir[0] * reach, ty + look.sunDir[1] * reach, tz + look.sunDir[2] * reach);
+    this.key.target.position.set(tx, ty, tz);
+    this.key.target.updateMatrixWorld();
+    const cam = this.key.shadow.camera;
+    cam.left = cam.bottom = -reach; cam.right = cam.top = reach; cam.near = 0.1; cam.far = reach * 4;
+    cam.updateProjectionMatrix();
   }
 
   /** Number of triangles drawn by the last frame, for the host's diagnostics. */
@@ -270,6 +328,8 @@ export class GpuSpatialRenderer {
       const placed = this.objects.get(o.id);
       const cut = o.cut;
       if (!cut || !placed || !placed.root.visible) return;
+      // A textured model is a thin shell of up to 500,000 triangles: filling its section each frame would stall playback.
+      if (o.generator === SpatialGenerator.MODEL && o.generatorVersion === 2) return;
       live.add(o.id);
       const key = `${cut.normal.join()}|${cut.offset}|${placed.root.matrix.elements.join()}|${this.models.revision}`;
       if (this.sections.get(o.id)?.userData['key'] === key) return;
@@ -325,7 +385,8 @@ export class GpuSpatialRenderer {
       if (!material.clippingPlanes !== !planes) material.needsUpdate = true;
       material.clippingPlanes = planes;
       material.clipShadows = true;
-      material.side = cut ? DoubleSide : data.side!;
+      // See-through glass stays single-sided: two-sided transmission is far too costly on modest GPUs.
+      material.side = cut && !((material as MeshPhysicalMaterial).transmission > 0) ? DoubleSide : data.side!;
     });
   }
 
@@ -392,7 +453,7 @@ export class GpuSpatialRenderer {
     const py = (ly: number): number => fit * (o.viewport.scale * ly + o.viewport.y) + oy;
     const perspective = frame.camera.projection === SpatialProjection.PERSPECTIVE;
     const distance = Math.max(1e-6, new Vector3(...eye).distanceTo(new Vector3(...frame.camera.target)));
-    const near = Math.max(1e-3, 0.02 * distance), far = Math.max(near * 10, distance * 40);
+    const near = Math.max(1e-3, 0.02 * distance), far = Math.max(near * 10, distance * 40, o.spatial.environment ? 800 : 0);
     const k = perspective ? H / 2 / Math.tan((frame.camera.fovDegrees * Math.PI) / 360) : H / Math.max(1e-6, frame.camera.spanMetres);
     // logical x = W/2 + k X / w ; logical y = H/2 - k Y / w ; NDC from stage pixels.
     const sx = (2 * a * k) / stageW, tx = (2 * px(W / 2)) / stageW - 1;
@@ -419,6 +480,8 @@ export class GpuSpatialRenderer {
     for (const material of this.highlights.values()) material.dispose();
     for (const [id, placed] of [...this.objects]) this.release(id, placed);
     this.models.dispose();
+    this.atmosphere.dispose();
+    this.clouds.dispose();
     this.floor.geometry.dispose();
     (this.floor.material as Material).dispose();
     this.environment.dispose();

@@ -6,3 +6,4 @@ export * from './evaluate.js';
 export * from './geometry.js';
 export * from './glb.js';
 export * from './cap.js';
+export * from './particles.js';

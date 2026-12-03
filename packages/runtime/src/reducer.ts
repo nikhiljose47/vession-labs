@@ -567,6 +567,24 @@ export function applyEvent(state: SceneState, e: IrEvent, ctx: ReducerContext): 
       return;
     }
 
+    case Op.SPATIAL_ENVIRONMENT: {
+      const params = f[2] as number[];
+      spatialOf(state).environment = { preset: f[0] as number, asset: f[1] as number, exposure: params[0]!, rotationTenths: params[1]! };
+      return;
+    }
+
+    case Op.SPATIAL_EMIT: {
+      const spatial = spatialOf(state);
+      const motion = f[5] as number[];
+      const emitter = {
+        id: f[0] as number, kind: f[1] as number, targetId: f[2] as number, startTick: e.tick, durationTicks: f[3] as number, seed: f[4] as number,
+        rateMilli: motion[0]!, lifetimeTicks: motion[1]!, maxParticles: motion[2]!, spreadTenths: motion[3]!, gravity: motion[4]!,
+        offset: copy(f[6]) as number[], velocity: copy(f[7]) as number[], appearance: copy(f[8]) as number[],
+      };
+      spatial.emitters = [...(spatial.emitters ?? []).filter((x) => x.id !== emitter.id), emitter];
+      return;
+    }
+
     case Op.END:
       state.ended = true;
       return;

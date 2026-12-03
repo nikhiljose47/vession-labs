@@ -6,6 +6,8 @@ export class SpatialControls {
   view: SpatialViewOffset | null = null;
   /** The learner's choice: draw with the graphics card when it is available. A preference, never lesson state. */
   useGpu = true;
+  /** Rendering fidelity only: render scale, shadow detail and particle density. High is the default. */
+  fidelity: 'standard' | 'high' = 'high';
   private readonly quality: HTMLInputElement;
   private readonly qualityNote: HTMLElement;
   private sceneId: number | null = null;
@@ -31,6 +33,15 @@ export class SpatialControls {
     this.quality.addEventListener('change', () => { this.useGpu = this.quality.checked; this.redraw(); });
     this.qualityNote = doc.createElement('span');
     choice.append(this.quality, ' High-quality 3D (graphics card) ', this.qualityNote);
+    const level = doc.createElement('label');
+    const select = doc.createElement('select');
+    for (const [value, text] of [['high', 'High'], ['standard', 'Standard (lighter on this device)']] as const) {
+      const option = doc.createElement('option');
+      option.value = value; option.textContent = text;
+      select.append(option);
+    }
+    select.addEventListener('change', () => { this.fidelity = select.value === 'standard' ? 'standard' : 'high'; this.redraw(); });
+    level.append('3D detail ', select);
     this.yaw = range('Turn left and right', 180);
     this.pitch = range('Tilt up and down', 85);
     const pad = doc.createElement('div');
@@ -53,7 +64,7 @@ export class SpatialControls {
     const reset = doc.createElement('button');
     reset.type = 'button'; reset.textContent = 'Reset camera';
     reset.addEventListener('click', () => { this.resetView(); this.redraw(); });
-    this.node.append(pad, reset, choice); // after the sliders, which stay the first two inputs
+    this.node.append(pad, reset, choice, level); // after the sliders, which stay the first two inputs
     this.node.hidden = true;
   }
 

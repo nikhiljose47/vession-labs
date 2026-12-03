@@ -3,7 +3,7 @@
   "rule": "quoted-name-reference-v2",
   "disclaimer": "Name references only. Not proof a test ran, passed or exercises the capability; a person reviews the listed files.",
   "summary": {
-    "total": 41,
+    "total": 45,
     "referenced": 30,
     "unreferenced": [
       "audio-tts",
@@ -16,7 +16,11 @@
       "label3d",
       "cutaway3d",
       "anchor3d",
-      "instance3d"
+      "instance3d",
+      "model3dpbr",
+      "pose3d",
+      "env3d",
+      "particles3d"
     ],
     "referencedOnlyByFixture": []
   },
@@ -483,6 +487,34 @@
     },
     {
       "capability": "instance3d",
+      "mandatory": false,
+      "status": "unreferenced",
+      "tests": [],
+      "fixtures": []
+    },
+    {
+      "capability": "model3dpbr",
+      "mandatory": false,
+      "status": "unreferenced",
+      "tests": [],
+      "fixtures": []
+    },
+    {
+      "capability": "pose3d",
+      "mandatory": false,
+      "status": "unreferenced",
+      "tests": [],
+      "fixtures": []
+    },
+    {
+      "capability": "env3d",
+      "mandatory": false,
+      "status": "unreferenced",
+      "tests": [],
+      "fixtures": []
+    },
+    {
+      "capability": "particles3d",
       "mandatory": false,
       "status": "unreferenced",
       "tests": [],

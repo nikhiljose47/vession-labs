@@ -1,5 +1,5 @@
 import {
-  deriveCapabilities, Op, PALETTE_NAMES, SPATIAL_GENERATOR_NAMES, styleToWire, VessionError,
+  deriveCapabilities, Op, PALETTE_NAMES, SPATIAL_ENVIRONMENT_NAMES, SPATIAL_GENERATOR_NAMES, SPATIAL_PARTICLE_NAMES, styleToWire, VessionError,
   type CborValue, type Color, type Diagnostic, type ErrorCode, type IrAsset, type IrEvent, type IrLesson,
   type IrNarration, type IrQuestion, type IrScene, type IrSimulation, type Style,
 } from '@vession/protocol';
@@ -204,6 +204,7 @@ class Lowerer {
     for (const scene of this.src.scenes) {
       for (const e of scene.events) {
         const params = e['params'];
+        if (e.op === 'SPATIAL_ENVIRONMENT' && typeof e['sky'] === 'string') used.add(e['sky']);
         if (e.op === 'SPATIAL_OBJECT' && e['generator'] === 'MODEL' && Array.isArray(params) && typeof params[0] === 'number') {
           const a = this.src.assets?.[params[0] - 1];
           if (a) used.add(a.id);
@@ -306,6 +307,16 @@ class Lowerer {
         case 'preset': return SPATIAL_MATERIAL_PRESETS.indexOf(v as (typeof SPATIAL_MATERIAL_PRESETS)[number]) + 1;
         case 'projection': return SPATIAL_PROJECTION_NAMES.indexOf(v as (typeof SPATIAL_PROJECTION_NAMES)[number]);
         case 'object': return this.objRef(scene, v, path);
+        case 'environment': return SPATIAL_ENVIRONMENT_NAMES.indexOf(v as (typeof SPATIAL_ENVIRONMENT_NAMES)[number]) + 1;
+        case 'effect': return ['DUST', 'SMOKE', 'BUBBLES', 'RAIN', 'SPEED_LINES'].indexOf(v as string) + 1;
+        case 'particle': return SPATIAL_PARTICLE_NAMES.indexOf(v as (typeof SPATIAL_PARTICLE_NAMES)[number]) + 1;
+        case 'follow': return v === null || v === undefined ? 0 : this.objRef(scene, v, path);
+        case 'sky': {
+          if (v === null || v === undefined) return 0;
+          const wire = this.assetIds.get(v as string);
+          if (wire === undefined) this.err('REFERENCE_INVALID', path, `unknown asset ${String(v)}`);
+          return wire ?? 0;
+        }
         case 'path': return this.objRef(scene, v, path); // PATH_FOLLOW's followed path object
         // A number here is PICK_FACE's one-based face index, not an object (ADR 0035); the
         // protocol validator checks it against the subject solid's own face list.

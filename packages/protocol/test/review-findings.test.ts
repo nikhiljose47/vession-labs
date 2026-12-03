@@ -180,8 +180,8 @@ describe('judgment calls from the review', () => {
   it('uses decimal megabytes, as the spec does for "100 KB = 100,000 bytes"', () => {
     expect(LIMITS.maxImageBytes).toBe(5_000_000);
     expect(LIMITS.maxAudioBytes).toBe(10_000_000);
-    expect(LIMITS.maxModelBytes).toBe(5_000_000);
-    expect(LIMITS.maxTotalAssetBytes).toBe(30_000_000);
+    expect(LIMITS.maxModelBytes).toBe(20_000_000); // raised by ADR 0068
+    expect(LIMITS.maxTotalAssetBytes).toBe(60_000_000);
   });
 
   it('accepts zero-duration ANIMATE, REVEAL and MORPH (only HIGHLIGHT requires >0)', () => {

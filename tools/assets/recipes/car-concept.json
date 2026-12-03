@@ -1,0 +1,59 @@
+{
+  "id": "car-concept",
+  "source": {
+    "url": "https://raw.githubusercontent.com/KhronosGroup/glTF-Sample-Assets/main/Models/CarConcept/glTF-Binary/CarConcept.glb",
+    "page": "https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/CarConcept",
+    "sha256": "c272098089d78c5cd9fd9f24ff50ee8acf8d932c55f2d55fc10adb6c8998966b"
+  },
+  "attribution": {
+    "title": "Car Concept",
+    "creator": "Eric Chadwick",
+    "copyright": "(c) 2024 Darmstadt Graphics Group GmbH",
+    "licence": "CC-BY-4.0",
+    "licenceUrl": "https://creativecommons.org/licenses/by/4.0/legalcode",
+    "modifications": "Third-party logos removed (number plate, tyre sidewall colour and relief, steering emblem), material variants removed, split into parts."
+  },
+  "replaceTextures": [
+    {
+      "index": 3,
+      "text": "VESSION"
+    },
+    {
+      "index": 10,
+      "fill": "#1d1d1d"
+    },
+    {
+      "index": 11,
+      "fill": "#8080ff"
+    }
+  ],
+  "removeNodes": [
+    "InteriorSteeringEmblem"
+  ],
+  "parts": {
+    "body": {
+      "exclude": "^(Wheel(Front|Rear)[LR](Rim|BrakeDisc)?|Engine|Axles|BodyRoofPanel|BodyWindshield.*|BodyHood.*|BodyDoor.*|InteriorDoor.*|BodyPillars|BodyRearPanelsColor1|BodyRearwindow|BodyWindowsRearSides|InteriorRearHatch|InteriorRearPanels|InteriorCage|InteriorPillar)$"
+    },
+    "shell": {
+      "include": "^(BodyRoofPanel|BodyWindshield.*|BodyHood.*|BodyDoor.*|InteriorDoor.*|BodyPillars|BodyRearPanelsColor1|BodyRearwindow|BodyWindowsRearSides|InteriorRearHatch|InteriorRearPanels|InteriorCage|InteriorPillar)$"
+    },
+    "wheelFrontL": {
+      "include": "^WheelFrontL(Rim|BrakeDisc)?$"
+    },
+    "wheelFrontR": {
+      "include": "^WheelFrontR(Rim|BrakeDisc)?$"
+    },
+    "wheelRearL": {
+      "include": "^WheelRearL(Rim|BrakeDisc)?$"
+    },
+    "wheelRearR": {
+      "include": "^WheelRearR(Rim|BrakeDisc)?$"
+    },
+    "engine": {
+      "include": "^Engine$"
+    },
+    "axles": {
+      "include": "^Axles$"
+    }
+  }
+}

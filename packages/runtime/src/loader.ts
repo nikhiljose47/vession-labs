@@ -38,8 +38,8 @@ export class MemoryLessonCache implements LessonCache {
 const MAX_MANIFEST_BYTES = 256_000;
 const MAX_CANONICAL_BYTES = 2_000_000;
 const MAX_ASSET_DESCRIPTORS = 128;
-const MAX_ASSET_BYTES = { image: 5_000_000, audio: 10_000_000, model: 5_000_000 } as const;
-const MAX_LESSON_ASSET_BYTES = 30_000_000;
+const MAX_ASSET_BYTES = { image: 5_000_000, audio: 10_000_000, model: 20_000_000 } as const;
+const MAX_LESSON_ASSET_BYTES = 60_000_000;
 const MAX_PREFETCH_CONCURRENCY = 8;
 
 export interface LoaderOptions {

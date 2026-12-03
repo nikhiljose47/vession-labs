@@ -196,7 +196,17 @@ export interface SpatialCameraState {
 }
 
 /** Everything the Pure 3D layer needs at a tick: plain, cloneable data (capability `spatial3d`). */
+export interface SpatialEnvironmentState { preset: number; asset: number; exposure: number; rotationTenths: number }
+
+export interface SpatialEmitterState {
+  id: number; kind: number; targetId: number; startTick: number; durationTicks: number; seed: number;
+  rateMilli: number; lifetimeTicks: number; maxParticles: number; spreadTenths: number; gravity: number;
+  offset: number[]; velocity: number[]; appearance: number[];
+}
+
 export interface SpatialState {
+  environment?: SpatialEnvironmentState;
+  emitters?: SpatialEmitterState[];
   /** Null until a SPATIAL_CAMERA arrives; `sampleSpatial` then uses the documented default camera. */
   camera: SpatialCameraState | null;
   objects: Map<number, SpatialObjectState>;

@@ -110,9 +110,14 @@ export function deriveCapabilities(lesson: IrLesson): string[] {
         case Op.CAMERA_FOLLOW: caps.add('camera2'); break;
         // Pure 3D: an older player rejects opcodes 0x23-0x26 outright, so any one of them declares `spatial3d`.
         case Op.SPATIAL_CAMERA: case Op.SPATIAL_OBJECT: case Op.SPATIAL_TRACK: case Op.SPATIAL_LABEL: case Op.SPATIAL_MATERIAL:
+        case Op.SPATIAL_ENVIRONMENT: case Op.SPATIAL_EMIT:
           caps.add('spatial3d');
+          if (e.opcode === Op.SPATIAL_ENVIRONMENT) caps.add('env3d');
+          if (e.opcode === Op.SPATIAL_EMIT) caps.add('particles3d');
+          if (e.opcode === Op.SPATIAL_TRACK && e.fields[1] === SpatialTrackOp.ROTATE) caps.add('pose3d');
           // Camera move and focus tracks: a player with `spatial3d` alone must refuse them up front.
           if (e.opcode === Op.SPATIAL_OBJECT && e.fields[1] === SpatialGenerator.INSTANCE) caps.add('instance3d');
+          if (e.opcode === Op.SPATIAL_OBJECT && e.fields[1] === SpatialGenerator.MODEL && e.fields[2] === 2) caps.add('model3dpbr');
           if (e.opcode === Op.SPATIAL_TRACK) {
             // A sixth label value (anchor mode) is unreadable to a `label3d` player.
             if (e.fields[1] === SpatialTrackOp.LABEL_PLACE && isArr(e.fields[3]) && e.fields[3].length > 5) caps.add('anchor3d');

@@ -129,9 +129,24 @@
     "status": "IMPLEMENTED",
     "tested": "All twelve templates compiled with default parameters and validated at their minimum, maximum and preset values. No tests, browser playback or subject review: NOT RUN",
     "what": "Authoring-time catalog lessons/reference/sim-templates.mjs (CLI build-sim-templates.mjs; --list prints parameter ids, units, bounds, steps and defaults). Emits schemaVersion 1 with existing capabilities only.",
-    "fixedPlayback": ["projectile-flight", "spring", "pendulum", "braking", "bounce", "crank-slider", "dc-series", "dc-parallel"],
-    "liveParameters": ["projectile-explorer", "rc-charging"],
-    "authoredFrames": ["beam", "diffusion"],
+    "fixedPlayback": [
+      "projectile-flight",
+      "spring",
+      "pendulum",
+      "braking",
+      "bounce",
+      "crank-slider",
+      "dc-series",
+      "dc-parallel"
+    ],
+    "liveParameters": [
+      "projectile-explorer",
+      "rc-charging"
+    ],
+    "authoredFrames": [
+      "beam",
+      "diffusion"
+    ],
     "limits": "Idealised teaching models, not engineering-design or clinical tools. Out-of-range or off-step parameters are rejected, never clamped. Beam and diffusion are pre-computed pictures, not live simulations. Live parameters are the existing simulation sliders; no new interaction mode."
   },
   "protocol": {
@@ -636,7 +651,10 @@
   },
   "oscillationPlayback": {
     "status": "IMPLEMENTED",
-    "capabilities": ["spring1", "pendulum1"],
+    "capabilities": [
+      "spring1",
+      "pendulum1"
+    ],
     "adr": "0046",
     "authoring": "Native simulation templates 8 (harmonic spring) and 9 (small-angle pendulum), eight fixed parameters and exactly X/Y bindings to one root circle; policy 0. See authoring-reference.md and ADR 0046 for units and ranges.",
     "tested": "Focused independent SI and mounted-player tests PASS. Browser evidence and limitations recorded in docs/9plus/HA-spring-pendulum-playback.md. Human teaching review, touch, screen readers and physical devices NOT RUN.",
@@ -657,7 +675,7 @@
     "capability": "environment",
     "op": "EMIT (0x21, arity 10)",
     "adr": "0038",
-    "authoring": "NOT AVAILABLE YET. The opcode, validator and runtime exist, but packages/authoring has no source key for EMIT, so a schemaVersion 1 lesson cannot yet declare one. Do not offer an author a dust or rain effect until that lands; see ADR 0038 section 7.",
+    "authoring": "EMIT is authorable in schemaVersion 1 (validated, playback of an authored lesson NOT RUN).",
     "wireFields": [
       "emitterId (int >= 1, unique per scene; a later EMIT of the same id replaces it)",
       "kind (1 DUST, 2 SMOKE, 3 BUBBLES, 4 RAIN, 5 SPEED_LINES)",
@@ -693,5 +711,33 @@
       "Emission along a path or from an area: DEFERRED. An emitter is one anchor point today",
       "Particle depth sorting against a projected solid: DEFERRED. Particles draw above their viewport's objects"
     ]
+  },
+  "spatialTexturedModels": {
+    "status": "IMPLEMENTED",
+    "capability": "model3dpbr",
+    "tested": "Experimental. One headless Chrome GPU export of the automotive showcase, watched as stills. No new tests; devices and screen readers NOT RUN.",
+    "what": "MODEL version 2: textured GLB drawn by the GPU adapter.",
+    "limits": "20 MB per model, 60 MB per lesson, 500000 declared triangles a scene; SVG fallback shows a fitted box; no model animation."
+  },
+  "spatialEnvironment": {
+    "status": "IMPLEMENTED",
+    "capability": "env3d",
+    "tested": "Experimental. One headless Chrome GPU export of the automotive showcase, watched as stills. No new tests; devices and screen readers NOT RUN.",
+    "what": "SPATIAL_ENVIRONMENT: STUDIO, DAYLIGHT, OVERCAST, SUNSET or INDOOR, optional sky picture.",
+    "limits": "GPU only; the SVG board stays white."
+  },
+  "spatialParticles": {
+    "status": "IMPLEMENTED",
+    "capability": "particles3d",
+    "tested": "Experimental. One headless Chrome GPU export of the automotive showcase, watched as stills. No new tests; devices and screen readers NOT RUN.",
+    "what": "SPATIAL_EMIT: SMOKE, DUST, SPARKS, EXHAUST, AIRFLOW, FLUID.",
+    "limits": "12 emitters, 1200 particles a scene. Illustrative only: no fluid, collision or wind."
+  },
+  "spatialRotateTrack": {
+    "status": "IMPLEMENTED",
+    "capability": "pose3d",
+    "tested": "Experimental. One headless Chrome GPU export of the automotive showcase, watched as stills. No new tests; devices and screen readers NOT RUN.",
+    "what": "SPATIAL_TRACK ROTATE: sequential absolute rotation.",
+    "limits": "Componentwise Euler interpolation."
   }
 }

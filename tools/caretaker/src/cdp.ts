@@ -47,7 +47,7 @@ export class BrowserSession {
   async start(): Promise<void> {
     this.profile = mkdtempSync(join(tmpdir(), 'vession-review-'));
     this.child = spawn(this.executable, [
-      '--headless=new', ...(this.options.gpu ? ['--enable-gpu', '--ignore-gpu-blocklist'] : ['--disable-gpu']), '--no-first-run', '--no-default-browser-check', '--disable-extensions',
+      '--headless=new', ...(this.options.gpu ? ['--enable-gpu', '--ignore-gpu-blocklist', '--force_high_performance_gpu'] : ['--disable-gpu']), '--no-first-run', '--no-default-browser-check', '--disable-extensions',
       '--disable-background-networking', '--disable-sync', '--mute-audio', '--hide-scrollbars=false',
       // Everything except loopback resolves to nothing: review cannot reach the network.
       '--host-resolver-rules=MAP * ~NOTFOUND , EXCLUDE 127.0.0.1',

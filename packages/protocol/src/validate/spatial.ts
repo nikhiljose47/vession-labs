@@ -2,7 +2,7 @@ import type { CborValue } from '../cbor.js';
 import type { IrEvent, IrScene } from '../ir.js';
 import { AssetKind, InteractionMode } from '../objects.js';
 import {
-  SPATIAL_LIMITS as L, SPATIAL_TRACK_PARAMS, SpatialGenerator, SpatialMaterial, SpatialProjection, SpatialTrackOp, spatialGenerator,
+  SPATIAL_LIMITS as L, SPATIAL_PARTICLE_LIMITS as PL, SPATIAL_TRACK_PARAMS, SpatialEnvironment, SpatialParticle, SpatialGenerator, SpatialMaterial, SpatialProjection, SpatialTrackOp, spatialGenerator,
 } from '../spatial.js';
 import { type Ctx, isArr, isInt } from './context.js';
 
@@ -35,6 +35,7 @@ export class SpatialSceneChecker {
   private labels = 0;
   private instances = 0;
   private triangles = 0;
+  private gpuTriangles = 0;
   private readonly spinning = new Set<number>();
   private readonly finished = new Set<number>();
   /** `${target}:${channel}` -> the tick the running interval ends. */
@@ -144,6 +145,8 @@ export class SpatialSceneChecker {
     const cost = spec.cost(params as number[]);
     this.instances += cost.instances;
     this.triangles += cost.triangles;
+    this.gpuTriangles += cost.gpuTriangles ?? 0;
+    if (this.gpuTriangles > L.maxGpuModelTriangles) this.err('LIMIT_EXCEEDED', p, `scene declares more than ${L.maxGpuModelTriangles} model triangles`);
     if (this.instances > L.maxInstancesPerScene) this.err('LIMIT_EXCEEDED', p, `scene needs more than ${L.maxInstancesPerScene} mesh instances`);
     if (this.triangles > L.maxTrianglesPerScene) this.err('LIMIT_EXCEEDED', p, `scene needs more than ${L.maxTrianglesPerScene} triangles`);
 
@@ -162,8 +165,8 @@ export class SpatialSceneChecker {
     const [targetId, op, duration, params] = e.fields;
 
     if (++this.tracks > L.maxTracksPerScene) return this.err('LIMIT_EXCEEDED', p, `more than ${L.maxTracksPerScene} spatial tracks in a scene`);
-    const known = isInt(op) && op >= SpatialTrackOp.SPIN && op <= SpatialTrackOp.CUT;
-    if (!known) return this.err('SCHEMA_INVALID', at(1), 'track op must be 1 (spin), 2 (move), 3 (orbit), 4 (show), 5 (hide), 6 (camera move), 7 (camera focus), 8 (label place) or 9 (cut)');
+    const known = isInt(op) && op >= SpatialTrackOp.SPIN && op <= SpatialTrackOp.ROTATE;
+    if (!known) return this.err('SCHEMA_INVALID', at(1), 'track op must be 1 (spin), 2 (move), 3 (orbit), 4 (show), 5 (hide), 6 (camera move), 7 (camera focus), 8 (label place), 9 (cut) or 10 (rotate)');
     const wanted = SPATIAL_TRACK_PARAMS[op]!;
     const anchorMode = op === SpatialTrackOp.LABEL_PLACE && isArr(params) && params.length === wanted + 1;
     if (!isArr(params) || (params.length !== wanted && !anchorMode) || !params.every(isInt)) {
@@ -204,6 +207,8 @@ export class SpatialSceneChecker {
       this.lens(nums[7]!, at(3));
       if (nums[8] !== 0 && nums[8] !== 1) this.err('SCHEMA_INVALID', at(3), 'follow must be 0 or 1');
     }
+    // Absolute rotation [x, y, z] tenths; large values let a rolling wheel turn many times.
+    if (op === SpatialTrackOp.ROTATE && !nums.every((c) => within(c, 3_600_000))) this.err('SCHEMA_INVALID', at(3), 'a rotation must be within 360000 degrees');
     if (op === SpatialTrackOp.LABEL_PLACE) {
       // [board x permille, board y permille, anchor x y z in the object's frame]
       if (nums.slice(0, 2).some((c) => c < 0 || c > 1000)) this.err('SCHEMA_INVALID', at(3), 'a label position is 0..1000 permille of the board');
@@ -280,6 +285,46 @@ export class SpatialSceneChecker {
     if (!isInt(preset) || preset < SpatialMaterial.MATTE || preset > SpatialMaterial.EMISSIVE) this.err('SCHEMA_INVALID', at(1), 'preset must be 1..6');
     if (!isInt(rgb) || rgb < 0 || rgb > 0xffffff) this.err('SCHEMA_INVALID', at(2), 'rgb must be an integer 0..16777215 (0xRRGGBB)');
     if (!ints(finish, 3) || finish.some((c) => c < 0 || c > 1000) || finish[2]! < 50) this.err('SCHEMA_INVALID', at(3), 'finish is [roughness, metalness, opacity] in permille: 0..1000, opacity at least 50');
+  }
+
+  private environmentSeen = false;
+  private readonly emitters = new Set<number>();
+  private particles = 0;
+
+  /** `SPATIAL_ENVIRONMENT [preset, imageAssetIndex or 0, [exposurePermille, rotationTenths]]`: one per scene, tick 0. */
+  environment(e: IrEvent, p: string): void {
+    const at = (i: number): string => `${p}/fields/${i}`;
+    const [preset, asset, params] = e.fields;
+    if (this.environmentSeen) this.err('SEMANTIC_INVALID', p, 'a scene has at most one environment');
+    this.environmentSeen = true;
+    if (e.tick !== 0) this.err('SEMANTIC_INVALID', `${p}/tick`, 'the environment is declared at tick 0');
+    if (!isInt(preset) || preset < SpatialEnvironment.STUDIO || preset > SpatialEnvironment.INDOOR) this.err('SCHEMA_INVALID', at(0), 'preset must be 1..5');
+    if (!isInt(asset) || (asset !== 0 && this.ctx.asset(asset)?.kind !== AssetKind.IMAGE)) this.err('REFERENCE_INVALID', at(1), 'the sky must be 0 or an image asset');
+    if (!ints(params, 2) || params[0]! < 100 || params[0]! > 4000 || !within(params[1]!, 3600)) this.err('SCHEMA_INVALID', at(2), 'params are [exposure 100..4000 permille, rotation +/-3600 tenths]');
+  }
+
+  /** `SPATIAL_EMIT`: a seeded emitter riding a spatial object (0 = the world). Bounded count, rate and life. */
+  emit(e: IrEvent, p: string): void {
+    const at = (i: number): string => `${p}/fields/${i}`;
+    const [id, kind, target, duration, seed, motion, offset, velocity, appearance] = e.fields;
+    if (!isInt(id) || id < 1) this.err('SCHEMA_INVALID', at(0), 'emitter id must be >=1');
+    else this.emitters.add(id);
+    if (this.emitters.size > PL.emittersPerScene) this.err('LIMIT_EXCEEDED', p, `more than ${PL.emittersPerScene} emitters in a scene`);
+    if (!isInt(kind) || kind < SpatialParticle.SMOKE || kind > SpatialParticle.FLUID) this.err('SCHEMA_INVALID', at(1), 'kind must be 1..6');
+    if (target !== 0 && !this.has(target)) this.err('REFERENCE_INVALID', at(2), `unknown spatial object ${String(target)}`);
+    if (!isInt(duration) || duration < 1 || e.tick + duration > this.scene.durationTicks) this.err('SEMANTIC_INVALID', at(3), 'emission must be at least 1 tick and end inside the scene');
+    if (!isInt(seed) || seed < 0 || seed > U32_MAX) this.err('SCHEMA_INVALID', at(4), 'seed must be a uint32');
+    // [rateMilli (per tick x1000), lifetimeTicks, maxParticles, spreadTenths, gravity um/s^2 (+ pulls down)]
+    if (!ints(motion, 5) || motion[0]! < 1 || motion[0]! > PL.rateMilli || motion[1]! < 1 || motion[1]! > PL.lifetimeTicks
+      || motion[2]! < 1 || motion[2]! > PL.particlesPerEmitter || motion[3]! < 0 || motion[3]! > 1800 || !within(motion[4]!, L.coord)) {
+      this.err('SCHEMA_INVALID', at(5), 'motion is [rate, lifetime 1..100, max 1..200, spread 0..1800, gravity]');
+    } else if ((this.particles += motion[2]!) > PL.particlesPerScene) this.err('LIMIT_EXCEEDED', p, `more than ${PL.particlesPerScene} particles in a scene`);
+    for (const [i, v] of [[6, offset], [7, velocity]] as const) if (!ints(v, 3) || !v.every((c) => within(c, L.coord))) this.err('SCHEMA_INVALID', at(i), 'three integers within 100 m');
+    // [start size um, end size um, start opacity, end opacity, rgb]
+    if (!ints(appearance, 5) || appearance[0]! < 1000 || appearance[0]! > 5_000_000 || appearance[1]! < 0 || appearance[1]! > 5_000_000
+      || [appearance[2]!, appearance[3]!].some((c) => c < 0 || c > 1000) || appearance[4]! < 0 || appearance[4]! > 0xffffff) {
+      this.err('SCHEMA_INVALID', at(8), 'appearance is [size0, size1, opacity0, opacity1, rgb]');
+    }
   }
 
   /**

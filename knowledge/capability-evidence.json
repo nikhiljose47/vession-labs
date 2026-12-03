@@ -126,6 +126,9 @@
         "packages/protocol/test/validate.test.ts"
       ],
       "fixtures": [
+        "lessons/choreography/easing-comparison.json",
+        "lessons/choreography/mechanism-stages.json",
+        "lessons/choreography/multi-object-sequence.json",
         "lessons/examples/inside-an-aircraft-jet-engine-from-factory-assembly-to-flight.json",
         "lessons/reference/ai-forward-pass.json",
         "lessons/reference/astronomy-kepler-orbits.json",

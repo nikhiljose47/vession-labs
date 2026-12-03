@@ -20,6 +20,7 @@ import { compile as compileLesson, compileSemantic, convertProposal } from '../.
 import { LIMITS } from '../../packages/protocol/dist/index.js';
 import { buildReviewRequest, buildRevisionPrompt, buildSpatialPrompt, spatialExample, validateSpatialImport, VARIANTS } from './spatial.mjs';
 import { gzipSync } from 'node:zlib';
+import { convertImage, importIntoLesson } from '../../lessons/catalog/image-to-vession.mjs';
 import { acceptPlan, acceptedBrief, checkPlan, flowConfig, generationPrompt, intentErrors, planPrompt, repairPrompt, supported } from './flow.mjs';
 import { buildReport, compareReports, snapshotOf } from './scoring.mjs';
 import { appendHistory, listHistory, listRatings, loadProfile, loadRegistry, loadRubric, saveProfileDecision, saveRating, validateRating } from './quality-store.mjs';
@@ -262,6 +263,35 @@ function saveLesson(id, text) {
   renameSync(temporary, path);
 }
 
+/** Reference image -> lesson source (A07). Local only; nothing is sent anywhere. */
+async function imageConvert(body) {
+  if (typeof body.data !== 'string') throw new Error('Choose a PNG or JPEG image.');
+  const out = await convertImage(Buffer.from(body.data, 'base64'), {
+    mode: String(body.mode ?? 'hybrid'), alt: body.alt, texts: body.texts,
+    threshold: body.threshold ?? null, source: body.source || null, licence: body.licence || null,
+    processing: typeof body.processing === 'string' ? Buffer.from(body.processing, 'base64') : null,
+  });
+  let lesson = out.lesson;
+  if (body.into) {
+    const ref = parseRef(String(body.into));
+    const path = ref && inside(ref.rel);
+    if (!path) throw new Error('The lesson to import into was not found.');
+    lesson = importIntoLesson(JSON.parse(readFileSync(path, 'utf8')), lesson);
+  }
+  const text = JSON.stringify(lesson, null, 2);
+  const compiled = compileLesson(text);
+  if (!compiled.bytes) throw new Error(`The converted lesson did not compile: ${compiled.diagnostics.find((d) => d.severity === 'error')?.message}`);
+  const dir = join(ROOT, 'local/console/image-assets');
+  mkdirSync(dir, { recursive: true });
+  for (const [hash, bytes] of out.files) writeFileSync(join(dir, hash), bytes);
+  const reply = { result: out.result, ves: Buffer.from(compiled.bytes).toString('base64') };
+  if (!body.save) return reply;
+  const id = lesson.metadata.lessonId;
+  if (!SLUG_RE.test(id)) throw new Error('Invalid lesson id.');
+  saveLesson(id, text);
+  return { ...reply, ref: `local/${id}` };
+}
+
 // --- jobs: one command at a time, each an existing CLI with a fixed argument list ------------------
 
 const jobs = new Map();
@@ -329,6 +359,27 @@ function argvFor(action, body) {
     if (body.confirmPaid !== true || !Number.isFinite(budget) || budget <= 0 || budget > 2000) return { error: 'Confirm paid generation and set a budget between INR 0 and 2000.' };
     return { args: [...base, '--voice', voice, '--allow-paid', '--budget-inr', String(budget), '--out', `${audioDir}/out`], label: 'Generate narration' };
   }
+  if (action === 'export-video') {
+    // Local MP4 from the exported audio bundle if it is current, else from the compiled lesson. Nothing is uploaded.
+    const oneOf = (value, list) => (list.includes(value) ? value : list[0]);
+    const resolution = oneOf(body.resolution, ['1080p', '720p', '1440p', '4k']);
+    const extra = ['--aspect', oneOf(body.aspect, ['16:9', '9:16', '1:1']), '--fps', oneOf(String(body.fps), ['30', '24', '60']),
+      ...(body.preset === 'preview' ? ['--preset', 'preview'] : ['--quality', 'high']), '--subtitles', 'srt', '--stdin-cancel'];
+    const scenes = String(body.scenes ?? '').trim();
+    if (scenes) {
+      if (!/^\d{1,3}(-\d{1,3})?$/.test(scenes)) return { error: 'Scenes must look like 2 or 2-4.' };
+      extra.push('--scenes', scenes);
+    }
+    const bundle = sampleAudioReady(ref) || existsSync(join(ROOT, audioDir, 'bundle-binding.json')) ? inside(`${ap.bundle}/lesson.ves`) : null;
+    let current = !!bundle && sampleAudioReady(ref);
+    if (bundle && !current) {
+      try { current = JSON.parse(readFileSync(join(ROOT, audioDir, 'bundle-binding.json'), 'utf8')).source === sha256File(join(ROOT, ref.rel)); } catch { /* stale or unreadable: use the compiled lesson */ }
+    }
+    const path = current ? bundle : compiledOutput(ref, 'ves');
+    if (!path) return { error: 'Compile this version of the lesson first.' };
+    const stamp = new Date().toISOString().replace(/[-:]/g, '').slice(0, 15);
+    return { args: [join(ROOT, 'tools/video/export.mjs'), path, '--resolution', resolution, ...extra, '--out', `local/video/${ref.id}-${resolution}-${stamp}.mp4`], label: `Export MP4 of ${ref.id}` };
+  }
   if (action === 'validate') return { args: [VESSION_CLI, 'validate', ref.rel], label: `Validate ${ref.id}` };
   if (action === 'audio-plan') {
     mkdirSync(join(ROOT, 'local/console'), { recursive: true });
@@ -373,9 +424,12 @@ function startJob(action, body) {
   // process.execPath + a fixed script path + a validated id: no shell, so nothing is interpreted.
   const child = spawn(process.execPath, made.args, { cwd: ROOT, windowsHide: true, env: process.env });
   const add = (chunk) => { if (job.output.length < MAX_OUTPUT) job.output += chunk.toString('utf8'); };
+  if (action === 'export-video') job.cancel = () => child.stdin.write('cancel\n');
+  child.stdin.on('error', () => { /* the command already ended */ });
   child.stdout.on('data', add);
   child.stderr.on('data', add);
-  const timer = setTimeout(() => { child.kill(); finish(124, 'Stopped: the command ran for more than 20 minutes.'); }, JOB_TIMEOUT_MS);
+  const limit = action === 'export-video' ? 4 * 60 * 60 * 1000 : JOB_TIMEOUT_MS; // one browser capture per frame is slow
+  const timer = setTimeout(() => { child.kill(); finish(124, `Stopped: the command ran for more than ${limit / 60_000} minutes.`); }, limit);
   child.on('error', (error) => finish(2, `Could not start: ${error.message}`));
   child.on('close', (code) => {
     try { if (code === 0 && action === 'audio-export') {
@@ -589,6 +643,10 @@ const server = createServer(async (req, res) => {
         const path = ref && join(ROOT, ref.rel);
         return path && existsSync(path) ? send(res, 200, { text: readFileSync(path, 'utf8') }) : fail(res, 404, 'unknown lesson');
       }
+      if (pathname === '/api/image-asset') {
+        const path = /^[0-9a-f]{64}$/.test(q('sha')) ? inside(`local/console/image-assets/${q('sha')}`) : null;
+        return path ? send(res, 200, readFileSync(path), 'application/octet-stream') : fail(res, 404, 'unknown image asset');
+      }
       if (pathname === '/api/job') {
         const job = jobs.get(q('id'));
         return job ? send(res, 200, publicJob(job)) : fail(res, 404, 'unknown job');
@@ -655,6 +713,11 @@ const server = createServer(async (req, res) => {
     try { body = JSON.parse(await readBody(req)); } catch { return fail(res, 400, 'invalid JSON body'); }
     if (body === null || typeof body !== 'object') return fail(res, 400, 'JSON object required');
 
+    if (pathname === '/api/cancel') {
+      if (!running?.cancel) return fail(res, 409, 'No video export is running.');
+      running.cancel();
+      return send(res, 200, { ok: true });
+    }
     if (pathname === '/api/run') {
       const started = startJob(String(body.action ?? ''), body);
       return started.error ? fail(res, started.status, started.error) : send(res, 200, publicJob(started.job));
@@ -686,6 +749,10 @@ const server = createServer(async (req, res) => {
       const text = JSON.stringify(result.source, null, 2);
       saveLesson(id, text);
       return send(res, 200, { ...summary, id, ref: `local/${id}`, text });
+    }
+    if (pathname === '/api/image-convert') {
+      try { return send(res, 200, await imageConvert(body)); }
+      catch (error) { return fail(res, 400, error.message); }
     }
     if (pathname === '/api/flow') {
       const out = guidedFlow(body);

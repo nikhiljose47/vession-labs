@@ -235,6 +235,45 @@
       "partsGzipBytes": 447
     },
     {
+      "id": "centrifugal-fan",
+      "domain": "mechanical-engineering",
+      "entrySha256": "3ffadf028f802c6fd65ac248d6e6b4233a63b1021f3917086ac76ab74ef83d70",
+      "views": [
+        "front"
+      ],
+      "boundsLocal": {
+        "x0": 134,
+        "y0": 40,
+        "x1": 450,
+        "y1": 373
+      },
+      "partCount": 11,
+      "partIds": [
+        "casing",
+        "blade-1",
+        "blade-2",
+        "blade-3",
+        "blade-4",
+        "blade-5",
+        "blade-6",
+        "blade-7",
+        "blade-8",
+        "hub",
+        "shaft"
+      ],
+      "ports": [
+        "axle",
+        "outlet"
+      ],
+      "labelAnchors": [],
+      "reviewState": "not-reviewed",
+      "licenceDeclared": null,
+      "provenanceDeclared": false,
+      "reference": "Original geometry authored in this repository. No third-party artwork.",
+      "partsJsonBytes": 2107,
+      "partsGzipBytes": 582
+    },
+    {
       "id": "concave-mirror",
       "domain": "optics",
       "entrySha256": "b21566793dce4ac6e3ec216397f5e2b15251b031730e28c1d52e84b2ca590265",
@@ -319,6 +358,48 @@
       "reference": "Original geometry; focal points at +-f and +-2f along the principal axis.",
       "partsJsonBytes": 868,
       "partsGzipBytes": 253
+    },
+    {
+      "id": "electric-motor",
+      "domain": "electricity",
+      "entrySha256": "58a1211acaa74719996b8daf57f64369c921c4d9884affbe0f18b237e4e32bd2",
+      "views": [
+        "front"
+      ],
+      "boundsLocal": {
+        "x0": 100,
+        "y0": 140,
+        "x1": 500,
+        "y1": 355
+      },
+      "partCount": 12,
+      "partIds": [
+        "stator-north",
+        "stator-south",
+        "north-text",
+        "south-text",
+        "rotor-coil",
+        "shaft",
+        "commutator-left",
+        "commutator-right",
+        "brush-left",
+        "brush-right",
+        "lead-left",
+        "lead-right"
+      ],
+      "ports": [
+        "rotorCentre",
+        "northFace",
+        "southFace",
+        "commutator"
+      ],
+      "labelAnchors": [],
+      "reviewState": "not-reviewed",
+      "licenceDeclared": null,
+      "provenanceDeclared": false,
+      "reference": "Original geometry authored in this repository. No third-party artwork.",
+      "partsJsonBytes": 1566,
+      "partsGzipBytes": 354
     },
     {
       "id": "fcc-unit-cell",
@@ -505,6 +586,121 @@
       "partsGzipBytes": 1077
     },
     {
+      "id": "lung-schematic",
+      "domain": "biology",
+      "entrySha256": "4bd38e560491753a2bcef9d87fff62875a9044e44be8cff31eba4ffd4f569d7d",
+      "views": [
+        "front"
+      ],
+      "boundsLocal": {
+        "x0": 138,
+        "y0": 55,
+        "x1": 462,
+        "y1": 368
+      },
+      "partCount": 8,
+      "partIds": [
+        "right-lung",
+        "left-lung",
+        "right-horizontal-fissure",
+        "right-oblique-fissure",
+        "left-oblique-fissure",
+        "trachea",
+        "right-bronchus",
+        "left-bronchus"
+      ],
+      "ports": [
+        "tracheaTop",
+        "carina",
+        "rightLungCentre",
+        "leftLungCentre"
+      ],
+      "labelAnchors": [],
+      "reviewState": "not-reviewed",
+      "licenceDeclared": null,
+      "provenanceDeclared": false,
+      "reference": "Original geometry authored in this repository. No third-party artwork.",
+      "partsJsonBytes": 1498,
+      "partsGzipBytes": 482
+    },
+    {
+      "id": "microscope-schematic",
+      "domain": "laboratory",
+      "entrySha256": "f1c74e51ba5750a313d5a71c89a8a967320f9733c21996e5d5fd46b9a3c44ca1",
+      "views": [
+        "front"
+      ],
+      "boundsLocal": {
+        "x0": 180,
+        "y0": 40,
+        "x1": 440,
+        "y1": 385
+      },
+      "partCount": 8,
+      "partIds": [
+        "base",
+        "arm",
+        "stage",
+        "slide",
+        "eyepiece",
+        "body-tube",
+        "objective-lens",
+        "lamp"
+      ],
+      "ports": [
+        "eyepieceTop",
+        "objectiveTip",
+        "specimen",
+        "lamp"
+      ],
+      "labelAnchors": [],
+      "reviewState": "not-reviewed",
+      "licenceDeclared": null,
+      "provenanceDeclared": false,
+      "reference": "Original geometry authored in this repository. No third-party artwork.",
+      "partsJsonBytes": 1307,
+      "partsGzipBytes": 393
+    },
+    {
+      "id": "piston-crank",
+      "domain": "mechanical-engineering",
+      "entrySha256": "9947eb35ec52cfacc48acba19518e692923802f07d1ef87a07d08f26875a744c",
+      "views": [
+        "front"
+      ],
+      "boundsLocal": {
+        "x0": 250,
+        "y0": 95,
+        "x1": 351,
+        "y1": 380
+      },
+      "partCount": 10,
+      "partIds": [
+        "cylinder-left",
+        "cylinder-right",
+        "cylinder-head",
+        "crank-circle",
+        "crank-arm",
+        "connecting-rod",
+        "piston",
+        "wrist-pin",
+        "crank-pin",
+        "crank-shaft"
+      ],
+      "ports": [
+        "crankCentre",
+        "crankPin",
+        "wristPin"
+      ],
+      "labelAnchors": [],
+      "reviewState": "not-reviewed",
+      "licenceDeclared": null,
+      "provenanceDeclared": false,
+      "reference": "Original geometry authored in this repository. No third-party artwork.",
+      "partsJsonBytes": 1317,
+      "partsGzipBytes": 314
+    },
+    {
       "id": "series-circuit",
       "domain": "electricity",
       "entrySha256": "d3c1a2720608616d06d748604dca8415cae6612e475f6bb50dc80aa895265b80",
@@ -593,8 +789,8 @@
     }
   ],
   "totals": {
-    "assets": 14,
-    "partsJsonBytes": 25946,
-    "partsGzipBytesSum": 6915
+    "assets": 19,
+    "partsJsonBytes": 33741,
+    "partsGzipBytesSum": 9040
   }
 }

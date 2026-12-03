@@ -1,0 +1,310 @@
+{
+ "key": "microscope-schematic",
+ "domain": "laboratory",
+ "purpose": "Compound microscope schematic: eyepiece, body tube, objective lens, stage, slide, lamp, arm and base.",
+ "units": "logical units, y down; arbitrary schematic scale",
+ "views": [
+  "front"
+ ],
+ "regions": {
+  "frame": [
+   "base",
+   "arm"
+  ],
+  "stage": [
+   "stage",
+   "slide"
+  ],
+  "optics": [
+   "eyepiece",
+   "body-tube",
+   "objective-lens"
+  ],
+  "light": [
+   "lamp"
+  ]
+ },
+ "idMap": "base (rect), arm (path), stage (rect), slide (rect), eyepiece (path), body-tube (path), objective-lens (path), lamp (path)",
+ "ports": {
+  "eyepieceTop": [
+   278,
+   47
+  ],
+  "objectiveTip": [
+   316,
+   237
+  ],
+  "specimen": [
+   300,
+   266
+  ],
+  "lamp": [
+   300,
+   325
+  ]
+ },
+ "labelAnchors": {},
+ "simplifications": [
+  "Illustrative schematic; not to scale and not anatomically or engineering precise.",
+  "Original schematic geometry, not reviewed by a subject expert."
+ ],
+ "reference": "Original geometry authored in this repository. No third-party artwork.",
+ "reviewStatus": "not reviewed",
+ "parts": [
+  {
+   "id": "base",
+   "region": "frame",
+   "kind": "rect",
+   "geom": [
+    180,
+    355,
+    240,
+    30,
+    8
+   ],
+   "layer": 1,
+   "style": {
+    "color": "black",
+    "fill": "white",
+    "width": 3
+   }
+  },
+  {
+   "id": "arm",
+   "region": "frame",
+   "kind": "path",
+   "geom": [
+    [
+     [
+      0,
+      365,
+      355
+     ],
+     [
+      3,
+      440,
+      280,
+      425,
+      140,
+      335,
+      125
+     ]
+    ]
+   ],
+   "layer": 1,
+   "style": {
+    "color": "black",
+    "width": 18
+   }
+  },
+  {
+   "id": "stage",
+   "region": "stage",
+   "kind": "rect",
+   "geom": [
+    215,
+    270,
+    170,
+    14,
+    0
+   ],
+   "layer": 3,
+   "style": {
+    "color": "black",
+    "fill": "white",
+    "width": 3
+   }
+  },
+  {
+   "id": "slide",
+   "region": "stage",
+   "kind": "rect",
+   "geom": [
+    260,
+    262,
+    80,
+    8,
+    0
+   ],
+   "layer": 4,
+   "style": {
+    "color": "black",
+    "fill": "white",
+    "width": 3
+   }
+  },
+  {
+   "id": "eyepiece",
+   "region": "optics",
+   "kind": "path",
+   "geom": [
+    [
+     [
+      0,
+      255,
+      55
+     ],
+     [
+      1,
+      300,
+      40
+     ],
+     [
+      1,
+      311,
+      70
+     ],
+     [
+      1,
+      266,
+      85
+     ],
+     [
+      4
+     ]
+    ]
+   ],
+   "layer": 4,
+   "style": {
+    "color": "black",
+    "fill": "white",
+    "width": 3
+   }
+  },
+  {
+   "id": "body-tube",
+   "region": "optics",
+   "kind": "path",
+   "geom": [
+    [
+     [
+      0,
+      268,
+      82
+     ],
+     [
+      1,
+      312,
+      68
+     ],
+     [
+      1,
+      337,
+      170
+     ],
+     [
+      1,
+      293,
+      184
+     ],
+     [
+      4
+     ]
+    ]
+   ],
+   "layer": 3,
+   "style": {
+    "color": "black",
+    "fill": "white",
+    "width": 3
+   }
+  },
+  {
+   "id": "objective-lens",
+   "region": "optics",
+   "kind": "path",
+   "geom": [
+    [
+     [
+      0,
+      298,
+      184
+     ],
+     [
+      1,
+      332,
+      173
+     ],
+     [
+      1,
+      326,
+      235
+     ],
+     [
+      1,
+      306,
+      238
+     ],
+     [
+      4
+     ]
+    ]
+   ],
+   "layer": 4,
+   "style": {
+    "color": "black",
+    "fill": "white",
+    "width": 3
+   }
+  },
+  {
+   "id": "lamp",
+   "region": "light",
+   "kind": "path",
+   "geom": [
+    [
+     [
+      0,
+      330,
+      325
+     ],
+     [
+      3,
+      330,
+      317,
+      317,
+      311,
+      300,
+      311
+     ],
+     [
+      3,
+      283,
+      311,
+      270,
+      317,
+      270,
+      325
+     ],
+     [
+      3,
+      270,
+      333,
+      283,
+      339,
+      300,
+      339
+     ],
+     [
+      3,
+      317,
+      339,
+      330,
+      333,
+      330,
+      325
+     ],
+     [
+      4
+     ]
+    ]
+   ],
+   "layer": 2,
+   "style": {
+    "color": "black",
+    "fill": "white",
+    "width": 3
+   }
+  }
+ ]
+}

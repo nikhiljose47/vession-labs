@@ -323,6 +323,71 @@
 
         <h3>Timeline</h3>
         <ol class="timeline">
+          <li>
+            <details>
+              <summary><time datetime="2026-12-03">2026-12-03</time> Video export v0.2 (experimental)</summary>
+              <p><strong>Authoring only.</strong> Up to 4K, 24/30/60 fps, 16:9, 9:16 and 1:1; question pauses with answer reveal;
+                scripted interaction demonstrations; optional GPU 3D with vector fallback; parallel capture and hardware encoding
+                when available; scene or time-range export; SRT/VTT; loudness normalization; progress and cancel. Details and
+                limits in <code>docs/video-export.md</code>. No wire, schema or capability change.</p>
+              <p><strong>Limits.</strong> Tests NOT RUN. Not every size, shape or option has been tried.</p>
+            </details>
+          </li>
+          <li>
+            <details>
+              <summary><time datetime="2026-12-03">2026-12-03</time> Local MP4 export (experimental)</summary>
+              <p><strong>Authoring only.</strong> <code>npm run video</code> or the Console&rsquo;s Export MP4 button renders a
+                compiled lesson with the existing player in a local Chrome or Edge and encodes it with a locally installed FFmpeg
+                (720p or 1080p, default 30 fps, recorded narration when present). No wire, schema, capability or playback change.
+                Nothing is uploaded or published.</p>
+              <p><strong>Limits.</strong> Questions are not shown, interactions play their authored defaults, 3D uses the vector
+                renderer, and export is slower than real time. FFmpeg is not bundled. One silent 30-second lesson was exported at 720p; the narration path, the Console button and
+                tests are NOT RUN.</p>
+            </details>
+          </li>
+          <li>
+            <details>
+              <summary><time datetime="2026-12-03">2026-12-03</time> Reference image import (experimental)</summary>
+              <p><strong>Console and authoring.</strong> A PNG or JPEG becomes a draft scene: editable lines and shapes, a picture
+                layer for small or unfitted parts, or the picture itself. Preview, then import as a lesson or a new scene. No wire,
+                schema or capability change.</p>
+              <p><strong>Limits.</strong> Black-and-white line diagrams only for tracing; no text recognition; shapes are guesses;
+                imported pictures play in the local Console only until delivered as bundle assets. Tests and device review NOT RUN.</p>
+            </details>
+          </li>
+          <li>
+            <details>
+              <summary><time datetime="2026-12-03">2026-12-03</time> Simulation templates, view pan and temporary drawing (experimental)</summary>
+              <p><strong>Authoring.</strong> Twelve simulation templates for mechanics, circuits, statics and diffusion with bounded
+                parameters (<code>lessons/reference/sim-templates.mjs</code>). Beam and diffusion are pre-computed pictures, not live
+                simulations.</p>
+              <p><strong>Player.</strong> A zoomed diagram can be panned by dragging or Shift+Arrow. Hosts may opt in to temporary
+                freehand notes with undo and clear; the demo and Console do. No wire, schema or capability change.</p>
+              <p><strong>Limits.</strong> Notes are pointer only and never saved, graded or exported. Tests, browser, touch, stylus and
+                device review NOT RUN. The lessons are unreviewed.</p>
+            </details>
+          </li>
+          <li>
+            <details>
+              <summary><time datetime="2026-12-03">2026-12-03</time> Reusable object catalog and local asset import (experimental)</summary>
+              <p><strong>Authoring only.</strong> <code>npm run objects</code> lists, describes and instantiates eleven named objects
+                with bounded parameters and stable part paths, and imports local SVG, PNG and GLB files into a hash-deduplicated index
+                under <code>local/assets</code>. No wire, schema or capability change.</p>
+              <p><strong>Limits.</strong> Objects are illustrative schematics, not reviewed by a subject expert. Blender files must be
+                exported to GLB first, there is no automatic rasteriser or online provider, a model asset draws edges only, and the
+                Console has no asset picker. High-level tests of the catalog, import and CLI pass; browser review NOT RUN.</p>
+            </details>
+          </li>
+          <li>
+            <details>
+              <summary><time datetime="2026-12-03">2026-12-03</time> Choreography authoring helper (experimental)</summary>
+              <p><strong>Authoring only.</strong> <code>lessons/catalog/choreograph.mjs</code> lowers sequences, parallel groups,
+                named tracks, keyframes, markers, narration-cue timing, crank-slider, path morph, staged demonstrations, exploded views, gears, rolling, path motion and simple effects into
+                existing scene events, and refuses overlapping writes to one property. No wire, schema or capability change.</p>
+              <p><strong>Limits.</strong> Effects are illustrative shapes, not physics. Authored particle emitters, camera moves (framing is a report request only)
+                and word-level sync are not offered. The three examples compile; none has been watched. Tests NOT RUN.</p>
+            </details>
+          </li>
             <li>
               <details>
                 <summary><time datetime="2026-12-03">2026-12-03</time> Console guided creation flow (experimental)</summary>

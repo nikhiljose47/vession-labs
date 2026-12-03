@@ -1,0 +1,330 @@
+{
+ "key": "lung-schematic",
+ "domain": "biology",
+ "purpose": "Illustrative front view of the lungs with trachea, bronchi and lobe fissures (the right lung is on the viewer left).",
+ "units": "logical units, y down; arbitrary schematic scale",
+ "views": [
+  "front"
+ ],
+ "regions": {
+  "right-lung": [
+   "right-lung",
+   "right-horizontal-fissure",
+   "right-oblique-fissure"
+  ],
+  "left-lung": [
+   "left-lung",
+   "left-oblique-fissure"
+  ],
+  "airways": [
+   "trachea",
+   "right-bronchus",
+   "left-bronchus"
+  ]
+ },
+ "idMap": "right-lung (path), left-lung (path), right-horizontal-fissure (line), right-oblique-fissure (line), left-oblique-fissure (line), trachea (line), right-bronchus (line), left-bronchus (line)",
+ "ports": {
+  "tracheaTop": [
+   300,
+   55
+  ],
+  "carina": [
+   300,
+   150
+  ],
+  "rightLungCentre": [
+   210,
+   260
+  ],
+  "leftLungCentre": [
+   390,
+   260
+  ]
+ },
+ "labelAnchors": {},
+ "simplifications": [
+  "Illustrative schematic; not to scale and not anatomically or engineering precise.",
+  "Original schematic geometry, not reviewed by a subject expert."
+ ],
+ "reference": "Original geometry authored in this repository. No third-party artwork.",
+ "reviewStatus": "not reviewed",
+ "parts": [
+  {
+   "id": "right-lung",
+   "region": "right-lung",
+   "kind": "path",
+   "geom": [
+    [
+     [
+      0,
+      245,
+      110
+     ],
+     [
+      3,
+      263,
+      111,
+      275,
+      138,
+      280,
+      170
+     ],
+     [
+      3,
+      286,
+      202,
+      283,
+      271,
+      278,
+      300
+     ],
+     [
+      3,
+      273,
+      329,
+      270,
+      336,
+      250,
+      345
+     ],
+     [
+      3,
+      230,
+      354,
+      178,
+      368,
+      160,
+      355
+     ],
+     [
+      3,
+      142,
+      343,
+      138,
+      302,
+      140,
+      270
+     ],
+     [
+      3,
+      142,
+      238,
+      153,
+      192,
+      170,
+      165
+     ],
+     [
+      3,
+      188,
+      138,
+      227,
+      109,
+      245,
+      110
+     ],
+     [
+      4
+     ]
+    ]
+   ],
+   "layer": 1,
+   "style": {
+    "color": "black",
+    "fill": "white",
+    "width": 3
+   }
+  },
+  {
+   "id": "left-lung",
+   "region": "left-lung",
+   "kind": "path",
+   "geom": [
+    [
+     [
+      0,
+      355,
+      110
+     ],
+     [
+      3,
+      373,
+      109,
+      413,
+      138,
+      430,
+      165
+     ],
+     [
+      3,
+      448,
+      192,
+      458,
+      238,
+      460,
+      270
+     ],
+     [
+      3,
+      462,
+      302,
+      456,
+      343,
+      440,
+      355
+     ],
+     [
+      3,
+      424,
+      368,
+      380,
+      354,
+      365,
+      345
+     ],
+     [
+      3,
+      350,
+      336,
+      358,
+      313,
+      350,
+      300
+     ],
+     [
+      3,
+      343,
+      287,
+      325,
+      287,
+      320,
+      265
+     ],
+     [
+      3,
+      315,
+      243,
+      316,
+      196,
+      322,
+      170
+     ],
+     [
+      3,
+      328,
+      144,
+      337,
+      111,
+      355,
+      110
+     ],
+     [
+      4
+     ]
+    ]
+   ],
+   "layer": 1,
+   "style": {
+    "color": "black",
+    "fill": "white",
+    "width": 3
+   }
+  },
+  {
+   "id": "right-horizontal-fissure",
+   "region": "right-lung",
+   "kind": "line",
+   "geom": [
+    157,
+    210,
+    279,
+    220
+   ],
+   "layer": 2,
+   "style": {
+    "color": "black",
+    "width": 3
+   }
+  },
+  {
+   "id": "right-oblique-fissure",
+   "region": "right-lung",
+   "kind": "line",
+   "geom": [
+    143,
+    250,
+    255,
+    342
+   ],
+   "layer": 2,
+   "style": {
+    "color": "black",
+    "width": 3
+   }
+  },
+  {
+   "id": "left-oblique-fissure",
+   "region": "left-lung",
+   "kind": "line",
+   "geom": [
+    440,
+    190,
+    362,
+    340
+   ],
+   "layer": 2,
+   "style": {
+    "color": "black",
+    "width": 3
+   }
+  },
+  {
+   "id": "trachea",
+   "region": "airways",
+   "kind": "line",
+   "geom": [
+    300,
+    55,
+    300,
+    150
+   ],
+   "layer": 3,
+   "style": {
+    "color": "black",
+    "width": 10
+   }
+  },
+  {
+   "id": "right-bronchus",
+   "region": "airways",
+   "kind": "line",
+   "geom": [
+    300,
+    150,
+    238,
+    205
+   ],
+   "layer": 3,
+   "style": {
+    "color": "black",
+    "width": 7
+   }
+  },
+  {
+   "id": "left-bronchus",
+   "region": "airways",
+   "kind": "line",
+   "geom": [
+    300,
+    150,
+    368,
+    210
+   ],
+   "layer": 3,
+   "style": {
+    "color": "black",
+    "width": 6
+   }
+  }
+ ]
+}

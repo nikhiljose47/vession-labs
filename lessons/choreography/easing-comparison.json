@@ -1,0 +1,216 @@
+{
+  "schemaVersion": 1,
+  "metadata": {
+    "lessonId": "a05-easing-comparison",
+    "revision": 1,
+    "title": "Four easings, one distance",
+    "locale": "en-IN",
+    "classLevel": 10,
+    "subject": "Mechanical engineering",
+    "chapter": "Motion",
+    "division": "A",
+    "objectives": [
+      "Compare how easing changes motion over equal time"
+    ],
+    "sourceRefs": [
+      "Illustrative A05 authoring example; unreviewed schematic"
+    ],
+    "layout": 0
+  },
+  "main": [
+    "s1"
+  ],
+  "scenes": [
+    {
+      "id": "s1",
+      "title": "Four easings, one distance",
+      "durationTicks": 1,
+      "view": [
+        700,
+        420
+      ],
+      "events": [
+        {
+          "tick": 0,
+          "op": "ADD",
+          "id": "label-linear",
+          "kind": "diagramText",
+          "geom": [
+            70,
+            80,
+            "linear",
+            0
+          ],
+          "layer": 10
+        },
+        {
+          "tick": 0,
+          "op": "ADD",
+          "id": "dot-linear",
+          "kind": "circle",
+          "geom": [
+            150,
+            80,
+            16
+          ],
+          "style": {
+            "fill": "black"
+          }
+        },
+        {
+          "tick": 0,
+          "op": "ADD",
+          "id": "label-in",
+          "kind": "diagramText",
+          "geom": [
+            70,
+            160,
+            "in",
+            0
+          ],
+          "layer": 10
+        },
+        {
+          "tick": 0,
+          "op": "ADD",
+          "id": "dot-in",
+          "kind": "circle",
+          "geom": [
+            150,
+            160,
+            16
+          ],
+          "style": {
+            "fill": "black"
+          }
+        },
+        {
+          "tick": 0,
+          "op": "ADD",
+          "id": "label-out",
+          "kind": "diagramText",
+          "geom": [
+            70,
+            240,
+            "out",
+            0
+          ],
+          "layer": 10
+        },
+        {
+          "tick": 0,
+          "op": "ADD",
+          "id": "dot-out",
+          "kind": "circle",
+          "geom": [
+            150,
+            240,
+            16
+          ],
+          "style": {
+            "fill": "black"
+          }
+        },
+        {
+          "tick": 0,
+          "op": "ADD",
+          "id": "label-smooth",
+          "kind": "diagramText",
+          "geom": [
+            70,
+            320,
+            "smooth",
+            0
+          ],
+          "layer": 10
+        },
+        {
+          "tick": 0,
+          "op": "ADD",
+          "id": "dot-smooth",
+          "kind": "circle",
+          "geom": [
+            150,
+            320,
+            16
+          ],
+          "style": {
+            "fill": "black"
+          }
+        }
+      ],
+      "choreography": {
+        "preset": "technical",
+        "steps": {
+          "seq": [
+            {
+              "delay": 10
+            },
+            {
+              "marker": "go"
+            },
+            {
+              "par": [
+                {
+                  "tween": {
+                    "target": "dot-linear",
+                    "property": "translate",
+                    "to": [
+                      440,
+                      0
+                    ],
+                    "duration": 30,
+                    "easing": "linear"
+                  }
+                },
+                {
+                  "tween": {
+                    "target": "dot-in",
+                    "property": "translate",
+                    "to": [
+                      440,
+                      0
+                    ],
+                    "duration": 30,
+                    "easing": "in"
+                  }
+                },
+                {
+                  "tween": {
+                    "target": "dot-out",
+                    "property": "translate",
+                    "to": [
+                      440,
+                      0
+                    ],
+                    "duration": 30,
+                    "easing": "out"
+                  }
+                },
+                {
+                  "tween": {
+                    "target": "dot-smooth",
+                    "property": "translate",
+                    "to": [
+                      440,
+                      0
+                    ],
+                    "duration": 30,
+                    "easing": "smooth"
+                  }
+                }
+              ]
+            },
+            {
+              "delay": 15
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "questions": [],
+  "assets": [],
+  "simulations": [],
+  "narration": []
+}

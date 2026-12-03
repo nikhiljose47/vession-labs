@@ -13,7 +13,7 @@ const $ = (id) => document.getElementById(id);
 const state = { ref: null, selection: 0, player: null, previewBundle: null, shotUrl: null };
 let audio = null;
 let audioRef = null;
-const BUSY_BUTTONS = ['audio-plan', 'inspect', 'doctor', 'validate', 'compile', 'cplay', 'rebuild', 'review', 'analyze', 'create', 'load', 'save'];
+const BUSY_BUTTONS = ['audio-plan', 'inspect', 'doctor', 'validate', 'compile', 'cplay', 'rebuild', 'review', 'analyze', 'create', 'load', 'save', 'export-video'];
 
 async function api(path, body) {
   const options = body === undefined
@@ -26,7 +26,7 @@ async function api(path, body) {
     throw new Error(message);
   }
   const [route] = path.split('?', 1);
-  return route === '/api/shot' || route === '/api/output' ? response.blob() : response.json();
+  return route === '/api/shot' || route === '/api/output' || route.startsWith('/api/image-asset') ? response.blob() : response.json();
 }
 
 function dlgSay(text, kind = '') {
@@ -149,7 +149,7 @@ function groupPlayerControls() {
   controls.replaceChildren(
     make('Timeline', [seek, time]),
     make('Playback', [byText('Previous scene'), byText('−10 sec'), byText('Play') ?? kids.find((k) => k.tagName === 'BUTTON' && /^(Play|Pause)/.test(k.textContent)), byText('Restart'), byText('+10 sec'), byText('Next scene')]),
-    make('View', [speed, byText('Reset view'), byText('Full screen')]),
+    make('View', [speed, ...['Zoom out', 'Zoom in', 'Reset view', 'Draw', 'Undo stroke', 'Clear drawing', 'Full screen'].map(byText)]),
     make('Narration', [voice, mute, ...rest]),
   );
   // Footer: the controls live in the dialog footer, not over the board. Moved, so listeners survive.
@@ -167,7 +167,14 @@ function clearPreview() {
 
 function mountPreview(lesson, options = {}, bundle = null) {
   clearPreview();
-  state.player = mountPlayer($('player'), lesson, { ...options, loadGpu: () => import('@vession/gpu3d'), fullscreenTarget: playerWindow });
+  // Local imported pictures, looked up by the hash the lesson declares; the player verifies the bytes.
+  const resolveImageAsset = async (id) => {
+    const asset = lesson.assets.find((a) => a.id === id);
+    if (!asset) return null;
+    const sha = Array.from(asset.sha256, (b) => b.toString(16).padStart(2, '0')).join('');
+    try { return new Uint8Array(await (await api(`/api/image-asset?sha=${sha}`)).arrayBuffer()); } catch { return null; }
+  };
+  state.player = mountPlayer($('player'), lesson, { resolveImageAsset, ...options, annotation: true, loadGpu: () => import('@vession/gpu3d'), fullscreenTarget: playerWindow });
   state.previewBundle = bundle;
   groupPlayerControls();
   $('preview-empty').hidden = true;
@@ -561,6 +568,18 @@ async function runSelected() {
   if (job?.exitCode === 0) await preview(ref, selection);
 }
 $('cplay').addEventListener('click', runSelected);
+$('export-video').addEventListener('click', async () => {
+  const ref = ensureLesson();
+  if (!ref) return;
+  closePlayer();
+  $('output').scrollIntoView({ block: 'nearest' });
+  await runJob({ action: 'export-video', ref, resolution: $('video-res').value, preset: $('video-preset').value,
+    aspect: $('video-aspect').value, fps: $('video-fps').value, scenes: $('video-scenes').value });
+});
+$('cancel-video').addEventListener('click', async () => {
+  try { await api('/api/cancel', {}); say('Cancelling the export…'); }
+  catch (error) { say(error.message, 'bad'); }
+});
 $('rebuild').addEventListener('click', runSelected);
 
 // The existing JSON flow stays available; this panel imports only checked VSI/1 as canonical source.
@@ -1442,3 +1461,66 @@ $('dev-copy')?.addEventListener('click', async () => {
   catch { $('dev-msg').textContent = 'Copying was refused by the browser.'; }
 });
 void refreshDev();
+
+// --- reference image import (A07, experimental) ------------------------------------------------------
+
+const imageSay = (text) => { $('image-status').textContent = text; };
+const toBase64 = (bytes) => { let s = ''; for (let i = 0; i < bytes.length; i += 32768) s += String.fromCharCode(...bytes.subarray(i, i + 32768)); return window.btoa(s); };
+let imageSourceUrl = null;
+
+async function imageRequest(save) {
+  const file = $('image-file').files[0];
+  if (!file) throw new Error('Choose a PNG or JPEG image.');
+  if (file.size > 5_000_000) throw new Error('The image is larger than 5 MB.');
+  // A bounded PNG copy for tracing, drawn on white. The original is kept unchanged as the reference.
+  const bitmap = await window.createImageBitmap(file);
+  const scale = Math.min(1, 1000 / Math.max(bitmap.width, bitmap.height));
+  const canvas = document.createElement('canvas');
+  canvas.width = Math.max(1, Math.round(bitmap.width * scale));
+  canvas.height = Math.max(1, Math.round(bitmap.height * scale));
+  const context = canvas.getContext('2d');
+  context.fillStyle = '#ffffff';
+  context.fillRect(0, 0, canvas.width, canvas.height);
+  context.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+  const copy = await new Promise((done) => canvas.toBlob(done, 'image/png'));
+  // Labels are typed as: text | x | y | width | height  (original image pixels)
+  const texts = $('image-labels').value.split('\n').filter((line) => line.trim()).map((line) => {
+    const [text, ...box] = line.split('|');
+    return { text: text.trim(), box: box.map((v) => Number(v.trim())) };
+  });
+  const threshold = $('image-threshold').value.trim();
+  const original = new Uint8Array(await file.arrayBuffer());
+  const png = original[0] === 0x89;
+  return {
+    data: toBase64(original),
+    // PNG originals are traced directly (8-bit RGB/RGBA only); the copy is for JPEG.
+    processing: png ? null : toBase64(new Uint8Array(await copy.arrayBuffer())),
+    mode: $('image-mode').value, alt: $('image-alt').value, texts,
+    threshold: threshold ? Number(threshold) : null,
+    source: $('image-source').value.trim(), licence: $('image-licence').value.trim(),
+    into: save && $('image-append').checked ? state.ref : null, save,
+  };
+}
+
+async function imageRun(save) {
+  try {
+    imageSay('Converting...');
+    const reply = await api('/api/image-convert', await imageRequest(save));
+    const r = reply.result;
+    imageSay(`${r.applied}: ${r.editableCount} editable shape(s), picture layer ${r.residualRaster ? 'yes' : 'no'}.${reply.ref ? ` Imported as ${reply.ref} (draft, not reviewed).` : ''}`);
+    $('image-warnings').replaceChildren(...r.warnings.map((w) => { const li = document.createElement('li'); li.textContent = w; return li; }));
+    if (reply.ref) { await refreshLessons(reply.ref); await openLesson(reply.ref); }
+    mountPreview(decodeLessonStrict(Uint8Array.from(atob(reply.ves), (c) => c.charCodeAt(0))));
+    if (!reply.ref) $('win-name').textContent = 'Player - image preview (not imported)';
+  } catch (error) { imageSay(error.message); }
+}
+
+$('image-file').addEventListener('change', () => {
+  if (imageSourceUrl) URL.revokeObjectURL(imageSourceUrl);
+  const file = $('image-file').files[0];
+  imageSourceUrl = file ? URL.createObjectURL(file) : null;
+  $('image-original').hidden = !file;
+  if (file) $('image-original').src = imageSourceUrl;
+});
+$('image-preview').addEventListener('click', () => imageRun(false));
+$('image-import').addEventListener('click', () => imageRun(true));

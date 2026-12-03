@@ -1,0 +1,591 @@
+#!/usr/bin/env node
+/**
+ * Export a compiled lesson as MP4 (authoring tool; never shipped, nothing is uploaded or published).
+ *
+ * The existing player draws every frame: headless Chrome or Edge seeks it to the frame's lesson time and a
+ * local FFmpeg encodes the pictures. No wall-clock recording and no second renderer.
+ */
+import { spawn, spawnSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
+import { createReadStream, existsSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { createServer } from 'node:http';
+import { availableParallelism, tmpdir } from 'node:os';
+import { basename, dirname, extname, join, resolve, sep } from 'node:path';
+import { once } from 'node:events';
+import { fileURLToPath } from 'node:url';
+import { parseArgs } from 'node:util';
+import { decodeLessonStrict } from '../../packages/codec/dist/index.js';
+import { Op } from '../../packages/protocol/dist/index.js';
+import { BrowserSession, findBrowser } from '../caretaker/dist/cdp.js';
+
+const ROOT = fileURLToPath(new URL('../..', import.meta.url));
+/** Short side in pixels; the board is always laid out with a 720 px short side and scaled up. */
+const SIZES = { '720p': 720, '1080p': 1080, '1440p': 1440, '4k': 2160 };
+const ASPECTS = { '16:9': [1280, 720], '9:16': [720, 1280], '1:1': [720, 720] };
+const QUALITY = { small: 27, standard: 21, high: 17 };
+const PRESETS = { preview: { resolution: '720p', fps: '24', quality: 'small' }, final: { resolution: '1080p', fps: '30', quality: 'high' } };
+const DEFAULT_MAX_MINUTES = 30;
+const HARD_MAX_MINUTES = 180;
+const MAX_ASSET_BYTES = 10_000_000;
+const AUDIO_KIND = 2;
+const RATE = 48_000;
+const WINDOW = 48; // frames that may be captured ahead of the encoder
+
+const USAGE = `Usage: npm run video -- <lesson.ves> [options]
+  --out <file.mp4>        default: local/video/<name>-<resolution>.mp4
+  --preset <p>            preview (720p24, small) or final (1080p30, high)
+  --resolution <r>        720p, 1080p, 1440p or 4k (default 1080p)
+  --aspect <a>            16:9, 9:16 or 1:1 (default 16:9)
+  --fps <n>               24, 30 or 60 (default 30)
+  --quality <q>           small, standard or high
+  --renderer <r>          auto (GPU for 3D, else vector), gpu or vector (default auto)
+  --encoder <e>           auto, nvenc, qsv, mf or x264 (default auto)
+  --workers <n>           parallel capture browsers, 1-8
+  --think <s>             seconds a question waits before the answer (default 5)
+  --reveal <s>            seconds the answer stays (default 4)
+  --demo <s>              seconds for each interaction demonstration (default 5)
+  --no-questions          do not pause for questions
+  --no-demos              do not demonstrate interactions
+  --scenes <n|a-b>        export only these scenes (1-based)
+  --from <s> --to <s>     export a lesson time range
+  --split-scenes          one file per scene
+  --subtitles <f>         srt, vtt or both, written beside the video
+  --no-captions           do not draw captions into the picture
+  --silent                leave out recorded narration
+  --no-normalize          do not normalize loudness
+  --max-minutes <n>       refuse longer videos (default 30, at most 180)
+  --assets <dir>          hashed asset folder (default: assets/ beside the lesson)
+  --overwrite             replace existing output files
+  --stdin-cancel          stop cleanly when "cancel" arrives on stdin
+  --check                 report what would be exported and whether the tools are present
+FFmpeg: put ffmpeg on PATH, or set VESSION_FFMPEG. Browser: Chrome or Edge, or set VESSION_BROWSER.
+`;
+
+class ExportError extends Error {}
+const refuse = (message) => { throw new ExportError(message); };
+
+function readAsset(dir, asset) {
+  const hash = Buffer.from(asset.sha256).toString('hex');
+  const path = join(dir, hash);
+  if (!existsSync(path)) return null;
+  if (statSync(path).size !== asset.sizeBytes || asset.sizeBytes > MAX_ASSET_BYTES) refuse(`asset ${asset.id} has the wrong size`);
+  const bytes = readFileSync(path);
+  if (createHash('sha256').update(bytes).digest('hex') !== hash) refuse(`asset ${asset.id} failed its integrity check`);
+  return { bytes, path };
+}
+
+/** When each narration cue is heard, following the player: in a scene, the first listed cue covering a moment wins. */
+function cueSegments(lesson, sceneList) {
+  const segments = [];
+  for (const { scene, start } of sceneList) {
+    const taken = [];
+    for (const cue of lesson.narration.filter((c) => c.sceneId === scene.id)) {
+      const end = Math.min(scene.durationTicks, cue.startTick + cue.durationTicks);
+      let free = [[cue.startTick, end]];
+      for (const [a, b] of taken) free = free.flatMap(([s, e]) => [[s, Math.min(e, a)], [Math.max(s, b), e]]).filter(([s, e]) => e > s);
+      taken.push([cue.startTick, end]);
+      for (const [s, e] of free) {
+        segments.push({ assetId: cue.audioAssetId, text: lesson.strings[cue.textStringId] ?? '', at: start + s / 10, from: (cue.offsetTicks + s - cue.startTick) / 10, length: (e - s) / 10 });
+      }
+    }
+  }
+  return segments.sort((a, b) => a.at - b.at);
+}
+
+/** Questions and interactions become pauses in the video, at the lesson time where the player meets them. */
+function findHolds(lesson, sceneList, options) {
+  const holds = [];
+  for (const { scene, start } of sceneList) {
+    for (const event of scene.events) {
+      const at = start + event.tick / 10;
+      if (event.opcode === Op.QUESTION_SHOW && options.questions) {
+        const q = lesson.questions.find((item) => item.id === event.fields[0]);
+        if (!q) continue;
+        const choices = q.optionStringIds.map((id) => lesson.strings[id] ?? '');
+        const right = choices.length ? [q.correct].flat() : [];
+        const answer = choices.length ? right.map((i) => choices[i]).join('; ') : String(q.correct[0] / 1000);
+        holds.push({ kind: 'question', at, seconds: options.think + options.reveal, think: options.think,
+          card: { prompt: lesson.strings[q.promptStringId] ?? '', choices, right, answer, explanation: lesson.strings[q.explanationStringId] ?? '' } });
+      } else if (event.opcode === Op.INTERACT && options.demos) {
+        holds.push({ kind: 'demo', at, seconds: options.demo, id: event.fields[0], prompt: lesson.strings[event.fields[4]] ?? '' });
+      }
+    }
+  }
+  return holds.sort((a, b) => a.at - b.at);
+}
+
+/** The output timeline: stretches of lesson playback with the pauses between them. */
+function buildTimeline(holds, from, to) {
+  const parts = [];
+  let lesson = from;
+  let out = 0;
+  for (const hold of holds.filter((h) => h.at >= from && h.at < to)) {
+    if (hold.at > lesson) { parts.push({ kind: 'play', out, from: lesson, seconds: hold.at - lesson }); out += hold.at - lesson; lesson = hold.at; }
+    parts.push({ ...hold, out });
+    out += hold.seconds;
+  }
+  if (to > lesson) { parts.push({ kind: 'play', out, from: lesson, seconds: to - lesson }); out += to - lesson; }
+  return { parts, seconds: out };
+}
+
+/** Move cue segments onto the output timeline; narration waits while the picture is paused. */
+function placeCues(segments, parts) {
+  const placed = [];
+  for (const part of parts.filter((p) => p.kind === 'play')) {
+    for (const s of segments) {
+      const a = Math.max(s.at, part.from);
+      const b = Math.min(s.at + s.length, part.from + part.seconds);
+      if (b - a > 0.001) placed.push({ ...s, at: part.out + a - part.from, from: s.from + a - s.at, length: b - a });
+    }
+  }
+  return placed.sort((a, b) => a.at - b.at);
+}
+
+/** One mono WAV as long as the video, with short fades at cue edges so cuts do not click. */
+function mixAudio(ffmpeg, segments, files, seconds, out) {
+  const samples = Math.round(seconds * RATE);
+  const mix = Buffer.alloc(44 + samples * 2);
+  const decoded = new Map();
+  for (const segment of segments) {
+    let pcm = decoded.get(segment.assetId);
+    if (!pcm) {
+      const run = spawnSync(ffmpeg, ['-nostdin', '-v', 'error', '-protocol_whitelist', 'file,pipe', '-i', files.get(segment.assetId), '-vn', '-ac', '1', '-ar', String(RATE), '-f', 's16le', '-'],
+        { windowsHide: true, maxBuffer: 200_000_000, timeout: 300_000 });
+      if (run.error || run.status !== 0) refuse(`recording ${segment.assetId} could not be decoded; use --silent to export without narration`);
+      pcm = run.stdout;
+      decoded.set(segment.assetId, pcm);
+    }
+    const from = Math.round(segment.from * RATE);
+    const to = Math.round(segment.at * RATE);
+    const count = Math.max(0, Math.min(Math.round(segment.length * RATE), Math.floor(pcm.length / 2) - from, samples - to));
+    const fade = Math.min(Math.round(RATE * 0.008), Math.floor(count / 2));
+    for (let i = 0; i < count; i++) {
+      const gain = fade ? Math.min(1, i / fade, (count - 1 - i) / fade) : 1;
+      mix.writeInt16LE(Math.round(pcm.readInt16LE((from + i) * 2) * gain), 44 + (to + i) * 2);
+    }
+  }
+  mix.write('RIFF', 0); mix.writeUInt32LE(36 + samples * 2, 4); mix.write('WAVEfmt ', 8); mix.writeUInt32LE(16, 16);
+  mix.writeUInt16LE(1, 20); mix.writeUInt16LE(1, 22); mix.writeUInt32LE(RATE, 24); mix.writeUInt32LE(RATE * 2, 28);
+  mix.writeUInt16LE(2, 32); mix.writeUInt16LE(16, 34); mix.write('data', 36); mix.writeUInt32LE(samples * 2, 40);
+  writeFileSync(out, mix);
+}
+
+function subtitleText(cues, vtt) {
+  const two = (n) => String(n).padStart(2, '0');
+  const stamp = (seconds) => {
+    const ms = Math.round(seconds * 1000);
+    return `${two(Math.floor(ms / 3_600_000))}:${two(Math.floor(ms / 60_000) % 60)}:${two(Math.floor(ms / 1000) % 60)}${vtt ? '.' : ','}${String(ms % 1000).padStart(3, '0')}`;
+  };
+  const clean = (text) => {
+    const flat = text.replace(/\s+/g, ' ').trim();
+    return vtt ? flat.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;') : flat.replaceAll('-->', '->');
+  };
+  const blocks = cues.filter((c) => c.text.trim()).map((c, i) => `${i + 1}\n${stamp(c.at)} --> ${stamp(c.at + c.length)}\n${clean(c.text)}\n`);
+  return `${vtt ? 'WEBVTT\n\n' : ''}${blocks.join('\n')}`;
+}
+
+function page(captions, [width, height]) {
+  const caption = captions ? (height > width ? 150 : 64) : 0;
+  return `<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>export</title>
+<style>
+html,body{margin:0;padding:0;width:${width}px;height:${height}px;overflow:hidden;background:#fff;color:#000;font:16px/1.5 system-ui,sans-serif}
+#player .vession-player{margin:0;padding:0;border:0;width:${width}px;max-width:none}
+#player .vession-player>:not(.vp-stage):not(.vp-caption):not(style){display:none!important}
+#player .vp-stage{height:${height - caption}px!important;min-height:0;border:0;margin:0}
+#player .vp-caption{height:${caption}px;margin:0;padding:0 32px;overflow:hidden;display:${captions ? 'flex' : 'none'}!important;align-items:center;justify-content:center;text-align:center;font-size:20px;line-height:1.35}
+#card{position:fixed;left:5%;right:5%;bottom:${caption + 16}px;max-height:60%;overflow:hidden;background:#fff;color:#000;border:2px solid #000;border-radius:8px;padding:14px 20px;font-size:20px;line-height:1.35;z-index:10}
+#card[hidden],#pointer[hidden]{display:none}#card h2{font-size:22px;margin:0 0 8px}#card p{margin:4px 0}#card .right{font-weight:700;text-decoration:underline}
+#pointer{position:fixed;width:36px;height:36px;margin:-18px 0 0 -18px;border:4px solid #0057b8;border-radius:50%;box-shadow:0 0 0 3px #fff;z-index:11;pointer-events:none}
+*{transition:none!important;animation:none!important;caret-color:transparent}
+</style>
+<script type="importmap">{"imports":{"katex":"/node_modules/katex/dist/katex.mjs","three":"/node_modules/three/build/three.module.js","three/addons/":"/node_modules/three/examples/jsm/","@vession/codec":"/packages/codec/dist/index.js","@vession/player":"/packages/player/dist/index.js","@vession/runtime":"/packages/runtime/dist/index.js","@vession/protocol":"/packages/protocol/dist/index.js","@vession/gpu3d":"/packages/gpu3d/dist/index.js"}}</script>
+<div id="player"></div><div id="card" hidden></div><div id="pointer" hidden></div><script type="module" src="/page.js"></script>`;
+}
+
+const PAGE_JS = `import { decodeLessonStrict } from '@vession/codec';
+import { mountPlayer } from '@vession/player';
+const errors = [];
+const paint = () => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
+window.addEventListener('error', (e) => errors.push(e.message));
+window.addEventListener('unhandledrejection', (e) => errors.push(String(e.reason)));
+const card = document.getElementById('card');
+const pointer = document.getElementById('pointer');
+const line = (tag, text, cls) => { const el = document.createElement(tag); el.textContent = text; if (cls) el.className = cls; card.append(el); };
+async function start() {
+  const lesson = decodeLessonStrict(new Uint8Array(await (await fetch('/lesson.ves')).arrayBuffer()));
+  const host = document.getElementById('player');
+  host.addEventListener('error', (e) => errors.push(e.detail?.message ?? 'player error'));
+  host.addEventListener('asseterror', (e) => errors.push(e.detail?.message ?? 'asset error'));
+  const asset = async (id) => { const r = await fetch('/asset/' + id); if (!r.ok) throw new Error('missing asset ' + id); return new Uint8Array(await r.arrayBuffer()); };
+  const gpu = new URLSearchParams(location.search).get('gpu') === '1';
+  const player = mountPlayer(host, lesson, { reducedMotion: false, resolveImageAsset: asset, resolveModelAsset: asset, ...(gpu ? { loadGpu: () => import('@vession/gpu3d') } : {}) });
+  await document.fonts.ready;
+  const busy = () => player.pendingImageUrls.size + player.pendingModels.size > 0 || player.gpuState === 'loading'
+    || [...(player.gpu?.models?.entries?.values() ?? [])].some((m) => m.state === 'loading');
+  const settle = async () => {
+    await paint();
+    // Images, models and the GPU adapter load on first sight; never record a half-drawn frame.
+    for (let i = 0; busy(); i++) { if (i > 900) throw new Error('an asset did not finish loading'); await paint(); }
+    await Promise.all([...document.images].map((image) => image.decode().catch(() => {})));
+    if (errors.length) throw new Error(errors.join('; '));
+  };
+  const clear = () => { card.hidden = true; pointer.hidden = true; card.replaceChildren(); };
+  const seek = async (seconds) => { clear(); await player.seek(seconds); await settle(); };
+  window.__frame = async (seconds) => { await seek(seconds); return player.gpuState; };
+  window.__question = (q, revealed, left) => {
+    card.replaceChildren(); card.hidden = false;
+    line('h2', q.prompt);
+    q.choices.forEach((text, i) => {
+      const right = revealed && q.right.includes(i);
+      line('p', String.fromCharCode(65 + i) + '. ' + text + (right ? '  (correct)' : ''), right ? 'right' : '');
+    });
+    if (revealed) { line('p', 'Answer: ' + q.answer, 'right'); line('p', q.explanation); }
+    else line('p', 'Pause and think: ' + left);
+    return paint();
+  };
+
+  // Demonstrations drive the player's own interaction controller, so every result shown is the authored one.
+  let demo = null;
+  const element = (id) => player.stage.querySelector('[data-object-id="' + id + '"]');
+  window.__demoStart = async (seconds, id, prompt) => {
+    await seek(seconds);
+    const frame = player.interactionFrame;
+    const d = frame.state.interactions.find((item) => item.id === id);
+    demo = { d, prompt, done: 0, message: '' };
+    if (d) player.interaction.update(frame.sceneId, [d], d.id, () => true);
+  };
+  window.__demo = async (progress) => {
+    const d = demo.d;
+    const click = (el) => el?.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    const key = (el) => el?.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true, cancelable: true }));
+    // mode: 1 tap, 2 drag, 3 drag and drop, 4 reveal, 5 chord, 6 rotate, 7 pick face, 8 parameter
+    const steps = !d ? [] : d.mode === 1 || d.mode === 4 ? [[0.4, () => click(element(d.objectId))]]
+      : d.mode === 3 ? [[0.3, () => click(element(d.objectId))], [0.65, () => click(element(d.targetId))]]
+      : [0.3, 0.4, 0.5, 0.6, 0.7].map((at) => [at, () => key(element(d.objectId))]);
+    while (demo.done < steps.length && progress >= steps[demo.done][0]) steps[demo.done++][1]();
+    const bar = player.interaction.message?.textContent ?? '';
+    if (bar && bar !== demo.prompt && demo.done) demo.message = bar;
+    card.replaceChildren(); card.hidden = false;
+    line('h2', 'Try it: ' + demo.prompt);
+    if (demo.message) line('p', demo.message);
+    const live = d && element(d.objectId);
+    pointer.hidden = !live;
+    if (live) {
+      const centre = (el) => { const r = el.getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; };
+      let [x, y] = centre(live);
+      const goal = d.mode === 3 ? element(d.targetId) : null;
+      if (goal && progress > 0.35) { const [gx, gy] = centre(goal); const t = Math.min(1, (progress - 0.35) / 0.3); x += (gx - x) * t; y += (gy - y) * t; }
+      pointer.style.left = x + 'px'; pointer.style.top = y + 'px';
+    }
+    await settle();
+  };
+}
+window.__ready = start().then(() => '', (e) => String(e?.message ?? e));
+`;
+
+async function serve(lessonBytes, assets, captions, layout) {
+  let port = 0;
+  const server = createServer((request, response) => {
+    const send = (status, type, body) => { response.writeHead(status, { 'Content-Type': type, 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' }); response.end(body); };
+    if (request.method !== 'GET' || request.headers.host !== `127.0.0.1:${port}`) return send(403, 'text/plain', 'refused');
+    const pathname = new URL(request.url, 'http://127.0.0.1').pathname;
+    if (pathname === '/') return send(200, 'text/html; charset=utf-8', page(captions, layout));
+    if (pathname === '/page.js') return send(200, 'text/javascript', PAGE_JS);
+    if (pathname === '/lesson.ves') return send(200, 'application/octet-stream', lessonBytes);
+    const asset = /^\/asset\/(\d+)$/.exec(pathname);
+    if (asset) { const bytes = assets.get(Number(asset[1])); return bytes ? send(200, 'application/octet-stream', bytes) : send(404, 'text/plain', 'no'); }
+    if (pathname !== '/node_modules/katex/dist/katex.mjs' && !/^\/node_modules\/three\/(build|examples\/jsm)\/[A-Za-z0-9_./-]+\.js$/.test(pathname)
+      && !/^\/packages\/(protocol|codec|runtime|player|gpu3d)\/dist\/[A-Za-z0-9_./-]+\.m?js$/.test(pathname)) return send(404, 'text/plain', 'no');
+    const path = resolve(ROOT, pathname.slice(1));
+    if (!path.startsWith(resolve(ROOT) + sep) || !existsSync(path)) return send(404, 'text/plain', 'no');
+    response.writeHead(200, { 'Content-Type': 'text/javascript' });
+    createReadStream(path).pipe(response);
+  });
+  await new Promise((done, fail) => { server.once('error', fail); server.listen(0, '127.0.0.1', done); });
+  port = server.address().port;
+  return { url: `http://127.0.0.1:${port}/`, close: () => { server.closeAllConnections(); server.close(); } };
+}
+
+/** The first working H.264 encoder: a listed hardware encoder can still fail without its driver, so each is tried. */
+function pickEncoder(ffmpeg, wanted, crf, fast) {
+  const options = {
+    nvenc: ['-c:v', 'h264_nvenc', '-preset', fast ? 'p2' : 'p5', '-rc', 'vbr', '-cq', String(crf + 2), '-b:v', '0'],
+    qsv: ['-c:v', 'h264_qsv', '-global_quality', String(crf + 2)],
+    mf: ['-c:v', 'h264_mf', '-rate_control', 'quality', '-quality', String(100 - crf * 2)],
+    x264: ['-c:v', 'libx264', '-preset', fast ? 'veryfast' : 'medium', '-crf', String(crf)],
+  };
+  for (const name of wanted === 'auto' ? ['nvenc', 'qsv', 'x264'] : [wanted]) {
+    const probe = spawnSync(ffmpeg, ['-v', 'error', '-f', 'lavfi', '-i', 'color=s=1280x720:d=0.2', '-pix_fmt', 'yuv420p', ...options[name], '-f', 'null', '-'], { windowsHide: true, timeout: 30_000 });
+    if (probe.status === 0) return { name, args: options[name] };
+  }
+  return null;
+}
+
+/** Capture one output range and encode it. A work unit is one playback frame, or a whole pause (it has state). */
+async function render(job, timeline, out, cues) {
+  const { fps, pixels, layout, ffmpeg } = job;
+  const frames = Math.ceil(timeline.seconds * fps - 1e-6);
+  const seconds = frames / fps;
+  const units = [];
+  let next = 0;
+  timeline.parts.forEach((part, index) => {
+    const end = index === timeline.parts.length - 1 ? frames : Math.min(frames, Math.ceil((part.out + part.seconds) * fps - 1e-6));
+    const list = Array.from({ length: Math.max(0, end - next) }, (_, k) => next + k);
+    next = Math.max(next, end);
+    if (part.kind === 'play') for (const f of list) units.push({ part, list: [f] });
+    else units.push({ part, list });
+  });
+
+  const partial = `${out}.${process.pid}.partial.mp4`;
+  const work = mkdtempSync(join(tmpdir(), 'vession-video-'));
+  const format = job.fast ? 'jpeg' : 'png';
+  const sessions = [];
+  let server = null;
+  let child = null;
+  try {
+    const audio = cues.filter((c) => c.assetId !== null && job.audioFiles.has(c.assetId));
+    const wav = join(work, 'narration.wav');
+    if (audio.length) mixAudio(ffmpeg, audio, job.audioFiles, seconds, wav);
+    server = await serve(job.lessonBytes, job.visual, job.captions, layout);
+    for (let w = 0; w < job.workers; w++) {
+      const session = new BrowserSession(job.browser, { gpu: job.gpu });
+      sessions.push(session);
+      await session.start();
+      await session.resize(layout[0], layout[1], job.scale);
+      await session.navigate(`${server.url}${job.gpu ? '?gpu=1' : ''}`);
+      const failure = await session.evaluate('window.__ready');
+      if (failure !== '') refuse(`the player could not load the lesson: ${failure ?? 'page script did not run'}`);
+    }
+
+    child = spawn(ffmpeg, ['-nostdin', '-v', 'error', '-y', '-f', 'image2pipe', '-c:v', format === 'png' ? 'png' : 'mjpeg', '-framerate', String(fps), '-i', 'pipe:0',
+      ...(audio.length ? ['-i', wav, ...(job.normalize ? ['-af', 'loudnorm=I=-16:TP=-1.5:LRA=11'] : []), '-ar', String(RATE), '-c:a', 'aac', '-b:a', '160k'] : []),
+      '-vf', `scale=${pixels[0]}:${pixels[1]}:flags=lanczos,format=yuv420p`, ...job.encoder.args,
+      '-r', String(fps), '-t', seconds.toFixed(6), '-movflags', '+faststart', partial], { stdio: ['pipe', 'ignore', 'pipe'], windowsHide: true });
+    let log = '';
+    child.stderr.on('data', (chunk) => { log = (log + chunk).slice(-2000); });
+    child.stdin.on('error', () => { /* reported by the exit status */ });
+    let exited = false;
+    const closed = new Promise((done) => { child.once('error', () => { exited = true; done(-1); }); child.once('close', (code) => { exited = true; done(code); }); });
+
+    const ready = new Map();
+    let written = 0;
+    let unit = 0;
+    let failed = null;
+    let gpuUsed = false;
+    let writing = Promise.resolve();
+    let reported = -1;
+    const started = Date.now();
+    const pause = () => new Promise((done) => setTimeout(done, 5));
+    const stop = () => {
+      if (job.cancelled()) refuse('cancelled');
+      if (failed) throw failed;
+      if (exited) refuse(`FFmpeg stopped early: ${log.trim().split(/\r?\n/).pop() ?? ''}`);
+    };
+    // Frames arrive out of order from the workers and leave in order.
+    const deliver = (index, image) => {
+      ready.set(index, image);
+      writing = writing.then(async () => {
+        while (ready.has(written) && !exited) {
+          const buffer = ready.get(written);
+          ready.delete(written++);
+          if (!child.stdin.write(buffer)) await Promise.race([once(child.stdin, 'drain'), closed]);
+          const percent = Math.floor((written / frames) * 20) * 5;
+          if (percent > reported) {
+            reported = percent;
+            const eta = Math.round(((Date.now() - started) / written) * (frames - written) / 1000);
+            process.stdout.write(`progress   ${percent}% (${written}/${frames} frames, about ${eta} s left)\n`);
+          }
+        }
+      });
+    };
+
+    const results = await Promise.allSettled(sessions.map(async (session) => {
+      try {
+        while (unit < units.length) {
+          const { part, list } = units[unit++];
+          if (!list.length) continue;
+          let image = null;
+          let key = null;
+          if (part.kind === 'question') await session.evaluate(`window.__frame(${part.at + 1e-6})`);
+          if (part.kind === 'demo') await session.evaluate(`window.__demoStart(${part.at + 1e-6}, ${Number(part.id)}, ${JSON.stringify(part.prompt)})`);
+          for (const index of list) {
+            while (index > written + WINDOW) { stop(); await pause(); }
+            stop();
+            const into = Math.max(0, index / fps - part.out);
+            if (part.kind === 'play') {
+              if (await session.evaluate(`window.__frame(${part.from + into})`) === 'ready') gpuUsed = true;
+              image = await session.capture(format);
+            } else if (part.kind === 'question') {
+              const revealed = into >= part.think;
+              const left = revealed ? 0 : Math.ceil(part.think - into);
+              if (key !== `${revealed}:${left}`) {
+                key = `${revealed}:${left}`;
+                await session.evaluate(`window.__question(${JSON.stringify(part.card)}, ${revealed}, ${left})`);
+                image = await session.capture(format);
+              }
+            } else {
+              await session.evaluate(`window.__demo(${into / part.seconds})`);
+              image = await session.capture(format);
+            }
+            deliver(index, image);
+          }
+        }
+      } catch (error) { failed ??= error; throw error; }
+    }));
+    if (failed) throw failed;
+    if (results.some((r) => r.status === 'rejected')) refuse('a capture worker failed');
+    stop();
+    await writing;
+    child.stdin.end();
+    const status = await closed;
+    if (status !== 0) refuse(`FFmpeg failed (${status}): ${log.trim().split(/\r?\n/).pop() ?? ''}`);
+    if (job.requireGpu && !gpuUsed) refuse('--renderer gpu was requested but no frame was drawn by the GPU adapter');
+    renameSync(partial, out);
+    for (const kind of job.subtitles) {
+      const path = out.replace(/\.mp4$/i, `.${kind}`);
+      writeFileSync(path, subtitleText(cues, kind === 'vtt'), { flag: job.overwrite ? 'w' : 'wx' });
+      process.stdout.write(`subtitles  ${path}\n`);
+    }
+    const took = ((Date.now() - started) / 1000).toFixed(1);
+    process.stdout.write(`written    ${out} (${statSync(out).size} bytes, ${pixels[0]}x${pixels[1]}, ${fps} fps, ${seconds.toFixed(2)} s, ${audio.length ? 'with narration' : 'silent'}, 3D ${gpuUsed ? 'GPU' : 'vector'}, captured in ${took} s)\n`);
+  } finally {
+    if (child && child.exitCode === null && child.signalCode === null) { const gone = once(child, 'close'); child.kill(); await gone.catch(() => {}); }
+    await Promise.all(sessions.map((session) => session.close()));
+    server?.close();
+    rmSync(work, { recursive: true, force: true });
+    rmSync(partial, { force: true });
+  }
+}
+
+async function main(argv) {
+  const flag = { type: 'boolean', default: false };
+  const text = { type: 'string' };
+  const { values, positionals } = parseArgs({
+    args: argv, allowPositionals: true,
+    options: {
+      out: text, preset: text, resolution: text, aspect: text, fps: text, quality: text, renderer: text, encoder: text, workers: text,
+      think: text, reveal: text, demo: text, scenes: text, from: text, to: text, subtitles: text, assets: text, 'max-minutes': text,
+      'no-questions': flag, 'no-demos': flag, 'split-scenes': flag, 'no-captions': flag, silent: flag, 'no-normalize': flag,
+      overwrite: flag, 'stdin-cancel': flag, check: flag, help: flag,
+    },
+  });
+  if (values.help || positionals.length !== 1) { process.stdout.write(USAGE); return values.help ? 0 : 2; }
+  const input = resolve(positionals[0]);
+  if (extname(input).toLowerCase() !== '.ves' || !existsSync(input)) refuse('give an existing compiled .ves lesson');
+  const pick = (table, value, name) => (Object.hasOwn(table, value) ? table[value] : refuse(`${name} must be one of ${Object.keys(table).join(', ')}`));
+  const preset = values.preset === undefined ? {} : pick(PRESETS, values.preset, '--preset');
+  const resolution = (values.resolution ?? preset.resolution ?? '1080p').toLowerCase();
+  const short = pick(SIZES, resolution, '--resolution');
+  const aspect = values.aspect ?? '16:9';
+  const layout = pick(ASPECTS, aspect, '--aspect');
+  const crf = pick(QUALITY, values.quality ?? preset.quality ?? 'standard', '--quality');
+  const fps = Number(values.fps ?? preset.fps ?? 30);
+  if (![24, 30, 60].includes(fps)) refuse('--fps must be 24, 30 or 60');
+  const number = (value, fallback, min, max, name) => {
+    const n = value === undefined ? fallback : Number(value);
+    return Number.isFinite(n) && n >= min && n <= max ? n : refuse(`${name} must be from ${min} to ${max}`);
+  };
+  const think = number(values.think, 5, 1, 60, '--think');
+  const reveal = number(values.reveal, 4, 1, 60, '--reveal');
+  const demo = number(values.demo, 5, 2, 30, '--demo');
+  const maxMinutes = number(values['max-minutes'], DEFAULT_MAX_MINUTES, 0.1, HARD_MAX_MINUTES, '--max-minutes');
+  const workers = Math.floor(number(values.workers, Math.max(1, Math.min(resolution === '4k' ? 2 : 4, Math.floor(availableParallelism() / 4))), 1, 8, '--workers'));
+  const renderer = values.renderer ?? 'auto';
+  if (!['auto', 'gpu', 'vector'].includes(renderer)) refuse('--renderer must be auto, gpu or vector');
+  const wantedEncoder = values.encoder ?? 'auto';
+  if (!['auto', 'nvenc', 'qsv', 'mf', 'x264'].includes(wantedEncoder)) refuse('--encoder must be auto, nvenc, qsv, mf or x264');
+  const subtitles = values.subtitles === undefined ? [] : pick({ srt: ['srt'], vtt: ['vtt'], both: ['srt', 'vtt'] }, values.subtitles, '--subtitles');
+
+  const lessonBytes = readFileSync(input);
+  const lesson = decodeLessonStrict(lessonBytes);
+  const byId = new Map(lesson.scenes.map((s) => [s.id, s]));
+  let total = 0;
+  const sceneList = lesson.metadata.main.map((id) => { const scene = byId.get(id); const entry = { scene, start: total }; total += scene.durationTicks / 10; return entry; });
+  if (total <= 0) refuse('the lesson has no duration');
+
+  let from = number(values.from, 0, 0, total, '--from');
+  let to = number(values.to, total, 0, total, '--to');
+  const sceneStart = (i) => (i < sceneList.length ? sceneList[i].start : total);
+  if (values.scenes !== undefined) {
+    const m = /^(\d+)(?:-(\d+))?$/.exec(values.scenes);
+    const first = m ? Number(m[1]) - 1 : -1;
+    const last = m ? Number(m[2] ?? m[1]) - 1 : -1;
+    if (first < 0 || last < first || last >= sceneList.length) refuse(`--scenes must lie within 1-${sceneList.length}`);
+    from = sceneStart(first);
+    to = sceneStart(last + 1);
+  }
+  if (to <= from) refuse('the selected section is empty');
+
+  const holds = findHolds(lesson, sceneList, { questions: !values['no-questions'], demos: !values['no-demos'], think, reveal, demo });
+  const segments = cueSegments(lesson, sceneList);
+  const ranges = values['split-scenes']
+    ? sceneList.map((s, i) => ({ suffix: `-s${String(i + 1).padStart(2, '0')}`, from: Math.max(from, s.start), to: Math.min(to, sceneStart(i + 1)) })).filter((r) => r.to > r.from)
+    : [{ suffix: '', from, to }];
+  const outputs = ranges.map((range) => {
+    const timeline = buildTimeline(holds, range.from, range.to);
+    if (timeline.seconds > maxMinutes * 60) refuse(`the video would be ${(timeline.seconds / 60).toFixed(1)} minutes; raise --max-minutes (now ${maxMinutes})`);
+    return { suffix: range.suffix, timeline, cues: placeCues(segments, timeline.parts) };
+  });
+
+  const heard = new Set(values.silent ? [] : outputs.flatMap((o) => o.cues.map((c) => c.assetId)).filter((id) => id !== null));
+  const assetDir = resolve(values.assets ?? join(dirname(input), 'assets'));
+  const visual = new Map();
+  const audioFiles = new Map();
+  for (const asset of lesson.assets) {
+    if (asset.kind === AUDIO_KIND && !heard.has(asset.id)) continue;
+    const found = readAsset(assetDir, asset);
+    if (!found) refuse(`asset ${asset.id} is not in ${assetDir}${asset.kind === AUDIO_KIND ? '; pass --assets, or --silent to export without narration' : '; pass --assets'}`);
+    if (asset.kind === AUDIO_KIND) audioFiles.set(asset.id, found.path); else visual.set(asset.id, found.bytes);
+  }
+
+  const ffmpeg = process.env.VESSION_FFMPEG || 'ffmpeg';
+  const pixels = [layout[0] * short / 720, layout[1] * short / 720];
+  const encoder = pickEncoder(ffmpeg, wantedEncoder, crf, values.preset === 'preview');
+  const browser = findBrowser();
+  const length = outputs.reduce((n, o) => n + o.timeline.seconds, 0);
+  const count = (kind) => outputs.reduce((n, o) => n + o.timeline.parts.filter((p) => p.kind === kind).length, 0);
+  process.stdout.write(`lesson     ${basename(input)}: ${total.toFixed(2)} s, ${sceneList.length} scene(s)\n`);
+  process.stdout.write(`video      ${pixels[0]}x${pixels[1]} (${aspect}) at ${fps} fps, ${outputs.length} file(s), ${length.toFixed(2)} s, ${count('question')} question pause(s), ${count('demo')} demonstration(s)\n`);
+  if (!heard.size) process.stdout.write(`warning    ${values.silent ? 'narration left out (--silent)' : 'no recorded narration: the video is silent'}\n`);
+  if (short / 720 > 2 && renderer !== 'vector') process.stdout.write('warning    GPU 3D is drawn at 2x and scaled up at this size\n');
+  if (!encoder) refuse('no usable FFmpeg H.264 encoder. Install FFmpeg (winget install Gyan.FFmpeg), set VESSION_FFMPEG, or try --encoder x264');
+  if (!browser) refuse('Chrome or Edge was not found; set VESSION_BROWSER');
+  process.stdout.write(`tools      encoder ${encoder.name}, renderer ${renderer}, ${workers} capture worker(s)\n`);
+  if (values.check) return 0;
+
+  const base = resolve(values.out ?? join(ROOT, 'local/video', `${basename(input, extname(input))}-${resolution}.mp4`));
+  if (extname(base).toLowerCase() !== '.mp4') refuse('--out must end in .mp4');
+  const paths = outputs.map((o) => base.replace(/\.mp4$/i, `${o.suffix}.mp4`));
+  if (!values.overwrite) {
+    for (const path of paths.flatMap((p) => [p, ...subtitles.map((k) => p.replace(/\.mp4$/i, `.${k}`))])) if (existsSync(path)) refuse(`${path} already exists; pass --overwrite`);
+  }
+  mkdirSync(dirname(base), { recursive: true });
+
+  let cancelled = false;
+  const cancel = () => { cancelled = true; };
+  process.once('SIGINT', cancel);
+  process.once('SIGTERM', cancel);
+  if (values['stdin-cancel']) {
+    process.stdin.on('data', (chunk) => { if (String(chunk).includes('cancel')) cancel(); });
+    process.stdin.unref?.();
+  }
+  const job = {
+    fps, pixels, layout, scale: short / 720, ffmpeg, encoder, browser, workers, lessonBytes, visual, audioFiles, subtitles,
+    captions: !values['no-captions'], normalize: !values['no-normalize'], overwrite: values.overwrite, fast: values.preset === 'preview',
+    gpu: renderer !== 'vector', requireGpu: renderer === 'gpu', cancelled: () => cancelled,
+  };
+  for (let i = 0; i < outputs.length; i++) {
+    if (cancelled) refuse('cancelled');
+    const cues = values.silent ? outputs[i].cues.map((c) => ({ ...c, assetId: null })) : outputs[i].cues;
+    await render(job, outputs[i].timeline, paths[i], cues);
+  }
+  return 0;
+}
+
+try {
+  process.exitCode = await main(process.argv.slice(2));
+} catch (error) {
+  process.stderr.write(`video export: ${error instanceof Error ? error.message : String(error)}\n`);
+  process.exitCode = error instanceof ExportError ? 1 : 2;
+}
+if (process.argv.includes('--stdin-cancel')) process.stdin.destroy();

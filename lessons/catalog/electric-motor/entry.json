@@ -1,0 +1,259 @@
+{
+ "key": "electric-motor",
+ "domain": "electricity",
+ "purpose": "Basic DC electric motor schematic: stator poles, rotor coil, shaft, split-ring commutator and brushes.",
+ "units": "logical units, y down; arbitrary schematic scale",
+ "views": [
+  "front"
+ ],
+ "regions": {
+  "stator": [
+   "stator-north",
+   "stator-south",
+   "north-text",
+   "south-text"
+  ],
+  "rotor": [
+   "rotor-coil",
+   "shaft"
+  ],
+  "commutator": [
+   "commutator-left",
+   "commutator-right"
+  ],
+  "brushes": [
+   "brush-left",
+   "brush-right",
+   "lead-left",
+   "lead-right"
+  ]
+ },
+ "idMap": "stator-north (rect), stator-south (rect), north-text (diagramText), south-text (diagramText), rotor-coil (rect), shaft (line), commutator-left (rect), commutator-right (rect), brush-left (rect), brush-right (rect), lead-left (line), lead-right (line)",
+ "ports": {
+  "rotorCentre": [
+   300,
+   220
+  ],
+  "northFace": [
+   180,
+   220
+  ],
+  "southFace": [
+   420,
+   220
+  ],
+  "commutator": [
+   300,
+   327
+  ]
+ },
+ "labelAnchors": {},
+ "simplifications": [
+  "Illustrative schematic; not to scale and not anatomically or engineering precise.",
+  "Original schematic geometry, not reviewed by a subject expert."
+ ],
+ "reference": "Original geometry authored in this repository. No third-party artwork.",
+ "reviewStatus": "not reviewed",
+ "parts": [
+  {
+   "id": "stator-north",
+   "region": "stator",
+   "kind": "rect",
+   "geom": [
+    100,
+    140,
+    80,
+    160,
+    6
+   ],
+   "layer": 1,
+   "style": {
+    "color": "black",
+    "fill": "white",
+    "width": 3
+   }
+  },
+  {
+   "id": "stator-south",
+   "region": "stator",
+   "kind": "rect",
+   "geom": [
+    420,
+    140,
+    80,
+    160,
+    6
+   ],
+   "layer": 1,
+   "style": {
+    "color": "black",
+    "fill": "white",
+    "width": 3
+   }
+  },
+  {
+   "id": "north-text",
+   "region": "stator",
+   "kind": "diagramText",
+   "geom": [
+    140,
+    225,
+    "N",
+    1
+   ],
+   "layer": 3,
+   "style": {}
+  },
+  {
+   "id": "south-text",
+   "region": "stator",
+   "kind": "diagramText",
+   "geom": [
+    460,
+    225,
+    "S",
+    1
+   ],
+   "layer": 3,
+   "style": {}
+  },
+  {
+   "id": "rotor-coil",
+   "region": "rotor",
+   "kind": "rect",
+   "geom": [
+    215,
+    170,
+    170,
+    100,
+    0
+   ],
+   "layer": 2,
+   "style": {
+    "color": "black",
+    "fill": "white",
+    "width": 3
+   }
+  },
+  {
+   "id": "shaft",
+   "region": "rotor",
+   "kind": "line",
+   "geom": [
+    300,
+    270,
+    300,
+    355
+   ],
+   "layer": 3,
+   "style": {
+    "color": "black",
+    "width": 7
+   }
+  },
+  {
+   "id": "commutator-left",
+   "region": "commutator",
+   "kind": "rect",
+   "geom": [
+    272,
+    312,
+    24,
+    30,
+    0
+   ],
+   "layer": 4,
+   "style": {
+    "color": "black",
+    "fill": "white",
+    "width": 3
+   }
+  },
+  {
+   "id": "commutator-right",
+   "region": "commutator",
+   "kind": "rect",
+   "geom": [
+    304,
+    312,
+    24,
+    30,
+    0
+   ],
+   "layer": 4,
+   "style": {
+    "color": "black",
+    "fill": "white",
+    "width": 3
+   }
+  },
+  {
+   "id": "brush-left",
+   "region": "brushes",
+   "kind": "rect",
+   "geom": [
+    248,
+    316,
+    24,
+    22,
+    0
+   ],
+   "layer": 5,
+   "style": {
+    "color": "black",
+    "fill": "white",
+    "width": 3
+   }
+  },
+  {
+   "id": "brush-right",
+   "region": "brushes",
+   "kind": "rect",
+   "geom": [
+    328,
+    316,
+    24,
+    22,
+    0
+   ],
+   "layer": 5,
+   "style": {
+    "color": "black",
+    "fill": "white",
+    "width": 3
+   }
+  },
+  {
+   "id": "lead-left",
+   "region": "brushes",
+   "kind": "line",
+   "geom": [
+    248,
+    327,
+    200,
+    327
+   ],
+   "layer": 5,
+   "style": {
+    "color": "black",
+    "width": 3
+   }
+  },
+  {
+   "id": "lead-right",
+   "region": "brushes",
+   "kind": "line",
+   "geom": [
+    352,
+    327,
+    400,
+    327
+   ],
+   "layer": 5,
+   "style": {
+    "color": "black",
+    "width": 3
+   }
+  }
+ ]
+}

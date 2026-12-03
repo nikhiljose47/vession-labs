@@ -74,6 +74,7 @@ export function createPlayer(host: HTMLElement, options: ClientOptions): ClientH
         mount.removeEventListener('ready', forward);
         player = mountPlayer(mount, lesson, {
           reducedMotion: options.reducedMotion,
+          annotation: options.annotation,
           resolveImageAsset: resolve, resolveAudioAsset: resolve, resolveModelAsset: resolve,
         });
         mount.addEventListener('ready', forward);

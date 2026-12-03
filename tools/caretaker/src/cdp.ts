@@ -42,12 +42,12 @@ export class BrowserSession {
   /** Console errors and uncaught exceptions seen since the last `drainErrors`. */
   private errors: string[] = [];
 
-  constructor(private readonly executable: string) {}
+  constructor(private readonly executable: string, private readonly options: { gpu?: boolean } = {}) {}
 
   async start(): Promise<void> {
     this.profile = mkdtempSync(join(tmpdir(), 'vession-review-'));
     this.child = spawn(this.executable, [
-      '--headless=new', '--disable-gpu', '--no-first-run', '--no-default-browser-check', '--disable-extensions',
+      '--headless=new', ...(this.options.gpu ? ['--enable-gpu', '--ignore-gpu-blocklist'] : ['--disable-gpu']), '--no-first-run', '--no-default-browser-check', '--disable-extensions',
       '--disable-background-networking', '--disable-sync', '--mute-audio', '--hide-scrollbars=false',
       // Everything except loopback resolves to nothing: review cannot reach the network.
       '--host-resolver-rules=MAP * ~NOTFOUND , EXCLUDE 127.0.0.1',
@@ -123,8 +123,8 @@ export class BrowserSession {
   /** Console errors and exceptions since the previous call. */
   drainErrors(): string[] { const out = this.errors; this.errors = []; return out; }
 
-  async resize(width: number, height: number): Promise<void> {
-    await this.send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: width < 768 });
+  async resize(width: number, height: number, deviceScaleFactor = 1): Promise<void> {
+    await this.send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor, mobile: width < 768 });
   }
 
   async navigate(url: string): Promise<void> {
@@ -156,6 +156,12 @@ export class BrowserSession {
     const shot = await this.send<{ data: string }>('Page.captureScreenshot', {
       format: 'png', captureBeyondViewport: true, clip: { x: 0, y: 0, width, height, scale: 1 },
     });
+    return Uint8Array.from(Buffer.from(shot.data, 'base64'));
+  }
+
+  /** The visible viewport only, encoded for speed: used by video export, which takes thousands of these. */
+  async capture(format: 'png' | 'jpeg'): Promise<Uint8Array> {
+    const shot = await this.send<{ data: string }>('Page.captureScreenshot', { format, optimizeForSpeed: true, ...(format === 'jpeg' ? { quality: 94 } : {}) });
     return Uint8Array.from(Buffer.from(shot.data, 'base64'));
   }
 

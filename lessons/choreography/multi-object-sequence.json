@@ -1,0 +1,322 @@
+{
+  "schemaVersion": 1,
+  "metadata": {
+    "lessonId": "a05-multi-object-sequence",
+    "revision": 1,
+    "title": "Meshed rotors",
+    "locale": "en-IN",
+    "classLevel": 10,
+    "subject": "Mechanical engineering",
+    "chapter": "Motion",
+    "division": "A",
+    "objectives": [
+      "See two equal meshed rotors turn in opposite directions"
+    ],
+    "sourceRefs": [
+      "Illustrative A05 authoring example; unreviewed schematic"
+    ],
+    "layout": 0
+  },
+  "main": [
+    "s1"
+  ],
+  "scenes": [
+    {
+      "id": "s1",
+      "title": "Meshed rotors",
+      "durationTicks": 1,
+      "view": [
+        700,
+        420
+      ],
+      "events": [
+        {
+          "tick": 0,
+          "op": "ADD",
+          "id": "caption",
+          "kind": "reflowText",
+          "geom": [
+            1,
+            0,
+            "Two meshed rotors (schematic stand-ins)."
+          ]
+        },
+        {
+          "tick": 0,
+          "op": "ADD",
+          "id": "rotor-a",
+          "kind": "path",
+          "geom": [
+            [
+              [
+                0,
+                220,
+                200
+              ],
+              [
+                1,
+                270,
+                150
+              ],
+              [
+                1,
+                320,
+                200
+              ],
+              [
+                1,
+                270,
+                250
+              ],
+              [
+                4
+              ],
+              [
+                0,
+                270,
+                150
+              ],
+              [
+                1,
+                270,
+                250
+              ]
+            ]
+          ],
+          "style": {
+            "width": 3
+          }
+        },
+        {
+          "tick": 0,
+          "op": "ADD",
+          "id": "rotor-b",
+          "kind": "path",
+          "geom": [
+            [
+              [
+                0,
+                320,
+                200
+              ],
+              [
+                1,
+                370,
+                150
+              ],
+              [
+                1,
+                420,
+                200
+              ],
+              [
+                1,
+                370,
+                250
+              ],
+              [
+                4
+              ],
+              [
+                0,
+                370,
+                150
+              ],
+              [
+                1,
+                370,
+                250
+              ]
+            ]
+          ],
+          "style": {
+            "width": 3
+          }
+        },
+        {
+          "tick": 0,
+          "op": "ADD",
+          "id": "cover",
+          "kind": "rect",
+          "geom": [
+            200,
+            120,
+            240,
+            20,
+            0
+          ],
+          "style": {
+            "width": 3
+          }
+        },
+        {
+          "tick": 0,
+          "op": "ADD",
+          "id": "duct",
+          "kind": "path",
+          "geom": [
+            [
+              [
+                0,
+                120,
+                320
+              ],
+              [
+                1,
+                580,
+                320
+              ]
+            ]
+          ],
+          "style": {
+            "width": 2
+          }
+        }
+      ],
+      "choreography": {
+        "preset": "whiteboard",
+        "groups": {
+          "rotors": [
+            "rotor-a",
+            "rotor-b"
+          ]
+        },
+        "steps": {
+          "seq": [
+            {
+              "par": [
+                {
+                  "narrate": "c1"
+                },
+                {
+                  "demonstrate": {
+                    "intro": [
+                      "@rotors",
+                      "cover"
+                    ],
+                    "highlight": "@rotors",
+                    "move": {
+                      "explode": {
+                        "parts": [
+                          {
+                            "target": "cover",
+                            "offset": [
+                              0,
+                              -60
+                            ]
+                          }
+                        ]
+                      }
+                    }
+                  }
+                }
+              ]
+            },
+            {
+              "at": {
+                "time": {
+                  "narration": "c2",
+                  "edge": "start"
+                },
+                "step": {
+                  "par": [
+                    {
+                      "narrate": "c2"
+                    },
+                    {
+                      "gears": {
+                        "gears": [
+                          {
+                            "target": "rotor-a",
+                            "teeth": 20
+                          },
+                          {
+                            "target": "rotor-b",
+                            "teeth": 20
+                          }
+                        ],
+                        "turns": 2,
+                        "duration": 50
+                      }
+                    },
+                    {
+                      "flow": {
+                        "id": "air",
+                        "path": "duct",
+                        "start": [
+                          120,
+                          320
+                        ],
+                        "count": 6,
+                        "period": 30,
+                        "duration": 50
+                      }
+                    }
+                  ]
+                }
+              }
+            },
+            {
+              "marker": "restore"
+            },
+            {
+              "par": [
+                {
+                  "assemble": {
+                    "parts": [
+                      "cover"
+                    ]
+                  }
+                },
+                {
+                  "puffs": {
+                    "id": "puff",
+                    "at": [
+                      590,
+                      315
+                    ],
+                    "count": 6,
+                    "rise": 60,
+                    "seed": 7
+                  }
+                },
+                {
+                  "say": {
+                    "target": "caption",
+                    "text": "Equal teeth: equal speed, opposite directions."
+                  }
+                }
+              ]
+            },
+            {
+              "delay": 15
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "questions": [],
+  "assets": [],
+  "simulations": [],
+  "narration": [
+    {
+      "id": "c1",
+      "scene": "s1",
+      "startTick": 0,
+      "durationTicks": 40,
+      "text": "Here are two meshed gears with an equal number of teeth.",
+      "audio": null,
+      "offsetTicks": 0
+    },
+    {
+      "id": "c2",
+      "scene": "s1",
+      "startTick": 70,
+      "durationTicks": 50,
+      "text": "As one turns clockwise, the other turns anticlockwise.",
+      "audio": null,
+      "offsetTicks": 0
+    }
+  ]
+}

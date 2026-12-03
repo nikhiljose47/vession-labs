@@ -1,0 +1,215 @@
+{
+ "key": "piston-crank",
+ "domain": "mechanical-engineering",
+ "purpose": "Piston, connecting rod and crankshaft (slider-crank, reciprocating engine) at one crank angle.",
+ "units": "logical units, y down; arbitrary schematic scale",
+ "views": [
+  "front"
+ ],
+ "regions": {
+  "cylinder": [
+   "cylinder-left",
+   "cylinder-right",
+   "cylinder-head"
+  ],
+  "crankshaft": [
+   "crank-circle",
+   "crank-arm",
+   "crank-pin",
+   "crank-shaft"
+  ],
+  "rod": [
+   "connecting-rod"
+  ],
+  "piston": [
+   "piston",
+   "wrist-pin"
+  ]
+ },
+ "idMap": "cylinder-left (line), cylinder-right (line), cylinder-head (line), crank-circle (circle), crank-arm (line), connecting-rod (line), piston (rect), wrist-pin (circle), crank-pin (circle), crank-shaft (circle)",
+ "ports": {
+  "crankCentre": [
+   300,
+   330
+  ],
+  "crankPin": [
+   343,
+   305
+  ],
+  "wristPin": [
+   300,
+   172
+  ]
+ },
+ "labelAnchors": {},
+ "simplifications": [
+  "Illustrative schematic; not to scale and not anatomically or engineering precise.",
+  "Original schematic geometry, not reviewed by a subject expert."
+ ],
+ "reference": "Original geometry authored in this repository. No third-party artwork.",
+ "reviewStatus": "not reviewed",
+ "parts": [
+  {
+   "id": "cylinder-left",
+   "region": "cylinder",
+   "kind": "line",
+   "geom": [
+    253,
+    95,
+    253,
+    270
+   ],
+   "layer": 1,
+   "style": {
+    "color": "black",
+    "width": 4
+   }
+  },
+  {
+   "id": "cylinder-right",
+   "region": "cylinder",
+   "kind": "line",
+   "geom": [
+    347,
+    95,
+    347,
+    270
+   ],
+   "layer": 1,
+   "style": {
+    "color": "black",
+    "width": 4
+   }
+  },
+  {
+   "id": "cylinder-head",
+   "region": "cylinder",
+   "kind": "line",
+   "geom": [
+    253,
+    95,
+    347,
+    95
+   ],
+   "layer": 1,
+   "style": {
+    "color": "black",
+    "width": 4
+   }
+  },
+  {
+   "id": "crank-circle",
+   "region": "crankshaft",
+   "kind": "circle",
+   "geom": [
+    300,
+    330,
+    50
+   ],
+   "layer": 1,
+   "style": {
+    "color": "black",
+    "fill": "white",
+    "width": 3
+   }
+  },
+  {
+   "id": "crank-arm",
+   "region": "crankshaft",
+   "kind": "line",
+   "geom": [
+    300,
+    330,
+    343,
+    305
+   ],
+   "layer": 3,
+   "style": {
+    "color": "black",
+    "width": 8
+   }
+  },
+  {
+   "id": "connecting-rod",
+   "region": "rod",
+   "kind": "line",
+   "geom": [
+    343,
+    305,
+    300,
+    172
+   ],
+   "layer": 4,
+   "style": {
+    "color": "black",
+    "width": 7
+   }
+  },
+  {
+   "id": "piston",
+   "region": "piston",
+   "kind": "rect",
+   "geom": [
+    258,
+    148,
+    84,
+    48,
+    4
+   ],
+   "layer": 2,
+   "style": {
+    "color": "black",
+    "fill": "white",
+    "width": 3
+   }
+  },
+  {
+   "id": "wrist-pin",
+   "region": "piston",
+   "kind": "circle",
+   "geom": [
+    300,
+    172,
+    7
+   ],
+   "layer": 5,
+   "style": {
+    "color": "black",
+    "fill": "white",
+    "width": 3
+   }
+  },
+  {
+   "id": "crank-pin",
+   "region": "crankshaft",
+   "kind": "circle",
+   "geom": [
+    343,
+    305,
+    8
+   ],
+   "layer": 5,
+   "style": {
+    "color": "black",
+    "fill": "white",
+    "width": 3
+   }
+  },
+  {
+   "id": "crank-shaft",
+   "region": "crankshaft",
+   "kind": "circle",
+   "geom": [
+    300,
+    330,
+    11
+   ],
+   "layer": 5,
+   "style": {
+    "color": "black",
+    "fill": "white",
+    "width": 3
+   }
+  }
+ ]
+}

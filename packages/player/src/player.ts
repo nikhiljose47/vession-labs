@@ -3,6 +3,7 @@ import { createGraphPreview } from './graph-preview.js';
 import { buildRenderPlan, PlaybackController, PlayerStatus, spatialObjectShown, SvgRenderer, type Camera, type CameraView, type PlaybackFrame, type SpatialMeshCache } from '@vession/runtime';
 import { InteractionController } from './interaction.js';
 import { installPinch } from './pinch.js';
+import { AnnotationLayer } from './annotate.js';
 import { createGeometryPreview } from './geometry-preview.js';
 import type { AudioResolver, VoiceMode } from './narration.js';
 import { LazyNarration } from './lazy-narration.js';
@@ -47,6 +48,8 @@ export interface PlayerOptions {
   /** Overrides the operating system motion preference when specified. */
   reducedMotion?: boolean;
   resolveAudioAsset?: AudioResolver;
+  /** Offer temporary freehand notes over the board (pointer only; never saved). Off by default. */
+  annotation?: boolean;
   /** Optional scheduler makes the UI easy to host in apps with their own frame lifecycle. */
   environment?: PlayerEnvironment;
   /** Start with the transcript disclosure expanded. */
@@ -149,6 +152,8 @@ export class VessionPlayer {
   private completionSent = false;
   private readonly cameraOverrides = new Map<number, CameraView | null>();
   private disposePinch: (() => void) | undefined;
+  private annotation: AnnotationLayer | undefined;
+  private diagramScale = 1;
   private readonly cameraResetRefs = new Map<number, Camera | undefined>();
 
   constructor(private readonly host: HTMLElement, private readonly lesson: IrLesson, options: PlayerOptions = {}) {
@@ -371,7 +376,12 @@ export class VessionPlayer {
     zoomOut.addEventListener('click', () => this.zoomDiagram(.8));
     controls.append(zoomOut, zoomIn);
     this.disposePinch = installPinch(this.stage, ratio => this.zoomDiagram(ratio),
-      () => !this.destroyed && this.controller.activeInteractionId === null && this.controller.status !== PlayerStatus.SEEKING);
+      () => !this.destroyed && !this.annotation?.active && this.controller.activeInteractionId === null && this.controller.status !== PlayerStatus.SEEKING,
+      { by: (dx, dy) => this.panDiagram(dx, dy), available: () => this.zoomed() });
+    if (options.annotation) {
+      this.annotation = new AnnotationLayer(this.stage, (text, label) => this.button(text, label));
+      controls.append(...this.annotation.controls);
+    }
     this.captionsToggle.addEventListener('change', this.onCaptionsToggle);
     this.rateSelect.addEventListener('change', this.onRateChange);
     this.seekBar.addEventListener('pointerdown', this.onSeekStart);
@@ -481,6 +491,7 @@ export class VessionPlayer {
     this.disposePinch?.();
     if (this.destroyed) return;
     this.destroyed = true;
+    this.annotation?.destroy();
     this.three.clear();
     this.spatialControls.clear();
     this.spatialMeshes.clear();
@@ -529,6 +540,8 @@ export class VessionPlayer {
 
   private resetPlayback(): void {
     this.interaction.reset();
+    this.annotation?.setDrawing(false);
+    this.annotation?.clear();
     this.narration.stop();
     this.three.clear();
     this.spatialControls.clear();
@@ -560,7 +573,16 @@ export class VessionPlayer {
     const ElementConstructor = this.host.ownerDocument.defaultView?.Element;
     if (ElementConstructor && target instanceof ElementConstructor
       && target.closest('button,input,select,textarea,summary,[contenteditable="true"]')) return;
-    if (event.key === ' ' || event.key === 'k') {
+    if (event.key === 'Escape' && this.annotation?.active) {
+      event.preventDefault();
+      this.annotation.setDrawing(false);
+    } else if (event.shiftKey && event.key.startsWith('Arrow') && this.zoomed()) {
+      // Shift+arrow moves a zoomed view; the window the learner sees travels in the arrow's direction.
+      event.preventDefault();
+      const step = 40;
+      this.panDiagram(event.key === 'ArrowLeft' ? step : event.key === 'ArrowRight' ? -step : 0,
+        event.key === 'ArrowUp' ? step : event.key === 'ArrowDown' ? -step : 0);
+    } else if (event.key === ' ' || event.key === 'k') {
       event.preventDefault();
       this.onPlayClick();
     } else if (event.key === 'ArrowLeft') {
@@ -606,10 +628,32 @@ export class VessionPlayer {
     if (this.destroyed || this.controller.status === PlayerStatus.SEEKING || !Number.isFinite(ratio)) return;
     const frame = this.controller.frame(this.nowMs());
     const camera = this.cameraOverrides.get(Region.DIAGRAM) ?? frame.state.cameras.get(Region.DIAGRAM);
-    this.cameraOverrides.set(Region.DIAGRAM, {
-      cx: camera?.cx ?? frame.state.view[0] / 2, cy: camera?.cy ?? frame.state.view[1] / 2,
-      zoomPermille: Math.max(1000, Math.min(8000, Math.round((camera?.zoomPermille ?? 1000) * ratio))),
-    });
+    this.setViewOverride(frame,
+      camera?.cx ?? frame.state.view[0] / 2, camera?.cy ?? frame.state.view[1] / 2,
+      Math.max(1000, Math.min(8000, Math.round((camera?.zoomPermille ?? 1000) * ratio))));
+  }
+
+  /** Only the learner's own zoomed view can be panned; an authored camera is never dragged. */
+  private zoomed(): boolean {
+    return (this.cameraOverrides.get(Region.DIAGRAM)?.zoomPermille ?? 1000) > 1000;
+  }
+
+  /** Move a zoomed view by a screen-pixel drag. Authored objects do not move. */
+  private panDiagram(dx: number, dy: number): void {
+    const camera = this.cameraOverrides.get(Region.DIAGRAM);
+    if (this.destroyed || !camera || !this.zoomed() || this.controller.status === PlayerStatus.SEEKING
+      || this.controller.activeInteractionId !== null || !(this.diagramScale > 0) || !Number.isFinite(dx + dy)) return;
+    this.setViewOverride(this.controller.frame(this.nowMs()),
+      camera.cx - dx / this.diagramScale, camera.cy - dy / this.diagramScale, camera.zoomPermille);
+  }
+
+  /** Bound the view so the zoomed window stays inside the authored board; at 1x that is the centre. */
+  private setViewOverride(frame: PlaybackFrame, cx: number, cy: number, zoomPermille: number): void {
+    const clamp = (value: number, size: number): number => {
+      const half = size * 500 / zoomPermille;
+      return Math.max(half, Math.min(size - half, value));
+    };
+    this.cameraOverrides.set(Region.DIAGRAM, { cx: clamp(cx, frame.state.view[0]), cy: clamp(cy, frame.state.view[1]), zoomPermille });
     this.cameraResetRefs.set(Region.DIAGRAM, frame.state.cameras.get(Region.DIAGRAM));
     this.draw(frame);
   }
@@ -798,10 +842,14 @@ export class VessionPlayer {
       }));
     }
     this.renderer.render(finalPlan);
+    const diagram = finalPlan.viewports.find((v) => v.region === Region.DIAGRAM)?.transform;
+    this.diagramScale = diagram?.scale ?? 1;
     this.drawGpu(frame, finalPlan);
     this.interactionFrame = frame;
     this.interaction.update(frame.sceneId, frame.state.interactions, this.controller.activeInteractionId,
       (id) => frame.state.objects.has(id) ? frame.state.objects.get(id)?.visible !== false : spatialObjectShown(frame.state.spatial, id));
+    this.annotation?.update(frame.sceneId, finalPlan.width, finalPlan.height, diagram ?? { scale: 1, x: 0, y: 0 },
+      this.interaction.activeId, this.controller.activeInteractionId !== null);
     void this.updateImages(frame);
     this.updateSimulations(frame);
     this.updateAssessment(frame);

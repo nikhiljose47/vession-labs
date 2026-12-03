@@ -14,6 +14,8 @@ export interface ClientOptions {
   cache?: ClientCache;
   reducedMotion?: boolean;
   voiceMode?: 'none' | 'recorded';
+  /** Offer temporary freehand notes over the board. Off by default. */
+  annotation?: boolean;
   /** Used for byte-loaded lessons; downloaded manifest assets use the verified loader. */
   resolveAsset?: (id: number, signal: AbortSignal) => Promise<Uint8Array | null>;
 }

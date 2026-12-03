@@ -1,0 +1,270 @@
+{
+  "schemaVersion": 1,
+  "metadata": {
+    "lessonId": "a05-mechanism-stages",
+    "revision": 1,
+    "title": "Mechanism in stages",
+    "locale": "en-IN",
+    "classLevel": 10,
+    "subject": "Mechanical engineering",
+    "chapter": "Motion",
+    "division": "A",
+    "objectives": [
+      "Follow a crank-slider in stages"
+    ],
+    "sourceRefs": [
+      "Illustrative A05 authoring example; unreviewed schematic"
+    ],
+    "layout": 0
+  },
+  "main": [
+    "s1"
+  ],
+  "scenes": [
+    {
+      "id": "s1",
+      "title": "Mechanism in stages",
+      "durationTicks": 1,
+      "view": [
+        700,
+        420
+      ],
+      "events": [
+        {
+          "tick": 0,
+          "op": "ADD",
+          "id": "caption",
+          "kind": "reflowText",
+          "geom": [
+            1,
+            0,
+            "A crank drives a slider."
+          ]
+        },
+        {
+          "tick": 0,
+          "op": "ADD",
+          "id": "pin",
+          "kind": "circle",
+          "geom": [
+            210,
+            200,
+            9
+          ],
+          "layer": 3,
+          "style": {
+            "fill": "white"
+          }
+        },
+        {
+          "tick": 0,
+          "op": "ADD",
+          "id": "head",
+          "kind": "rect",
+          "geom": [
+            410,
+            172,
+            40,
+            56,
+            0
+          ],
+          "layer": 2,
+          "style": {
+            "fill": "white",
+            "width": 3
+          }
+        },
+        {
+          "tick": 0,
+          "op": "ADD",
+          "id": "axle",
+          "kind": "circle",
+          "geom": [
+            150,
+            200,
+            6
+          ],
+          "layer": 3,
+          "style": {
+            "fill": "black"
+          }
+        },
+        {
+          "tick": 0,
+          "op": "ADD",
+          "id": "duct",
+          "kind": "path",
+          "geom": [
+            [
+              [
+                0,
+                120,
+                360
+              ],
+              [
+                1,
+                580,
+                360
+              ]
+            ]
+          ],
+          "style": {
+            "width": 2
+          }
+        }
+      ],
+      "choreography": {
+        "preset": "technical",
+        "steps": {
+          "seq": [
+            {
+              "buildUp": {
+                "parts": [
+                  "axle",
+                  "pin",
+                  "head"
+                ],
+                "stagger": 6,
+                "duration": 8
+              }
+            },
+            {
+              "frame": {
+                "cx": 280,
+                "cy": 200,
+                "zoom": 1400
+              }
+            },
+            {
+              "par": [
+                {
+                  "crankSlider": {
+                    "id": "mech",
+                    "pin": "pin",
+                    "slider": "head",
+                    "cx": 150,
+                    "cy": 200,
+                    "radius": 60,
+                    "rodLength": 220,
+                    "periodTicks": 40,
+                    "sliderHalfWidth": 20,
+                    "duration": 80
+                  }
+                },
+                {
+                  "flow": {
+                    "id": "dir",
+                    "path": "duct",
+                    "start": [
+                      120,
+                      360
+                    ],
+                    "count": 3,
+                    "period": 40,
+                    "duration": 80,
+                    "marker": "arrow"
+                  }
+                },
+                {
+                  "pathMorph": {
+                    "id": "profile",
+                    "from": [
+                      [
+                        0,
+                        500,
+                        60
+                      ],
+                      [
+                        1,
+                        560,
+                        60
+                      ],
+                      [
+                        1,
+                        560,
+                        120
+                      ],
+                      [
+                        1,
+                        500,
+                        120
+                      ],
+                      [
+                        4
+                      ]
+                    ],
+                    "to": [
+                      [
+                        0,
+                        530,
+                        50
+                      ],
+                      [
+                        1,
+                        580,
+                        90
+                      ],
+                      [
+                        1,
+                        530,
+                        130
+                      ],
+                      [
+                        1,
+                        480,
+                        90
+                      ],
+                      [
+                        4
+                      ]
+                    ],
+                    "points": 16,
+                    "duration": 40
+                  }
+                },
+                {
+                  "track": {
+                    "name": "axle-fade",
+                    "target": "axle",
+                    "property": "opacity",
+                    "start": 20,
+                    "end": 40,
+                    "from": 1000,
+                    "to": 400
+                  }
+                },
+                {
+                  "demonstrate": {
+                    "intro": [
+                      "duct"
+                    ],
+                    "stages": [
+                      {
+                        "caption": {
+                          "target": "caption",
+                          "text": "The pin moves in a circle."
+                        },
+                        "highlight": "pin"
+                      },
+                      {
+                        "caption": {
+                          "target": "caption",
+                          "text": "The slider moves back and forth."
+                        },
+                        "highlight": "head"
+                      }
+                    ]
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "questions": [],
+  "assets": [],
+  "simulations": [],
+  "narration": []
+}

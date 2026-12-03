@@ -1,0 +1,539 @@
+{
+ "key": "centrifugal-fan",
+ "domain": "mechanical-engineering",
+ "purpose": "Centrifugal fan or blower: volute casing, backward-curved impeller blades, hub and outlet.",
+ "units": "logical units, y down; arbitrary schematic scale",
+ "views": [
+  "front"
+ ],
+ "regions": {
+  "casing": [
+   "casing"
+  ],
+  "blades": [
+   "blade-1",
+   "blade-2",
+   "blade-3",
+   "blade-4",
+   "blade-5",
+   "blade-6",
+   "blade-7",
+   "blade-8"
+  ],
+  "hub": [
+   "hub",
+   "shaft"
+  ]
+ },
+ "idMap": "casing (path), blade-1 (path), blade-2 (path), blade-3 (path), blade-4 (path), blade-5 (path), blade-6 (path), blade-7 (path), blade-8 (path), hub (circle), shaft (circle)",
+ "ports": {
+  "axle": [
+   300,
+   220
+  ],
+  "outlet": [
+   450,
+   68
+  ]
+ },
+ "labelAnchors": {},
+ "simplifications": [
+  "Illustrative schematic; not to scale and not anatomically or engineering precise.",
+  "Original schematic geometry, not reviewed by a subject expert."
+ ],
+ "reference": "Original geometry authored in this repository. No third-party artwork.",
+ "reviewStatus": "not reviewed",
+ "parts": [
+  {
+   "id": "casing",
+   "region": "casing",
+   "kind": "path",
+   "geom": [
+    [
+     [
+      0,
+      300,
+      95
+     ],
+     [
+      1,
+      333,
+      97
+     ],
+     [
+      1,
+      365,
+      108
+     ],
+     [
+      1,
+      393,
+      127
+     ],
+     [
+      1,
+      416,
+      153
+     ],
+     [
+      1,
+      432,
+      185
+     ],
+     [
+      1,
+      439,
+      220
+     ],
+     [
+      1,
+      436,
+      257
+     ],
+     [
+      1,
+      424,
+      292
+     ],
+     [
+      1,
+      403,
+      323
+     ],
+     [
+      1,
+      374,
+      348
+     ],
+     [
+      1,
+      339,
+      365
+     ],
+     [
+      1,
+      300,
+      373
+     ],
+     [
+      1,
+      260,
+      370
+     ],
+     [
+      1,
+      221,
+      356
+     ],
+     [
+      1,
+      187,
+      333
+     ],
+     [
+      1,
+      160,
+      301
+     ],
+     [
+      1,
+      142,
+      262
+     ],
+     [
+      1,
+      134,
+      220
+     ],
+     [
+      1,
+      137,
+      176
+     ],
+     [
+      1,
+      152,
+      135
+     ],
+     [
+      1,
+      178,
+      98
+     ],
+     [
+      1,
+      212,
+      68
+     ],
+     [
+      1,
+      254,
+      48
+     ],
+     [
+      1,
+      300,
+      40
+     ],
+     [
+      1,
+      300,
+      40
+     ],
+     [
+      1,
+      450,
+      40
+     ],
+     [
+      1,
+      450,
+      95
+     ],
+     [
+      1,
+      300,
+      95
+     ],
+     [
+      4
+     ]
+    ]
+   ],
+   "layer": 1,
+   "style": {
+    "color": "black",
+    "fill": "white",
+    "width": 3
+   }
+  },
+  {
+   "id": "blade-1",
+   "region": "blades",
+   "kind": "path",
+   "geom": [
+    [
+     [
+      0,
+      335,
+      220
+     ],
+     [
+      3,
+      340,
+      219,
+      355,
+      218,
+      364,
+      211
+     ],
+     [
+      3,
+      373,
+      204,
+      387,
+      184,
+      391,
+      179
+     ]
+    ]
+   ],
+   "layer": 2,
+   "style": {
+    "color": "black",
+    "width": 6
+   }
+  },
+  {
+   "id": "blade-2",
+   "region": "blades",
+   "kind": "path",
+   "geom": [
+    [
+     [
+      0,
+      325,
+      245
+     ],
+     [
+      3,
+      330,
+      247,
+      341,
+      257,
+      352,
+      259
+     ],
+     [
+      3,
+      363,
+      261,
+      386,
+      257,
+      393,
+      256
+     ]
+    ]
+   ],
+   "layer": 2,
+   "style": {
+    "color": "black",
+    "width": 6
+   }
+  },
+  {
+   "id": "blade-3",
+   "region": "blades",
+   "kind": "path",
+   "geom": [
+    [
+     [
+      0,
+      300,
+      255
+     ],
+     [
+      3,
+      302,
+      260,
+      302,
+      275,
+      309,
+      284
+     ],
+     [
+      3,
+      316,
+      293,
+      336,
+      307,
+      341,
+      311
+     ]
+    ]
+   ],
+   "layer": 2,
+   "style": {
+    "color": "black",
+    "width": 6
+   }
+  },
+  {
+   "id": "blade-4",
+   "region": "blades",
+   "kind": "path",
+   "geom": [
+    [
+     [
+      0,
+      275,
+      245
+     ],
+     [
+      3,
+      273,
+      250,
+      263,
+      261,
+      261,
+      272
+     ],
+     [
+      3,
+      259,
+      283,
+      264,
+      306,
+      264,
+      313
+     ]
+    ]
+   ],
+   "layer": 2,
+   "style": {
+    "color": "black",
+    "width": 6
+   }
+  },
+  {
+   "id": "blade-5",
+   "region": "blades",
+   "kind": "path",
+   "geom": [
+    [
+     [
+      0,
+      265,
+      220
+     ],
+     [
+      3,
+      260,
+      222,
+      245,
+      222,
+      236,
+      229
+     ],
+     [
+      3,
+      227,
+      236,
+      214,
+      256,
+      209,
+      261
+     ]
+    ]
+   ],
+   "layer": 2,
+   "style": {
+    "color": "black",
+    "width": 6
+   }
+  },
+  {
+   "id": "blade-6",
+   "region": "blades",
+   "kind": "path",
+   "geom": [
+    [
+     [
+      0,
+      275,
+      195
+     ],
+     [
+      3,
+      271,
+      193,
+      259,
+      183,
+      248,
+      181
+     ],
+     [
+      3,
+      237,
+      179,
+      214,
+      184,
+      207,
+      184
+     ]
+    ]
+   ],
+   "layer": 2,
+   "style": {
+    "color": "black",
+    "width": 6
+   }
+  },
+  {
+   "id": "blade-7",
+   "region": "blades",
+   "kind": "path",
+   "geom": [
+    [
+     [
+      0,
+      300,
+      185
+     ],
+     [
+      3,
+      299,
+      180,
+      298,
+      165,
+      291,
+      156
+     ],
+     [
+      3,
+      284,
+      147,
+      264,
+      134,
+      259,
+      129
+     ]
+    ]
+   ],
+   "layer": 2,
+   "style": {
+    "color": "black",
+    "width": 6
+   }
+  },
+  {
+   "id": "blade-8",
+   "region": "blades",
+   "kind": "path",
+   "geom": [
+    [
+     [
+      0,
+      325,
+      195
+     ],
+     [
+      3,
+      327,
+      191,
+      337,
+      179,
+      339,
+      168
+     ],
+     [
+      3,
+      341,
+      157,
+      337,
+      134,
+      336,
+      127
+     ]
+    ]
+   ],
+   "layer": 2,
+   "style": {
+    "color": "black",
+    "width": 6
+   }
+  },
+  {
+   "id": "hub",
+   "region": "hub",
+   "kind": "circle",
+   "geom": [
+    300,
+    220,
+    35
+   ],
+   "layer": 3,
+   "style": {
+    "color": "black",
+    "fill": "white",
+    "width": 3
+   }
+  },
+  {
+   "id": "shaft",
+   "region": "hub",
+   "kind": "circle",
+   "geom": [
+    300,
+    220,
+    10
+   ],
+   "layer": 4,
+   "style": {
+    "color": "black",
+    "fill": "white",
+    "width": 3
+   }
+  }
+ ]
+}

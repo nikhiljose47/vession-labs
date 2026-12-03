@@ -91,6 +91,21 @@
       "Touch, stylus, physical devices, screen readers, performance, human and cross-engine reviews NOT RUN"
     ]
   },
+  "freehandAnnotation": {
+    "status": "IMPLEMENTED",
+    "tested": "build only; browser, mouse, touch, stylus and devices NOT RUN",
+    "what": "A host opts in with the player option annotation: true. The learner draws temporary black strokes over the board, with undo and clear. Not authorable and not part of any lesson.",
+    "limits": "At most 100 strokes, 2000 points per stroke and 20000 points. Pointer only, no keyboard drawing, no recognition, grading, saving, sharing or export. Strokes follow the diagram zoom and pan, not reflowed text; cleared on scene change and restart, kept across a seek within a scene. A newly active interaction switches drawing off; a blocking one disables it."
+  },
+  "simulationTemplates": {
+    "status": "IMPLEMENTED",
+    "tested": "All twelve templates compiled with default parameters and validated at their minimum, maximum and preset values. No tests, browser playback or subject review: NOT RUN",
+    "what": "Authoring-time catalog lessons/reference/sim-templates.mjs (CLI build-sim-templates.mjs; --list prints parameter ids, units, bounds, steps and defaults). Emits schemaVersion 1 with existing capabilities only.",
+    "fixedPlayback": ["projectile-flight", "spring", "pendulum", "braking", "bounce", "crank-slider", "dc-series", "dc-parallel"],
+    "liveParameters": ["projectile-explorer", "rc-charging"],
+    "authoredFrames": ["beam", "diffusion"],
+    "limits": "Idealised teaching models, not engineering-design or clinical tools. Out-of-range or off-step parameters are rejected, never clamped. Beam and diffusion are pre-computed pictures, not live simulations. Live parameters are the existing simulation sliders; no new interaction mode."
+  },
   "protocol": {
     "major": 1,
     "minor": 0,
@@ -305,13 +320,14 @@
     },
     {
       "capability": "Gesture pan",
-      "status": "DEFERRED",
-      "why": "Pinch zoom is implemented; gesture pan remains deferred."
+      "status": "IMPLEMENTED",
+      "tested": "build only; mouse, touch, stylus and browser NOT RUN",
+      "why": "View only, and only while the learner has zoomed in: one-pointer drag, two-finger midpoint, or Shift+Arrow. Bounded to the board; Reset view clears it. Off during a blocking interaction and while drawing notes. It never moves lesson objects and is not authorable."
     },
     {
       "capability": "Freehand drawing or handwriting answers",
       "status": "UNSUPPORTED",
-      "why": "No stroke capture, no recognition model, and recognition would need a model at playback, which the architecture forbids."
+      "why": "No recognition or grading, and recognition would need a model at playback, which the architecture forbids. Temporary freehand notes (see freehandAnnotation) are not answers."
     },
     {
       "capability": "Manipulate equations by dragging terms",
@@ -545,7 +561,7 @@
     "pinchZoom": {
       "status": "IMPLEMENTED",
       "tested": "NOT RUN on touch hardware",
-      "detail": "Two-touch diagram zoom 1x..8x, keyboard-accessible buttons and reset. No pan; blocking interaction disables pinch."
+      "detail": "Two-touch diagram zoom 1x..8x, keyboard-accessible buttons and reset. Pan while zoomed (see Gesture pan); blocking interaction disables both."
     },
     "vision": {
       "status": "IMPLEMENTED",

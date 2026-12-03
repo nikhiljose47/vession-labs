@@ -93,8 +93,36 @@ it('loads the console script without duplicate top-level audio declarations', as
   expect((source.match(/\blet audioRef = null;/g) ?? [])).toHaveLength(1);
   expect(byId('prompt-folder').href).toBe('https://drive.google.com/drive/folders/1eOpLPHqU5cZouj30hQi1YA8DD3veiCQf');
   expect(byId('load').hidden).toBe(true);
-  expect(byId('h-audio').textContent).toContain('2. Add audio');
+  expect(byId('h-audio').textContent).toContain('Add audio');
   expect(byId('analyze')).toBeTruthy();
+});
+
+it('shows one workspace, keeps the current brief, and tracks completed content points', () => {
+  const visible = () => [...document.querySelectorAll('[data-panel]')].filter(panel => !panel.hidden).map(panel => panel.id);
+  expect(visible()).toEqual(['step-0']);
+  expect(byId('create-box')).toBeNull();
+  const steps = [...document.querySelectorAll('.shell > .steps ol > li > button')];
+  expect(steps.map(step => step.querySelector('.step-number').textContent)).toEqual(['1', '2', '3', '4']);
+  byId('spatial-topic').value = 'Turbines';
+  const point = byId('spatial-points').querySelector('input');
+  point.value = 'Show the rotor';
+  point.dispatchEvent(new Event('input', { bubbles: true }));
+  for (const id of ['brief-name', 'current-line', 'focus-main', 'step-prev', 'step-next']) expect(byId(id)).toBeNull();
+  document.querySelector('[data-step="1"]').click();
+  expect(visible()).toEqual(['step-1']);
+  expect(byId('brief-progress').value).toBe(1);
+  document.querySelector('[data-step="3"]').click();
+  expect(visible()).toEqual(['step-3']);
+  expect(document.querySelector('[aria-current="step"]').dataset.step).toBe('3');
+  document.querySelector('[data-step="2"]').click();
+  expect(visible()).toEqual(['step-2']);
+  const savedLink = document.querySelector('a[href="#lessons"]');
+  savedLink.addEventListener('click', event => event.preventDefault(), { once: true });
+  savedLink.click();
+  expect(visible()).toEqual(['step-0']);
+  expect(byId('entry-library').hidden).toBe(false);
+  byId('entry-new').click();
+  expect(byId('spatial-topic').value).toBe('Turbines');
 });
 
 it('keeps the brief across modes and invalidates the previous prompt', async () => {
@@ -140,7 +168,7 @@ afterAll(() => {
 async function select(ref) {
   byId('lessons').value = ref;
   byId('lessons').dispatchEvent(new document.defaultView.Event('change'));
-  await vi.waitFor(() => expect(byId('current').textContent).toBe(ref));
+  await vi.waitFor(() => expect(byId('cplay-name').title).toBe(ref));
 }
 
 async function compilePreview() {

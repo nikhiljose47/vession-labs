@@ -24,7 +24,39 @@
   <body>
     <header>
       <h1><span class="system-mark" aria-hidden="true">V</span>Vession</h1>
-      <nav class="main-nav" aria-label="Main navigation"><a href="#drop">Create</a><a href="#lessons">Saved lessons</a><a id="about-link" href="/about">About</a></nav>
+      <nav class="main-nav" aria-label="Main navigation"><a href="#lessons">Saved lessons</a><a id="about-link" href="/about">About</a></nav>
+      <details class="header-tools activity" id="activity">
+        <summary>Activity</summary>
+        <aside id="output" class="header-tools-panel" aria-label="Status, messages and output">
+          <div class="tabs" role="tablist" aria-label="Activity view">
+            <button id="tab-msgs" type="button" role="tab" aria-selected="true" aria-controls="panel-msgs" class="tab-btn">Messages <span id="cnt-msgs" class="cnt" hidden></span></button>
+            <button id="tab-out" type="button" role="tab" aria-selected="false" aria-controls="panel-out" class="tab-btn">Output <span id="log-badge" class="badge" hidden></span></button>
+            <button id="tab-ideas" type="button" role="tab" aria-selected="false" aria-controls="panel-ideas" class="tab-btn">Ideas</button>
+          </div>
+          <div id="panel-msgs" class="panel" role="tabpanel" aria-labelledby="tab-msgs">
+            <div class="row"><button id="msgs-clear" type="button" title="Clear messages">Clear</button></div>
+            <ol id="msgs" class="msgs" role="log" aria-live="polite"><li class="msg muted">Nothing yet. Status and errors appear here.</li></ol>
+          </div>
+          <div id="panel-out" class="panel" role="tabpanel" aria-labelledby="tab-out" hidden>
+            <div class="log-body" id="log-body">
+              <div class="log-empty" id="log-empty">Run a command to see output here.</div>
+              <pre id="log" aria-label="Command output" hidden></pre>
+            </div>
+            <div class="log-status" id="log-status"></div>
+          </div>
+          <div id="panel-ideas" class="panel" role="tabpanel" aria-labelledby="tab-ideas" hidden>
+            <p class="muted">Ordered by priority. Ideas only; none is built or run yet.</p>
+            <ol class="ideas">
+              <li><span class="pri p1">P1</span> <strong>Listen to one real sample</strong> &mdash; a person must hear a short paid sample (<code>--max-cues</code>) before any full generation.</li>
+              <li><span class="pri p1">P1</span> <strong>Cue-level sync check</strong> &mdash; play with the player and confirm each cue starts in its window. Word-level sync is not offered.</li>
+              <li><span class="pri p2">P2</span> <strong>Fix spoken text</strong> &mdash; replace symbols with words (&ldquo;two pi r&rdquo;) so the voice does not misread maths.</li>
+              <li><span class="pri p2">P2</span> <strong>Upload your own recording</strong> for cues where TTS sounds wrong; free and needs no key.</li>
+              <li><span class="pri p3">P3</span> <strong>Compare voices</strong> &mdash; choose the teacher voice by listening; this is a human decision.</li>
+              <li><span class="pri p3">P3</span> <strong>Voice modulation</strong> &mdash; only claim a setting changes the voice if it shows as APPLIED.</li>
+            </ol>
+          </div>
+        </aside>
+      </details>
       <details class="header-tools" id="dev-tools">
       <summary title="Runtime, registry, current lesson and payload, read from this install">Developer tools</summary>
       <div class="header-tools-panel" id="dev-panel">
@@ -74,13 +106,24 @@
       <button id="cplay" type="button" class="primary big">&#9654; Run selected lesson<span id="cplay-name" class="muted" style="margin-left:6px;font-weight:400"></span></button>
     </header>
     <div class="shell">
-      <div class="content">
+      <nav class="steps" aria-label="Lesson workspace">
+        <ol>
+          <li><button type="button" data-step="0" aria-controls="step-0" aria-current="step"><span class="step-number" aria-hidden="true">1</span><span>Create</span></button></li>
+          <li><button type="button" data-step="1" aria-controls="step-1"><span class="step-number" aria-hidden="true">2</span><span>Quality analysis</span></button></li>
+          <li><button type="button" data-step="2" aria-controls="step-2"><span class="step-number" aria-hidden="true">3</span><span>Audio</span></button></li>
+          <li><button type="button" data-step="3" aria-controls="step-3"><span class="step-number" aria-hidden="true">4</span><span>Review &amp; improve</span></button></li>
+        </ol>
+      </nav>
+      <main class="content">
+        <div id="step-0" data-panel>
+        <div class="entry-switch" role="group" aria-label="Start a lesson"><button id="entry-new" type="button" aria-pressed="true">New prompt</button><button id="entry-open" type="button" aria-pressed="false">Open lesson or sample</button></div>
+        <div id="entry-create">
         <section id="drop" aria-labelledby="h-start">
           <div class="sec-head"><h2 id="h-start">What would you like to teach?</h2><button type="button" class="info-btn" data-info="choose" aria-label="Info: choose" title="Info">i</button></div>
-          <p class="create-intro">Choose a visual style, describe your topic, and build your lesson prompt.</p>
-          <details id="spatial-builder" open>
-            <summary>Lesson brief</summary>
+          <div id="spatial-builder">
             <div id="spatial-fields">
+              <label for="spatial-topic">Describe your video lesson</label>
+              <textarea id="spatial-topic" rows="2" maxlength="200" placeholder="Explain how an aircraft engine works…"></textarea>
               <fieldset class="mode-switch"><legend>Visual style</legend>
                 <div class="mode-track">
                   <label><input type="radio" name="lesson-style" value="NORMAL" checked><span>2D</span></label>
@@ -88,8 +131,6 @@
                   <label><input type="radio" name="lesson-style" value="PURE_3D"><span>3D</span></label>
                 </div>
               </fieldset>
-              <label for="spatial-topic">Describe your lesson</label>
-              <textarea id="spatial-topic" rows="2" maxlength="200" placeholder="Explain how an aircraft engine works…"></textarea>
               <div class="brief-settings">
                 <div hidden><label for="visual-mode">Mode</label><select id="visual-mode"><option value="NORMAL">2D</option><option value="MIXED">Mixed</option><option value="PURE_3D">Pure 3D</option></select></div>
                 <div><label for="spatial-audience">Audience</label><select id="spatial-audience"><option value="GENERAL_ADULT">General adults</option><option value="CHILD_U8">Children under 8</option><option value="CHILD_8_12">Children aged 8–12</option><option value="TEEN_13_17">Teens aged 13–17</option><option value="UNDERGRADUATE">Undergraduate</option><option value="GRADUATE">Graduate</option><option value="WORKING_PROFESSIONAL">Working professionals</option><option value="EXPERT">Expert</option></select></div>
@@ -151,7 +192,7 @@
             <p>Compilation does not establish teaching quality or mathematical correctness. A person must watch and review the lesson.</p>
             </div>
             </div>
-          </details>
+          </div>
           <details id="image-builder">
             <summary>Import a reference image (experimental)</summary>
             <label for="image-file">PNG or JPEG, at most 5 MB</label><input id="image-file" type="file" accept="image/png,image/jpeg">
@@ -167,113 +208,8 @@
             <p id="image-status" role="status"></p><ul id="image-warnings"></ul>
             <p class="muted">Runs on this computer only. No text recognition. Traced shapes are guesses: compare them with the original.</p>
           </details>
-          <section class="lesson-workspace" aria-labelledby="open-title"><h3 class="open-heading" id="open-title">Open and review a lesson</h3>
-          <div class="row">
-            <label class="filebtn primary" for="file">Choose file<input id="file" type="file" accept=".json,application/json"></label>
-            <span class="muted">or</span>
-            <select id="lessons" aria-label="Saved lessons" style="width:auto;min-width:200px"></select>
-            <button id="load" type="button" hidden>Open</button>
-          </div>
-          <details id="editor">
-          <summary>Paste or edit the lesson JSON<button type="button" class="info-btn" data-info="paste" aria-label="Info: paste" title="Info">i</button></summary>
-          <label for="source">Lesson source</label>
-          <textarea id="source" rows="14" spellcheck="false" placeholder="Paste a lesson here. A lesson in the proposal format, or an AI reply that wraps the lesson in lessonSource, also works."></textarea>
-          <div class="row">
-            <button id="save" type="button" class="primary">Save and use this</button>
-          </div>
-        </details>
-          <p id="current-line" style="margin:10px 0 6px">Lesson: <strong id="current">none chosen yet</strong></p>
-          <div class="row"><button id="open-player" type="button" disabled>Reopen player</button><label for="video-res" class="inline">Video size</label><select id="video-res"><option>1080p</option><option>720p</option><option>1440p</option><option>4k</option></select><label for="video-preset" class="inline">Preset</label><select id="video-preset"><option value="final">Final</option><option value="preview">Preview</option></select><label for="video-aspect" class="inline">Shape</label><select id="video-aspect"><option>16:9</option><option>9:16</option><option>1:1</option></select><label for="video-fps" class="inline">FPS</label><select id="video-fps"><option>30</option><option>24</option><option>60</option></select><label for="video-scenes" class="inline">Scenes</label><input id="video-scenes" type="text" placeholder="all" style="width:70px"><label class="inline"><input id="video-clean" type="checkbox" checked> Cinematic</label><button id="export-video" type="button" title="Local MP4 (needs FFmpeg). Compile the lesson first. Nothing is uploaded.">Export MP4</button><button id="cancel-video" type="button">Cancel export</button></div>
-          <section id="qscore" aria-labelledby="h-q" aria-busy="false">
-          <div class="sec-head">
-            <h2 id="h-q">Quality check <span class="muted">three separate checks, never added together</span></h2>
-            <span id="q-busy" class="muted"></span>
-            <span id="q-status" class="muted" role="status" aria-live="polite"></span>
-            <button id="analyze" type="button" title="Quality-check the selected lesson (VQA): scores, gaps, prompt feedback">Analyze lesson quality</button>
-          </div>
-          <p id="q-empty" class="muted">Choose a lesson above first. Its quality check appears here.</p>
-          <div id="q-blocking" class="q-block" role="alert" hidden></div>
-          <div id="q-cards" class="q-cards"></div>
-          <div id="q-detail-host"></div>
-          <details><summary>Reviewer scores and evidence</summary><h3 style="margin:10px 0 2px">Review scores (0-5 each; leave N/A if not assessed)</h3>
-          <p class="muted" style="margin:2px 0">VQI = 5 x the sum of the four scores, shown only when you have scored all four with a reason and evidence. Automated checks cannot judge teaching; no score is filled for you.</p>
-          <div id="rv-rows"></div>
-          <div class="row"><label for="rv-device" class="inline">Device</label><input id="rv-device" type="text" style="width:120px" placeholder="390x844"><button id="rv-save" type="button">Save review</button><span id="rv-vqi" class="muted" aria-live="polite"></span></div>
-          <p id="rv-payload" class="muted" style="margin:2px 0"></p>
-          <ul id="rv-list" class="plain"></ul></details>
-                      <div id="vqa-badge" class="vqa-badge" hidden aria-live="polite"></div>
-            <details id="vqa-legend" class="vqa-legend"><summary>What do these scores mean?</summary><p><strong>Works with Vession</strong>: can Vession actually play this file? Valid format, only supported features, objects and timing consistent.</p><p><strong>Teaching depth</strong>: does it explain step by step, cover the topics asked for, and check understanding with quiz questions?</p><p><strong>Immersive</strong>: motion, focus, things to touch, and how well the drawing fits the subject.</p><p><strong>Efficient</strong>: no repeated shapes, sensible pacing, no long silent gaps.</p><p><strong>Checked %</strong>: how much of that area could be judged from the file alone. Checks that need someone to watch the lesson, or a brief, are left out of the score; they are not counted as bad. Under 70% the score is marked provisional.</p><p>All scores are estimates from the file only, not proof of how well students learn.</p></details>
-        </section>
-          </section>
-          <details id="canon" class="kit"><summary id="h-canon">Subject-specific prompt tools</summary>
-
-            <p class="muted" style="margin:2px 0 6px"><strong>1</strong> describe the lesson below &middot; <strong>2</strong> copy or download the prompt (it already holds the pre-prompt, subject instructions and authoring contract) &middot; <strong>3</strong> paste it into an AI chat &middot; <strong>4</strong> bring the one JSON reply back (see &ldquo;Where to add the reply&rdquo;). Nothing is sent from here.</p>
-            <div id="kit">
-              <div class="grid3">
-                <div><label for="kit-area">Area (adds drawing, simulation and plan ideas)</label><select id="kit-area"><option value="">None</option></select></div>
-                <div><label for="kit-subject">Subject</label><select id="kit-subject"><option value="">Loading subjects&hellip;</option></select></div>
-                <div><label for="kit-topic">Chapter / exact concept</label><input id="kit-topic" type="text" placeholder="Filled from the subject; edit freely"></div>
-                <div><label for="canon-grade">Class / level</label><input id="canon-grade" type="text" placeholder="Class 8"></div>
-              </div>
-              <div class="grid3">
-                <div><label for="canon-minutes">Duration (minutes, 1-15)</label><input id="canon-minutes" type="number" min="1" max="15" value="6"></div>
-                <div><label for="canon-locale">Language / locale</label><input id="canon-locale" type="text" value="en-IN"></div>
-                <div><label for="kit-narration">Narration</label><select id="kit-narration"><option>text-only with optional narration cues</option><option>AI narration cues</option><option>recorded narration cues</option></select></div>
-              </div>
-              <label for="canon-objectives">Learning objectives (one per line)</label>
-              <textarea id="canon-objectives" rows="3" spellcheck="true" style="white-space:pre-wrap;font:inherit"></textarea>
-              <details id="plan-box" class="kit-parts">
-                <summary>Lesson plan per objective (optional; gives richer lessons)</summary>
-                <p class="muted" style="margin:2px 0">One group per objective line above. Say what to draw, what should move, what the learner can try, and how to check it. Leave blank what does not apply.</p>
-                <div id="plan-host"></div>
-              </details>
-              <textarea id="canon-plan" hidden aria-hidden="true" tabindex="-1"></textarea>
-              <label for="canon-chapter">Chapter content (the only source of curriculum facts)</label>
-              <textarea id="canon-chapter" rows="4" spellcheck="true" style="white-space:pre-wrap;font:inherit"></textarea>
-              <div class="grid3">
-                <div><label for="canon-feedback">Teacher feedback to apply (optional)</label><textarea id="canon-feedback" rows="2" spellcheck="true" style="white-space:pre-wrap;font:inherit"></textarea></div>
-                <div><label for="kit-extra">Anything else (optional)</label><input id="kit-extra" type="text" placeholder="Curriculum, must-cover points&hellip;"></div>
-              </div>
-              <p id="kit-subject-note" class="muted" style="margin:2px 0"></p>
-              <div class="row">
-                <button id="kit-dl-all" type="button" class="primary">&#11015; Download complete prompt (.md)</button>
-                <button id="kit-copy" type="button">Copy complete prompt</button>
-                <button id="canon-ai" type="button" title="Opens the existing 'Create a lesson from a brief' box, which can ask your configured AI tool after you confirm">Generate with AI (optional)</button>
-                <span id="kit-msg" class="muted" role="status" aria-live="polite"></span>
-              </div>
-              <p id="canon-ai-status" class="muted" style="margin:2px 0" aria-live="polite"></p>
-              <details class="kit-parts">
-                <summary>More prompt options</summary>
-                <div class="row">
-                  <button id="canon-copy" type="button">Copy schema-only authoring prompt</button>
-                  <button id="canon-dl" type="button">&#11015; Download schema-only .md</button>
-                  <span id="canon-msg" class="muted" role="status" aria-live="polite"></span>
-                </div>
-                <div class="row">
-                  <button id="kit-dl-pre" type="button">&#11015; Pre-prompt</button>
-                  <button id="kit-dl-subject" type="button">&#11015; Subject instructions</button>
-                  <button id="kit-dl-contract" type="button">&#11015; Authoring contract</button>
-                  <button id="kit-dl-brief" type="button">&#11015; Your short brief</button>
-                </div>
-                <p class="muted" style="margin:2px 0">Pieces are for pasting separately: the pre-prompt first (or as project instructions), then the contract and subject file, then the brief.</p>
-              </details>
-              <div class="kit-where" id="kit-where">
-                <strong>Where to add the reply</strong>
-                <p class="muted" style="margin:2px 0">Save the AI's JSON as a <code>.json</code> file, or copy the reply text. The Console unwraps a <code>lessonSource</code> reply and refuses anything that is not a lesson.</p>
-                <div class="row">
-                  <button id="kit-to-file" type="button">A. Use <em>Choose file</em> (above)</button>
-                  <button id="kit-to-paste" type="button">B. Paste the reply into the lesson box</button>
-                </div>
-                <p class="muted" style="margin:2px 0">After B, press <em>Save and use this</em> in that box. Then press <em>Run selected lesson</em> (top right) and have a person watch it: a compile is not a review.</p>
-              </div>
-            </div>
-          </details>
-          <p class="notice" style="margin:8px 0 0"><strong>Two ways to load:</strong> choose a lesson file from your computer, or select an existing lesson from the list. The first available lesson loads automatically when the Console opens, and changing the selection loads it immediately. To create new content, open the <a id="prompt-folder" href="https://drive.google.com/drive/folders/1eOpLPHqU5cZouj30hQi1YA8DD3veiCQf" target="_blank" rel="noopener noreferrer">Vession prompt folder</a>, choose the relevant pre-prompt, and bring the generated lesson back here with <strong>Choose file</strong>.</p>
           <button id="audio-plan" type="button" hidden></button>
-          <div id="notes" class="notice" hidden>
-            <strong>What the converter did</strong>
-            <ul id="notes-list"></ul>
-          </div>
+
         </section>
 
         <section id="flow-box" aria-labelledby="h-flow">
@@ -313,13 +249,125 @@
           <p id="flow-msg" class="muted" role="status" aria-live="polite" style="white-space:pre-wrap"></p>
           <div id="flow-preview"></div>
           <div class="row"><button type="button" id="flow-gen-dl" disabled>Download generation prompt</button><button type="button" id="flow-gen-copy" disabled>Copy generation prompt</button></div>
-          <p class="muted">Paste the returned lesson into <em>Paste or edit the lesson JSON</em> below, then:</p>
+          <p class="muted">Paste the returned lesson under <a href="#lessons">Open lesson or sample</a>, then return here to import it.</p>
           <div class="row"><button type="button" class="primary" id="flow-import" disabled>Import, compile and play</button><button type="button" id="flow-repair" hidden>Download repair prompt</button></div>
           <div class="row"><button type="button" id="flow-ves">Download .ves</button><button type="button" id="flow-manifest">Download manifest</button><button type="button" disabled>MP4: not available</button></div>
           </details>
         </section>
+        </div>
+        <div id="entry-library" hidden>
+          <section class="lesson-workspace" aria-labelledby="open-title"><h3 class="open-heading" id="open-title">Open a lesson or sample</h3>
+          <div class="row">
+            <label class="filebtn primary" for="file">Choose file<input id="file" type="file" accept=".json,application/json"></label>
+            <span class="muted">or</span>
+            <select id="lessons" aria-label="Saved lessons" style="width:auto;min-width:200px"></select>
+            <button id="load" type="button" hidden>Open</button>
+          </div>
+          <div id="notes" class="notice" hidden>
+            <strong>What the converter did</strong>
+            <ul id="notes-list"></ul>
+          </div>
+          <details id="editor">
+          <summary>Paste or edit the lesson JSON<button type="button" class="info-btn" data-info="paste" aria-label="Info: paste" title="Info">i</button></summary>
+          <label for="source">Lesson source</label>
+          <textarea id="source" rows="14" spellcheck="false" placeholder="Paste a lesson here. A lesson in the proposal format, or an AI reply that wraps the lesson in lessonSource, also works."></textarea>
+          <div class="row">
+            <button id="save" type="button" class="primary">Save and use this</button>
+          </div>
+        </details>
+          <div class="row"><button id="open-player" type="button" disabled>Reopen player</button><label for="video-res" class="inline">Video size</label><select id="video-res"><option>1080p</option><option>720p</option><option>1440p</option><option>4k</option></select><label for="video-preset" class="inline">Preset</label><select id="video-preset"><option value="final">Final</option><option value="preview">Preview</option></select><label for="video-aspect" class="inline">Shape</label><select id="video-aspect"><option>16:9</option><option>9:16</option><option>1:1</option></select><label for="video-fps" class="inline">FPS</label><select id="video-fps"><option>30</option><option>24</option><option>60</option></select><label for="video-scenes" class="inline">Scenes</label><input id="video-scenes" type="text" placeholder="all" style="width:70px"><label class="inline"><input id="video-clean" type="checkbox" checked> Cinematic</label><button id="export-video" type="button" title="Local MP4 (needs FFmpeg). Compile the lesson first. Nothing is uploaded.">Export MP4</button><button id="cancel-video" type="button">Cancel export</button></div>
+          </section>
+</div>
+        </div>
+        <div id="step-1" data-panel hidden>
+          <section id="qscore" aria-labelledby="h-q" aria-busy="false">
+          <div class="sec-head">
+            <h2 id="h-q">Vession Quality Analyzer</h2>
+            <span id="q-busy" class="muted"></span>
+            <span id="q-status" class="muted" role="status" aria-live="polite"></span>
+            <button id="analyze" type="button" title="Quality-check the selected lesson (VQA): scores, gaps, prompt feedback">Analyze lesson quality</button>
+          </div>
+          <p id="q-empty" class="muted">Open a lesson or sample in Create first. Its quality check appears here.</p>
+          <label for="q-input">Brief to analyze</label>
+          <select id="q-input"><option value="composer">New prompt · 2D or Mixed</option><option value="subject">Subject-specific brief</option></select>
+          <p id="q-input-note" class="muted">Prompt quality checks the authoring instructions for this brief.</p>
+          <label for="brief-progress" id="brief-progress-label">0 content points entered · 6 required</label>
+          <progress id="brief-progress" max="6" value="0"></progress>
+          <div id="q-blocking" class="q-block" role="alert" hidden></div>
+          <div id="q-cards" class="q-cards"></div>
+          <div id="q-detail-host"></div>
+                      <div id="vqa-badge" class="vqa-badge" hidden aria-live="polite"></div>
+            <details id="vqa-legend" class="vqa-legend"><summary>What do these scores mean?</summary><p><strong>Works with Vession</strong>: can Vession actually play this file? Valid format, only supported features, objects and timing consistent.</p><p><strong>Teaching depth</strong>: does it explain step by step, cover the topics asked for, and check understanding with quiz questions?</p><p><strong>Immersive</strong>: motion, focus, things to touch, and how well the drawing fits the subject.</p><p><strong>Efficient</strong>: no repeated shapes, sensible pacing, no long silent gaps.</p><p><strong>Checked %</strong>: how much of that area could be judged from the file alone. Checks that need someone to watch the lesson, or a brief, are left out of the score; they are not counted as bad. Under 70% the score is marked provisional.</p><p>All scores are estimates from the file only, not proof of how well students learn.</p></details>
+        </section>
+
+<p class="muted">Use the subject-specific brief for chapter text, teaching objectives and the schema-only prompt.</p>
+          <details id="canon" class="kit"><summary id="h-canon">Subject-specific brief and prompt tools</summary>
+
+            <p class="muted" style="margin:2px 0 6px"><strong>1</strong> describe the lesson below &middot; <strong>2</strong> copy or download the prompt (it already holds the pre-prompt, subject instructions and authoring contract) &middot; <strong>3</strong> paste it into an AI chat &middot; <strong>4</strong> bring the one JSON reply back (see &ldquo;Where to add the reply&rdquo;). Nothing is sent from here.</p>
+            <div id="kit">
+              <div class="grid3">
+                <div><label for="kit-area">Area (adds drawing, simulation and plan ideas)</label><select id="kit-area"><option value="">None</option></select></div>
+                <div><label for="kit-subject">Subject</label><select id="kit-subject"><option value="">Loading subjects&hellip;</option></select></div>
+                <div><label for="kit-topic">Chapter / exact concept</label><input id="kit-topic" type="text" placeholder="Filled from the subject; edit freely"></div>
+                <div><label for="canon-grade">Class / level</label><input id="canon-grade" type="text" placeholder="Class 8"></div>
+              </div>
+              <div class="grid3">
+                <div><label for="canon-minutes">Duration (minutes, 1-15)</label><input id="canon-minutes" type="number" min="1" max="15" value="6"></div>
+                <div><label for="canon-locale">Language / locale</label><input id="canon-locale" type="text" value="en-IN"></div>
+                <div><label for="kit-narration">Narration</label><select id="kit-narration"><option>text-only with optional narration cues</option><option>AI narration cues</option><option>recorded narration cues</option></select></div>
+              </div>
+              <label for="canon-objectives">Learning objectives (one per line)</label>
+              <textarea id="canon-objectives" rows="3" spellcheck="true" style="white-space:pre-wrap;font:inherit"></textarea>
+              <details id="plan-box" class="kit-parts">
+                <summary>Lesson plan per objective (optional; gives richer lessons)</summary>
+                <p class="muted" style="margin:2px 0">One group per objective line above. Say what to draw, what should move, what the learner can try, and how to check it. Leave blank what does not apply.</p>
+                <div id="plan-host"></div>
+              </details>
+              <textarea id="canon-plan" hidden aria-hidden="true" tabindex="-1"></textarea>
+              <label for="canon-chapter">Chapter content (the only source of curriculum facts)</label>
+              <textarea id="canon-chapter" rows="4" spellcheck="true" style="white-space:pre-wrap;font:inherit"></textarea>
+              <div class="grid3">
+                <div><label for="canon-feedback">Teacher feedback to apply (optional)</label><textarea id="canon-feedback" rows="2" spellcheck="true" style="white-space:pre-wrap;font:inherit"></textarea></div>
+                <div><label for="kit-extra">Anything else (optional)</label><input id="kit-extra" type="text" placeholder="Curriculum, must-cover points&hellip;"></div>
+              </div>
+              <p id="kit-subject-note" class="muted" style="margin:2px 0"></p>
+              <div class="row">
+                <button id="kit-dl-all" type="button" class="primary">&#11015; Download complete prompt (.md)</button>
+                <button id="kit-copy" type="button">Copy complete prompt</button>
+                <span id="kit-msg" class="muted" role="status" aria-live="polite"></span>
+              </div>
+              <details class="kit-parts">
+                <summary>More prompt options</summary>
+                <div class="row">
+                  <button id="canon-copy" type="button">Copy schema-only authoring prompt</button>
+                  <button id="canon-dl" type="button">&#11015; Download schema-only .md</button>
+                  <span id="canon-msg" class="muted" role="status" aria-live="polite"></span>
+                </div>
+                <div class="row">
+                  <button id="kit-dl-pre" type="button">&#11015; Pre-prompt</button>
+                  <button id="kit-dl-subject" type="button">&#11015; Subject instructions</button>
+                  <button id="kit-dl-contract" type="button">&#11015; Authoring contract</button>
+                  <button id="kit-dl-brief" type="button">&#11015; Your short brief</button>
+                </div>
+                <p class="muted" style="margin:2px 0">Pieces are for pasting separately: the pre-prompt first (or as project instructions), then the contract and subject file, then the brief.</p>
+              </details>
+              <div class="kit-where" id="kit-where">
+                <strong>Where to add the reply</strong>
+                <p class="muted" style="margin:2px 0">Save the AI's JSON as a <code>.json</code> file, or copy the reply text. The Console unwraps a <code>lessonSource</code> reply and refuses anything that is not a lesson.</p>
+                <div class="row">
+                  <button id="kit-to-file" type="button">Choose a lesson file</button>
+                  <button id="kit-to-paste" type="button">Paste a lesson reply</button>
+                </div>
+                <p class="muted" style="margin:2px 0">After pasting, press <em>Save and use this</em> in that box. Then press <em>Run selected lesson</em> (top right) and have a person watch it: a compile is not a review.</p>
+              </div>
+            </div>
+          </details>
+
+<p><a id="prompt-folder" href="https://drive.google.com/drive/folders/1eOpLPHqU5cZouj30hQi1YA8DD3veiCQf" target="_blank" rel="noopener noreferrer">Vession prompt folder</a></p>
+        </div>
+        <div id="step-2" data-panel hidden>
         <section id="audio-box" aria-labelledby="h-audio">
-          <div class="sec-head"><h2 id="h-audio">2. Add audio <span id="audio-cue-count" class="badge">0 cues</span></h2><button type="button" class="info-btn" data-info="studio" aria-label="Info: studio" title="Info">i</button></div>
+          <div class="sec-head"><h2 id="h-audio">Add audio <span id="audio-cue-count" class="badge">0 cues</span></h2><button type="button" class="info-btn" data-info="studio" aria-label="Info: studio" title="Info">i</button></div>
           <div id="audio-assist" class="assist" role="status" aria-live="polite">Choose a lesson to begin.</div>
           <div id="script-ways" class="notice">
             <strong>Add the script: pick one way</strong>
@@ -371,6 +419,7 @@
           </div>
         </section>
 
+        </div><div id="step-3" data-panel hidden>
         <section id="feedback-box" aria-labelledby="h-fb">
           <div class="sec-head"><h2 id="h-fb">Playback feedback <span id="fb-count" class="badge">0 saved</span></h2></div>
           <p class="muted" style="margin:2px 0">While watching, choose Give feedback to pause at that moment. Write what you noticed and save your note for this lesson version.</p>
@@ -409,8 +458,14 @@
           <ul id="fb-list" class="plain" aria-label="Saved feedback"></ul>
         </section>
 
+          <details><summary>Reviewer scores and evidence</summary><h3 style="margin:10px 0 2px">Review scores (0-5 each; leave N/A if not assessed)</h3>
+          <p class="muted" style="margin:2px 0">VQI = 5 x the sum of the four scores, shown only when you have scored all four with a reason and evidence. Automated checks cannot judge teaching; no score is filled for you.</p>
+          <div id="rv-rows"></div>
+          <div class="row"><label for="rv-device" class="inline">Device</label><input id="rv-device" type="text" style="width:120px" placeholder="390x844"><button id="rv-save" type="button">Save review</button><span id="rv-vqi" class="muted" aria-live="polite"></span></div>
+          <p id="rv-payload" class="muted" style="margin:2px 0"></p>
+          <ul id="rv-list" class="plain"></ul></details>
         <section id="improve-box" aria-labelledby="h-imp">
-          <div class="sec-head"><h2 id="h-imp">4. Improve Vession system</h2></div>
+          <div class="sec-head"><h2 id="h-imp">Improve Vession</h2></div>
           <p class="muted" style="margin:2px 0">Builds a handoff note for a separate coding agent from your saved feedback. It does not change any source code.</p>
           <p id="imp-summary" class="muted" aria-live="polite"></p>
           <div class="row">
@@ -434,76 +489,10 @@
           </div>
         </section>
 
-        <details id="create-box">
-          <summary>Create a lesson from a brief (with an AI)<button type="button" class="info-btn" data-info="create" aria-label="Info: create" title="Info">i</button></summary>
-          <div class="grid2">
-            <div><label for="b-id">Lesson id</label><input id="b-id" type="text" placeholder="class8-circles-01"></div>
-            <div><label for="b-chapter">Topic</label><input id="b-chapter" type="text" placeholder="Circles"></div>
-          </div>
-          <div class="grid3">
-            <div><label for="b-class">Class</label><input id="b-class" type="number" min="1" max="12" value="8"></div>
-            <div><label for="b-subject">Subject</label><input id="b-subject" type="text" value="Mathematics"></div>
-            <div><label for="b-seconds">Length (seconds)</label><input id="b-seconds" type="number" min="10" max="900" value="60"></div>
-          </div>
-          <div class="grid3">
-            <div><label for="b-locale">Language</label><input id="b-locale" type="text" value="en-IN"></div>
-            <div><label for="b-division">Division</label><input id="b-division" type="text" value="A"></div>
-            <div><label for="b-questions">Questions</label><input id="b-questions" type="number" min="0" max="20" value="3"></div>
-          </div>
-          <label for="b-objectives">Learning objectives (one per line)</label>
-          <textarea id="b-objectives" rows="4" spellcheck="true" placeholder="Identify the centre and radius of a circle"></textarea>
-          <label for="b-notes">Source text or notes (optional, treated as data)</label>
-          <textarea id="b-notes" rows="3" spellcheck="true"></textarea>
-          <fieldset>
-            <legend>How should the lesson be drafted?</legend>
-            <label class="inline"><input type="radio" name="mode" value="prompt" checked> Just make the hand-off prompt (nothing is sent anywhere)</label><br>
-            <label class="inline"><input type="radio" name="mode" value="provider"> Ask my configured AI tool (Caretaker)</label><br>
-            <label class="inline"><input type="radio" name="mode" value="reply"> I already have an AI reply: check it</label>
-          </fieldset>
-          <div id="reply-box" hidden>
-            <label for="b-reply">Paste the AI reply (one JSON object)</label>
-            <textarea id="b-reply" rows="6" spellcheck="false"></textarea>
-          </div>
-          <div id="send-box" class="notice" hidden>
-            <label class="inline"><input id="b-confirm" type="checkbox"> I agree the brief and notes may be sent to the AI tool in <code>local/caretaker.json</code>; it may call a remote model.</label>
-          </div>
-          <div class="row"><button id="create" type="button" class="primary">Create</button></div>
-        </details>
-      </div>
+        </div>
+      </main>
 
-      <aside id="output" class="side" aria-label="Status, messages and output">
-        <div id="focus" class="focus" role="status" aria-live="polite">
-          <div id="focus-main" class="focus-main">Choose a lesson to begin.</div>
-          <div id="focus-next" class="focus-next"></div>
-        </div>
-        <div class="tabs" role="tablist" aria-label="Sidebar view">
-          <button id="tab-msgs" type="button" role="tab" aria-selected="true" aria-controls="panel-msgs" class="tab-btn">Messages <span id="cnt-msgs" class="cnt" hidden></span></button>
-          <button id="tab-out" type="button" role="tab" aria-selected="false" aria-controls="panel-out" class="tab-btn">Output <span id="log-badge" class="badge" hidden></span></button>
-          <button id="tab-ideas" type="button" role="tab" aria-selected="false" aria-controls="panel-ideas" class="tab-btn">Ideas</button>
-        </div>
-        <div id="panel-msgs" class="panel" role="tabpanel" aria-labelledby="tab-msgs">
-          <div class="row"><button id="msgs-clear" type="button" title="Clear messages">Clear</button></div>
-          <ol id="msgs" class="msgs" role="log" aria-live="polite"><li class="msg muted">Nothing yet. Status and errors appear here.</li></ol>
-        </div>
-        <div id="panel-out" class="panel" role="tabpanel" aria-labelledby="tab-out" hidden>
-          <div class="log-body" id="log-body">
-            <div class="log-empty" id="log-empty">Run a command to see output here.</div>
-            <pre id="log" aria-label="Command output" hidden></pre>
-          </div>
-          <div class="log-status" id="log-status"></div>
-        </div>
-        <div id="panel-ideas" class="panel" role="tabpanel" aria-labelledby="tab-ideas" hidden>
-          <p class="muted">Ordered by priority. Ideas only; none is built or run yet.</p>
-          <ol class="ideas">
-            <li><span class="pri p1">P1</span> <strong>Listen to one real sample</strong> &mdash; a person must hear a short paid sample (<code>--max-cues</code>) before any full generation.</li>
-            <li><span class="pri p1">P1</span> <strong>Cue-level sync check</strong> &mdash; play with the player and confirm each cue starts in its window. Word-level sync is not offered.</li>
-            <li><span class="pri p2">P2</span> <strong>Fix spoken text</strong> &mdash; replace symbols with words (&ldquo;two pi r&rdquo;) so the voice does not misread maths.</li>
-            <li><span class="pri p2">P2</span> <strong>Upload your own recording</strong> for cues where TTS sounds wrong; free and needs no key.</li>
-            <li><span class="pri p3">P3</span> <strong>Compare voices</strong> &mdash; choose the teacher voice by listening; this is a human decision.</li>
-            <li><span class="pri p3">P3</span> <strong>Voice modulation</strong> &mdash; only claim a setting changes the voice if it shows as APPLIED.</li>
-          </ol>
-        </div>
-      </aside>
+
     </div>
     <dialog id="player-dialog" class="win" aria-labelledby="win-name">
       <div id="player-window" class="player-window">
@@ -580,15 +569,6 @@
         <li>Run it with <strong>Run selected lesson</strong>.</li>
       </ol>
       <p>You can also add a <code>narration</code> list here to give the lesson a script.</p>
-    </template>
-    <template id="info-create">
-      <p>Make a first draft of a lesson from a short brief.</p>
-      <ol>
-        <li>Fill in the lesson id, topic, class, subject, length and learning objectives. Notes are optional and treated as data.</li>
-        <li>Choose how to draft: just make the prompt (nothing is sent anywhere), ask your configured AI tool, or check an AI reply you already have.</li>
-        <li>If you choose the AI tool, tick the agreement box first. The brief may reach a remote model.</li>
-        <li>Press <strong>Create</strong>. The result is a draft that a person must review.</li>
-      </ol>
     </template>
     <dialog id="info-dialog" class="win info" aria-labelledby="info-title">
       <div class="win-title">

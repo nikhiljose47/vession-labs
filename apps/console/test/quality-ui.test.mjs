@@ -59,7 +59,7 @@ describe('quality panel', () => {
     await panel.refresh('t', { immediate: true });
     expect(api).not.toHaveBeenCalled();
     expect(byId('q-cards').children).toHaveLength(0);
-    expect(byId('q-empty').textContent).toContain('Choose a lesson above first');
+    expect(byId('q-empty').textContent).toContain('Open a lesson or sample in Create');
   });
 
   it('a blocking error is announced as an alert', async () => {
@@ -150,5 +150,21 @@ describe('quality panel', () => {
     await panel.refresh('t', { immediate: true });
     expect(byId('q-cards').textContent).toContain('Cannot compare');
     expect(byId('q-cards').textContent).toContain('+5 points');
+  });
+
+  it('clears the previous gauges while a new check is running and after failure', async () => {
+    let fail;
+    const api = vi.fn().mockResolvedValueOnce(reply(make())).mockImplementationOnce(() => new Promise((_, reject) => { fail = reject; }));
+    const panel = mount(api);
+    await panel.refresh('load', { immediate: true });
+    expect(document.querySelectorAll('.q-gauge')).toHaveLength(3);
+    const pending = panel.refresh('load', { immediate: true });
+    expect(byId('qscore').getAttribute('aria-busy')).toBe('true');
+    expect(document.querySelectorAll('.q-gauge')).toHaveLength(0);
+    fail(new Error('offline'));
+    await pending;
+    expect(byId('qscore').getAttribute('aria-busy')).toBe('false');
+    expect(byId('q-status').textContent).toContain('offline');
+    expect(document.querySelectorAll('.q-gauge')).toHaveLength(0);
   });
 });

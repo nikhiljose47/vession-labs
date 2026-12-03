@@ -68,24 +68,25 @@ export function plainVerdict(score, blocked) {
 }
 const basisOf = (s) => (s.status === 'complete' ? 'Fully checked.' : s.status === 'provisional' ? 'Partly checked by a person.' : s.advisoryValue !== null ? 'Computer check only. No person has reviewed it.' : '');
 
-export function initQualityPanel({ $, api, getRef, getPlayer, openPlayer }) {
+export function initQualityPanel({ $, api, getRef, getPlayer, openPlayer, getComposerBrief, editComposer }) {
   const ui = { report: null, pending: false, token: 0, kind: 'VQS', stage: '', showAll: false, history: [], compared: null, timer: 0, form: null, timing: null, lastAt: null };
   const root = $('qscore');
   if (!root) return { refresh() {} };
 
   const busy = (text) => { const b = $('q-busy'); if (b) b.textContent = text; };
   const say = (text) => { const s = $('q-status'); if (s && s.textContent !== text) s.textContent = text; };
-  const readBrief = () => Object.fromEntries(Object.entries(BRIEF_FIELDS).map(([k, id]) => [k, $(id)?.value ?? '']));
+  const usesComposer = () => getComposerBrief && $('q-input')?.value === 'composer';
+  const readBrief = () => usesComposer() ? getComposerBrief() : Object.fromEntries(Object.entries(BRIEF_FIELDS).map(([k, id]) => [k, $(id)?.value ?? '']));
   const scoreOf = (k) => ui.report?.scores.find((s) => s.kind === k);
   const diagsFor = (kind) => (ui.report?.diagnostics ?? []).filter((d) => d.kind === kind);
 
   async function refresh(why = 'edit', { recheck = false, immediate = false } = {}) {
     window.clearTimeout(ui.timer);
+    const token = ++ui.token;
     const run = async () => {
-      const token = ++ui.token;
       const ref = getRef();
-      if (!ref) { ui.report = null; ui.pending = false; busy(''); render(); return; }
-      ui.pending = true; render(); busy('Checking your changes');
+      if (!ref) { ui.report = null; ui.pending = false; busy(''); say(''); render(); return; }
+      ui.report = null; ui.form = null; ui.pending = true; render(); busy('Checking your changes');
       try {
         const r = await api('/api/quality-report', { ref, brief: readBrief(), recheck });
         if (token !== ui.token) return; // a newer request replaced this one
@@ -104,7 +105,8 @@ export function initQualityPanel({ $, api, getRef, getPlayer, openPlayer }) {
   // --- actions --------------------------------------------------------------------------------------------
   function show(d) {
     const a = d.action ?? {};
-    if (a.type === 'focus-field') { const f = $(a.field); if (f) { f.scrollIntoView?.({ block: 'center' }); f.focus(); say('Moved to the part of the brief to change.'); } return; }
+    if (a.type === 'focus-field' && usesComposer()) { editComposer(); return; }
+    if (a.type === 'focus-field') { if ($('canon')) $('canon').open = true; const f = $(a.field); if (f) { f.scrollIntoView?.({ block: 'center' }); f.focus(); say('Moved to the part of the brief to change.'); } return; }
     if (a.type === 'seek') {
       const bar = document.querySelector('#player .vp-seek');
       if (!getPlayer() || !bar) { say('Run the lesson first (the Run selected lesson button), then press Show me again.'); return; }
@@ -189,7 +191,7 @@ export function initQualityPanel({ $, api, getRef, getPlayer, openPlayer }) {
     const p = s.parts;
     if (p) card.append(el('p', { class: 'q-legend' }, el('span', { class: 'q-sw q-sw-earned', text: `${p.earned} earned` }), el('span', { class: 'q-sw q-sw-lost', text: `${p.lost} to improve` }), el('span', { class: 'q-sw q-sw-unchecked', text: `${p.unchecked} not checked` })));
     if (v.n !== null && !blocked) card.append(el('p', { class: 'q-small', text: basisOf(s) }));
-    else if (v.n === null) card.append(el('p', { class: 'q-small', text: s.kind === 'PQS' ? 'Write a short brief in the box above.' : 'Not enough to judge yet.' }));
+    else if (v.n === null) card.append(el('p', { class: 'q-small', text: s.kind === 'PQS' ? 'Choose a supported brief and enter its learning goals to check prompt quality.' : 'Not enough to judge yet.' }));
     const cmp = ui.compared?.[s.kind];
     if (cmp?.comparable && cmp.scoreDelta !== null) card.append(el('p', { class: 'q-small', text: `Since last check: ${cmp.scoreDelta > 0 ? '+' : ''}${cmp.scoreDelta} points.` }));
     else if (cmp && !cmp.comparable) card.append(el('p', { class: 'q-small', text: 'Cannot compare with the last check (the scoring rules or profile changed).' }));
@@ -305,6 +307,7 @@ export function initQualityPanel({ $, api, getRef, getPlayer, openPlayer }) {
     const { text, added } = appendFeedback(field.value, lines);
     if (added === 0) { say('Those fixes are already in Teacher feedback.'); return; }
     field.value = text; field.dispatchEvent(new Event('input', { bubbles: true }));
+    if ($('canon')) $('canon').open = true;
     field.scrollIntoView?.({ block: 'center' }); field.focus();
     say(`Added ${added} fix${added === 1 ? '' : 'es'} to Teacher feedback. Press Copy complete prompt, then ask the AI for a new draft.`);
   }
@@ -345,7 +348,7 @@ export function initQualityPanel({ $, api, getRef, getPlayer, openPlayer }) {
     }
     if (ui.kind === 'PQS') {
       wrap.append(el('h4', { text: 'A good brief answers' }), el('ul', { class: 'q-small' }, ...['Who is learning?', 'What should they understand?', 'What should move?', 'What can they try?', 'How should we know it worked?'].map((q) => el('li', { text: q }))),
-        el('button', { type: 'button', id: 'q-fill', text: 'Fill empty brief fields from this lesson', onclick: fillBrief }));
+        usesComposer() ? el('button', { type: 'button', text: 'Edit lesson brief', onclick: editComposer }) : el('button', { type: 'button', id: 'q-fill', text: 'Fill empty brief fields from this lesson', onclick: fillBrief }));
     }
     const f = formNode(); if (f) wrap.append(f);
     wrap.append(numbersNode(r, s));
@@ -355,8 +358,10 @@ export function initQualityPanel({ $, api, getRef, getPlayer, openPlayer }) {
   function render() {
     const r = ui.report;
     const empty = $('q-empty'); const cards = $('q-cards'); const detail = $('q-detail-host'); const blocking = $('q-blocking');
+    root.setAttribute('aria-busy', String(ui.pending));
+    root.classList.toggle('q-stale', ui.pending);
     cards.replaceChildren(); detail.replaceChildren(); blocking.hidden = true; blocking.replaceChildren();
-    if (!r || r.sourceHash === null) { empty.hidden = false; empty.textContent = ui.pending ? 'Checking your changes…' : 'Choose a lesson above first. Its quality check appears here.'; return; }
+    if (!r || r.sourceHash === null) { empty.hidden = false; empty.textContent = ui.pending ? 'Checking your changes…' : getRef() ? 'Quality results are unavailable.' : 'Open a lesson or sample in Create to see its quality checks.'; return; }
     empty.hidden = true;
     if (r.blocking.length) {
       blocking.hidden = false;
@@ -364,8 +369,7 @@ export function initQualityPanel({ $, api, getRef, getPlayer, openPlayer }) {
     }
     for (const s of r.scores) cards.append(cardNode(s, r.blocking.length > 0));
     detail.append(flowNode(r), weakestNode(r), detailNode(r));
-    root.setAttribute('aria-busy', String(ui.pending));
-    root.classList.toggle('q-stale', ui.pending);
+
   }
 
   for (const id of Object.values(BRIEF_FIELDS)) $(id)?.addEventListener('input', () => refresh('prompt'));

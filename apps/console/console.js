@@ -10,10 +10,40 @@ import { initQualityPanel } from './quality-ui.js';
 
 const TOKEN = document.querySelector('meta[name="console-token"]')?.getAttribute('content') ?? '';
 const $ = (id) => document.getElementById(id);
+const stepButtons = [...document.querySelectorAll('[data-step]')];
+function showStep(index) {
+  $('activity').open = false;
+  stepButtons.forEach((button, i) => {
+    $(button.getAttribute('aria-controls')).hidden = i !== index;
+    if (i === index) button.setAttribute('aria-current', 'step');
+    else button.removeAttribute('aria-current');
+  });
+}
+function showEntry(library) {
+  showStep(0);
+  $('entry-library').hidden = !library;
+  $('entry-create').hidden = library;
+  $('entry-open').setAttribute('aria-pressed', String(library));
+  $('entry-new').setAttribute('aria-pressed', String(!library));
+}
+stepButtons.forEach((button, index) => button.onclick = () => {
+  showStep(index);
+  $('step-' + index).scrollIntoView?.({ block: 'start' });
+});
+$('entry-new').onclick = () => showEntry(false);
+$('entry-open').onclick = () => showEntry(true);
+function followHomeLink(hash) {
+  if (hash === '#lessons') showEntry(true);
+  if (hash === '#drop' || hash === '#create-box') showEntry(false);
+}
+document.querySelectorAll('a[href^="#"]').forEach(link => {
+  link.addEventListener('click', () => followHomeLink(link.hash));
+});
+window.addEventListener('hashchange', () => followHomeLink(location.hash));
 const state = { ref: null, selection: 0, player: null, previewBundle: null, shotUrl: null };
 let audio = null;
 let audioRef = null;
-const BUSY_BUTTONS = ['audio-plan', 'inspect', 'doctor', 'validate', 'compile', 'cplay', 'rebuild', 'review', 'analyze', 'create', 'load', 'save', 'export-video'];
+const BUSY_BUTTONS = ['audio-plan', 'inspect', 'doctor', 'validate', 'compile', 'cplay', 'rebuild', 'review', 'analyze', 'load', 'save', 'export-video'];
 
 async function api(path, body) {
   const options = body === undefined
@@ -72,33 +102,7 @@ function showTab(name) {
 }
 for (const id of ['msgs', 'out', 'ideas']) $(`tab-${id}`)?.addEventListener('click', () => showTab(id));
 
-/** The card at the top of the sidebar: the one thing that matters now (blocker, running job, or next step). */
-const focusState = { job: null, problem: null, assist: null };
-function renderFocus() {
-  const f = focusState;
-  let main, next = '', kind = '';
-  if (f.job) { main = f.job; kind = 'running'; }
-  else if (f.problem) {
-    kind = 'bad';
-    // Friendly wording for the common cue-timing error; anything else is shown as-is.
-    const m = /^cue "([^"]+)" needs integer ascending non-overlapping ticks inside scene "([^"]+)" \((\d+)\.\.(\d+)\)/.exec(f.problem);
-    if (m) { main = `Cue "${m[1]}" has timing outside its scene`; next = `Use whole-number ticks, in order, never overlapping, between ${m[3]} and ${m[4]} in scene "${m[2]}".`; }
-    else main = f.problem;
-  }
-  else if (f.assist) { main = f.assist.text; kind = f.assist.ok ? 'ok' : 'warn'; }
-  else { main = 'Choose a lesson to begin.'; }
-  // Quoted names are shown bold; text only, never parsed as HTML.
-  const target = $('focus-main');
-  target.replaceChildren();
-  main.split(/("[^"]+")/).forEach((part, i) => {
-    if (!part) return;
-    if (i % 2 === 1) { const b = document.createElement('strong'); b.textContent = part.slice(1, -1); b.className = 'q'; target.append(b); }
-    else target.append(document.createTextNode(part));
-  });
-  $('focus-next').textContent = next;
-  $('focus').className = `focus ${kind}`;
-}
-
+followHomeLink(location.hash);
 window.addEventListener('error', (e) => feed(`Script error: ${e.message}`, 'bad'));
 window.addEventListener('unhandledrejection', (e) => feed(`Unhandled error: ${e.reason?.message ?? e.reason}`, 'bad'));
 
@@ -222,9 +226,9 @@ function logClear() {
 function problem(message) {
   const [first, ...rest] = String(message).split('\n');
   say(first, 'bad');
+  $('activity').open = true;
   if (rest.length > 0) { logWrite(message); showTab('out'); }
   logStatus(first, 'bad');
-  focusState.job = null; focusState.problem = first; renderFocus();
 }
 
 function setBusy(busy) {
@@ -246,10 +250,11 @@ function setCurrent(ref, bump = true) {
   $('script-import').hidden = true;
   $('script-prompt-box').hidden = true;
   $('result').hidden = true;
-  focusState.problem = null;
+  $('vqa-badge').hidden = true;
+
   if ($('audio-paid')) $('audio-paid').checked = false;
   if ($('audio-regen')) $('audio-regen').checked = false;
-  $('current').textContent = ref ?? 'none chosen yet';
+
   const shortName = ref ? String(ref).split(/[\\/]/).pop().replace(/\.json$/i, '') : '';
   const nameEl = $('cplay-name');
   if (nameEl) {
@@ -270,13 +275,13 @@ function setAssist(text, ok) {
   const el = $('audio-assist'); if (!el) return;
   el.textContent = text;
   el.className = `assist${ok ? ' ok' : ''}`;
-  focusState.assist = { text, ok: Boolean(ok) };
-  renderFocus();
+
+
 }
 
 async function refreshAudioStatus() {
   if (!state.ref) {
-    setAssist('Missing: a lesson. Choose a file or pick a saved lesson above.');
+    setAssist('Open a lesson or sample in Create to start adding audio.');
     setChip('audio-chip-lesson', 'No lesson chosen', 'bad');
     for (const k of ['script', 'generated', 'bundle']) setChip(`audio-chip-${k}`, `${k[0].toUpperCase()}${k.slice(1)}: —`, '');
     return;
@@ -391,7 +396,7 @@ async function runJob(payload) {
   $('result').hidden = true;
   say('Running…');
   logStatus('Running…', 'running');
-  focusState.problem = null; focusState.job = `Running ${payload.action ?? 'command'}…`; renderFocus();
+
   showTab('out');
   try {
     let job = await api('/api/run', payload);
@@ -404,9 +409,7 @@ async function runJob(payload) {
     const ok = job.exitCode === 0;
     say(`${job.label}: ${ok ? 'finished' : `stopped (exit ${job.exitCode})`}`, ok ? 'ok' : 'bad');
     logStatus(`${job.label}: ${ok ? 'finished' : `exit ${job.exitCode}`}`, ok ? 'ok' : 'bad');
-    focusState.job = null;
-    focusState.problem = ok ? null : `${job.label} stopped (exit ${job.exitCode})`;
-    renderFocus();
+
     await showResult(job);
     if (job.action === 'compile' || job.action === 'validate' || job.action === 'review') qualityPanel?.refresh('job', { immediate: true });
     return job;
@@ -449,9 +452,8 @@ async function showVqa(run) {
     vqaPut(box, 'span', `  saved at reports/${run}/vqa-report.md`, 'vqa-note');
     const next = r.improvementPlan.slice(0, 3);
     if (next.length) { vqaPut(box, 'div', 'What to improve first'); const ul = vqaPut(box, 'ul', ''); for (const p of next) vqaPut(ul, 'li', p.action); }
-    vqaPut(box, 'div', 'Heuristic estimate from the source only; not rendered or human-reviewed. Full report in the Review result panel.', 'vqa-note');
+    vqaPut(box, 'div', 'Heuristic estimate from the source only; not rendered or human-reviewed.', 'vqa-note');
     box.hidden = false;
-    $('result').hidden = false; $('report').hidden = false; $('report').textContent = markdown;
   } catch { box.hidden = true; }
 }
 
@@ -539,10 +541,11 @@ for (const action of ['validate', 'review', 'analyze', 'audio-plan', 'inspect'])
     const ref = ensureLesson();
     if (!ref) return;
     closePlayer(); // the result is shown in the Output panel of the main page; "Reopen player" brings the popup back
+    if (action === 'review') showStep(3);
     if (action === 'analyze') {
       qualityPanel?.refresh('recheck', { recheck: true, immediate: true });
     } else {
-      $('output').scrollIntoView({ block: 'nearest' });
+      $('activity').open = true;
     }
     await runJob({ action, ref });
   });
@@ -572,7 +575,7 @@ $('export-video').addEventListener('click', async () => {
   const ref = ensureLesson();
   if (!ref) return;
   closePlayer();
-  $('output').scrollIntoView({ block: 'nearest' });
+  $('activity').open = true;
   await runJob({ action: 'export-video', ref, resolution: $('video-res').value, preset: $('video-preset').value,
     aspect: $('video-aspect').value, fps: $('video-fps').value, scenes: $('video-scenes').value, cinematic: $('video-clean').checked });
 });
@@ -647,7 +650,30 @@ for (const choice of document.querySelectorAll('input[name="prompt-stage"]')) ch
   $('spatial-changes-group').hidden = promptStage() !== 'REVISE';
   clearLessonPrompt();
 });
-$('spatial-points').addEventListener('input', () => { $('spatial-point-count').textContent = `${spatialBrief().points.length} of 6–10 points`; });
+function composerPrompt(brief, mode) {
+  const normalTheme = brief.theme !== 'AUTO' ? brief.theme : ['CHILD_U8', 'CHILD_8_12'].includes(brief.audience) ? 'CLASSROOM' : 'WHITEBOARD';
+  return {
+    title: brief.title, grade: brief.audience, locale: brief.locale, minutes: Number(brief.minutes),
+    objectives: brief.points.join('\n'), chapter: '',
+    plan: JSON.stringify({ visualDirection: mode === 'MIXED'
+      ? 'Use separate scenes for 2D diagrams and 3D spatial objects within one canonical lesson.'
+      : 'Teach with 2D board diagrams.', topic: brief.topic, points: brief.points, sourceReferences: brief.references, theme: normalTheme, interaction: brief.interaction, narration: brief.narration }),
+  };
+}
+function updateBriefSummary() {
+  const brief = spatialBrief();
+  const count = brief.points.length;
+
+  $('spatial-point-count').textContent = `${count} of 6–10 points`;
+  const composer = $('q-input').value === 'composer';
+  const countRequired = composer && !($('visual-mode').value === 'PURE_3D' && promptStage() === 'REVIEW');
+  $('brief-progress').hidden = !countRequired;
+  $('brief-progress-label').hidden = !countRequired;
+  $('q-input-note').textContent = !composer ? 'Checks the schema-only prompt built from the subject-specific brief.' : $('visual-mode').value === 'PURE_3D' ? 'The prompt rubric does not assess VSI/1 prompts.' : 'Checks the same 2D or Mixed authoring instructions used by Generate prompt.';
+  $('brief-progress').value = Math.min(count, 6);
+  $('brief-progress-label').textContent = `${count} content point${count === 1 ? '' : 's'} entered · 6 required`;
+}
+updateBriefSummary();
 $('spatial-prompt').addEventListener('click', async () => {
   try {
     const brief = spatialBrief();
@@ -658,17 +684,10 @@ $('spatial-prompt').addEventListener('click', async () => {
     // The review request needs only the subject; the other two stages need the whole brief.
     if (stage !== 'REVIEW' && (brief.points.length < 6 || brief.points.length > 10 || brief.points.some(p => p.length > 500) || !Number.isFinite(minutes) || minutes < 1 || minutes > 15)) throw new Error('Enter a topic, 6–10 points of at most 500 characters, and 1–15 minutes.');
     if (stage === 'REVISE' && $('spatial-source').value.trim() === '') throw new Error('Paste the VSI/1 source to revise into the box below first.');
-    const normalTheme = brief.theme !== 'AUTO' ? brief.theme : ['CHILD_U8', 'CHILD_8_12'].includes(brief.audience) ? 'CLASSROOM' : 'WHITEBOARD';
     const result = mode === 'PURE_3D' ? await api('/api/spatial-prompt', {
       ...brief, variant: stage,
       ...(stage === 'REVISE' ? { currentSource: $('spatial-source').value, changes: $('spatial-changes').value } : {}),
-    }) : await api('/api/authoring-prompt', {
-      title: brief.title, grade: brief.audience, locale: brief.locale, minutes,
-      objectives: brief.points.join('\n'), chapter: '',
-      plan: JSON.stringify({ visualDirection: mode === 'MIXED'
-        ? 'Use separate scenes for 2D diagrams and 3D spatial objects within one canonical lesson.'
-        : 'Teach with 2D board diagrams.', topic: brief.topic, points: brief.points, sourceReferences: brief.references, theme: normalTheme, interaction: brief.interaction, narration: brief.narration }),
-    });
+    }) : await api('/api/authoring-prompt', composerPrompt(brief, mode));
     if ($('visual-mode').value !== mode || JSON.stringify(brief) !== JSON.stringify(spatialBrief())) return;
     $('spatial-prompt-text').value = result.text;
     $('spatial-copy').hidden = false;
@@ -748,7 +767,7 @@ $('file').addEventListener('change', async () => {
   $('file').value = '';
 });
 
-const drop = $('drop');
+const drop = $('step-0');
 drop.addEventListener('dragover', (event) => { event.preventDefault(); drop.classList.add('over'); });
 drop.addEventListener('dragleave', () => drop.classList.remove('over'));
 drop.addEventListener('drop', async (event) => {
@@ -758,27 +777,6 @@ drop.addEventListener('drop', async (event) => {
 });
 
 $('save').addEventListener('click', async () => { await saveText($('source').value, null); });
-
-function mode() { return document.querySelector('input[name="mode"]:checked')?.value ?? 'prompt'; }
-for (const radio of document.querySelectorAll('input[name="mode"]')) {
-  radio.addEventListener('change', () => {
-    $('reply-box').hidden = mode() !== 'reply';
-    $('send-box').hidden = mode() !== 'provider';
-  });
-}
-
-$('create').addEventListener('click', async () => {
-  const brief = {
-    lessonId: $('b-id').value, classLevel: Number($('b-class').value), subject: $('b-subject').value, chapter: $('b-chapter').value,
-    division: $('b-division').value, locale: $('b-locale').value, seconds: Number($('b-seconds').value),
-    assessmentCount: Number($('b-questions').value), objectives: $('b-objectives').value,
-  };
-  try {
-    const written = await api('/api/brief', { brief, notes: $('b-notes').value, reply: mode() === 'reply' ? $('b-reply').value : '' });
-    const job = await runJob({ action: 'create', lessonId: written.lessonId, mode: mode(), confirmSend: $('b-confirm').checked });
-    if (job && mode() === 'prompt' && job.exitCode === 0) say('Brief saved and hand-off prompt written. Give it to an AI, then paste the reply here.', 'ok');
-  } catch (error) { problem(`Cannot create yet: ${error.message}`); }
-});
 
 // --- output: downloads and a local player ----------------------------------------------------------------
 
@@ -808,14 +806,9 @@ for (const [id, kind, extension] of [['dl-ves', 'ves', 'ves'], ['dl-manifest', '
 $('shot-pick').addEventListener('change', () => { showShot().catch((error) => problem(error.message)); });
 window.addEventListener('pagehide', () => state.player?.destroy(), { once: true });
 
-// Entry points used by the About page: "/?demo=1" runs the motion demo, "/#create-box" opens the brief form.
+// Entry points used by the About page: "/?demo=1" runs the motion demo, legacy brief links open Create.
 // Only these fixed values are read from the URL; no path or lesson name is ever taken from it.
 async function followEntryLink() {
-  if (location.hash === '#create-box') {
-    const box = $('create-box');
-    box.open = true;
-    box.scrollIntoView?.({ block: 'start' });
-  }
   if (new URLSearchParams(location.search).get('demo') !== '1') return;
   history.replaceState(null, '', location.pathname + location.hash);
   const refs = [...$('lessons').options].map((option) => option.value);
@@ -913,7 +906,7 @@ async function loadAudio(message) {
   } catch (error) { audioSay(error.message, 'bad'); return false; }
 }
 $('audio-open').onclick = async () => {
-  if (await loadAudio('Write spoken text for each cue, then save.')) $('audio-box').scrollIntoView({ block: 'start' });
+  if (await loadAudio('Write spoken text for each cue, then save.')) { showStep(2); $('audio-box').scrollIntoView({ block: 'start' }); }
 };
 
 // --- Add the script: A type, B import one file, C AI prompt ---------------------------------------------
@@ -1171,8 +1164,8 @@ $('kit-dl-subject').onclick = () => kitRun(async () => {
 });
 
 function kitFlash(el) { el.classList.add('kit-flash'); setTimeout(() => el.classList.remove('kit-flash'), 2500); }
-$('kit-to-file').onclick = () => { const label = document.querySelector('label[for="file"]'); label.scrollIntoView?.({ block: 'center' }); kitFlash(label); $('file').focus(); kitSay('Press Choose file and pick the saved .json reply.', 'ok'); };
-$('kit-to-paste').onclick = () => { const box = $('editor'); box.open = true; box.scrollIntoView?.({ block: 'center' }); $('source').focus(); kitFlash(box); kitSay('Paste the reply, then press "Save and use this".', 'ok'); };
+$('kit-to-file').onclick = () => { showEntry(true); const label = document.querySelector('label[for="file"]'); label.scrollIntoView?.({ block: 'center' }); kitFlash(label); $('file').focus(); kitSay('Press Choose file and pick the saved .json reply.', 'ok'); };
+$('kit-to-paste').onclick = () => { showEntry(true); const box = $('editor'); box.open = true; box.scrollIntoView?.({ block: 'center' }); $('source').focus(); kitFlash(box); kitSay('Paste the reply, then press "Save and use this".', 'ok'); };
 
 (async () => {
   try {
@@ -1215,12 +1208,6 @@ $('canon-dl').onclick = async () => {
   try { const r = await canonBuild(); download(new Blob([r.text], { type: 'text/markdown;charset=utf-8' }), 'vession-authoring-prompt.md'); qSay('canon-msg', `Downloaded. ${canonNote(r)}`, 'ok'); }
   catch (error) { qSay('canon-msg', error.message, 'bad'); }
 };
-$('canon-ai').onclick = () => { const box = $('create-box'); box.open = true; box.scrollIntoView?.({ block: 'center' }); qSay('kit-msg', 'Fill the brief and choose "Ask my configured AI tool". It asks for confirmation before anything is sent.', 'ok'); };
-async function refreshAiStatus() {
-  try { const s = await api('/api/ai-status'); qSay('canon-ai-status', s.configured ? `AI tool configured (${s.provider}). ${s.liveCall} Token usage: ${s.tokenUsage}.` : `${s.error ? `${s.error} ` : ''}${s.note}`); }
-  catch { qSay('canon-ai-status', ''); }
-}
-
 // 2. Feedback -----------------------------------------------------------------------------------------------
 /** The scene whose time range holds this tick, from the lesson source shown in the editor. */
 function sceneAtTick(tick) {
@@ -1250,7 +1237,7 @@ $('fb-from-player').onclick = () => {
   state.player?.pause();
   const filled = fillFromPlayer();
   closePlayer();
-  if (filled) { $('moment-note').hidden = false; $('feedback-box').scrollIntoView?.({ block: 'start' }); $('fb-note').focus(); }
+  if (filled) { showStep(3); $('moment-note').hidden = false; $('feedback-box').scrollIntoView?.({ block: 'start' }); $('fb-note').focus(); }
 };
 $('fb-use-shot').onclick = () => {
   const pick = $('shot-pick');
@@ -1389,15 +1376,18 @@ $('imp-dl').onclick = () => download(new Blob([quality.notes], { type: 'text/mar
 let qualityPanel = null;
 async function refreshQuality() {
   qualityPanel?.refresh('load', { immediate: true });
-  if (!state.ref) { quality.feedback = []; quality.reviews = []; renderFeedback(); renderReviews(null); renderSummary(); return; }
+  const selection = state.selection;
+  quality.feedback = []; quality.reviews = []; renderFeedback(); renderReviews(null); renderSummary();
+  if (!state.ref) return;
   try {
     const ref = encodeURIComponent(state.ref);
     const [fb, rv] = await Promise.all([api(`/api/feedback?ref=${ref}`), api(`/api/reviews?ref=${ref}`)]);
+    if (state.selection !== selection) return;
     quality.feedback = fb.feedback; quality.reviews = rv.reviews;
     renderFeedback(); renderReviews(rv.payload); renderSummary();
   } catch { /* a lesson that cannot be read has no feedback to show */ }
 }
-setTimeout(() => { updateVqi(); refreshAiStatus(); refreshQuality(); }, 0);
+setTimeout(() => { updateVqi(); refreshQuality(); }, 0);
 
 initBriefPlan({ $ });
 initFlow({
@@ -1410,7 +1400,16 @@ initFlow({
     return state.player !== null && state.player !== before;
   },
 });
-qualityPanel = initQualityPanel({ $, api, getRef: () => state.ref, getPlayer: () => state.player, openPlayer });
+qualityPanel = initQualityPanel({ $, api, getComposerBrief: () => {
+  const brief = spatialBrief();
+  return $('visual-mode').value === 'PURE_3D' || !(brief.topic.trim() || brief.points.length || brief.title.trim()) ? {} : composerPrompt(brief, $('visual-mode').value);
+}, editComposer: () => { showEntry(false); $('spatial-topic').focus(); }, getRef: () => state.ref, getPlayer: () => state.player, openPlayer });
+for (const [id, event] of [['spatial-fields', 'input'], ['visual-mode', 'change'], ['q-input', 'change']]) {
+  $(id).addEventListener(event, () => {
+    updateBriefSummary();
+    if (id === 'q-input' || $('q-input').value === 'composer') qualityPanel.refresh('prompt');
+  });
+}
 qualityPanel.refresh('start', { immediate: true });
 
 /**

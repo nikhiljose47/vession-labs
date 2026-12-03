@@ -4,7 +4,7 @@
 
 The header's **About Vession** link opens `/about`: a guide to the system (how it works, teaching, interaction, payload,
 Caretaker) and an honest release log ([ADR 0033](../../docs/decisions/0033-console-about-guide-page.md)). *Open demo* is
-`/?demo=1` (compiles and plays the motion demo); *Create a Vession* is `/#create-box`. The illustrations are in `assets/`.
+`/?demo=1` (compiles and plays the motion demo); *Create a Vession* is `/#drop`. The illustrations are in `assets/`.
 
 ## Samples
 
@@ -98,23 +98,11 @@ still pending. No AI provider is contacted by the panel.
 |---|---|---|
 | Check setup | **Check setup** | `caretaker doctor` (toolchain, build, browser, whether an AI tool is configured; calls nothing) |
 | Bring a lesson | file picker, drop box, saved-lesson list, or **Paste or edit the lesson JSON** | writes `local/lessons/<lessonId>.json` (previous version kept in `local/lessons/.history/`) |
-| Create from a brief | **Create a lesson from a brief**, then **Create** | writes `local/chapters/<id>/intake.yaml` (+ `notes.md`, `reply.json`), then `caretaker create` |
+| Build a prompt | **Create** → **New prompt** → **Generate prompt** | builds the authoring prompt locally |
 | Check | **Validate only**, **Review in a browser** | `vession validate`, `caretaker review` (five viewport sizes; screenshots shown in the page) |
 | Output | **Compile and play ▶**, **Download .ves**, **Download manifest** | `vession compile`; the output is in `local/console/` and is played by the real player |
 
-The three ways to draft a lesson from a brief:
-
-- **Just make the hand-off prompt** – nothing is sent anywhere. Give the prompt (and
-  [the authoring reference](../../docs/external-authoring/authoring-reference.md)) to any AI.
-- **Ask my configured AI tool** – the existing `create --provider`. It reads the git-ignored
-  `local/caretaker.json`; the console holds no key. Because it sends the brief and notes to that tool
-  (which may call a remote model), it needs the confirmation box ticked each time.
-- **I already have an AI reply** – paste it; the Caretaker checks it (same lesson id, locale and
-  source references, duration within the brief) and compiles it. A reply that fails those checks is
-  refused, not repaired.
-
-When a draft is produced, **Use the AI draft as my lesson** copies it into `local/lessons/`. That is
-a plain copy chosen by you; it never touches `lessons/examples/`.
+Use **Open lesson or sample** to import a JSON reply. For a Pure 3D prompt, paste the VSI/1 reply into the import box in **New prompt**.
 
 ## What it deliberately does not do
 

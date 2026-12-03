@@ -35,3 +35,11 @@ export {
   type SampledTrackOptions, type GearPairOptions, type GearPair, type CrankSliderOptions, type CrankSliderMachine, type RunSegment,
   type StrokeWindow, type MachineRun, type FlowWindow, type CoupledEmitOptions,
 } from './behaviour3d.js';
+export {
+  mechanism, speedSchedule, startRunStop, MECHANISM_LIMITS,
+  type MechanismSpec, type BodySpec, type BodyKind, type MechanismAxis, type RelationSpec, type SpeedStage, type MechanismMarker, type MechanismRun, type Mechanism,
+} from './mechanism3d.js';
+export {
+  composeMechanism, motorGearbox, beltDrive, openBeltLoop, beltConveyor, crankPress, statusLamp, TECH_MATERIALS,
+  type MechanismFragment, type ComposedMechanism, type MotorGearboxOptions, type BeltDriveOptions, type BeltConveyorOptions, type BeltConveyorFragment, type CrankPressOptions,
+} from './machines3d.js';

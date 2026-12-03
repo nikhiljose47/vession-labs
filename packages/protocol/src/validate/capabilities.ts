@@ -125,6 +125,8 @@ export function deriveCapabilities(lesson: IrLesson): string[] {
             if (op === SpatialTrackOp.CAMERA_MOVE || op === SpatialTrackOp.CAMERA_FOCUS) caps.add('camera3d');
             if (op === SpatialTrackOp.LABEL_PLACE) caps.add('label3d');
             if (op === SpatialTrackOp.CUT) caps.add('cutaway3d');
+            // ADR 0069: an exact crank-slider track; a player without it would leave the piston at its baseline.
+            if (op === SpatialTrackOp.CRANK) caps.add('linkage3d');
           }
           break;
         case Op.BRANCH: caps.add('branches'); break;

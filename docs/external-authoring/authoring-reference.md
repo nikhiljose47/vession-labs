@@ -741,7 +741,7 @@ describes the one-way adapter, which converts metres, degrees and seconds into t
 |---|---|
 | `SPATIAL_CAMERA` | `tick`, `projection` (`PERSPECTIVE` or `ORTHOGRAPHIC`), `eye`, `lookAt`, `lens` |
 | `SPATIAL_OBJECT` | `tick`, `id`, `generator`, `version`, `params`, optional `parent`, `transform` |
-| `SPATIAL_TRACK` | `tick`, `id` (`null` for `ORBIT` and `CAMERA_MOVE`), `track` (`SPIN`, `MOVE`, `ORBIT`, `SHOW`, `HIDE`, `CAMERA_MOVE`, `CAMERA_FOCUS`, `LABEL_PLACE`, `CUT`), `duration`, `params` |
+| `SPATIAL_TRACK` | `tick`, `id` (`null` for `ORBIT` and `CAMERA_MOVE`), `track` (`SPIN`, `MOVE`, `ORBIT`, `SHOW`, `HIDE`, `CAMERA_MOVE`, `CAMERA_FOCUS`, `LABEL_PLACE`, `CUT`, `ROTATE`, `CRANK`), `duration`, `params` |
 | `SPATIAL_LABEL` | `tick`, `id`, `text`, `duration` |
 | `SPATIAL_MATERIAL` | `tick` (0), `id`, `preset` (`MATTE`, `PLASTIC`, `METAL`, `PAINT`, `GLASS`, `EMISSIVE`), `rgb` (0-16,777,215, 0xRRGGBB), `finish` (`[roughness, metalness, opacity]` in permille: 0-1000 each, opacity at least 50) |
 
@@ -791,6 +791,13 @@ Generator `INSTANCE` (capability `instance3d`), params `[index]`, parent a `RADI
 for labels, focus and highlight.
 `CUT` (capability `cutaway3d`) params are `[nx,ny,nz,offsetFrom,offsetTo]`: points of that object with
 normal . position beyond the offset (micrometres, world) are removed. Closed meshes show a filled section; not on a `GROUP` or `INSTANCE`. 2D objects in the same scene are drawn above 3D.
+`CRANK` (capability `linkage3d`, ADR 0069) params are `[ax,ay,az,role,radius,rodLength,thetaFrom,thetaTo]`: an exact in-line
+crank-slider driven by a crank angle (tenths of a degree, measured from the slide direction) that runs linearly from
+`thetaFrom` to `thetaTo` over the track and is held afterwards. Role 0 (slider) moves the object along the axis by
+`r cos t + sqrt(L^2 - r^2 sin^2 t) - (L + r)`, so its baseline is top dead centre; role 1 (rod) turns it about the axis by
+`-asin(r sin t / L)` after its baseline rotation. Radius and rod length are micrometres, 1 um..50 m, and the rod must be
+longer than the radius. Tracks on one object may not overlap. To keep a crank and its slider in step, give the crank
+`ROTATE` segments ending on the same tenths. The authoring helper `mechanism()` in `@vession/authoring` writes all of this.
 One spin per object and one orbit per scene are allowed. A label contains 1–256 characters and has
 a positive duration that fits in the scene. Spatial selection supports non-blocking `TAP_SELECT`
 on an object with a surface, using the ordinary `INTERACT` fields; it cannot target a `GROUP`.

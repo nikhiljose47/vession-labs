@@ -2708,7 +2708,8 @@
                         "CAMERA_FOCUS",
                         "LABEL_PLACE",
                         "CUT",
-                        "ROTATE"
+                        "ROTATE",
+                        "CRANK"
                       ]
                     },
                     "duration": {

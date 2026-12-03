@@ -49,7 +49,8 @@
     "model3dpbr",
     "pose3d",
     "env3d",
-    "particles3d"
+    "particles3d",
+    "linkage3d"
   ],
   "mandatory": [
     "core2d",

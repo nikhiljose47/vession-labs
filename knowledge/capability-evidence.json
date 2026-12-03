@@ -3,8 +3,8 @@
   "rule": "quoted-name-reference-v2",
   "disclaimer": "Name references only. Not proof a test ran, passed or exercises the capability; a person reviews the listed files.",
   "summary": {
-    "total": 45,
-    "referenced": 30,
+    "total": 46,
+    "referenced": 31,
     "unreferenced": [
       "audio-tts",
       "solids2",
@@ -518,6 +518,15 @@
       "mandatory": false,
       "status": "unreferenced",
       "tests": [],
+      "fixtures": []
+    },
+    {
+      "capability": "linkage3d",
+      "mandatory": false,
+      "status": "referenced",
+      "tests": [
+        "packages/authoring/test/mechanism3d.test.ts"
+      ],
       "fixtures": []
     }
   ]

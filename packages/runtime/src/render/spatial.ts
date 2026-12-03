@@ -562,6 +562,19 @@ export function spatialPlan(spatial: SpatialState, options: SpatialPlanOptions):
   const reading: string[] = [];
   const anchors: SpatialPlan['anchors'] = [];
   const boxes = new Map(drawn.map((d) => [d.id, d.box] as const));
+  // A GROUP has no surface of its own: a label on it frames the shown parts inside it (B02-ADVANCED: a mechanism body).
+  const kids = new Map<number, number[]>();
+  for (const o of frame.objects) if (o.parent !== 0) (kids.get(o.parent) ?? kids.set(o.parent, []).get(o.parent)!).push(o.id);
+  const boxOf = (id: number, depth = 0): Box | null => {
+    const own = boxes.get(id);
+    if (own || depth > 8) return own ?? null;
+    let union: Box | null = null;
+    for (const child of kids.get(id) ?? []) {
+      const b = shown.get(child) === true ? boxOf(child, depth + 1) : null;
+      if (b) union = union ? { minX: Math.min(union.minX, b.minX), minY: Math.min(union.minY, b.minY), maxX: Math.max(union.maxX, b.maxX), maxY: Math.max(union.maxY, b.maxY) } : { ...b };
+    }
+    return union;
+  };
   const obstacles: LabelRect[] = [];
   for (const d of drawn) if (d.box && shown.get(d.id) === true) obstacles.push({ x0: d.box.minX, y0: d.box.minY, x1: d.box.maxX, y1: d.box.maxY });
   const byId = new Map(frame.objects.map((o) => [o.id, o] as const));
@@ -570,7 +583,7 @@ export function spatialPlan(spatial: SpatialState, options: SpatialPlanOptions):
 
   for (const label of queue) {
     const text = (options.strings[label.textStringId] ?? '').trim();
-    const box = boxes.get(label.targetId);
+    const box = boxOf(label.targetId);
     const o = byId.get(label.targetId);
     if (text === '' || !box || !o || shown.get(label.targetId) !== true) continue;
     reading.push(text);

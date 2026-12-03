@@ -446,7 +446,14 @@ export function flowArrow(id: string, o: { parent: string | null; at: Vec3m; dir
 }
 
 /** Hide an object at the start and show it only during the windows (SHOW/HIDE instants). */
-export function showDuring(id: string, windows: readonly { tick: number; duration: number }[], sceneTicks: number): Recipe3dEvent[] {
+export function showDuring(id: string, given: readonly { tick: number; duration: number }[], sceneTicks: number): Recipe3dEvent[] {
+  // Touching or overlapping windows merge first: a HIDE and a SHOW on one tick would be two instants for one object.
+  const windows: { tick: number; duration: number }[] = [];
+  for (const w of [...given].filter((q) => q.duration > 0).sort((p, q) => p.tick - q.tick)) {
+    const prev = windows[windows.length - 1];
+    if (prev && w.tick <= prev.tick + prev.duration) prev.duration = Math.max(prev.duration, w.tick + w.duration - prev.tick);
+    else windows.push({ tick: w.tick, duration: w.duration });
+  }
   // One SHOW or HIDE per object per tick: a window from tick 0 needs no initial HIDE.
   const events: Recipe3dEvent[] = windows.some((w) => w.tick === 0) ? [] : [{ tick: 0, op: 'SPATIAL_TRACK', id, track: 'HIDE', duration: 0, params: [] }];
   for (const w of windows) {

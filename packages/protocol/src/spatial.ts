@@ -22,8 +22,13 @@ export const SpatialProjection = { PERSPECTIVE: 0, ORTHOGRAPHIC: 1 } as const;
  * `SPATIAL_TRACK` operations. SHOW and HIDE are instants (duration 0). ORBIT and CAMERA_MOVE move the camera (target 0). CAMERA_FOCUS aims the camera at the
  * object it targets (capability `camera3d`). LABEL_PLACE, an instant, pins that object's labels (`label3d`).
  * CUT slices that object with an animated plane (`cutaway3d`).
+ * CRANK moves a slider or swings a connecting rod exactly as an in-line crank-slider driven by a crank angle that runs
+ * linearly from one value to another over the track (`linkage3d`, ADR 0069).
  */
-export const SpatialTrackOp = { SPIN: 1, MOVE: 2, ORBIT: 3, SHOW: 4, HIDE: 5, CAMERA_MOVE: 6, CAMERA_FOCUS: 7, LABEL_PLACE: 8, CUT: 9, ROTATE: 10 } as const;
+export const SpatialTrackOp = { SPIN: 1, MOVE: 2, ORBIT: 3, SHOW: 4, HIDE: 5, CAMERA_MOVE: 6, CAMERA_FOCUS: 7, LABEL_PLACE: 8, CUT: 9, ROTATE: 10, CRANK: 11 } as const;
+
+/** `CRANK` roles: 0 moves the target along the axis (the slider), 1 turns it about the axis (the connecting rod). */
+export const SpatialCrankRole = { SLIDER: 0, ROD: 1 } as const;
 
 /** `SPATIAL_ENVIRONMENT` presets: sky, sun and fog the GPU adapter draws. The SVG renderer keeps the white board. */
 export const SpatialEnvironment = { STUDIO: 1, DAYLIGHT: 2, OVERCAST: 3, SUNSET: 4, INDOOR: 5 } as const;
@@ -438,6 +443,6 @@ export function spatialGenerator(id: unknown, version: unknown): GeneratorSpec |
 /** The ordered positional parameter shapes of `SPATIAL_TRACK`, per operation. */
 export const SPATIAL_TRACK_PARAMS: Readonly<Record<number, number>> = {
   [SpatialTrackOp.CAMERA_MOVE]: 7, [SpatialTrackOp.CAMERA_FOCUS]: 9,
-  [SpatialTrackOp.LABEL_PLACE]: 5, [SpatialTrackOp.CUT]: 5, [SpatialTrackOp.ROTATE]: 3,
+  [SpatialTrackOp.LABEL_PLACE]: 5, [SpatialTrackOp.CUT]: 5, [SpatialTrackOp.ROTATE]: 3, [SpatialTrackOp.CRANK]: 8,
   [SpatialTrackOp.SPIN]: 4, [SpatialTrackOp.MOVE]: 3, [SpatialTrackOp.ORBIT]: 4, [SpatialTrackOp.SHOW]: 0, [SpatialTrackOp.HIDE]: 0,
 };

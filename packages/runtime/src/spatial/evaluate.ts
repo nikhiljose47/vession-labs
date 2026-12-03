@@ -1,4 +1,4 @@
-import { SPATIAL_DEFAULT_CAMERA, SPATIAL_UNITS, SpatialGenerator, SpatialProjection, SpatialTrackOp, TICK_MS } from '@vession/protocol';
+import { SPATIAL_DEFAULT_CAMERA, SPATIAL_UNITS, SpatialCrankRole, SpatialGenerator, SpatialProjection, SpatialTrackOp, TICK_MS } from '@vession/protocol';
 import type { SpatialMaterialState, SpatialState, SpatialTrackState } from '../state.js';
 import {
   add, clamp01, composeMat4, lerp, mulMat4, normalize, quatFromAxisAngle, quatFromEulerTenths, quatMul, quatRotate,
@@ -158,6 +158,23 @@ export function sampleSpatial(spatial: SpatialState, tick: number, reducedMotion
         } else if (t.op === SpatialTrackOp.MOVE && u > 0) {
           const to: Vec3 = [t.params[0]! * UM, t.params[1]! * UM, t.params[2]! * UM];
           position = u >= 1 ? to : lerp(position, to, u);
+        }
+      }
+      // CRANK (ADR 0069): the latest started crank track decides; tracks on one object never overlap (validator).
+      let crank: SpatialTrackState | undefined;
+      for (const t of byTarget.get(o.id) ?? []) if (t.op === SpatialTrackOp.CRANK && at >= t.startTick && (!crank || t.startTick > crank.startTick)) crank = t;
+      if (crank) {
+        const p = crank.params;
+        const theta = (p[6]! + (p[7]! - p[6]!) * progress(at, crank)) * ANGLE_RAD;
+        const r = p[4]! * UM, rod = p[5]! * UM;
+        const s = (r * Math.sin(theta)) / rod;
+        const axis = axisOf(p);
+        if (p[3] === SpatialCrankRole.SLIDER) {
+          // x = r cos(theta) + sqrt(L^2 - r^2 sin^2(theta)), measured from top dead centre (x = L + r), which is the baseline.
+          const dx = r * Math.cos(theta) + rod * Math.sqrt(1 - s * s) - (rod + r);
+          position = add(position, [axis[0] * dx, axis[1] * dx, axis[2] * dx]);
+        } else {
+          quaternion = quatMul(quaternion, quatFromAxisAngle(axis, -Math.asin(s)));
         }
       }
       let size: Vec3 = [o.scale[0] / SPATIAL_UNITS.SCALE, o.scale[1] / SPATIAL_UNITS.SCALE, o.scale[2] / SPATIAL_UNITS.SCALE];

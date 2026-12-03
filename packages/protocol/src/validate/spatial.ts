@@ -2,7 +2,7 @@ import type { CborValue } from '../cbor.js';
 import type { IrEvent, IrScene } from '../ir.js';
 import { AssetKind, InteractionMode } from '../objects.js';
 import {
-  SPATIAL_LIMITS as L, SPATIAL_PARTICLE_LIMITS as PL, SPATIAL_TRACK_PARAMS, SpatialEnvironment, SpatialParticle, SpatialGenerator, SpatialMaterial, SpatialProjection, SpatialTrackOp, spatialGenerator,
+  SPATIAL_LIMITS as L, SPATIAL_PARTICLE_LIMITS as PL, SPATIAL_TRACK_PARAMS, SpatialEnvironment, SpatialParticle, SpatialGenerator, SpatialMaterial, SpatialProjection, SpatialTrackOp, SpatialCrankRole, spatialGenerator,
 } from '../spatial.js';
 import { type Ctx, isArr, isInt } from './context.js';
 
@@ -165,8 +165,8 @@ export class SpatialSceneChecker {
     const [targetId, op, duration, params] = e.fields;
 
     if (++this.tracks > L.maxTracksPerScene) return this.err('LIMIT_EXCEEDED', p, `more than ${L.maxTracksPerScene} spatial tracks in a scene`);
-    const known = isInt(op) && op >= SpatialTrackOp.SPIN && op <= SpatialTrackOp.ROTATE;
-    if (!known) return this.err('SCHEMA_INVALID', at(1), 'track op must be 1 (spin), 2 (move), 3 (orbit), 4 (show), 5 (hide), 6 (camera move), 7 (camera focus), 8 (label place), 9 (cut) or 10 (rotate)');
+    const known = isInt(op) && op >= SpatialTrackOp.SPIN && op <= SpatialTrackOp.CRANK;
+    if (!known) return this.err('SCHEMA_INVALID', at(1), 'track op must be 1 (spin), 2 (move), 3 (orbit), 4 (show), 5 (hide), 6 (camera move), 7 (camera focus), 8 (label place), 9 (cut), 10 (rotate) or 11 (crank)');
     const wanted = SPATIAL_TRACK_PARAMS[op]!;
     const anchorMode = op === SpatialTrackOp.LABEL_PLACE && isArr(params) && params.length === wanted + 1;
     if (!isArr(params) || (params.length !== wanted && !anchorMode) || !params.every(isInt)) {
@@ -209,6 +209,16 @@ export class SpatialSceneChecker {
     }
     // Absolute rotation [x, y, z] tenths; large values let a rolling wheel turn many times.
     if (op === SpatialTrackOp.ROTATE && !nums.every((c) => within(c, 3_600_000))) this.err('SCHEMA_INVALID', at(3), 'a rotation must be within 360000 degrees');
+    if (op === SpatialTrackOp.CRANK) {
+      // [axis x y z, role, crank radius, rod length, crank angle at start, crank angle at end] (ADR 0069).
+      if (!hasDirection(nums.slice(0, 3))) this.err('SCHEMA_INVALID', at(3), 'the crank axis must be non-zero with components within +/-1000');
+      if (nums[3] !== SpatialCrankRole.SLIDER && nums[3] !== SpatialCrankRole.ROD) this.err('SCHEMA_INVALID', at(3), 'crank role must be 0 (slider) or 1 (rod)');
+      const r = nums[4]!, rod = nums[5]!;
+      if (r < 1 || r > L.size || rod < 1 || rod > L.size) this.err('SCHEMA_INVALID', at(3), 'crank radius and rod length must be 1..50 m (micrometres)');
+      // At L <= r the rod cannot reach the axis at quarter turn: the in-line mechanism locks or has no position.
+      else if (rod <= r) this.err('SEMANTIC_INVALID', at(3), 'the rod must be longer than the crank radius');
+      if (!nums.slice(6, 8).every((c) => within(c, 3_600_000))) this.err('SCHEMA_INVALID', at(3), 'crank angles must be within 360000 degrees');
+    }
     if (op === SpatialTrackOp.LABEL_PLACE) {
       // [board x permille, board y permille, anchor x y z in the object's frame]
       if (nums.slice(0, 2).some((c) => c < 0 || c > 1000)) this.err('SCHEMA_INVALID', at(3), 'a label position is 0..1000 permille of the board');

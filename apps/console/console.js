@@ -174,7 +174,7 @@ function mountPreview(lesson, options = {}, bundle = null) {
     const sha = Array.from(asset.sha256, (b) => b.toString(16).padStart(2, '0')).join('');
     try { return new Uint8Array(await (await api(`/api/image-asset?sha=${sha}`)).arrayBuffer()); } catch { return null; }
   };
-  state.player = mountPlayer($('player'), lesson, { resolveImageAsset, ...options, annotation: true, loadGpu: () => import('@vession/gpu3d'), fullscreenTarget: playerWindow });
+  state.player = mountPlayer($('player'), lesson, { resolveImageAsset, resolveModelAsset: resolveImageAsset, ...options, annotation: true, loadGpu: () => import('@vession/gpu3d'), fullscreenTarget: playerWindow });
   state.previewBundle = bundle;
   groupPlayerControls();
   $('preview-empty').hidden = true;

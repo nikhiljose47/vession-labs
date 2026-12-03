@@ -54,6 +54,14 @@ export function initFlow({ $, api, download, onSaved }) {
         if (sub.narration) el('p', `Narration: ${sub.narration}`, host);
         if (sub.motion) el('p', `Motion / camera: ${sub.motion}`, host);
         el('p', `Interaction: ${sub.interaction ? `${sub.interaction.mode}: ${sub.interaction.description}` : 'none'}`, host);
+        if (sub.beats?.length) {
+          const list = el('ol', undefined, host);
+          list.setAttribute('aria-label', `Presentation beats for ${i + 1}.${j + 1}`);
+          for (const b of sub.beats) {
+            const words = [b.heading, ...(b.lines ?? []), ...(b.labels ?? [])].filter(Boolean).join(' / ');
+            el('li', `${b.mode} (${b.durationSec} s, motion ${b.motion})${words ? `: ${words}` : ''}${b.narration ? ` [narration: ${b.narration}]` : ''}`, list);
+          }
+        }
         for (const v of sub.visuals) figures.push([`Figure ${figures.length + 1}`, `${i + 1}.${j + 1}`, v.kind, v.description, v.assetRefs.join(', ') || 'none', v.capabilityNeeds.join(', ') || 'none']);
       });
     });
@@ -74,11 +82,12 @@ export function initFlow({ $, api, download, onSaved }) {
     $('flow-preview').replaceChildren();
     if (result.plan) renderPlan(result.plan);
     const problems = [...result.errors, ...result.flags];
+    const notes = result.notes ?? [];
     $('flow-accept').disabled = !result.plan || problems.length > 0;
     $('flow-passive').hidden = !(result.plan && result.flags.length);
     if (result.errors.length) { step(1); say(`Malformed plan:\n${problems.join('\n')}`, 'bad'); }
     else if (result.flags.length) { step(2); say(`Unsupported items. Edit the plan, or use passive alternatives:\n${result.flags.join('\n')}`, 'warn'); }
-    else { step(2); say('Plan is well formed. Read it, then accept it or edit and check again.', 'ok'); }
+    else { step(2); say(`Plan is well formed. Read it, then accept it or edit and check again.${notes.length ? `\nNote: ${notes.join('\n')}` : ''}`, 'ok'); }
   }
 
   async function generation() {
@@ -131,6 +140,19 @@ export function initFlow({ $, api, download, onSaved }) {
     $('flow-audience').value = cat.audience;
     $('flow-class').value = String(cat.classLevel);
     $('flow-output').value = cat.output;
+    $('flow-purpose').value = cat.purpose;
+    applyPurpose();
+  }
+
+  function applyPurpose() {
+    $('flow-presentation').value = $('flow-purpose').value === 'instructional' ? 'intelligent' : 'explainer';
+    describeProfile();
+  }
+
+  function describeProfile() {
+    const p = state.config.profiles.find((x) => x.id === $('flow-presentation').value);
+    $('flow-presentation-note').textContent = p ? p.description : '';
+    $('flow-presentation-custom').hidden = $('flow-presentation').value !== 'custom';
   }
 
   api('/api/flow-config').then((config) => {
@@ -139,6 +161,10 @@ export function initFlow({ $, api, download, onSaved }) {
     for (const [id, values] of [['flow-style', config.styles], ['flow-output', config.outputs], ['flow-depth', config.depths], ['flow-narration', config.narration]]) {
       for (const v of values) $(id).append(new Option(v, v));
     }
+    for (const v of config.purposes) $('flow-purpose').append(new Option(v === 'instructional' ? 'Instructional (teaching)' : 'Not instructional (general video)', v));
+    for (const p of config.profiles) $('flow-presentation').append(new Option(p.label, p.id));
+    $('flow-purpose').addEventListener('change', applyPurpose);
+    $('flow-presentation').addEventListener('change', describeProfile);
     $('flow-depth').value = 'standard';
     $('flow-category').addEventListener('change', () => { applyCategory(); $('flow-category').dispatchEvent(new Event('input', { bubbles: true })); });
     applyCategory();

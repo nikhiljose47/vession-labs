@@ -43,3 +43,7 @@ export {
   composeMechanism, motorGearbox, beltDrive, openBeltLoop, beltConveyor, crankPress, statusLamp, TECH_MATERIALS,
   type MechanismFragment, type ComposedMechanism, type MotorGearboxOptions, type BeltDriveOptions, type BeltConveyorOptions, type BeltConveyorFragment, type CrankPressOptions,
 } from './machines3d.js';
+export {
+  titleScene, theoryScene, sidePanel, splitViewMove, easeStages, presentationIssues, PRESENT_TEXT,
+  type PresentScene, type TheoryLine, type SidePanel, type PresentationIssue,
+} from './present2d.js';

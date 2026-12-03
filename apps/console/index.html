@@ -289,6 +289,11 @@
             <label for="flow-source">Source content (included in the prompts; no credentials or private uploads)</label><textarea id="flow-source" data-brief="source" rows="4" maxlength="40000"></textarea>
             <label id="flow-specific-label" for="flow-specific">Category detail</label><input id="flow-specific" data-brief="specific" maxlength="500">
             <div class="brief-settings">
+              <div><label for="flow-purpose">Content purpose</label><select id="flow-purpose" data-brief="purpose" aria-describedby="flow-purpose-note"></select><p id="flow-purpose-note" class="muted">Instructional content follows the teaching layout; other content is not forced into it.</p></div>
+              <div><label for="flow-presentation">Presentation style</label><select id="flow-presentation" data-brief="presentation" aria-describedby="flow-presentation-note"></select><p id="flow-presentation-note" class="muted"></p></div>
+            </div>
+            <div id="flow-presentation-custom" hidden><label for="flow-presentation-notes">Custom presentation preferences</label><input id="flow-presentation-notes" data-brief="presentationNotes" maxlength="500" placeholder="For example: more split screens, worked examples after each part"></div>
+            <div class="brief-settings">
               <div><label for="flow-audience">Audience</label><input id="flow-audience" data-brief="audience" maxlength="200"></div>
               <div><label for="flow-duration">Duration (seconds)</label><input id="flow-duration" data-brief="durationSec" type="number" min="10" max="900" value="180"></div>
               <div><label for="flow-depth">Depth</label><select id="flow-depth" data-brief="depth"></select></div>

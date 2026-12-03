@@ -16,7 +16,7 @@ import { createReadStream, existsSync, mkdirSync, readFileSync, readdirSync, rea
 import { createServer } from 'node:http';
 import { dirname, extname, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { compile as compileLesson, compileSemantic, convertProposal } from '../../packages/authoring/dist/index.js';
+import { compile as compileLesson, compileSemantic, convertProposal, presentationIssues } from '../../packages/authoring/dist/index.js';
 import { LIMITS } from '../../packages/protocol/dist/index.js';
 import { buildReviewRequest, buildRevisionPrompt, buildSpatialPrompt, spatialExample, validateSpatialImport, VARIANTS } from './spatial.mjs';
 import { gzipSync } from 'node:zlib';
@@ -473,6 +473,8 @@ function guidedFlow(body) {
   const lesson = readLessonText(body.source, convertProposal);
   if (lesson.error) return refused([lesson.error]);
   const errors = intentErrors(ok.brief, JSON.parse(lesson.text));
+  // C01: instructional content keeps one text purpose at a time and no bottom notes; the repair prompt names each beat.
+  if (ok.brief.purpose === 'instructional') errors.push(...presentationIssues(JSON.parse(lesson.text)).map((i) => i.message));
   try {
     const r = compileLesson(lesson.text);
     errors.push(...r.diagnostics.filter((d) => d.severity === 'error').map((d) => `${d.path ?? ''} ${d.message}`.trim()));

@@ -24,11 +24,14 @@ Call `node tools/video/export.mjs <lesson.ves> --out <file.mp4> [options]` with 
 - Sizes: short side 720, 1080, 1440 or 2160. The board is laid out with a 720 px short side and scaled; portrait and
   square reflow the board, so check labels by eye.
 - Questions pause the video (`--think`, then `--reveal`) and show the authored answer and explanation.
-- Interactions pause for `--demo` seconds and drive the player's own controller: taps and drag-and-drop by click, the
-  others by a few arrow-key steps, which need not reach the authored goal. A pointer ring marks the object.
+- Interactions pause for `--demo` seconds and are scripted through the player's own controller: tap and reveal click;
+  drag-and-drop goes to the target; chord goes to the diameter; rotation turns the authored amount; face picking turns
+  until the wanted face shows. Free move and parameter drag have no authored goal, so they move to the far allowed end.
+  The export reports each as `reached` or `not reached`.
+- `--cinematic` hides interaction outlines, selection and focus rings. Authored highlights and text stay.
 - Narration, captions and subtitles pause with the picture. Subtitles cover narration cues, not question cards.
   There is no local-voice (TTS) capture. Remediation branches are not exported.
-- GPU 3D uses `@vession/gpu3d` and falls back to vector (`--renderer`). It is capped at 2x pixel density, so 4K 3D is
-  upscaled. Pixels are not identical across GPUs.
+- GPU 3D uses `@vession/gpu3d` and falls back to vector (`--renderer`). Export asks for the output's pixel ratio (up to
+  4x, 3x for 4K), limited by the card; the real canvas size is reported. Pixels are not identical across GPUs.
 - `--scenes`, `--from`/`--to` and `--split-scenes` export sections.
 - 30 minutes by default; `--max-minutes` up to 180 (the audio mix is held in memory).

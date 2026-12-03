@@ -574,7 +574,7 @@ $('export-video').addEventListener('click', async () => {
   closePlayer();
   $('output').scrollIntoView({ block: 'nearest' });
   await runJob({ action: 'export-video', ref, resolution: $('video-res').value, preset: $('video-preset').value,
-    aspect: $('video-aspect').value, fps: $('video-fps').value, scenes: $('video-scenes').value });
+    aspect: $('video-aspect').value, fps: $('video-fps').value, scenes: $('video-scenes').value, cinematic: $('video-clean').checked });
 });
 $('cancel-video').addEventListener('click', async () => {
   try { await api('/api/cancel', {}); say('Cancelling the export…'); }

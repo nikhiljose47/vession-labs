@@ -46,6 +46,7 @@ const USAGE = `Usage: npm run video -- <lesson.ves> [options]
   --demo <s>              seconds for each interaction demonstration (default 5)
   --no-questions          do not pause for questions
   --no-demos              do not demonstrate interactions
+  --cinematic             hide interaction outlines, selection rings and focus rings
   --scenes <n|a-b>        export only these scenes (1-based)
   --from <s> --to <s>     export a lesson time range
   --split-scenes          one file per scene
@@ -184,7 +185,7 @@ function subtitleText(cues, vtt) {
   return `${vtt ? 'WEBVTT\n\n' : ''}${blocks.join('\n')}`;
 }
 
-function page(captions, [width, height]) {
+function page(captions, [width, height], cinematic) {
   const caption = captions ? (height > width ? 150 : 64) : 0;
   return `<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>export</title>
 <style>
@@ -197,6 +198,7 @@ html,body{margin:0;padding:0;width:${width}px;height:${height}px;overflow:hidden
 #card[hidden],#pointer[hidden]{display:none}#card h2{font-size:22px;margin:0 0 8px}#card p{margin:4px 0}#card .right{font-weight:700;text-decoration:underline}
 #pointer{position:fixed;width:36px;height:36px;margin:-18px 0 0 -18px;border:4px solid #0057b8;border-radius:50%;box-shadow:0 0 0 3px #fff;z-index:11;pointer-events:none}
 *{transition:none!important;animation:none!important;caret-color:transparent}
+${cinematic ? '[data-vp-interactive],#player :focus,#player :focus-visible{outline:none!important}#player .vp-spatial-ring{display:none!important}#player [data-vp-picked]:not(.vp-demo-pick){stroke:none!important}' : ''}
 </style>
 <script type="importmap">{"imports":{"katex":"/node_modules/katex/dist/katex.mjs","three":"/node_modules/three/build/three.module.js","three/addons/":"/node_modules/three/examples/jsm/","@vession/codec":"/packages/codec/dist/index.js","@vession/player":"/packages/player/dist/index.js","@vession/runtime":"/packages/runtime/dist/index.js","@vession/protocol":"/packages/protocol/dist/index.js","@vession/gpu3d":"/packages/gpu3d/dist/index.js"}}</script>
 <div id="player"></div><div id="card" hidden></div><div id="pointer" hidden></div><script type="module" src="/page.js"></script>`;
@@ -217,8 +219,22 @@ async function start() {
   host.addEventListener('error', (e) => errors.push(e.detail?.message ?? 'player error'));
   host.addEventListener('asseterror', (e) => errors.push(e.detail?.message ?? 'asset error'));
   const asset = async (id) => { const r = await fetch('/asset/' + id); if (!r.ok) throw new Error('missing asset ' + id); return new Uint8Array(await r.arrayBuffer()); };
-  const gpu = new URLSearchParams(location.search).get('gpu') === '1';
-  const player = mountPlayer(host, lesson, { reducedMotion: false, resolveImageAsset: asset, resolveModelAsset: asset, ...(gpu ? { loadGpu: () => import('@vession/gpu3d') } : {}) });
+  const query = new URLSearchParams(location.search);
+  const gpu = query.get('gpu') === '1';
+  const ratio = Number(query.get('ratio')) || 2;
+  const loadGpu = async () => {
+    const mod = await import('@vession/gpu3d');
+    class Native {
+      constructor(host, options) {
+        try { return new mod.GpuSpatialRenderer(host, { ...options, maxPixelRatio: ratio }); }
+        catch { return new mod.GpuSpatialRenderer(host, options); }
+      }
+    }
+    return { gpuAvailable: mod.gpuAvailable, GpuSpatialRenderer: Native };
+  };
+  const player = mountPlayer(host, lesson, { reducedMotion: false, resolveImageAsset: asset, resolveModelAsset: asset, ...(gpu ? { loadGpu } : {}) });
+  let completed = null;
+  host.addEventListener('interaction', (e) => { if (e.detail.how === 'completed') completed = e.detail.interactionId; });
   await document.fonts.ready;
   const busy = () => player.pendingImageUrls.size + player.pendingModels.size > 0 || player.gpuState === 'loading'
     || [...(player.gpu?.models?.entries?.values() ?? [])].some((m) => m.state === 'loading');
@@ -229,9 +245,23 @@ async function start() {
     await Promise.all([...document.images].map((image) => image.decode().catch(() => {})));
     if (errors.length) throw new Error(errors.join('; '));
   };
-  const clear = () => { card.hidden = true; pointer.hidden = true; card.replaceChildren(); };
-  const seek = async (seconds) => { clear(); await player.seek(seconds); await settle(); };
-  window.__frame = async (seconds) => { await seek(seconds); return player.gpuState; };
+  // A demonstration may move the drawing; whatever it touched is put back before the lesson goes on.
+  let demo = null;
+  const restore = () => {
+    if (!demo) return;
+    delete player.interaction.update;
+    player.interaction.reset();
+    for (const [el, name, value] of demo.saved) { if (value === null) el.removeAttribute(name); else el.setAttribute(name, value); }
+    demo = null;
+  };
+  const clear = () => { restore(); card.hidden = true; pointer.hidden = true; card.replaceChildren(); };
+  const seek = async (seconds) => { clear(); await player.seek(seconds); if (cinematic) player.interaction.reset(); await settle(); };
+  const cinematic = query.get('clean') === '1';
+  window.__frame = async (seconds) => {
+    await seek(seconds);
+    const canvas = player.gpu?.canvas;
+    return { state: player.gpuState, width: canvas?.width ?? 0, height: canvas?.height ?? 0 };
+  };
   window.__question = (q, revealed, left) => {
     card.replaceChildren(); card.hidden = false;
     line('h2', q.prompt);
@@ -244,52 +274,106 @@ async function start() {
     return paint();
   };
 
-  // Demonstrations drive the player's own interaction controller, so every result shown is the authored one.
-  let demo = null;
+  // Demonstrations drive the player's own interaction controller to the authored goal, so its own rule judges them.
+  // Each pose is a function of progress alone. Only this export page does this; the player is unchanged.
   const element = (id) => player.stage.querySelector('[data-object-id="' + id + '"]');
+  const mix = (a, b, t) => a + (b - a) * t;
   window.__demoStart = async (seconds, id, prompt) => {
     await seek(seconds);
     const frame = player.interactionFrame;
-    const d = frame.state.interactions.find((item) => item.id === id);
-    demo = { d, prompt, done: 0, message: '' };
-    if (d) player.interaction.update(frame.sceneId, [d], d.id, () => true);
+    const found = frame.state.interactions.find((item) => item.id === id);
+    // The persist flag on this copy only keeps the reached pose on screen.
+    const d = found ? { ...found, flags: found.flags | 8 } : null;
+    demo = { d, prompt, message: '', done: false, saved: [], start: null };
+    completed = null;
+    if (!d) return;
+    const controller = player.interaction;
+    const original = Object.getPrototypeOf(controller).update;
+    controller.update = (scene, list, blocking, exists) => original.call(controller, scene, [d], d.id, exists);
+    controller.update(frame.sceneId, [d], d.id, () => true);
+    const el = element(d.objectId);
+    if (el) for (const name of ['transform', 'x1', 'y1', 'x2', 'y2']) demo.saved.push([el, name, el.getAttribute(name)]);
+    if (d.mode === 5) demo.start = controller.startChordD();
+    if (d.mode === 6) demo.start = [...player.three.orientations.get(d.objectId) ?? sampleOrientation(d.objectId)];
+    if (d.mode === 8) demo.start = player.interaction.host.simVariable(d.targetId, d.snapRadius);
+  };
+  const sampleOrientation = (id) => player.interaction.host.orientation(id);
+  const goalOffset = (d) => {
+    const c = player.interaction;
+    if (d.mode === 3) {
+      const a = c.el.getBoundingClientRect(), b = c.targetEl.getBoundingClientRect(), scale = Math.abs(c.parentMatrix().a);
+      return { x: (b.x + b.width / 2 - a.x - a.width / 2) / scale, y: (b.y + b.height / 2 - a.y - a.height / 2) / scale };
+    }
+    // A free move has no authored goal: take the longer way the bounds and axis allow.
+    const tries = [[60, 0], [-60, 0], [0, 60], [0, -60]].map(([x, y]) => c.clamp(x, y));
+    return tries.sort((a, b) => Math.hypot(b.x, b.y) - Math.hypot(a.x, a.y))[0];
+  };
+  const pose = (d, t) => {
+    const c = player.interaction;
+    if (c.current?.id !== d.id) return;
+    if ((d.mode === 2 || d.mode === 3) && c.el) {
+      demo.goal ??= goalOffset(d);
+      c.offset = { x: demo.goal.x * t, y: demo.goal.y * t };
+      c.lastValid = { ...c.offset };
+      c.applyOffset();
+    } else if (d.mode === 5) c.setChord(mix(demo.start, 0, t));
+    else if (d.mode === 6) c.rotateTo(demo.start[0] + (d.snapRadius * 10 || 900) * t + (t === 1 ? 10 : 0), demo.start[1]);
+    else if (d.mode === 8 && demo.start) {
+      const v = demo.start;
+      const goal = v.maxMilli - v.valueMilli >= v.valueMilli - v.minMilli ? v.maxMilli : v.minMilli;
+      c.host.setSimVariable(d.targetId, d.snapRadius, Math.round(mix(v.valueMilli, goal, t)));
+    } else if (d.mode === 7 && t === 1) {
+      // Turn the solid until the wanted face is visible, then choose it.
+      const find = () => c.faceElements().find((f) => f.getAttribute('data-solid-face') === c.wantedFace());
+      for (const [yaw, pitch] of [[null, null], [300, 300], [1200, 300], [2100, 300], [3000, 300], [300, -300], [2100, -300]]) {
+        if (yaw !== null) c.host.setOrientation(d.objectId, [yaw, pitch]);
+        const face = find();
+        if (face) { c.highlightFace(face); face.classList.add('vp-demo-pick'); break; }
+      }
+    }
+  };
+  const conclude = (d) => {
+    const c = player.interaction;
+    if (c.current?.id !== d.id) return;
+    if (d.mode === 1 || d.mode === 4) element(d.objectId)?.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    else if (d.mode === 2 || d.mode === 8) c.finish('completed', d.successStringId);
+    else if (d.mode === 3) c.dropOnTarget();
+    else if (d.mode === 5) c.evaluateChord();
+    else if (d.mode === 6) c.evaluateSolid(true);
+    else if (d.mode === 7) c.judgeFace();
   };
   window.__demo = async (progress) => {
     const d = demo.d;
-    const click = (el) => el?.dispatchEvent(new MouseEvent('click', { bubbles: true }));
-    const key = (el) => el?.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true, cancelable: true }));
-    // mode: 1 tap, 2 drag, 3 drag and drop, 4 reveal, 5 chord, 6 rotate, 7 pick face, 8 parameter
-    const steps = !d ? [] : d.mode === 1 || d.mode === 4 ? [[0.4, () => click(element(d.objectId))]]
-      : d.mode === 3 ? [[0.3, () => click(element(d.objectId))], [0.65, () => click(element(d.targetId))]]
-      : [0.3, 0.4, 0.5, 0.6, 0.7].map((at) => [at, () => key(element(d.objectId))]);
-    while (demo.done < steps.length && progress >= steps[demo.done][0]) steps[demo.done++][1]();
+    if (d && !demo.done) {
+      if (progress >= 0.2) pose(d, Math.min(1, (progress - 0.2) / 0.45));
+      if (progress >= 0.7) { pose(d, 1); conclude(d); demo.done = true; }
+    }
     const bar = player.interaction.message?.textContent ?? '';
-    if (bar && bar !== demo.prompt && demo.done) demo.message = bar;
+    if (demo.done && bar && bar !== demo.prompt) demo.message = bar;
     card.replaceChildren(); card.hidden = false;
     line('h2', 'Try it: ' + demo.prompt);
     if (demo.message) line('p', demo.message);
     const live = d && element(d.objectId);
-    pointer.hidden = !live;
-    if (live) {
-      const centre = (el) => { const r = el.getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; };
-      let [x, y] = centre(live);
-      const goal = d.mode === 3 ? element(d.targetId) : null;
-      if (goal && progress > 0.35) { const [gx, gy] = centre(goal); const t = Math.min(1, (progress - 0.35) / 0.3); x += (gx - x) * t; y += (gy - y) * t; }
-      pointer.style.left = x + 'px'; pointer.style.top = y + 'px';
+    pointer.hidden = !live || demo.done;
+    if (!pointer.hidden) {
+      const r = live.getBoundingClientRect();
+      pointer.style.left = (r.x + r.width / 2) + 'px';
+      pointer.style.top = (r.y + r.height / 2) + 'px';
     }
     await settle();
+    return !d ? 'missing' : !demo.done ? 'pending' : completed === d.id || d.mode === 4 ? 'reached' : 'not reached';
   };
 }
 window.__ready = start().then(() => '', (e) => String(e?.message ?? e));
 `;
 
-async function serve(lessonBytes, assets, captions, layout) {
+async function serve(lessonBytes, assets, captions, layout, cinematic) {
   let port = 0;
   const server = createServer((request, response) => {
     const send = (status, type, body) => { response.writeHead(status, { 'Content-Type': type, 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' }); response.end(body); };
     if (request.method !== 'GET' || request.headers.host !== `127.0.0.1:${port}`) return send(403, 'text/plain', 'refused');
     const pathname = new URL(request.url, 'http://127.0.0.1').pathname;
-    if (pathname === '/') return send(200, 'text/html; charset=utf-8', page(captions, layout));
+    if (pathname === '/') return send(200, 'text/html; charset=utf-8', page(captions, layout, cinematic));
     if (pathname === '/page.js') return send(200, 'text/javascript', PAGE_JS);
     if (pathname === '/lesson.ves') return send(200, 'application/octet-stream', lessonBytes);
     const asset = /^\/asset\/(\d+)$/.exec(pathname);
@@ -346,13 +430,13 @@ async function render(job, timeline, out, cues) {
     const audio = cues.filter((c) => c.assetId !== null && job.audioFiles.has(c.assetId));
     const wav = join(work, 'narration.wav');
     if (audio.length) mixAudio(ffmpeg, audio, job.audioFiles, seconds, wav);
-    server = await serve(job.lessonBytes, job.visual, job.captions, layout);
+    server = await serve(job.lessonBytes, job.visual, job.captions, layout, job.cinematic);
     for (let w = 0; w < job.workers; w++) {
       const session = new BrowserSession(job.browser, { gpu: job.gpu });
       sessions.push(session);
       await session.start();
       await session.resize(layout[0], layout[1], job.scale);
-      await session.navigate(`${server.url}${job.gpu ? '?gpu=1' : ''}`);
+      await session.navigate(`${server.url}?gpu=${job.gpu ? 1 : 0}&ratio=${Math.min(4, job.scale)}&clean=${job.cinematic ? 1 : 0}`);
       const failure = await session.evaluate('window.__ready');
       if (failure !== '') refuse(`the player could not load the lesson: ${failure ?? 'page script did not run'}`);
     }
@@ -372,6 +456,8 @@ async function render(job, timeline, out, cues) {
     let unit = 0;
     let failed = null;
     let gpuUsed = false;
+    let gpuSize = null;
+    const outcomes = [];
     let writing = Promise.resolve();
     let reported = -1;
     const started = Date.now();
@@ -413,7 +499,8 @@ async function render(job, timeline, out, cues) {
             stop();
             const into = Math.max(0, index / fps - part.out);
             if (part.kind === 'play') {
-              if (await session.evaluate(`window.__frame(${part.from + into})`) === 'ready') gpuUsed = true;
+              const drawn = await session.evaluate(`window.__frame(${part.from + into})`);
+              if (drawn.state === 'ready') { gpuUsed = true; if (drawn.width) gpuSize = `${drawn.width}x${drawn.height}`; }
               image = await session.capture(format);
             } else if (part.kind === 'question') {
               const revealed = into >= part.think;
@@ -424,7 +511,8 @@ async function render(job, timeline, out, cues) {
                 image = await session.capture(format);
               }
             } else {
-              await session.evaluate(`window.__demo(${into / part.seconds})`);
+              const state = await session.evaluate(`window.__demo(${into / part.seconds})`);
+              if (index === list[list.length - 1]) outcomes.push(`demonstration ${part.id} at ${part.at.toFixed(1)} s: ${state}`);
               image = await session.capture(format);
             }
             deliver(index, image);
@@ -441,6 +529,11 @@ async function render(job, timeline, out, cues) {
     if (status !== 0) refuse(`FFmpeg failed (${status}): ${log.trim().split(/\r?\n/).pop() ?? ''}`);
     if (job.requireGpu && !gpuUsed) refuse('--renderer gpu was requested but no frame was drawn by the GPU adapter');
     renameSync(partial, out);
+    for (const outcome of outcomes) process.stdout.write(`${outcome}\n`);
+    if (gpuSize) {
+      const native = Math.min(4, job.scale);
+      process.stdout.write(`gpu        3D canvas ${gpuSize} for a ${pixels[0]}x${pixels[1]} video (asked ${native}x; a smaller canvas is scaled up)\n`);
+    }
     for (const kind of job.subtitles) {
       const path = out.replace(/\.mp4$/i, `.${kind}`);
       writeFileSync(path, subtitleText(cues, kind === 'vtt'), { flag: job.overwrite ? 'w' : 'wx' });
@@ -466,7 +559,7 @@ async function main(argv) {
       out: text, preset: text, resolution: text, aspect: text, fps: text, quality: text, renderer: text, encoder: text, workers: text,
       think: text, reveal: text, demo: text, scenes: text, from: text, to: text, subtitles: text, assets: text, 'max-minutes': text,
       'no-questions': flag, 'no-demos': flag, 'split-scenes': flag, 'no-captions': flag, silent: flag, 'no-normalize': flag,
-      overwrite: flag, 'stdin-cancel': flag, check: flag, help: flag,
+      overwrite: flag, cinematic: flag, 'stdin-cancel': flag, check: flag, help: flag,
     },
   });
   if (values.help || positionals.length !== 1) { process.stdout.write(USAGE); return values.help ? 0 : 2; }
@@ -547,7 +640,6 @@ async function main(argv) {
   process.stdout.write(`lesson     ${basename(input)}: ${total.toFixed(2)} s, ${sceneList.length} scene(s)\n`);
   process.stdout.write(`video      ${pixels[0]}x${pixels[1]} (${aspect}) at ${fps} fps, ${outputs.length} file(s), ${length.toFixed(2)} s, ${count('question')} question pause(s), ${count('demo')} demonstration(s)\n`);
   if (!heard.size) process.stdout.write(`warning    ${values.silent ? 'narration left out (--silent)' : 'no recorded narration: the video is silent'}\n`);
-  if (short / 720 > 2 && renderer !== 'vector') process.stdout.write('warning    GPU 3D is drawn at 2x and scaled up at this size\n');
   if (!encoder) refuse('no usable FFmpeg H.264 encoder. Install FFmpeg (winget install Gyan.FFmpeg), set VESSION_FFMPEG, or try --encoder x264');
   if (!browser) refuse('Chrome or Edge was not found; set VESSION_BROWSER');
   process.stdout.write(`tools      encoder ${encoder.name}, renderer ${renderer}, ${workers} capture worker(s)\n`);
@@ -572,7 +664,7 @@ async function main(argv) {
   const job = {
     fps, pixels, layout, scale: short / 720, ffmpeg, encoder, browser, workers, lessonBytes, visual, audioFiles, subtitles,
     captions: !values['no-captions'], normalize: !values['no-normalize'], overwrite: values.overwrite, fast: values.preset === 'preview',
-    gpu: renderer !== 'vector', requireGpu: renderer === 'gpu', cancelled: () => cancelled,
+    cinematic: values.cinematic, gpu: renderer !== 'vector', requireGpu: renderer === 'gpu', cancelled: () => cancelled,
   };
   for (let i = 0; i < outputs.length; i++) {
     if (cancelled) refuse('cancelled');

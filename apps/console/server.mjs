@@ -364,7 +364,7 @@ function argvFor(action, body) {
     const oneOf = (value, list) => (list.includes(value) ? value : list[0]);
     const resolution = oneOf(body.resolution, ['1080p', '720p', '1440p', '4k']);
     const extra = ['--aspect', oneOf(body.aspect, ['16:9', '9:16', '1:1']), '--fps', oneOf(String(body.fps), ['30', '24', '60']),
-      ...(body.preset === 'preview' ? ['--preset', 'preview'] : ['--quality', 'high']), '--subtitles', 'srt', '--stdin-cancel'];
+      ...(body.preset === 'preview' ? ['--preset', 'preview'] : ['--quality', 'high']), '--subtitles', 'srt', '--stdin-cancel', ...(body.cinematic === true ? ['--cinematic'] : [])];
     const scenes = String(body.scenes ?? '').trim();
     if (scenes) {
       if (!/^\d{1,3}(-\d{1,3})?$/.test(scenes)) return { error: 'Scenes must look like 2 or 2-4.' };

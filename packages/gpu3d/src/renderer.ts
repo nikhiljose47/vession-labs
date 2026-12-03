@@ -36,6 +36,8 @@ const LIGHTING = {
 } as const;
 
 export interface GpuRendererOptions {
+  /** Highest canvas pixels per CSS pixel; 2 unless a host (video export) asks for more. Never above the device's limit. */
+  maxPixelRatio?: number;
   /** A host choice, never lesson data. */
   lighting?: GpuLighting;
   /** Resolves a model asset index to its bytes (verified by the host). Absent: models are shown as fitted boxes. */
@@ -81,6 +83,7 @@ interface Placed { root: Group; material: Material; key: string }
 export class GpuSpatialRenderer {
   readonly canvas: HTMLCanvasElement;
   private readonly renderer: WebGLRenderer;
+  private readonly maxPixelRatio: number;
   private readonly scene = new Scene();
   private readonly perspective = new PerspectiveCamera();
   private readonly orthographic = new OrthographicCamera();
@@ -96,6 +99,7 @@ export class GpuSpatialRenderer {
   constructor(host: HTMLElement, options: GpuRendererOptions = {}) {
     const doc = host.ownerDocument;
     const light = LIGHTING[options.lighting ?? 'studio'];
+    this.maxPixelRatio = Math.min(4, Math.max(1, options.maxPixelRatio ?? 2));
     this.canvas = doc.createElement('canvas');
     this.canvas.className = 'vp-gpu-canvas';
     this.canvas.setAttribute('aria-hidden', 'true');
@@ -143,8 +147,9 @@ export class GpuSpatialRenderer {
   render(o: GpuFrameOptions): void {
     if (this.disposed) return;
     const frame = sampleSpatial(o.spatial, o.tick, o.reducedMotion === true);
-    const dpr = Math.min(2, Math.max(1, this.canvas.ownerDocument.defaultView?.devicePixelRatio ?? 1));
     const w = Math.max(1, Math.round(this.canvas.clientWidth)), h = Math.max(1, Math.round(this.canvas.clientHeight));
+    const wanted = Math.min(this.maxPixelRatio, Math.max(1, this.canvas.ownerDocument.defaultView?.devicePixelRatio ?? 1));
+    const dpr = Math.min(wanted, this.renderer.capabilities.maxTextureSize / Math.max(w, h));
     this.renderer.setPixelRatio(dpr);
     this.renderer.setSize(w, h, false);
 

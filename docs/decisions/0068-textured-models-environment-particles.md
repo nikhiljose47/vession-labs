@@ -29,3 +29,7 @@ compile to the same bytes. Version 1 `MODEL` keeps its old bounds.
 - 1080p export of the showcase stalls in the browser screenshot step on the development laptop; the cause is not found (720p30 works).
 - Clipping (CUT) a textured model is slow; the showcase hides an outer shell instead and the renderer skips section fills for version 2.
 - NOT RUN: new tests, device matrix, frame-rate measurement, touch, screen readers, context loss.
+
+## Playback follow-up (2026-12-03)
+No wire change. The adapter gains an optional prepare step and adaptive cost levels (off for video export); the player
+buffers while preparing; the vector plan can omit surfaces another renderer draws. Tests owed.

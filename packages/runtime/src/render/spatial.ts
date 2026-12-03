@@ -50,6 +50,8 @@ export interface SpatialPlanOptions {
   avoid?: readonly { x0: number; y0: number; x1: number; y1: number }[];
   /** Decoded GLB models by asset index; a MODEL without one shows its fitted box. */
   models?: ReadonlyMap<number, GlbModel>;
+  /** Another renderer draws the surfaces: keep names, boxes, labels and selectable hit areas, but emit no other faces. */
+  surfacesHidden?: boolean;
   /** Built meshes, shared across frames. A caller that draws many frames should pass one and clear it per scene. */
   cache?: SpatialMeshCache;
 }
@@ -458,7 +460,7 @@ export function spatialPlan(spatial: SpatialState, options: SpatialPlanOptions):
   interface Drawn { node: DiagramNode; depth: number; id: number; box: Box | null }
   const drawn: Drawn[] = [];
   // Cutting a textured model (GPU only; its vector stand-in is a box) must not re-order every other face each frame.
-  const ordering = frame.objects.some((o) => o.cut !== undefined && !(o.generator === SpatialGenerator.MODEL && o.generatorVersion === 2));
+  const ordering = !options.surfacesHidden && frame.objects.some((o) => o.cut !== undefined && !(o.generator === SpatialGenerator.MODEL && o.generatorVersion === 2));
   const faces: OrderPoly<{ fill: string; alpha: number }>[] = [];
   // A ring copy with a material, or with a label showing, is drawn in its highlight colour.
   const highlights = new Map<number, Map<number, readonly [number, number, number]>>();
@@ -500,7 +502,7 @@ export function spatialPlan(spatial: SpatialState, options: SpatialPlanOptions):
     // See-through materials stay see-through here too. Faces drop their seam stroke, which would double up.
     const m = o.material;
     const alpha = m ? Math.min(m.opacity / 1000, m.preset === SpatialMaterial.GLASS ? 0.6 : 1) : 1;
-    const children: ElementSpec[] = projected.polys.map((p): ElementSpec => ({
+    const children: ElementSpec[] = (options.surfacesHidden && !options.selectable?.has(o.id) ? [] : projected.polys).map((p): ElementSpec => ({
       tag: 'polygon',
       attrs: alpha < 1
         ? { class: 'vp-spatial-face', points: p.points, fill: p.fill, 'fill-opacity': round2(alpha), stroke: 'none' }

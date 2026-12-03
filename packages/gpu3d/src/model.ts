@@ -6,7 +6,10 @@ import { inspectGlb } from './glb.js';
 export type ModelResolver = (assetIndex: number) => Promise<Uint8Array | null>;
 
 interface Options { resolve?: ModelResolver; onChange: () => void; onWarning?: (message: string) => void }
-type Entry = { state: 'loading' } | { state: 'failed'; reason: string } | { state: 'ready'; scene: Object3D; triangles: number };
+type Entry = { state: 'loading'; done?: Promise<void> } | { state: 'failed'; reason: string } | { state: 'ready'; scene: Object3D; triangles: number; box: Box3 };
+
+/** A model a lesson will show, so it can be fetched and parsed before its first appearance. */
+export interface ModelRequest { asset: number; triangles: number; textured: boolean }
 
 const trianglesOf = (g: BufferGeometry): number => (g.index ? g.index.count : (g.getAttribute('position')?.count ?? 0)) / 3;
 const materialsOf = (mesh: Mesh): Material[] => (Array.isArray(mesh.material) ? mesh.material : [mesh.material]);
@@ -21,23 +24,40 @@ const hasTexture = (m: Material): boolean => Object.values(m).some((v) => typeof
 export class ModelLibrary {
   private readonly entries = new Map<number, Entry>();
   private disposed = false;
-  /** Changes whenever a model finishes or fails, so placed objects are rebuilt. */
+  /** Changes whenever a model finishes or fails, so section fills are recomputed. */
   revision = 0;
+
+  /** The load state of one asset: part of a placed object's identity, so only its own users are rebuilt. */
+  stateOf(asset: number): string { return this.entries.get(asset)?.state ?? 'none'; }
+
+  /** Fetch and parse ahead of time. Resolves when every request has loaded or been refused. */
+  async preload(requests: readonly ModelRequest[]): Promise<void> {
+    await Promise.all(requests.map((r) => {
+      const entry = this.entries.get(r.asset);
+      if (!entry) return this.load(r.asset, r.triangles, r.textured);
+      return entry.state === 'loading' ? entry.done : undefined;
+    }));
+  }
+
+  /** One copy of every loaded model (sharing geometry and materials), for warming the GPU. */
+  copies(): Object3D[] {
+    return [...this.entries.values()].flatMap((e) => (e.state === 'ready' ? [e.scene.clone(true)] : []));
+  }
 
   constructor(private readonly options: Options) {}
 
   attach(root: Group, obj: SpatialObjectFrame, override: Material | null, cache: SpatialMeshCache): void {
     const asset = obj.params[0]!, fitUm = obj.params[1]!, declared = obj.params[2]!;
     const entry = this.entries.get(asset);
-    if (!entry) this.load(asset, declared, obj.generatorVersion === 2);
+    if (!entry) void this.load(asset, declared, obj.generatorVersion === 2);
     if (entry?.state === 'ready') {
       const copy = entry.scene.clone(true);
-      const size = new Box3().setFromObject(copy, true).getSize(new Vector3());
+      const size = entry.box.getSize(new Vector3());
       const largest = Math.max(size.x, size.y, size.z);
       const holder = new Group();
       if (largest > 0) {
         const factor = fitUm / 1_000_000 / largest;
-        const centre = new Box3().setFromObject(copy, true).getCenter(new Vector3());
+        const centre = entry.box.getCenter(new Vector3());
         holder.scale.setScalar(factor);
         holder.position.copy(centre).multiplyScalar(-factor);
       }
@@ -64,10 +84,11 @@ export class ModelLibrary {
     root.add(box);
   }
 
-  private load(asset: number, declared: number, textured: boolean): void {
-    this.entries.set(asset, { state: 'loading' });
+  private load(asset: number, declared: number, textured: boolean): Promise<void> {
+    const pending: Entry = { state: 'loading' };
+    this.entries.set(asset, pending);
     const resolve = this.options.resolve;
-    void (async () => {
+    const done = (async () => {
       let entry: Entry;
       try {
         const bytes = resolve ? await resolve(asset) : null;
@@ -84,7 +105,8 @@ export class ModelLibrary {
           if (!textured && materialsOf(mesh).some(hasTexture)) throw new Error('the model uses a texture');
         });
         if (triangles > declared) throw new Error(`the model has ${triangles} triangles but the lesson declared ${declared}`);
-        entry = { state: 'ready', scene: gltf.scene, triangles };
+        // Precise bounds walk every vertex, so they are measured once per asset, not once per placed copy.
+        entry = { state: 'ready', scene: gltf.scene, triangles, box: new Box3().setFromObject(gltf.scene, true) };
       } catch (error) {
         const reason = error instanceof Error ? error.message : 'the model could not be read';
         this.options.onWarning?.(`A 3D model was not drawn: ${reason}.`);
@@ -95,6 +117,8 @@ export class ModelLibrary {
       this.revision++;
       this.options.onChange();
     })();
+    pending.done = done;
+    return done;
   }
 
   dispose(): void {

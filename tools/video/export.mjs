@@ -226,8 +226,8 @@ async function start() {
     const mod = await import('@vession/gpu3d');
     class Native {
       constructor(host, options) {
-        try { return new mod.GpuSpatialRenderer(host, { ...options, maxPixelRatio: ratio }); }
-        catch { return new mod.GpuSpatialRenderer(host, options); }
+        try { return new mod.GpuSpatialRenderer(host, { ...options, maxPixelRatio: ratio, adaptive: false }); }
+        catch { return new mod.GpuSpatialRenderer(host, { ...options, adaptive: false }); }
       }
     }
     return { gpuAvailable: mod.gpuAvailable, GpuSpatialRenderer: Native };

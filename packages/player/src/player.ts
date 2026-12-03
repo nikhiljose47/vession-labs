@@ -1,6 +1,6 @@
 import { isBeam, isCircuit, QuestionKind, Region, SimTemplate, type IrLesson, type IrQuestion } from '@vession/protocol';
 import { createGraphPreview } from './graph-preview.js';
-import { buildRenderPlan, PlaybackController, PlayerStatus, spatialObjectShown, SvgRenderer, type Camera, type CameraView, type PlaybackFrame, type SpatialMeshCache } from '@vession/runtime';
+import { buildRenderPlan, PlaybackController, PlayerStatus, spatialObjectShown, stateAtTick, SvgRenderer, type Camera, type CameraView, type PlaybackFrame, type SpatialMeshCache } from '@vession/runtime';
 import { InteractionController } from './interaction.js';
 import { installPinch } from './pinch.js';
 import { AnnotationLayer } from './annotate.js';
@@ -33,12 +33,14 @@ export interface GpuRendererLike {
     reducedMotion?: boolean; board: { width: number; height: number }; plan: { width: number; height: number }; viewport: { scale: number; x: number; y: number };
     quality?: 'standard' | 'high'; sky?: TexImageSource | null;
   }): void;
+  /** Optional: load models and ready the GPU before they first appear. */
+  prepare?(models: readonly { asset: number; triangles: number; textured: boolean }[]): Promise<void>;
   dispose(): void;
 }
 export interface GpuModuleLike {
   gpuAvailable(doc: Document): boolean;
   GpuSpatialRenderer: new (host: HTMLElement, options: {
-    resolveModel?: (assetIndex: number) => Promise<Uint8Array | null>; onModelChange?: () => void; onWarning?: (message: string) => void;
+    adaptive?: boolean; resolveModel?: (assetIndex: number) => Promise<Uint8Array | null>; onModelChange?: () => void; onWarning?: (message: string) => void;
   }) => GpuRendererLike;
 }
 
@@ -96,6 +98,9 @@ export class VessionPlayer {
   private readonly skies = new Map<number, HTMLImageElement | null>();
   private readonly loadGpu: PlayerOptions['loadGpu'];
   private gpuState: 'idle' | 'loading' | 'ready' | 'failed' = 'idle';
+  /** True while 3D assets are being readied: playback waits (buffers) so nothing pops in or stalls later. */
+  private preparing = false;
+  private prepareTimer = 0;
   private lastClockMs = 0;
   private readonly interaction: InteractionController;
   private interactionFrame: PlaybackFrame | null = null;
@@ -421,9 +426,10 @@ export class VessionPlayer {
     this.ensureAlive();
     if (this.controller.status === PlayerStatus.ENDED) this.resetPlayback();
     this.controller.play(this.nowMs());
+    if (this.preparing) this.controller.setBuffering(true, this.nowMs());
     this.updateControls();
     this.dispatch('play', { lessonId: this.lesson.metadata.lessonId });
-    this.scheduleFrame();
+    if (!this.preparing) this.scheduleFrame();
   }
 
   pause(): void {
@@ -761,6 +767,7 @@ export class VessionPlayer {
         if (!this.loadGpu) { this.gpuState = 'failed'; this.spatialControls.setGpuState('unavailable'); return; }
         this.gpuState = 'loading';
         this.spatialControls.setGpuState('loading');
+        this.setPreparing(true);
         void this.loadGpu().then((mod) => {
           if (this.destroyed) return;
           if (!mod.gpuAvailable(this.host.ownerDocument)) throw new Error('WebGL 2 is not available');
@@ -772,7 +779,10 @@ export class VessionPlayer {
           this.gpuState = 'ready';
           this.spatialControls.setGpuState('available');
           this.drawCurrent();
+          const ready = this.gpu.prepare?.(this.modelRequests()) ?? Promise.resolve();
+          return ready.then(() => { this.setPreparing(false); });
         }).catch(() => {
+          this.setPreparing(false);
           this.gpuState = 'failed';
           this.spatialControls.setGpuState('unavailable');
           this.drawCurrent();
@@ -796,7 +806,37 @@ export class VessionPlayer {
       this.spatialControls.setGpuState('unavailable');
       this.stage.classList.remove('vp-gpu');
       this.disposeGpu();
+      this.drawCurrent(); // the vector surfaces were left out of this frame
     }
+  }
+
+  /** Every model any scene places, read from the lesson itself, plus its sky pictures. */
+  private modelRequests(): { asset: number; triangles: number; textured: boolean }[] {
+    const found = new Map<number, { asset: number; triangles: number; textured: boolean }>();
+    for (const scene of this.lesson.scenes) {
+      try {
+        const spatial = stateAtTick(this.lesson, scene.id, scene.durationTicks).spatial;
+        for (const object of spatial?.objects.values() ?? []) {
+          if (object.generator !== SpatialGenerator.MODEL) continue;
+          const [asset, , triangles] = object.params;
+          found.set(asset!, { asset: asset!, triangles: triangles!, textured: object.generatorVersion === 2 });
+        }
+        if (spatial?.environment?.asset) this.skyImage(spatial.environment.asset);
+      } catch { /* a scene that cannot be replayed loads its models when shown */ }
+    }
+    return [...found.values()];
+  }
+
+  /** Hold playback while preparing, for at most 20 seconds. */
+  private setPreparing(active: boolean): void {
+    if (this.destroyed || active === this.preparing) return;
+    this.preparing = active;
+    this.window.clearTimeout(this.prepareTimer);
+    if (active) this.prepareTimer = this.window.setTimeout(() => this.setPreparing(false), 20_000);
+    this.controller.setBuffering(active, this.nowMs());
+    this.updateControls();
+    if (active) this.cancelFrame();
+    else { this.drawCurrent(); this.scheduleFrame(); }
   }
 
   /** The sky picture of a 3D environment: resolved, hash-checked and decoded once through the image path. */
@@ -851,6 +891,7 @@ export class VessionPlayer {
       spatialView: this.spatialControls.view,
       spatialMeshes: this.spatialMeshes,
       spatialModels: this.spatialModels,
+      spatialSurfacesHidden: this.gpu !== null && this.spatialControls.useGpu && this.stage.classList.contains('vp-gpu'),
       orientationOverrides: this.three.orientations,
       geometryOf: (object, sampled) => {
         const geom = sampled.geom; // carries derived simulation output (R01)
@@ -1373,7 +1414,7 @@ export class VessionPlayer {
     const style = this.host.ownerDocument.createElement('style');
     style.textContent = `
       .vession-player{box-sizing:border-box;background:#fff;color:#000;border:1px solid #222;padding:16px;font:16px/1.5 system-ui,sans-serif;max-width:100%;}
-      .vession-player *{box-sizing:border-box}.vp-title{margin:0 0 12px;font-size:1.25rem}.vp-interaction{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;margin-top:8px;padding:6px 10px;background:#fff;color:#000;border:1px solid #000;font:inherit}.vp-interaction button{min-height:44px;padding:6px 10px;border:1px solid #222;background:#fff;color:#000;font:inherit}.vp-interaction[hidden]{display:none}.vp-stage{height:clamp(320px,58vh,720px);min-width:0;position:relative;overflow:hidden;border:1px solid #777;background:#fff}
+      .vession-player *{box-sizing:border-box}.vp-title{margin:0 0 12px;font-size:1.25rem}.vp-interaction{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;margin-top:8px;padding:6px 10px;background:#fff;color:#000;border:1px solid #000;font:inherit}.vp-interaction button{min-height:44px;padding:6px 10px;border:1px solid #222;background:#fff;color:#000;font:inherit}.vp-interaction[hidden]{display:none}.vp-stage{height:clamp(min(320px,52vh),58vh,720px);min-width:0;position:relative;overflow:hidden;border:1px solid #777;background:#fff}
       .vp-caption{min-height:1.5em;margin:8px 0}.vp-controls{display:flex;flex-wrap:wrap;align-items:center;gap:8px}.vp-controls button,.vp-rate-label select{min-height:40px;padding:6px 10px;background:#fff;color:#000;border:1px solid #222;border-radius:4px;font:inherit}
       .vp-assessment{display:grid;gap:12px;margin-top:16px}.vp-question{min-width:0;border:1px solid #555;padding:12px}.vp-question label{display:inline-block;margin:4px 0}.vp-question input[type=number]{min-height:40px;font:inherit}.vp-question button{min-height:40px;padding:6px 10px;margin:4px;border:1px solid #222;background:#fff;color:#000;font:inherit}
       .vp-simulations{display:grid;gap:12px;margin-top:16px}.vp-simulation{border:1px solid #555;padding:12px}.vp-simulation-variable{display:grid;grid-template-columns:minmax(8rem,1fr) minmax(8rem,2fr) 4rem;align-items:center;gap:10px;margin:8px 0}.vp-simulation input[type=range]{width:100%;accent-color:#000}.vp-simulation button,.vp-simulations>button{min-height:40px;padding:6px 10px;margin:4px;border:1px solid #222;background:#fff;color:#000;font:inherit}.vp-simulation-error{color:#8b0000;margin:0}

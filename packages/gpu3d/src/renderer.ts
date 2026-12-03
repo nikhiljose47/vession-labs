@@ -11,7 +11,7 @@ import {
 import { SpatialGenerator, SpatialProjection } from '@vession/protocol';
 import { Atmosphere, ParticleClouds } from './atmosphere.js';
 import { materialFor } from './materials.js';
-import { ModelLibrary, type ModelResolver } from './model.js';
+import { ModelLibrary, type ModelRequest, type ModelResolver } from './model.js';
 
 export interface GpuFrameOptions {
   spatial: SpatialState;
@@ -43,6 +43,8 @@ const LIGHTING = {
 export interface GpuRendererOptions {
   /** Highest canvas pixels per CSS pixel; 2 unless a host (video export) asks for more. Never above the device's limit. */
   maxPixelRatio?: number;
+  /** Trade a little resolution and shadow detail for frame rate when playback is slow. Default true; off for video export. */
+  adaptive?: boolean;
   /** A host choice, never lesson data. */
   lighting?: GpuLighting;
   /** Resolves a model asset index to its bytes (verified by the host). Absent: models are shown as fitted boxes. */
@@ -77,6 +79,14 @@ function geometryOf(mesh: SpatialMesh): BufferGeometry {
   return g;
 }
 
+/** Rendering cost steps, best first. They never change time, motion or which objects are drawn. */
+const LEVELS = [
+  { scale: 1, shadow: 2048, transmission: 0.6, particles: 1 },
+  { scale: 0.85, shadow: 2048, transmission: 0.5, particles: 1 },
+  { scale: 0.75, shadow: 1024, transmission: 0.4, particles: 0.7 },
+  { scale: 0.6, shadow: 1024, transmission: 0.3, particles: 0.5 },
+] as const;
+
 interface Placed { root: Group; material: Material; key: string }
 
 /**
@@ -105,7 +115,16 @@ export class GpuSpatialRenderer {
   private readonly atmosphere: Atmosphere;
   private readonly clouds: ParticleClouds;
   private readonly studio: (typeof LIGHTING)[GpuLighting];
-  private quality: 'standard' | 'high' = 'high';
+  private readonly adaptive: boolean;
+  private level = 0;
+  private lastFrameAt = 0;
+  private frameMs = 16.7;
+  private levelSince = 0;
+  private warm = false;
+  private width = 0;
+  private height = 0;
+  private ratio = 0;
+  private shadowSide = 2048;
   private lit = false;
 
   constructor(host: HTMLElement, options: GpuRendererOptions = {}) {
@@ -113,6 +132,7 @@ export class GpuSpatialRenderer {
     const light = LIGHTING[options.lighting ?? 'studio'];
     this.studio = light;
     this.maxPixelRatio = Math.min(4, Math.max(1, options.maxPixelRatio ?? 2));
+    this.adaptive = options.adaptive !== false;
     this.canvas = doc.createElement('canvas');
     this.canvas.className = 'vp-gpu-canvas';
     this.canvas.setAttribute('aria-hidden', 'true');
@@ -159,6 +179,45 @@ export class GpuSpatialRenderer {
     host.prepend(this.canvas);
   }
 
+  /** Load a lesson's models ahead of time; the next frame uploads their geometry and textures and builds their shaders. */
+  async prepare(models: readonly ModelRequest[]): Promise<void> {
+    await this.models.preload(models);
+    this.warm = true;
+  }
+
+  /** Step the cost level from the time between frames during continuous playback. */
+  private adapt(): void {
+    const now = performance.now(), gap = now - this.lastFrameAt;
+    this.lastFrameAt = now;
+    if (!this.adaptive || gap <= 0 || gap > 150) return; // paused, seeking or a one-off stall
+    this.frameMs += (gap - this.frameMs) * 0.1;
+    const held = now - this.levelSince;
+    if (this.frameMs > 22 && held > 800 && this.level < LEVELS.length - 1) { this.level++; this.levelSince = now; }
+    else if (this.frameMs < 17.5 && held > 5000 && this.level > 0) { this.level--; this.levelSince = now; }
+  }
+
+  /** Draw everything once, unculled, so uploads and shader builds do not happen at a part's first appearance. */
+  private warmUp(camera: PerspectiveCamera | OrthographicCamera): void {
+    this.warm = false;
+    const stage = new Group();
+    for (const copy of this.models.copies()) {
+      copy.traverse((child) => { child.castShadow = true; child.receiveShadow = true; });
+      stage.add(copy);
+    }
+    this.scene.add(stage);
+    const restore: Object3D[] = [], culled: Object3D[] = [];
+    this.scene.traverse((child) => {
+      if (!child.visible) { child.visible = true; restore.push(child); }
+      if (child.frustumCulled) { child.frustumCulled = false; culled.push(child); }
+    });
+    this.renderer.render(this.scene, camera);
+    for (const child of restore) child.visible = false;
+    for (const child of culled) child.frustumCulled = true;
+    this.scene.remove(stage);
+    // Loading time says nothing about playback speed: start measuring afresh at full quality.
+    this.level = 0; this.frameMs = 16.7; this.lastFrameAt = 0; this.levelSince = performance.now();
+  }
+
   /** Draw one frame. Throws nothing the host must handle: a damaged object is skipped. */
   render(o: GpuFrameOptions): void {
     if (this.disposed) return;
@@ -166,16 +225,22 @@ export class GpuSpatialRenderer {
     const w = Math.max(1, Math.round(this.canvas.clientWidth)), h = Math.max(1, Math.round(this.canvas.clientHeight));
     const wanted = Math.min(this.maxPixelRatio, Math.max(1, this.canvas.ownerDocument.defaultView?.devicePixelRatio ?? 1));
     const quality = o.quality ?? 'high';
-    if (quality !== this.quality) {
-      this.quality = quality;
-      const side = quality === 'high' ? 2048 : 1024;
+    this.adapt();
+    const level = LEVELS[Math.max(this.level, quality === 'high' ? 0 : 2)]!;
+    const side = this.adaptive || quality !== 'high' ? level.shadow : 2048;
+    if (side !== this.shadowSide) {
+      this.shadowSide = side;
       this.key.shadow.mapSize.set(side, side);
       this.key.shadow.map?.dispose();
       this.key.shadow.map = null;
     }
-    const dpr = Math.min(wanted, quality === 'high' ? this.maxPixelRatio : 1, this.renderer.capabilities.maxTextureSize / Math.max(w, h));
-    this.renderer.setPixelRatio(dpr);
-    this.renderer.setSize(w, h, false);
+    this.renderer.transmissionResolutionScale = this.adaptive ? level.transmission : 1;
+    const dpr = Math.min(wanted, quality === 'high' ? this.maxPixelRatio : 1, this.renderer.capabilities.maxTextureSize / Math.max(w, h)) * (this.adaptive ? level.scale : 1);
+    // Resizing reallocates the drawing buffer, so it happens only when the size really changes.
+    if (w !== this.width || h !== this.height || dpr !== this.ratio) {
+      this.width = w; this.height = h; this.ratio = dpr;
+      this.renderer.setDrawingBufferSize(w, h, dpr);
+    }
 
     this.syncObjects(o.spatial, frame);
     this.pose(frame);
@@ -186,8 +251,10 @@ export class GpuSpatialRenderer {
     this.aimCamera(frame, o, w, h);
     // Point sprites are sized in canvas pixels: pixels per metre at one metre of view depth.
     const lensScale = Math.abs(this.perspective.projectionMatrix.elements[5]!) * (h * dpr) / 2;
-    this.clouds.update(spatialParticlesAt(o.spatial, o.tick, { density: quality === 'high' ? 1 : 0.5, reducedMotion: o.reducedMotion === true }), lensScale);
-    this.renderer.render(this.scene, frame.camera.projection === SpatialProjection.ORTHOGRAPHIC ? this.orthographic : this.perspective);
+    this.clouds.update(spatialParticlesAt(o.spatial, o.tick, { density: quality === 'high' ? (this.adaptive ? level.particles : 1) : 0.5, reducedMotion: o.reducedMotion === true }), lensScale);
+    const camera = frame.camera.projection === SpatialProjection.ORTHOGRAPHIC ? this.orthographic : this.perspective;
+    if (this.warm) this.warmUp(camera);
+    this.renderer.render(this.scene, camera);
   }
 
   /**
@@ -232,7 +299,7 @@ export class GpuSpatialRenderer {
       if (obj.generator === SpatialGenerator.GROUP || obj.generator === SpatialGenerator.INSTANCE) return;
       live.add(obj.id);
       const material = spatial.objects.get(obj.id)?.material;
-      const key = `${obj.generator}.${obj.generatorVersion}:${obj.params.join(',')}|${material ? Object.values(material).join(',') : `tint${index}`}|${this.models.revision}`;
+      const key = `${obj.generator}.${obj.generatorVersion}:${obj.params.join(',')}|${material ? Object.values(material).join(',') : `tint${index}`}|${obj.generator === SpatialGenerator.MODEL ? this.models.stateOf(obj.params[0]!) : ''}`;
       const placed = this.objects.get(obj.id);
       if (placed && placed.key === key) return;
       if (placed) this.release(obj.id, placed);

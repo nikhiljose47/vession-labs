@@ -75,6 +75,8 @@ dialog.win::backdrop{background:rgba(15,25,45,.35)}
 .win-body{flex:1;overflow:auto;padding:10px 12px;min-height:200px}
 .preview-empty{padding:18px;text-align:center;color:var(--muted);font-size:var(--fs-md)}
 .win-body #player{margin:0;max-width:100%}
+/* The whole board must fit the popup: its height follows what the window has left, never a fixed share. */
+#player-window .vp-stage{height:clamp(180px,calc(92vh - 286px),720px);min-height:0}
 /* Controls live in the dialog footer; icon-only buttons, labels in tooltips */
 .win-foot{flex-shrink:0;border-top:1px solid var(--border);background:var(--bg)}
 .win-foot:empty{display:none}

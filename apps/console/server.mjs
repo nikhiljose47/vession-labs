@@ -59,6 +59,17 @@ const CSP = [
   "base-uri 'none'", "form-action 'none'", "frame-ancestors 'none'",
 ].join('; ');
 
+/** An asset the lesson declares by hash: an imported copy, or any `assets/` folder one level under local/. Hash-named files only. */
+function findAsset(sha) {
+  const folders = ['local/console/image-assets'];
+  try { for (const entry of readdirSync(join(ROOT, 'local'), { withFileTypes: true })) if (entry.isDirectory()) folders.push(`local/${entry.name}/assets`); } catch { /* no local folder yet */ }
+  for (const folder of folders) {
+    const path = inside(`${folder}/${sha}`);
+    if (path && existsSync(path)) return path;
+  }
+  return null;
+}
+
 const send = (res, status, body, type = 'application/json; charset=utf-8') => {
   const data = typeof body === 'string' || body instanceof Uint8Array ? body : JSON.stringify(body);
   res.writeHead(status, { 'Content-Type': type, 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff', 'Content-Security-Policy': CSP });
@@ -644,7 +655,7 @@ const server = createServer(async (req, res) => {
         return path && existsSync(path) ? send(res, 200, { text: readFileSync(path, 'utf8') }) : fail(res, 404, 'unknown lesson');
       }
       if (pathname === '/api/image-asset') {
-        const path = /^[0-9a-f]{64}$/.test(q('sha')) ? inside(`local/console/image-assets/${q('sha')}`) : null;
+        const path = /^[0-9a-f]{64}$/.test(q('sha')) ? findAsset(q('sha')) : null;
         return path ? send(res, 200, readFileSync(path), 'application/octet-stream') : fail(res, 404, 'unknown image asset');
       }
       if (pathname === '/api/job') {

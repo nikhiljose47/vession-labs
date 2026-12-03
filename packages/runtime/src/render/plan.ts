@@ -121,6 +121,8 @@ export interface PlanOptions {
   spatialView?: SpatialViewOffset | null;
   /** Pure 3D only: decoded GLB models by asset index, for the vector picture. */
   spatialModels?: ReadonlyMap<number, GlbModel>;
+  /** Pure 3D only: a GPU adapter draws the surfaces, so the plan keeps only names, labels and hit areas. */
+  spatialSurfacesHidden?: boolean;
   /** Pure 3D only: built meshes shared across frames, so a spinning gear is not rebuilt sixty times a second. */
   spatialMeshes?: SpatialMeshCache;
 }
@@ -413,6 +415,7 @@ export function buildRenderPlan(state: SceneState, options: PlanOptions): Render
       avoid: overlayBoxes(state, strings, samplesFor),
       ...(options.spatialModels ? { models: options.spatialModels } : {}),
       ...(options.spatialMeshes ? { cache: options.spatialMeshes } : {}),
+      ...(options.spatialSurfacesHidden ? { surfacesHidden: true } : {}),
       selectable: new Set(state.interactions.filter((i) => i.mode === InteractionMode.TAP_SELECT).map((i) => i.objectId)),
     })
     : null;

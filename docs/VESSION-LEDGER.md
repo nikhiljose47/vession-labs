@@ -23,6 +23,7 @@ Baseline commit: `9a21967bd3f60cab04dcb48ede31641468dd0f03` | Runtime version: `
 | N3 | P1 | Visual realism and camera | TODO | Deterministic seek and replay required. |
 | N4 | P1 | Physics and connected simulation | TODO | Reference cases and prototype comparison required. |
 | N5–N8 | P1–P2 | Optional 3D, authoring, responsive quality and release/media | TODO | See supplied upgrade plan. |
+| A02 | P1 | Advanced 2D authoring recipes and style profiles (`draw2d`), hydraulic press example. Authoring only: no wire, renderer, dependency or capability change, so no ADR. | PARTIAL (experimental) | Uncommitted, 2026-12-03. `npm run check` PASS (1456 passed, 5 skipped); `draw2d.test.ts` added afterwards and run on its own (5 passed). Caretaker screenshot review OK; phone text very small. Live playback, devices and human review NOT RUN. |
 
 ## Compatibility decisions
 

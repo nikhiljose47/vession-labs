@@ -20,6 +20,7 @@ import { compile as compileLesson, compileSemantic, convertProposal } from '../.
 import { LIMITS } from '../../packages/protocol/dist/index.js';
 import { buildReviewRequest, buildRevisionPrompt, buildSpatialPrompt, spatialExample, validateSpatialImport, VARIANTS } from './spatial.mjs';
 import { gzipSync } from 'node:zlib';
+import { acceptPlan, acceptedBrief, checkPlan, flowConfig, generationPrompt, intentErrors, planPrompt, repairPrompt, supported } from './flow.mjs';
 import { buildReport, compareReports, snapshotOf } from './scoring.mjs';
 import { appendHistory, listHistory, listRatings, loadProfile, loadRegistry, loadRubric, saveProfileDecision, saveRating, validateRating } from './quality-store.mjs';
 // Lessons may declare a bare language ("en"); narration needs a regional code.
@@ -391,6 +392,36 @@ function startJob(action, body) {
 
 const publicJob = ({ id, action, label, status, exitCode, output, runId, lessonId }) => ({ id, action, label, status, exitCode, output, runId, lessonId });
 
+// --- Guided creation flow (authoring only; nothing is sent anywhere) ---------------------------------
+function guidedFlow(body) {
+  const read = (rel) => { try { return JSON.parse(readFileSync(join(ROOT, rel), 'utf8')); } catch { return null; } };
+  const registry = supported(read('knowledge/capabilities.json'), read('knowledge/interaction-capabilities.json'));
+  const build = (brief) => buildAuthoringPrompt(ROOT, brief);
+  if (body.action === 'plan-prompt') return planPrompt(body.brief, registry);
+  if (body.action === 'plan-check') return checkPlan(body.brief, body.plan, registry, body.passive === true);
+  if (body.action === 'accept') return acceptPlan(body.brief, body.plan, registry, body.passive === true);
+  if (body.action === 'generation-prompt') return generationPrompt(body, registry, build);
+  if (body.action !== 'source') return { error: 'Unknown step.' };
+  const ok = acceptedBrief(body, registry);
+  if (ok.error) return ok;
+  const refused = (errors) => ({ ok: false, errors, repair: repairPrompt(generationPrompt(body, registry, build).text, body.source ?? '', errors) });
+  const lesson = readLessonText(body.source, convertProposal);
+  if (lesson.error) return refused([lesson.error]);
+  const errors = intentErrors(ok.brief, JSON.parse(lesson.text));
+  try {
+    const r = compileLesson(lesson.text);
+    errors.push(...r.diagnostics.filter((d) => d.severity === 'error').map((d) => `${d.path ?? ''} ${d.message}`.trim()));
+    if (!r.bytes && errors.length === 0) errors.push('The lesson did not compile.');
+  } catch (error) { errors.push(String(error?.message ?? error).slice(0, 300)); }
+  if (errors.length) return refused(errors.slice(0, 40));
+  saveLesson(lesson.id, lesson.text);
+  // Local authoring metadata only: which accepted plan this source was imported against.
+  const dir = join(ROOT, 'local/console/plans');
+  mkdirSync(dir, { recursive: true });
+  writeFileSync(join(dir, `${lesson.id}.json`), `${JSON.stringify({ planDigest: body.digest, brief: ok.brief, plan: ok.plan }, null, 2)}\n`);
+  return { ok: true, ref: `local/${lesson.id}` };
+}
+
 // --- HTTP -------------------------------------------------------------------------------------------
 
 /** Release facts for the About page, read from existing files only; anything missing is omitted. */
@@ -437,7 +468,7 @@ function aboutMeta() {
 function allowedStatic(pathname) {
   if (pathname === '/node_modules/katex/dist/katex.mjs') return pathname.slice(1);
   if (/^\/node_modules\/three\/(?:build\/three\.(?:module|core)|examples\/jsm\/(?:environments\/RoomEnvironment|loaders\/GLTFLoader|utils\/BufferGeometryUtils))\.js$/.test(pathname)) return pathname.slice(1); // optional GPU adapter (ADR 0065)
-  if (['/apps/console/console.js', '/apps/console/quality-ui.js', '/apps/console/brief-plan.js', '/apps/console/areas.js', '/apps/console/console.css', '/apps/console/about.js', '/apps/console/about.css'].includes(pathname)) return pathname.slice(1);
+  if (['/apps/console/console.js', '/apps/console/quality-ui.js', '/apps/console/brief-plan.js', '/apps/console/areas.js', '/apps/console/flow.js', '/apps/console/console.css', '/apps/console/about.js', '/apps/console/about.css'].includes(pathname)) return pathname.slice(1);
   if (/^\/apps\/console\/assets\/(?:0[1-8]-[a-z]+|09-engine-pipeline|10-performance-snapshot|11-roadmap)\.svg$/.test(pathname)) return pathname.slice(1);
   if (/^\/apps\/console\/prompt-kit\/(index\.json|0[1-3]-[A-Z-]+\.md|subjects\/[0-5][0-9]-[a-z-]+\.md)$/.test(pathname)) return pathname.slice(1);
   if (pathname === '/docs/external-authoring/authoring-reference.md') return pathname.slice(1);
@@ -480,6 +511,7 @@ const server = createServer(async (req, res) => {
         const example = file && spatialExample(readFileSync(file, 'utf8'));
         return example ? send(res, 200, { text: example }) : fail(res, 503, 'The spatial example is unavailable.');
       }
+      if (pathname === '/api/flow-config') return send(res, 200, flowConfig());
       if (pathname === '/api/about') return send(res, 200, aboutMeta());
       if (pathname === '/api/audio-status') {
         const ref = parseRef(q('ref'));
@@ -654,6 +686,10 @@ const server = createServer(async (req, res) => {
       const text = JSON.stringify(result.source, null, 2);
       saveLesson(id, text);
       return send(res, 200, { ...summary, id, ref: `local/${id}`, text });
+    }
+    if (pathname === '/api/flow') {
+      const out = guidedFlow(body);
+      return out.error ? fail(res, 400, out.error) : send(res, 200, out);
     }
     if (pathname === '/api/authoring-prompt') {
       // Nothing is sent anywhere: the prompt is built from local files and returned for the user to copy.

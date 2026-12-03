@@ -15,3 +15,12 @@ export {
   type SemanticParse, type SemanticCompile, type SemanticCounts, type SemanticDocument,
   type SemanticAudience, type SemanticTheme, type SemanticView,
 } from './semantic.js';
+export {
+  draw2d, STYLE_PROFILES, STYLE_PROFILE_NAMES, TEXT_SIZES, estimateTextWidth, wrapText,
+  roundedRectPath, smoothPath, calloutPath, hatchPath,
+  type StyleProfile, type StyleProfileName, type Point, type Box, type DrawOptions, type TextRole, type CardContent, type TableSpec,
+} from './draw2d.js';
+export {
+  carRecipe, jetCoreRecipe, modelPlacement, viewCamera, orbitTrack, spinTrack, moveTrack, labelPart, MATERIALS_3D,
+  type CarOptions, type JetCoreOptions, type ModelPlacement, type MaterialRecipe, type Recipe3d, type Recipe3dEvent, type View3d, type Vec3m,
+} from './recipes3d.js';

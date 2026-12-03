@@ -261,6 +261,43 @@
           </div>
         </section>
 
+        <section id="flow-box" aria-labelledby="h-flow">
+          <details id="flow-details">
+          <summary><strong id="h-flow">Guided creation: brief, plan, accept, generate (experimental)</strong></summary>
+          <p class="muted">Manual two-prompt flow. Vession contacts no AI; you carry the prompts to your own tool.</p>
+          <p id="flow-state" role="status">Step 1 of 7: Intake</p>
+          <div id="flow-brief">
+            <label for="flow-category">Category</label><select id="flow-category" data-brief="category"></select>
+            <p id="flow-category-note" class="muted"></p>
+            <label for="flow-title">Title / topic (required)</label><input id="flow-title" data-brief="title" maxlength="100">
+            <label for="flow-goal">Learning goals (required, one per line)</label><textarea id="flow-goal" data-brief="goal" rows="2" maxlength="3000"></textarea>
+            <label for="flow-source">Source content (included in the prompts; no credentials or private uploads)</label><textarea id="flow-source" data-brief="source" rows="4" maxlength="40000"></textarea>
+            <label id="flow-specific-label" for="flow-specific">Category detail</label><input id="flow-specific" data-brief="specific" maxlength="500">
+            <div class="brief-settings">
+              <div><label for="flow-audience">Audience</label><input id="flow-audience" data-brief="audience" maxlength="200"></div>
+              <div><label for="flow-duration">Duration (seconds)</label><input id="flow-duration" data-brief="durationSec" type="number" min="10" max="900" value="180"></div>
+              <div><label for="flow-depth">Depth</label><select id="flow-depth" data-brief="depth"></select></div>
+              <div><label for="flow-style">Visual style</label><select id="flow-style" data-brief="style"></select></div>
+              <div><label for="flow-output">Output</label><select id="flow-output" data-brief="output"></select></div>
+            </div>
+            <details><summary>More details</summary><div class="brief-settings">
+              <div><label for="flow-locale">Language</label><input id="flow-locale" data-brief="locale" value="en-IN" maxlength="20"></div>
+              <div><label for="flow-narration">Narration</label><select id="flow-narration" data-brief="narration"></select></div>
+              <div><label for="flow-subject">Subject</label><input id="flow-subject" data-brief="subject" maxlength="100"></div>
+              <div><label for="flow-class">Class level (1-12)</label><input id="flow-class" data-brief="classLevel" type="number" min="1" max="12"></div>
+            </div><label for="flow-refs">Source references (one per line; nothing is fetched or attached)</label><textarea id="flow-refs" data-brief="sourceRefs" rows="2" maxlength="6000"></textarea></details>
+          </div>
+          <div class="row"><button type="button" class="primary" id="flow-plan-dl">Download planning prompt</button><button type="button" id="flow-plan-copy">Copy planning prompt</button></div>
+          <label for="flow-plan">Paste the AI plan (JSON)</label><textarea id="flow-plan" rows="6" maxlength="100000" spellcheck="false"></textarea>
+          <div class="row"><button type="button" id="flow-check">Check plan</button><button type="button" id="flow-passive" hidden>Use passive alternatives</button><button type="button" class="primary" id="flow-accept" disabled>Accept plan</button><button type="button" id="flow-reject">Reject plan</button></div>
+          <p id="flow-msg" class="muted" role="status" aria-live="polite" style="white-space:pre-wrap"></p>
+          <div id="flow-preview"></div>
+          <div class="row"><button type="button" id="flow-gen-dl" disabled>Download generation prompt</button><button type="button" id="flow-gen-copy" disabled>Copy generation prompt</button></div>
+          <p class="muted">Paste the returned lesson into <em>Paste or edit the lesson JSON</em> below, then:</p>
+          <div class="row"><button type="button" class="primary" id="flow-import" disabled>Import, compile and play</button><button type="button" id="flow-repair" hidden>Download repair prompt</button></div>
+          <div class="row"><button type="button" id="flow-ves">Download .ves</button><button type="button" id="flow-manifest">Download manifest</button><button type="button" disabled>MP4: not available</button></div>
+          </details>
+        </section>
         <section id="audio-box" aria-labelledby="h-audio">
           <div class="sec-head"><h2 id="h-audio">2. Add audio <span id="audio-cue-count" class="badge">0 cues</span></h2><button type="button" class="info-btn" data-info="studio" aria-label="Info: studio" title="Info">i</button></div>
           <div id="audio-assist" class="assist" role="status" aria-live="polite">Choose a lesson to begin.</div>

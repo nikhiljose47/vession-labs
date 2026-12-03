@@ -5,6 +5,7 @@ import { decodeLessonStrict } from '@vession/codec';
 import { mountPlayer } from '@vession/player';
 import { AREAS, areaNote, areaSection } from './areas.js';
 import { initBriefPlan } from './brief-plan.js';
+import { initFlow } from './flow.js';
 import { initQualityPanel } from './quality-ui.js';
 
 const TOKEN = document.querySelector('meta[name="console-token"]')?.getAttribute('content') ?? '';
@@ -1380,6 +1381,16 @@ async function refreshQuality() {
 setTimeout(() => { updateVqi(); refreshAiStatus(); refreshQuality(); }, 0);
 
 initBriefPlan({ $ });
+initFlow({
+  $, api, download,
+  onSaved: async (ref) => {
+    await refreshLessons(ref);
+    await openLesson(ref);
+    const before = state.player;
+    await runSelected();
+    return state.player !== null && state.player !== before;
+  },
+});
 qualityPanel = initQualityPanel({ $, api, getRef: () => state.ref, getPlayer: () => state.player, openPlayer });
 qualityPanel.refresh('start', { immediate: true });
 

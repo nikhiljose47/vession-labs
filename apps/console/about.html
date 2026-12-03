@@ -323,8 +323,42 @@
 
         <h3>Timeline</h3>
         <ol class="timeline">
+            <li>
+              <details>
+                <summary><time datetime="2026-12-03">2026-12-03</time> Console guided creation flow (experimental)</summary>
+                <p>A new Console panel takes a brief in one of nine categories, builds a planning prompt, checks a pasted
+                  plan, requires explicit acceptance, builds a generation prompt, then imports, compiles and plays the
+                  returned lesson, with a repair prompt on errors. No AI is contacted, and the lesson format is unchanged.</p>
+                <p><strong>Limitations and what is NOT RUN.</strong> MP4 export is not available. Figures are listed in a
+                  table, not rendered. Plan-to-lesson coverage is not checked automatically. Output and style choices are
+                  intent only. Tests and browser verification of this flow are NOT RUN.</p>
+              </details>
+            </li>
+          <li>
+            <details>
+              <summary><time datetime="2026-12-03">2026-12-03</time> 3D car and jet-core recipes, view helpers, GPU lighting preset (experimental)</summary>
+              <p><strong>Authoring only.</strong> <code>carRecipe</code>, <code>jetCoreRecipe</code>, <code>viewCamera</code>,
+                <code>modelPlacement</code> and material recipes in <code>@vession/authoring</code> lower to existing spatial events.
+                The GPU adapter gains an opt-in <code>technical</code> lighting preset (<code>withLighting</code>), chosen by the host;
+                the default look is unchanged. No wire, opcode or capability change.</p>
+              <p><strong>Limits.</strong> Simplified teaching models, not engineering geometry. No aircraft or gearbox recipe. The vector
+                fallback has no depth buffer or material colour. The Console does not select the preset. The example compiles but
+                has not been watched. Tests NOT RUN.</p>
+            </details>
+          </li>
           <li>
             <details open>
+              <summary><time datetime="2026-12-03">2026-12-03</time> 2D drawing recipes and style profiles (experimental)</summary>
+              <p><strong>Authoring only.</strong> <code>draw2d(style)</code> in <code>@vession/authoring</code> returns ordinary
+                <code>schemaVersion: 1</code> events for text roles and wrapping, panels, cards, callouts, flow arrows, dimensions,
+                tables, numbered steps, highlights and hatched cutaways, with four styles: whiteboard (default), technical,
+                illustrated and hybrid. No opcode, wire, renderer or capability change.</p>
+              <p><strong>Limits.</strong> Text widths are estimates. There are no arbitrary-mask, filter, particle or typeset-formula
+                helpers, and no Console style selector. The hydraulic press example was checked in screenshots only; its text is very small on a phone. Live playback and devices NOT RUN.</p>
+            </details>
+          </li>
+          <li>
+            <details>
               <summary><time datetime="2026-12-03">2026-12-03</time> Pure 3D label layout, jet-engine lesson repair, prompt stages, this developer panel</summary>
               <p><strong>Renderer (experimental, shipped behind no flag).</strong> Pure 3D labels are laid out away from the
                 drawn objects instead of being centred over them, with a leader line back to the part they name. The label

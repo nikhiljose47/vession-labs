@@ -785,3 +785,9 @@ triangles; the lesson cap is 2,048 spatial objects. The conservative transformed
 at most 1,000 metres. The vector fallback has no depth buffer, so
 intersecting objects can render incorrectly there; the optional GPU renderer (ADR 0065) has one. A `SPATIAL_MATERIAL` is declared at tick 0 after its object, once per object, never on a `GROUP`. Human lesson review and broader spatial tests remain
 outstanding; the wire/version decision is recorded as a local candidate in ADR 0061.
+
+## 2D drawing recipes (repository tooling, experimental)
+
+A generator script inside this repository may use `draw2d(style)` from `@vession/authoring` (`packages/authoring/src/draw2d.ts`,
+usage in its header) with styles `whiteboard`, `technical`, `illustrated` or `hybrid`. It only emits the `ADD` events described
+above. The style name is **not** a lesson field: a hand-written or externally written lesson must not include it.

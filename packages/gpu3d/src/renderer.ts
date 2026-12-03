@@ -28,7 +28,16 @@ export interface GpuFrameOptions {
   viewport: Transform;
 }
 
+/** `studio` is the default look. `technical` is flatter and brighter, with less reflection, for reading parts of a machine. */
+export type GpuLighting = 'studio' | 'technical';
+const LIGHTING = {
+  studio: { environment: 0.9, hemisphere: 0.55, ambient: 0.12, key: 2.4, exposure: 1.05 },
+  technical: { environment: 0.6, hemisphere: 0.95, ambient: 0.3, key: 1.7, exposure: 1.0 },
+} as const;
+
 export interface GpuRendererOptions {
+  /** A host choice, never lesson data. */
+  lighting?: GpuLighting;
   /** Resolves a model asset index to its bytes (verified by the host). Absent: models are shown as fitted boxes. */
   resolveModel?: ModelResolver;
   /** Called when an asynchronous model finishes or fails, so the host can redraw. */
@@ -86,6 +95,7 @@ export class GpuSpatialRenderer {
 
   constructor(host: HTMLElement, options: GpuRendererOptions = {}) {
     const doc = host.ownerDocument;
+    const light = LIGHTING[options.lighting ?? 'studio'];
     this.canvas = doc.createElement('canvas');
     this.canvas.className = 'vp-gpu-canvas';
     this.canvas.setAttribute('aria-hidden', 'true');
@@ -93,7 +103,7 @@ export class GpuSpatialRenderer {
     this.renderer = new WebGLRenderer({ canvas: this.canvas, antialias: true, alpha: true, powerPreference: 'high-performance', preserveDrawingBuffer: false });
     this.renderer.outputColorSpace = SRGBColorSpace;
     this.renderer.toneMapping = ACESFilmicToneMapping;
-    this.renderer.toneMappingExposure = 1.05;
+    this.renderer.toneMappingExposure = light.exposure;
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = PCFSoftShadowMap;
     this.renderer.setClearColor(0xffffff, 0);
@@ -103,11 +113,11 @@ export class GpuSpatialRenderer {
     this.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
     pmrem.dispose();
     this.scene.environment = this.environment;
-    this.scene.environmentIntensity = 0.9;
+    this.scene.environmentIntensity = light.environment;
 
-    this.scene.add(new HemisphereLight(0xffffff, 0xb8c0cc, 0.55));
-    this.scene.add(new AmbientLight(0xffffff, 0.12));
-    this.key = new DirectionalLight(0xffffff, 2.4);
+    this.scene.add(new HemisphereLight(0xffffff, 0xb8c0cc, light.hemisphere));
+    this.scene.add(new AmbientLight(0xffffff, light.ambient));
+    this.key = new DirectionalLight(0xffffff, light.key);
     this.key.castShadow = true;
     this.key.shadow.mapSize.set(2048, 2048);
     this.key.shadow.bias = -0.0004;

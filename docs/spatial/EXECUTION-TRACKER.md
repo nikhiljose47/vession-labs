@@ -71,7 +71,7 @@ Owner decision: visual quality now outranks file size. Local, unapproved, uncomm
 | Demos (local, `local/reference/`, `local/audio/export/rapid-model/`) | PARTIAL | gear train, turbofan cutaway, racing car, DNA, robot arm, GLB piston. Numbers computed in `local/scratch/make-rapid-demos.mjs`. A person has not reviewed teaching or mathematics. Fan blades remain stick-like (generator limit). |
 | Clipping / section planes | NOT DONE | Needs a wire decision; `GLASS` is the available cutaway. |
 | Per-triangle picking | NOT DONE | Selection is the vector silhouette; a MODEL's hit area is its fitted box. |
-| `pack:client` | PRE-EXISTING FAILURE | `encodeAnchors` guard fails at HEAD; client graph listed separately and has no GPU code. |
+| `pack:client` | PRE-EXISTING FAILURE | `serializeAnchors` guard fails at HEAD; client graph listed separately and has no GPU code. |
 
 ### Kai requests, GPU phase (copyable; the owner sends them, no agent contacts Kai)
 

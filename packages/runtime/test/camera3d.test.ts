@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { primitive3d, projected3dAnchors } from '../src/render/primitive3d.js';
 import { solidTopology, viewFaces } from '../src/render/solids.js';
 import {
-  decodeAnchors, encodeAnchors, isPlainTurn, viewFromOrientation, type V3,
+  decodeAnchors, serializeAnchors, isPlainTurn, viewFromOrientation, type V3,
 } from '../src/render/camera3d.js';
 import type { ElementSpec } from '../src/render/elements.js';
 
@@ -257,7 +257,7 @@ describe('near-plane clipping', () => {
 describe('the published anchor attribute', () => {
   it('round-trips, nearest first, and is bounded', () => {
     const many = Array.from({ length: 100 }, (_, i) => ({ id: `atom${i}`, x: i, y: -i, depth: i, visible: i % 2 === 0 }));
-    const decoded = decodeAnchors(encodeAnchors(many));
+    const decoded = decodeAnchors(serializeAnchors(many));
     expect(decoded).toHaveLength(64);
     expect(decoded[0]).toEqual({ id: 'atom99', x: 99, y: -99, visible: false });
     expect(decodeAnchors('')).toEqual([]);

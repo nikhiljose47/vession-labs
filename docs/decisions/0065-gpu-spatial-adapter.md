@@ -59,5 +59,5 @@ renderer-agnostic, so the adapter is a thin consumer of the same frames and adds
 - Triangle budget is unchanged (12,000 a scene) and was set for the vector path; the GPU path could carry more, but nothing has
   been measured to justify raising it.
 - `pack:runtime` now lists `gpu3d` (not run). `npm run pack:client` **already fails at HEAD, independent of this change**: its
-  guard rejects the runtime's `encodeAnchors` (ADR 0039 code). It was therefore not used as evidence; instead the client's
+  guard rejects the runtime's `serializeAnchors` (ADR 0039 code). It was therefore not used as evidence; instead the client's
   esbuild input graph was listed directly (81 inputs) and contains no `three` package file and nothing from `gpu3d`.

@@ -32,7 +32,8 @@ for (const [file, output] of Object.entries(result.metafile.outputs)) {
   for (const [input, contribution] of Object.entries(output.inputs)) {
     if (contribution.bytesInOutput === 0) continue;
     const path = input.split(sep).join('/');
-    if (!/^packages\/(protocol|codec|runtime|player)\/dist\//.test(path)) {
+    // KaTeX is the one approved third-party runtime file (MIT, lazy chunk, ADR 0041).
+    if (!/^packages\/(protocol|codec|runtime|player)\/dist\//.test(path) && path !== 'node_modules/katex/dist/katex.mjs') {
       throw new Error(`Non-client code retained in ${file}: ${input}`);
     }
   }
@@ -58,7 +59,8 @@ for (const [from, to] of [['client.d.ts', 'vession-player.d.ts'], ['client-api.d
 copyFileSync(join(root, 'docs/client-playback.md'), join(out, 'README.md'));
 writeFileSync(join(out, 'VERSION'), `${CLIENT_VERSION}\n`);
 writeFileSync(join(out, 'THIRD_PARTY_NOTICES.txt'),
-  'No third-party runtime code is retained in this distribution (checked against the generated module graph).\n' +
+  'The only third-party runtime code retained is KaTeX (lazy chunk, used for formulas), checked against the module graph.\n\n' +
+  `KaTeX (MIT)\n${readFileSync(join(root, 'node_modules/katex/LICENSE'), 'utf8')}\n` +
   'esbuild (MIT) and TypeScript (Apache-2.0) are build tools only and are not distributed here.\n' +
   'Vession code has no declared redistribution license in this repository; package metadata is UNLICENSED.\n');
 writeFileSync(join(out, 'package.json'), JSON.stringify({

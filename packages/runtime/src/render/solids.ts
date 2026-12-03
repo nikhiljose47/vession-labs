@@ -2,7 +2,7 @@ import { MAX_SOLID_OPTIONS, PALETTE, SOLID_FACE_IDS, SolidOption, type CborValue
 import { colorToCss } from '../layout/style-css.js';
 import type { ElementSpec } from './elements.js';
 import {
-  Camera3d, clipHalfSpace, crossSectionLoop, encodeAnchors, explodeOffset, isPlainTurn,
+  Camera3d, clipHalfSpace, crossSectionLoop, serializeAnchors, explodeOffset, isPlainTurn,
   sectionPlane, translate, viewFromOrientation, type ProjectedAnchor, type View3d,
 } from './camera3d.js';
 
@@ -525,7 +525,7 @@ export function solid(geom: CborValue, orientation: readonly number[], style?: R
     ? ` ${view.sectionAxis !== 0 ? `Cut by a plane across the ${'xyz'[view.sectionAxis - 1]} axis at ${view.sectionPermille / 10} per cent of its half-width, keeping the ${view.sectionKeepFar ? 'far' : 'near'} side; the cut surface is the darkest shade and is hatched.` : ''}${view.explodePermille > 0 ? ` Shown exploded: each face is moved ${view.explodePermille / 10} per cent of the solid's half-width out along its own normal.` : ''}`
     : '';
   const label = `${name}. ${projection} Turned ${turn} degrees about the vertical axis, tilted ${Math.round(view.pitch / 10)} degrees. ${surface} ${edges}${opened}`;
-  const anchors = encodeAnchors(solidAnchors(shape, p, topo, camera, view, extent));
+  const anchors = serializeAnchors(solidAnchors(shape, p, topo, camera, view, extent));
   return {
     tag: 'g',
     attrs: { role: 'img', 'aria-label': label, 'data-solid-shape': String(shape), 'data-anchors3d': anchors },

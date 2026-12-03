@@ -282,7 +282,7 @@ const r2 = (v: number): number => Math.round(v * 100) / 100;
  * It is a flat string on purpose: a consumer reads it off the drawn element with no access to
  * the renderer, and it survives the redraw that rebuilds every attribute.
  */
-export function encodeAnchors(anchors: readonly ProjectedAnchor[], max = MAX_ANCHORS): string {
+export function serializeAnchors(anchors: readonly ProjectedAnchor[], max = MAX_ANCHORS): string {
   return [...anchors]
     .sort((a, b) => b.depth - a.depth)
     .slice(0, max)
@@ -290,7 +290,7 @@ export function encodeAnchors(anchors: readonly ProjectedAnchor[], max = MAX_ANC
     .join('|');
 }
 
-/** Read back what `encodeAnchors` wrote. Used by tests and by any consumer of a drawn element. */
+/** Read back what `serializeAnchors` wrote. Used by tests and by any consumer of a drawn element. */
 export function decodeAnchors(value: string): { id: string; x: number; y: number; visible: boolean }[] {
   if (value === '') return [];
   const out: { id: string; x: number; y: number; visible: boolean }[] = [];

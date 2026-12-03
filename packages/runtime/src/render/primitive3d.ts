@@ -2,7 +2,7 @@ import type { CborValue, ResolvedStyle } from '@vession/protocol';
 import type { ElementSpec } from './elements.js';
 import { decodeSolidOptions, isSolidShape, solid, solidAnchors, solidCamera, solidExtent, solidTopology } from './solids.js';
 import { assembly } from './assembly.js';
-import { Camera3d, encodeAnchors, viewFromOrientation, type ProjectedAnchor, type V3 } from './camera3d.js';
+import { Camera3d, serializeAnchors, viewFromOrientation, type ProjectedAnchor, type V3 } from './camera3d.js';
 
 type Vertex = V3;
 type Edge = [Vertex, Vertex];
@@ -124,7 +124,7 @@ export function primitive3d(geom: CborValue, orientation: readonly number[], sty
   children.push({ tag: 'text', attrs: { x, y: y + height - 8, 'font-size': 14, fill: '#000' }, text: description });
   return {
     tag: 'g',
-    attrs: { role: 'img', 'aria-label': description, 'data-anchors3d': encodeAnchors(wireframeAnchors(frame, camera)) },
+    attrs: { role: 'img', 'aria-label': description, 'data-anchors3d': serializeAnchors(wireframeAnchors(frame, camera)) },
     children,
   };
 }

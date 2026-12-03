@@ -173,3 +173,32 @@ runtime version, commit and dirty-tree status. These are local compression measu
 transfer measurements. Compare the cold-core target of 250,000 Brotli bytes separately from lesson
 and audio transfer. SHA256SUMS is an integrity inventory, not a signature. Preserve the previous
 versioned folder or package pin for rollback. No publishing, uploading or deployment is performed.
+
+## Other hosts, 3D and packaging (B03, v0.1; not a validated production release)
+
+**React** (guidance; not run in a React application):
+
+```jsx
+function Lesson({ manifestUrl }) {
+  const host = useRef(null);
+  useEffect(() => {
+    const player = createPlayer(host.current, { approvedOrigins: [location.origin] });
+    player.load({ manifestUrl }).catch(console.error);
+    return () => player.destroy();
+  }, [manifestUrl]);
+  return <div ref={host} />;
+}
+```
+
+**Flutter** (guidance only; not built or run): there is no Dart SDK. Host a web page that calls `createPlayer`
+in a WebView and pass play, pause and seek over the WebView's message channel.
+
+**3D:** `ClientOptions` has no `loadGpu` hook, so this portable client draws 3D with the vector renderer. The optional
+GPU adapter (`@vession/gpu3d`, [ADR 0065](decisions/0065-gpu-spatial-adapter.md)) is available only to hosts that use
+`@vession/player` directly and pass `loadGpu`.
+
+**Third-party code:** KaTeX (MIT) is bundled as a lazy chunk for formulas; its licence is in `THIRD_PARTY_NOTICES.txt`.
+
+**What to hand over per lesson:** `lesson.ves`, `manifest.json`, the hashed `assets/` folder when the manifest lists
+assets, and optionally an MP4 (`npm run video -- <lesson.ves>`). The manifest carries no rights or licence fields:
+send source attribution and asset licences beside the files, unchanged. A person approves any distribution.

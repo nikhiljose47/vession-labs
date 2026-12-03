@@ -94,15 +94,27 @@ export interface SidePanel { events: Recipe3dEvent[]; /** Tick after the last li
  * one; `hideTick` removes the panel again so the animation can take the whole board back.
  */
 export function sidePanel(id: string, tick: number, heading: string, lines: readonly (string | TheoryLine)[], o: {
-  side?: 'left' | 'right'; fill?: Colour; colour?: Colour; lineGap?: number; hideTick?: number; view?: [number, number];
+  /** `top` (C02) is for portrait boards: the panel takes the top part and the picture the rest, never the bottom. */
+  side?: 'left' | 'right' | 'top'; fill?: Colour; colour?: Colour; lineGap?: number; hideTick?: number; view?: [number, number];
+  /** Share of the board's height a `top` panel takes (0.3..0.6, default 0.5). */
+  ratio?: number;
+  /**
+   * How far the panel reaches past the board's outer edges, in board units (default 120). A wide or tall screen shows
+   * strips beside a letterboxed board; a larger bleed lets the panel fill its whole side of the screen there too.
+   */
+  bleed?: number;
 } = {}): SidePanel {
   const view = o.view ?? [1280, 720];
-  const half = view[0] / 2, x0 = o.side === 'left' ? 0 : half;
-  const pad = 44, width = half - 2 * pad;
+  const top = o.side === 'top';
+  const half = view[0] / 2, x0 = top || o.side === 'left' ? 0 : half;
+  const panelH = top ? Math.round(view[1] * bounded('ratio', o.ratio ?? 0.5, 0.3, 0.6)) : view[1];
+  const pad = 44, width = (top ? view[0] : half) - 2 * pad;
   const ink = o.colour ?? 'white';
   const gap = Math.round(bounded('lineGap', o.lineGap ?? 16, 4, 80));
+  const b = Math.round(bounded('bleed', o.bleed ?? 120, 0, 4000)), bv = b === 120 ? 60 : b;
+  const geom = top ? [-b, -bv, view[0] + 2 * b, panelH + bv, 0] : o.side !== 'left' ? [x0, -bv, half + b, view[1] + 2 * bv, 0] : [-b, -bv, half + b, view[1] + 2 * bv, 0];
   const events: Recipe3dEvent[] = [
-    { tick, op: 'ADD', id: `${id}-bg`, kind: 'rect', geom: o.side !== 'left' ? [x0, -60, half + 120, view[1] + 120, 0] : [-120, -60, half + 120, view[1] + 120, 0], layer: 5, style: { fill: o.fill ?? 'blue', color: o.fill ?? 'blue', width: 1 } },
+    { tick, op: 'ADD', id: `${id}-bg`, kind: 'rect', geom, layer: 5, style: { fill: o.fill ?? 'blue', color: o.fill ?? 'blue', width: 1 } },
     { tick, op: 'REVEAL', id: `${id}-bg`, mode: 1, duration: 4 },
   ];
   const ids = [`${id}-bg`];
@@ -124,7 +136,7 @@ export function sidePanel(id: string, tick: number, heading: string, lines: read
       events.push(text(rid, at, x0 + pad, y, row, size, 0, line.colour ?? ink), reveal(rid, at, 6));
       ids.push(rid);
       y += size * 1.42;
-      if (y > view[1] - 24) throw new RangeError(`sidePanel "${id}": the lines do not fit in the column; use fewer or shorter lines`);
+      if (y > panelH - 24) throw new RangeError(`sidePanel "${id}": the lines do not fit in the column; use fewer or shorter lines`);
     }
     y += size * 0.4;
     at += gap;

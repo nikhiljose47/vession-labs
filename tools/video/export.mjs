@@ -47,6 +47,8 @@ const USAGE = `Usage: npm run video -- <lesson.ves> [options]
   --no-questions          do not pause for questions
   --no-demos              do not demonstrate interactions
   --cinematic             hide interaction outlines, selection rings and focus rings
+  --lighting <l>          GPU look: studio (default), technical or explainer
+  --clip-board            draw GPU 3D only inside the board (as the vector picture is)
   --scenes <n|a-b>        export only these scenes (1-based)
   --from <s> --to <s>     export a lesson time range
   --split-scenes          one file per scene
@@ -63,6 +65,12 @@ FFmpeg: put ffmpeg on PATH, or set VESSION_FFMPEG. Browser: Chrome or Edge, or s
 `;
 
 class ExportError extends Error {}
+/** A host look for the GPU adapter; never lesson data. */
+function lightingOf(value) {
+  const v = value ?? 'studio';
+  if (!['studio', 'technical', 'explainer'].includes(v)) throw new ExportError('--lighting must be studio, technical or explainer');
+  return v;
+}
 const refuse = (message) => { throw new ExportError(message); };
 
 function readAsset(dir, asset) {
@@ -222,17 +230,18 @@ async function start() {
   const query = new URLSearchParams(location.search);
   const gpu = query.get('gpu') === '1';
   const ratio = Number(query.get('ratio')) || 2;
+  const lighting = ['technical', 'explainer'].includes(query.get('lighting')) ? query.get('lighting') : 'studio';
   const loadGpu = async () => {
     const mod = await import('@vession/gpu3d');
     class Native {
       constructor(host, options) {
-        try { return new mod.GpuSpatialRenderer(host, { ...options, maxPixelRatio: ratio, adaptive: false }); }
-        catch { return new mod.GpuSpatialRenderer(host, { ...options, adaptive: false }); }
+        try { return new mod.GpuSpatialRenderer(host, { ...options, maxPixelRatio: ratio, adaptive: false, lighting }); }
+        catch { return new mod.GpuSpatialRenderer(host, { ...options, adaptive: false, lighting }); }
       }
     }
     return { gpuAvailable: mod.gpuAvailable, GpuSpatialRenderer: Native };
   };
-  const player = mountPlayer(host, lesson, { reducedMotion: false, resolveImageAsset: asset, resolveModelAsset: asset, ...(gpu ? { loadGpu } : {}) });
+  const player = mountPlayer(host, lesson, { reducedMotion: false, resolveImageAsset: asset, resolveModelAsset: asset, ...(gpu ? { loadGpu } : {}), ...(query.get('clip') === '1' ? { clipSpatialToBoard: true } : {}) });
   let completed = null;
   host.addEventListener('interaction', (e) => { if (e.detail.how === 'completed') completed = e.detail.interactionId; });
   await document.fonts.ready;
@@ -436,7 +445,7 @@ async function render(job, timeline, out, cues) {
       sessions.push(session);
       await session.start();
       await session.resize(layout[0], layout[1], job.scale);
-      await session.navigate(`${server.url}?gpu=${job.gpu ? 1 : 0}&ratio=${Math.min(4, job.scale)}&clean=${job.cinematic ? 1 : 0}`);
+      await session.navigate(`${server.url}?gpu=${job.gpu ? 1 : 0}&ratio=${Math.min(4, job.scale)}&clean=${job.cinematic ? 1 : 0}&lighting=${job.lighting}&clip=${job.clipBoard ? 1 : 0}`);
       const failure = await session.evaluate('window.__ready');
       if (failure !== '') refuse(`the player could not load the lesson: ${failure ?? 'page script did not run'}`);
     }
@@ -559,7 +568,7 @@ async function main(argv) {
       out: text, preset: text, resolution: text, aspect: text, fps: text, quality: text, renderer: text, encoder: text, workers: text,
       think: text, reveal: text, demo: text, scenes: text, from: text, to: text, subtitles: text, assets: text, 'max-minutes': text,
       'no-questions': flag, 'no-demos': flag, 'split-scenes': flag, 'no-captions': flag, silent: flag, 'no-normalize': flag,
-      overwrite: flag, cinematic: flag, 'stdin-cancel': flag, check: flag, help: flag,
+      overwrite: flag, cinematic: flag, 'stdin-cancel': flag, check: flag, help: flag, lighting: text, 'clip-board': flag,
     },
   });
   if (values.help || positionals.length !== 1) { process.stdout.write(USAGE); return values.help ? 0 : 2; }
@@ -664,7 +673,7 @@ async function main(argv) {
   const job = {
     fps, pixels, layout, scale: short / 720, ffmpeg, encoder, browser, workers, lessonBytes, visual, audioFiles, subtitles,
     captions: !values['no-captions'], normalize: !values['no-normalize'], overwrite: values.overwrite, fast: values.preset === 'preview',
-    cinematic: values.cinematic, gpu: renderer !== 'vector', requireGpu: renderer === 'gpu', cancelled: () => cancelled,
+    cinematic: values.cinematic, lighting: lightingOf(values.lighting), clipBoard: values['clip-board'] === true, gpu: renderer !== 'vector', requireGpu: renderer === 'gpu', cancelled: () => cancelled,
   };
   for (let i = 0; i < outputs.length; i++) {
     if (cancelled) refuse('cancelled');

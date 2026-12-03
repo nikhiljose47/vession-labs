@@ -17,22 +17,24 @@ export const PINION = 15, GEAR = 45, D1 = 0.16, D2 = 0.24;
  * The whole workstation at a given carried-over state. `state` holds the angles and belt travel at the end of the
  * previous scene, so phase and positions continue exactly across scene cuts.
  */
-export function workstation(rootAt, state) {
-  const gb = motorGearbox({ prefix: 'gb', at: [0, SHAFT_Y, 0], pinionTeeth: PINION, gearTeeth: GEAR, module: 0.008, phaseDeg: state.motor, ...(state.gear !== undefined ? { gearPhaseDeg: state.gear } : {}) });
+export function workstation(rootAt, state, options = {}) {
+  // C02: `detail: 'high'` draws the enhanced parts; without it every event is exactly the B02/C01 drawing.
+  const d = options.detail === 'high' ? { detail: 'high' } : {};
+  const gb = motorGearbox({ prefix: 'gb', at: [0, SHAFT_Y, 0], pinionTeeth: PINION, gearTeeth: GEAR, module: 0.008, phaseDeg: state.motor, ...(state.gear !== undefined ? { gearPhaseDeg: state.gear } : {}), ...d });
   const cv = beltConveyor({
     prefix: 'cv', head: [HEAD_X, SHAFT_Y, 0], length: LENGTH, rollerRadius: R, items: { spacing: SPACING, size: ITEM }, entry: 0.15, exit: LENGTH - 0.02,
-    startTravel: state.travel, rollerPhaseDeg: state.roller, tailPhaseDeg: state.tail,
+    startTravel: state.travel, rollerPhaseDeg: state.roller, tailPhaseDeg: state.tail, ...d,
   });
   const itemTop = SHAFT_Y + R + 0.006 + ITEM[1];
   const pressProbe = crankPress({ prefix: 'pr', at: [0, 0, 0], gantryDrop: 2 });
   const crankY = itemTop + 0.004 + pressProbe.stampLow;
-  const pr = crankPress({ prefix: 'pr', at: [HEAD_X + PRESS_AT, crankY, 0], gantryDrop: crankY, span: 0.6, phaseDeg: state.press });
+  const pr = crankPress({ prefix: 'pr', at: [HEAD_X + PRESS_AT, crankY, 0], gantryDrop: crankY, span: 0.6, phaseDeg: state.press, ...d });
   const m = composeMechanism({
     id: 'ws', at: rootAt, driver: 'gb_motor',
     fragments: [
       gb, cv, pr,
-      beltDrive({ name: 'vbelt', from: 'gb_out', to: 'cv_roller', diameters: [D1, D2], z: 0.3 }),
-      beltDrive({ name: 'pbelt', from: 'cv_tail', to: 'pr_crank', diameters: [0.12, 0.12], z: 0.4 }),
+      beltDrive({ name: 'vbelt', from: 'gb_out', to: 'cv_roller', diameters: [D1, D2], z: 0.3, ...d, ...(d.detail ? { guard: options.guard !== false } : {}) }),
+      beltDrive({ name: 'pbelt', from: 'cv_tail', to: 'pr_crank', diameters: [0.12, 0.12], z: 0.4, ...d }),
     ],
   });
   const world = (p) => [p[0] + rootAt[0], p[1] + rootAt[1], p[2] + rootAt[2]];

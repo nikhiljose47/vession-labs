@@ -153,7 +153,7 @@ it('drops the old preview and narration editor when selecting a different lesson
   await vi.waitFor(() => expect(byId('audio-voice').value).toBe('test_voice'));
   expect(byId('audio-scenes').textContent).toContain('intro');
   await compilePreview();
-  expect(mountPlayer).toHaveBeenLastCalledWith(byId('player'), {}, { resolveImageAsset: expect.any(Function), annotation: true, loadGpu: expect.any(Function), fullscreenTarget: byId('player-window') });
+  expect(mountPlayer).toHaveBeenLastCalledWith(byId('player'), {}, { resolveImageAsset: expect.any(Function), resolveModelAsset: expect.any(Function), annotation: true, loadGpu: expect.any(Function), fullscreenTarget: byId('player-window') });
   expect(byId('open-player').disabled).toBe(false);
 
   await select(fixture);

@@ -11,7 +11,7 @@ import {
 import { SpatialGenerator, SpatialProjection } from '@vession/protocol';
 import { Atmosphere, ParticleClouds } from './atmosphere.js';
 import { materialFor } from './materials.js';
-import { ModelLibrary, type ModelRequest, type ModelResolver } from './model.js';
+import { ModelLibrary, singlePass, type ModelRequest, type ModelResolver } from './model.js';
 
 export interface GpuFrameOptions {
   spatial: SpatialState;
@@ -81,10 +81,10 @@ function geometryOf(mesh: SpatialMesh): BufferGeometry {
 
 /** Rendering cost steps, best first. They never change time, motion or which objects are drawn. */
 const LEVELS = [
-  { scale: 1, shadow: 2048, transmission: 0.6, particles: 1 },
-  { scale: 0.85, shadow: 2048, transmission: 0.5, particles: 1 },
-  { scale: 0.75, shadow: 1024, transmission: 0.4, particles: 0.7 },
-  { scale: 0.6, shadow: 1024, transmission: 0.3, particles: 0.5 },
+  { scale: 1, shadow: 2048, particles: 1 },
+  { scale: 0.85, shadow: 2048, particles: 1 },
+  { scale: 0.75, shadow: 1024, particles: 0.7 },
+  { scale: 0.6, shadow: 1024, particles: 0.5 },
 ] as const;
 
 interface Placed { root: Group; material: Material; key: string }
@@ -170,6 +170,7 @@ export class GpuSpatialRenderer {
     this.scene.add(this.floor);
 
     this.models = new ModelLibrary({
+      plainGlass: this.adaptive,
       ...(options.resolveModel ? { resolve: options.resolveModel } : {}),
       onChange: () => options.onModelChange?.(),
       ...(options.onWarning ? { onWarning: options.onWarning } : {}),
@@ -234,7 +235,6 @@ export class GpuSpatialRenderer {
       this.key.shadow.map?.dispose();
       this.key.shadow.map = null;
     }
-    this.renderer.transmissionResolutionScale = this.adaptive ? level.transmission : 1;
     const dpr = Math.min(wanted, quality === 'high' ? this.maxPixelRatio : 1, this.renderer.capabilities.maxTextureSize / Math.max(w, h)) * (this.adaptive ? level.scale : 1);
     // Resizing reallocates the drawing buffer, so it happens only when the size really changes.
     if (w !== this.width || h !== this.height || dpr !== this.ratio) {
@@ -306,6 +306,7 @@ export class GpuSpatialRenderer {
       const root = new Group();
       root.matrixAutoUpdate = false;
       const surface = materialFor(material, SPATIAL_TINTS[index % SPATIAL_TINTS.length]!);
+      singlePass(surface);
       try {
         if (obj.generator === SpatialGenerator.MODEL) this.models.attach(root, obj, material ? surface : null, this.meshCache);
         else {

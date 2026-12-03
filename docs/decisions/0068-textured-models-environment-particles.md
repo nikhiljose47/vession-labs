@@ -33,3 +33,5 @@ compile to the same bytes. Version 1 `MODEL` keeps its old bounds.
 ## Playback follow-up (2026-12-03)
 No wire change. The adapter gains an optional prepare step and adaptive cost levels (off for video export); the player
 buffers while preparing; the vector plan can omit surfaces another renderer draws. Tests owed.
+Live playback draws model glass as reflective transparency, not true transmission (video export keeps transmission).
+Two-sided see-through surfaces are drawn in one pass. Particle birth positions pose only the emitter chain.

@@ -1,5 +1,5 @@
 import { SPATIAL_UNITS, TICK_MS } from '@vession/protocol';
-import type { SpatialEmitterState, SpatialState } from '../state.js';
+import type { SpatialEmitterState, SpatialObjectState, SpatialState } from '../state.js';
 import { sampleSpatial, worldMatrices } from './evaluate.js';
 import { transformPoint, type Mat4, type Vec3 } from './math.js';
 
@@ -36,9 +36,15 @@ export function spatialParticlesAt(spatial: SpatialState, tick: number, options:
   const keep = density >= 1 ? 1 : Math.max(1, Math.round(1 / Math.max(0.1, density)));
   // A particle is born where its emitter was then. Whole spawn ticks are sampled once and interpolated between.
   const poses = new Map<number, Map<number, Mat4>>();
+  // Only the emitters' targets and their ancestors are posed: a past birth tick must not cost a whole scene.
+  const chain = new Map<number, SpatialObjectState>();
+  for (const e of emitters) {
+    for (let o = spatial.objects.get(e.targetId); o && !chain.has(o.id); o = spatial.objects.get(o.parent)) chain.set(o.id, o);
+  }
+  const followed: SpatialState = { ...spatial, objects: chain, tracks: spatial.tracks.filter((t) => chain.has(t.targetId)), labels: [] };
   const worldAt = (at: number): Map<number, Mat4> => {
     let world = poses.get(at);
-    if (!world) { world = worldMatrices(sampleSpatial(spatial, at)); poses.set(at, world); }
+    if (!world) { world = worldMatrices(sampleSpatial(followed, at)); poses.set(at, world); }
     return world;
   };
   const originAt = (e: SpatialEmitterState, at: number): Vec3 => {

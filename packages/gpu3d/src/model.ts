@@ -1,11 +1,11 @@
-import { Box3, BufferGeometry, Float32BufferAttribute, Group, MeshPhysicalMaterial, Mesh, Vector3, type Material, type Object3D } from 'three';
+import { Box3, BufferGeometry, DoubleSide, FrontSide, Float32BufferAttribute, Group, MeshPhysicalMaterial, Mesh, Vector3, type Material, type Object3D } from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { buildSpatialMesh, composeMat4, type SpatialMeshCache, type SpatialObjectFrame } from '@vession/runtime';
 import { inspectGlb } from './glb.js';
 
 export type ModelResolver = (assetIndex: number) => Promise<Uint8Array | null>;
 
-interface Options { resolve?: ModelResolver; onChange: () => void; onWarning?: (message: string) => void }
+interface Options { plainGlass?: boolean; resolve?: ModelResolver; onChange: () => void; onWarning?: (message: string) => void }
 type Entry = { state: 'loading'; done?: Promise<void> } | { state: 'failed'; reason: string } | { state: 'ready'; scene: Object3D; triangles: number; box: Box3 };
 
 /** A model a lesson will show, so it can be fetched and parsed before its first appearance. */
@@ -14,6 +14,30 @@ export interface ModelRequest { asset: number; triangles: number; textured: bool
 const trianglesOf = (g: BufferGeometry): number => (g.index ? g.index.count : (g.getAttribute('position')?.count ?? 0)) / 3;
 const materialsOf = (mesh: Mesh): Material[] => (Array.isArray(mesh.material) ? mesh.material : [mesh.material]);
 const hasTexture = (m: Material): boolean => Object.values(m).some((v) => typeof v === 'object' && v !== null && (v as { isTexture?: boolean }).isTexture === true);
+
+/**
+ * Real transmission renders the scene an extra time and switches every material's shader twice a frame. For live
+ * playback, glass becomes reflective transparency instead: the same tint and highlights, no refraction.
+ */
+function plainGlass(material: Material): void {
+  const m = material as MeshPhysicalMaterial;
+  if (!(m.transmission > 0)) return;
+  m.opacity = Math.max(0.2, 1 - 0.75 * m.transmission) * m.opacity;
+  m.transmission = 0;
+  m.transmissionMap = null;
+  m.transparent = true;
+  m.depthWrite = false;
+}
+
+/**
+ * Keep see-through surfaces to one pass. Three.js draws a two-sided transparent or transmissive material twice and marks
+ * it for a shader rebuild each time, which costs far more processor time than the back faces are worth.
+ */
+export function singlePass(material: Material): void {
+  if (material.side !== DoubleSide) return;
+  if ((material as MeshPhysicalMaterial).transmission > 0) material.side = FrontSide;
+  else if (material.transparent) material.forceSinglePass = true;
+}
 
 /**
  * Loads bounded GLB models for `MODEL` objects. The bytes come from the host's verified asset resolver, are inspected by
@@ -101,6 +125,7 @@ export class ModelLibrary {
         gltf.scene.traverse((child) => {
           const mesh = child as Mesh;
           if (!mesh.isMesh) return;
+          for (const m of materialsOf(mesh)) { if (this.options.plainGlass) plainGlass(m); singlePass(m); }
           triangles += trianglesOf(mesh.geometry);
           if (!textured && materialsOf(mesh).some(hasTexture)) throw new Error('the model uses a texture');
         });

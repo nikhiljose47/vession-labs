@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-/* global document, DOMParser, Event */
+/* global document, window, DOMParser, Event */
 import { readFileSync } from 'node:fs';
 import { createHash, webcrypto } from 'node:crypto';
 import { TextEncoder } from 'node:util';
@@ -84,7 +84,7 @@ beforeAll(async () => {
   dialog.close = () => { dialog.open = false; };
   byId('output').scrollIntoView = vi.fn();
   await import('../console.js');
-  await vi.waitFor(() => expect(byId('lessons').options).toHaveLength(2));
+  await vi.waitFor(() => expect(byId('lessons').options).toHaveLength(3));
 });
 
 it('loads the console script without duplicate top-level audio declarations', async () => {
@@ -112,7 +112,7 @@ it('shows one workspace, keeps the current brief, and tracks completed content p
   const visible = () => [...document.querySelectorAll('[data-panel]')].filter(panel => !panel.hidden).map(panel => panel.id);
   expect(visible()).toEqual(['step-0']);
   expect(byId('create-box')).toBeNull();
-  const steps = [...document.querySelectorAll('#workspace-sidebar .steps ol > li > button')];
+  const steps = [...document.querySelectorAll('#workflow ol > li > button')];
   const sidebar = byId('workspace-sidebar');
   expect(sidebar.contains(byId('output'))).toBe(true);
   byId('sidebar-toggle').click();
@@ -138,8 +138,22 @@ it('shows one workspace, keeps the current brief, and tracks completed content p
   savedLink.click();
   expect(visible()).toEqual(['step-0']);
   expect(byId('entry-library').hidden).toBe(false);
+  document.querySelector('[data-step="0"]').click();
+  expect(byId('entry-library').hidden).toBe(true);
+  expect(byId('spatial-topic').value).toBe('Turbines');
+});
+
+it('starts untitled, marks no step done by visiting it, and New lesson asks before discarding', () => {
+  expect(byId('lesson-title').textContent).toBe('Untitled lesson');
+  for (const step of document.querySelectorAll('[data-step]')) step.click();
+  expect([...document.querySelectorAll('[data-step]')].map(step => step.dataset.status)).toEqual(['idle', 'idle', 'idle', 'idle']);
+  const ask = vi.spyOn(window, 'confirm').mockReturnValueOnce(false).mockReturnValueOnce(true);
   byId('entry-new').click();
   expect(byId('spatial-topic').value).toBe('Turbines');
+  byId('entry-new').click();
+  expect(byId('spatial-topic').value).toBe('');
+  expect([...byId('spatial-points').querySelectorAll('input')].every(input => input.value === '')).toBe(true);
+  ask.mockRestore();
 });
 
 it('keeps the brief across modes and invalidates the previous prompt', async () => {

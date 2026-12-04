@@ -11,27 +11,111 @@ import { initQualityPanel } from './quality-ui.js';
 const TOKEN = document.querySelector('meta[name="console-token"]')?.getAttribute('content') ?? '';
 const $ = (id) => document.getElementById(id);
 const stepButtons = [...document.querySelectorAll('[data-step]')];
+// --- shell: navigation, activity drawer and mobile step list ------------------------------------------
+const shell = document.querySelector('.shell');
+const media = (query) => window.matchMedia?.(query).matches ?? false;
+const PREFS = 'vession.ui.preferences.v1';
+const RECENT = 'vession.ui.recent.v2';
+function stored(key, fallback) {
+  try { return JSON.parse(window.localStorage.getItem(key)) ?? fallback; } catch { return fallback; }
+}
+function store(key, value) {
+  try { window.localStorage.setItem(key, JSON.stringify(value)); } catch { /* storage is optional */ }
+}
+/** The one open sheet that covers the page, if any. A docked drawer is not one. */
+function overlay() {
+  if ($('app-nav').classList.contains('nav-open')) return $('app-nav');
+  const drawer = $('workspace-sidebar');
+  return drawer.classList.contains('sidebar-open') && !media('(min-width: 1280px)') ? drawer : null;
+}
+function syncOverlay() {
+  const open = overlay();
+  $('scrim').hidden = !open;
+  for (const el of [$('app-nav'), document.querySelector('.workspace'), $('workspace-sidebar')]) el.inert = Boolean(open) && el !== open;
+  for (const el of [$('app-nav'), $('workspace-sidebar')]) {
+    if (el === open) { el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true'); }
+    else { el.removeAttribute('role'); el.removeAttribute('aria-modal'); }
+  }
+}
 function setSidebar(open) {
   const sidebar = $('workspace-sidebar');
-  const toggle = $('sidebar-toggle');
+  const was = sidebar.classList.contains('sidebar-open');
+  if (open) setNav(false);
+  const held = sidebar.contains(document.activeElement);
   sidebar.classList.toggle('sidebar-open', open);
-  toggle.setAttribute('aria-expanded', String(open));
-  if (!toggle.getClientRects().length) return;
-  if (open) $('sidebar-close').focus();
-  else if (sidebar.contains(document.activeElement)) toggle.focus();
+  shell.classList.toggle('activity-open', open);
+  $('sidebar-toggle').setAttribute('aria-expanded', String(open));
+  syncOverlay();
+  if (open && !was) $('sidebar-close').focus();
+  else if (!open && held) $('sidebar-toggle').focus();
 }
-$('sidebar-toggle').onclick = () => setSidebar(true);
+function setNav(open) {
+  const nav = $('app-nav');
+  if (nav.classList.contains('nav-open') === open) return;
+  if (open) setSidebar(false);
+  const held = nav.contains(document.activeElement);
+  nav.classList.toggle('nav-open', open);
+  $('nav-toggle').setAttribute('aria-expanded', String(open));
+  syncOverlay();
+  if (open) $('nav-close').focus();
+  else if (held) $('nav-toggle').focus();
+}
+function setCollapsed(collapsed) {
+  shell.classList.toggle('nav-collapsed', collapsed);
+  const label = collapsed ? 'Expand navigation' : 'Collapse navigation';
+  $('nav-collapse').setAttribute('aria-expanded', String(!collapsed));
+  $('nav-collapse').setAttribute('aria-label', label);
+  $('nav-collapse').title = label;
+}
+$('sidebar-toggle').onclick = () => setSidebar(!$('workspace-sidebar').classList.contains('sidebar-open'));
 $('sidebar-close').onclick = () => setSidebar(false);
-$('workspace-sidebar').addEventListener('keydown', event => {
-  if (event.key === 'Escape') setSidebar(false);
+$('nav-toggle').onclick = () => setNav(true);
+$('nav-close').onclick = () => setNav(false);
+$('scrim').onclick = () => { setNav(false); setSidebar(false); };
+$('nav-collapse').onclick = () => {
+  const collapsed = !shell.classList.contains('nav-collapsed');
+  setCollapsed(collapsed);
+  store(PREFS, { navCollapsed: collapsed });
+};
+setCollapsed(stored(PREFS, {}).navCollapsed ?? media('(min-width: 701px) and (max-width: 1023px)'));
+window.addEventListener('resize', syncOverlay);
+document.addEventListener('keydown', (event) => {
+  if (event.key !== 'Escape' || document.querySelector('dialog[open]')) return;
+  if (overlay() === $('app-nav')) setNav(false);
+  else if ($('workspace-sidebar').classList.contains('sidebar-open')) setSidebar(false);
 });
+
+// --- workflow status: set only by real operation results, never by visiting a step -----------------------
+const STEP_NAMES = ['Create', 'Quality analysis', 'Audio', 'Review & improve'];
+const STATUS_WORDS = { idle: 'Not started', processing: 'Processing', completed: 'Completed', failed: 'Failed' };
+const stepStatus = ['idle', 'idle', 'idle', 'idle'];
+function renderStatus() {
+  const items = STEP_NAMES.map((name, i) => {
+    const button = stepButtons[i];
+    const active = button.getAttribute('aria-current') === 'step';
+    button.dataset.status = stepStatus[i];
+    button.setAttribute('aria-label', `${name}: ${STATUS_WORDS[stepStatus[i]]}`);
+    const item = document.createElement('li');
+    item.dataset.status = stepStatus[i];
+    item.textContent = `${name}: ${STATUS_WORDS[stepStatus[i]]}${active ? ' (current step)' : ''}`;
+    return item;
+  });
+  $('workflow-status').replaceChildren(...items);
+}
+function setStatus(index, status) {
+  stepStatus[index] = status;
+  renderStatus();
+}
+
 function showStep(index) {
-  setSidebar(false);
+  setNav(false);
+  if (overlay()) setSidebar(false);
   stepButtons.forEach((button, i) => {
     $(button.getAttribute('aria-controls')).hidden = i !== index;
     if (i === index) button.setAttribute('aria-current', 'step');
     else button.removeAttribute('aria-current');
   });
+  renderStatus();
 }
 function showEntry(library) {
   showStep(0);
@@ -41,10 +125,20 @@ function showEntry(library) {
   $('entry-new').setAttribute('aria-pressed', String(!library));
 }
 stepButtons.forEach((button, index) => button.onclick = () => {
-  showStep(index);
-  $('step-' + index).scrollIntoView?.({ block: 'start' });
+  // The Create step always returns to the existing draft; New lesson is what starts a fresh one.
+  if (index === 0) showEntry(false);
+  else showStep(index);
+  window.document.documentElement.scrollTop = 0;
 });
-$('entry-new').onclick = () => showEntry(false);
+$('entry-new').onclick = () => newLesson();
+$('notice-close').onclick = () => { $('notice').hidden = true; };
+$('notice-details').onclick = () => { $('notice').hidden = true; setSidebar(true); };
+for (const button of document.querySelectorAll('[data-proxy]')) button.onclick = () => $(button.dataset.proxy).click();
+for (const button of document.querySelectorAll('[data-goto]')) button.onclick = () => {
+  if (button.dataset.goto === 'library') showEntry(true);
+  else showStep(Number(button.dataset.goto));
+  window.document.documentElement.scrollTop = 0;
+};
 $('entry-open').onclick = () => showEntry(true);
 function followHomeLink(hash) {
   if (hash === '#lessons') showEntry(true);
@@ -55,6 +149,15 @@ document.querySelectorAll('a[href^="#"]').forEach(link => {
 });
 window.addEventListener('hashchange', () => followHomeLink(location.hash));
 const state = { ref: null, selection: 0, player: null, previewBundle: null, shotUrl: null };
+let draftDirty = false;
+function showTitle() {
+  const name = state.ref ? String(state.ref).split(/[\\/]/).pop().replace(/\.json$/i, '') : $('spatial-title').value.trim() || 'Untitled lesson';
+  $('lesson-title').textContent = name;
+  $('lesson-title').title = state.ref ?? '';
+  $('h-lesson').textContent = name;
+  $('wf-lesson').textContent = state.ref ?? 'No lesson selected.';
+  $('rv-lesson-note').textContent = state.ref ? state.ref : 'Open or import a lesson to review it.';
+}
 let audio = null;
 let audioRef = null;
 const BUSY_BUTTONS = ['audio-plan', 'inspect', 'doctor', 'validate', 'compile', 'cplay', 'rebuild', 'review', 'analyze', 'load', 'save', 'export-video'];
@@ -133,6 +236,8 @@ window.addEventListener('error', (e) => feed(`Script error: ${e.message}`, 'bad'
 window.addEventListener('unhandledrejection', (e) => feed(`Unhandled error: ${e.reason?.message ?? e.reason}`, 'bad'));
 
 function say(text, kind = '') {
+  $('notice').hidden = kind !== 'bad';
+  $('notice-text').textContent = kind === 'bad' ? text : '';
   feed(text, kind);
   dlgSay(text, kind);
 }
@@ -268,6 +373,10 @@ function setCurrent(ref, bump = true) {
   closePlayer();
   clearPreview();
   state.ref = ref;
+  showTitle();
+  stepStatus.fill('idle');
+  setStatus(0, ref ? 'completed' : 'idle');
+  if (ref) { store(RECENT, [ref, ...recentRefs().filter((r) => r !== ref)].slice(0, 10)); renderRecent(); }
   audio = null;
   audioRef = null;
   setCueCount(0);
@@ -317,6 +426,7 @@ async function refreshAudioStatus() {
   try {
     const s = await api(`/api/audio-status?ref=${encodeURIComponent(state.ref)}`);
     if (selection !== state.selection) return;
+    if (stepStatus[2] !== 'failed' && stepStatus[2] !== 'processing') setStatus(2, s.bundleExists ? 'completed' : 'idle');
     setChip('audio-chip-script', s.planExists ? `Script: saved (${s.cueCount} cues)` : 'Script: none yet', s.planExists ? 'ok' : 'bad');
     setChip('audio-chip-generated', s.generatedExists ? 'Generated: yes' : 'Generated: no', s.generatedExists ? 'ok' : '');
     setChip('audio-chip-bundle', s.sampleAudio ? 'Audio: included in this sample' : s.bundleExists ? 'Bundle: exported' : 'Bundle: not exported', s.bundleExists ? 'ok' : '');
@@ -344,10 +454,10 @@ function showNotes(notes) {
   $('notes').hidden = !notes || notes.length === 0;
 }
 
-async function refreshLessons(select, autoLoad = false) {
+async function refreshLessons(select) {
   const { lessons } = await api('/api/lessons');
   const pick = $('lessons');
-  pick.replaceChildren();
+  pick.replaceChildren(new Option('Choose a saved lesson or sample…', ''));
   for (const lesson of lessons) {
     const option = document.createElement('option');
     option.value = lesson.ref;
@@ -355,9 +465,35 @@ async function refreshLessons(select, autoLoad = false) {
     option.textContent = `${lesson.id}  (${where})`;
     pick.append(option);
   }
-  const first = select || lessons[0]?.ref || '';
-  if (first) pick.value = first;
-  if (autoLoad && first) await openLesson(first);
+  const first = select || state.ref || '';
+  pick.value = first;
+  renderRecent();
+}
+
+function recentRefs() {
+  const list = stored(RECENT, []);
+  return Array.isArray(list) ? list.filter((r) => typeof r === 'string') : [];
+}
+/** Only lessons the server still lists are shown; just their references are remembered. */
+function renderRecent() {
+  const known = new Set([...$('lessons').options].map((option) => option.value));
+  const refs = recentRefs().filter((ref) => known.has(ref));
+  $('recent-empty').hidden = refs.length > 0;
+  $('recent-list').replaceChildren(...refs.map((ref) => {
+    const item = document.createElement('li');
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'nav-item';
+    button.textContent = ref.split('/').pop();
+    button.title = ref;
+    button.onclick = () => {
+      showEntry(true);
+      $('lessons').value = ref;
+      $('lessons').dispatchEvent(new window.Event('change'));
+    };
+    item.append(button);
+    return item;
+  }));
 }
 
 async function openLesson(ref) {
@@ -385,17 +521,20 @@ async function openLesson(ref) {
 
 /** Send lesson text to the server, which converts it if needed, validates the id and saves it. */
 async function saveText(text, from) {
+  setStatus(0, 'processing');
   try {
     const saved = await api('/api/lesson', { text });
     await refreshLessons(saved.ref);
     setCurrent(saved.ref);
     $('source').value = saved.text;
+    sourceDirty = false;
     showNotes(saved.notes);
     const how = saved.converted ? ' (converted from the proposal format)' : saved.unwrapped ? ' (taken from the AI reply)' : '';
     say(`Opened ${from ?? saved.ref}${how}. Now press "Run selected lesson".`, 'ok');
     return saved;
   } catch (error) {
     showNotes([]);
+    setStatus(0, 'failed');
     problem(error.message);
     return null;
   }
@@ -417,6 +556,10 @@ async function readFile(file) {
 // --- running a command and following its output --------------------------------------------------
 
 async function runJob(payload) {
+  const step = payload.action === 'review' ? 3 : ['audio-generate', 'audio-import', 'audio-export'].includes(payload.action) ? 2 : -1;
+  const selection = state.selection;
+  const mark = (status) => { if (step >= 0 && selection === state.selection) setStatus(step, status); };
+  mark('processing');
   setBusy(true);
   logClear();
   $('result').hidden = true;
@@ -436,10 +579,12 @@ async function runJob(payload) {
     say(`${job.label}: ${ok ? 'finished' : `stopped (exit ${job.exitCode})`}`, ok ? 'ok' : 'bad');
     logStatus(`${job.label}: ${ok ? 'finished' : `exit ${job.exitCode}`}`, ok ? 'ok' : 'bad');
 
+    mark(ok ? 'completed' : 'failed');
     await showResult(job);
     if (job.action === 'compile' || job.action === 'validate' || job.action === 'review') qualityPanel?.refresh('job', { immediate: true });
     return job;
   } catch (error) {
+    mark('failed');
     problem(error.message);
     return null;
   } finally {
@@ -618,6 +763,8 @@ const detailFields = ['sequence', 'parts', 'visualRefs', 'motion', 'camera', 'la
 const spatialFields = ['spatial-topic', 'spatial-title', 'spatial-minutes', 'spatial-locale', 'spatial-audience', 'spatial-theme', 'spatial-view', 'spatial-points', 'spatial-refs', 'spatial-interaction', 'visual-narration', 'spatial-accent', 'spatial-changes', ...detailFields.map(f => `detail-${f}`)];
 const pointNames = ['Learning objective', 'Key concept', 'Visual object', 'Sequence', 'Motion or interaction', 'Example or assessment'];
 function clearLessonPrompt() {
+  $('add-reply').hidden = true;
+  $('examples').hidden = false;
   $('spatial-prompt-text').value = '';
   $('spatial-copy').hidden = true;
   $('prompt-preview').hidden = true;
@@ -700,6 +847,112 @@ function updateBriefSummary() {
   $('brief-progress-label').textContent = `${count} content point${count === 1 ? '' : 's'} entered · 6 required`;
 }
 updateBriefSummary();
+
+// --- composer: settings disclosure, summary, menu and example prompts ---------------------------------
+function setSettings(open) {
+  $('composer-settings').hidden = !open;
+  $('settings-toggle').setAttribute('aria-expanded', String(open));
+}
+function updateComposerSummary() {
+  const label = (id) => $(id).selectedOptions[0]?.textContent ?? '';
+  const theme = $('spatial-theme').value === 'AUTO' ? 'Auto theme' : label('spatial-theme');
+  $('summary-text').textContent = `${label('spatial-audience')} · ${theme}`;
+  const count = spatialBrief().points.length;
+  $('requirements-link').textContent = count === 0 ? 'Add content requirements · 6–10 points required'
+    : count < 6 ? `${count}/6 minimum content points` : `${count} content points · ready`;
+}
+function clearInvalid() {
+  $('req-error').hidden = true;
+  for (const el of $('spatial-fields').querySelectorAll('[aria-invalid]')) el.removeAttribute('aria-invalid');
+}
+/** After a refused generation, mark and show the first missing field. */
+function revealInvalid() {
+  clearInvalid();
+  if (!$('spatial-topic').value.trim()) { $('spatial-topic').setAttribute('aria-invalid', 'true'); $('spatial-topic').focus(); return; }
+  const have = spatialBrief().points.length;
+  if (have < 6) {
+    $('req-error').textContent = `Enter at least 6 content points. ${have} entered so far.`;
+    $('req-error').hidden = false;
+    for (const input of [...$('spatial-points').querySelectorAll('input')].filter((i) => !i.value.trim())) input.setAttribute('aria-invalid', 'true');
+    setSettings(true);
+    $('req-details').open = true;
+    [...$('spatial-points').querySelectorAll('input')].find((input) => !input.value.trim())?.focus();
+    return;
+  }
+  const minutes = Number($('spatial-minutes').value);
+  if (!(minutes >= 1 && minutes <= 15)) { $('spatial-minutes').setAttribute('aria-invalid', 'true'); $('spatial-minutes').focus(); }
+}
+$('settings-toggle').onclick = () => setSettings($('composer-settings').hidden);
+$('requirements-link').onclick = () => {
+  setSettings(true);
+  $('req-details').open = true;
+  $('spatial-points').querySelector('input')?.focus();
+};
+$('spatial-fields').addEventListener('input', updateComposerSummary);
+$('spatial-fields').addEventListener('input', (event) => {
+  event.target.removeAttribute?.('aria-invalid');
+  if (spatialBrief().points.length >= 6) $('req-error').hidden = true;
+});
+$('spatial-title').addEventListener('input', showTitle);
+$('spatial-fields').addEventListener('change', updateComposerSummary);
+updateComposerSummary();
+function openPaste() { showEntry(true); $('editor').open = true; $('source').focus(); }
+$('add-open').onclick = () => { $('add-menu').open = false; showEntry(true); };
+$('add-image').onclick = () => { $('add-menu').open = false; $('image-builder').open = true; $('image-file').focus(); };
+$('add-reply').onclick = openPaste;
+
+let sourceDirty = false;
+for (const type of ['input', 'change']) {
+  for (const id of ['entry-create', 'canon']) $(id).addEventListener(type, () => { draftDirty = true; });
+}
+$('source').addEventListener('input', () => { sourceDirty = true; });
+function resetFields(root) {
+  for (const el of root.querySelectorAll('input, textarea, select')) {
+    if (el.type === 'checkbox' || el.type === 'radio') el.checked = el.defaultChecked;
+    else if (el.tagName === 'SELECT') el.selectedIndex = Math.max(0, [...el.options].findIndex((o) => o.defaultSelected));
+    else if (el.type === 'file') el.value = '';
+    else el.value = el.defaultValue;
+  }
+}
+/** A genuinely new draft. Saved lessons on disk are never touched. */
+function newLesson() {
+  setNav(false);
+  if ((draftDirty || sourceDirty) && !window.confirm('Discard the unsaved draft and start a new lesson? Saved lessons are kept.')) return;
+  const points = $('spatial-points');
+  while (points.children.length > 6) points.lastElementChild.remove();
+  $('spatial-add-point').disabled = false;
+  $('spatial-remove-point').disabled = true;
+  for (const id of ['entry-create', 'canon', 'script-import']) resetFields($(id));
+  $('visual-mode').dispatchEvent(new window.Event('change'));
+  $('canon-objectives').dispatchEvent(new window.Event('input', { bubbles: true }));
+  flow?.reset();
+  clearLessonPrompt();
+  clearInvalid();
+  setSettings(false);
+  for (const details of $('entry-create').querySelectorAll('details')) details.open = false;
+  $('image-original').hidden = true;
+  $('image-warnings').replaceChildren();
+  $('image-status').textContent = '';
+  $('source').value = '';
+  $('lessons').value = '';
+  showNotes([]);
+  setCurrent(null);
+  updateComposerSummary();
+  updateBriefSummary();
+  draftDirty = false;
+  sourceDirty = false;
+  showEntry(false);
+  $('spatial-topic').focus();
+}
+renderStatus();
+for (const card of document.querySelectorAll('[data-example]')) card.onclick = () => {
+  const box = $('spatial-topic');
+  if (box.value.trim() && box.value !== card.dataset.example && !window.confirm('Replace your current description with this example?')) return;
+  box.value = card.dataset.example;
+  box.dispatchEvent(new window.Event('input', { bubbles: true }));
+  box.focus();
+};
+
 $('spatial-prompt').addEventListener('click', async () => {
   try {
     const brief = spatialBrief();
@@ -718,11 +971,14 @@ $('spatial-prompt').addEventListener('click', async () => {
     $('spatial-prompt-text').value = result.text;
     $('spatial-copy').hidden = false;
     $('prompt-preview').hidden = false;
+    $('prompt-preview').open = true;
+    $('add-reply').hidden = mode === 'PURE_3D';
+    $('examples').hidden = true;
     const where = stage === 'REVIEW' ? 'Review request ready. Attach a real screenshot or clip before you send it.'
       : stage === 'REVISE' ? `Revision prompt ready (${result.bytes} bytes). Copy it into your AI assistant.`
         : `Prompt ready (${result.bytes} bytes). Copy it into your AI assistant.`;
     $('spatial-status').textContent = where;
-  } catch (error) { $('spatial-status').textContent = error.message; }
+  } catch (error) { $('spatial-status').textContent = error.message; revealInvalid(); }
 });
 $('spatial-copy').addEventListener('click', async () => {
   try { await window.navigator.clipboard.writeText($('spatial-prompt-text').value); $('spatial-status').textContent = 'Copied.'; }
@@ -845,7 +1101,8 @@ async function followEntryLink() {
   await runSelected();
 }
 
-refreshLessons(undefined, true).then(followEntryLink).catch((error) => problem(error.message));
+// Nothing is opened for you: a fresh workspace is an untitled draft until a lesson is chosen or imported.
+refreshLessons().then(followEntryLink).catch((error) => problem(error.message));
 
 $('audio-plan').hidden = true;
 const audioButtons = ['audio-open', 'audio-save', 'audio-estimate', 'audio-generate', 'audio-import', 'audio-export', 'audio-download'];
@@ -1416,7 +1673,7 @@ async function refreshQuality() {
 setTimeout(() => { updateVqi(); refreshQuality(); }, 0);
 
 initBriefPlan({ $ });
-initFlow({
+const flow = initFlow({
   $, api, download,
   onSaved: async (ref) => {
     await refreshLessons(ref);
@@ -1426,7 +1683,16 @@ initFlow({
     return state.player !== null && state.player !== before;
   },
 });
-qualityPanel = initQualityPanel({ $, api, getComposerBrief: () => {
+qualityPanel = initQualityPanel({ $, api, onStatus: (status, report) => {
+  setStatus(1, status);
+  const lines = report ? [...report.blocking, ...report.diagnostics.filter((d) => d.kind !== 'PQS' && d.severity !== 'review' && d.severity !== 'engine-gap')].map((d) => d.simpleMessage) : [];
+  const text = [...new Set(lines)].slice(0, 5);
+  $('rv-findings').replaceChildren(...(text.length ? text : [report ? 'The computer checks found nothing to fix. A person still has to review.' : 'No results yet.']).map((line) => {
+    const item = document.createElement('li');
+    item.textContent = line;
+    return item;
+  }));
+}, getComposerBrief: () => {
   const brief = spatialBrief();
   return $('visual-mode').value === 'PURE_3D' || !(brief.topic.trim() || brief.points.length || brief.title.trim()) ? {} : composerPrompt(brief, $('visual-mode').value);
 }, editComposer: () => { showEntry(false); $('spatial-topic').focus(); }, getRef: () => state.ref, getPlayer: () => state.player, openPlayer });

@@ -68,7 +68,7 @@ export function plainVerdict(score, blocked) {
 }
 const basisOf = (s) => (s.status === 'complete' ? 'Fully checked.' : s.status === 'provisional' ? 'Partly checked by a person.' : s.advisoryValue !== null ? 'Computer check only. No person has reviewed it.' : '');
 
-export function initQualityPanel({ $, api, getRef, getPlayer, openPlayer, getComposerBrief, editComposer }) {
+export function initQualityPanel({ $, api, getRef, getPlayer, openPlayer, getComposerBrief, editComposer, onStatus = () => {} }) {
   const ui = { report: null, pending: false, token: 0, kind: 'VQS', stage: '', showAll: false, history: [], compared: null, timer: 0, form: null, timing: null, lastAt: null };
   const root = $('qscore');
   if (!root) return { refresh() {} };
@@ -85,8 +85,8 @@ export function initQualityPanel({ $, api, getRef, getPlayer, openPlayer, getCom
     const token = ++ui.token;
     const run = async () => {
       const ref = getRef();
-      if (!ref) { ui.report = null; ui.pending = false; busy(''); say(''); render(); return; }
-      ui.report = null; ui.form = null; ui.pending = true; render(); busy('Checking your changes');
+      if (!ref) { ui.report = null; ui.pending = false; busy(''); say(''); render(); onStatus('idle', null); return; }
+      ui.report = null; ui.form = null; ui.pending = true; render(); busy('Checking your changes'); onStatus('processing', null);
       try {
         const r = await api('/api/quality-report', { ref, brief: readBrief(), recheck });
         if (token !== ui.token) return; // a newer request replaced this one
@@ -94,9 +94,10 @@ export function initQualityPanel({ $, api, getRef, getPlayer, openPlayer, getCom
         busy('');
         say(`${r.report.blocking.length ? 'Check finished: a serious problem was found.' : 'Check updated.'}${why === 'recheck' || why === 'rating' ? ` ${ui.lastAt.toLocaleTimeString()}` : ''}`);
         render();
+        onStatus(r.report.sourceHash === null || r.report.blocking.length ? 'failed' : 'completed', r.report);
       } catch (error) {
         if (token !== ui.token) return;
-        ui.pending = false; busy(''); say(`Could not check: ${error.message}`); render();
+        ui.pending = false; busy(''); say(`Could not check: ${error.message}`); render(); onStatus('failed', null);
       }
     };
     if (immediate) await run(); else ui.timer = window.setTimeout(run, 400);

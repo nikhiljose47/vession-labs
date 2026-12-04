@@ -22,12 +22,24 @@
     </script>
   </head>
   <body>
-    <header>
-      <h1><span class="system-mark" aria-hidden="true">V</span>Vession</h1>
-      <nav class="main-nav" aria-label="Main navigation"><a href="#lessons">Saved lessons</a><a id="about-link" href="/about">About</a></nav>
-      <button id="sidebar-toggle" type="button" aria-expanded="false" aria-controls="workspace-sidebar">Steps &amp; logs</button>
-      <details class="header-tools" id="dev-tools">
-      <summary title="Runtime, registry, current lesson and payload, read from this install">Developer tools</summary>
+    <div class="shell">
+      <nav id="app-nav" aria-label="Main navigation">
+        <div class="nav-brand">
+          <h1><span class="system-mark" aria-hidden="true">V</span><span class="nav-label">Vession</span></h1>
+          <button id="nav-collapse" type="button" class="ghost icon-only" aria-expanded="true" aria-label="Collapse navigation" title="Collapse navigation"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v14H4zM9 5v14"/></svg></button>
+          <button id="nav-close" type="button" class="ghost icon-only" aria-label="Close navigation">&#10005;</button>
+        </div>
+        <button id="entry-new" type="button" aria-pressed="true" aria-label="New lesson" title="New lesson"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg><span class="nav-label">New lesson</span></button>
+        <a class="nav-item" href="#lessons" aria-label="Saved lessons" title="Saved lessons"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h14v16l-7-4-7 4z"/></svg><span class="nav-label">Saved lessons</span></a>
+        <button id="entry-open" type="button" class="nav-item" aria-pressed="false" aria-label="Explore samples" title="Explore samples"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z"/></svg><span class="nav-label">Explore samples</span></button>
+        <div id="recent">
+          <h2>Recent lessons</h2>
+          <p id="recent-empty" class="muted">No lessons opened yet.</p>
+          <ul id="recent-list"></ul>
+        </div>
+        <div class="nav-foot">
+          <details class="header-tools" id="dev-tools">
+      <summary title="Runtime, registry, current lesson and payload, read from this install"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 8l-4 4 4 4M16 8l4 4-4 4"/></svg><span class="nav-label">Developer tools</span></summary>
       <div class="header-tools-panel" id="dev-panel">
       <h3 class="dev-h">Runtime and version</h3>
       <div class="sb-group" aria-label="Runtime and version">
@@ -72,34 +84,68 @@
       </div>
       </div>
       </details>
-      <button id="cplay" type="button" class="primary big">&#9654; Run selected lesson<span id="cplay-name" class="muted" style="margin-left:6px;font-weight:400"></span></button>
-    </header>
-    <div class="shell">
+          <a class="nav-item" id="about-link" href="/about" aria-label="About Vession" title="About Vession"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a9 9 0 100 18 9 9 0 000-18zM12 11v6M12 7.5v.5"/></svg><span class="nav-label">About Vession</span></a>
+        </div>
+      </nav>
+      <div class="workspace">
+        <div class="topbar">
+        <header class="app-header">
+          <button id="nav-toggle" type="button" class="ghost icon-only" aria-expanded="false" aria-controls="app-nav" aria-label="Open navigation"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg></button>
+          <p id="lesson-title">Untitled lesson</p>
+          <button id="sidebar-toggle" type="button" aria-expanded="false" aria-controls="workspace-sidebar">Steps &amp; logs</button>
+          <button id="cplay" type="button" class="primary big">&#9654; Run selected lesson<span id="cplay-name" class="muted" style="margin-left:6px;font-weight:400"></span></button>
+        </header>
+        <p id="notice" role="alert" hidden><span id="notice-text"></span><button type="button" id="notice-details" class="link">View details</button><button type="button" id="notice-close" class="ghost icon-only" aria-label="Dismiss">&#10005;</button></p>
+        <nav id="workflow" class="steps" aria-label="Lesson workspace">
+        <ol>
+          <li><button type="button" data-step="0" aria-controls="step-0" aria-current="step"><span class="step-number" aria-hidden="true">1</span><span>Create</span></button></li>
+          <li><button type="button" data-step="1" aria-controls="step-1"><span class="step-number" aria-hidden="true">2</span><span>Quality analysis</span></button></li>
+          <li><button type="button" data-step="2" aria-controls="step-2"><span class="step-number" aria-hidden="true">3</span><span>Audio</span></button></li>
+          <li><button type="button" data-step="3" aria-controls="step-3"><span class="step-number" aria-hidden="true">4</span><span>Review &amp; improve</span></button></li>
+        </ol>
+      </nav>
+        </div>
       <main class="content">
         <div id="step-0" data-panel>
-        <div class="entry-switch" role="group" aria-label="Start a lesson"><button id="entry-new" type="button" aria-pressed="true">New prompt</button><button id="entry-open" type="button" aria-pressed="false">Open lesson or sample</button></div>
         <div id="entry-create">
         <section id="drop" aria-labelledby="h-start">
-          <div class="sec-head"><h2 id="h-start">What would you like to teach?</h2><button type="button" class="info-btn" data-info="choose" aria-label="Info: choose" title="Info">i</button></div>
           <div id="spatial-builder">
             <div id="spatial-fields">
-              <label for="spatial-topic">Describe your video lesson</label>
-              <textarea id="spatial-topic" rows="2" maxlength="200" placeholder="Explain how an aircraft engine works…"></textarea>
-              <fieldset class="mode-switch"><legend>Visual style</legend>
+          <div class="intro">
+            <h2 id="h-start">What would you like to teach?</h2>
+            <p>Turn your ideas into visual, interactive learning experiences. <button type="button" class="info-btn" data-info="choose" aria-label="Info: how lessons enter Vession" title="Info">i</button></p>
+          </div>
+          <fieldset class="mode-switch" hidden><legend>Visual style</legend>
                 <div class="mode-track">
                   <label><input type="radio" name="lesson-style" value="NORMAL" checked><span>2D</span></label>
                   <label><input type="radio" name="lesson-style" value="MIXED"><span>Mixed</span></label>
                   <label><input type="radio" name="lesson-style" value="PURE_3D"><span>3D</span></label>
                 </div>
               </fieldset>
-              <div class="brief-settings">
-                <div hidden><label for="visual-mode">Mode</label><select id="visual-mode"><option value="NORMAL">2D</option><option value="MIXED">Mixed</option><option value="PURE_3D">Pure 3D</option></select></div>
-                <div><label for="spatial-audience">Audience</label><select id="spatial-audience"><option value="GENERAL_ADULT">General adults</option><option value="CHILD_U8">Children under 8</option><option value="CHILD_8_12">Children aged 8–12</option><option value="TEEN_13_17">Teens aged 13–17</option><option value="UNDERGRADUATE">Undergraduate</option><option value="GRADUATE">Graduate</option><option value="WORKING_PROFESSIONAL">Working professionals</option><option value="EXPERT">Expert</option></select></div>
-                <div><label for="spatial-minutes">Minutes (1–15)</label><input id="spatial-minutes" type="number" min="1" max="15" value="15"></div>
-                <div><label for="spatial-theme">Theme</label><select id="spatial-theme"><option value="AUTO">Auto</option><option value="WHITEBOARD">Whiteboard</option><option value="TECHNICAL_CUTAWAY">Technical cutaway</option><option value="CLASSROOM">Classroom</option><option value="SCIENTIFIC">Scientific</option><option value="MINIMAL_MONOCHROME">Minimal monochrome</option><option value="STORY_EXPLAINER">Story explainer</option></select></div>
-              </div>
-              <div id="spatial-view-group" hidden><label for="spatial-view">View</label><select id="spatial-view"><option value="PERSPECTIVE_3D">Perspective 3D</option><option value="ORTHOGRAPHIC_25D">Orthographic / 2.5D</option></select></div>
-              <details><summary>Content requirements · 6–10 points required</summary>
+          <div class="composer">
+            <label class="sr-only" for="spatial-topic">Describe your video lesson</label>
+            <textarea id="spatial-topic" rows="3" maxlength="200" placeholder="Explain a concept, topic or lesson…"></textarea>
+            <div class="composer-bar">
+              <details id="add-menu"><summary aria-label="Add" title="Add"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></summary>
+                <div class="menu"><button type="button" id="add-open">Open lesson or sample</button><button type="button" id="add-image">Import a reference image</button></div>
+              </details>
+              <label class="sr-only" for="visual-mode">Visual style</label>
+              <select id="visual-mode"><option value="NORMAL">2D visual</option><option value="MIXED">Mixed visual</option><option value="PURE_3D">3D visual</option></select>
+              <span class="minutes"><label class="sr-only" for="spatial-minutes">Minutes (1–15)</label><input id="spatial-minutes" type="number" min="1" max="15" value="15"><span aria-hidden="true">min</span></span>
+              <button type="button" id="settings-toggle" class="ghost" aria-expanded="false" aria-controls="composer-settings">Settings</button>
+              <button type="button" class="primary" id="spatial-prompt">Generate prompt</button>
+            </div>
+          </div>
+          <p id="spatial-status" role="status" aria-live="polite"></p>
+          <p class="summary"><span id="summary-text">General adults · Auto theme</span> · <button type="button" id="requirements-link" class="link">Add content requirements · 6–10 points required</button></p>
+          <div id="composer-settings" hidden>
+            <div class="brief-settings">
+              <div><label for="spatial-audience">Audience</label><select id="spatial-audience"><option value="GENERAL_ADULT">General adults</option><option value="CHILD_U8">Children under 8</option><option value="CHILD_8_12">Children aged 8–12</option><option value="TEEN_13_17">Teens aged 13–17</option><option value="UNDERGRADUATE">Undergraduate</option><option value="GRADUATE">Graduate</option><option value="WORKING_PROFESSIONAL">Working professionals</option><option value="EXPERT">Expert</option></select></div>
+              <div><label for="spatial-theme">Theme</label><select id="spatial-theme"><option value="AUTO">Auto</option><option value="WHITEBOARD">Whiteboard</option><option value="TECHNICAL_CUTAWAY">Technical cutaway</option><option value="CLASSROOM">Classroom</option><option value="SCIENTIFIC">Scientific</option><option value="MINIMAL_MONOCHROME">Minimal monochrome</option><option value="STORY_EXPLAINER">Story explainer</option></select></div>
+            </div>
+            <div id="spatial-view-group" hidden><label for="spatial-view">View</label><select id="spatial-view"><option value="PERSPECTIVE_3D">Perspective 3D</option><option value="ORTHOGRAPHIC_25D">Orthographic / 2.5D</option></select></div>
+              <details id="req-details"><summary>Content requirements · 6–10 points required</summary>
+                <p id="req-error" class="field-error" role="alert" hidden></p>
                 <div id="spatial-points"></div>
                 <button type="button" id="spatial-add-point">Add point</button><button type="button" id="spatial-remove-point">Remove last point</button>
                 <p id="spatial-point-count" aria-live="polite">0 of 6–10 points</p>
@@ -124,7 +170,8 @@
                 <label for="detail-narrationNotes">Narration or audio cues</label><textarea id="detail-narrationNotes" rows="2" maxlength="2000" placeholder="Spoken points to line up with the visuals…"></textarea>
                 <label for="detail-exclusions">Exclusions and accuracy constraints</label><textarea id="detail-exclusions" rows="2" maxlength="2000" placeholder="What must not be claimed, simplifications to state openly…"></textarea>
               </details>
-              <fieldset id="spatial-stage" class="mode-switch" hidden><legend>Prompt stage</legend>
+          </div>
+          <fieldset id="spatial-stage" class="mode-switch" hidden><legend>Prompt stage</legend>
                 <div class="mode-track">
                   <label><input type="radio" name="prompt-stage" value="GENERATE" checked><span>1. Generate</span></label>
                   <label><input type="radio" name="prompt-stage" value="REVISE"><span>2. Revise</span></label>
@@ -137,14 +184,23 @@
                 <textarea id="spatial-changes" rows="3" maxlength="4000" placeholder="Make the clouds recognisable; move the labels off the aircraft; add a close-up of the turbine…"></textarea>
                 <p class="muted" style="margin:2px 0">Stage 2 uses the VSI/1 source in <em>Paste VSI/1 response</em> below as the lesson to revise.</p>
               </div>
-              <button type="button" class="primary" id="spatial-prompt">Generate prompt</button>
-              <button type="button" hidden id="spatial-copy">Copy prompt</button>
-              <details hidden id="prompt-preview"><summary>View prompt</summary>
-                <label for="spatial-prompt-text">Generated prompt</label><textarea id="spatial-prompt-text" rows="8"></textarea>
+          <div id="examples">
+            <h3>Start with an example</h3>
+            <div class="cards">
+              <button type="button" data-example="Explain projectile motion with diagrams and worked examples."><strong>Explain a concept</strong><span>Physics and science</span></button>
+              <button type="button" data-example="Explain how an aircraft engine works, showing the main components and airflow."><strong>Visualize a system</strong><span>Engineering and technology</span></button>
+              <button type="button" data-example="Explain how the human heart pumps blood through the circulatory system."><strong>Teach a process</strong><span>Step-by-step learning</span></button>
+            </div>
+          </div>
+          <div class="result">
+            <button type="button" hidden id="spatial-copy">Copy prompt</button>
+              <details hidden id="prompt-preview"><summary>Generated prompt</summary>
+                <label class="sr-only" for="spatial-prompt-text">Generated prompt</label><textarea id="spatial-prompt-text" rows="8"></textarea>
               </details>
               <p id="visual-normal-note">Paste the prompt into your AI assistant, then import its JSON reply.</p>
-              <p id="spatial-status" role="status" aria-live="polite"></p>
-            <div id="spatial-import" hidden>
+              <button type="button" id="add-reply" hidden>Import lesson JSON</button>
+          </div>
+              <div id="spatial-import" hidden>
             <p>VSI/1 cannot carry narration or assessment questions.</p>
             <label for="spatial-source">Paste VSI/1 response</label><textarea id="spatial-source" rows="8" spellcheck="false"></textarea>
             <button type="button" id="spatial-example">Load gear example</button>
@@ -222,7 +278,7 @@
           <div class="row">
             <label class="filebtn primary" for="file">Choose file<input id="file" type="file" accept=".json,application/json"></label>
             <span class="muted">or</span>
-            <select id="lessons" aria-label="Saved lessons" style="width:auto;min-width:200px"></select>
+            <select id="lessons" aria-label="Saved lessons" style="width:auto;min-width:200px"><option value="">Choose a saved lesson or sample…</option></select>
             <button id="load" type="button" hidden>Open</button>
           </div>
           <div id="notes" class="notice" hidden>
@@ -242,7 +298,8 @@
 </div>
         </div>
         <div id="step-1" data-panel hidden>
-          <section id="qscore" aria-labelledby="h-q" aria-busy="false">
+          <div class="page-head"><h2>Quality analysis</h2><p>Computer checks on the brief and the selected lesson. A person still has to watch and judge it.</p></div>
+          <section id="qscore" class="card" aria-labelledby="h-q" aria-busy="false">
           <div class="sec-head">
             <h2 id="h-q">Vession Quality Analyzer</h2>
             <span id="q-busy" class="muted"></span>
@@ -262,8 +319,7 @@
             <details id="vqa-legend" class="vqa-legend"><summary>What do these scores mean?</summary><p><strong>Works with Vession</strong>: can Vession actually play this file? Valid format, only supported features, objects and timing consistent.</p><p><strong>Teaching depth</strong>: does it explain step by step, cover the topics asked for, and check understanding with quiz questions?</p><p><strong>Immersive</strong>: motion, focus, things to touch, and how well the drawing fits the subject.</p><p><strong>Efficient</strong>: no repeated shapes, sensible pacing, no long silent gaps.</p><p><strong>Checked %</strong>: how much of that area could be judged from the file alone. Checks that need someone to watch the lesson, or a brief, are left out of the score; they are not counted as bad. Under 70% the score is marked provisional.</p><p>All scores are estimates from the file only, not proof of how well students learn.</p></details>
         </section>
 
-<p class="muted">Use the subject-specific brief for chapter text, teaching objectives and the schema-only prompt.</p>
-          <details id="canon" class="kit"><summary id="h-canon">Subject-specific brief and prompt tools</summary>
+          <details id="canon" class="card"><summary id="h-canon">Subject-specific brief and prompt tools</summary>
 
             <p class="muted" style="margin:2px 0 6px"><strong>1</strong> describe the lesson below &middot; <strong>2</strong> copy or download the prompt (it already holds the pre-prompt, subject instructions and authoring contract) &middot; <strong>3</strong> paste it into an AI chat &middot; <strong>4</strong> bring the one JSON reply back (see &ldquo;Where to add the reply&rdquo;). Nothing is sent from here.</p>
             <div id="kit">
@@ -328,10 +384,12 @@
 <p><a id="prompt-folder" href="https://drive.google.com/drive/folders/1eOpLPHqU5cZouj30hQi1YA8DD3veiCQf" target="_blank" rel="noopener noreferrer">Vession prompt folder</a></p>
         </div>
         <div id="step-2" data-panel hidden>
+        <div class="page-head"><h2>Audio</h2><p>Write the narration script, choose a voice, then upload recordings or generate and export.</p></div>
         <section id="audio-box" aria-labelledby="h-audio">
+          <div class="card">
           <div class="sec-head"><h2 id="h-audio">Add audio <span id="audio-cue-count" class="badge">0 cues</span></h2><button type="button" class="info-btn" data-info="studio" aria-label="Info: studio" title="Info">i</button></div>
           <div id="audio-assist" class="assist" role="status" aria-live="polite">Choose a lesson to begin.</div>
-          <div id="script-ways" class="notice">
+          <div id="script-ways">
             <strong>Add the script: pick one way</strong>
             <div class="row">
               <button id="script-type" type="button" class="primary">A. Type cue by cue</button>
@@ -365,13 +423,17 @@
             <button id="audio-save" type="button">Save script</button>
           </div>
           <div id="audio-scenes"></div>
-          <div class="action-group">
+          </div>
+          <div class="card">
             <h3>Voice and cost</h3>
             <div class="grid2">
               <div><label for="audio-voice">Teacher voice</label><select id="audio-voice"></select></div>
               <div><label for="audio-budget">Budget limit (INR)</label><input id="audio-budget" type="number" min="1" max="2000" value="50"></div>
             </div>
             <div class="row"><button id="audio-estimate" type="button">Estimate cost</button></div>
+            </div>
+          <div class="card">
+            <h3>Generate or process</h3>
             <label class="inline"><input id="audio-paid" type="checkbox"> I authorize a paid Sarvam request within this budget.</label>
             <label class="inline"><input id="audio-regen" type="checkbox"> Regenerate even if this script already has audio (pays again).</label>
             <div class="row">
@@ -379,10 +441,48 @@
               <button id="audio-import" type="button">Process recordings</button>
             </div>
           </div>
+          <div class="card">
+            <h3>Files and playback</h3>
+            <p class="muted">Export loads the narrated lesson into the player; Run selected lesson reuses it afterwards.</p>
+            <div class="row">
+              <button type="button" data-proxy="cplay">Play lesson</button>
+              <button type="button" data-proxy="audio-export">Export audio</button>
+              <button type="button" data-proxy="audio-download">Download audio ZIP</button>
+            </div>
+          </div>
         </section>
 
         </div><div id="step-3" data-panel hidden>
-        <section id="feedback-box" aria-labelledby="h-fb">
+        <div class="page-head"><h2>Review &amp; improve</h2><p>Watch the lesson, record what you saw, then turn it into a proposal or notes.</p></div>
+        <section id="lesson-card" class="card" aria-labelledby="h-lesson">
+          <h2 id="h-lesson">Untitled lesson</h2>
+          <p id="rv-lesson-note" class="muted">Open or import a lesson to review it.</p>
+          <div class="row">
+            <button type="button" class="primary" data-proxy="cplay">&#9654; Preview lesson</button>
+            <button type="button" data-proxy="open-player">Reopen player</button>
+          </div>
+          <div class="row">
+            <button id="fb-review" type="button" title="Runs the existing browser review (five sizes, screenshots) for this lesson">Review lesson</button>
+            <button id="fb-improve" type="button" title="Writes a proposal under reports/; never edits the lesson">Improve lesson (proposal only)</button>
+            <label class="inline"><input id="fb-improve-ai" type="checkbox"> use my AI tool (sends the selected feedback to it)</label>
+          </div>
+        </section>
+        <section class="card" aria-labelledby="h-findings">
+          <h2 id="h-findings">Quality findings</h2>
+          <ul id="rv-findings" class="plain"></ul>
+          <button type="button" class="link" data-goto="1">Open quality analysis</button>
+        </section>
+        <section id="result" class="card" aria-labelledby="h-result" hidden>
+          <div class="sec-head"><h2 id="h-result">Review result</h2><button type="button" class="info-btn" data-info="review" aria-label="Info: review" title="Info">i</button></div>
+          <div id="drafts" class="row" hidden></div>
+          <pre id="report" hidden style="max-height:260px;overflow:auto;border:1px solid var(--border);border-radius:6px;padding:10px;background:var(--bg);font:var(--fs-sm)/1.4 ui-monospace,Consolas,monospace"></pre>
+          <div id="shots" hidden>
+            <label for="shot-pick">Screenshots</label>
+            <select id="shot-pick"></select>
+            <img id="shot" alt="Review screenshot">
+          </div>
+        </section>
+        <section id="feedback-box" class="card" aria-labelledby="h-fb">
           <div class="sec-head"><h2 id="h-fb">Playback feedback <span id="fb-count" class="badge">0 saved</span></h2></div>
           <p class="muted" style="margin:2px 0">While watching, choose Give feedback to pause at that moment. Write what you noticed and save your note for this lesson version.</p>
           <div id="moment-note" hidden>
@@ -410,23 +510,17 @@
           <div class="row">
             <button id="fb-save" type="button" class="primary">Save feedback</button>
           </div></div>
-          <details><summary>Review and improvement tools</summary><div class="row">
-            <button id="fb-review" type="button" title="Runs the existing browser review (five sizes, screenshots) for this lesson">Review lesson</button>
-            <button id="fb-improve" type="button" title="Writes a proposal under reports/; never edits the lesson">Improve lesson (proposal only)</button>
-            <label class="inline"><input id="fb-improve-ai" type="checkbox"> use my AI tool (sends the selected feedback to it)</label>
-          </div>
-          </details>
           <p id="fb-msg" class="muted" role="status" aria-live="polite"></p>
           <ul id="fb-list" class="plain" aria-label="Saved feedback"></ul>
         </section>
 
-          <details><summary>Reviewer scores and evidence</summary><h3 style="margin:10px 0 2px">Review scores (0-5 each; leave N/A if not assessed)</h3>
+          <details class="card"><summary>Reviewer scores and evidence</summary><h3 style="margin:10px 0 2px">Review scores (0-5 each; leave N/A if not assessed)</h3>
           <p class="muted" style="margin:2px 0">VQI = 5 x the sum of the four scores, shown only when you have scored all four with a reason and evidence. Automated checks cannot judge teaching; no score is filled for you.</p>
           <div id="rv-rows"></div>
           <div class="row"><label for="rv-device" class="inline">Device</label><input id="rv-device" type="text" style="width:120px" placeholder="390x844"><button id="rv-save" type="button">Save review</button><span id="rv-vqi" class="muted" aria-live="polite"></span></div>
           <p id="rv-payload" class="muted" style="margin:2px 0"></p>
           <ul id="rv-list" class="plain"></ul></details>
-        <section id="improve-box" aria-labelledby="h-imp">
+        <section id="improve-box" class="card" aria-labelledby="h-imp">
           <div class="sec-head"><h2 id="h-imp">Improve Vession</h2></div>
           <p class="muted" style="margin:2px 0">Builds a handoff note for a separate coding agent from your saved feedback. It does not change any source code.</p>
           <p id="imp-summary" class="muted" aria-live="polite"></p>
@@ -440,29 +534,22 @@
           <pre id="imp-preview" hidden style="max-height:380px;overflow:auto;white-space:pre-wrap;border:1px solid var(--border);border-radius:6px;padding:10px;background:var(--bg);font:var(--fs-sm)/1.45 ui-monospace,Consolas,monospace" tabindex="0" aria-label="Implementation notes preview"></pre>
         </section>
 
-        <section id="result" aria-labelledby="h-result" hidden>
-          <div class="sec-head"><h2 id="h-result">Review result</h2><button type="button" class="info-btn" data-info="review" aria-label="Info: review" title="Info">i</button></div>
-          <div id="drafts" class="row" hidden></div>
-          <pre id="report" hidden style="max-height:260px;overflow:auto;border:1px solid var(--border);border-radius:6px;padding:10px;background:var(--bg);font:var(--fs-sm)/1.4 ui-monospace,Consolas,monospace"></pre>
-          <div id="shots" hidden>
-            <label for="shot-pick">Screenshots</label>
-            <select id="shot-pick"></select>
-            <img id="shot" alt="Review screenshot">
+        
+        <section class="card" aria-labelledby="h-deliver">
+          <h2 id="h-deliver">Export</h2>
+          <div class="row">
+            <button type="button" data-proxy="dl-ves">Download .ves</button>
+            <button type="button" data-proxy="dl-manifest">Download manifest</button>
+            <button type="button" data-goto="library">Video export options</button>
           </div>
         </section>
 
         </div>
       </main>
-      <aside id="workspace-sidebar" aria-label="Workspace steps and activity">
-        <button id="sidebar-close" type="button">Close sidebar</button>
-      <nav class="steps" aria-label="Lesson workspace">
-        <ol>
-          <li><button type="button" data-step="0" aria-controls="step-0" aria-current="step"><span class="step-number" aria-hidden="true">1</span><span>Create</span></button></li>
-          <li><button type="button" data-step="1" aria-controls="step-1"><span class="step-number" aria-hidden="true">2</span><span>Quality analysis</span></button></li>
-          <li><button type="button" data-step="2" aria-controls="step-2"><span class="step-number" aria-hidden="true">3</span><span>Audio</span></button></li>
-          <li><button type="button" data-step="3" aria-controls="step-3"><span class="step-number" aria-hidden="true">4</span><span>Review &amp; improve</span></button></li>
-        </ol>
-      </nav>
+      </div>
+      <aside id="workspace-sidebar" aria-labelledby="drawer-title">
+        <div class="drawer-head"><h2 id="drawer-title">Activity &amp; diagnostics</h2><button id="sidebar-close" type="button" class="ghost icon-only" aria-label="Close activity">&#10005;</button></div>
+        <section id="workflow-box" aria-labelledby="wf-title"><h2 id="wf-title">Lesson workflow</h2><p id="wf-lesson" class="muted">No lesson selected.</p><ul id="workflow-status"></ul></section>
         <section id="output" aria-label="Status, messages and output">
           <h2>Logs &amp; errors</h2>
           <div class="tabs" role="tablist" aria-label="Activity view">
@@ -483,9 +570,8 @@
           </div>
         </section>
       </aside>
-
-
-    </div>
+      <div id="scrim" hidden></div>
+      </div>
     <dialog id="player-dialog" class="win" aria-labelledby="win-name">
       <div id="player-window" class="player-window">
       <div class="win-title">

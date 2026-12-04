@@ -155,6 +155,16 @@ export function initFlow({ $, api, download, onSaved }) {
     $('flow-presentation-custom').hidden = $('flow-presentation').value !== 'custom';
   }
 
+  /** Back to an empty brief with the category defaults, for New lesson. */
+  function reset() {
+    for (const el of $('flow-box').querySelectorAll('input, textarea')) el.value = el.defaultValue;
+    for (const el of $('flow-box').querySelectorAll('select')) el.selectedIndex = 0;
+    if (state.config) { $('flow-depth').value = 'standard'; applyCategory(); }
+    $('flow-repair').hidden = true;
+    say('');
+    invalidate('New lesson started.');
+  }
+
   api('/api/flow-config').then((config) => {
     state.config = config;
     for (const c of config.categories) $('flow-category').append(new Option(c.label, c.id));
@@ -170,4 +180,5 @@ export function initFlow({ $, api, download, onSaved }) {
     applyCategory();
     step(0);
   }).catch((error) => say(error.message, 'bad'));
+  return { reset };
 }

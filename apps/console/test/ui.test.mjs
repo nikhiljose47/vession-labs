@@ -97,11 +97,28 @@ it('loads the console script without duplicate top-level audio declarations', as
   expect(byId('analyze')).toBeTruthy();
 });
 
+it('switches between the two activity tabs with the keyboard', () => {
+  const tabs = byId('output').querySelectorAll('[role="tab"]');
+  expect([...tabs].map(tab => tab.id)).toEqual(['tab-msgs', 'tab-out']);
+  byId('tab-msgs').dispatchEvent(new document.defaultView.KeyboardEvent('keydown', { key: 'ArrowRight' }));
+  expect(byId('panel-out').hidden).toBe(false);
+  expect(document.activeElement).toBe(byId('tab-out'));
+  byId('tab-out').dispatchEvent(new document.defaultView.KeyboardEvent('keydown', { key: 'Home' }));
+  expect(byId('panel-msgs').hidden).toBe(false);
+  expect(byId('tab-msgs').tabIndex).toBe(0);
+});
+
 it('shows one workspace, keeps the current brief, and tracks completed content points', () => {
   const visible = () => [...document.querySelectorAll('[data-panel]')].filter(panel => !panel.hidden).map(panel => panel.id);
   expect(visible()).toEqual(['step-0']);
   expect(byId('create-box')).toBeNull();
-  const steps = [...document.querySelectorAll('.shell > .steps ol > li > button')];
+  const steps = [...document.querySelectorAll('#workspace-sidebar .steps ol > li > button')];
+  const sidebar = byId('workspace-sidebar');
+  expect(sidebar.contains(byId('output'))).toBe(true);
+  byId('sidebar-toggle').click();
+  expect(sidebar.classList.contains('sidebar-open')).toBe(true);
+  byId('sidebar-close').click();
+  expect(byId('sidebar-toggle').getAttribute('aria-expanded')).toBe('false');
   expect(steps.map(step => step.querySelector('.step-number').textContent)).toEqual(['1', '2', '3', '4']);
   byId('spatial-topic').value = 'Turbines';
   const point = byId('spatial-points').querySelector('input');

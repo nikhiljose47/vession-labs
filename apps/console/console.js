@@ -11,8 +11,22 @@ import { initQualityPanel } from './quality-ui.js';
 const TOKEN = document.querySelector('meta[name="console-token"]')?.getAttribute('content') ?? '';
 const $ = (id) => document.getElementById(id);
 const stepButtons = [...document.querySelectorAll('[data-step]')];
+function setSidebar(open) {
+  const sidebar = $('workspace-sidebar');
+  const toggle = $('sidebar-toggle');
+  sidebar.classList.toggle('sidebar-open', open);
+  toggle.setAttribute('aria-expanded', String(open));
+  if (!toggle.getClientRects().length) return;
+  if (open) $('sidebar-close').focus();
+  else if (sidebar.contains(document.activeElement)) toggle.focus();
+}
+$('sidebar-toggle').onclick = () => setSidebar(true);
+$('sidebar-close').onclick = () => setSidebar(false);
+$('workspace-sidebar').addEventListener('keydown', event => {
+  if (event.key === 'Escape') setSidebar(false);
+});
 function showStep(index) {
-  $('activity').open = false;
+  setSidebar(false);
   stepButtons.forEach((button, i) => {
     $(button.getAttribute('aria-controls')).hidden = i !== index;
     if (i === index) button.setAttribute('aria-current', 'step');
@@ -68,7 +82,8 @@ function dlgSay(text, kind = '') {
 /** Sidebar message feed: one line per status, error or info message (text only, capped). */
 function feed(text, kind = '') {
   const list = $('msgs'); if (!list || !text) return;
-  if (list.firstElementChild?.classList.contains('muted')) list.replaceChildren();
+  $('msgs-empty').hidden = true;
+  $('msgs-clear').hidden = false;
   const last = list.lastElementChild;
   // A new "running" note replaces the previous one so polling does not flood the list.
   if (last && last.dataset.text === text && last.dataset.kind === kind) return;
@@ -83,9 +98,9 @@ function feed(text, kind = '') {
   while (list.children.length > 50) list.firstElementChild.remove();
   list.scrollTop = list.scrollHeight;
 }
-$('msgs-clear')?.addEventListener('click', () => { $('msgs').replaceChildren(); badCount = 0; updateCount(); });
+$('msgs-clear')?.addEventListener('click', () => { $('msgs').replaceChildren(); $('msgs-empty').hidden = false; $('msgs-clear').hidden = true; $('tab-msgs').focus(); badCount = 0; updateCount(); });
 
-// --- Sidebar tabs and the "Right now" card -------------------------------------------------------------
+// Console activity tabs.
 let badCount = 0;
 function updateCount() {
   const cnt = $('cnt-msgs'); if (!cnt) return;
@@ -93,14 +108,25 @@ function updateCount() {
   cnt.textContent = String(badCount);
 }
 function showTab(name) {
-  for (const id of ['msgs', 'out', 'ideas']) {
+  for (const id of ['msgs', 'out']) {
     const on = id === name;
     $(`tab-${id}`).setAttribute('aria-selected', String(on));
+    $(`tab-${id}`).tabIndex = on ? 0 : -1;
     $(`panel-${id}`).hidden = !on;
   }
   if (name === 'msgs') { badCount = 0; updateCount(); }
 }
-for (const id of ['msgs', 'out', 'ideas']) $(`tab-${id}`)?.addEventListener('click', () => showTab(id));
+for (const id of ['msgs', 'out']) {
+  const tab = $(`tab-${id}`);
+  tab.addEventListener('click', () => showTab(id));
+  tab.addEventListener('keydown', event => {
+    if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return;
+    event.preventDefault();
+    const next = event.key === 'Home' ? 'msgs' : event.key === 'End' ? 'out' : id === 'msgs' ? 'out' : 'msgs';
+    showTab(next);
+    $(`tab-${next}`).focus();
+  });
+}
 
 followHomeLink(location.hash);
 window.addEventListener('error', (e) => feed(`Script error: ${e.message}`, 'bad'));
@@ -226,7 +252,7 @@ function logClear() {
 function problem(message) {
   const [first, ...rest] = String(message).split('\n');
   say(first, 'bad');
-  $('activity').open = true;
+  setSidebar(true);
   if (rest.length > 0) { logWrite(message); showTab('out'); }
   logStatus(first, 'bad');
 }
@@ -545,7 +571,7 @@ for (const action of ['validate', 'review', 'analyze', 'audio-plan', 'inspect'])
     if (action === 'analyze') {
       qualityPanel?.refresh('recheck', { recheck: true, immediate: true });
     } else {
-      $('activity').open = true;
+      setSidebar(true);
     }
     await runJob({ action, ref });
   });
@@ -575,7 +601,7 @@ $('export-video').addEventListener('click', async () => {
   const ref = ensureLesson();
   if (!ref) return;
   closePlayer();
-  $('activity').open = true;
+  setSidebar(true);
   await runJob({ action: 'export-video', ref, resolution: $('video-res').value, preset: $('video-preset').value,
     aspect: $('video-aspect').value, fps: $('video-fps').value, scenes: $('video-scenes').value, cinematic: $('video-clean').checked });
 });

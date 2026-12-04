@@ -25,38 +25,7 @@
     <header>
       <h1><span class="system-mark" aria-hidden="true">V</span>Vession</h1>
       <nav class="main-nav" aria-label="Main navigation"><a href="#lessons">Saved lessons</a><a id="about-link" href="/about">About</a></nav>
-      <details class="header-tools activity" id="activity">
-        <summary>Activity</summary>
-        <aside id="output" class="header-tools-panel" aria-label="Status, messages and output">
-          <div class="tabs" role="tablist" aria-label="Activity view">
-            <button id="tab-msgs" type="button" role="tab" aria-selected="true" aria-controls="panel-msgs" class="tab-btn">Messages <span id="cnt-msgs" class="cnt" hidden></span></button>
-            <button id="tab-out" type="button" role="tab" aria-selected="false" aria-controls="panel-out" class="tab-btn">Output <span id="log-badge" class="badge" hidden></span></button>
-            <button id="tab-ideas" type="button" role="tab" aria-selected="false" aria-controls="panel-ideas" class="tab-btn">Ideas</button>
-          </div>
-          <div id="panel-msgs" class="panel" role="tabpanel" aria-labelledby="tab-msgs">
-            <div class="row"><button id="msgs-clear" type="button" title="Clear messages">Clear</button></div>
-            <ol id="msgs" class="msgs" role="log" aria-live="polite"><li class="msg muted">Nothing yet. Status and errors appear here.</li></ol>
-          </div>
-          <div id="panel-out" class="panel" role="tabpanel" aria-labelledby="tab-out" hidden>
-            <div class="log-body" id="log-body">
-              <div class="log-empty" id="log-empty">Run a command to see output here.</div>
-              <pre id="log" aria-label="Command output" hidden></pre>
-            </div>
-            <div class="log-status" id="log-status"></div>
-          </div>
-          <div id="panel-ideas" class="panel" role="tabpanel" aria-labelledby="tab-ideas" hidden>
-            <p class="muted">Ordered by priority. Ideas only; none is built or run yet.</p>
-            <ol class="ideas">
-              <li><span class="pri p1">P1</span> <strong>Listen to one real sample</strong> &mdash; a person must hear a short paid sample (<code>--max-cues</code>) before any full generation.</li>
-              <li><span class="pri p1">P1</span> <strong>Cue-level sync check</strong> &mdash; play with the player and confirm each cue starts in its window. Word-level sync is not offered.</li>
-              <li><span class="pri p2">P2</span> <strong>Fix spoken text</strong> &mdash; replace symbols with words (&ldquo;two pi r&rdquo;) so the voice does not misread maths.</li>
-              <li><span class="pri p2">P2</span> <strong>Upload your own recording</strong> for cues where TTS sounds wrong; free and needs no key.</li>
-              <li><span class="pri p3">P3</span> <strong>Compare voices</strong> &mdash; choose the teacher voice by listening; this is a human decision.</li>
-              <li><span class="pri p3">P3</span> <strong>Voice modulation</strong> &mdash; only claim a setting changes the voice if it shows as APPLIED.</li>
-            </ol>
-          </div>
-        </aside>
-      </details>
+      <button id="sidebar-toggle" type="button" aria-expanded="false" aria-controls="workspace-sidebar">Steps &amp; logs</button>
       <details class="header-tools" id="dev-tools">
       <summary title="Runtime, registry, current lesson and payload, read from this install">Developer tools</summary>
       <div class="header-tools-panel" id="dev-panel">
@@ -106,14 +75,6 @@
       <button id="cplay" type="button" class="primary big">&#9654; Run selected lesson<span id="cplay-name" class="muted" style="margin-left:6px;font-weight:400"></span></button>
     </header>
     <div class="shell">
-      <nav class="steps" aria-label="Lesson workspace">
-        <ol>
-          <li><button type="button" data-step="0" aria-controls="step-0" aria-current="step"><span class="step-number" aria-hidden="true">1</span><span>Create</span></button></li>
-          <li><button type="button" data-step="1" aria-controls="step-1"><span class="step-number" aria-hidden="true">2</span><span>Quality analysis</span></button></li>
-          <li><button type="button" data-step="2" aria-controls="step-2"><span class="step-number" aria-hidden="true">3</span><span>Audio</span></button></li>
-          <li><button type="button" data-step="3" aria-controls="step-3"><span class="step-number" aria-hidden="true">4</span><span>Review &amp; improve</span></button></li>
-        </ol>
-      </nav>
       <main class="content">
         <div id="step-0" data-panel>
         <div class="entry-switch" role="group" aria-label="Start a lesson"><button id="entry-new" type="button" aria-pressed="true">New prompt</button><button id="entry-open" type="button" aria-pressed="false">Open lesson or sample</button></div>
@@ -492,6 +453,36 @@
 
         </div>
       </main>
+      <aside id="workspace-sidebar" aria-label="Workspace steps and activity">
+        <button id="sidebar-close" type="button">Close sidebar</button>
+      <nav class="steps" aria-label="Lesson workspace">
+        <ol>
+          <li><button type="button" data-step="0" aria-controls="step-0" aria-current="step"><span class="step-number" aria-hidden="true">1</span><span>Create</span></button></li>
+          <li><button type="button" data-step="1" aria-controls="step-1"><span class="step-number" aria-hidden="true">2</span><span>Quality analysis</span></button></li>
+          <li><button type="button" data-step="2" aria-controls="step-2"><span class="step-number" aria-hidden="true">3</span><span>Audio</span></button></li>
+          <li><button type="button" data-step="3" aria-controls="step-3"><span class="step-number" aria-hidden="true">4</span><span>Review &amp; improve</span></button></li>
+        </ol>
+      </nav>
+        <section id="output" aria-label="Status, messages and output">
+          <h2>Logs &amp; errors</h2>
+          <div class="tabs" role="tablist" aria-label="Activity view">
+            <button id="tab-msgs" type="button" role="tab" aria-selected="true" aria-controls="panel-msgs" class="tab-btn">Messages <span id="cnt-msgs" class="cnt" hidden></span></button>
+            <button id="tab-out" type="button" role="tab" tabindex="-1" aria-selected="false" aria-controls="panel-out" class="tab-btn">Output <span id="log-badge" class="badge" hidden></span></button>
+          </div>
+          <div id="panel-msgs" class="panel" role="tabpanel" aria-labelledby="tab-msgs">
+            <p id="msgs-empty" class="log-empty">No messages yet.</p>
+            <ol id="msgs" class="msgs" role="log" aria-live="polite"></ol>
+            <button id="msgs-clear" type="button" hidden>Clear messages</button>
+          </div>
+          <div id="panel-out" class="panel" role="tabpanel" aria-labelledby="tab-out" hidden>
+            <div class="log-body" id="log-body">
+              <div class="log-empty" id="log-empty">Command output appears here.</div>
+              <pre id="log" aria-label="Command output" hidden></pre>
+            </div>
+            <div class="log-status" id="log-status"></div>
+          </div>
+        </section>
+      </aside>
 
 
     </div>

@@ -51,6 +51,7 @@ const MIME = { '.mjs': 'text/javascript; charset=utf-8', '.html': 'text/html; ch
 const DEMO_LESSON = 'examples/class8-maths-motion-solids-demo-01';
 
 const indexHtml = readFileSync(join(ROOT, 'apps/console/index.html'), 'utf8');
+const devHtml = readFileSync(join(ROOT, 'apps/console/dev/index.html'), 'utf8');
 const aboutHtml = readFileSync(join(ROOT, 'apps/console/about.html'), 'utf8');
 const importMap = /<script type="importmap">([\s\S]*?)<\/script>/.exec(indexHtml)?.[1] ?? '';
 const CSP = [
@@ -535,7 +536,7 @@ function aboutMeta() {
 function allowedStatic(pathname) {
   if (pathname === '/node_modules/katex/dist/katex.mjs') return pathname.slice(1);
   if (/^\/node_modules\/three\/(?:build\/three\.(?:module|core)|examples\/jsm\/(?:environments\/RoomEnvironment|loaders\/GLTFLoader|utils\/BufferGeometryUtils))\.js$/.test(pathname)) return pathname.slice(1); // optional GPU adapter (ADR 0065)
-  if (['/apps/console/console.js', '/apps/console/quality-ui.js', '/apps/console/brief-plan.js', '/apps/console/areas.js', '/apps/console/flow.js', '/apps/console/console.css', '/apps/console/about.js', '/apps/console/about.css'].includes(pathname)) return pathname.slice(1);
+  if (['/apps/console/console.js', '/apps/console/quality-ui.js', '/apps/console/brief-plan.js', '/apps/console/areas.js', '/apps/console/flow.js', '/apps/console/console.css', '/apps/console/about.js', '/apps/console/about.css', '/apps/console/dev/areas.js', '/apps/console/dev/brief-plan.js', '/apps/console/dev/console.css', '/apps/console/dev/console.js', '/apps/console/dev/quality-ui.js'].includes(pathname)) return pathname.slice(1);
   if (/^\/apps\/console\/assets\/(?:0[1-8]-[a-z]+|09-engine-pipeline|10-performance-snapshot|11-roadmap)\.svg$/.test(pathname)) return pathname.slice(1);
   if (/^\/apps\/console\/prompt-kit\/(index\.json|0[1-3]-[A-Z-]+\.md|subjects\/[0-5][0-9]-[a-z-]+\.md)$/.test(pathname)) return pathname.slice(1);
   if (pathname === '/docs/external-authoring/authoring-reference.md') return pathname.slice(1);
@@ -557,6 +558,9 @@ const server = createServer(async (req, res) => {
     if (req.method === 'GET' && pathname === '/favicon.ico') { res.writeHead(204); return res.end(); }
     if (req.method === 'GET' && (pathname === '/' || pathname === '/apps/console/index.html')) {
       return send(res, 200, indexHtml.replace('__CONSOLE_TOKEN__', TOKEN), MIME['.html']);
+    }
+    if (req.method === 'GET' && pathname === '/dev') { // full-tools layout; a view switch, not access control
+      return send(res, 200, devHtml.replace('__CONSOLE_TOKEN__', TOKEN), MIME['.html']);
     }
     if (req.method === 'GET' && pathname === '/about') {
       return send(res, 200, aboutHtml.replace('__CONSOLE_TOKEN__', TOKEN), MIME['.html']);

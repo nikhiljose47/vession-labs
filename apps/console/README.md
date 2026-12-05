@@ -6,6 +6,12 @@ The header's **About Vession** link opens `/about`: a guide to the system (how i
 Caretaker) and an honest release log ([ADR 0033](../../docs/decisions/0033-console-about-guide-page.md)). *Open demo* is
 `/?demo=1` (compiles and plays the motion demo); *Create a Vession* is `/#drop`. The illustrations are in `assets/`.
 
+## Dev mode
+
+The **Dev mode** switch at the top moves between `/` (off) and `/dev` (on, the earlier single-page layout from `bc7d7b7` kept in
+`dev/`). It is not access control. `dev/` is a separate copy: a fix needed in both views must be made twice. Only the
+server is shared.
+
 ## Samples
 
 The lesson list starts with the folders under `samples/`. Each is `lesson.json`, an optional `narration.txt` and an optional `audio/`

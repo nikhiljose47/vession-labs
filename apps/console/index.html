@@ -38,7 +38,7 @@
           <ul id="recent-list"></ul>
         </div>
         <div class="nav-foot">
-          <details class="header-tools" id="dev-tools">
+          <details class="header-tools" id="dev-tools" hidden>
       <summary title="Runtime, registry, current lesson and payload, read from this install"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 8l-4 4 4 4M16 8l4 4-4 4"/></svg><span class="nav-label">Developer tools</span></summary>
       <div class="header-tools-panel" id="dev-panel">
       <h3 class="dev-h">Runtime and version</h3>
@@ -92,6 +92,7 @@
         <header class="app-header">
           <button id="nav-toggle" type="button" class="ghost icon-only" aria-expanded="false" aria-controls="app-nav" aria-label="Open navigation"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg></button>
           <p id="lesson-title">Untitled lesson</p>
+          <a class="dev-switch" href="/dev" aria-label="Dev mode is off. Turn on">Dev mode<span class="dev-track" aria-hidden="true"></span></a>
           <button id="sidebar-toggle" type="button" aria-expanded="false" aria-controls="workspace-sidebar">Steps &amp; logs</button>
           <button id="cplay" type="button" class="primary big">&#9654; Run selected lesson<span id="cplay-name" class="muted" style="margin-left:6px;font-weight:400"></span></button>
         </header>

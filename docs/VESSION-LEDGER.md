@@ -13,6 +13,30 @@ Baseline commit: `9a21967bd3f60cab04dcb48ede31641468dd0f03` | Runtime version: `
 | Dependency security | PARTIAL | The isolated consumer's `npm audit --omit=dev` reports four low-severity dependency findings rooted in KaTeX (GHSA-238p-pmpm-9mq7); npm reports no fix available. |
 | Governance | PARTIAL | This ledger is an active coordination record; [AGENTS.md](../AGENTS.md), normative specs, existing ADRs and executable contracts remain authoritative. |
 
+## Capability and documentation coverage (shallow pass, 2026-12-06)
+
+Quick, string-level survey at HEAD `e050e17`; no depth checking, no capability exercised. "Mentioned" means the capability id appears as text, so
+a feature documented under another name counts as missing. Counts are of the 46 capabilities in `knowledge/capabilities.json`
+(generated from `packages/protocol`; `sync-capabilities --check` PASS, so the registry equals the code).
+
+| Where it is written | Covered | Share | Gap |
+|---|---|---|---|
+| Registry `knowledge/capabilities.json` | 46 / 46 | 100% | none (generated) |
+| Evidence `knowledge/capability-evidence.json` | 46 / 46 listed; 31 referenced by a test | 67% tested | 15 with no test: audio-tts, solids2, interaction2, vector2, assemblies, statics1, camera3d, label3d, cutaway3d, anchor3d, instance3d, model3dpbr, pose3d, env3d, particles3d |
+| ADRs `docs/decisions/` (latest 0069) | 43 / 46 | 93% | audio-recorded, audio-tts, assessment have no ADR text naming them |
+| Authoring reference `docs/external-authoring/authoring-reference.md` | 30 / 46 by id; 37 / 40 authoring ops | 65% / 92% | 16 ids not named (some may be described under other words): core2d, responsive, audio-recorded, audio-tts, images, model3d, branches, assessment, solids2, interaction2, environment, rig1, model3dpbr, pose3d, env3d, particles3d |
+| Console About page `apps/console/about.html` | 15 / 46 by id | 33% | the release log is prose, not a capability list; most capabilities are not named there |
+| Interaction registry `knowledge/interaction-capabilities.json` | 8 / 8 modes IMPLEMENTED, 8 tested | 100% | resize, 2D rotate, pinch-zoom DEFERRED; freehand and equation manipulation UNSUPPORTED (stated in AGENTS.md) |
+
+**Where the most detail lives:** the registry and evidence files (what exists and what tests it), the ADRs (why), the authoring reference (how to use it)
+and `docs/vession-revamp-status.md` (interaction gaps). This ledger is the place for status; it had not been updated since the 2026-12-02 baseline.
+
+**Stale or owed (found, not fixed):**
+- `docs/HANDOFF.md` and `docs/vession-revamp-status.md` were last edited 2026-11-27 and predate roughly 40 later commits (3D, audio, video, Console).
+- No ADR exists after 0069 (crank track). Work since then without one: C01 presentation beats, C02 detailed parts and lighting, B03 packaging, the Console redesigns and Dev mode. Under the owner's 2026-12-02 rule these ADRs and their tests are owed at batch end.
+- The 15 untested capabilities above are the main verification gap; "tested" in the registry means referenced by a test, not that the behaviour was reviewed.
+- The "Existing checks" row above is old: `npm run check` at HEAD reports 1506 tests passed, 1 skipped (2026-12-06).
+
 ## Work queue and changes
 
 | ID | Priority | Change / acceptance | State | Commit / evidence |
@@ -24,6 +48,20 @@ Baseline commit: `9a21967bd3f60cab04dcb48ede31641468dd0f03` | Runtime version: `
 | N4 | P1 | Physics and connected simulation | TODO | Reference cases and prototype comparison required. |
 | N5–N8 | P1–P2 | Optional 3D, authoring, responsive quality and release/media | TODO | See supplied upgrade plan. |
 | A02 | P1 | Advanced 2D authoring recipes and style profiles (`draw2d`), hydraulic press example. Authoring only: no wire, renderer, dependency or capability change, so no ADR. | PARTIAL (experimental) | Uncommitted, 2026-12-03. `npm run check` PASS (1456 passed, 5 skipped); `draw2d.test.ts` added afterwards and run on its own (5 passed). Caretaker screenshot review OK; phone text very small. Live playback, devices and human review NOT RUN. |
+| e54b136 | - | Reference image import, pending catalog, player and video work | committed | Added 2026-12-06 from `git log` titles only. Tests, ADR and device review not re-verified here; ADR owed where none exists. |
+| 0a84c42 | - | Cinematic mode and scripted demonstrations in video export (v0.3) | committed, experimental | Added 2026-12-06 from `git log` titles only. Tests, ADR and device review not re-verified here; ADR owed where none exists. |
+| 8ab27ef | - | B01: 3D camera tracks, label placement, cutaway and hybrid scenes | committed, experimental | Added 2026-12-06 from `git log` titles only. Tests, ADR and device review not re-verified here; ADR owed where none exists. |
+| 3a81611 / 47082c5 | - | B02: cut sections, vector models, ring instances, anchor frames; textured scenes, environments, particles, automotive showcase | committed, experimental | Added 2026-12-06 from `git log` titles only. Tests, ADR and device review not re-verified here; ADR owed where none exists. |
+| 55c0388 / 04c63d5 / 1e79d3f / 7e64102 | - | Console 3D model loading; smoother 3D playback; mesh merging; lower processor time | committed | Added 2026-12-06 from `git log` titles only. Tests, ADR and device review not re-verified here; ADR owed where none exists. |
+| d926125 / 5ef66f5 | - | B02-EXTENDED and B02-ADVANCED: scene, machine and coupled-flow recipes; crank track and mechanism graph | committed, experimental | Added 2026-12-06 from `git log` titles only. Tests, ADR and device review not re-verified here; ADR owed where none exists. |
+| 206c8ee | - | C01: teaching presentation beats and one-text-at-a-time layout | committed, experimental | Added 2026-12-06 from `git log` titles only. Tests, ADR and device review not re-verified here; ADR owed where none exists. |
+| c90e563 | - | C02: detailed 3D machine parts, smooth motion, framed split screens | committed, experimental | Added 2026-12-06 from `git log` titles only. Tests, ADR and device review not re-verified here; ADR owed where none exists. |
+| c1a73c7 | - | B03: client packaging fix, host notes, example briefs (report in docs/b03/) | committed | Added 2026-12-06 from `git log` titles only. Tests, ADR and device review not re-verified here; ADR owed where none exists. |
+| 1115ae9 / 75bf564 / eb4e555 / e050e17 | - | Console redesigns (four workspaces, right sidebar, prompt-first) and Dev mode switch | committed, experimental | Added 2026-12-06 from `git log` titles only. Tests, ADR and device review not re-verified here; ADR owed where none exists. |
+
+| 5133c84 / 66e0edd / bc7d7b7 / 8b7d454 / d68d02f / ee2325d / 7bd607a / 5fe5e90 | - | Folder cleanup and benchmark repair; 3D support with third-party tools; Console UI revamp; aircraft lesson feedback; B2B/B2C engine improvements; Console test fix; v0.1 consolidation | committed | Added 2026-12-06 from `git log` titles only. Not re-verified here. |
+
+Rows N0–N4 predate this list and may be out of date; image composition, 3D camera and physics work landed in the commits listed. Their states were not re-assessed.
 
 ## Compatibility decisions
 

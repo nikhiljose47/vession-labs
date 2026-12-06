@@ -1,5 +1,7 @@
 # Handoff — resuming the Vession build
 
+> **2026-12-06 note:** this file predates about 40 later commits (3D, audio, video, Console, Dev mode). For current status and a capability-coverage table see [`VESSION-LEDGER.md`](VESSION-LEDGER.md).
+
 Written 2026-11-25; corrected at commit time after finding the working tree already held work through **D01** (see below). Read this, then `AGENTS.md`, `README.md`
 and the spec document for your task (`docs/spec/10-build-roadmap.md` names them).
 

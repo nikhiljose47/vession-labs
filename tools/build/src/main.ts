@@ -2,6 +2,10 @@ import { parseArgs } from 'node:util';
 import { benchCommand } from './bench.js';
 import { compressCommand, unpackCommand, verifyManifestCommand } from './delivery.js';
 import { ContentError, UsageError } from './files.js';
+import { runProof } from './foundation/proof.js';
+import { runAdapterProof } from './foundation/adapters.js';
+import { runWorldProof } from './foundation/world-proof.js';
+import { runSecurityProof } from './foundation/security-proof.js';
 import { factoryCommand } from './factory/commands.js';
 import { audioCommand } from './narration/commands.js';
 import { compileCommand, inspectCommand, statsCommand, validateCommand } from './lesson-commands.js';
@@ -14,6 +18,7 @@ export const USAGE = `Usage: vession <command> <file> [options]
 Lesson commands
   validate <source.json | lesson.ves>       check a lesson source or a compiled lesson
   compile  <source.json>                    compile to canonical bytes (default: next to the source)
+           [--profile basic2d|basic3d|mechanism3d|articulated3d]  reject lessons needing capabilities outside the profile
            [--out f.ves] [--optimize] [--manifest m.json [--base-url /vessions] [--optional caps]]
   inspect  <lesson.ves>                     decode and print a compiled lesson
   stats    <source.json | lesson.ves>       sizes by section, gzip/Brotli sizes, JSON vs binary [--optimize]
@@ -25,6 +30,9 @@ Delivery commands
 
 Audio (run: vession audio --help)
   audio plan|preview|generate|import|export   authoring-time narration audio
+
+Foundation (development)
+  foundation proof                          local knowledge/route/store/asset/world proof (dev fixtures)
 
 Content factory (run: vession factory --help)
   factory plan|status|estimate|run|regenerate|export|catalogue   bulk curriculum generation
@@ -57,6 +65,7 @@ function parse(argv: readonly string[]) {
       optional: { type: 'string' },
       optimize: { type: 'boolean', default: false },
       reps: { type: 'string' },
+      profile: { type: 'string' },
       help: { type: 'boolean', short: 'h', default: false },
     },
   });
@@ -69,6 +78,7 @@ function parse(argv: readonly string[]) {
     ...(values['base-url'] !== undefined ? { baseUrl: values['base-url'] } : {}),
     ...(values.optional !== undefined ? { optional: values.optional } : {}),
     ...(values.reps !== undefined ? { reps: values.reps } : {}),
+    ...(values.profile !== undefined ? { profile: values.profile } : {}),
   };
   return { command: positionals[0], files: positionals.slice(1), help: values.help === true, opts };
 }
@@ -76,6 +86,13 @@ function parse(argv: readonly string[]) {
 /** Run the CLI. Never throws for expected failures; resolves to the exit status. */
 export async function main(argv: readonly string[], io: Io): Promise<number> {
   if (argv[0] === 'audio') return audioCommand(argv.slice(1), io);
+  if (argv[0] === 'foundation' && argv[1] === 'security-proof') return runSecurityProof((l) => io.out(`${l}
+`)) ? ExitCode.OK : ExitCode.INVALID;
+  if (argv[0] === 'foundation' && argv[1] === 'adapter-proof') return runAdapterProof((l) => io.out(`${l}
+`)) ? ExitCode.OK : ExitCode.INVALID;
+  if (argv[0] === 'foundation' && argv[1] === 'world-proof') return runWorldProof((l) => io.out(`${l}
+`)) ? ExitCode.OK : ExitCode.INVALID;
+  if (argv[0] === 'foundation' && argv[1] === 'proof') return runProof((l) => io.out(`${l}\n`)) ? ExitCode.OK : ExitCode.INVALID;
   if (argv[0] === 'factory') return factoryCommand(argv.slice(1), io);
   let parsed: ReturnType<typeof parse>;
   try {

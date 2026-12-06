@@ -9,7 +9,7 @@ import { trackEnd, trackRestingProgress } from './motion.js';
 import { anchorBasePoint, emitterEnd, snapshotAnchorTracks } from './particles.js';
 import { followerOrigin, pathPolyline, samplePolyline } from './path-motion.js';
 import type { Camera, CameraView, SceneObject, SceneState, SpatialState } from './state.js';
-import { startSimulation, setSimulationValues, freezePhysics, resetSimulation, simulationInitialValues } from './simulation.js';
+import { hookStartSimulation as startSimulation, hookSetSimulationValues as setSimulationValues, hookFreezePhysics as freezePhysics, hookResetSimulation as resetSimulation, hookSimulationInitialValues as simulationInitialValues } from './simulation-hooks.js';
 /** An ANIMATE colour target: a palette index or an RGB triple, normalised to RGB so it can be interpolated. */
 const wireColorRgb = (to: CborValue): [number, number, number] => typeof to === 'number' ? colorToRgb(to) : [...(to as number[])] as [number, number, number];
 

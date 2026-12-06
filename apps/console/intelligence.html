@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Vession Intelligence Studio (local developer mode)</title>
+<style>
+body{font:15px/1.5 system-ui,sans-serif;margin:0;color:#14213d;background:#f4f8ff}
+header{background:#1d4ed8;color:#fff;padding:10px 16px}
+.warn{background:#fff3cd;color:#664d03;padding:8px 16px;border-bottom:1px solid #e0c36a}
+main{display:grid;gap:16px;padding:16px;grid-template-columns:repeat(auto-fit,minmax(320px,1fr))}
+section{background:#fff;border:1px solid #c9d8f5;border-radius:8px;padding:12px}
+label{display:block;margin:8px 0 2px;font-weight:600}
+input,select,textarea,button{font:inherit;padding:6px;max-width:100%;box-sizing:border-box}
+input,select,textarea{width:100%}
+button{cursor:pointer;margin:4px 4px 0 0}
+:focus-visible{outline:3px solid #f59e0b;outline-offset:2px}
+.err{color:#b00020}.ok{color:#146c2e}pre{white-space:pre-wrap;word-break:break-word;background:#f0f4fb;padding:8px;border-radius:6px}
+table{border-collapse:collapse;width:100%}td,th{border-bottom:1px solid #e3eaf8;padding:4px;text-align:left}
+</style></head>
+<body data-token="__TOKEN__" data-header="__HEADER__">
+<header><h1 style="margin:0;font-size:1.2rem">Intelligence Studio</h1></header>
+<div class="warn" role="note"><strong>Local developer mode.</strong> There is no authentication: the identity below is a development convenience, not access control. Storage is a temporary local file. Nothing is deployed or sent to any provider.</div>
+<main>
+<section aria-labelledby="h-id"><h2 id="h-id">Acting as</h2>
+<label for="actor">Name</label><input id="actor" value="alice" autocomplete="off">
+<label for="roles">Roles (comma separated: owner, contributor, reviewer, publisher, evaluator, public)</label><input id="roles" value="contributor">
+<label for="idtoken">Firebase ID token (production mode only; the name and roles above are ignored there. A Firebase sign-in widget is not installed yet, so paste a token.)</label><input id="idtoken" type="password" autocomplete="off">
+<button id="refresh" type="button">Refresh dashboard</button>
+<div id="dash" aria-live="polite"></div></section>
+
+<section aria-labelledby="h-ed"><h2 id="h-ed">Guided record editor</h2>
+<label for="kind">Bank / kind</label><select id="kind"></select>
+<label for="rid">Record id (lowercase, a-z 0-9 . _ -)</label><input id="rid" placeholder="spur-gear-20t">
+<label for="name">Name</label><input id="name">
+<label for="aliases">Aliases (comma separated)</label><input id="aliases">
+<div id="dups" role="status" class="err"></div>
+<label for="tags">Tags (comma separated)</label><input id="tags">
+<label for="domain">Domain</label><input id="domain" value="physics">
+<label for="caps">Required capabilities (comma separated, e.g. core2d, math)</label><input id="caps" value="core2d">
+<label for="fact">Fact status</label><select id="fact"><option>illustrative</option><option>physical-fact</option><option>unknown</option></select>
+<label for="parts">Parts and anchor roles (partId:role, comma separated)</label><input id="parts" placeholder="axle:axle, tooth:graspSurface">
+<label for="rels">Relationships (one per line: type targetId@revision, e.g. partOf bicycle@1; types: partOf, usesMaterial, supportsAction, actsOn, constrainedBy, locatedIn, derivedFrom, teaches, corrects)</label><textarea id="rels" rows="2"></textarea>
+<label for="summary">Summary (plain text)</label><textarea id="summary" rows="3"></textarea>
+<label for="props">Physical properties (one per line: name value unit, e.g. mass 2 kg; units m cm mm kg g s ms rad deg N Pa m/s m/s2 unitless)</label><textarea id="props" rows="2"></textarea>
+<label for="expl">Explanation (how it works, in plain text)</label><textarea id="expl" rows="3"></textarea>
+<label for="actor-role">Action: acting part role (only for kind action)</label><input id="actor-role" placeholder="e.g. driver"><label for="target-role">Action: target part role</label><input id="target-role" placeholder="e.g. follower">
+<label for="source">Source and creator</label><input id="source" value="original work">
+<label for="license">License / permission evidence</label><input id="license" placeholder="e.g. authored by me for Vession">
+<fieldset><legend>Permitted uses</legend><div id="uses"></div></fieldset>
+<label for="img">Reference image (PNG, optional)</label><input id="img" type="file" accept="image/png">
+<div id="editing" aria-live="polite">New record</div>
+<div><button id="newrec" type="button">New record</button><button id="save" type="button">Save draft</button><button id="submit" type="button">Submit for review</button></div>
+<div id="edmsg" class="err" role="alert"></div></section>
+
+<section aria-labelledby="h-br"><h2 id="h-br">Browse, upload and export</h2>
+<div id="overview" aria-live="polite"></div>
+<h3>Reference images (one or many)</h3>
+<label for="bimgs">Choose PNG files; each becomes a quarantined asset and an incomplete draft object you finish later</label><input id="bimgs" type="file" accept="image/png" multiple>
+<label for="bkind">Kind for new drafts</label><select id="bkind"></select>
+<button id="bupload" type="button">Create drafts from images (uses source, licence and permitted uses from the editor)</button><div id="bmsg" role="status"></div>
+<h3>Search and filter</h3>
+<label for="sq">Text (name, id, tag, domain)</label><input id="sq">
+<label for="skind">Kind</label><select id="skind"><option value="">any</option></select>
+<label for="sstate">State</label><select id="sstate"><option value="">any</option><option>draft</option><option>submitted</option><option>in_review</option><option>changes_requested</option><option>approved</option><option>published</option><option>rejected</option><option>revoked</option></select>
+<label style="font-weight:400"><input id="smine" type="checkbox" style="width:auto"> only mine</label> <label style="font-weight:400"><input id="stpl" type="checkbox" style="width:auto"> only templates</label>
+<button id="sgo" type="button">Search</button>
+<table><thead><tr><th>Record</th><th>Kind</th><th>State</th><th>Missing</th><th>Actions</th></tr></thead><tbody id="srows"></tbody></table>
+<h3>Export approved intelligence for an external AI</h3>
+<label for="ecap">Capabilities allowed (comma separated; empty = all, e.g. core2d, math)</label><input id="ecap" value="core2d">
+<button id="exp" type="button">Export approved records (JSON)</button><div id="emsg" role="status"></div></section>
+
+<section aria-labelledby="h-rv"><h2 id="h-rv">Records and review</h2>
+<table><thead><tr><th>Record</th><th>State</th><th>Open</th></tr></thead><tbody id="recs"></tbody></table>
+<div id="detail"></div>
+<label for="reason">Reason (required for any decision)</label><input id="reason">
+<div id="actions"></div>
+<fieldset id="gate"><legend>Review gate (two-person rule: author cannot review or publish)</legend>
+<label for="rapp">Declared application (author)</label><select id="rapp"></select>
+<label for="rcons">Declared consequence (author)</label><select id="rcons"></select>
+<label for="rlevel">Assessed risk level (reviewer)</label><select id="rlevel"><option>LOW</option><option selected>STANDARD</option><option>HIGH</option></select>
+<fieldset><legend>Review rubric (reviewer ticks only what was actually checked)</legend><div id="rubric"></div></fieldset>
+<label for="revid">Evidence</label><select id="revid"><option value="illustrative">illustrative</option><option value="observed">observed</option></select>
+<label style="font-weight:400"><input id="rspec" type="checkbox" style="width:auto"> I am a domain specialist for this record</label>
+<div id="gatebtns"></div></fieldset>
+<h3>Revisions</h3><div id="revs"></div>
+<h3>Report a correction</h3>
+<label for="cfail">What failed (observed in generation or playback)</label><input id="cfail">
+<button id="corr" type="button">Create correction record for the open record</button>
+<div id="rvmsg" class="err" role="alert"></div></section>
+
+<section aria-labelledby="h-as"><h2 id="h-as">Assets (PNG and GLB)</h2>
+<p>New files arrive quarantined. A reviewer other than the submitter approves; a publisher publishes (needs commercial playback permission) or revokes. Public playback also needs redistribution permission.</p>
+<table><thead><tr><th>Asset</th><th>State</th><th>Type</th><th>Open</th></tr></thead><tbody id="assets"></tbody></table>
+<div id="asset-detail" aria-live="polite"></div><img id="asset-img" alt="Preview of the selected asset" hidden style="max-width:100%;max-height:200px">
+<label for="areason">Reason</label><input id="areason">
+<div id="asset-actions"></div><pre id="asset-audit"></pre>
+<div id="asmsg" class="err" role="alert"></div></section>
+
+<section aria-labelledby="h-us"><h2 id="h-us">Contributors (owner only)</h2>
+<label for="roster">Roster JSON, e.g. {"nikhil":["owner"],"asha":["contributor"],"ravi":["reviewer","publisher"]}. Saving it limits claimed roles to this list (still no real login).</label>
+<textarea id="roster" rows="4"></textarea><button id="saveroster" type="button">Save roster</button><div id="usmsg" role="status"></div></section>
+
+<section aria-labelledby="h-gn"><h2 id="h-gn">Generation panel</h2>
+<label for="gtext">Request</label><textarea id="gtext" rows="2"></textarea>
+<label for="gmode">Mode</label><select id="gmode"><option value="auto">auto</option><option value="2d">2D only</option><option value="3d">basic 3D</option></select>
+<button id="gen" type="button">Build scoped prompt</button><button id="copy" type="button">Copy prompt</button>
+<pre id="gout">No provider is configured or contacted. The prompt is built locally for you to copy.</pre></section>
+</main>
+<script src="/intelligence.js"></script></body></html>

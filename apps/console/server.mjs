@@ -20,6 +20,7 @@ import { compile as compileLesson, compileSemantic, convertProposal, presentatio
 import { LIMITS } from '../../packages/protocol/dist/index.js';
 import { buildReviewRequest, buildRevisionPrompt, buildSpatialPrompt, spatialExample, validateSpatialImport, VARIANTS } from './spatial.mjs';
 import { gzipSync } from 'node:zlib';
+import { handleIntel } from './intel-mount.mjs';
 import { convertImage, importIntoLesson } from '../../lessons/catalog/image-to-vession.mjs';
 import { acceptPlan, acceptedBrief, checkPlan, flowConfig, generationPrompt, intentErrors, planPrompt, repairPrompt, supported } from './flow.mjs';
 import { buildReport, compareReports, snapshotOf } from './scoring.mjs';
@@ -562,6 +563,7 @@ const server = createServer(async (req, res) => {
     if (req.method === 'GET' && pathname === '/dev') { // full-tools layout; a view switch, not access control
       return send(res, 200, devHtml.replace('__CONSOLE_TOKEN__', TOKEN), MIME['.html']);
     }
+    if (await handleIntel(req, res, url, { root: ROOT, token: TOKEN, tokenHeader: 'x-console-token', send, fail, readBody, authorised })) return;
     if (req.method === 'GET' && pathname === '/about') {
       return send(res, 200, aboutHtml.replace('__CONSOLE_TOKEN__', TOKEN), MIME['.html']);
     }

@@ -54,7 +54,8 @@ export function registerVessionPlayer(target?: Window): VessionElementConstructo
       this.player = null;
       this.lesson = lesson;
       if (!this.isConnected) return;
-      const { mountPlayer } = await import('./player.js');
+      const { mountPlayer, prepareLesson } = await import('./player.js');
+      await prepareLesson(lesson);
       if (generation !== this.generation || !this.isConnected) return;
       this.player = mountPlayer(this.mount, lesson, this.options);
     }

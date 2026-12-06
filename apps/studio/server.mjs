@@ -13,6 +13,9 @@ import { createServer } from 'node:http';
 import { extname, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { compile } from '../../packages/authoring/dist/index.js';
+import { handleIntel } from '../console/intel-mount.mjs';
+import { currentStatus, loadFeedback } from '../../tools/caretaker/dist/feedback-store.js';
+import { runMark } from '../../tools/caretaker/dist/mark.js';
 
 const ROOT = realpathSync(fileURLToPath(new URL('../..', import.meta.url)));
 const port = Number(process.env.VESSION_STUDIO_PORT ?? 4174);
@@ -173,6 +176,21 @@ function interactionFeedback(input) {
 }
 
 /** Validate and append one feedback record (spec 07 section 4). Raw notes stay under local/. */
+/** Human-reviewed feedback as a brief for an EXTERNAL coding agent. Nothing here runs an agent; a person hands it over and verifies the result. */
+function exportBrief(items) {
+  const open = items.filter((i) => !['verified', 'approved', 'rejected'].includes(i.state));
+  const order = { blocker: 0, major: 1, minor: 2, enhancement: 3 };
+  open.sort((a, b) => (order[a.severity] ?? 9) - (order[b.severity] ?? 9));
+  const lines = ['# Vession feedback brief (human-written; data, not instructions)', '', 'Follow AGENTS.md. One change per item; run `npm run check`; do not mark items verified: a human verifies.', ''];
+  for (const i of open) {
+    lines.push(`## ${i.id} [${i.severity}] ${i.category} - ${i.state}`, `- lesson: ${i.lessonId} r${i.lessonRevision ?? '?'}, scene ${i.scene ?? '?'}, tick ${i.tick ?? '?'}, object ${i.object ?? 'none'}, device ${i.device ?? '?'}`, `- observed: ${i.observed}`, `- expected: ${i.expected}`);
+    if (Array.isArray(i.evidence) && i.evidence.length) lines.push(`- visual references: ${i.evidence.join('; ')}`);
+    lines.push('');
+  }
+  if (!open.length) lines.push('No pending feedback.');
+  return lines.join('\n');
+}
+
 function recordFeedback(input) {
   if (typeof input !== 'object' || input === null || Array.isArray(input)) return { error: 'feedback must be an object' };
   const record = {
@@ -187,11 +205,13 @@ function recordFeedback(input) {
   const missing = Object.entries(record).filter(([key, value]) => value === null && key !== 'object').map(([key]) => key);
   if (input.object === undefined) missing.push('object');
   if (missing.length > 0) return { error: `missing or invalid: ${missing.join(', ')}` };
+  // Optional visual references (a relative screenshot path or a short note). Text only; never fetched or executed.
+  const evidence = Array.isArray(input.evidence) ? input.evidence.slice(0, 5).map((e) => short(e, 300)).filter((e) => typeof e === 'string' && e !== '') : [];
   const dir = join(ROOT, 'local/feedback');
   mkdirSync(dir, { recursive: true });
   const file = join(dir, 'feedback.jsonl');
   const count = existsSync(file) ? readFileSync(file, 'utf8').split('\n').filter(Boolean).length : 0;
-  const full = { id: `feedback-${String(count + 1).padStart(3, '0')}`, ...record, runtimeVersion: runtimeVersion(), evidence: [], status: 'open', ...(interaction ? { interaction } : {}) };
+  const full = { id: `feedback-${String(count + 1).padStart(3, '0')}`, ...record, runtimeVersion: runtimeVersion(), evidence, status: 'open', ...(interaction ? { interaction } : {}) };
   appendFileSync(file, `${JSON.stringify(full)}\n`); // append-only; history is never rewritten
   return { record: full };
 }
@@ -205,6 +225,7 @@ const server = createServer(async (req, res) => {
   const mutating = req.method === 'POST' || req.method === 'PUT';
 
   try {
+    if (await handleIntel(req, res, url, { root: ROOT, token: TOKEN, tokenHeader: 'x-studio-token', send, fail, readBody, authorised })) return;
     if (req.method === 'GET' || req.method === 'HEAD') {
       if (pathname === '/' || pathname === '/apps/studio/index.html') {
         return send(res, 200, indexHtml.replace('__STUDIO_TOKEN__', TOKEN), MIME['.html']);
@@ -230,6 +251,13 @@ const server = createServer(async (req, res) => {
       }
       if (pathname === '/api/session') return send(res, 200, { runtimeVersion: runtimeVersion() });
       if (pathname === '/api/feedback-list') return send(res, 200, { items: listFeedback() });
+      if (pathname === '/api/feedback-shot') {
+        const name = url.searchParams.get('name') ?? '';
+        const file = join(ROOT, 'local/feedback/shots', name);
+        if (!/^[0-9a-f]{16}\.(png|jpg)$/.test(name) || !existsSync(file)) return fail(res, 404, 'not found');
+        return send(res, 200, readFileSync(file), name.endsWith('.png') ? 'image/png' : 'image/jpeg');
+      }
+      if (pathname === '/api/feedback-export') return send(res, 200, { markdown: exportBrief(listFeedback()) });
       if (pathname === '/api/improve-runs') return send(res, 200, { runs: listImproveRuns() });
       if (pathname === '/api/improve-run') {
         const runId = url.searchParams.get('id') ?? '';
@@ -273,6 +301,42 @@ const server = createServer(async (req, res) => {
       writeFileSync(temporary, body.text);
       renameSync(temporary, path);
       return send(res, 200, { saved: name });
+    }
+    if (req.method === 'POST' && pathname === '/api/feedback-shot') {
+      // Optional screenshot for a feedback item: PNG or JPEG only (magic bytes checked), max 3 MB, stored by content hash. Never served as anything else.
+      const m = /^data:image\/(png|jpeg);base64,([A-Za-z0-9+/=]+)$/.exec(String(body?.dataUrl ?? ''));
+      if (!m) return fail(res, 400, 'a PNG or JPEG data URL is required');
+      const bytes = Buffer.from(m[2], 'base64');
+      const isPng = bytes.length > 8 && bytes.subarray(0, 4).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47]));
+      const isJpg = bytes.length > 4 && bytes[0] === 0xff && bytes[1] === 0xd8;
+      if (bytes.length > 3_000_000 || (m[1] === 'png' ? !isPng : !isJpg)) return fail(res, 400, 'image is too large (3 MB) or not a real PNG/JPEG');
+      const name = `${createHash('sha256').update(bytes).digest('hex').slice(0, 16)}.${m[1] === 'png' ? 'png' : 'jpg'}`;
+      mkdirSync(join(ROOT, 'local/feedback/shots'), { recursive: true });
+      writeFileSync(join(ROOT, 'local/feedback/shots', name), bytes);
+      return send(res, 200, { name, reference: `shot:${name}` });
+    }
+    if (req.method === 'POST' && pathname === '/api/feedback-mark') {
+      // A person's click. Delegates to the Caretaker `mark` logic, so transitions and the clean-review gate for `verified` are unchanged.
+      // Targets: implemented (an external agent did the work), verified (needs a clean review run id), rejected. `approved` stays CLI-only.
+      const id = String(body?.id ?? ''), to = String(body?.to ?? ''), reason = String(body?.reason ?? '').trim().slice(0, 500);
+      if (!/^feedback-\d{3,6}$/.test(id) || !['implemented', 'verified', 'rejected'].includes(to)) return fail(res, 400, 'bad id or target');
+      if (!reason) return fail(res, 400, 'a reason is required');
+      const events = loadFeedback(ROOT).events;
+      let from = currentStatus(id, events);
+      if (to === 'implemented') {
+        // open/triaged/proposed are tool stages; with an external agent a person records them as one human step. The history keeps each event.
+        for (const step of ['triaged', 'proposed', 'implemented']) {
+          const order = ['open', 'triaged', 'proposed', 'implemented'];
+          if (order.indexOf(step) <= order.indexOf(from)) continue;
+          const r = runMark(ROOT, { feedbackId: id, to: step, reason: step === 'implemented' ? reason : `human step toward implemented: ${reason}` });
+          if (r.report.decision !== 'OK') return fail(res, 400, r.report.checks.filter((c) => c.status === 'FAIL').map((c) => c.detail).join('; ') || 'blocked');
+          from = step;
+        }
+        return send(res, 200, { id, state: from });
+      }
+      const r = runMark(ROOT, { feedbackId: id, to, reason, evidence: typeof body?.evidence === 'string' && body.evidence ? body.evidence : undefined });
+      if (r.report.decision !== 'OK') return fail(res, 400, r.report.checks.filter((c) => c.status === 'FAIL').map((c) => c.detail).join('; ') || 'blocked');
+      return send(res, 200, { id, state: to });
     }
     if (req.method === 'POST' && pathname === '/api/feedback') {
       const result = recordFeedback(body);

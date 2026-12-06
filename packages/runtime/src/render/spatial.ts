@@ -71,9 +71,9 @@ export const SPATIAL_TINTS: readonly (readonly [number, number, number])[] = [
   [0x00, 0x72, 0xb2], [0xd5, 0x5e, 0x00], [0x00, 0x7a, 0x5a], [0x8a, 0x4f, 0x9e], [0x9a, 0x6b, 0x00], [0x4a, 0x5a, 0x6a],
 ];
 /** Where the light is, as a unit vector from the surface toward it, in view space (up, left and toward the viewer). */
-const LIGHT: Vec3 = normalize([-0.4, 0.6, 0.7]);
+const LIGHT: Vec3 = /* @__PURE__ */ normalize([-0.4, 0.6, 0.7]);
 /** How far a learner may tilt the view from the horizon: never over the pole, where "up" stops meaning anything. */
-const MAX_ELEVATION = (85 * Math.PI) / 180;
+const MAX_ELEVATION = 1.4835298641951802; // 85 degrees in radians (a literal so the module has no top-level work)
 const SHADE_LEVELS = 15;
 const SEAM_WIDTH = 1.4;
 const COORD_LIMIT = 1e5;
@@ -95,7 +95,7 @@ const LABEL_MARGIN = 16;
 const LABEL_WEIGHT = 500;
 /** Clear space kept between a label block and any drawn object, and the reach of a leader line. */
 const LABEL_CLEARANCE = 10;
-const GENERATOR_COUNT = SPATIAL_GENERATOR_NAMES.length;
+const generatorCount = (): number => SPATIAL_GENERATOR_NAMES.length;
 
 const round2 = (v: number): number => Math.round(v * 100) / 100;
 const clamp = (v: number, lo: number, hi: number): number => (v < lo ? lo : v > hi ? hi : v);
@@ -347,7 +347,7 @@ export function describeSpatialObject(generator: number, params: readonly number
     case SpatialGenerator.GEAR: return `Gear with ${params[0] ?? 0} teeth`;
     case SpatialGenerator.TURBINE: return `Turbine with ${params[0] ?? 0} blades`;
     case SpatialGenerator.BALL_STICK: return `Ball-and-stick model with ${params[0] ?? 0} atoms and ${params[1] ?? 0} bonds`;
-    default: return `3D object ${generator >= 1 && generator <= GENERATOR_COUNT ? SPATIAL_GENERATOR_NAMES[generator - 1]! : ''}`.trim();
+    default: return `3D object ${generator >= 1 && generator <= generatorCount() ? SPATIAL_GENERATOR_NAMES[generator - 1]! : ''}`.trim();
   }
 }
 
@@ -375,18 +375,6 @@ function shownMap(objects: readonly SpatialObjectFrame[]): Map<number, boolean> 
   return shown;
 }
 
-/** Whether a Pure 3D object exists in the scene and is shown now (the interaction layer asks this for a selection). */
-export function spatialObjectShown(spatial: SpatialState | undefined, id: number): boolean {
-  if (!spatial) return false;
-  let current = spatial.objects.get(id);
-  if (!current) return false;
-  for (let hops = 0; current; hops++) {
-    if (!current.visible || hops > 64) return false;
-    if (current.parent === 0) return true;
-    current = spatial.objects.get(current.parent);
-  }
-  return false;
-}
 
 interface LabelRect { x0: number; y0: number; x1: number; y1: number }
 

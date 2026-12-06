@@ -6,7 +6,7 @@ import { PlayerStateMachine, PlayerStatus, type PlayerStatus as Status } from '.
 import type { SceneState } from './state.js';
 import { MainTimelineIndex } from './timeline.js';
 import { SeekEngine } from './seek.js';
-import { resetSimulation, setSimulationValues } from './simulation.js';
+import { assertLessonReady, hookResetSimulation as resetSimulation, hookSetSimulationValues as setSimulationValues } from './simulation-hooks.js';
 
 export interface PlaybackFrame {
   status: Status;
@@ -54,6 +54,7 @@ export class PlaybackController {
   private branchCompleted = false;
 
   constructor(readonly lesson: IrLesson) {
+    assertLessonReady(lesson);
     this.machine.transition(PlayerStatus.LOADING);
     this.timeline = new MainTimelineIndex(lesson);
     this.seeker = new SeekEngine(lesson);

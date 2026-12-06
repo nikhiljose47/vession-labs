@@ -66,9 +66,9 @@ try {
   await browser.start();
   await browser.resize(1280, 900);
   await withServer('apps/console/server.mjs', 'VESSION_CONSOLE_PORT', async (origin) => {
-    await browser.navigate(origin + '/');
-    await until('!!document.querySelector("#lessons option[value=\\"fixtures/circle-starter\\"]")', 'Console fixtures');
-    await openConsoleLesson('fixtures/circle-starter');
+    await browser.navigate(origin + '/dev'); // the full-tools layout holds the controls this check drives
+    await until('!!document.querySelector("#lessons option[value=\\"examples/smoke-circle-starter\\"]")', 'Console fixtures');
+    await openConsoleLesson('examples/smoke-circle-starter');
     await click('#cplay');
     await until('document.querySelector("#player-dialog").open && !!document.querySelector("#win-foot .vp-controls")', 'compiled Console preview');
     assert.equal(await read('document.activeElement === document.querySelector("#player .vession-player")'), true);
@@ -80,7 +80,7 @@ try {
     await until('document.querySelector("#player .vp-status").textContent === "Playing"', 'Console playback');
     await click('#review');
     await until('!document.querySelector("#load").disabled && document.querySelector("#shot").naturalWidth > 0', 'review screenshots', 120_000);
-    await openConsoleLesson('fixtures/geometry-explorers');
+    await openConsoleLesson('examples/inside-an-aircraft-jet-engine-from-factory-assembly-to-flight');
     assert.equal(await read('document.querySelector("#open-player").disabled'), true);
     assert.equal(await read('document.querySelector("#player").childElementCount'), 0);
     assert.deepEqual(browser.drainErrors(), []);
@@ -95,10 +95,10 @@ try {
       window.previewListeners = 0;
       host.addEventListener = (...args) => { window.previewListeners++; return add(...args); };
       const picker = document.querySelector('#source-select');
-      picker.value = 'fixtures/geometry-explorers.json';
+      picker.value = 'examples/inside-an-aircraft-jet-engine-from-factory-assembly-to-flight.json';
       picker.dispatchEvent(new Event('change', { bubbles: true }));
     })()`);
-    await until('document.querySelector("#player .vp-title").textContent === "Geometry explorers"', 'new Studio preview');
+    await until('document.querySelector("#player .vp-title").textContent === "Inside an Aircraft Jet Engine: From Factory Assembly to Flight"', 'new Studio preview');
     assert.equal(await read('window.previewListeners'), 0);
     assert.deepEqual(browser.drainErrors(), []);
     console.log('PASS Studio lesson switch without re-registering preview listeners.');

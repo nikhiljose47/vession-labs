@@ -1,3 +1,4 @@
+import { prepareLesson } from './simulation-hooks.js';
 import { decodeLessonStrict, unpackVespack } from '@vession/codec';
 import { checkCompatibility, PROTOCOL_SUPPORT, VessionError, type IrLesson, type RuntimeSupport } from '@vession/protocol';
 
@@ -10,5 +11,6 @@ export async function decodePlaybackBytes(bytes: Uint8Array, support: RuntimeSup
     major: canonical[4]!, minor: canonical[5]!, requiredCapabilities: lesson.metadata.requiredCapabilities,
   }, support);
   if (!compatibility.ok) throw new VessionError(compatibility.code, '/metadata/requiredCapabilities', compatibility.message);
+  await prepareLesson(lesson);
   return lesson;
 }

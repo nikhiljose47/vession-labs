@@ -32,10 +32,10 @@ export default tseslint.config(
   {
     // The Studio page runs in the author's browser. It shows authored text with textContent only
     // and never evaluates it, so the same dynamic-code rules apply.
-    files: ['apps/studio/studio.js', 'apps/console/console.js', 'apps/console/dev/console.js', 'tools/caretaker/harness/harness.js'],
+    files: ['apps/studio/studio.js', 'apps/console/intelligence.js', 'apps/console/console.js', 'apps/console/dev/console.js', 'tools/caretaker/harness/harness.js'],
     languageOptions: {
       globals: {
-        FileReader: 'readonly', Uint8Array: 'readonly', document: 'readonly', window: 'readonly', fetch: 'readonly', atob: 'readonly', alert: 'readonly', confirm: 'readonly',
+        FileReader: 'readonly', Uint8Array: 'readonly', document: 'readonly', window: 'readonly', fetch: 'readonly', atob: 'readonly', btoa: 'readonly', navigator: 'readonly', alert: 'readonly', confirm: 'readonly',
         Blob: 'readonly', URL: 'readonly', Element: 'readonly', Event: 'readonly', setTimeout: 'readonly', clearTimeout: 'readonly',
         innerWidth: 'readonly', innerHeight: 'readonly', getComputedStyle: 'readonly', requestAnimationFrame: 'readonly',
         Promise: 'readonly', Number: 'readonly', Math: 'readonly',

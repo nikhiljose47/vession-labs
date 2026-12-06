@@ -37,6 +37,19 @@ npm run console
 
 Open `http://127.0.0.1:4175/`, choose a lesson or brief, then compile and play it in the local Console. The player works without an AI provider; optional Caretaker generation depends on local provider configuration.
 
+## Milestones
+
+Long-term integrated demonstrations the engine is aiming at. These are targets, not shipped features: none has been demonstrated, and each needs capabilities beyond the current registry.
+
+| Milestone | Integrated demonstration | Status |
+|---|---|---|
+| M1 | Human solves a Rubik's Cube | Target, not demonstrated |
+| M2 | Human enters and drives a car | Target, not demonstrated |
+| M3 | Human operates industrial machinery | Target, not demonstrated |
+| M4 | Human performs an experiment involving fluids | Target, not demonstrated |
+| M5 | Multiple characters interact inside a city | Target, not demonstrated |
+| M6 | AI generates a complete interactive world from a prompt | Target, not demonstrated |
+
 ## Status
 
 The engine and local authoring tools are implemented with documented limits. Teaching-quality, scientific review, real-device behavior, full 15-minute playback and production readiness remain in progress. Narration is optional. Video export is not implemented. No lesson is approved for production by this README.

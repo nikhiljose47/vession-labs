@@ -19,6 +19,7 @@
           "@vession/codec": "../../packages/codec/dist/index.js",
           "@vession/player": "../../packages/player/dist/index.js",
           "@vession/runtime": "../../packages/runtime/dist/index.js",
+          "@vession/runtime/world": "../../packages/runtime/dist/world/index.js",
           "@vession/protocol": "../../packages/protocol/dist/index.js"
         }
       }
@@ -29,13 +30,29 @@
       <h1>Vession player demo</h1>
       <p id="message" role="status">Loading the validated circle fixture…</p>
       <div id="player"></div>
+      <section id="world" hidden aria-label="Experimental world-state readout">
+        <svg id="world-view" width="140" height="140" viewBox="-1.5 -1.5 3 3" role="img" aria-label="Top view: body, anchor and tag"><circle r="1" fill="none" stroke="#9ab" stroke-width="0.02"/><circle id="w-body" r="0.08" fill="#123"/><circle id="w-anchor" r="0.1" fill="#c33"/><circle id="w-tag" r="0.06" fill="#27a"/></svg>
+        <pre id="world-text">world: waiting for the first frame</pre>
+      </section>
     </main>
     <script type="module">
       import { decodeLessonStrict } from '@vession/codec';
-      import { mountPlayer } from '@vession/player';
+      import { mountPlayer, prepareLesson } from '@vession/player';
 
       // Opt in to the optional GPU adapter (ADR 0065); a host that omits this keeps the vector picture.
       const loadGpu = () => import('@vession/gpu3d');
+      // ADR 0075, experimental and host-driven: `?world=1` loads the world coordinator (analytic rigid rotation + anchor). Absent, it is never imported.
+      const worldOn = new URLSearchParams(location.search).has('world');
+      const loadWorld = worldOn ? async () => { const m = await import('@vession/runtime/world'); return { createDriver: () => m.createRotationDriver() }; } : undefined;
+      const onWorld = worldOn ? (w, tick) => {
+        document.getElementById('world').hidden = false;
+        const set = (id, t) => { const e = document.getElementById(id); e.setAttribute('cx', t.px); e.setAttribute('cy', t.pz); };
+        set('w-body', w.body); set('w-anchor', w.anchor); set('w-tag', w.tag);
+        document.getElementById('world-text').textContent = `tick ${tick}
+anchor x ${w.anchor.px.toFixed(3)} y ${w.anchor.py.toFixed(3)} z ${w.anchor.pz.toFixed(3)}
+tag    x ${w.tag.px.toFixed(3)} y ${w.tag.py.toFixed(3)} z ${w.tag.pz.toFixed(3)}`;
+        window.__world = { tick, world: JSON.parse(JSON.stringify(w)) };
+      } : undefined;
       const message = document.getElementById('message');
       const host = document.getElementById('player');
       let player;
@@ -71,7 +88,8 @@
           host.append(player);
           await player.load(lesson);
         } else {
-          player = mountPlayer(host, lesson, { loadGpu, annotation: true, ...(resolveAudioAsset ? { resolveAudioAsset, resolveModelAsset: resolveAudioAsset, resolveImageAsset: resolveAudioAsset } : {}) });
+          await prepareLesson(lesson);
+          player = mountPlayer(host, lesson, { loadGpu, ...(loadWorld ? { loadWorld, onWorld } : {}), annotation: true, ...(resolveAudioAsset ? { resolveAudioAsset, resolveModelAsset: resolveAudioAsset, resolveImageAsset: resolveAudioAsset } : {}) });
         }
         message.textContent = 'Ready. Start playback with the Play button. This demo loads no external assets.';
         host.addEventListener('error', (event) => {

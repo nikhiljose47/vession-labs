@@ -9,7 +9,7 @@ import type { AudioResolver, VoiceMode } from './narration.js';
 import { LazyNarration } from './lazy-narration.js';
 import { ThreeControls } from './three-controls.js';
 import { SpatialControls } from './spatial-controls.js';
-import { extractGlbModel, sampleObject, type GlbModel } from '@vession/runtime';
+import { ensureSimulationModule, extractGlbModel, ledger, prepareLesson, sampleObject, type GlbModel } from '@vession/runtime';
 import { ObjectType, AssetKind, SpatialGenerator, type CborValue } from '@vession/protocol';
 import type { ClientState } from './client-api.js';
 
@@ -44,7 +44,19 @@ export interface GpuModuleLike {
   }) => GpuRendererLike;
 }
 
+/**
+ * ADR 0075 (experimental, host-driven): the world coordinator is reached only through this structural shape, so the player
+ * never imports it. The host supplies `loadWorld` (like `loadGpu`); a host that omits it never downloads or starts the module.
+ */
+export interface WorldTransformLike { px: number; py: number; pz: number; qx: number; qy: number; qz: number; qw: number }
+export interface WorldDriverLike { sync(tick: number): Readonly<Record<string, WorldTransformLike>>; dispose(): void }
+export interface WorldModuleLike { createDriver(): WorldDriverLike }
+
 export interface PlayerOptions {
+  /** Experimental, host-driven (ADR 0075): load the world coordinator. It is driven only by the PlaybackController's tick. */
+  loadWorld?: () => Promise<WorldModuleLike>;
+  /** Called with the committed world after every drawn frame, seek and restart once the world module is ready. */
+  onWorld?: (world: Readonly<Record<string, WorldTransformLike>>, tick: number) => void;
   /** Opt in to GPU drawing of Pure 3D scenes: a loader for the adapter module. Absent, the vector picture is always used. */
   loadGpu?: () => Promise<GpuModuleLike>;
   /**
@@ -102,6 +114,10 @@ export class VessionPlayer {
   private gpu: GpuRendererLike | null = null;
   private readonly skies = new Map<number, HTMLImageElement | null>();
   private readonly loadGpu: PlayerOptions['loadGpu'];
+  private readonly loadWorld: PlayerOptions['loadWorld'];
+  private readonly onWorld: PlayerOptions['onWorld'];
+  private world: WorldDriverLike | null = null;
+  private worldState: 'idle' | 'loading' | 'ready' | 'failed' = 'idle';
   private readonly clipSpatialToBoard: boolean;
   private gpuState: 'idle' | 'loading' | 'ready' | 'failed' = 'idle';
   /** True while 3D assets are being readied: playback waits (buffers) so nothing pops in or stalls later. */
@@ -185,6 +201,8 @@ export class VessionPlayer {
     this.controller = new PlaybackController(lesson);
     this.modelResolver = options.resolveModelAsset;
     this.loadGpu = options.loadGpu;
+    this.loadWorld = options.loadWorld;
+    this.onWorld = options.onWorld;
     this.clipSpatialToBoard = options.clipSpatialToBoard === true;
     this.three = new ThreeControls(host.ownerDocument, () => {
       this.draw(this.controller.frame(this.nowMs()));
@@ -511,7 +529,10 @@ export class VessionPlayer {
     this.three.clear();
     this.spatialControls.clear();
     this.spatialMeshes.clear();
+    ledger.setLive('spatial-mesh-cache', 0);
     this.disposeGpu();
+    this.world?.dispose();
+    this.world = null;
     this.models.clear();
     this.spatialModels.clear();
     this.motionPreference?.removeEventListener('change', this.onMotionPreferenceChange);
@@ -563,6 +584,7 @@ export class VessionPlayer {
     this.three.clear();
     this.spatialControls.clear();
     this.spatialMeshes.clear();
+    ledger.setLive('spatial-mesh-cache', 0);
     this.controller.restart(this.nowMs());
     this.completionSent = false;
     this.cancelFrame();
@@ -874,6 +896,21 @@ export class VessionPlayer {
     return null;
   }
 
+  /** ADR 0075: the only place the world coordinator is advanced, and only with the controller's own tick. */
+  private syncWorld(tick: number): void {
+    if (!this.loadWorld || this.destroyed) return;
+    if (this.world) {
+      try { this.onWorld?.(this.world.sync(tick), tick); } catch (error) { this.dispatch('asseterror', { message: error instanceof Error ? error.message : 'World state unavailable' }); }
+      return;
+    }
+    if (this.worldState !== 'idle') return;
+    this.worldState = 'loading';
+    void this.loadWorld().then((module) => {
+      if (this.destroyed) return;
+      this.world = module.createDriver(); this.worldState = 'ready'; this.drawCurrent();
+    }, (error: unknown) => { this.worldState = 'failed'; if (!this.destroyed) this.dispatch('asseterror', { message: error instanceof Error ? error.message : 'World module unavailable' }); });
+  }
+
   private disposeGpu(): void {
     this.gpu?.dispose();
     this.gpu = null;
@@ -881,7 +918,7 @@ export class VessionPlayer {
   }
 
   private draw(frame: PlaybackFrame): void {
-    if (this.lastSceneId !== null && this.lastSceneId !== frame.sceneId) this.spatialMeshes.clear();
+    if (this.lastSceneId !== null && this.lastSceneId !== frame.sceneId) { this.spatialMeshes.clear(); ledger.setLive('spatial-mesh-cache', 0); }
     this.three.update(frame);
     this.spatialControls.update(frame);
     void this.loadModels(frame);
@@ -911,6 +948,7 @@ export class VessionPlayer {
       width, height, strings: this.lesson.strings, cameraOverrides: this.cameraOverrides,
       imageUrls: this.imageUrlsForState(frame),
     });
+    ledger.setLive('spatial-mesh-cache', this.spatialMeshes.size);
     const readingContent = [
       ...finalPlan.text.filter(block => block.visible).map(block => block.content),
       ...(finalPlan.spatialLabels ?? []),
@@ -928,6 +966,7 @@ export class VessionPlayer {
     const diagram = finalPlan.viewports.find((v) => v.region === Region.DIAGRAM)?.transform;
     this.diagramScale = diagram?.scale ?? 1;
     this.drawGpu(frame, finalPlan);
+    this.syncWorld(frame.globalTick);
     this.interactionFrame = frame;
     this.interaction.update(frame.sceneId, frame.state.interactions, this.controller.activeInteractionId,
       (id) => frame.state.objects.has(id) ? frame.state.objects.get(id)?.visible !== false : spatialObjectShown(frame.state.spatial, id));
@@ -1464,6 +1503,13 @@ export class VessionPlayer {
 export function mountPlayer(host: HTMLElement, lesson: IrLesson, options?: PlayerOptions): VessionPlayer {
   return new VessionPlayer(host, lesson, options);
 }
+
+/**
+ * ADR 0070 phase A: loads the optional runtime modules a lesson requires. Await it before `mountPlayer` for any lesson that did
+ * not come through `decodePlaybackBytes` or the delivery loader; `mountPlayer` alone throws a clear error for a lesson with
+ * simulations whose module is not loaded. A lesson with no simulations loads nothing.
+ */
+export { prepareLesson, ensureSimulationModule };
 
 function formatTime(tick: number): string {
   const totalSeconds = Math.floor(Math.max(0, tick) / 10);

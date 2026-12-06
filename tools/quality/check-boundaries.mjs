@@ -31,6 +31,12 @@ const ALLOWED = {
 };
 
 /**
+ * ADR 0075: the narrowest audited exception. build-tools may import ONLY these subpaths of a package it otherwise may not use.
+ * Runtime still never imports build-tools, and the runtime barrel does not export the world module.
+ */
+const SUBPATH_ONLY = { 'build-tools': ['@vession/runtime/world'] };
+
+/**
  * Packages that run in a browser: no Node built-ins. `authoring` is not shipped to students,
  * but the local Studio runs it in a browser, so it must stay browser-safe too.
  */
@@ -112,7 +118,7 @@ for (const { key: pkg, rel: pkgDir, manifest } of workspaces) {
 
       const ws = spec.startsWith('@vession/') ? spec.slice('@vession/'.length).split('/')[0] : null;
       if (ws) {
-        if (!allowed.includes(ws)) fail(rel, `"${pkg}" may not import "@vession/${ws}" (allowed: ${allowed.join(', ') || 'none'})`);
+        if (!allowed.includes(ws) && !(SUBPATH_ONLY[pkg] ?? []).includes(spec)) fail(rel, `"${pkg}" may not import "@vession/${ws}" (allowed: ${allowed.join(', ') || 'none'})`);
         if (isShipped && DEV_ONLY.has(ws)) fail(rel, `shipped package imports development-only "@vession/${ws}"`);
         continue;
       }

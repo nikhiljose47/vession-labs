@@ -2,7 +2,9 @@
 // Vession Console page. All text from the server or from a lesson is shown with textContent only;
 // nothing is parsed as HTML or evaluated.
 import { decodeLessonStrict } from '@vession/codec';
-import { mountPlayer } from '@vession/player';
+import { ensureSimulationModule, mountPlayer } from '@vession/player';
+// Authoring preview: previews any lesson, so it loads the solver module up front (ADR 0070 phase A). The student path loads it only on demand.
+await ensureSimulationModule();
 import { AREAS, areaNote, areaSection } from './areas.js';
 import { initBriefPlan } from './brief-plan.js';
 import { initFlow } from './flow.js';
@@ -86,7 +88,7 @@ document.addEventListener('keydown', (event) => {
 });
 
 // --- workflow status: set only by real operation results, never by visiting a step -----------------------
-const STEP_NAMES = ['Create', 'Quality analysis', 'Audio', 'Review & improve'];
+const STEP_NAMES = ['Create', 'Quality analysis', 'Audio', 'Review & feedback'];
 const STATUS_WORDS = { idle: 'Not started', processing: 'Processing', completed: 'Completed', failed: 'Failed' };
 const stepStatus = ['idle', 'idle', 'idle', 'idle'];
 function renderStatus() {

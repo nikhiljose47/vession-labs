@@ -148,8 +148,8 @@
         <div id="scenes" class="row" role="group" aria-label="Scenes"></div>
         <h2>Inspector</h2>
         <p id="inspector">Click an object on the board to inspect it.</p>
-        <h2>Train the model: record feedback at this moment</h2>
-        <p class="muted">Pause on the problem, pick an object, describe what's wrong and what should happen. The Caretaker uses these records to propose fixes — a human then applies them.</p>
+        <h2>Human review: record feedback at this moment</h2>
+        <p class="muted">Pause on the problem, pick an object, describe what's wrong and what should happen. A person reviews and records; an external coding agent (or you) implements the fix; a person verifies it. Nothing here edits a lesson automatically.</p>
         <div class="row">
           <label for="fb-category" style="margin:0">Category</label>
           <select id="fb-category" aria-label="Category"></select>
@@ -160,12 +160,15 @@
         <textarea id="fb-observed" style="height:60px;white-space:normal" maxlength="2000" placeholder="e.g. Labels overlap the circle on 390px wide screens"></textarea>
         <label for="fb-expected">What should happen (expected)</label>
         <textarea id="fb-expected" style="height:60px;white-space:normal" maxlength="2000" placeholder="e.g. Labels stay 6px clear of the geometry and are at least 12px tall"></textarea>
+        <label for="fb-ref">Visual reference (optional: screenshot path or note)</label>
+        <input id="fb-ref" type="text" maxlength="300" placeholder="e.g. local/shots/overlap-390.png">
+        <div class="row"><label for="fb-shot" style="margin:0">Screenshot</label><input id="fb-shot" type="file" accept="image/png,image/jpeg"><span class="muted">or paste an image into the box above</span></div>
         <div class="row"><button id="fb-send" type="button" class="primary">Record feedback</button><span id="fb-result" role="status"></span></div>
       </section>
 
       <section id="training" aria-label="Training progress">
-        <h2>Training &amp; model progress</h2>
-        <p class="muted">What has been reported, what the Caretaker proposed, and where each item stands. Read-only here — applying and approving stay human-only.</p>
+        <h2>Feedback progress</h2>
+        <p class="muted">What has been reported and where each item stands: pending, implemented by an external agent, verified by a human. Read-only here.</p>
         <div class="kpi-row" id="kpis"></div>
         <div class="progress-bar" id="pbar" aria-label="Lifecycle distribution"></div>
         <div class="legend">
@@ -178,7 +181,8 @@
         </div>
         <div class="tab-row">
           <button type="button" id="tab-fb" class="active">Feedback items</button>
-          <button type="button" id="tab-runs">Improve runs</button>
+          <button type="button" id="tab-runs">Legacy proposal runs</button>
+          <button type="button" id="tab-export">Export brief for coding agent</button>
           <button type="button" id="tab-refresh" style="margin-left:auto;border-radius:4px;border-bottom:1px solid #ccc">↻ Refresh</button>
         </div>
         <div id="pane-fb"><div id="fb-list"></div></div>

@@ -213,7 +213,7 @@ ${cinematic ? '[data-vp-interactive],#player :focus,#player :focus-visible{outli
 }
 
 const PAGE_JS = `import { decodeLessonStrict } from '@vession/codec';
-import { mountPlayer } from '@vession/player';
+import { mountPlayer, prepareLesson } from '@vession/player';
 const errors = [];
 const paint = () => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
 window.addEventListener('error', (e) => errors.push(e.message));
@@ -223,6 +223,7 @@ const pointer = document.getElementById('pointer');
 const line = (tag, text, cls) => { const el = document.createElement(tag); el.textContent = text; if (cls) el.className = cls; card.append(el); };
 async function start() {
   const lesson = decodeLessonStrict(new Uint8Array(await (await fetch('/lesson.ves')).arrayBuffer()));
+  await prepareLesson(lesson);
   const host = document.getElementById('player');
   host.addEventListener('error', (e) => errors.push(e.detail?.message ?? 'player error'));
   host.addEventListener('asseterror', (e) => errors.push(e.detail?.message ?? 'asset error'));

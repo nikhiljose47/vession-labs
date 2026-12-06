@@ -6,13 +6,14 @@ import { cameraTransform, fitViewBox, type Rect, type Transform } from '../layou
 import { drawOrder } from '../replay.js';
 import type { CameraView, SceneObject, SceneState } from '../state.js';
 import { sampleObject, revealedText, type SampledObject } from '../motion.js';
-import { sampleSimulations } from '../simulation.js';
+import { hookSampleSimulations as sampleSimulations } from '../simulation-hooks.js';
 import { rotationPivot, pivotOverride, elementFor, type ElementSpec } from './elements.js';
 import { ease, lerp, progress } from '../easing.js';
 import { cameraAt } from '../reducer.js';
 import { particlesAt } from '../particles.js';
 import { particleNode } from './particles.js';
-import { spatialPlan, type SpatialViewOffset } from './spatial.js';
+import { hookSpatialPlan } from './spatial-hooks.js';
+import type { SpatialViewOffset } from './spatial.js';
 import type { SpatialMeshCache } from '../spatial/geometry.js';
 import type { GlbModel } from '../spatial/glb.js';
 
@@ -408,7 +409,7 @@ export function buildRenderPlan(state: SceneState, options: PlanOptions): Render
 
   // Pure 3D (capability spatial3d) is a pure function of the scene state and this tick, like everything else here.
   const spatial = state.spatial && state.spatial.objects.size > 0
-    ? spatialPlan(state.spatial, {
+    ? hookSpatialPlan(state.spatial, {
       width: state.view[0], height: state.view[1], tick: state.tick, strings,
       ...(options.reducedMotion !== undefined ? { reducedMotion: options.reducedMotion } : {}),
       view: options.spatialView ?? null,

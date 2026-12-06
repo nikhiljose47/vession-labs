@@ -1,6 +1,8 @@
 import { compile, type CompileStats } from '@vession/authoring';
 import { decodeEnvelope, lessonToJson } from '@vession/codec';
 import { hasErrors, VessionError, type Diagnostic } from '@vession/protocol';
+import { PROFILE_IDS, checkCompiled, profileById, runtimeModulesFor, type RouteTrace } from './foundation/route.js';
+import { randomUUID } from 'node:crypto';
 import { writeManifestFor } from './delivery.js';
 import { isCompiledLesson, readLessonBytes, readSourceText, sha256Hex, UsageError, writeFileAtomic } from './files.js';
 import { formatDiagnostic, formatDiagnostics, formatLesson, sectionTable } from './format.js';
@@ -37,6 +39,18 @@ export function compileCommand(file: string, opts: CommandOptions, io: Io): numb
     ]);
     return ExitCode.INVALID;
   }
+  let routeTrace: RouteTrace | undefined;
+  if (opts.profile !== undefined) {
+    const profile = profileById(opts.profile);
+    if (!profile) throw new UsageError(`unknown --profile ${opts.profile}; use ${PROFILE_IDS.join(', ')}`);
+    const route = checkCompiled(result.stats.capabilities, profile);
+    if (!route.ok) {
+      const why = route.error ?? `needs capabilities outside profile ${profile.id}: ${route.outsideProfile.join(', ')}`;
+      emit(io, opts.json, { source: file, compiled: false, profile: profile.id, route }, [`${file}: not compiled — ${why} (no output was written). Regenerate within the profile or choose a wider one explicitly.`]);
+      return ExitCode.INVALID;
+    }
+    routeTrace = { requestId: randomUUID(), profile: profile.id, capabilities: [...result.stats.capabilities].sort(), closure: route.closure, modules: runtimeModulesFor(route.closure), providerCalls: 0, retrievalRecordIds: [], ok: true };
+  }
   const output = opts.out ?? `${file.replace(/\.json$/i, '')}.ves`;
   if (output === file) throw new UsageError('refusing to overwrite the source file; pass --out');
   if (opts.manifest !== undefined && (opts.manifest === file || opts.manifest === output)) {
@@ -50,7 +64,7 @@ export function compileCommand(file: string, opts: CommandOptions, io: Io): numb
   const s = result.stats;
   const o = result.optimization;
   emit(io, opts.json, {
-    source: file, output, compiled: true, sha256, assetBytes, stats: s,
+    source: file, output, compiled: true, sha256, assetBytes, stats: s, ...(routeTrace ? { routeTrace } : {}),
     ...(o ? { optimization: o } : {}), ...(manifest ? { manifest: opts.manifest } : {}), diagnostics: result.diagnostics,
   }, [
     `compiled ${file} -> ${output}`,

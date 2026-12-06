@@ -10,6 +10,7 @@ export default defineConfig({
       '@vession/protocol': src('protocol'),
       '@vession/codec': src('codec'),
       '@vession/authoring': src('authoring'),
+      '@vession/runtime/world': fileURLToPath(new URL('./packages/runtime/src/world/index.ts', import.meta.url)),
       '@vession/runtime': src('runtime'),
       '@vession/test-fixtures': src('test-fixtures'),
     },
@@ -17,5 +18,6 @@ export default defineConfig({
   test: {
     include: ['packages/**/test/**/*.test.ts', 'tools/**/test/**/*.test.ts', 'apps/**/test/**/*.test.mjs'],
     environment: 'node',
+    setupFiles: ['packages/runtime/test/setup-simulation.ts'],
   },
 });

@@ -1,5 +1,7 @@
 import { decodeLessonStrict } from '@vession/codec';
-import { mountPlayer } from '@vession/player';
+import { ensureSimulationModule, mountPlayer } from '@vession/player';
+// Authoring preview: previews any lesson, so it loads the solver module up front (ADR 0070 phase A). The student path loads it only on demand.
+await ensureSimulationModule();
 
 // Everything authored is shown with textContent only; nothing here builds markup from lesson data.
 const $ = (id) => document.getElementById(id);
@@ -212,11 +214,25 @@ $('fb-send').addEventListener('click', async () => {
       lessonId: meta.lessonId, lessonRevision: meta.revision, scene: state.source?.main?.[sceneIndex] ?? `scene-${sceneIndex + 1}`,
       tick: state.tick, object: state.selected ? state.selected.object : null, device,
       category: $('fb-category').value, severity: $('fb-severity').value,
-      observed: $('fb-observed').value, expected: $('fb-expected').value,
+      observed: $('fb-observed').value, expected: $('fb-expected').value, evidence: $('fb-ref').value.trim() ? [$('fb-ref').value.trim()] : [],
     });
     $('fb-result').textContent = `Recorded ${record.id} in local/feedback/feedback.jsonl`;
-    $('fb-observed').value = ''; $('fb-expected').value = '';
+    $('fb-observed').value = ''; $('fb-expected').value = ''; $('fb-ref').value = '';
   } catch (error) { $('fb-result').textContent = error.message; }
+});
+
+async function attachShot(file) {
+  if (!file || !/^image\/(png|jpeg)$/.test(file.type)) { $('fb-result').textContent = 'Only PNG or JPEG screenshots.'; return; }
+  const dataUrl = await new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = no; r.readAsDataURL(file); });
+  try { const { reference } = await api('/api/feedback-shot', 'POST', { dataUrl }); $('fb-ref').value = reference; $('fb-result').textContent = `Screenshot saved as ${reference}`; }
+  catch (error) { $('fb-result').textContent = error.message; }
+}
+$('fb-shot').addEventListener('change', () => void attachShot($('fb-shot').files[0]));
+for (const id of ['fb-observed', 'fb-expected', 'fb-ref']) $(id).addEventListener('paste', (e) => { const f = [...(e.clipboardData?.files ?? [])][0]; if (f) { e.preventDefault(); void attachShot(f); } });
+
+$('tab-export').addEventListener('click', async () => {
+  try { const { markdown } = await api('/api/feedback-export'); await navigator.clipboard.writeText(markdown); $('fb-result').textContent = 'Brief for an external coding agent copied to the clipboard.'; }
+  catch (error) { $('fb-result').textContent = error.message; }
 });
 
 /* ---------- compare and export ---------- */
@@ -367,6 +383,22 @@ function renderFeedbackItem(item) {
     }
   }
 
+  const shots = (item.evidence ?? []).filter((e) => /^shot:[0-9a-f]{16}\.(png|jpg)$/.test(e));
+  for (const s of shots) { const img = document.createElement('img'); img.src = `/api/feedback-shot?name=${s.slice(5)}`; img.alt = 'Screenshot attached to this feedback'; img.style.maxWidth = '240px'; img.style.display = 'block'; body.append(img); }
+
+  if (!['verified', 'approved', 'rejected'].includes(item.state)) {
+    const act = el('div', 'fb-field');
+    const reason = document.createElement('input'); reason.type = 'text'; reason.placeholder = 'Reason / what was done'; reason.maxLength = 500; reason.setAttribute('aria-label', 'Reason');
+    const evidence = document.createElement('input'); evidence.type = 'text'; evidence.placeholder = 'Clean review run id (for verified)'; evidence.setAttribute('aria-label', 'Review run id');
+    const say = el('span', 'muted', '');
+    const mk = (label, to) => { const b = el('button', 'seek', label); b.type = 'button'; b.addEventListener('click', async () => { try { await api('/api/feedback-mark', 'POST', { id: item.id, to, reason: reason.value, evidence: evidence.value.trim() }); await refreshFeedback(); } catch (error) { say.textContent = error.message; } }); return b; };
+    act.append(reason);
+    if (item.state === 'implemented') act.append(evidence, mk('Mark verified (I checked it)', 'verified'));
+    else act.append(mk('Mark implemented (external agent)', 'implemented'));
+    act.append(mk('Reject', 'rejected'), say);
+    body.append(act);
+  }
+
   row.append(body);
   return row;
 }
@@ -460,8 +492,9 @@ $('fb-send').addEventListener('click', () => setTimeout(refreshFeedback, 200));
 window.addEventListener('pagehide', () => state.player?.destroy(), { once: true });
 
 try {
-  const names = await refreshSources('fixtures/circle-starter.json');
-  if (names.includes('fixtures/circle-starter.json')) await openSource('fixtures/circle-starter.json');
+  const first = 'examples/smoke-circle-starter.json';
+  const names = await refreshSources(first);
+  if (names.includes(first)) await openSource(first);
   else say('No lesson sources found.');
 } catch (error) { say(error.message); }
 void refreshFeedback();

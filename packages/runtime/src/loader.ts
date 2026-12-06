@@ -1,3 +1,4 @@
+import { prepareLesson } from './simulation-hooks.js';
 import { checkManifestAgainstLesson, decodeLessonStrict, validateManifest, type LessonManifest } from '@vession/codec';
 import { PROTOCOL_SUPPORT, VessionError, checkCompatibility, type IrLesson, type RuntimeSupport } from '@vession/protocol';
 
@@ -208,6 +209,7 @@ export class LessonLoader {
       manifest.canonical.sha256, manifest.canonical.sizeBytes, '/canonical', signal,
     );
     const lesson = decodeLessonStrict(bytes);
+    await prepareLesson(lesson);
     const mismatches = checkManifestAgainstLesson(manifest, lesson, manifest.canonical.sha256, bytes.length);
     if (mismatches.length) {
       throw new VessionError('INTEGRITY_MISMATCH', '/manifest', 'Manifest does not describe this lesson', mismatches);

@@ -70,13 +70,14 @@ const measure = (url, playSeconds, seeks, rate) => `(async () => {
   window.addEventListener('error', e => out.errors.push(String(e.message)));
   const heap = () => performance.memory ? Math.round(performance.memory.usedJSHeapSize / 1048576 * 10) / 10 : null;
   const { decodeLessonStrict } = await import('@vession/codec');
-  const { mountPlayer } = await import('@vession/player');
+  const { mountPlayer, prepareLesson } = await import('@vession/player');
   const host = document.getElementById('player');
   host.addEventListener('error', e => out.errors.push(String(e.detail && e.detail.message)));
   const bytes = new Uint8Array(await (await fetch(${JSON.stringify(url)})).arrayBuffer());
   out.heapBeforeMb = heap();
   let t = performance.now();
   const lesson = decodeLessonStrict(bytes);
+  await prepareLesson(lesson);
   out.decodeMs = +(performance.now() - t).toFixed(2);
   t = performance.now();
   const player = mountPlayer(host, lesson);

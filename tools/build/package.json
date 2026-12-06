@@ -4,13 +4,18 @@
   "private": true,
   "description": "The `vession` command-line tool: validate, compile, inspect and stats. Node-only development tooling; never shipped.",
   "type": "module",
-  "bin": { "vession": "./dist/cli.js" },
+  "bin": {
+    "vession": "./dist/cli.js"
+  },
   "main": "./dist/main.js",
   "types": "./dist/main.d.ts",
-  "scripts": { "build": "tsc -b" },
+  "scripts": {
+    "build": "tsc -b"
+  },
   "dependencies": {
     "@vession/authoring": "0.1.0",
     "@vession/codec": "0.1.0",
-    "@vession/protocol": "0.1.0"
+    "@vession/protocol": "0.1.0",
+    "@vession/runtime": "0.1.0"
   }
 }

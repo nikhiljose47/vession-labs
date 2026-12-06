@@ -21,6 +21,7 @@ export interface CommandOptions {
   optional?: string;
   optimize: boolean;
   reps?: string;
+  profile?: string;
 }
 
 export function emit(io: Io, json: boolean, data: unknown, lines: readonly string[]): void {

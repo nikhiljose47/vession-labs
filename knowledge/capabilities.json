@@ -50,7 +50,9 @@
     "pose3d",
     "env3d",
     "particles3d",
-    "linkage3d"
+    "linkage3d",
+    "skin3d",
+    "deformcache1"
   ],
   "mandatory": [
     "core2d",

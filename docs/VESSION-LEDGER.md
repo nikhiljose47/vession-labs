@@ -77,6 +77,8 @@ Rows N0–N4 predate this list and may be out of date; image composition, 3D cam
 
 Existing decisions remain in [docs/decisions](decisions/). The supplied agent rules and [ADR 0001](decisions/0001-adr-process.md) require standalone ADRs for wire changes, browser runtime dependencies and specification deviations. This ledger does not waive those rules or authorize a wire change.
 
+- Amateur phase (2026-12-06, uncommitted): AM01 PARTIAL, AM02 PARTIAL (worktree `../vession-A`, branch `am02-rigid`), AM03-AM13 NOT STARTED. Details, KAI decisions and owed ADRs: [docs/amateur/HANDOVER.md](amateur/HANDOVER.md). No release or verification claim.
+
 ## Release gates
 
 | Gate | Result | Evidence |

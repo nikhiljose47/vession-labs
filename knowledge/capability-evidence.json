@@ -529,6 +529,20 @@
         "packages/authoring/test/mechanism3d.test.ts"
       ],
       "fixtures": []
+    },
+    {
+      "capability": "skin3d",
+      "mandatory": false,
+      "status": "unreferenced",
+      "tests": [],
+      "fixtures": []
+    },
+    {
+      "capability": "deformcache1",
+      "mandatory": false,
+      "status": "unreferenced",
+      "tests": [],
+      "fixtures": []
     }
   ]
 }

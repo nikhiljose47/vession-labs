@@ -7,7 +7,7 @@ import { AnnotationLayer } from './annotate.js';
 import { createGeometryPreview } from './geometry-preview.js';
 import type { AudioResolver, VoiceMode } from './narration.js';
 import { LazyNarration } from './lazy-narration.js';
-import { ThreeControls } from './three-controls.js';
+import { LazyThreeControls } from './lazy-three-controls.js';
 import { SpatialControls } from './spatial-controls.js';
 import { ensureSimulationModule, extractGlbModel, ledger, prepareLesson, sampleObject, type GlbModel } from '@vession/runtime';
 import { ObjectType, AssetKind, SpatialGenerator, type CborValue } from '@vession/protocol';
@@ -59,6 +59,8 @@ export interface PlayerOptions {
   onWorld?: (world: Readonly<Record<string, WorldTransformLike>>, tick: number) => void;
   /** Opt in to GPU drawing of Pure 3D scenes: a loader for the adapter module. Absent, the vector picture is always used. */
   loadGpu?: () => Promise<GpuModuleLike>;
+  /** AM12: initial rendering quality chosen by the host (see `chooseQuality`). Fidelity and GPU use only; never simulation. */
+  quality?: { fidelity: 'standard' | 'high'; useGpu: boolean };
   /**
    * C02, opt-in: keep GPU-drawn 3D inside the board rectangle, as the vector picture already is, so a letterboxed stage
    * never shows 3D beside a split-screen panel. Default false (the earlier full-stage GPU drawing).
@@ -106,7 +108,7 @@ export class VessionPlayer {
   private readonly instanceId = ++nextPlayerId;
   private readonly readingText: HTMLElement;
   private readingSignature = '';
-  private readonly three: ThreeControls;
+  private readonly three: LazyThreeControls;
   private readonly spatialControls: SpatialControls;
   private readonly spatialMeshes: SpatialMeshCache = new Map();
   private readonly spatialModels = new Map<number, GlbModel>();
@@ -204,10 +206,11 @@ export class VessionPlayer {
     this.loadWorld = options.loadWorld;
     this.onWorld = options.onWorld;
     this.clipSpatialToBoard = options.clipSpatialToBoard === true;
-    this.three = new ThreeControls(host.ownerDocument, () => {
+    this.three = new LazyThreeControls(host.ownerDocument, () => {
       this.draw(this.controller.frame(this.nowMs()));
     });
     this.spatialControls = new SpatialControls(host.ownerDocument, () => this.drawCurrent());
+    if (options.quality) this.spatialControls.applyQuality(options.quality.fidelity, options.quality.useGpu);
     this.narration = new LazyNarration(host.ownerDocument, lesson, options.resolveAudioAsset, (message) => {
       narrationStatus.textContent = message;
       this.dispatch('narrationstatus', { message });
@@ -526,7 +529,7 @@ export class VessionPlayer {
     if (this.destroyed) return;
     this.destroyed = true;
     this.annotation?.destroy();
-    this.three.clear();
+    this.three.destroy();
     this.spatialControls.clear();
     this.spatialMeshes.clear();
     ledger.setLive('spatial-mesh-cache', 0);

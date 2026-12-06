@@ -38,12 +38,13 @@
     <script type="module">
       import { decodeLessonStrict } from '@vession/codec';
       import { mountPlayer, prepareLesson } from '@vession/player';
+      import { planRuntime, planScenes, SelectiveHost, chooseQuality, detectDevice } from '@vession/runtime';
 
       // Opt in to the optional GPU adapter (ADR 0065); a host that omits this keeps the vector picture.
-      const loadGpu = () => import('@vession/gpu3d');
+      const gpuLoader = () => import('@vession/gpu3d');
       // ADR 0075, experimental and host-driven: `?world=1` loads the world coordinator (analytic rigid rotation + anchor). Absent, it is never imported.
       const worldOn = new URLSearchParams(location.search).has('world');
-      const loadWorld = worldOn ? async () => { const m = await import('@vession/runtime/world'); return { createDriver: () => m.createRotationDriver() }; } : undefined;
+      const worldLoader = worldOn ? async () => { const m = await import('@vession/runtime/world'); return { createDriver: () => m.createRotationDriver() }; } : undefined;
       const onWorld = worldOn ? (w, tick) => {
         document.getElementById('world').hidden = false;
         const set = (id, t) => { const e = document.getElementById(id); e.setAttribute('cx', t.px); e.setAttribute('cy', t.pz); };
@@ -81,16 +82,25 @@ tag    x ${w.tag.px.toFixed(3)} y ${w.tag.py.toFixed(3)} z ${w.tag.pz.toFixed(3)
         const response = await fetch(bundleRoot ? `${bundleRoot}/lesson.ves` : rapidRef ? rapidRef : graph ? '/local/graph-classification.ves' : motion ? '/local/motion-solids-demo.ves' : geometry ? '/local/geometry-explorers.ves' : '/packages/test-fixtures/golden/v1/minimal.ves');
         if (!response.ok) throw new Error(`Could not load lesson fixture (${response.status})`);
         const lesson = decodeLessonStrict(new Uint8Array(await response.arrayBuffer()));
+        // AM12: only modules the decoded content needs can be requested; `window.__loads` exposes request/initialization counters.
+        const plan = planRuntime(lesson);
+        if (worldOn && !plan.modules.includes('rigid')) plan.modules.push('rigid'); // explicit host opt-in (ADR 0075 demo)
+        const selective = new SelectiveHost(plan, { gpu3d: gpuLoader, ...(worldLoader ? { rigid: worldLoader } : {}) }, planScenes(lesson));
+        const loadGpu = selective.loadGpu, loadWorld = selective.loadWorld;
+        const q = chooseQuality(plan, 'auto', detectDevice(window));
+        const quality = { fidelity: q.fidelity, useGpu: q.useGpu };
+        window.__loads = { plan, quality: q, counters: selective.counters, selective };
         if (new URLSearchParams(location.search).has('component')) {
           await import('../../packages/player/dist/register.js');
           player = document.createElement('vession-player');
-          player.configure({ reducedMotion: true, loadGpu });
+          player.configure({ reducedMotion: true, loadGpu, quality });
           host.append(player);
           await player.load(lesson);
         } else {
           await prepareLesson(lesson);
-          player = mountPlayer(host, lesson, { loadGpu, ...(loadWorld ? { loadWorld, onWorld } : {}), annotation: true, ...(resolveAudioAsset ? { resolveAudioAsset, resolveModelAsset: resolveAudioAsset, resolveImageAsset: resolveAudioAsset } : {}) });
+          player = mountPlayer(host, lesson, { loadGpu, quality, ...(loadWorld ? { loadWorld, onWorld } : {}), annotation: true, ...(resolveAudioAsset ? { resolveAudioAsset, resolveModelAsset: resolveAudioAsset, resolveImageAsset: resolveAudioAsset } : {}) });
         }
+        selective.attach(host);
         message.textContent = 'Ready. Start playback with the Play button. This demo loads no external assets.';
         host.addEventListener('error', (event) => {
           const detail = event.detail;

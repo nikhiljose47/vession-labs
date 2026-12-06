@@ -13,6 +13,8 @@ export const CAPABILITIES = [
   'model3dpbr',
   'pose3d', 'env3d', 'particles3d',
   'linkage3d',
+  // AM12 (KAI-approved): skeletal skinning and cached deformation. `skin3d` is derived from content (ADR 0081, MODEL v3 / CLIP track); `deformcache1` is declared only (no derivation or decoder yet), so no lesson uses it.
+  'skin3d', 'deformcache1',
 ] as const;
 
 export type Capability = (typeof CAPABILITIES)[number];
@@ -24,3 +26,28 @@ export const MANDATORY_CAPABILITIES: readonly Capability[] = ['core2d', 'respons
 export const OPTIONAL_CAPABILITIES: readonly Capability[] = ['audio-tts'];
 
 export const isCapability = (s: string): s is Capability => (CAPABILITIES as readonly string[]).includes(s);
+
+/** Deterministic dependency DAG (capability -> prerequisites). Shared by the build router and the runtime plan. */
+export const CAPABILITY_DEPENDENCIES: Readonly<Record<string, readonly string[]>> = {
+  math: ['core2d'], images: ['core2d'], motion2: ['core2d'], interaction2: ['interaction'],
+  spatial3d: ['primitive3d'], camera3d: ['spatial3d'], label3d: ['spatial3d'], cutaway3d: ['spatial3d'], anchor3d: ['spatial3d'], instance3d: ['spatial3d'],
+  model3dpbr: ['model3d'], pose3d: ['rig1', 'spatial3d'], env3d: ['spatial3d'], particles3d: ['spatial3d'], linkage3d: ['assemblies', 'spatial3d'],
+  skin3d: ['model3d', 'spatial3d'], deformcache1: ['spatial3d'],
+};
+
+/** Expand the dependency closure deterministically; throws on an unknown capability or a cycle (fail closed). */
+export function capabilityClosure(required: readonly string[], deps: Readonly<Record<string, readonly string[]>> = CAPABILITY_DEPENDENCIES): string[] {
+  const out = new Set<string>(MANDATORY_CAPABILITIES);
+  const stack: string[] = [];
+  const visit = (c: string): void => {
+    if (!isCapability(c)) throw new Error(`unknown capability ${c}`);
+    if (stack.includes(c)) throw new Error(`dependency cycle: ${[...stack, c].join(' -> ')}`);
+    if (out.has(c) && !(c in deps)) return;
+    stack.push(c);
+    for (const d of deps[c] ?? []) visit(d);
+    stack.pop();
+    out.add(c);
+  };
+  for (const c of [...required].sort()) visit(c);
+  return [...out].sort();
+}

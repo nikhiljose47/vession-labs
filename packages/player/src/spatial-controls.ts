@@ -10,9 +10,17 @@ export class SpatialControls {
   fidelity: 'standard' | 'high' = 'high';
   private readonly quality: HTMLInputElement;
   private readonly qualityNote: HTMLElement;
+  private fidelitySelect: HTMLSelectElement | null = null;
   private sceneId: number | null = null;
   private readonly yaw: HTMLInputElement;
   private readonly pitch: HTMLInputElement;
+
+  /** AM12: apply a runtime quality choice (rendering fidelity and GPU use only; never lesson state). The learner may still change it. */
+  applyQuality(fidelity: 'standard' | 'high', useGpu: boolean): void {
+    this.fidelity = fidelity; this.useGpu = useGpu;
+    if (this.fidelitySelect) this.fidelitySelect.value = fidelity;
+    this.quality.checked = useGpu;
+  }
 
   constructor(doc: Document, private readonly redraw: () => void) {
     this.node = doc.createElement('section');
@@ -40,6 +48,7 @@ export class SpatialControls {
       option.value = value; option.textContent = text;
       select.append(option);
     }
+    this.fidelitySelect = select;
     select.addEventListener('change', () => { this.fidelity = select.value === 'standard' ? 'standard' : 'high'; this.redraw(); });
     level.append('3D detail ', select);
     this.yaw = range('Turn left and right', 180);

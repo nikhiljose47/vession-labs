@@ -6,7 +6,8 @@ export const VOCAB_VERSION = 1;
 export type Role = 'owner' | 'contributor' | 'reviewer' | 'publisher' | 'evaluator' | 'public';
 export interface Actor { id: string; roles: Role[] }
 const has = (a: Actor, ...r: Role[]): boolean => a.roles.some((x) => x === 'owner' || r.includes(x));
-export interface Rights { creator: string; license: string; permittedUses: Use[]; evidence: string }
+/** `providers` is the explicit external-AI allowlist (default deny): "external-provider" use alone never authorises a provider. */
+export interface Rights { creator: string; license: string; permittedUses: Use[]; evidence: string; providers?: string[] }
 export type Use = 'reference' | 'commercial-playback' | 'redistribution' | 'modification' | 'training' | 'external-provider';
 export interface Stored { record: KnowledgeRecord; rights?: Rights; version: number; approvals: string[] }
 export interface AuditEvent { at: string; actor: string; recordKey: string; from: ReviewState | 'none'; to: ReviewState | 'none'; reason: string }
@@ -24,7 +25,7 @@ const TRANSITIONS: Record<string, { to: ReviewState; roles: Role[] }[]> = {
 };
 
 export class StoreError extends Error { constructor(public code: string, msg: string) { super(msg); } }
-export interface Query { kind?: string; capabilities?: string[]; domain?: string; language?: string; tags?: string[]; text?: string; use: Use; limit?: number; offset?: number }
+export interface Query { provider?: string; kind?: string; capabilities?: string[]; domain?: string; language?: string; tags?: string[]; text?: string; use: Use; limit?: number; offset?: number }
 
 /** Storage-independent repository contract; other modules depend on this, never on the JSON file. */
 export interface KnowledgeRepository {
@@ -235,6 +236,7 @@ export class IntelligenceStore implements KnowledgeRepository {
       const r = s.record;
       if (r.reviewState !== 'published') skip('not-published');
       else if (!s.rights?.permittedUses.includes(q.use)) skip('rights-' + q.use);
+      else if (q.use === 'external-provider' && (q.provider === undefined || !s.rights.providers?.includes(q.provider))) skip('provider-not-allowlisted');
       else if (q.kind && r.kind !== q.kind) skip('kind');
       else if (q.domain && r.domain !== q.domain) skip('domain');
       else if (q.language && r.language !== q.language) skip('language');

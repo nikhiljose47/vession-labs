@@ -48,3 +48,4 @@ export { GLB_LIMITS, GLB_TEXTURED_LIMITS, inspectGlb, extractGlbModel, type GlbJ
 export { cutCap } from './spatial/cap.js';
 export { spatialParticlesAt, type SpatialParticleGroup } from './spatial/particles.js';
 export { configureMathTypesetter, type MathTypesetter } from './render/math.js';
+export * from './selective.js';

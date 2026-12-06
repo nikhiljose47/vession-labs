@@ -28,6 +28,7 @@ table{border-collapse:collapse;width:100%}td,th{border-bottom:1px solid #e3eaf8;
 
 <section aria-labelledby="h-ed"><h2 id="h-ed">Guided record editor</h2>
 <label for="kind">Bank / kind</label><select id="kind"></select>
+<div id="kguide" role="status"></div>
 <label for="rid">Record id (lowercase, a-z 0-9 . _ -)</label><input id="rid" placeholder="spur-gear-20t">
 <label for="name">Name</label><input id="name">
 <label for="aliases">Aliases (comma separated)</label><input id="aliases">
@@ -45,6 +46,8 @@ table{border-collapse:collapse;width:100%}td,th{border-bottom:1px solid #e3eaf8;
 <label for="source">Source and creator</label><input id="source" value="original work">
 <label for="license">License / permission evidence</label><input id="license" placeholder="e.g. authored by me for Vession">
 <fieldset><legend>Permitted uses</legend><div id="uses"></div></fieldset>
+<label><input type="checkbox" id="privonly" style="width:auto"> Private only: never leave Vession (reference use only, no provider)</label>
+<label for="providers">External AI providers allowed to receive this record (comma separated ids; empty = none, default deny)</label><input id="providers" placeholder="manual-copy">
 <label for="img">Reference image (PNG, optional)</label><input id="img" type="file" accept="image/png">
 <div id="editing" aria-live="polite">New record</div>
 <div><button id="newrec" type="button">New record</button><button id="save" type="button">Save draft</button><button id="submit" type="button">Submit for review</button></div>
@@ -83,8 +86,19 @@ table{border-collapse:collapse;width:100%}td,th{border-bottom:1px solid #e3eaf8;
 <h3>Revisions</h3><div id="revs"></div>
 <h3>Report a correction</h3>
 <label for="cfail">What failed (observed in generation or playback)</label><input id="cfail">
+<label for="cclass">Error class</label><select id="cclass"><option>geometry</option><option>motion</option><option>rights</option><option>layout</option><option>scientific</option><option selected>unsupported</option><option>performance</option></select>
 <button id="corr" type="button">Create correction record for the open record</button>
 <div id="rvmsg" class="err" role="alert"></div></section>
+
+<section aria-labelledby="h-op"><h2 id="h-op">Daily operations</h2>
+<h3>Assignments</h3>
+<label for="afam">Family (a tag or domain)</label><input id="afam" placeholder="rigid mechanisms"><label for="aperson">Contributor id</label><input id="aperson"><label for="anote">Note</label><input id="anote">
+<button id="assign" type="button">Assign (owner)</button><button id="alist" type="button">Show assignments</button><pre id="aout">No assignments loaded.</pre>
+<h3>Revision comparison</h3><button id="cmp" type="button">Compare open record with its previous revision</button><pre id="cmpout">Open a record with revision 2 or later.</pre>
+<h3>Import drafts from JSON</h3>
+<label for="imp">JSON list of {"record": {...}, "rights": {...}} (up to 50 rows; drafts only)</label><textarea id="imp" rows="4"></textarea>
+<button id="impdry" type="button">Dry run</button><button id="imprun" type="button">Create drafts</button><pre id="impout">Nothing imported. Import never publishes and never overwrites.</pre>
+<h3>Review and quality metrics</h3><button id="met" type="button">Show metrics (owner, reviewer, publisher)</button><pre id="metout">Not loaded.</pre></section>
 
 <section aria-labelledby="h-as"><h2 id="h-as">Assets (PNG and GLB)</h2>
 <p>New files arrive quarantined. A reviewer other than the submitter approves; a publisher publishes (needs commercial playback permission) or revokes. Public playback also needs redistribution permission.</p>
@@ -102,6 +116,15 @@ table{border-collapse:collapse;width:100%}td,th{border-bottom:1px solid #e3eaf8;
 <label for="gtext">Request</label><textarea id="gtext" rows="2"></textarea>
 <label for="gmode">Mode</label><select id="gmode"><option value="auto">auto</option><option value="2d">2D only</option><option value="3d">basic 3D</option></select>
 <button id="gen" type="button">Build scoped prompt</button><button id="copy" type="button">Copy prompt</button>
-<pre id="gout">No provider is configured or contacted. The prompt is built locally for you to copy.</pre></section>
+<pre id="gout">No provider is configured or contacted. The prompt is built locally for you to copy.</pre>
+<label for="gresp">Paste the AI reply to check it (strict parser, scan, real compiler, profile)</label><textarea id="gresp" rows="4"></textarea>
+<button id="gimport" type="button">Check pasted reply</button>
+<pre id="gimp">Nothing checked yet. A passing reply is still unreviewed.</pre>
+<details><summary>Server provider (optional; off unless the server policy enables it)</summary>
+<label for="gtier">Model tier (explicit; never escalates by itself)</label><select id="gtier"><option value="economical">economical</option><option value="complex">complex</option><option value="advanced">advanced</option></select>
+<label><input type="checkbox" id="gmock"> Use the labelled mock (no network)</label>
+<label><input type="checkbox" id="gconfirm"> I choose to send this request to the configured provider</label>
+<label for="gmockreply">Mock reply (mock only)</label><textarea id="gmockreply" rows="2"></textarea>
+<button id="grun" type="button">Run provider path</button><pre id="grunout">Not run.</pre></details></section>
 </main>
 <script src="/intelligence.js"></script></body></html>

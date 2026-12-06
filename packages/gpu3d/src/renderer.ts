@@ -1,6 +1,6 @@
 import {
   ACESFilmicToneMapping, AmbientLight, BufferGeometry, DirectionalLight, Float32BufferAttribute, Group, HemisphereLight,
-  Box3, Color, DoubleSide, MeshBasicMaterial, MeshPhysicalMaterial, Matrix4, Mesh, Plane, type Side, type Object3D, PCFSoftShadowMap, PerspectiveCamera, PlaneGeometry, ShadowMaterial, Scene, SRGBColorSpace,
+  Box3, Color, DynamicDrawUsage, BufferAttribute, DoubleSide, MeshBasicMaterial, MeshPhysicalMaterial, Matrix4, Mesh, Plane, type Side, type Object3D, PCFSoftShadowMap, PerspectiveCamera, PlaneGeometry, ShadowMaterial, Scene, SRGBColorSpace,
   Sphere, Vector3, WebGLRenderer, PMREMGenerator, OrthographicCamera, type Material, type Texture,
 } from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
@@ -47,7 +47,21 @@ const LIGHTING = {
   explainer: { environment: 0.8, hemisphere: 0.6, ambient: 0.14, key: 2.0, exposure: 1.02, fill: 0.7, rim: 0.9 },
 } as const;
 
+/**
+ * ADR 0080: renderer-neutral cached vertices for a spatial object. The host supplies it; this package imports nothing of the
+ * deformation module, so lessons without deformation never load it. Positions are object-local (the object's world transform still applies).
+ */
+export interface DeformationSource {
+  has(asset: number): boolean;
+  topology(asset: number): { meshId: string; vertexCount: number; indices: Uint16Array } | null;
+  sample(asset: number, tick: number): { positions: Float32Array; normals: Float32Array } | null;
+}
+export const DEFORM_LIMITS = { vertices: 2000, indices: 12000 } as const;
+interface Deforming { asset: number; geometry: BufferGeometry; position: BufferAttribute; normal: BufferAttribute; count: number; mesh: Mesh }
+
 export interface GpuRendererOptions {
+  /** Cached deformation (ADR 0080). Absent: nothing deforms. An object listed here is drawn from its own mutable buffers, never from shared static geometry. */
+  deformation?: DeformationSource;
   /** Highest canvas pixels per CSS pixel; 2 unless a host (video export) asks for more. Never above the device's limit. */
   maxPixelRatio?: number;
   /** Trade a little resolution and shadow detail for frame rate when playback is slow. Default true; off for video export. */
@@ -56,9 +70,11 @@ export interface GpuRendererOptions {
   lighting?: GpuLighting;
   /** Resolves a model asset index to its bytes (verified by the host). Absent: models are shown as fitted boxes. */
   resolveModel?: ModelResolver;
+  /** Joint budget profile for skinned models: over it, a skeleton is drawn as bone lines (schematic), never truncated. Default desktop. */
+  skinProfile?: 'mobile' | 'desktop';
   /** Called when an asynchronous model finishes or fails, so the host can redraw. */
   onModelChange?: () => void;
-  /** Receives one short sentence when a model is refused. */
+  /** Receives one short sentence when a model or deforming mesh is refused. */
   onWarning?: (message: string) => void;
 }
 
@@ -127,6 +143,9 @@ export class GpuSpatialRenderer {
   private readonly surfaces = new Map<string, SharedSurface>();
   private readonly meshCache: SpatialMeshCache = new Map();
   private readonly models: ModelLibrary;
+  private readonly deformation: DeformationSource | undefined;
+  private readonly onWarning: ((message: string) => void) | undefined;
+  private readonly deforming = new Map<number, Deforming>();
   private fittedScene: number | null = null;
   private readonly sections = new Map<number, Mesh>();
   private readonly highlights = new Map<number, MeshPhysicalMaterial>();
@@ -147,6 +166,7 @@ export class GpuSpatialRenderer {
   private lit = false;
 
   constructor(host: HTMLElement, options: GpuRendererOptions = {}) {
+    this.deformation = options.deformation; this.onWarning = options.onWarning;
     const doc = host.ownerDocument;
     const light = LIGHTING[options.lighting ?? 'studio'];
     this.studio = light;
@@ -196,6 +216,7 @@ export class GpuSpatialRenderer {
 
     this.models = new ModelLibrary({
       plainGlass: this.adaptive,
+      ...(options.skinProfile ? { skinProfile: options.skinProfile } : {}),
       ...(options.resolveModel ? { resolve: options.resolveModel } : {}),
       onChange: () => options.onModelChange?.(),
       ...(options.onWarning ? { onWarning: options.onWarning } : {}),
@@ -268,6 +289,7 @@ export class GpuSpatialRenderer {
     }
 
     this.syncObjects(o.spatial, frame);
+    this.deform(o.tick);
     this.pose(frame);
     this.highlight(frame);
     this.caps(frame);
@@ -346,7 +368,7 @@ export class GpuSpatialRenderer {
       const material = spatial.objects.get(obj.id)?.material;
       const tint = SPATIAL_TINTS[index % SPATIAL_TINTS.length]!;
       const surfaceKey = material ? `m${Object.values(material).join(',')}` : `t${tint.join(',')}`;
-      const key = `${obj.generator}.${obj.generatorVersion}:${obj.params.join(',')}|${surfaceKey}|${obj.generator === SpatialGenerator.MODEL ? this.models.stateOf(obj.params[0]!) : ''}`;
+      const key = `${obj.generator}.${obj.generatorVersion}:${obj.params.join(',')}|${surfaceKey}|${obj.generator === SpatialGenerator.MODEL ? (obj.generatorVersion === 4 ? (this.deformation?.has(obj.params[0]!) ? 'deform' : 'nodeform') : this.models.stateOf(obj.params[0]!)) : ''}`;
       const placed = this.objects.get(obj.id);
       if (placed && placed.key === key) return;
       if (placed) this.release(obj.id, placed);
@@ -362,7 +384,9 @@ export class GpuSpatialRenderer {
       shared.users++;
       const surface = shared.material;
       try {
-        if (obj.generator === SpatialGenerator.MODEL) this.models.attach(root, obj, material ? surface : null, this.meshCache);
+        const topo = obj.generator === SpatialGenerator.MODEL && obj.generatorVersion === 4 ? this.deformation?.topology(obj.params[0]!) ?? null : null;
+        if (obj.generator === SpatialGenerator.MODEL && obj.generatorVersion === 4) { if (topo) this.attachDeforming(obj.id, obj.params[0]!, root, surface, topo); else this.attachFallbackBox(root, obj); }
+        else if (obj.generator === SpatialGenerator.MODEL) this.models.attach(root, obj, material ? surface : null, this.meshCache);
         else {
           for (const part of buildSpatialMesh(obj.generator, obj.generatorVersion, obj.params, this.meshCache).parts) {
             const mesh = new Mesh(geometryOf(part.mesh), surface);
@@ -373,7 +397,7 @@ export class GpuSpatialRenderer {
             root.add(mesh);
           }
         }
-      } catch { /* A lesson that passed the validator cannot reach this; a damaged one draws nothing. */ }
+      } catch (error) { /* A lesson that passed the validator cannot reach this; a damaged one draws nothing. */ if (obj.generator === SpatialGenerator.MODEL && obj.generatorVersion === 4) this.onWarning?.(`A deforming mesh was not drawn: ${error instanceof Error ? error.message : "unknown"}.`); }
       this.scene.add(root);
       this.objects.set(obj.id, { root, material: surface, key, surfaceKey });
     });
@@ -382,8 +406,49 @@ export class GpuSpatialRenderer {
     }
   }
 
+  /** One mesh with this object's own geometry and typed arrays (allocated once, rewritten in place each frame). Fixed topology, bounded size. */
+  private attachDeforming(id: number, asset: number, root: Group, surface: Material, topo: { meshId: string; vertexCount: number; indices: Uint16Array }): void {
+    const n = topo.vertexCount;
+    if (!Number.isInteger(n) || n < 3 || n > DEFORM_LIMITS.vertices || topo.indices.length < 3 || topo.indices.length > DEFORM_LIMITS.indices || topo.indices.length % 3 !== 0 || topo.indices.some((i) => i >= n)) {
+      this.onWarning?.(`The deforming mesh ${topo.meshId.slice(0, 40)} was refused: bad topology or size.`); return;
+    }
+    const geometry = new BufferGeometry();
+    const position = new BufferAttribute(new Float32Array(n * 3), 3); position.setUsage(DynamicDrawUsage);
+    const normal = new BufferAttribute(new Float32Array(n * 3), 3); normal.setUsage(DynamicDrawUsage);
+    geometry.setAttribute('position', position); geometry.setAttribute('normal', normal);
+    geometry.setIndex(new BufferAttribute(Uint16Array.from(topo.indices), 1));
+    const own = surface.clone(); own.side = DoubleSide; singlePass(own); // own material: a sheet is seen from both sides and the shared one stays untouched
+    const mesh = new Mesh(geometry, own); mesh.userData = { ownMaterial: true, side: DoubleSide }; // `cut` restores this side
+    mesh.matrixAutoUpdate = false; mesh.castShadow = true; mesh.receiveShadow = true; mesh.frustumCulled = false; mesh.visible = false;
+    root.add(mesh);
+    this.deforming.set(id, { asset, geometry, position, normal, count: n, mesh });
+  }
+
+  /** Cache not loaded (or refused): the fitted translucent box the vector renderer also draws, never a silent nothing. */
+  private attachFallbackBox(root: Group, obj: SpatialObjectFrame): void {
+    const part = buildSpatialMesh(obj.generator, obj.generatorVersion, obj.params, this.meshCache).parts[0]; if (!part) return;
+    const g = new BufferGeometry(); g.setAttribute('position', new Float32BufferAttribute(part.mesh.positions, 3)); g.setAttribute('normal', new Float32BufferAttribute(part.mesh.normals, 3));
+    const box = new Mesh(g, new MeshPhysicalMaterial({ color: 0x8895a7, transparent: true, opacity: 0.35, roughness: 0.6, depthWrite: false }));
+    box.matrixAutoUpdate = false; box.userData['ownMaterial'] = true; box.matrix.fromArray(composeMat4(part.position, part.quaternion, part.scale)); root.add(box);
+  }
+
+  /** Rewrite every deforming object's buffers from the authoritative tick. A tick outside the cache hides the object (no extrapolation). */
+  private deform(tick: number): void {
+    if (!this.deformation) return;
+    for (const d of this.deforming.values()) {
+      const s = this.deformation.sample(d.asset, tick);
+      if (!s || s.positions.length !== d.count * 3 || s.normals.length !== d.count * 3) { d.mesh.visible = false; continue; }
+      (d.position.array as Float32Array).set(s.positions); (d.normal.array as Float32Array).set(s.normals);
+      d.position.needsUpdate = true; d.normal.needsUpdate = true;
+      d.geometry.computeBoundingSphere(); d.geometry.computeBoundingBox();
+      d.mesh.visible = true;
+    }
+  }
+
   private release(id: number, placed: Placed): void {
+    const d = this.deforming.get(id); if (d) { d.geometry.dispose(); this.deforming.delete(id); }
     this.scene.remove(placed.root);
+    this.models.releaseRig(placed.root);
     // Materials a cutaway cloned belong to this object alone.
     placed.root.traverse((child: Object3D) => {
       const mesh = child as Mesh;
@@ -412,6 +477,8 @@ export class GpuSpatialRenderer {
       placed.root.matrix.fromArray(m);
       placed.root.matrixWorldNeedsUpdate = true;
       placed.root.visible = visible(id);
+      const objectFrame = byId.get(id);
+      if (objectFrame?.generator === SpatialGenerator.MODEL && objectFrame.generatorVersion === 3) this.models.pose(placed.root, objectFrame);
       this.cut(placed.root, byId.get(id)?.cut);
     }
     this.scene.updateMatrixWorld(true);

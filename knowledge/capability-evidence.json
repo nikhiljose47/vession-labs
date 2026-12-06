@@ -3,8 +3,8 @@
   "rule": "quoted-name-reference-v2",
   "disclaimer": "Name references only. Not proof a test ran, passed or exercises the capability; a person reviews the listed files.",
   "summary": {
-    "total": 46,
-    "referenced": 31,
+    "total": 48,
+    "referenced": 33,
     "unreferenced": [
       "audio-tts",
       "solids2",
@@ -454,7 +454,8 @@
       "tests": [
         "packages/authoring/test/semantic-validation.test.ts",
         "packages/authoring/test/spatial-gpu.test.ts",
-        "packages/authoring/test/spatial-wire.test.ts"
+        "packages/authoring/test/spatial-wire.test.ts",
+        "packages/runtime/test/world-clock.test.ts"
       ],
       "fixtures": []
     },
@@ -533,15 +534,20 @@
     {
       "capability": "skin3d",
       "mandatory": false,
-      "status": "unreferenced",
-      "tests": [],
+      "status": "referenced",
+      "tests": [
+        "packages/authoring/test/deformcache1.test.ts",
+        "packages/authoring/test/skin3d.test.ts"
+      ],
       "fixtures": []
     },
     {
       "capability": "deformcache1",
       "mandatory": false,
-      "status": "unreferenced",
-      "tests": [],
+      "status": "referenced",
+      "tests": [
+        "packages/authoring/test/deformcache1.test.ts"
+      ],
       "fixtures": []
     }
   ]

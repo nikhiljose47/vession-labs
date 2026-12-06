@@ -24,8 +24,13 @@ export const SpatialProjection = { PERSPECTIVE: 0, ORTHOGRAPHIC: 1 } as const;
  * CUT slices that object with an animated plane (`cutaway3d`).
  * CRANK moves a slider or swings a connecting rod exactly as an in-line crank-slider driven by a crank angle that runs
  * linearly from one value to another over the track (`linkage3d`, ADR 0069).
+ * CLIP plays one authored clip of a skinned model (`MODEL` version 3, capability `skin3d`) by absolute time: the pose is a pure
+ * function of the scene tick, so seeking and restarting need no state (ADR 0081).
  */
-export const SpatialTrackOp = { SPIN: 1, MOVE: 2, ORBIT: 3, SHOW: 4, HIDE: 5, CAMERA_MOVE: 6, CAMERA_FOCUS: 7, LABEL_PLACE: 8, CUT: 9, ROTATE: 10, CRANK: 11 } as const;
+export const SpatialTrackOp = { SPIN: 1, MOVE: 2, ORBIT: 3, SHOW: 4, HIDE: 5, CAMERA_MOVE: 6, CAMERA_FOCUS: 7, LABEL_PLACE: 8, CUT: 9, ROTATE: 10, CRANK: 11, CLIP: 12 } as const;
+
+/** `CLIP` modes: hold the last pose when the clip ends, or loop. */
+export const SpatialClipMode = { HOLD: 0, LOOP: 1 } as const;
 
 /** `CRANK` roles: 0 moves the target along the axis (the slider), 1 turns it about the axis (the connecting rod). */
 export const SpatialCrankRole = { SLIDER: 0, ROD: 1 } as const;
@@ -88,6 +93,15 @@ export const SPATIAL_LIMITS = {
    * cost are NOT measured; raise this only with a measurement.
    */
   maxTrianglesPerScene: 12_000,
+  /** Joints in one skinned model (`MODEL` version 3). A skeleton is never truncated to fit. */
+  maxSkinJoints: 128,
+  /** Aggregate skeleton budget of one scene: skinned objects and their joints summed. Each object owns a bone texture. */
+  maxSkinnedObjectsPerScene: 8,
+  maxSkinJointsPerScene: 256,
+  /** Clips a skinned model may carry, and the largest clip start offset (ms) and speed (milli-x). */
+  maxClipsPerModel: 64,
+  maxClipOffsetMs: 600_000,
+  maxClipSpeedMilli: 4000,
   /** Declared triangles of `MODEL` version 2 objects in one scene. Only the GPU adapter draws them (ADR 0068). */
   maxGpuModelTriangles: 500_000,
   /** Position and camera coordinates: +/-100 m. */
@@ -424,6 +438,30 @@ const MODEL_PBR_SPEC: GeneratorSpec = {
   radius: (p) => p[1]!,
 };
 
+/**
+ * `MODEL` version 3 (capability `skin3d`, ADR 0081): `[assetIndex, fitUm, triangles, joints]`. A GLB with one skin of at
+ * most 128 joints, up to four influences per vertex, embedded textures and animation clips. `joints` is the declared
+ * skeleton size; the loader refuses a file with a different count. Only the GPU adapter skins it; the vector board
+ * shows a fitted box. Triangles are charged to the GPU model budget.
+ */
+const MODEL_SKINNED_SPEC: GeneratorSpec = {
+  id: SpatialGenerator.MODEL, name: 'MODEL', version: 3, children: [],
+  check: (p) => exact(4, p) ?? (!inRange(p[0], 1, 128) ? 'asset must be a model asset index' : !inRange(p[1], 1, 400_000_000) ? 'fit must be up to 400 m' : !inRange(p[2], 1, L.maxGpuModelTriangles) ? `triangles must be 1..${L.maxGpuModelTriangles}` : !inRange(p[3], 1, L.maxSkinJoints) ? `joints must be 1..${L.maxSkinJoints}` : null),
+  cost: (p) => ({ triangles: 12, instances: 1, gpuTriangles: p[2]! }),
+  radius: (p) => p[1]!,
+};
+
+/**
+ * `MODEL` version 4 (capability `deformcache1`, ADR 0080): `[assetIndex, fitUm, triangles]` where the asset is a cached-deformation file
+ * (kind DEFORM). The SVG renderer draws a fitted box; only the GPU adapter draws the deforming surface. Triangles are charged to the GPU budget.
+ */
+const MODEL_DEFORM_SPEC: GeneratorSpec = {
+  id: SpatialGenerator.MODEL, name: 'MODEL', version: 4, children: [],
+  check: (p) => exact(3, p) ?? (!inRange(p[0], 1, 128) ? 'asset must be a deformation cache asset index' : !size(p[1]) ? 'fit must be 1..50 m' : !inRange(p[2], 1, 4000) ? 'triangles must be 1..4000' : null),
+  cost: (p) => ({ triangles: 12, instances: 1, gpuTriangles: p[2]! }),
+  radius: (p) => p[1]!,
+};
+
 /** The registry. A generator is identified by (id, version); an unknown pair is refused, never guessed. */
 export const SPATIAL_GENERATORS: Readonly<Record<number, GeneratorSpec>> = {
   [SpatialGenerator.GROUP]: GROUP_SPEC, [SpatialGenerator.BOX]: BOX_SPEC, [SpatialGenerator.SPHERE]: SPHERE_SPEC,
@@ -437,12 +475,14 @@ export const SPATIAL_GENERATORS: Readonly<Record<number, GeneratorSpec>> = {
 export function spatialGenerator(id: unknown, version: unknown): GeneratorSpec | undefined {
   const spec = isInt(id) ? SPATIAL_GENERATORS[id] : undefined;
   if (spec?.id === SpatialGenerator.MODEL && version === MODEL_PBR_SPEC.version) return MODEL_PBR_SPEC;
+  if (spec?.id === SpatialGenerator.MODEL && version === MODEL_SKINNED_SPEC.version) return MODEL_SKINNED_SPEC;
+  if (spec?.id === SpatialGenerator.MODEL && version === MODEL_DEFORM_SPEC.version) return MODEL_DEFORM_SPEC;
   return spec !== undefined && spec.version === version ? spec : undefined;
 }
 
 /** The ordered positional parameter shapes of `SPATIAL_TRACK`, per operation. */
 export const SPATIAL_TRACK_PARAMS: Readonly<Record<number, number>> = {
   [SpatialTrackOp.CAMERA_MOVE]: 7, [SpatialTrackOp.CAMERA_FOCUS]: 9,
-  [SpatialTrackOp.LABEL_PLACE]: 5, [SpatialTrackOp.CUT]: 5, [SpatialTrackOp.ROTATE]: 3, [SpatialTrackOp.CRANK]: 8,
+  [SpatialTrackOp.LABEL_PLACE]: 5, [SpatialTrackOp.CUT]: 5, [SpatialTrackOp.ROTATE]: 3, [SpatialTrackOp.CRANK]: 8, [SpatialTrackOp.CLIP]: 4,
   [SpatialTrackOp.SPIN]: 4, [SpatialTrackOp.MOVE]: 3, [SpatialTrackOp.ORBIT]: 4, [SpatialTrackOp.SHOW]: 0, [SpatialTrackOp.HIDE]: 0,
 };

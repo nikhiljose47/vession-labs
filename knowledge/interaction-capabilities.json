@@ -668,6 +668,13 @@
       "Old players without the template's own capability reject the manifest; projectile1 does not cover either motion"
     ]
   },
+  "spatialCachedDeformation": {
+    "status": "IMPLEMENTED",
+    "capability": "deformcache1",
+    "tested": "Experimental. Focused node checks (docs/amateur/examples/am06-check.mjs, am06-lesson-check.mjs: cache validation, sampling, compile/decode, rejections) and headless-Chrome software-WebGL playback and seek of one cloth flag. Vitest NOT yet written; hardware GPU, touch, mobile speed, screen readers and human visual review NOT RUN.",
+    "what": "MODEL version 4: a deformable surface whose vertices come from a SHA-256-addressed VDC1 cache (asset kind 4, mesh id in alt, length in durationTicks), sampled by absolute scene tick and drawn by the optional GPU adapter. A visual approximation, not material physics.",
+    "limits": "2000 vertices, 4000 triangles, at most 10 s, 30 samples/s, 4 MiB per cache; GPU only (the SVG board shows a fitted box); the cache starts at scene tick 0; no response to new forces, no collision, no editing; a host must opt in with loadDeform and a resolver or the lesson shows the box and an asset error."
+  },
   "particles": {
     "note": "The bounded particle and environment layer (ADR 0038). Decoration that sets a scene, never teaching: a student who cannot see it must lose nothing. It is NOT a physics engine, a fluid solver or a collision system, and it must never be advertised as one.",
     "status": "IMPLEMENTED",
@@ -718,6 +725,13 @@
     "tested": "Experimental. One headless Chrome GPU export of the automotive showcase, watched as stills. No new tests; devices and screen readers NOT RUN.",
     "what": "MODEL version 2: textured GLB drawn by the GPU adapter.",
     "limits": "20 MB per model, 60 MB per lesson, 500000 declared triangles a scene; SVG fallback shows a fitted box; no model animation."
+  },
+  "spatialSkinnedCharacters": {
+    "status": "IMPLEMENTED",
+    "capability": "skin3d",
+    "tested": "Experimental. Unit checks for validation, clip sampling, seek determinism and the resolver; one headless Chrome GPU session on a desktop GPU. Touch, devices, mobile speed and screen readers NOT RUN.",
+    "what": "MODEL version 3: one skinned GLB with bounded clips, drawn by the GPU adapter; CLIP tracks play a clip by absolute scene time (hold or loop, speed 0-4x).",
+    "limits": "128 joints (40 mobile, 80 desktop skinned profile, schematic bone lines above), 4 influences, 64 clips, 8 skinned models and 256 joints per scene; in place only; GPU only, the SVG board shows a fitted box; no IK, retargeting, blending or contact."
   },
   "spatialEnvironment": {
     "status": "IMPLEMENTED",

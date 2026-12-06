@@ -7,6 +7,8 @@ import { join } from 'node:path';
 import { deflateSync, gzipSync, inflateSync } from 'node:zlib';
 import { AssetError, type BlobStore, type AssetManifest, type Provenance } from './assets.js';
 import type { Rights } from './store.js';
+import { buildCubeGlb, buildGearGlb, cubeSemantics, gearSemantics, type CubeFamilySpec, type GearFamilySpec } from './asset-family-rich.js';
+export { type CubeFamilySpec, type GearFamilySpec } from './asset-family-rich.js';
 
 const ID = /^[\w.@:-]{1,80}$/;
 export type Tier = 'high' | 'low';
@@ -20,9 +22,10 @@ export interface FamilyRecord {
   aiGenerated?: { provider: string; inputRightsReviewed: boolean };
 }
 /** What a capability needs from an asset to keep working; a variant that cannot meet it is rejected for that profile, never silently used. */
-export interface CapabilityProfile { id: string; requiredAnchors: string[]; requireJoints: string[]; minTriangles?: number; maxBytes?: number }
-export interface RecipeSpec { id: string; kind: 'wheel'; radius: number; width: number; segments: { high: number; low: number }; anchors: string[]; joints: string[] }
-export interface GlbSummary { anchors: string[]; joints: string[]; triangles: number; vertices: number; bytes: number }
+export interface CapabilityProfile { id: string; requiredAnchors: string[]; requireJoints: string[]; /** semantic component ids that must survive (AM08 rich families) */ requiredParts?: string[]; /** interaction actions that must survive */ requiredActions?: string[]; minTriangles?: number; maxBytes?: number }
+export interface WheelSpec { id: string; kind: 'wheel'; radius: number; width: number; segments: { high: number; low: number }; anchors: string[]; joints: string[] }
+export type RecipeSpec = WheelSpec | CubeFamilySpec | GearFamilySpec;
+export interface GlbSummary { anchors: string[]; joints: string[]; parts: string[]; actions: string[]; triangles: number; vertices: number; bytes: number }
 
 const sha = (b: Uint8Array): string => createHash('sha256').update(b).digest('hex');
 
@@ -72,6 +75,8 @@ export function downsamplePng(b: Uint8Array, factor = 2): Uint8Array {
 
 /* ---------- GLB from an original procedural recipe (nothing downloaded, nothing bundled) ---------- */
 export function buildRecipeGlb(r: RecipeSpec, tier: Tier): Uint8Array {
+  if (r.kind === 'cube') return buildCubeGlb(r, tier);
+  if (r.kind === 'gear') return buildGearGlb(r, tier);
   const n = r.segments[tier];
   if (!Number.isInteger(n) || n < 3 || n > 256 || !(r.radius > 0) || !(r.width > 0) || r.anchors.some((a) => !ID.test(a)) || r.joints.some((a) => !ID.test(a))) throw new AssetError('recipe', 'invalid recipe');
   const pos: number[] = [], idx: number[] = [], hw = r.width / 2;
@@ -105,10 +110,12 @@ export function summarizeGlb(b: Uint8Array): GlbSummary {
   const j = JSON.parse(new TextDecoder().decode(b.subarray(20, 20 + jl))) as { nodes?: { name?: string }[]; skins?: { joints: number[] }[]; accessors?: { count: number }[]; meshes?: { primitives?: { attributes?: Record<string, number>; indices?: number }[] }[] };
   const nodes = j.nodes ?? [], name = (i: number): string => nodes[i]?.name ?? '';
   const anchors = nodes.map((x) => x.name ?? '').filter((s) => s.startsWith('anchor:')).map((s) => s.slice(7)).sort();
+  const parts = nodes.map((x) => x.name ?? '').filter((s) => s.startsWith('part:')).map((s) => s.slice(5)).sort();
+  const actions = nodes.map((x) => x.name ?? '').filter((s) => s.startsWith('action:')).map((s) => s.slice(7)).sort();
   const joints = (j.skins ?? []).flatMap((s) => s.joints.map(name)).filter((s) => s.startsWith('joint:')).map((s) => s.slice(6)).sort();
   let tri = 0, vert = 0;
   for (const m of j.meshes ?? []) for (const p of m.primitives ?? []) { const ac = j.accessors ?? []; tri += Math.floor((ac[p.indices ?? -1]?.count ?? 0) / 3); vert += ac[p.attributes?.POSITION ?? -1]?.count ?? 0; }
-  return { anchors, joints, triangles: tri, vertices: vert, bytes: b.length };
+  return { anchors, joints, parts, actions, triangles: tri, vertices: vert, bytes: b.length };
 }
 
 /** Does this variant keep what the capability profile needs? Pure; compares against the profile, and (for omissions) against the original. */
@@ -116,8 +123,12 @@ export function validateForProfile(original: GlbSummary, variant: GlbSummary, p:
   const problems: string[] = [], omitted: string[] = [];
   for (const a of original.anchors) if (!variant.anchors.includes(a)) omitted.push(`anchor:${a}`);
   for (const a of original.joints) if (!variant.joints.includes(a)) omitted.push(`joint:${a}`);
+  for (const a of original.parts) if (!variant.parts.includes(a)) omitted.push(`part:${a}`);
+  for (const a of original.actions) if (!variant.actions.includes(a)) omitted.push(`action:${a}`);
   if (variant.triangles < original.triangles) omitted.push(`geometry:${original.triangles - variant.triangles} triangles fewer`);
   for (const a of p.requiredAnchors) if (!variant.anchors.includes(a)) problems.push(`missing required anchor "${a}"`);
+  for (const a of p.requiredParts ?? []) if (!variant.parts.includes(a)) problems.push(`missing required component "${a}"`);
+  for (const a of p.requiredActions ?? []) if (!variant.actions.includes(a)) problems.push(`missing required action "${a}"`);
   for (const a of p.requireJoints) if (!variant.joints.includes(a)) problems.push(`skeleton incompatible: missing joint "${a}"`);
   if (p.minTriangles !== undefined && variant.triangles < p.minTriangles) problems.push(`${variant.triangles} triangles < required ${p.minTriangles}`);
   if (p.maxBytes !== undefined && variant.bytes > p.maxBytes) problems.push(`${variant.bytes} bytes > profile limit ${p.maxBytes}`);
@@ -125,6 +136,11 @@ export function validateForProfile(original: GlbSummary, variant: GlbSummary, p:
 }
 
 export interface ResolveOptions { profile: CapabilityProfile; preferred?: Tier; budgetBytes?: number; essential?: boolean; publicOnly?: boolean }
+/** What a lesson scene needs from an asset family; interactions the lesson depends on can never be dropped by a cheaper tier. */
+export interface SceneConstraints { mode: '2d' | '3d'; device?: 'desktop' | 'mobile'; preferred?: Tier; budgetBytes?: number; requiredAnchors?: string[]; requiredParts?: string[]; requiredInteractions?: string[]; essential?: boolean; publicOnly?: boolean; profileId?: string }
+export interface SceneSelection extends Resolved { kind: 'model' | 'image' | 'placeholder'; constraint: string; requiredInteractionsKept: string[] }
+/** Proposed mobile model budget (bytes). A proposal, not a measurement. */
+export const MOBILE_MODEL_BYTES = 400_000;
 export interface Resolved { digest?: string; tier?: Tier; placeholder?: boolean; reason: string; rejected: { tier: Tier; why: string }[]; bytes: number }
 
 /** Tiny valid 8x8 grey PNG used when a nonessential asset is unavailable. */
@@ -170,7 +186,8 @@ export class AssetFamilies {
   addRecipe(objectId: string, recipe: RecipeSpec): FamilyRecord {
     const f = this.get(objectId);
     const hi = buildRecipeGlb(recipe, 'high'), lo = buildRecipeGlb(recipe, 'low');
-    const parts = recipe.anchors;
+    const sem = recipe.kind === 'cube' ? cubeSemantics() : recipe.kind === 'gear' ? gearSemantics(recipe) : { parts: [], anchors: recipe.anchors, actions: [] as string[] };
+    const parts = [...sem.anchors, ...sem.parts, ...sem.actions];
     const o = this.store.ingest(hi, { source: f.source, rights: f.rights, semanticRef: objectId, semanticParts: parts, provenance: { source: f.source, creator: f.rights.creator, evidence: f.rights.evidence, tool: 'vession-recipe', toolVersion: '1' } });
     const v = this.store.addVariant(o.digest, lo, { representation: 'low', tool: 'vession-recipe-lod', toolVersion: '1', semanticParts: parts });
     const a = summarizeGlb(hi), b = summarizeGlb(lo);
@@ -207,6 +224,19 @@ export class AssetFamilies {
     if (o.essential) throw new AssetError('unavailable', `no usable variant for essential asset: ${rejected.map((r) => `${r.tier}: ${r.why}`).join(' | ')}`);
     const p = placeholderPng();
     return { placeholder: true, reason: 'nonessential asset unavailable; placeholder', rejected, bytes: p.length };
+  }
+
+  /** AM08 compiler-side selection. Decides which asset a lesson scene may use: an explicit 2D constraint never receives a 3D model;
+   *  a variant that drops a required component or interaction is refused; a mobile budget prefers the lower tier. Pure data in, record out. */
+  selectForScene(objectId: string, c: SceneConstraints, revision?: number): SceneSelection {
+    const budget = c.device === 'mobile' ? c.budgetBytes ?? MOBILE_MODEL_BYTES : c.budgetBytes;
+    if (c.mode === '2d') {
+      const r = this.resolve(objectId, 'image', { profile: { id: c.profileId ?? 'scene-2d', requiredAnchors: [], requireJoints: [] }, preferred: c.device === 'mobile' ? 'low' : 'high', budgetBytes: budget, essential: false, publicOnly: c.publicOnly });
+      return { kind: r.placeholder ? 'placeholder' : 'image', ...r, constraint: 'explicit 2D: no model, rig or spatial asset selected', requiredInteractionsKept: [] };
+    }
+    const profile: CapabilityProfile = { id: c.profileId ?? 'scene-3d', requiredAnchors: c.requiredAnchors ?? [], requireJoints: [], requiredParts: c.requiredParts, requiredActions: c.requiredInteractions };
+    const r = this.resolve(objectId, 'model', { profile, preferred: c.preferred ?? (c.device === 'mobile' ? 'low' : 'high'), budgetBytes: budget, essential: c.essential ?? !!c.requiredInteractions?.length, publicOnly: c.publicOnly }, revision);
+    return { kind: r.placeholder ? 'placeholder' : 'model', ...r, constraint: c.device === 'mobile' ? `mobile budget ${budget ?? 'unset'} bytes` : 'desktop', requiredInteractionsKept: r.placeholder ? [] : c.requiredInteractions ?? [] };
   }
 
   /** Measured report: stored bytes, gzip-compressed bytes (a local measure of transfer, not a network trace), memory estimate, triangles. */

@@ -12,6 +12,10 @@
       "types": "./dist/index.d.ts",
       "import": "./dist/index.js"
     },
+    "./deform": {
+      "types": "./dist/deform/index.d.ts",
+      "import": "./dist/deform/index.js"
+    },
     "./world": {
       "types": "./dist/world/index.d.ts",
       "import": "./dist/world/index.js"

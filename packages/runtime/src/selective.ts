@@ -243,7 +243,7 @@ export function chooseQuality(plan: RuntimePlan, pref: QualityPreference, device
 /* ---- representation variants ------------------------------------------------------------------------------------ */
 
 export type VariantKind = '2d' | 'projected' | 'procedural3d' | 'glb' | 'physical';
-export interface VariantOption { kind: VariantKind; triangles?: number; textureEdge?: number }
+export interface VariantOption { kind: VariantKind; triangles?: number; textureEdge?: number; /** skin joints of a skinned GLB (AM13: mobile profiles cap this at 40) */ joints?: number }
 
 /**
  * Pick ONE approved representation of a semantic object; the host then fetches only that asset. Explicit 2D is a hard
@@ -252,7 +252,7 @@ export interface VariantOption { kind: VariantKind; triangles?: number; textureE
 export function selectVariant(options: readonly VariantOption[], ctx: { mode: '2d' | 'auto' | '3d'; profile: QualityProfile; webgl: boolean }): VariantOption | null {
   const by = (k: VariantKind): VariantOption | undefined => options.find((o) => o.kind === k);
   if (ctx.mode === '2d') return by('2d') ?? null;
-  const fits = (o: VariantOption): boolean => (o.triangles ?? 0) <= ctx.profile.maxModelTriangles && (o.textureEdge ?? 0) <= ctx.profile.maxTextureEdge;
+  const fits = (o: VariantOption): boolean => (o.triangles ?? 0) <= ctx.profile.maxModelTriangles && (o.textureEdge ?? 0) <= ctx.profile.maxTextureEdge && (o.joints ?? 0) <= ctx.profile.maxJointsPerSkin;
   const order: VariantKind[] = ctx.webgl ? ['physical', 'glb', 'procedural3d', 'projected', '2d'] : ['projected', '2d'];
   for (const k of order) {
     const o = by(k);

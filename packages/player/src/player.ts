@@ -34,13 +34,24 @@ export interface GpuRendererLike {
     quality?: 'standard' | 'high'; sky?: TexImageSource | null; clipToBoard?: boolean;
   }): void;
   /** Optional: load models and ready the GPU before they first appear. */
-  prepare?(models: readonly { asset: number; triangles: number; textured: boolean }[]): Promise<void>;
+  prepare?(models: readonly { asset: number; triangles: number; textured: boolean; joints?: number }[]): Promise<void>;
   dispose(): void;
+}
+/** ADR 0080: structural shapes for the optional cached-deformation module (`@vession/runtime/deform`). The player never imports it; the host opts in with `loadDeform`. */
+export interface DeformationSourceLike {
+  has(asset: number): boolean;
+  topology(asset: number): { meshId: string; vertexCount: number; indices: Uint16Array } | null;
+  sample(asset: number, tick: number): { positions: Float32Array; normals: Float32Array } | null;
+}
+export interface DeformCacheLike { header: { meshId: string; frameCount: number; sampleRateHz: number; indexCount: number; vertexCount: number } }
+export interface DeformModuleLike {
+  parseDeformCache(bytes: Uint8Array): DeformCacheLike;
+  DeformationRegistry: new () => DeformationSourceLike & { bind(asset: number, cache: DeformCacheLike, startTick?: number): void; dispose(): void };
 }
 export interface GpuModuleLike {
   gpuAvailable(doc: Document): boolean;
   GpuSpatialRenderer: new (host: HTMLElement, options: {
-    adaptive?: boolean; resolveModel?: (assetIndex: number) => Promise<Uint8Array | null>; onModelChange?: () => void; onWarning?: (message: string) => void;
+    adaptive?: boolean; deformation?: DeformationSourceLike; resolveModel?: (assetIndex: number) => Promise<Uint8Array | null>; onModelChange?: () => void; onWarning?: (message: string) => void;
   }) => GpuRendererLike;
 }
 
@@ -67,6 +78,8 @@ export interface PlayerOptions {
    */
   clipSpatialToBoard?: boolean;
   resolveModelAsset?: (assetId: number) => Promise<Uint8Array | null>;
+  /** Optional cached deformation (ADR 0080, capability `deformcache1`). Lessons with MODEL version 4 objects fetch their SHA-256-verified cache through `resolveModelAsset`; absent, they show a fitted box and an `asseterror`. */
+  loadDeform?: () => Promise<DeformModuleLike>;
   /** Overrides the operating system motion preference when specified. */
   reducedMotion?: boolean;
   resolveAudioAsset?: AudioResolver;
@@ -131,6 +144,15 @@ export class VessionPlayer {
   private readonly models = new Map<number, CborValue>();
   private readonly pendingModels = new Set<number>();
   private readonly modelResolver: PlayerOptions['resolveModelAsset'];
+  private readonly loadDeform: PlayerOptions['loadDeform'];
+  private deformRegistry: (DeformationSourceLike & { bind(asset: number, cache: DeformCacheLike, startTick?: number): void; dispose(): void }) | null = null;
+  private readonly deformState = new Map<number, 'loading' | 'ready' | 'failed'>();
+  /** Stable proxy handed to the GPU adapter; resolves to the registry once caches are bound. */
+  private readonly deformSource: DeformationSourceLike = {
+    has: (a) => this.deformRegistry?.has(a) ?? false,
+    topology: (a) => this.deformRegistry?.topology(a) ?? null,
+    sample: (a, t) => this.deformRegistry?.sample(a, t) ?? null,
+  };
   private readonly motionPreference: MediaQueryList | null;
   private readonly reducedMotionOverride: boolean | undefined;
   private readonly narration: LazyNarration;
@@ -201,7 +223,7 @@ export class VessionPlayer {
       cancelFrame: (handle) => win.cancelAnimationFrame(handle),
     };
     this.controller = new PlaybackController(lesson);
-    this.modelResolver = options.resolveModelAsset;
+    this.modelResolver = options.resolveModelAsset; this.loadDeform = options.loadDeform;
     this.loadGpu = options.loadGpu;
     this.loadWorld = options.loadWorld;
     this.onWorld = options.onWorld;
@@ -533,7 +555,7 @@ export class VessionPlayer {
     this.spatialControls.clear();
     this.spatialMeshes.clear();
     ledger.setLive('spatial-mesh-cache', 0);
-    this.disposeGpu();
+    this.disposeGpu(); this.deformRegistry?.dispose(); this.deformRegistry = null;
     this.world?.dispose();
     this.world = null;
     this.models.clear();
@@ -805,6 +827,7 @@ export class VessionPlayer {
           if (!mod.gpuAvailable(this.host.ownerDocument)) throw new Error('WebGL 2 is not available');
           this.gpu = new mod.GpuSpatialRenderer(this.stage, {
             ...(this.modelResolver ? { resolveModel: this.modelResolver } : {}),
+            deformation: this.deformSource,
             onModelChange: () => this.drawCurrent(),
             onWarning: (message) => this.dispatch('asseterror', { message }),
           });
@@ -844,15 +867,15 @@ export class VessionPlayer {
   }
 
   /** Every model any scene places, read from the lesson itself, plus its sky pictures. */
-  private modelRequests(): { asset: number; triangles: number; textured: boolean }[] {
-    const found = new Map<number, { asset: number; triangles: number; textured: boolean }>();
+  private modelRequests(): { asset: number; triangles: number; textured: boolean; joints?: number }[] {
+    const found = new Map<number, { asset: number; triangles: number; textured: boolean; joints?: number }>();
     for (const scene of this.lesson.scenes) {
       try {
         const spatial = stateAtTick(this.lesson, scene.id, scene.durationTicks).spatial;
         for (const object of spatial?.objects.values() ?? []) {
-          if (object.generator !== SpatialGenerator.MODEL) continue;
+          if (object.generator !== SpatialGenerator.MODEL || object.generatorVersion === 4) continue;
           const [asset, , triangles] = object.params;
-          found.set(asset!, { asset: asset!, triangles: triangles!, textured: object.generatorVersion === 2 });
+          found.set(asset!, { asset: asset!, triangles: triangles!, textured: object.generatorVersion === 2, ...(object.generatorVersion === 3 ? { joints: object.params[3]! } : {}) });
         }
         if (spatial?.environment?.asset) this.skyImage(spatial.environment.asset);
       } catch { /* a scene that cannot be replayed loads its models when shown */ }
@@ -926,6 +949,7 @@ export class VessionPlayer {
     this.spatialControls.update(frame);
     void this.loadModels(frame);
     void this.loadSpatialModels(frame);
+    void this.loadDeformations(frame);
     this.narration.update(frame, this.controller.rate);
     const width = Math.max(1, this.stage.clientWidth);
     const height = Math.max(1, this.stage.clientHeight);
@@ -1331,6 +1355,40 @@ export class VessionPlayer {
         image.onerror = () => { this.pendingImageUrls.delete(url); win.URL.revokeObjectURL(url); };
         image.src = url;
       } catch (error) { if (!this.destroyed) this.dispatch('asseterror', { assetId, message: error instanceof Error ? error.message : 'Image validation failed' }); }
+    }
+  }
+
+  /**
+   * ADR 0080: caches for `MODEL` version 4 objects. Each is fetched through the host's asset resolver, checked against the lesson's asset record
+   * (kind, size, SHA-256) and parsed (topology, counts, finite coordinates, budgets), then its mesh id, length and triangle budget are
+   * matched to what the lesson declared. Anything else is refused with an `asseterror`; the picture keeps the fitted box.
+   */
+  private async loadDeformations(frame: PlaybackFrame): Promise<void> {
+    for (const object of frame.state.spatial?.objects.values() ?? []) {
+      if (object.generator !== SpatialGenerator.MODEL || object.generatorVersion !== 4) continue;
+      const id = object.params[0]!;
+      if (this.deformState.has(id)) continue;
+      this.deformState.set(id, 'loading');
+      const fail = (message: string): void => { this.deformState.set(id, 'failed'); if (!this.destroyed) this.dispatch('asseterror', { assetId: id, message: `Cached deformation not shown: ${message}` }); };
+      try {
+        if (!this.loadDeform || !this.modelResolver) return fail('this host does not support cached deformation');
+        const asset = this.lesson.assets.find((item) => item.id === id && item.kind === AssetKind.DEFORM);
+        if (!asset) return fail('the lesson has no such deformation asset');
+        const [mod, bytes] = await Promise.all([this.loadDeform(), this.modelResolver(id)]);
+        if (this.destroyed) return;
+        if (!bytes || bytes.byteLength !== asset.sizeBytes) return fail('size does not match the lesson');
+        const hash = new Uint8Array(await this.window.crypto.subtle.digest('SHA-256', bytes.slice().buffer));
+        if (this.destroyed) return;
+        if (hash.length !== asset.sha256.length || hash.some((value, index) => value !== asset.sha256[index])) return fail('SHA-256 does not match the lesson');
+        const cache = mod.parseDeformCache(bytes); const h = cache.header;
+        if (h.meshId !== (asset.altStringId === null ? '' : this.lesson.strings[asset.altStringId])) return fail('mesh id differs from the lesson');
+        if (Math.abs(((h.frameCount - 1) * 10) / h.sampleRateHz - asset.durationTicks) > 1e-6) return fail('length differs from the lesson');
+        if (h.indexCount / 3 > object.params[2]!) return fail('more triangles than the lesson declared');
+        this.deformRegistry ??= new mod.DeformationRegistry();
+        this.deformRegistry.bind(id, cache, 0);
+        this.deformState.set(id, 'ready');
+        this.draw(this.controller.frame(this.nowMs()));
+      } catch (error) { fail(error instanceof Error ? error.message : 'unavailable'); }
     }
   }
 

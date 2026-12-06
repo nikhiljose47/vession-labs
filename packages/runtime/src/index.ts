@@ -45,6 +45,8 @@ export { composeMat4, mulMat4, transformPoint } from './spatial/math.js';
 export { sampleSpatial, worldMatrices, type SpatialObjectFrame, type SpatialCameraFrame, type SpatialLabelFrame, type SpatialFrame } from './spatial/evaluate.js';
 export { gearOutline, buildSpatialMesh, type SpatialMesh, type SpatialPart, type SpatialBuild, type SpatialMeshCache } from './spatial/geometry.js';
 export { GLB_LIMITS, GLB_TEXTURED_LIMITS, inspectGlb, extractGlbModel, type GlbJson, type GlbReport, type GlbModel } from './spatial/glb.js';
+export { SKIN_LIMITS, SKIN_PROFILE_JOINTS, checkSkinnedGlb, clipLocalTime, skinRepresentation, type SkinnedGlbSummary, type SpatialClipState } from './spatial/skeleton.js';
+export { geometryOwner, MODEL_SKINNED_VERSION, MODEL_DEFORMING_VERSION, type GeometryOwner, type GeometryDecision } from './spatial/geometry-owner.js';
 export { cutCap } from './spatial/cap.js';
 export { spatialParticlesAt, type SpatialParticleGroup } from './spatial/particles.js';
 export { configureMathTypesetter, type MathTypesetter } from './render/math.js';

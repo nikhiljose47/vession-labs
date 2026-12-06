@@ -13,7 +13,7 @@ export const CAPABILITIES = [
   'model3dpbr',
   'pose3d', 'env3d', 'particles3d',
   'linkage3d',
-  // AM12 (KAI-approved): skeletal skinning and cached deformation. `skin3d` is derived from content (ADR 0081, MODEL v3 / CLIP track); `deformcache1` is declared only (no derivation or decoder yet), so no lesson uses it.
+  // AM12 (KAI-approved): skeletal skinning and cached deformation. `skin3d` is derived from content (ADR 0081, MODEL v3 / CLIP track); `deformcache1` is derived from content too (a DEFORM asset or a MODEL v4 object; ADR 0080). Comment-only change: no wire effect.
   'skin3d', 'deformcache1',
 ] as const;
 

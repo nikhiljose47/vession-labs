@@ -64,7 +64,7 @@ export const OP_FIELD_KEYS: Readonly<Record<number, readonly string[]>> = {
 };
 
 /** Source names of the `SPATIAL_TRACK` operations, in wire order (index + 1 is the id). */
-export const SPATIAL_TRACK_NAMES = ['SPIN', 'MOVE', 'ORBIT', 'SHOW', 'HIDE', 'CAMERA_MOVE', 'CAMERA_FOCUS', 'LABEL_PLACE', 'CUT', 'ROTATE', 'CRANK'] as const;
+export const SPATIAL_TRACK_NAMES = ['SPIN', 'MOVE', 'ORBIT', 'SHOW', 'HIDE', 'CAMERA_MOVE', 'CAMERA_FOCUS', 'LABEL_PLACE', 'CUT', 'ROTATE', 'CRANK', 'CLIP'] as const;
 /** Source names of the `SPATIAL_MATERIAL` presets, in wire order (index + 1 is the id). */
 export const SPATIAL_MATERIAL_PRESETS = ['MATTE', 'PLASTIC', 'METAL', 'PAINT', 'GLASS', 'EMISSIVE'] as const;
 /** Source names of the camera projections, in wire order (the index is the id). */

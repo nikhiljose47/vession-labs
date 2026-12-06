@@ -3,6 +3,7 @@ import { benchCommand } from './bench.js';
 import { compressCommand, unpackCommand, verifyManifestCommand } from './delivery.js';
 import { ContentError, UsageError } from './files.js';
 import { runProof } from './foundation/proof.js';
+import { runFamilyProof } from './foundation/asset-family-proof.js';
 import { runAdapterProof } from './foundation/adapters.js';
 import { runWorldProof } from './foundation/world-proof.js';
 import { runSecurityProof } from './foundation/security-proof.js';
@@ -91,6 +92,8 @@ export async function main(argv: readonly string[], io: Io): Promise<number> {
   if (argv[0] === 'foundation' && argv[1] === 'adapter-proof') return runAdapterProof((l) => io.out(`${l}
 `)) ? ExitCode.OK : ExitCode.INVALID;
   if (argv[0] === 'foundation' && argv[1] === 'world-proof') return runWorldProof((l) => io.out(`${l}
+`)) ? ExitCode.OK : ExitCode.INVALID;
+  if (argv[0] === 'foundation' && argv[1] === 'asset-family') return runFamilyProof((l) => io.out(`${l}
 `)) ? ExitCode.OK : ExitCode.INVALID;
   if (argv[0] === 'foundation' && argv[1] === 'proof') return runProof((l) => io.out(`${l}\n`)) ? ExitCode.OK : ExitCode.INVALID;
   if (argv[0] === 'factory') return factoryCommand(argv.slice(1), io);

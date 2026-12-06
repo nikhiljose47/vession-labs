@@ -8,7 +8,11 @@ import { AssetAccess } from './asset-access.js';
 import { AssetError } from './assets.js';
 import { AuthError, UserRegistry, type AuthProvider } from './auth.js';
 import { KINDS, type KnowledgeRecord, completeness, publicProjection, validateRecord , mapToRuntime } from './knowledge.js';
-import { PROFILE_IDS, routeRequest, type Mode } from './route.js';
+import { MAX_IMPORT_ROWS, checkImportRows, computeMetrics, diffRecords, diffRights, kindGuidance, providersOk, validAssignment, type Assignment } from './studio-ops.js';
+import { appendFileSync } from 'node:fs';
+import { checkCorrectionInput, requestDigest, retrieveForRequest } from './retrieval.js';
+import { PROFILE_IDS, profileById, routeRequest, type Mode } from './route.js';
+import { HttpProvider, MockProvider, TIERS, UsageLedger, buildScopedPrompt, loadPolicy, runGeneration, selectModel, validateModelResponse, verifyModelAvailability, type AiPolicy, type GenProvider, type GenTier } from './generation.js';
 import { APPLICATIONS, CONSEQUENCES, RUBRIC, type RiskDeclaration, type RubricItem } from './security.js';
 import { SecureService, type Principal } from './secure.js';
 import { StoreError, type Actor, type Rights, type Role, type Use } from './store.js';
@@ -17,6 +21,8 @@ export interface Reply { status: number; body: unknown }
 const ROLES: Role[] = ['owner', 'contributor', 'reviewer', 'publisher', 'evaluator', 'public'];
 const USES: Use[] = ['reference', 'commercial-playback', 'redistribution', 'modification', 'training', 'external-provider'];
 const TENANT = 'vession';
+/** Provider id used for copy-paste transfers: a record must list it (or the live provider id) in rights.providers. */
+const MANUAL = 'manual-copy';
 const bad = (m: string, status = 400): Reply => ({ status, body: { error: m } });
 
 /** Parse "name:role1,role2". Unknown roles are dropped; no roles => public. Development-only identity. */
@@ -31,11 +37,13 @@ export class IntelService {
   readonly secure: SecureService;
   readonly assets: AssetAccess;
   private readonly usersPath: string;
+  private readonly dir: string;
   private readonly auth?: AuthProvider;
 
   constructor(dir: string, opts: { auth?: AuthProvider; bootstrapOwnerEmail?: string } = {}) {
     if (!opts.auth && process.env.VESSION_ENV === 'production') throw new Error('local development identity is refused when VESSION_ENV=production; configure an auth provider');
     this.auth = opts.auth;
+    this.dir = dir;
     this.registry = new UserRegistry(join(dir, 'users-registry.json'), undefined, opts.bootstrapOwnerEmail);
     this.usersPath = join(dir, 'users.json');
     // Shared mode: SecureService never authenticates from a header; principals are built only from the verified registry below.
@@ -63,14 +71,14 @@ export class IntelService {
   /** HTTP entry point (both modes). Production: verifies the bearer credential, then the registry (status checked on every request). */
   async handleRequest(method: string, path: string, query: URLSearchParams, body: unknown, headers: Record<string, string | string[] | undefined>): Promise<Reply> {
     try {
-      if (!this.auth) return this.dispatch(this.localActor(String(headers['x-dev-actor'] ?? '')), method, path, query, body);
+      if (!this.auth) { const a = this.localActor(String(headers['x-dev-actor'] ?? '')); return await this.route(a, method, path, query, body); }
       const id = await this.auth.verify(headers);
       const b = (typeof body === 'object' && body !== null ? body : {}) as Record<string, unknown>;
       if (method === 'POST' && path === '/auth/claim') { const u = this.registry.claim(id, String(b.token ?? '')); return { status: 200, body: { contributorId: u.contributorId, roles: u.roles } }; }
       const actor = this.registry.actorFor(id);
       if (!actor) return bad('forbidden: account is not registered, or is suspended or revoked', 403);
       if (path.startsWith('/auth/') || path === '/me') return this.authRoute(actor, method, path, b, query);
-      return this.dispatch(actor, method, path, query, body);
+      return await this.route(actor, method, path, query, body);
     } catch (e) { return this.fail(e); }
   }
   /** Synchronous local-developer entry (tests, CLI). Refused when a provider is configured. */
@@ -127,14 +135,16 @@ export class IntelService {
     if (method === 'POST' && path === '/duplicates') return ok({ candidates: S.duplicates(p, TENANT, String(b.name ?? ''), Array.isArray(b.aliases) ? b.aliases.map(String) : [], String(b.recordId ?? '')) });
     if (method === 'POST' && path === '/validate') return ok({ errors: validateRecord({ ...(b.record as object), authorId: actor.id, reviewState: 'draft', reviewerIds: [] }) });
     if (method === 'POST' && path === '/draft') return ok(S.createDraft(p, TENANT, b.record as KnowledgeRecord, String(b.submissionId ?? '')));
+    if (method === 'POST' && path === '/update' && !providersOk((b.rights as { providers?: unknown } | undefined)?.providers)) return bad('rights.providers must list up to 10 provider ids');
     if (method === 'POST' && path === '/update') return ok({ version: S.updateDraft(p, TENANT, key, (b.patch ?? {}) as Partial<KnowledgeRecord>, Number(b.expectedVersion), b.rights as Rights | undefined) });
     if (method === 'POST' && path === '/revise') return ok(S.newRevision(p, TENANT, key, String(b.reason ?? ''), b.correctionKey ? String(b.correctionKey) : undefined));
     if (method === 'POST' && path === '/correction') {
       const t = S.detail(p, TENANT, String(b.targetKey)); const target = t.record;
-      const reason = String(b.reason ?? '').slice(0, 900), failure = String(b.failure ?? '').slice(0, 900);
-      if (!reason || !failure) return bad('a correction needs both the observed failure and the reason');
+      const ci = checkCorrectionInput({ errorClass: b.errorClass ?? 'unsupported', failure: b.failure, reason: b.reason, requestText: b.requestText, selectedKeys: b.selectedKeys, invalidArtifactSha256: b.invalidArtifactSha256, correctedKey: b.correctedKey });
+      if (!ci.ok) return bad(ci.error ?? 'invalid correction');
+      const { reason, failure } = ci.ok;
       let n = 1; while (S.has(p, TENANT, `corr-${target.recordId}-${n}@1`)) n++;
-      const rec: KnowledgeRecord = { recordId: `corr-${target.recordId}-${n}`.slice(0, 64), revision: 1, schemaVersion: 1, kind: 'correction', name: `Correction ${n} for ${target.name}`.slice(0, 200), aliases: [], tags: ['correction'], domain: target.domain, language: target.language, provenanceRefs: ['correction-request'], reviewState: 'draft', authorId: actor.id, reviewerIds: [], createdAt: new Date().toISOString(), factStatus: 'unknown', capabilities: target.capabilities, relations: [{ type: 'corrects', targetId: target.recordId, targetRevision: target.revision }], parts: [], params: [], body: { reason, failure } };
+      const rec: KnowledgeRecord = { recordId: `corr-${target.recordId}-${n}`.slice(0, 64), revision: 1, schemaVersion: 1, kind: 'correction', name: `Correction ${n} for ${target.name}`.slice(0, 200), aliases: [], tags: ['correction'], domain: target.domain, language: target.language, provenanceRefs: ['correction-request'], reviewState: 'draft', authorId: actor.id, reviewerIds: [], createdAt: new Date().toISOString(), factStatus: 'unknown', capabilities: target.capabilities, relations: [{ type: 'corrects', targetId: target.recordId, targetRevision: target.revision }], parts: [], params: [], body: { reason, failure, errorClass: ci.ok.errorClass, selectedKeys: ci.ok.selectedKeys ?? [], ...(ci.ok.correctedKey ? { correctedKey: ci.ok.correctedKey } : {}), ...(ci.ok.invalidArtifactSha256 ? { invalidArtifactSha256: ci.ok.invalidArtifactSha256 } : {}), ...(ci.ok.requestText ? { requestSha256: requestDigest(ci.ok.requestText) } : {}) }, ...(ci.ok.requestText ? { privateNotes: `original request: ${ci.ok.requestText}` } : {}) };
       const d = S.createDraft(p, TENANT, rec, String(b.submissionId ?? `corr-${target.recordId}-${n}`));
       return ok({ key: d.key, version: S.updateDraft(p, TENANT, d.key, {}, d.version, t.rights ?? undefined) });
     }
@@ -162,7 +172,7 @@ export class IntelService {
     if (!actor.roles.some((r) => r !== 'public')) return bad('forbidden: this identity has no role in the workspace', 403);
     // F07 assets: identity is F09's verified, tenant-checked Actor; AssetAccess applies role, licence, state and revocation rules and audits every call.
     const aa = S.assetActor(p, TENANT), A = this.assets, digest = String(b.digest ?? query.get('digest') ?? '');
-    const view = (m: ReturnType<AssetAccess['inspect']>): Record<string, unknown> => ({ digest: m.digest, state: m.state, size: m.size, mediaType: m.mediaType, submittedBy: m.submittedBy ?? null, permittedUses: m.rights.permittedUses });
+    const view = (m: ReturnType<AssetAccess['inspect']>): Record<string, unknown> => ({ digest: m.digest, state: m.state, size: m.size, mediaType: m.mediaType, submittedBy: m.submittedBy ?? null, permittedUses: m.rights.permittedUses, representation: m.representation ?? 'original', originDigest: m.originDigest ?? null, semanticParts: m.semanticParts ?? [], estimatedMemoryBytes: m.estimatedMemoryBytes, width: m.width, height: m.height, bounds: m.bounds?.counts ?? {} });
     if (method === 'GET' && path === '/assets') return ok({ assets: A.list(aa, TENANT).map(view) });
     if (method === 'POST' && path === '/asset') {
       const m = A.submit(aa, TENANT, Buffer.from(String(b.base64 ?? ''), 'base64'), { source: String(b.source ?? ''), rights: b.rights as Rights, semanticRef: b.semanticRef ? String(b.semanticRef) : undefined });
@@ -207,19 +217,63 @@ export class IntelService {
     }
     if (method === 'GET' && path === '/export') { // approved + published, rights-checked, revocation-aware, capability-filtered, public projection only; for pasting into an external AI
       const caps = String(query.get('cap') ?? '').split(',').map((x) => x.trim()).filter(Boolean);
-      const { hits, trace } = S.retrieve(p, TENANT, { use: 'external-provider', ...(caps.length ? { capabilities: caps } : {}), ...(query.get('kind') ? { kind: String(query.get('kind')) } : {}), text: String(query.get('q') ?? ''), limit: 200 });
+      const { hits, trace } = S.retrieve(p, TENANT, { use: 'external-provider', provider: MANUAL, ...(caps.length ? { capabilities: caps } : {}), ...(query.get('kind') ? { kind: String(query.get('kind')) } : {}), text: String(query.get('q') ?? ''), limit: 200 });
       return ok({ format: 'vession.intelligence.export/1', generatedAt: new Date().toISOString(), capabilities: caps, count: hits.length, records: hits.map((h) => publicProjection(h)), trace });
     }
-    if (method === 'POST' && path === '/generate') {
+    if (method === 'GET' && path === '/starter') { const g = kindGuidance(String(query.get('kind') ?? '')); return g ? ok(g) : bad('unknown kind'); }
+    if (method === 'GET' && path === '/compare') { // two revisions this identity may already see; private review fields are never shown
+      const a = S.detail(p, TENANT, String(query.get('a') ?? '')), c = S.detail(p, TENANT, String(query.get('b') ?? ''));
+      if (a.record.recordId !== c.record.recordId) return bad('compare two revisions of the same record');
+      return ok({ a: `${a.record.recordId}@${a.record.revision}`, b: `${c.record.recordId}@${c.record.revision}`, changes: [...diffRecords(a.record, c.record), ...diffRights(a.rights, c.rights)] });
+    }
+    if (method === 'POST' && path === '/import') { // JSON only, bounded, dry-run by default; creates DRAFTS only (never submits, approves or publishes) and never overwrites
+      const r = checkImportRows(b.rows, actor.id, (rec) => S.duplicates(p, TENANT, rec.name, rec.aliases, rec.recordId).map((d) => d.key), (k) => S.has(p, TENANT, k));
+      if (r.error) return bad(r.error);
+      const dry = b.dryRun !== false;
+      const created: string[] = [];
+      if (!dry) for (const row of r.valid) {
+        const sub = r.reports.find((x) => x.recordId === row.record.recordId)?.submissionId ?? '';
+        const d = S.createDraft(p, TENANT, row.record, sub);
+        if (row.rights) S.updateDraft(p, TENANT, d.key, {}, d.version, row.rights);
+        created.push(d.key);
+      }
+      return ok({ dryRun: dry, limit: MAX_IMPORT_ROWS, rows: r.reports, created, note: dry ? 'dry run: nothing was written' : 'drafts created; submit and review them as usual. Nothing was published and no provider permission was granted unless a row listed it.' });
+    }
+    if (method === 'GET' && path === '/metrics') {
+      if (!actor.roles.some((r) => r === 'owner' || r === 'reviewer' || r === 'publisher' || r === 'evaluator')) return bad('forbidden', 403);
+      const recs = S.list(p, TENANT).map((r) => S.detail(p, TENANT, r.key).record);
+      return ok(computeMetrics(recs, this.usedKeys()));
+    }
+    if (method === 'POST' && path === '/assign') {
+      if (!actor.roles.includes('owner')) return bad('owner only', 403);
+      const list = this.assignments();
+      if (b.close) { const a = list.find((x) => x.id === String(b.close)); if (!a) return bad('no such assignment', 404); a.status = 'done'; this.saveAssignments(list); return ok({ assignment: a }); }
+      const v = validAssignment(b); if (v.error) return bad(v.error);
+      if (list.filter((x) => x.status === 'open').length >= 200) return bad('too many open assignments; close some first');
+      const a: Assignment = { id: `a${Date.now().toString(36)}${list.length}`, family: v.family!, assignee: v.assignee!, note: v.note ?? '', createdBy: actor.id, createdAt: new Date().toISOString(), status: 'open' };
+      list.push(a); this.saveAssignments(list); return ok({ assignment: a });
+    }
+    if (method === 'GET' && path === '/assignments') { // owner sees all; everyone else only their own. Progress counts the assignee's own records in that family (tag or domain).
+      const all = this.assignments().filter((a) => actor.roles.includes('owner') || a.assignee === actor.id);
+      const recs = S.list(p, TENANT).map((r) => S.detail(p, TENANT, r.key).record);
+      return ok({ assignments: all.map((a) => { const mine = recs.filter((r) => r.authorId === a.assignee && (r.domain === a.family || r.tags.includes(a.family))); const byState: Record<string, number> = {}; for (const r of mine) byState[r.reviewState] = (byState[r.reviewState] ?? 0) + 1; return { ...a, progress: byState }; }) });
+    }
+    if (method === 'POST' && path === '/retrieve') { // private trace for authorised users plus the public-safe projection; no provider, asset or bank is touched
       const mode = (['2d', '3d', 'auto'].includes(String(b.mode)) ? b.mode : 'auto') as Mode;
-      const use = (USES as string[]).includes(String(b.use)) ? (b.use as Use) : 'external-provider';
+      const r = retrieveForRequest((q) => this.secure.retrieve(p, TENANT, q), { text: String(b.text ?? ''), mode, use: (USES as string[]).includes(String(b.use)) ? (b.use as Use) : 'reference', ...(b.provider ? { provider: String(b.provider) } : {}), limit: Number(b.limit) || 5 });
+      this.logUse('retrieve', r.trace);
+      return ok({ decision: r.decision, reason: r.reason, items: r.items.map((i) => ({ key: `${i.record.recordId}@${i.record.revision}`, name: i.record.name, score: i.score, why: i.why, projected2d: i.projected2d, related: i.related })), corrections: r.corrections, trace: r.trace, publicTrace: r.publicTrace });
+    }
+    if (method === 'POST' && (path === '/generate' || path === '/generate/import')) {
+      const mode = (['2d', '3d', 'auto'].includes(String(b.mode)) ? b.mode : 'auto') as Mode;
       const profile = routeRequest({ text: String(b.text ?? '').slice(0, 2000), mode });
-      const { hits, trace } = S.retrieve(p, TENANT, { use, capabilities: profile.allowed, text: String(b.text ?? ''), limit: 5 });
-      const context = hits.map((h) => JSON.stringify(publicProjection(h))).join('\n');
-      const prompt = `Author a Vession schemaVersion 1 lesson using only capabilities from profile "${profile.id}": ${profile.allowed.join(', ')}.\nRequest: ${String(b.text ?? '').slice(0, 2000)}\nApproved knowledge (public projection):\n${context || '(none matched)'}`;
-      const omitted = (trace as { omitted?: Record<string, number> }).omitted ?? {};
-      const gaps = [...(hits.length ? [] : ['No approved, rights-cleared knowledge matches this request: the prompt carries no private knowledge. Add and approve records for it.']), ...(omitted.capability ? [`${omitted.capability} approved record(s) need capabilities outside the ${profile.id} profile and were left out (unsupported here).`] : []), ...(profile as { fallback?: string }).fallback ? [`Mode fallback: ${(profile as { fallback?: string }).fallback}`] : []];
-      return ok({ gaps, profile: profile.id, reason: profile.reason, fallback: (profile as { fallback?: string }).fallback ?? null, allowed: profile.allowed, knowledge: trace, prompt, providerCall: 'NONE — copy the prompt; no provider is configured or contacted' });
+      if (path === '/generate/import') { // validate a pasted external reply through the real parser, route profile and compiler; nothing is stored or approved
+        const v = validateModelResponse(String(b.response ?? ''), profile);
+        return ok({ profile: profile.id, ok: v.ok, unsupported: v.unsupported ?? null, diagnostics: v.diagnostics, capabilities: v.capabilities, outsideProfile: v.outsideProfile, sha256: v.sha256 ?? null, canonicalBytes: v.bytes?.length ?? 0, status: v.ok ? 'unreviewed: rights and quality gates still apply' : 'rejected; correct it manually and re-import' });
+      }
+      const g = this.promptFor(p, b, mode, profile);
+      const { built: _built, ...pub } = g; void _built;
+      return ok(pub);
     }
     if (!this.auth && method === 'GET' && path === '/users') { if (!actor.roles.includes('owner')) return bad('owner only', 403); return ok({ roster: this.roster() ?? null }); }
     if (!this.auth && method === 'POST' && path === '/users') {
@@ -230,5 +284,70 @@ export class IntelService {
       writeFileSync(this.usersPath, JSON.stringify(roster, null, 1)); return ok({ roster });
     }
     return bad('not found', 404);
+  }
+
+  /** Copy-paste or provider prompt. Retrieval needs approved state, external-provider use AND the named provider in rights.providers (default deny). */
+  private promptFor(p: Principal, b: Record<string, unknown>, mode: Mode, profile: ReturnType<typeof routeRequest>, provider = MANUAL) {
+    const rr = retrieveForRequest((q) => this.secure.retrieve(p, TENANT, q), { text: String(b.text ?? ''), mode, use: 'external-provider', provider, limit: 5 });
+    const hits = rr.items.map((i) => i.record), trace = rr.trace;
+    this.logUse('prompt', rr.trace);
+    const built = buildScopedPrompt({ text: String(b.text ?? ''), mode }, profile, [...hits.map((h) => publicProjection(h)), ...rr.corrections.map((c) => ({ recordId: c.key, revision: 0, name: 'approved correction', body: { errorClass: c.errorClass, reason: c.reason, corrects: c.targets } }))]);
+    const omitted = rr.trace.omitted;
+    const fb = (profile as { fallback?: string }).fallback;
+    const gaps = [...(rr.decision !== 'ok' ? [`Retrieval: ${rr.decision} — ${rr.reason}.`] : []), ...(hits.length ? [] : ['No approved record is cleared for this transfer: it must be published, permit external-provider use AND list "' + provider + '" in its provider allowlist. The prompt carries no private knowledge.']), ...(omitted['provider-not-allowlisted'] ? [`${omitted['provider-not-allowlisted']} record(s) were left out because "${provider}" is not on their provider allowlist.`] : []), ...(omitted.capability ? [`${omitted.capability} approved record(s) need capabilities outside the ${profile.id} profile and were left out (unsupported here).`] : []), ...(fb ? [`Mode fallback: ${fb}`] : [])];
+    return { gaps, profile: profile.id, reason: profile.reason, fallback: fb ?? null, allowed: profile.allowed, knowledge: trace, included: built.included, promptSha256: built.promptSha256, promptVersion: built.version, prompt: built.prompt, built, providerCall: 'NONE — copy the prompt; no provider is configured or contacted' };
+  }
+
+  private async route(actor: Actor, method: string, path: string, query: URLSearchParams, body: unknown): Promise<Reply> {
+    if (method === 'POST' && path === '/generate/run') return this.runProvider(actor, body);
+    if (method === 'GET' && path === '/generate/models') return this.checkModels(actor);
+    return this.dispatch(actor, method, path, query, body);
+  }
+
+  private assignments(): Assignment[] { try { return JSON.parse(readFileSync(join(this.dir, 'assignments.json'), 'utf8')) as Assignment[]; } catch { return []; } }
+  private saveAssignments(a: Assignment[]): void { writeFileSync(join(this.dir, 'assignments.json'), JSON.stringify(a, null, 1)); }
+  /** Private, id-only reuse log: which approved revisions were selected, when, by which route. No request text, no actor. */
+  private logUse(route: string, t: { requestId: string; decision: string; selected: string[] }): void {
+    try { appendFileSync(join(this.dir, 'retrieval-log.jsonl'), JSON.stringify({ at: new Date().toISOString(), route, requestId: t.requestId, decision: t.decision, selected: t.selected }) + '\n'); } catch { /* reuse metrics are best-effort */ }
+  }
+  private usedKeys(): string[] {
+    const keys: string[] = [];
+    const lines = (f: string): unknown[] => { try { return readFileSync(join(this.dir, f), 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l) as unknown); } catch { return []; } };
+    for (const e of lines('retrieval-log.jsonl') as { selected?: string[] }[]) keys.push(...(e.selected ?? []));
+    for (const e of lines('generation-lineage.jsonl') as { records?: { recordId: string; revision: number }[] }[]) keys.push(...(e.records ?? []).map((r) => `${r.recordId}@${r.revision}`));
+    return keys;
+  }
+
+  private policy(): { policy?: AiPolicy; error?: string } { return loadPolicy(join(this.dir, 'ai-policy.json')); }
+
+  /** Owner-only, explicit: which configured models this account can actually use. One GET to the policy's own models endpoint. */
+  private async checkModels(actor: Actor): Promise<Reply> {
+    if (!actor.roles.includes('owner')) return bad('owner only', 403);
+    const { policy, error } = this.policy();
+    if (error) return bad(`AI policy: ${error}`, 500);
+    if (!policy?.enabled) return bad('no enabled AI policy; nothing was contacted', 409);
+    try { return { status: 200, body: { models: await verifyModelAvailability(policy) } }; } catch (e) { return bad((e as Error).message, 502); }
+  }
+
+  /** Integrated provider path. Needs the server policy, an owner/contributor and explicit confirmProvider. useMock runs the contract path with no network. Never used for playback. */
+  private async runProvider(actor: Actor, body: unknown): Promise<Reply> {
+    const b = (typeof body === 'object' && body !== null ? body : {}) as Record<string, unknown>;
+    if (!actor.roles.some((r) => r === 'owner' || r === 'contributor')) return bad('forbidden', 403);
+    if (b.confirmProvider !== true) return bad('the provider path needs confirmProvider:true (nothing was sent)', 400);
+    const { policy, error } = this.policy();
+    if (error) return bad(`AI policy: ${error}`, 500);
+    const mock = b.useMock === true;
+    if (!mock && !policy?.enabled) return bad('live generation is disabled: no enabled AI policy on this server; use the copy-paste path (no call made)', 409);
+    const tier = (TIERS as readonly string[]).includes(String(b.tier)) ? (b.tier as GenTier) : 'economical';
+    const model = policy ? selectModel(policy, tier) : undefined;
+    if (!mock && !model) return bad(`no model configured for tier "${tier}"; nothing was sent`, 409);
+    const mode = (['2d', '3d', 'auto'].includes(String(b.mode)) ? b.mode : 'auto') as Mode;
+    const profile = routeRequest({ text: String(b.text ?? '').slice(0, 2000), mode });
+    const providerId = mock ? 'mock' : policy!.provider.id;
+    const g = this.promptFor(this.principalFor(actor), b, mode, profile, providerId);
+    const limits = policy?.limits ?? { maxPromptBytes: 200_000, maxResponseBytes: 1_000_000, maxOutputTokens: 8000, timeoutMs: 30_000, maxRequestsPerHour: 100, maxConcurrent: 1, maxRepairs: 0 };
+    const provider = mock ? new MockProvider([String(b.mockReply ?? '')], b.mockTruncated === true) : new HttpProvider(policy!, model!);
+    const out = await runGeneration({ prompt: g.built, profile: profileById(profile.id)!, provider, policy: { limits, retentionDays: policy?.retentionDays ?? 30 }, ...(mock ? {} : { model: model!, budget: policy!.budget, ledger: new UsageLedger(join(this.dir, 'ai-usage.jsonl')) }), authorized: true, lineageFile: join(this.dir, 'generation-lineage.jsonl') });
+    return { status: 200, body: { ok: out.ok, requestId: out.requestId, live: out.live, model: (provider as GenProvider).model ?? null, tier: mock ? null : tier, label: out.live ? 'live provider' : 'MOCK — contract test only, not live generation', included: g.included, attempts: out.attempts, diagnostics: out.validation.diagnostics, unsupported: out.validation.unsupported ?? null, capabilities: out.validation.capabilities, costInr: out.costInr, latencyMs: out.latencyMs, status: out.ok ? 'unreviewed' : 'failed', error: out.error ?? null } };
   }
 }

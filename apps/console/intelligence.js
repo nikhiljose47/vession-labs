@@ -24,7 +24,7 @@ function readRecord() {
     ...($('kind').value === 'action' && $('actor-role').value.trim() ? { action: { actorRole: $('actor-role').value.trim(), ...($('target-role').value.trim() ? { targetRole: $('target-role').value.trim() } : {}) } } : {}),
   };
 }
-const rights = () => ({ creator: $('source').value.trim(), license: $('license').value.trim(), evidence: $('license').value.trim(), permittedUses: USES.filter((u) => $('use-' + u).checked) });
+const rights = () => ({ creator: $('source').value.trim(), license: $('license').value.trim(), evidence: $('license').value.trim(), ...($('privonly').checked ? { permittedUses: ['reference'], providers: [] } : { permittedUses: USES.filter((u) => $('use-' + u).checked), providers: csv($('providers').value) }) });
 async function dash() {
   try {
     const d = await api('/dashboard'); const l = await api('/records');
@@ -50,6 +50,7 @@ function fillForm(r, d) {
   $('rels').value = r.relations.map((x) => `${x.type} ${x.targetId}@${x.targetRevision}`).join('\n'); $('summary').value = String(r.body.summary || ''); $('expl').value = String(r.body.explanation || ''); $('props').value = (r.params || []).map((x) => `${x.name} ${x.value} ${x.unit}`).join('\n'); $('actor-role').value = r.action ? r.action.actorRole : ''; $('target-role').value = r.action && r.action.targetRole ? r.action.targetRole : '';
   $('source').value = r.provenanceRefs[0] || ''; $('license').value = d.rights ? d.rights.evidence : '';
   for (const u of USES) $('use-' + u).checked = d.rights ? d.rights.permittedUses.includes(u) : u === 'reference';
+  $('providers').value = d.rights && d.rights.providers ? d.rights.providers.join(', ') : ''; $('privonly').checked = !!d.rights && d.rights.permittedUses.length === 1 && d.rights.permittedUses[0] === 'reference' && !(d.rights.providers || []).length;
   editing = { key: `${r.recordId}@${r.revision}`, version: d.version, revision: r.revision }; text($('editing'), `Editing ${editing.key} (${r.reviewState})`);
 }
 function resetForm() {
@@ -143,7 +144,9 @@ async function openAsset(d) {
     const a = await api('/asset?digest=' + encodeURIComponent(d));
     text($('asset-detail'), `${a.digest}
 ${a.mediaType}, ${a.size} bytes, ${a.state}, by ${a.submittedBy || 'unknown'}
-Permitted uses: ${a.permittedUses.join(', ') || 'none (blocks publication)'}`);
+Permitted uses: ${a.permittedUses.join(', ') || 'none (blocks publication)'}
+Representation: ${a.representation}${a.originDigest ? ' of ' + a.originDigest.slice(0, 12) : ''}; est. memory ${a.estimatedMemoryBytes} bytes${a.width ? '; ' + a.width + 'x' + a.height : ''}
+Anchors/parts: ${(a.semanticParts || []).join(', ') || 'none'}${a.mediaType === 'model/gltf-binary' ? '\nModel counts: ' + JSON.stringify(a.bounds) + ' (not loaded in 3D; image preview only)' : ''}`);
     $('asset-detail').style.whiteSpace = 'pre-wrap';
     const img = $('asset-img'); if (imgUrl) { URL.revokeObjectURL(imgUrl); imgUrl = null; } img.hidden = true;
     if (a.mediaType === 'image/png') { const c = await api('/asset/content?digest=' + encodeURIComponent(d)); imgUrl = URL.createObjectURL(new Blob([Uint8Array.from(atob(c.base64), (ch) => ch.charCodeAt(0))], { type: 'image/png' })); img.src = imgUrl; img.hidden = false; }
@@ -200,10 +203,23 @@ async function dup(r, asTemplate) {
   $('newrec').onclick = resetForm;
   const dupCheck = async () => { try { const r = await api('/duplicates', { name: $('name').value, aliases: csv($('aliases').value), recordId: $('rid').value.trim() }); text($('dups'), r.candidates.length ? 'Possible duplicates: ' + r.candidates.map((c) => `${c.key}${c.name ? ' "' + c.name + '"' : ''} [${c.state}]`).join('; ') + ' — open one and start a revision instead if it is the same thing.' : ''); } catch { /* advisory only */ } };
   $('name').onblur = dupCheck; $('aliases').onblur = dupCheck;
-  $('corr').onclick = async () => { try { if (!current) throw new Error('open a record first'); const r = await api('/correction', { targetKey: current.key, failure: $('cfail').value.trim(), reason: $('reason').value.trim() }); await dash(); await open(r.key); } catch (e) { text($('rvmsg'), e.message); } };
+  $('corr').onclick = async () => { try { if (!current) throw new Error('open a record first'); const r = await api('/correction', { targetKey: current.key, failure: $('cfail').value.trim(), errorClass: $('cclass').value, reason: $('reason').value.trim() }); await dash(); await open(r.key); } catch (e) { text($('rvmsg'), e.message); } };
   $('saveroster').onclick = async () => { try { const r = await api('/users', { roster: JSON.parse($('roster').value || '{}') }); text($('usmsg'), 'Saved roster for ' + Object.keys(r.roster).join(', ')); } catch (e) { text($('usmsg'), e.message); } };
   $('refresh').onclick = dash; $('save').onclick = () => save(false); $('submit').onclick = () => save(true);
-  $('gen').onclick = async () => { try { const g = await api('/generate', { text: $('gtext').value, mode: $('gmode').value, use: 'external-provider' }); text($('gout'), (g.gaps && g.gaps.length ? 'GAPS:' + String.fromCharCode(10) + '- ' + g.gaps.join(String.fromCharCode(10) + '- ') + String.fromCharCode(10, 10) : '') + `Profile: ${g.profile} (${g.reason})${g.fallback ? '\nNote: ' + g.fallback : ''}\nKnowledge matched: ${g.knowledge.ids.join(', ') || 'none'}\n${g.providerCall}\n\n${g.prompt}`); window.lastPrompt = g.prompt; } catch (e) { text($('gout'), e.message); } };
+  $('gen').onclick = async () => { try { const g = await api('/generate', { text: $('gtext').value, mode: $('gmode').value, use: 'external-provider' }); text($('gout'), (g.gaps && g.gaps.length ? 'GAPS:' + String.fromCharCode(10) + '- ' + g.gaps.join(String.fromCharCode(10) + '- ') + String.fromCharCode(10, 10) : '') + `Profile: ${g.profile} (${g.reason})${g.fallback ? '\nNote: ' + g.fallback : ''}\nIncluded snippets: ${g.included.map((i) => i.recordId + '@' + i.revision).join(', ') || 'none'}\n${g.providerCall}\n\n${g.prompt}`); window.lastPrompt = g.prompt; } catch (e) { text($('gout'), e.message); } };
+  const NL = String.fromCharCode(10);
+  $('gimport').onclick = async () => { try { const r = await api('/generate/import', { text: $('gtext').value, mode: $('gmode').value, response: $('gresp').value }); text($('gimp'), (r.ok ? 'ACCEPTED' : r.unsupported ? 'MODEL SAID UNSUPPORTED: ' + r.unsupported : 'REJECTED') + ' (profile ' + r.profile + ')' + NL + r.status + NL + (r.capabilities.length ? 'Capabilities: ' + r.capabilities.join(', ') + NL : '') + (r.outsideProfile.length ? 'Outside profile: ' + r.outsideProfile.join(', ') + NL : '') + r.diagnostics.map((d) => '- ' + d).join(NL)); } catch (e) { text($('gimp'), e.message); } };
+  $('grun').onclick = async () => { try { const r = await api('/generate/run', { text: $('gtext').value, mode: $('gmode').value, tier: $('gtier').value, useMock: $('gmock').checked, mockReply: $('gmockreply').value, confirmProvider: $('gconfirm').checked }); text($('grunout'), r.label + ' — ' + (r.ok ? 'valid, unreviewed' : 'failed') + NL + 'Model: ' + (r.model || 'n/a') + '  attempts: ' + r.attempts + '  cost INR: ' + (r.costInr ?? 'not measured') + '  latency ms: ' + (r.latencyMs ?? 'not measured') + NL + (r.error ? 'Error: ' + r.error + NL : '') + r.diagnostics.map((d) => '- ' + d).join(NL)); } catch (e) { text($('grunout'), e.message); } };
+  const NL2 = String.fromCharCode(10);
+  const fmt = (v) => (typeof v === 'string' ? v : JSON.stringify(v));
+  $('kind').addEventListener('change', async () => { try { const g = await api('/starter?kind=' + encodeURIComponent($('kind').value)); text($('kguide'), 'This kind needs: ' + (g.required.join(', ') || 'nothing beyond a name') + '. Simple fields: ' + g.simple.join('; ') + '. Technical: ' + g.technical.join('; ') + '. ' + g.note); } catch (e) { text($('kguide'), e.message); } });
+  $('kind').dispatchEvent(new window.Event('change'));
+  $('assign').onclick = async () => { try { const r = await api('/assign', { family: $('afam').value, assignee: $('aperson').value, note: $('anote').value }); text($('aout'), 'Assigned ' + r.assignment.family + ' to ' + r.assignment.assignee); } catch (e) { text($('aout'), e.message); } };
+  $('alist').onclick = async () => { try { const r = await api('/assignments'); text($('aout'), r.assignments.map((a) => a.family + ' -> ' + a.assignee + ' [' + a.status + '] ' + JSON.stringify(a.progress)).join(NL2) || 'None.'); } catch (e) { text($('aout'), e.message); } };
+  $('cmp').onclick = async () => { try { if (!current) throw new Error('open a record first'); const [id, rev] = current.key.split('@'); if (Number(rev) < 2) throw new Error('this is revision 1; there is no previous revision'); const r = await api('/compare?a=' + encodeURIComponent(id + '@' + (Number(rev) - 1)) + '&b=' + encodeURIComponent(current.key)); text($('cmpout'), r.a + ' -> ' + r.b + NL2 + (r.changes.map((c) => c.field + ': ' + fmt(c.before) + ' -> ' + fmt(c.after)).join(NL2) || 'No differences in visible fields.')); } catch (e) { text($('cmpout'), e.message); } };
+  const doImport = async (dry) => { try { const rows = JSON.parse($('imp').value || '[]'); const r = await api('/import', { rows, dryRun: dry }); text($('impout'), (dry ? 'DRY RUN' : 'CREATED ' + r.created.join(', ')) + NL2 + r.rows.map((x) => '#' + x.index + ' ' + x.recordId + ': ' + (x.ok ? 'ok' : 'REJECTED') + (x.errors.length ? ' - ' + x.errors.join('; ') : '') + (x.warnings.length ? ' (warnings: ' + x.warnings.join('; ') + ')' : '')).join(NL2) + NL2 + r.note); if (!dry) await dash(); } catch (e) { text($('impout'), e.message); } };
+  $('impdry').onclick = () => doImport(true); $('imprun').onclick = () => doImport(false);
+  $('met').onclick = async () => { try { const m = await api('/metrics'); text($('metout'), 'Approved unique records: ' + m.approvedUniqueRecords + NL2 + 'Correction rate: ' + (m.correctionRate ?? 'n/a') + NL2 + 'Backlog: ' + JSON.stringify(m.backlog) + NL2 + 'Reuse (selections logged): ' + m.reuse.total + ' ' + JSON.stringify(m.reuse.top) + NL2 + m.note); } catch (e) { text($('metout'), e.message); } };
   $('copy').onclick = () => navigator.clipboard?.writeText(window.lastPrompt || '');
   $('refresh').addEventListener('click', assets);
   await dash(); await assets(); await browse();

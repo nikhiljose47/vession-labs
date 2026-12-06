@@ -2709,7 +2709,8 @@
                         "LABEL_PLACE",
                         "CUT",
                         "ROTATE",
-                        "CRANK"
+                        "CRANK",
+                        "CLIP"
                       ]
                     },
                     "duration": {
@@ -3233,7 +3234,8 @@
             "enum": [
               1,
               2,
-              3
+              3,
+              4
             ]
           },
           "sha256": {

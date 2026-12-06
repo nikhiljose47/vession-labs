@@ -1,15 +1,21 @@
-import { Box3, BufferGeometry, DoubleSide, FrontSide, Float32BufferAttribute, Group, MeshPhysicalMaterial, Mesh, Vector3, type Material, type Object3D } from 'three';
+import { AnimationMixer, Box3, BufferGeometry, DoubleSide, FrontSide, Float32BufferAttribute, Group, Matrix4, MeshPhysicalMaterial, Mesh, PropertyBinding, SkeletonHelper, Vector3, type AnimationAction, type AnimationClip, type Material, type Object3D, type SkinnedMesh } from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import { buildSpatialMesh, composeMat4, type SpatialMeshCache, type SpatialObjectFrame } from '@vession/runtime';
+import { clone as cloneSkinned } from 'three/addons/utils/SkeletonUtils.js';
+import { buildSpatialMesh, clipLocalTime, composeMat4, SKIN_PROFILE_JOINTS, type SpatialMeshCache, type SpatialObjectFrame } from '@vession/runtime';
 import { inspectGlb } from './glb.js';
 
 export type ModelResolver = (assetIndex: number) => Promise<Uint8Array | null>;
 
-interface Options { plainGlass?: boolean; resolve?: ModelResolver; onChange: () => void; onWarning?: (message: string) => void }
-type Entry = { state: 'loading'; done?: Promise<void> } | { state: 'failed'; reason: string } | { state: 'ready'; scene: Object3D; triangles: number; box: Box3 };
+interface Options { skinProfile?: keyof typeof SKIN_PROFILE_JOINTS; plainGlass?: boolean; resolve?: ModelResolver; onChange: () => void; onWarning?: (message: string) => void }
+/** What a loaded skinned model keeps for playback: its clips (root translation already removed) and skeleton size. */
+interface SkinInfo { clips: AnimationClip[]; joints: number }
+type Entry = { state: 'loading'; done?: Promise<void> } | { state: 'failed'; reason: string } | { state: 'ready'; scene: Object3D; triangles: number; box: Box3; skin?: SkinInfo };
+
+/** One placed copy of a skinned model: its own skeleton, a mixer that is only ever driven by scene time, and its actions. */
+interface Rig { mixer: AnimationMixer; actions: Map<number, AnimationAction>; clips: AnimationClip[]; helper?: SkeletonHelper; meshes: SkinnedMesh[] }
 
 /** A model a lesson will show, so it can be fetched and parsed before its first appearance. */
-export interface ModelRequest { asset: number; triangles: number; textured: boolean }
+export interface ModelRequest { asset: number; triangles: number; textured: boolean; /** Declared joint count of a skinned model (`MODEL` version 3). */ joints?: number }
 
 const trianglesOf = (g: BufferGeometry): number => (g.index ? g.index.count : (g.getAttribute('position')?.count ?? 0)) / 3;
 const materialsOf = (mesh: Mesh): Material[] => (Array.isArray(mesh.material) ? mesh.material : [mesh.material]);
@@ -58,7 +64,7 @@ export class ModelLibrary {
   async preload(requests: readonly ModelRequest[]): Promise<void> {
     await Promise.all(requests.map((r) => {
       const entry = this.entries.get(r.asset);
-      if (!entry) return this.load(r.asset, r.triangles, r.textured);
+      if (!entry) return this.load(r.asset, r.triangles, r.textured, r.joints);
       return entry.state === 'loading' ? entry.done : undefined;
     }));
   }
@@ -73,9 +79,9 @@ export class ModelLibrary {
   attach(root: Group, obj: SpatialObjectFrame, override: Material | null, cache: SpatialMeshCache): void {
     const asset = obj.params[0]!, fitUm = obj.params[1]!, declared = obj.params[2]!;
     const entry = this.entries.get(asset);
-    if (!entry) void this.load(asset, declared, obj.generatorVersion === 2);
+    if (!entry) void this.load(asset, declared, obj.generatorVersion === 2, obj.generatorVersion === 3 ? obj.params[3]! : undefined);
     if (entry?.state === 'ready') {
-      const copy = entry.scene.clone(true);
+      const copy = entry.skin ? cloneSkinned(entry.scene) : entry.scene.clone(true);
       const size = entry.box.getSize(new Vector3());
       const largest = Math.max(size.x, size.y, size.z);
       const holder = new Group();
@@ -86,6 +92,7 @@ export class ModelLibrary {
         holder.position.copy(centre).multiplyScalar(-factor);
       }
       holder.add(copy);
+      if (entry.skin) this.rig(root, copy, entry.skin);
       copy.traverse((child) => {
         const mesh = child as Mesh;
         if (!mesh.isMesh) return;
@@ -110,7 +117,7 @@ export class ModelLibrary {
     root.add(box);
   }
 
-  private load(asset: number, declared: number, textured: boolean): Promise<void> {
+  private load(asset: number, declared: number, textured: boolean, joints?: number): Promise<void> {
     const pending: Entry = { state: 'loading' };
     this.entries.set(asset, pending);
     const resolve = this.options.resolve;
@@ -119,8 +126,9 @@ export class ModelLibrary {
       try {
         const bytes = resolve ? await resolve(asset) : null;
         if (!bytes) throw new Error('the model asset is not available');
-        const report = inspectGlb(bytes, { textured });
+        const report = inspectGlb(bytes, joints === undefined ? { textured } : { skinned: true });
         if (!report.ok) throw new Error(report.problem);
+        if (joints !== undefined && report.skin?.joints !== joints) throw new Error(`the model has ${report.skin?.joints} joints but the lesson declared ${joints}`);
         const buffer = bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer;
         const gltf = await new GLTFLoader().parseAsync(buffer, '');
         let triangles = 0;
@@ -129,11 +137,12 @@ export class ModelLibrary {
           if (!mesh.isMesh) return;
           for (const m of materialsOf(mesh)) { if (this.options.plainGlass) plainGlass(m); singlePass(m); }
           triangles += trianglesOf(mesh.geometry);
-          if (!textured && materialsOf(mesh).some(hasTexture)) throw new Error('the model uses a texture');
+          if (!textured && joints === undefined && materialsOf(mesh).some(hasTexture)) throw new Error('the model uses a texture');
         });
         if (triangles > declared) throw new Error(`the model has ${triangles} triangles but the lesson declared ${declared}`);
         // Precise bounds walk every vertex, so they are measured once per asset, not once per placed copy.
-        entry = { state: 'ready', scene: gltf.scene, triangles, box: new Box3().setFromObject(gltf.scene, true) };
+        const skin = joints === undefined || !report.skin ? undefined : this.skinOf(gltf.scene, gltf.animations, report.skin.rootName, report.skin.joints);
+        entry = { state: 'ready', scene: gltf.scene, triangles, box: new Box3().setFromObject(gltf.scene, true), ...(skin ? { skin } : {}) };
       } catch (error) {
         const reason = error instanceof Error ? error.message : 'the model could not be read';
         this.options.onWarning?.(`A 3D model was not drawn: ${reason}.`);
@@ -146,6 +155,63 @@ export class ModelLibrary {
     })();
     pending.done = done;
     return done;
+  }
+
+  /** In-place playback: the root joint's translation is dropped so only the authored world transform moves the body (ADR 0081). */
+  private skinOf(scene: Object3D, animations: AnimationClip[], rootName: string, joints: number): SkinInfo {
+    const root = PropertyBinding.sanitizeNodeName(rootName);
+    const clips = animations.map((clip) => { const c = clip.clone(); c.tracks = c.tracks.filter((t) => t.name !== `${root}.position`); return c; });
+    scene.traverse((child) => { const m = child as SkinnedMesh; if (m.isSkinnedMesh) m.frustumCulled = false; });
+    return { clips, joints };
+  }
+
+  /** Give one placed copy its own mixer. Over the profile's joint budget it draws bone lines only, and says so by being schematic. */
+  private rig(root: Object3D, copy: Object3D, skin: SkinInfo): void {
+    const meshes: SkinnedMesh[] = [];
+    copy.traverse((child) => { const m = child as SkinnedMesh; if (m.isSkinnedMesh) meshes.push(m); });
+    const rig: Rig = { mixer: new AnimationMixer(copy), actions: new Map(), clips: skin.clips, meshes };
+    if (skin.joints > SKIN_PROFILE_JOINTS[this.options.skinProfile ?? 'desktop']) {
+      for (const m of meshes) m.visible = false;
+      rig.helper = new SkeletonHelper(copy);
+      (rig.helper.material as Material).depthTest = false;
+      rig.helper.renderOrder = 10;
+      // The helper reads joint positions in the copy's frame and would otherwise apply the copy's world matrix a second time.
+      rig.helper.matrix = new Matrix4();
+      (copy.parent ?? root).add(rig.helper);
+    }
+    root.userData['rig'] = rig;
+  }
+
+  /**
+   * Put a placed skinned model in the pose its `CLIP` track gives at this scene time. Absolute-time sampling: the clip time is
+   * a pure function of the frame, the mixer's own clock is never advanced, and a seek in either direction gives the same pose.
+   */
+  pose(root: Object3D, obj: SpatialObjectFrame): void {
+    const rig = root.userData['rig'] as Rig | undefined;
+    if (!rig) return;
+    const state = obj.clip, clip = state ? rig.clips[state.index] : undefined;
+    if (!state || !clip) {
+      // Before the first clip, or a clip index this file does not hold: the bind pose.
+      if (rig.actions.size > 0) { rig.mixer.stopAllAction(); rig.mixer.update(0); }
+      return;
+    }
+    const action = rig.actions.get(state.index) ?? rig.mixer.clipAction(clip);
+    rig.actions.set(state.index, action);
+    for (const [index, other] of rig.actions) if (index !== state.index && other.isRunning()) other.stop();
+    if (!action.isRunning()) { action.reset(); action.play(); }
+    action.time = clipLocalTime(state.seconds, clip.duration, state.loop);
+    rig.mixer.update(0);
+  }
+
+  /** Free what one placed copy owns (its skeleton texture and helper); shared geometry and textures stay with the library. */
+  releaseRig(root: Object3D): void {
+    const rig = root.userData['rig'] as Rig | undefined;
+    if (!rig) return;
+    rig.mixer.stopAllAction();
+    rig.mixer.uncacheRoot(rig.mixer.getRoot());
+    for (const m of rig.meshes) m.skeleton.dispose();
+    if (rig.helper) { rig.helper.dispose(); rig.helper.removeFromParent(); }
+    delete root.userData['rig'];
   }
 
   dispose(): void {

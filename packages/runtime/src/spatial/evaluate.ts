@@ -5,6 +5,7 @@ import {
   sub, type Mat4, type Quat, type Vec3, dot, cross, length, transformPoint,
 } from './math.js';
 import { buildSpatialMesh, type SpatialMeshCache } from './geometry.js';
+import type { SpatialClipState } from './skeleton.js';
 
 /** Metres per micrometre: the single place wire lengths become metres. */
 const UM = 1 / SPATIAL_UNITS.LENGTH;
@@ -33,6 +34,8 @@ export interface SpatialObjectFrame {
   labelPlace?: { x: number; y: number; anchor: Vec3; mode: number; auto: boolean };
   /** The pose's rotation without the object's own spin. */
   baseQuaternion: Quat;
+  /** A running or finished `CLIP` track of a skinned model (ADR 0081): the clip and the raw seconds since it started. Absent before the first clip. */
+  clip?: SpatialClipState;
 }
 
 export interface SpatialCameraFrame {
@@ -177,6 +180,15 @@ export function sampleSpatial(spatial: SpatialState, tick: number, reducedMotion
           quaternion = quatMul(quaternion, quatFromAxisAngle(axis, -Math.asin(s)));
         }
       }
+      // CLIP (ADR 0081): the latest started clip track decides; its time is absolute, so a seek needs no history.
+      let clip: SpatialClipState | undefined;
+      let clipTrack: SpatialTrackState | undefined;
+      for (const t of byTarget.get(o.id) ?? []) if (t.op === SpatialTrackOp.CLIP && at >= t.startTick && (!clipTrack || t.startTick > clipTrack.startTick)) clipTrack = t;
+      if (clipTrack) {
+        const [index, speedMilli, mode, offsetMs] = clipTrack.params as [number, number, number, number];
+        const elapsed = reducedMotion ? 0 : Math.min(at, clipTrack.startTick + clipTrack.durationTicks) - clipTrack.startTick;
+        clip = { index, seconds: offsetMs / 1000 + (elapsed * TICK_SECONDS * speedMilli) / 1000, loop: mode === 1 };
+      }
       let size: Vec3 = [o.scale[0] / SPATIAL_UNITS.SCALE, o.scale[1] / SPATIAL_UNITS.SCALE, o.scale[2] / SPATIAL_UNITS.SCALE];
       // An instance takes the pose of its copy inside the parent ring, so it follows the ring's motion exactly.
       const ring = o.generator === SpatialGenerator.INSTANCE ? spatial.objects.get(o.parent) : undefined;
@@ -185,7 +197,7 @@ export function sampleSpatial(spatial: SpatialState, tick: number, reducedMotion
       objects.push({
         id: o.id, generator: o.generator, generatorVersion: o.generatorVersion, params: o.params, parent: o.parent,
         position, quaternion, baseQuaternion, scale: size,
-        visible: o.visible, ...(o.material ? { material: o.material } : {}), ...(cut ? { cut } : {}), ...(labelPlace ? { labelPlace } : {}),
+        visible: o.visible, ...(clip ? { clip } : {}), ...(o.material ? { material: o.material } : {}), ...(cut ? { cut } : {}), ...(labelPlace ? { labelPlace } : {}),
       });
     }
     return objects;

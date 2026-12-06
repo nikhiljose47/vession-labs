@@ -19,6 +19,7 @@
           "@vession/codec": "../../packages/codec/dist/index.js",
           "@vession/player": "../../packages/player/dist/index.js",
           "@vession/runtime": "../../packages/runtime/dist/index.js",
+          "@vession/runtime/deform": "../../packages/runtime/dist/deform/index.js",
           "@vession/runtime/world": "../../packages/runtime/dist/world/index.js",
           "@vession/protocol": "../../packages/protocol/dist/index.js"
         }
@@ -38,12 +39,13 @@
     <script type="module">
       import { decodeLessonStrict } from '@vession/codec';
       import { mountPlayer, prepareLesson } from '@vession/player';
+      import { planRuntime, planScenes, SelectiveHost, chooseQuality, detectDevice } from '@vession/runtime';
 
       // Opt in to the optional GPU adapter (ADR 0065); a host that omits this keeps the vector picture.
-      const loadGpu = () => import('@vession/gpu3d');
+      const gpuLoader = () => import('@vession/gpu3d');
       // ADR 0075, experimental and host-driven: `?world=1` loads the world coordinator (analytic rigid rotation + anchor). Absent, it is never imported.
       const worldOn = new URLSearchParams(location.search).has('world');
-      const loadWorld = worldOn ? async () => { const m = await import('@vession/runtime/world'); return { createDriver: () => m.createRotationDriver() }; } : undefined;
+      const worldLoader = worldOn ? async () => { const m = await import('@vession/runtime/world'); return { createDriver: () => m.createRotationDriver() }; } : undefined;
       const onWorld = worldOn ? (w, tick) => {
         document.getElementById('world').hidden = false;
         const set = (id, t) => { const e = document.getElementById(id); e.setAttribute('cx', t.px); e.setAttribute('cy', t.pz); };
@@ -61,7 +63,7 @@ tag    x ${w.tag.px.toFixed(3)} y ${w.tag.py.toFixed(3)} z ${w.tag.pz.toFixed(3)
         const graph = new URLSearchParams(location.search).get('lesson') === 'graph';
         const motion = new URLSearchParams(location.search).get('lesson') === 'motion';
         const rapid = new URLSearchParams(location.search).get('lesson');
-        const rapidRef = rapid !== null && /^rapid-[a-z0-9-]{1,56}$/.test(rapid) ? `/local/reference/${rapid}.ves` : null;
+        const rapidRef = rapid === 'deform' ? '/local/deform-flag-demo.ves' : rapid === 'combined' ? '/local/combined-demo.ves' : rapid === 'media' ? '/local/media-demo.ves' : rapid !== null && /^rapid-[a-z0-9-]{1,56}$/.test(rapid) ? `/local/reference/${rapid}.ves` : null;
         const bundle = new URLSearchParams(location.search).get('bundle');
         if (bundle !== null && !/^[A-Za-z0-9._-]{1,64}$/.test(bundle)) throw new Error('bundle must be an export folder name such as en-IN');
         const bundleRoot = bundle ? `/local/audio/export/${bundle}` : null;
@@ -78,25 +80,49 @@ tag    x ${w.tag.px.toFixed(3)} y ${w.tag.py.toFixed(3)} z ${w.tag.pz.toFixed(3)
             return digest === entry.sha256 && bytes.length === entry.sizeBytes ? bytes : null;
           };
         }
+        // ADR 0080 (experimental): a lesson with `deformcache1` names its cache by SHA-256. This host only opts in (`loadDeform`) and resolves bytes by hash;
+        // the player verifies size, digest, mesh id, length and topology. The module is imported only if such a lesson asks for it.
+        const loadDeform = () => import('@vession/runtime/deform');
+        let deformAssets;
         const response = await fetch(bundleRoot ? `${bundleRoot}/lesson.ves` : rapidRef ? rapidRef : graph ? '/local/graph-classification.ves' : motion ? '/local/motion-solids-demo.ves' : geometry ? '/local/geometry-explorers.ves' : '/packages/test-fixtures/golden/v1/minimal.ves');
         if (!response.ok) throw new Error(`Could not load lesson fixture (${response.status})`);
         const lesson = decodeLessonStrict(new Uint8Array(await response.arrayBuffer()));
+        // AM12: only modules the decoded content needs can be requested; `window.__loads` exposes request/initialization counters.
+        const plan = planRuntime(lesson);
+        if (worldOn && !plan.modules.includes('rigid')) plan.modules.push('rigid'); // explicit host opt-in (ADR 0075 demo)
+        const selective = new SelectiveHost(plan, { gpu3d: gpuLoader, ...(worldLoader ? { rigid: worldLoader } : {}) }, planScenes(lesson));
+        const loadGpu = selective.loadGpu, loadWorld = selective.loadWorld;
+        const q = chooseQuality(plan, 'auto', detectDevice(window));
+        const quality = { fidelity: q.fidelity, useGpu: q.useGpu };
+        window.__loads = { plan, quality: q, counters: selective.counters, selective };
         if (new URLSearchParams(location.search).has('component')) {
           await import('../../packages/player/dist/register.js');
           player = document.createElement('vession-player');
-          player.configure({ reducedMotion: true, loadGpu });
+          player.configure({ reducedMotion: true, loadGpu, quality });
           host.append(player);
           await player.load(lesson);
         } else {
           await prepareLesson(lesson);
-          player = mountPlayer(host, lesson, { loadGpu, ...(loadWorld ? { loadWorld, onWorld } : {}), annotation: true, ...(resolveAudioAsset ? { resolveAudioAsset, resolveModelAsset: resolveAudioAsset, resolveImageAsset: resolveAudioAsset } : {}) });
+          if (rapid === 'deform' || rapid === 'combined') {
+            // Resolve each deformation asset by the lesson's own digest: /local/deform-assets/<sha256> (hash-addressed, git-ignored).
+            deformAssets = async (assetId) => {
+              const rec = lesson.assets.find((x) => x.id === assetId); if (!rec) return null;
+              const hex = Array.from(rec.sha256, (v) => v.toString(16).padStart(2, '0')).join('');
+              const r = await fetch(`/local/deform-assets/${hex}`); if (!r.ok) return null;
+              const b = new Uint8Array(await r.arrayBuffer()); if (new URLSearchParams(location.search).has('tamper')) b[b.length - 1] ^= 1; // test hook: a corrupted cache must be refused
+              return b;
+            };
+          }
+          player = mountPlayer(host, lesson, { loadGpu, quality, ...(deformAssets ? { loadDeform, resolveModelAsset: deformAssets } : {}), ...(loadWorld ? { loadWorld, onWorld } : {}), annotation: true, ...(resolveAudioAsset ? { resolveAudioAsset, resolveModelAsset: resolveAudioAsset, resolveImageAsset: resolveAudioAsset } : {}) });
         }
+        selective.attach(host);
         message.textContent = 'Ready. Start playback with the Play button. This demo loads no external assets.';
+        host.addEventListener('asseterror', (event) => { if (event.detail && event.detail.message) message.textContent = event.detail.message; });
         host.addEventListener('error', (event) => {
           const detail = event.detail;
           message.textContent = detail && typeof detail.message === 'string' ? detail.message : 'Player error';
         });
-        window.addEventListener('pagehide', () => player?.destroy(), { once: true });
+        window.addEventListener('pagehide', () => { player?.destroy(); selective.dispose(); }, { once: true });
       } catch (error) {
         message.textContent = error instanceof Error ? error.message : 'Could not load the demo lesson';
       }

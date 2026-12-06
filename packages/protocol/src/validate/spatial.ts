@@ -2,7 +2,7 @@ import type { CborValue } from '../cbor.js';
 import type { IrEvent, IrScene } from '../ir.js';
 import { AssetKind, InteractionMode } from '../objects.js';
 import {
-  SPATIAL_LIMITS as L, SPATIAL_PARTICLE_LIMITS as PL, SPATIAL_TRACK_PARAMS, SpatialEnvironment, SpatialParticle, SpatialGenerator, SpatialMaterial, SpatialProjection, SpatialTrackOp, SpatialCrankRole, spatialGenerator,
+  SPATIAL_LIMITS as L, SPATIAL_PARTICLE_LIMITS as PL, SPATIAL_TRACK_PARAMS, SpatialEnvironment, SpatialParticle, SpatialGenerator, SpatialMaterial, SpatialProjection, SpatialTrackOp, SpatialCrankRole, SpatialClipMode, spatialGenerator,
 } from '../spatial.js';
 import { type Ctx, isArr, isInt } from './context.js';
 
@@ -15,7 +15,7 @@ const within = (v: number, limit: number): boolean => Math.abs(v) <= limit;
 const hasDirection = (a: readonly number[]): boolean => a.some((c) => c !== 0) && a.every((c) => within(c, AXIS_LIMIT));
 
 /** Where a placed object stands relative to the scene, for the parent chain and the world-extent bound. */
-interface Placed { depth: number; scaleCum: number; originReach: number; generator: number; params: readonly number[] }
+interface Placed { depth: number; scaleCum: number; originReach: number; generator: number; version: number; params: readonly number[] }
 
 /**
  * Validates the Pure 3D records of ONE scene (capability `spatial3d`). It owns its own object table, kept
@@ -36,6 +36,8 @@ export class SpatialSceneChecker {
   private instances = 0;
   private triangles = 0;
   private gpuTriangles = 0;
+  private skinned = 0;
+  private skinJoints = 0;
   private readonly spinning = new Set<number>();
   private readonly finished = new Set<number>();
   /** `${target}:${channel}` -> the tick the running interval ends. */
@@ -107,7 +109,8 @@ export class SpatialSceneChecker {
       else paramsOk = true;
       if (!problem && spec.id === SpatialGenerator.MODEL) {
         const asset = this.ctx.asset((params as number[])[0]);
-        if (!asset || asset.kind !== AssetKind.MODEL) { this.err('REFERENCE_INVALID', at(3), 'MODEL needs a model asset (kind 3) from the lesson asset table'); paramsOk = false; }
+        const wanted = version === 4 ? AssetKind.DEFORM : AssetKind.MODEL;
+        if (!asset || asset.kind !== wanted) { this.err('REFERENCE_INVALID', at(3), version === 4 ? 'MODEL version 4 needs a deformation cache asset (kind 4) from the lesson asset table' : 'MODEL needs a model asset (kind 3) from the lesson asset table'); paramsOk = false; }
       }
     }
 
@@ -145,6 +148,12 @@ export class SpatialSceneChecker {
     const cost = spec.cost(params as number[]);
     this.instances += cost.instances;
     this.triangles += cost.triangles;
+    if (spec.id === SpatialGenerator.MODEL && spec.version === 3) {
+      this.skinned++;
+      this.skinJoints += (params as number[])[3] ?? 0;
+      if (this.skinned > L.maxSkinnedObjectsPerScene) this.err('LIMIT_EXCEEDED', p, `more than ${L.maxSkinnedObjectsPerScene} skinned models in a scene`);
+      if (this.skinJoints > L.maxSkinJointsPerScene) this.err('LIMIT_EXCEEDED', p, `skinned models in one scene hold more than ${L.maxSkinJointsPerScene} joints in all`);
+    }
     this.gpuTriangles += cost.gpuTriangles ?? 0;
     if (this.gpuTriangles > L.maxGpuModelTriangles) this.err('LIMIT_EXCEEDED', p, `scene declares more than ${L.maxGpuModelTriangles} model triangles`);
     if (this.instances > L.maxInstancesPerScene) this.err('LIMIT_EXCEEDED', p, `scene needs more than ${L.maxInstancesPerScene} mesh instances`);
@@ -156,7 +165,7 @@ export class SpatialSceneChecker {
     if (originReach + scaleCum * spec.radius(params as number[]) > L.worldExtent) {
       this.err('LIMIT_EXCEEDED', at(5), 'after parent transforms the object reaches beyond 1 km from the origin');
     }
-    this.placed.set(id as number, { depth: (parent?.depth ?? 0) + 1, scaleCum, originReach, generator: spec.id, params: params as number[] });
+    this.placed.set(id as number, { depth: (parent?.depth ?? 0) + 1, scaleCum, originReach, generator: spec.id, version: spec.version, params: params as number[] });
   }
 
   /** `SPATIAL_TRACK [targetId, op, durationTicks, params]`, starting at the event's tick. */
@@ -165,8 +174,8 @@ export class SpatialSceneChecker {
     const [targetId, op, duration, params] = e.fields;
 
     if (++this.tracks > L.maxTracksPerScene) return this.err('LIMIT_EXCEEDED', p, `more than ${L.maxTracksPerScene} spatial tracks in a scene`);
-    const known = isInt(op) && op >= SpatialTrackOp.SPIN && op <= SpatialTrackOp.CRANK;
-    if (!known) return this.err('SCHEMA_INVALID', at(1), 'track op must be 1 (spin), 2 (move), 3 (orbit), 4 (show), 5 (hide), 6 (camera move), 7 (camera focus), 8 (label place), 9 (cut), 10 (rotate) or 11 (crank)');
+    const known = isInt(op) && op >= SpatialTrackOp.SPIN && op <= SpatialTrackOp.CLIP;
+    if (!known) return this.err('SCHEMA_INVALID', at(1), 'track op must be 1 (spin), 2 (move), 3 (orbit), 4 (show), 5 (hide), 6 (camera move), 7 (camera focus), 8 (label place), 9 (cut), 10 (rotate), 11 (crank) or 12 (clip)');
     const wanted = SPATIAL_TRACK_PARAMS[op]!;
     const anchorMode = op === SpatialTrackOp.LABEL_PLACE && isArr(params) && params.length === wanted + 1;
     if (!isArr(params) || (params.length !== wanted && !anchorMode) || !params.every(isInt)) {
@@ -218,6 +227,15 @@ export class SpatialSceneChecker {
       // At L <= r the rod cannot reach the axis at quarter turn: the in-line mechanism locks or has no position.
       else if (rod <= r) this.err('SEMANTIC_INVALID', at(3), 'the rod must be longer than the crank radius');
       if (!nums.slice(6, 8).every((c) => within(c, 3_600_000))) this.err('SCHEMA_INVALID', at(3), 'crank angles must be within 360000 degrees');
+    }
+    if (op === SpatialTrackOp.CLIP) {
+      // [clip index, speed in milli-x, mode (0 hold, 1 loop), start offset in ms] (ADR 0081).
+      const placed = isInt(targetId) ? this.placed.get(targetId) : undefined;
+      if (placed && !(placed.generator === SpatialGenerator.MODEL && placed.version === 3)) this.err('SEMANTIC_INVALID', at(0), 'a clip needs a skinned model (MODEL version 3)');
+      if (nums[0]! < 0 || nums[0]! >= L.maxClipsPerModel) this.err('SCHEMA_INVALID', at(3), `clip index must be 0..${L.maxClipsPerModel - 1}`);
+      if (nums[1]! < 0 || nums[1]! > L.maxClipSpeedMilli) this.err('SCHEMA_INVALID', at(3), `clip speed must be 0..${L.maxClipSpeedMilli} milli-x`);
+      if (nums[2] !== SpatialClipMode.HOLD && nums[2] !== SpatialClipMode.LOOP) this.err('SCHEMA_INVALID', at(3), 'clip mode must be 0 (hold) or 1 (loop)');
+      if (nums[3]! < 0 || nums[3]! > L.maxClipOffsetMs) this.err('SCHEMA_INVALID', at(3), `clip offset must be 0..${L.maxClipOffsetMs} ms`);
     }
     if (op === SpatialTrackOp.LABEL_PLACE) {
       // [board x permille, board y permille, anchor x y z in the object's frame]

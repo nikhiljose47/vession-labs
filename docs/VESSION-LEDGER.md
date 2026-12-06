@@ -77,6 +77,8 @@ Rows N0–N4 predate this list and may be out of date; image composition, 3D cam
 
 Existing decisions remain in [docs/decisions](decisions/). The supplied agent rules and [ADR 0001](decisions/0001-adr-process.md) require standalone ADRs for wire changes, browser runtime dependencies and specification deviations. This ledger does not waive those rules or authorize a wire change.
 
+- Amateur phase (2026-12-06, uncommitted): integrated in worktree `../vession-integration` (branch `am-integration`, from `12ea607`; nothing committed, merged or pushed). `MODEL` v3 = skeletal animation (`skin3d`, ADR 0081), `MODEL` v4 = cached deformation (`deformcache1`, ADR 0080); the 10 Hz lesson clock with a 60 Hz coordinator (6 integer steps per tick) is in the shared core. AM01-AM12 are PARTIAL (implemented, experimental or verification pending). AM13 (2026-12-06, headless Chrome with software WebGL only): combined rigid + skinned + cached-deformation lesson, pure 2D module isolation, GPU disposal and a clean Angular 20 consumer built from fresh tarballs all passed their scripted checks; rich cube/gear GLB variants and compiler-side variant selection added (ADR 0084); ADRs 0082-0085 and focused tests written. Physical devices, touch, stylus, screen readers and frame rate NOT RUN; live AI and cached flow fields deferred; the final `npm run check` result is recorded in docs/amateur/HANDOVER.md. Details and owed ADRs/tests: [docs/amateur/HANDOVER.md](amateur/HANDOVER.md), [docs/amateur/SHARED-CORE.md](amateur/SHARED-CORE.md). No release or verification claim beyond the focused checks listed there.
+
 ## Release gates
 
 | Gate | Result | Evidence |

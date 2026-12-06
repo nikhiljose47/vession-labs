@@ -28,6 +28,7 @@ export function deriveCapabilities(lesson: IrLesson): string[] {
   for (const a of lesson.assets) {
     if (a.kind === AssetKind.IMAGE) caps.add('images');
     if (a.kind === AssetKind.MODEL) caps.add('model3d');
+    if (a.kind === AssetKind.DEFORM) caps.add('deformcache1');
   }
   if (lesson.narration.some((n) => n.audioAssetId !== null)) caps.add('audio-recorded');
   /*
@@ -118,6 +119,8 @@ export function deriveCapabilities(lesson: IrLesson): string[] {
           // Camera move and focus tracks: a player with `spatial3d` alone must refuse them up front.
           if (e.opcode === Op.SPATIAL_OBJECT && e.fields[1] === SpatialGenerator.INSTANCE) caps.add('instance3d');
           if (e.opcode === Op.SPATIAL_OBJECT && e.fields[1] === SpatialGenerator.MODEL && e.fields[2] === 2) caps.add('model3dpbr');
+          if (e.opcode === Op.SPATIAL_OBJECT && e.fields[1] === SpatialGenerator.MODEL && e.fields[2] === 3) caps.add('skin3d');
+          if (e.opcode === Op.SPATIAL_OBJECT && e.fields[1] === SpatialGenerator.MODEL && e.fields[2] === 4) caps.add('deformcache1');
           if (e.opcode === Op.SPATIAL_TRACK) {
             // A sixth label value (anchor mode) is unreadable to a `label3d` player.
             if (e.fields[1] === SpatialTrackOp.LABEL_PLACE && isArr(e.fields[3]) && e.fields[3].length > 5) caps.add('anchor3d');
@@ -127,6 +130,8 @@ export function deriveCapabilities(lesson: IrLesson): string[] {
             if (op === SpatialTrackOp.CUT) caps.add('cutaway3d');
             // ADR 0069: an exact crank-slider track; a player without it would leave the piston at its baseline.
             if (op === SpatialTrackOp.CRANK) caps.add('linkage3d');
+            // ADR 0081: a clip track needs a skinned model; a player without skeletal playback would show a static pose.
+            if (op === SpatialTrackOp.CLIP) caps.add('skin3d');
           }
           break;
         case Op.BRANCH: caps.add('branches'); break;

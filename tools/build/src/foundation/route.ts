@@ -1,16 +1,11 @@
 /** F03 — selective capability routing: authoring profile, compile closure check, trusted runtime loader map, dev trace. */
-import { CAPABILITIES, MANDATORY_CAPABILITIES } from '@vession/protocol';
+import { CAPABILITY_DEPENDENCIES, capabilityClosure } from '@vession/protocol';
 
 export type Mode = '2d' | '3d' | 'auto';
 export interface RouteRequest { text: string; mode?: Mode; needs?: string[] }
 export interface Profile { id: string; allowed: string[]; reason: string }
 
-/** Deterministic dependency DAG (capability -> prerequisites). */
-export const DEPENDENCIES: Record<string, string[]> = {
-  math: ['core2d'], images: ['core2d'], motion2: ['core2d'], interaction2: ['interaction'],
-  spatial3d: ['primitive3d'], camera3d: ['spatial3d'], label3d: ['spatial3d'], cutaway3d: ['spatial3d'], anchor3d: ['spatial3d'], instance3d: ['spatial3d'],
-  model3dpbr: ['model3d'], pose3d: ['rig1', 'spatial3d'], env3d: ['spatial3d'], particles3d: ['spatial3d'], linkage3d: ['assemblies', 'spatial3d'],
-};
+export const DEPENDENCIES: Record<string, string[]> = Object.fromEntries(Object.entries(CAPABILITY_DEPENDENCIES).map(([k, v]) => [k, [...v]]));
 const BASE2D = ['core2d', 'responsive', 'math', 'images', 'focus', 'morph', 'assessment', 'branches', 'interaction', 'interaction2', 'motion2', 'vector2', 'solids2', 'graph', 'expr2', 'tween2', 'camera2', 'clip2', 'path2', 'audio-recorded', 'audio-tts', 'simulations'];
 const BASIC3D = [...BASE2D, 'primitive3d', 'vector3', 'spatial3d', 'camera3d', 'label3d', 'cutaway3d', 'anchor3d', 'instance3d'];
 const MECH = [...BASIC3D, 'assemblies', 'linkage3d', 'model3d', 'model3dpbr', 'pendulum1', 'spring1', 'statics1'];
@@ -36,21 +31,7 @@ export function routeRequest(req: RouteRequest): Profile & { fallback?: string }
 }
 
 /** Expand dependency closure deterministically; throws on cycle or unknown capability. */
-export function closure(required: readonly string[], deps: Record<string, string[]> = DEPENDENCIES): string[] {
-  const out = new Set<string>(MANDATORY_CAPABILITIES);
-  const stack: string[] = [];
-  const visit = (c: string): void => {
-    if (!(CAPABILITIES as readonly string[]).includes(c)) throw new Error(`unknown capability ${c}`);
-    if (stack.includes(c)) throw new Error(`dependency cycle: ${[...stack, c].join(' -> ')}`);
-    if (out.has(c) && !(c in deps)) return;
-    stack.push(c);
-    for (const d of deps[c] ?? []) visit(d);
-    stack.pop();
-    out.add(c);
-  };
-  for (const c of [...required].sort()) visit(c);
-  return [...out].sort();
-}
+export const closure = (required: readonly string[], deps: Record<string, string[]> = DEPENDENCIES): string[] => capabilityClosure(required, deps);
 
 export interface CompileRouteResult { ok: boolean; closure: string[]; outsideProfile: string[]; error?: string }
 /** Compare the capability set derived from the validated IR (compile stats) against the allowed profile. Mismatch => reject. */

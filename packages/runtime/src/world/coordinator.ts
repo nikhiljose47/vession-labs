@@ -1,5 +1,6 @@
 /** F05 — world-state coupling: conventions, transform hierarchy, field ownership, deterministic cross-engine update, snapshot seeking.
  *  Moved to the runtime (ADR 0075) so the browser and the build proofs share ONE implementation. No clock, no solver, no renderer, no RAF. */
+import { checkStepsPerTick, checkSubsteps, LESSON_HZ, stepDt } from './clock.js';
 import { type AdapterSnapshot, type ConstraintIntent, type Family, type FamilyAdapter, MAX_COORD, MAX_OBJECTS, MAX_STATE_BYTES, type Transform, type WorldState, cacheCovers, isFiniteTransform, snapshotBytes, validateOutput } from './contract.js';
 
 /* ----- 1. conventions (semantic physical world only; lesson/board/wire units are untouched) ----- */
@@ -128,7 +129,13 @@ export interface CoordinatorConfig {
   adapters: FamilyAdapter[]; dependencies?: Dependency[]; graph: WorldGraph; ownership: [string, StateField, WriterId][];
   /** Pure function of tick (authored targets); writes only nodes owned by 'authored'. */
   authored?: (tick: number) => WorldState;
-  ticksPerSecond?: number; checkpointSeconds?: number; maxCatchupTicks?: number; maxReplayTicks?: number; maxCheckpointBytes?: number; seed?: number; assetRevisions?: Record<string, string>;
+  /** Legacy (stepsPerTick unset): one coordinator step per tick at this rate (default 60). */
+  ticksPerSecond?: number;
+  /** Shared-core clock (KAI 2026-12-06): when set, ticks are LESSON ticks (10 Hz) and each runs this many fixed steps (6 = 60 Hz). Events, seek, checkpoints stay in lesson ticks. */
+  stepsPerTick?: number; lessonTicksPerSecond?: number;
+  /** Explicitly declared solver substeps per coordinator step, by adapterId (each step(dt/n) called n times). */
+  substeps?: Record<string, number>;
+  checkpointSeconds?: number; maxCatchupTicks?: number; maxReplayTicks?: number; maxCheckpointBytes?: number; seed?: number; assetRevisions?: Record<string, string>;
 }
 const MAX_READS = 16;
 const ANCHOR_TOLERANCE = 1e-6;
@@ -141,10 +148,13 @@ export class WorldCoordinator {
   private cps: WorldSnapshot[] = [];
   private readonly adapters: FamilyAdapter[]; private readonly byId = new Map<string, FamilyAdapter>(); private readonly families = new Map<string, Family>();
   private readonly order: string[]; private readonly deps: Dependency[];
-  private readonly tps: number; private readonly cpEvery: number; private readonly maxCatchup: number; private readonly maxReplay: number; private readonly maxCpBytes: number;
+  private readonly tps: number; private readonly spt: number; private readonly dt: number; private readonly cpEvery: number; private readonly maxCatchup: number; private readonly maxReplay: number; private readonly maxCpBytes: number;
 
   constructor(private readonly cfg: CoordinatorConfig) {
-    this.tps = cfg.ticksPerSecond ?? 60; this.cpEvery = Math.max(1, Math.round((cfg.checkpointSeconds ?? 1) * this.tps));
+    if (cfg.stepsPerTick !== undefined) { this.spt = checkStepsPerTick(cfg.stepsPerTick); this.tps = cfg.lessonTicksPerSecond ?? LESSON_HZ; this.dt = stepDt(this.spt, this.tps); }
+    else { this.spt = 1; this.tps = cfg.ticksPerSecond ?? 60; this.dt = 1 / this.tps; }
+    for (const [k, n] of Object.entries(cfg.substeps ?? {})) { if (!cfg.adapters.some((a) => a.descriptor.adapterId === k)) throw new Error(`substeps names unknown adapter ${k}`); checkSubsteps(n); }
+    this.cpEvery = Math.max(1, Math.round((cfg.checkpointSeconds ?? 1) * this.tps));
     this.maxCatchup = cfg.maxCatchupTicks ?? 8; this.maxReplay = cfg.maxReplayTicks ?? 10 * this.tps; this.maxCpBytes = cfg.maxCheckpointBytes ?? 4 * MAX_STATE_BYTES;
     this.adapters = [...cfg.adapters].sort((a, b) => (a.descriptor.adapterId < b.descriptor.adapterId ? -1 : 1));
     for (const a of this.adapters) { const id = a.descriptor.adapterId; if (this.byId.has(id)) throw new Error(`duplicate adapter ${id}`); this.byId.set(id, a); this.families.set(id, a.descriptor.family); }
@@ -238,12 +248,24 @@ export class WorldCoordinator {
   /** One tick: events -> authored -> dependencies -> adapters -> constraints -> validate -> atomic commit. */
   private runTick(t: number): void {
     const before = this.adapters.filter((a) => a.descriptor.mode === 'fixed-step' && a.step).map((a) => a.snapshot());
-    try { this.runTickUnsafe(t); } catch (e) { for (const s of before) this.byId.get(s.adapterId)?.restore(s); throw e; }
+    const keep = { g: this.graph, o: this.owners, i: this.inputs, c: this.committedState, t: this.t };
+    try { for (let k = 0; k < this.spt; k++) this.runTickUnsafe(t, k); } catch (e) {
+      for (const s of before) this.byId.get(s.adapterId)?.restore(s);
+      this.graph = keep.g; this.owners = keep.o; this.inputs = keep.i; this.committedState = keep.c; this.t = keep.t; throw e;
+    }
   }
-  private runTickUnsafe(t: number): void {
+  /** Declared substeps: n calls of dt/n; intents/world come from the last call (earlier outputs are intermediate). */
+  private stepSub(a: FamilyAdapter, input: Readonly<Record<string, number>>): ReturnType<NonNullable<FamilyAdapter['step']>> {
+    const n = this.cfg.substeps?.[a.descriptor.adapterId] ?? 1; const sub = this.dt / n;
+    let out = (a.step as NonNullable<FamilyAdapter['step']>)(sub, input);
+    for (let i = 1; i < n; i++) out = (a.step as NonNullable<FamilyAdapter['step']>)(sub, input);
+    return out;
+  }
+  /** One coordinator step `k` of lesson tick `t`. Events apply on step 0 only; later steps see the same inputs. */
+  private runTickUnsafe(t: number, k: number): void {
     const g = this.graph.clone(); const own = Ownership.restore(this.owners.entries(), this.fam); const inputs = structuredClone(this.inputs);
     // 1. ordered events
-    for (const e of this.eventsAt(t)) {
+    for (const e of k === 0 ? this.eventsAt(t) : []) {
       if (e.type === 'reparent') g.reparent(e.id, e.parent ?? undefined, e.preserveWorld ?? true);
       else if (e.type === 'transfer') own.transfer(e.id, e.field, e.from, e.to);
       else inputs[e.adapterId] = { ...(inputs[e.adapterId] ?? {}), ...e.values };
@@ -263,7 +285,7 @@ export class WorldCoordinator {
       const a = this.byId.get(id) as FamilyAdapter; const input: Record<string, number> = { ...(inputs[id] ?? {}) };
       for (const d of this.deps) if (d.to === id) for (const r of d.reads) { const tr = written.get(r); if (!tr) throw new Error(`dependency ${d.from}->${id}: ${r} not written this tick`); for (const [k, v] of Object.entries(tr)) input[`${r}.${k}`] = v; }
       if (a.descriptor.mode === 'cached') { const c = cacheCovers(a.descriptor, input); if (!c.ok) throw new Error(`cached adapter ${id}: input outside validity range (${c.outside.join(',')})`); }
-      const out = a.descriptor.mode === 'fixed-step' && a.step ? a.step(1 / this.tps, input) : { world: a.evaluateAt(t), intents: a.intents?.(t) ?? [] };
+      const out = a.descriptor.mode === 'fixed-step' && a.step ? this.stepSub(a, input) : { world: a.evaluateAt(t), intents: a.intents?.(t) ?? [] };
       const errs = validateOutput(out, canonical); if (errs.length) throw new Error(`adapter ${id} output rejected: ${errs.slice(0, 3).join('; ')}`);
       write(id, out.world); intents.push(...[...out.intents].sort((x, y) => (x.id < y.id ? -1 : 1)));
     }

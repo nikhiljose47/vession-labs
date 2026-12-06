@@ -158,7 +158,7 @@ export function validateManifest(value: unknown): Diagnostic[] {
       only(a, p, ['id', 'kind', 'url', 'sha256', 'sizeBytes', 'mime', 'width', 'height', 'durationTicks']);
       if (!isPosInt(a['id']) || ids.has(a['id'])) err('SCHEMA_INVALID', `${p}/id`, 'asset id must be a unique positive integer');
       ids.add(a['id']);
-      if (![1, 2, 3].includes(a['kind'] as number)) err('SCHEMA_INVALID', `${p}/kind`, 'asset kind must be 1, 2 or 3');
+      if (![1, 2, 3, 4].includes(a['kind'] as number)) err('SCHEMA_INVALID', `${p}/kind`, 'asset kind must be 1, 2, 3 or 4');
       url(a['url'], `${p}/url`);
       hash(a['sha256'], `${p}/sha256`);
       if (!isPosInt(a['sizeBytes'])) err('SCHEMA_INVALID', `${p}/sizeBytes`, 'sizeBytes must be a positive integer');

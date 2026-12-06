@@ -4,6 +4,7 @@
  * textures, compression or extensions that need a decoder, and graphs larger than the budget. It never executes anything.
  */
 import type { SpatialMesh } from './geometry.js';
+import { checkSkinnedGlb, type SkinnedGlbSummary } from './skeleton.js';
 import { composeMat4, cross, mulMat4, normalize, sub, transformPoint, type Mat4, type Quat, type Vec3 } from './math.js';
 
 export const GLB_LIMITS = { bytes: 5_000_000, jsonBytes: 1_000_000, nodes: 512, meshes: 128, materials: 64, primitives: 512, accessors: 2048 } as const;
@@ -40,14 +41,19 @@ export interface GlbJson {
   images?: unknown[]; textures?: unknown[]; animations?: unknown[]; skins?: unknown[]; cameras?: unknown[];
   nodes?: unknown[]; meshes?: { primitives?: { mode?: number }[] }[]; materials?: unknown[]; accessors?: unknown[];
 }
-export interface GlbReport { ok: boolean; problem?: string; json?: GlbJson }
+export interface GlbReport { ok: boolean; problem?: string; json?: GlbJson; skin?: SkinnedGlbSummary }
 
 const fail = (problem: string): GlbReport => ({ ok: false, problem });
 const list = (v: unknown): unknown[] => (Array.isArray(v) ? v : []);
 
-export function inspectGlb(bytes: Uint8Array, options: { textured?: boolean } = {}): GlbReport {
+/**
+ * `skinned` (MODEL version 3, ADR 0081) additionally allows exactly one skin and bounded animation clips, validated in full by
+ * `checkSkinnedGlb`; it implies `textured`. Without it, skins and animations are refused exactly as before.
+ */
+export function inspectGlb(bytes: Uint8Array, options: { textured?: boolean; skinned?: boolean } = {}): GlbReport {
   if (!(bytes instanceof Uint8Array) || bytes.byteLength < 20) return fail('not a GLB: too short');
-  const textured = options.textured === true;
+  const skinned = options.skinned === true;
+  const textured = options.textured === true || skinned;
   const limit = textured ? GLB_TEXTURED_LIMITS.bytes : GLB_LIMITS.bytes;
   if (bytes.byteLength > limit) return fail(`the model is ${bytes.byteLength} bytes; the limit is ${limit}`);
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
@@ -85,7 +91,7 @@ export function inspectGlb(bytes: Uint8Array, options: { textured?: boolean } = 
   }
   if (decoded > GLB_TEXTURED_LIMITS.decodedTextureBytes) return fail('the textures need too much memory');
   for (const [name, v] of [['animations', json.animations], ['skins', json.skins], ['cameras', json.cameras]] as const) {
-    if (list(v).length > 0) return fail(`${name} are not supported`);
+    if (list(v).length > 0 && !(skinned && name !== 'cameras')) return fail(`${name} are not supported`);
   }
   for (const ext of [...list(json.extensionsUsed), ...list(json.extensionsRequired)]) {
     if (typeof ext !== 'string' || !(ALLOWED_EXTENSIONS.has(ext) || (textured && TEXTURED_EXTENSIONS.has(ext)))) return fail(`the extension ${String(ext).slice(0, 40)} is not allowed`);
@@ -102,6 +108,10 @@ export function inspectGlb(bytes: Uint8Array, options: { textured?: boolean } = 
     }
   }
   if (primitives > GLB_LIMITS.primitives) return fail('too many mesh primitives');
+  if (skinned) {
+    const skin = checkSkinnedGlb(json as unknown as Record<string, unknown>, bin);
+    return skin.ok ? { ok: true, json, skin: skin.summary } : fail(skin.problem);
+  }
   return { ok: true, json };
 }
 

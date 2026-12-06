@@ -63,7 +63,7 @@ tag    x ${w.tag.px.toFixed(3)} y ${w.tag.py.toFixed(3)} z ${w.tag.pz.toFixed(3)
         const graph = new URLSearchParams(location.search).get('lesson') === 'graph';
         const motion = new URLSearchParams(location.search).get('lesson') === 'motion';
         const rapid = new URLSearchParams(location.search).get('lesson');
-        const rapidRef = rapid === 'deform' ? '/local/deform-flag-demo.ves' : rapid === 'combined' ? '/local/combined-demo.ves' : rapid === 'media' ? '/local/media-demo.ves' : rapid !== null && /^rapid-[a-z0-9-]{1,56}$/.test(rapid) ? `/local/reference/${rapid}.ves` : null;
+        const rapidRef = rapid === 'deform' ? '/local/deform-flag-demo.ves' : rapid === 'combined' ? '/local/combined-demo.ves' : rapid === 'variants' ? '/local/variants-demo.ves' : rapid === 'media' ? '/local/media-demo.ves' : rapid !== null && /^rapid-[a-z0-9-]{1,56}$/.test(rapid) ? `/local/reference/${rapid}.ves` : null;
         const bundle = new URLSearchParams(location.search).get('bundle');
         if (bundle !== null && !/^[A-Za-z0-9._-]{1,64}$/.test(bundle)) throw new Error('bundle must be an export folder name such as en-IN');
         const bundleRoot = bundle ? `/local/audio/export/${bundle}` : null;
@@ -103,7 +103,7 @@ tag    x ${w.tag.px.toFixed(3)} y ${w.tag.py.toFixed(3)} z ${w.tag.pz.toFixed(3)
           await player.load(lesson);
         } else {
           await prepareLesson(lesson);
-          if (rapid === 'deform' || rapid === 'combined') {
+          if (rapid === 'deform' || rapid === 'combined' || rapid === 'variants') {
             // Resolve each deformation asset by the lesson's own digest: /local/deform-assets/<sha256> (hash-addressed, git-ignored).
             deformAssets = async (assetId) => {
               const rec = lesson.assets.find((x) => x.id === assetId); if (!rec) return null;

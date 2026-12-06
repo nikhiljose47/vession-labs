@@ -1,6 +1,7 @@
 # Amateur phase handover (2026-12-06) — read before touching anything
 
-Nothing below is committed, merged or pushed. Do not reset, stash or delete any worktree.
+**Current state (close-out, end of file):** am-integration is committed and merged into local `main` (owner-authorised); nothing is pushed.
+The sections below are a historical log; their "uncommitted" notes describe the moment they were written. Do not reset, stash or delete any worktree.
 
 ## Repository state (all at HEAD 12ea607 `feat(foundation)…`, origin/main)
 | Location | Branch | Uncommitted |
@@ -48,3 +49,10 @@ Memory pointer: `am-kai-decisions.md`.
 - Angular: temporary app `C:/Users/nikhil/am13-angular/consumer` (outside the workspace, Angular 20, fresh tarballs from `npm run pack:runtime`): strict production build, playback, teardown, remount 7/7.
 - NOT RUN: devices, touch, stylus, screen readers, FPS/GPU time. Deferred by KAI: live AI, cached flow fields.
 - Merge into main and push need owner authorization.
+
+## Close-out 2026-12-06 (KAI, am-integration -> main)
+- Worktree reconciliation: every uncommitted change in `vession-A`, `-B`, `-C` and `vession-core` is present in am-integration, either verbatim or in its integrated form (B's ADR 0076 renumbered to 0081; capability lists, evidence counts and demo routes merged). Worktrees left untouched for the owner to remove.
+- Rich/low cube and gear GLBs rendered by the player: `node docs/amateur/examples/build-variants-lesson.mjs`, demo on 4180, `am13-variants-browser.mjs 4180` 4/4 PASS (headless Chrome, software WebGL; screenshot `local/am13/variants.png`). Human visual review NOT RUN.
+- New tests: `packages/runtime/test/deform-cache.test.ts`, `packages/authoring/test/media3d.test.ts` (27 pass). ADR 0086 (AM07 media illustrations).
+- `VITEST_MAX_WORKERS=3 npm run check` on am-integration: PASS (exit 0; 120 files passed, 1 skipped; 1645 tests passed, 1 skipped; audit and CLI smoke PASS).
+- Still NOT RUN: physical devices, touch, stylus, screen readers, frame rate and GPU time. Deferred by KAI: live AI activation, cached flow fields. Merge done locally; push needs owner authorisation.

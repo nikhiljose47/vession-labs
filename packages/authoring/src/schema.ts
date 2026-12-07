@@ -206,6 +206,39 @@ const EVENTS: Schema[] = [
 const record = (properties: Schema, required: string[]): Schema =>
   ({ type: 'object', additionalProperties: false, required, properties });
 
+/** Optional Intermediate action plan (I03, ADR 0087). Structure only; every semantic rule lives in the protocol validator `validateActionPlan`.
+ *  The plan is a compile gate and is NOT written to the .ves bytes. */
+const idStr: Schema = { type: 'string', pattern: '^[A-Za-z0-9_.@:-]{1,80}$' };
+const num: Schema = { type: 'number' };
+const bounded = (items: Schema, maxItems: number): Schema => ({ type: 'array', maxItems, items });
+const entityRef: Schema = record({ entityId: idStr, partId: idStr }, ['entityId']);
+const stateField: Schema = { enum: ['pose', 'skeleton', 'deformation', 'hierarchy'] };
+const condition: Schema = {
+  anyOf: [
+    record({ kind: { const: 'exists' }, role: idStr }, ['kind', 'role']),
+    record({ kind: { const: 'owned-by' }, role: idStr, field: stateField, writer: idStr }, ['kind', 'role', 'field', 'writer']),
+    record({ kind: { const: 'has-part' }, role: idStr, partId: idStr }, ['kind', 'role', 'partId']),
+  ],
+};
+const ACTION_PLAN_SCHEMA: Schema = record({
+  contract: { const: 1 }, maxTick: pos,
+  entities: bounded(record({ id: idStr, parts: bounded(idStr, 64), owners: record({ pose: idStr, skeleton: idStr, deformation: idStr, hierarchy: idStr }, []) }, ['id']), 256),
+  actions: bounded(record({
+    contract: { const: 1 }, actionId: idStr, revision: pos,
+    participants: bounded(record({ role: idStr, ref: entityRef }, ['role', 'ref']), 16),
+    preconditions: bounded(condition, 16), postconditions: bounded(condition, 16),
+    params: bounded(record({ name: idStr, unit: { type: 'string', minLength: 1, maxLength: 16 }, min: num, max: num, value: num }, ['name', 'unit', 'min', 'max', 'value']), 16),
+    window: tuple(nonNeg, nonNeg), phases: bounded(record({ id: idStr, startTick: nonNeg, endTick: nonNeg }, ['id', 'startTick', 'endTick']), 16),
+    writes: bounded(record({ ref: entityRef, field: stateField, writer: idStr }, ['ref', 'field', 'writer']), 32),
+    constraints: bounded(record({
+      id: idStr, type: { enum: ['attachment', 'target', 'contact-proxy', 'pin', 'drive'] }, a: entityRef, b: entityRef, axis: tuple(num, num, num), limits: tuple(num, num),
+      owner: idStr, activeTicks: tuple(nonNeg, nonNeg), priority: int, failure: { enum: ['hold-last', 'stop-scene', 'ignore'] },
+    }, ['id', 'type', 'a', 'owner', 'activeTicks', 'priority', 'failure']), 32),
+    fallback: { anyOf: [record({ kind: { enum: ['skip', 'hold', 'stop-scene'] } }, ['kind']), record({ kind: { const: 'action' }, actionId: idStr }, ['kind', 'actionId'])] },
+    capabilities: bounded({ type: 'string', maxLength: 40 }, 16), evidence: bounded({ type: 'string', maxLength: 80 }, 16), approximation: { type: 'string', maxLength: 300 },
+  }, ['contract', 'actionId', 'revision', 'participants', 'preconditions', 'params', 'window', 'phases', 'writes', 'constraints', 'postconditions', 'fallback', 'capabilities', 'evidence']), 128),
+}, ['contract', 'maxTick', 'entities', 'actions']);
+
 export const LESSON_SCHEMA: Schema = {
   $schema: 'https://json-schema.org/draft/2020-12/schema',
   $id: 'urn:vession:authoring:lesson:1',
@@ -247,7 +280,7 @@ export const LESSON_SCHEMA: Schema = {
       correct: { anyOf: [int, list(int)] }, explanation: text, concept: text,
     }, ['id', 'kind', 'prompt', 'options', 'correct', 'explanation', 'concept'])),
     assets: list(record({
-      id: slug, kind: oneOfValues(1, 2, 3, 4), sha256: { type: 'string', pattern: '^[0-9a-f]{64}$' }, sizeBytes: pos,
+      id: slug, kind: oneOfValues(1, 2, 3, 4, 5), sha256: { type: 'string', pattern: '^[0-9a-f]{64}$' }, sizeBytes: pos,
       mime: text, width: nonNeg, height: nonNeg, durationTicks: nonNeg, alt: orNull(text),
     }, ['id', 'kind', 'sha256', 'sizeBytes', 'mime', 'width', 'height', 'durationTicks', 'alt'])),
     simulations: list(record({
@@ -256,6 +289,7 @@ export const LESSON_SCHEMA: Schema = {
       bindings: list(tuple(slug, between(1, 13), { $ref: '#/$defs/expression' })),
       description: text,
     }, ['id', 'templateId', 'variables', 'bindings', 'description'])),
+    actionPlan: ACTION_PLAN_SCHEMA,
     narration: list(record({
       id: slug, scene: slug, startTick: nonNeg, durationTicks: pos, text, audio: orNull(slug), offsetTicks: nonNeg,
     }, ['id', 'scene', 'startTick', 'durationTicks', 'text', 'audio', 'offsetTicks'])),

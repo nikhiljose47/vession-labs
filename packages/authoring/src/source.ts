@@ -2,6 +2,7 @@
  * TypeScript view of authoring source, mirroring `schema.ts`. Values only reach the compiler
  * after strict parsing and schema validation, so these shapes can be trusted structurally.
  */
+import type { ActionPlanSource } from '@vession/protocol';
 
 export interface SourceExtendedStyle {
   fontWeight?: number;
@@ -120,4 +121,6 @@ export interface SourceLesson {
   assets?: SourceAsset[];
   simulations?: SourceSimulation[];
   narration?: SourceNarration[];
+  /** Optional Intermediate action plan: validated as a compile gate, never encoded (ADR 0087). */
+  actionPlan?: ActionPlanSource;
 }

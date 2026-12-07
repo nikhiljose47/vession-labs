@@ -25,6 +25,7 @@ export {
   type CarOptions, type FocusOptions, type PinOptions, type JetCoreOptions, type ModelPlacement, type MaterialRecipe, type Recipe3d, type Recipe3dEvent, type View3d, type Vec3m,
 } from './recipes3d.js';
 export { mediaEmitter, assertMediaBudget, MEDIA_LIMITS, MEDIA_RECIPE_VERSION, type MediaRecipe, type MediaBuild, type MediaKind } from "./media3d.js";
+export { bakeTracks, type BakeTransform, type BakeOptions, type BakedMotion } from './bake3d.js';
 export {
   environmentPreset, lightingPreset, groundPath, alongPath, repeatSpaced, onSurface, relativeTo, seededRandom,
   ENVIRONMENT_PRESETS, ENVIRONMENT_LAYERS, LIGHTING_PRESETS, ENVIRONMENT_TRIANGLE_BUDGET, PLACEMENT_LIMIT, SCENE_MATERIALS,
@@ -58,6 +59,10 @@ export {
   type SpeedKey, type SmoothSpeed, type Bounds3, type BoardRegion, type Shot, type SplitLayout, type FocusOutline, type BeatMode, type BeatSpec, type TimedBeat,
 } from './teach3d.js';
 export {
-  solvedCube, applyMove, applyMoves, cubeProblems, isSolved, cubeRecipe, assertVariantCompatible, cubeTurnSchedule, assertTurnsDoNotOverlap, CUBE_FACES, CUBE_MOVES, CUBE_LIMITS, FACE_NORMAL, FACE_RGB,
+  solvedCube, applyMove, applyMoves, invertMove, invertMoves, verifyScrambleInverse, cubeGraspAnchors, cubeProblems, isSolved, cubeRecipe, assertVariantCompatible, cubeTurnSchedule, assertTurnsDoNotOverlap, CUBE_FACES, CUBE_MOVES, CUBE_LIMITS, FACE_NORMAL, FACE_RGB,
   type CubeFace, type CubeState, type Cubie, type Sticker, type CubeOptions, type CubeRecipe, type CubeVariant, type CubeTurn,
 } from './cube3d.js';
+export {
+  vehicleModel, vehicleRecipe, checkVehicleSpec, stoppingDistance, VEHICLE_LIMITS,
+  type VehicleSpec, type DrivePlan, type DriveSegment, type Vehicle, type VehicleState, type VehicleRecipe, type VehicleOptions, type VehicleAnchor, type WheelName,
+} from './vehicle3d.js';

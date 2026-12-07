@@ -1,7 +1,8 @@
 // AM03 focused checks. Run after `npm run build`:  node docs/amateur/examples/am03-check.mjs
 import { compile, solvedCube, applyMoves, isSolved, cubeRecipe, cubeTurnSchedule, assertTurnsDoNotOverlap, gearPair } from '../../../packages/authoring/dist/index.js';
 import { decodeLessonStrict } from '../../../packages/codec/dist/index.js';
-import { sampleSpatial, stateAtTick, worldMatrices } from '../../../packages/runtime/dist/index.js';
+import { stateAtTick } from '../../../packages/runtime/dist/index.js';
+import { sampleSpatial, worldMatrices } from '../../../packages/runtime/dist/spatial/index.js';
 let ok = 0, bad = 0; const c = (n, v) => { console.log((v ? 'PASS ' : 'FAIL ') + n); v ? ok++ : bad++; };
 const thr = (f) => { try { f(); return false; } catch { return true; } };
 const inv = (ms) => ms.split(' ').reverse().map((m) => m.endsWith("'") ? m[0] : m.endsWith('2') ? m : m + "'").join(' ');

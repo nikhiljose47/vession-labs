@@ -2,7 +2,8 @@
 import { readFileSync } from 'node:fs';
 import { mediaEmitter, assertMediaBudget, MEDIA_LIMITS } from '../../../packages/authoring/dist/index.js';
 import { decodeLessonStrict } from '../../../packages/codec/dist/index.js';
-import { spatialParticlesAt, stateAtTick } from '../../../packages/runtime/dist/index.js';
+import { stateAtTick } from '../../../packages/runtime/dist/index.js';
+import { spatialParticlesAt } from '../../../packages/runtime/dist/spatial/index.js';
 let ok = 0, bad = 0; const c = (n, v) => { console.log((v ? 'PASS ' : 'FAIL ') + n); v ? ok++ : bad++; };
 const thr = (f) => { try { f(); return false; } catch { return true; } };
 const lesson = decodeLessonStrict(new Uint8Array(readFileSync('local/media-demo.ves')));

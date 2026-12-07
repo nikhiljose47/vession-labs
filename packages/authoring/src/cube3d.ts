@@ -174,3 +174,38 @@ export function assertVariantCompatible(a: CubeRecipe, b: CubeRecipe): void {
   }
 }
 export { faceOfNormal as faceOfCubeNormal, AX as CUBE_AXIS_INDEX };
+
+/* ------------------------------------------------------------------------------------------------ I05 additions (ADR 0088) */
+/** The move that undoes `move` (R -> R', R' -> R, R2 -> R2). */
+export function invertMove(move: string): string {
+  const m = /^([UDLRFB])(['2]?)$/.exec(move); if (!m) throw new RangeError(`unknown move "${move}"`);
+  return m[2] === '2' ? move : m[2] === "'" ? m[1]! : `${m[1]}'`;
+}
+/** Inverse sequence: reversed order, each move inverted. */
+export const invertMoves = (moves: string | readonly string[]): string[] =>
+  (typeof moves === 'string' ? moves.split(/\s+/).filter(Boolean) : [...moves]).reverse().map(invertMove);
+/**
+ * Verified solve of a KNOWN scramble: applies `scramble` to the solved cube, then the inverse sequence, and requires the solved state.
+ * This is not a solver; it proves a supplied move sequence and its inverse, which is all the family claims.
+ */
+export function verifyScrambleInverse(scramble: string | readonly string[]): { scrambled: CubeState; solved: boolean; solution: string[] } {
+  const scrambled = applyMoves(solvedCube(), scramble); const solution = invertMoves(scramble);
+  return { scrambled, solved: isSolved(applyMoves(scrambled, solution)), solution };
+}
+/**
+ * Grasp anchors and action preconditions for a turn, for the articulated team (B) and the coordinator (I11). `rotating` is the layer that
+ * turns (move the grasp WITH it between `tick` and `tick + duration`), `stationary` is everything else (never grasp it during the turn).
+ * Face-centre anchors are the cubies at +-1 on one axis and 0 on the others. Ids follow the recipe: `<prefix>_<cubie>`.
+ */
+export function cubeGraspAnchors(state: CubeState, move: string, prefix = 'cube'): {
+  move: string; faceCentre: string; rotating: string[]; stationary: string[]; axis: Axis3; signedAngleDeg: number;
+  preconditions: { kind: 'has-part'; partId: string }[]; boundaryState: { before: CubeState; after: CubeState };
+} {
+  const p = planTurn(state, { move, tick: 0, duration: 20 });
+  const rotating = state.cubies.filter((c) => p.layer.has(c.id)).map((c) => `${prefix}_${c.id}`).sort();
+  const stationary = state.cubies.filter((c) => !p.layer.has(c.id)).map((c) => `${prefix}_${c.id}`).sort();
+  const f = FACE_NORMAL[move[0] as CubeFace]; const centre = state.cubies.find((c) => c.kind === 'centre' && c.pos.every((v, i) => v === f[i]!));
+  if (!centre) throw new RangeError('cube state has no centre cubie on that face');
+  return { move, faceCentre: `${prefix}_${centre.id}`, rotating, stationary, axis: p.axisVec, signedAngleDeg: p.signedAngle,
+    preconditions: [{ kind: 'has-part', partId: `${prefix}_${centre.id}` }], boundaryState: { before: state, after: applyMove(state, move) } };
+}

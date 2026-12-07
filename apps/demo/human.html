@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width,initial-scale=1">
+    <title>Vession human interaction demo (I06/I07, experimental)</title>
+    <style>
+      body{margin:0;padding:24px;background:#fff;color:#000;font:16px/1.5 system-ui,sans-serif}
+      main{max-width:1100px;margin:0 auto}h1{font-size:1.5rem}#message{min-height:1.5em}
+      pre{background:#f4f6f8;padding:8px;overflow:auto;font-size:12px;max-height:170px}
+    </style>
+    <script type="importmap">
+      {
+        "imports": {
+          "katex": "/node_modules/katex/dist/katex.mjs",
+          "three": "/node_modules/three/build/three.module.js",
+          "three/addons/": "/node_modules/three/examples/jsm/",
+          "@vession/gpu3d": "../../packages/gpu3d/dist/index.js",
+          "@vession/codec": "../../packages/codec/dist/index.js",
+          "@vession/player": "../../packages/player/dist/index.js",
+          "@vession/runtime": "../../packages/runtime/dist/index.js",
+          "@vession/runtime/spatial": "../../packages/runtime/dist/spatial/index.js",
+          "@vession/runtime/world": "../../packages/runtime/dist/world/index.js",
+          "@vession/protocol": "../../packages/protocol/dist/index.js"
+        }
+      }
+    </script>
+  </head>
+  <body>
+    <main>
+      <h1>Human interaction demo (experimental)</h1>
+      <p id="message" role="status">Loading…</p>
+      <p>Lessons: <a href="?lesson=human-cube">cube (live solver)</a> · <a href="?lesson=human-cube-baked">cube (baked clip)</a> · <a href="?lesson=human-valve">valve (live)</a> · <a href="?lesson=human-valve-baked">valve (baked)</a>.
+        The live lessons solve reach and grip in the runtime every tick; the baked ones play a clip made from that solver. Run <code>node lessons/catalog/build-human-ops-demo.mjs</code> first.</p>
+      <div id="player"></div>
+      <pre id="readout" aria-label="Solver readout">solver: waiting for the first frame</pre>
+    </main>
+    <script type="module">
+      import { decodeLessonStrict } from '@vession/codec';
+      import { mountPlayer, prepareLesson } from '@vession/player';
+      import { Rig, retarget, sampleClip, cubeTurnInteraction, valveTurnInteraction, humanInteractionDriver, toBonePose } from '@vession/runtime/world';
+      import { humanoidRig, idleClip } from '../../tools/build/dist/character/rigs.js';
+      const name = new URLSearchParams(location.search).get('lesson') ?? 'human-cube';
+      const message = document.getElementById('message'), readout = document.getElementById('readout');
+      let player;
+      try {
+        if (!/^human-(cube|valve)(-baked)?$/.test(name)) throw new Error('lesson must be human-cube, human-valve or the -baked variant');
+        const live = !name.endsWith('-baked'), cube = name.startsWith('human-cube');
+        const response = await fetch(`/local/human-ops/${name}.ves`); if (!response.ok) throw new Error(`Could not load ${name} (${response.status}); build it first`);
+        const lesson = decodeLessonStrict(new Uint8Array(await response.arrayBuffer()));
+        await prepareLesson(lesson);
+        const resolveModelAsset = async (assetId) => {
+          const rec = lesson.assets.find((x) => x.id === assetId); if (!rec) return null;
+          const hex = Array.from(rec.sha256, (v) => v.toString(16).padStart(2, '0')).join('');
+          const r = await fetch(`/local/human-ops/assets/${hex}`); return r.ok ? new Uint8Array(await r.arrayBuffer()) : null;
+        };
+        const rig = Rig.from(humanoidRig({ id: 'human' }));
+        const base = () => retarget(rig, rig, sampleClip(idleClip('human'), 0), 'in-place').pose;
+        const spec = cube ? cubeTurnInteraction({ rig: 'human', centre: [0, 1.2, 0.42], size: 0.18, turns: [{ tick: 40, duration: 20, deg: -90 }, { tick: 120, duration: 20, deg: -90 }] })
+                          : valveTurnInteraction({ rig: 'human', centre: [0, 1.25, 0.42], radius: 0.13, turns: [{ tick: 40, duration: 20, deg: -60 }, { tick: 120, duration: 20, deg: -60 }] });
+        const MODEL_ASSET = 1; // MODEL params[0] of the figure in these lessons
+        const loadWorld = live ? async () => { window.__lw = 1; return { createDriver: () => { window.__lw = 2; const d = humanInteractionDriver(rig, spec, base, (r, tick) => {
+          player.setBonePose(MODEL_ASSET, toBonePose(rig, r.pose)); // host -> player -> gpu3d: applied by the next draw (the player syncs the world before drawing)
+          const lines = r.reports.filter((x) => x.phase !== 'idle' && x.phase !== 'done').map((x) => `${x.task.padEnd(6)} ${x.phase.padEnd(9)} err ${(x.error * 1000).toFixed(2)} mm  grip ${x.grip.toFixed(2)}  ${x.violations.length ? 'LIMIT ' + JSON.stringify(x.violations) : ''}`);
+          readout.textContent = `tick ${tick}\n${lines.join('\n') || '(no active hand task)'}`;
+          window.__human = { tick, reports: r.reports.map((x) => ({ task: x.task, phase: x.phase, error: x.error, withinTolerance: x.withinTolerance, violations: x.violations.length, ownership: x.ownership })) };
+        }); return { sync: (t) => { try { return d.sync(t); } catch (e) { window.__err = String(e?.stack ?? e); throw e; } }, dispose: () => d.dispose() }; } }; } : undefined;
+        player = mountPlayer(document.getElementById('player'), lesson, { loadGpu: () => import('@vession/gpu3d'), quality: { fidelity: 'standard', useGpu: true }, resolveModelAsset, ...(loadWorld ? { loadWorld, onWorld: () => {} } : {}), reducedMotion: false });
+        if (!live) readout.textContent = 'baked: the pose comes from the clip inside the GLB (CLIP track); no solver runs at playback.';
+        message.textContent = `${name}: press Play, or drag the progress bar to seek.`;
+        window.__player = player;
+        addEventListener('pagehide', () => player?.destroy(), { once: true });
+        document.getElementById('player').addEventListener('asseterror', (e) => { message.textContent = e.detail?.message ?? 'asset error'; });
+      } catch (error) { message.textContent = error instanceof Error ? error.message : 'Could not load the demo'; }
+    </script>
+  </body>
+</html>

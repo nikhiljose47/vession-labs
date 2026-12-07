@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { Document, NodeIO } from '@gltf-transform/core';
-import { inspectGlb, clipLocalTime, skinRepresentation, SKIN_LIMITS } from '../src/index.js';
+import { inspectGlb, clipLocalTime, skinRepresentation, SKIN_LIMITS } from '../src/spatial/index.js';
 
 interface Opts { joints?: number; badWeightSum?: boolean; badIndex?: boolean; fifthInfluence?: boolean; badTimes?: boolean; nan?: boolean; rootMoves?: boolean; noIbm?: boolean }
 /** An original primitive-bone fixture: a chain of joints under one skinned triangle and one clip that bends joint 1. */

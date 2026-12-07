@@ -446,7 +446,7 @@ sorted array of indices), 3 numeric (`options` empty, `correct` is `[expectedMil
 judged locally; they are not an examination.
 
 **assets[]** — `{id, kind, sha256, sizeBytes, mime, width, height, durationTicks, alt}`. Kind 1 image,
-2 audio, 3 model. `sha256` is 64 lowercase hex characters of the exact file. Unused dimensions are 0.
+2 audio, 3 model, 4 cached deformation, 5 live cloth description (experimental, `cloth1`, `vession.cloth1` JSON of at most 64 KiB, ADR 0090; kinds 4 and 5 are named only by a Pure 3D `MODEL` version 4 object). `sha256` is 64 lowercase hex characters of the exact file. Unused dimensions are 0.
 `alt` is required for anything meaningful. Image assets are PNG, JPEG, WebP or GIF (`image/png`, `image/jpeg`, `image/webp`, `image/gif`) and the player checks that the bytes match. **SVG is not accepted as an asset and is never rendered at runtime**: draw vector artwork as native `path` objects (§5a). A model asset (kind 3) is an edge-only descriptor, not a shaded mesh. **A lesson never contains a URL**: the delivery manifest maps
 assets to locations. Do not invent an asset you cannot hash; prefer drawing with vector primitives.
 
@@ -813,3 +813,14 @@ outstanding; the wire/version decision is recorded as a local candidate in ADR 0
 A generator script inside this repository may use `draw2d(style)` from `@vession/authoring` (`packages/authoring/src/draw2d.ts`,
 usage in its header) with styles `whiteboard`, `technical`, `illustrated` or `hybrid`. It only emits the `ADD` events described
 above. The style name is **not** a lesson field: a hand-written or externally written lesson must not include it.
+
+## Optional `actionPlan` (Intermediate I03, ADR 0087, experimental)
+
+An optional top-level `actionPlan` object is a **compile gate only**: it is validated and never written into the `.ves` bytes, so a lesson
+with or without a valid plan compiles to identical bytes. Shape: `{contract: 1, maxTick, entities: [{id, parts?, owners?}], actions: [...]}`.
+Each action has `contract: 1`, `actionId`, `revision`, `participants` (role + `{entityId, partId?}`), `preconditions`, `params` (name, unit, min, max, value;
+value inside bounds), `window` `[start, end]` ticks, `phases`, `writes` (`{ref, field, writer}`), `constraints`, `postconditions`, `fallback`, `capabilities`,
+`evidence` (reviewed record ids, never private contents) and optional `approximation`. The compiler rejects an unknown contract version, an unknown entity or part,
+a missing capability (`UNSUPPORTED_CAPABILITY`), out-of-bounds parameters, two actions writing the same entity field over overlapping ticks, a write by a
+non-owner, an attachment cycle and an overconstrained entity. The plan's required capabilities are derived (dependency closure) and returned as
+`planCapabilities` on the compile result; declared labels are never trusted. Entities are declared in the plan; they are not yet cross-checked against scene objects.

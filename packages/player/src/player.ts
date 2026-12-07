@@ -9,7 +9,7 @@ import type { AudioResolver, VoiceMode } from './narration.js';
 import { LazyNarration } from './lazy-narration.js';
 import { LazyThreeControls } from './lazy-three-controls.js';
 import { SpatialControls } from './spatial-controls.js';
-import { ensureSimulationModule, extractGlbModel, ledger, prepareLesson, sampleObject, type GlbModel } from '@vession/runtime';
+import { ensureSimulationModule, ledger, prepareLesson, sampleObject, type GlbModel } from '@vession/runtime';
 import { ObjectType, AssetKind, SpatialGenerator, type CborValue } from '@vession/protocol';
 import type { ClientState } from './client-api.js';
 
@@ -26,6 +26,8 @@ export interface PlayerEnvironment {
  * supplied by the host through `PlayerOptions.loadGpu`, so a host that does not opt in never loads Three.js and the
  * student client bundle contains no GPU code.
  */
+/** Absolute local joint rotations by joint name (see `@vession/runtime/world` `toBonePose`). Plain data; the player never interprets it. */
+export interface BonePoseLike { bones: Record<string, [number, number, number, number]>; root?: [number, number, number] }
 export interface GpuRendererLike {
   readonly canvas: HTMLCanvasElement;
   render(options: {
@@ -33,6 +35,8 @@ export interface GpuRendererLike {
     reducedMotion?: boolean; board: { width: number; height: number }; plan: { width: number; height: number }; viewport: { scale: number; x: number; y: number };
     quality?: 'standard' | 'high'; sky?: TexImageSource | null; clipToBoard?: boolean;
   }): void;
+  /** Optional (I06/I07): a host-computed pose for a skinned model asset; applied after the clip pose on the next render. */
+  setBonePose?(asset: number, pose: BonePoseLike | null): void;
   /** Optional: load models and ready the GPU before they first appear. */
   prepare?(models: readonly { asset: number; triangles: number; textured: boolean; joints?: number }[]): Promise<void>;
   dispose(): void;
@@ -48,6 +52,21 @@ export interface DeformModuleLike {
   parseDeformCache(bytes: Uint8Array): DeformCacheLike;
   DeformationRegistry: new () => DeformationSourceLike & { bind(asset: number, cache: DeformCacheLike, startTick?: number): void; dispose(): void };
 }
+/** ADR 0090: structural shapes for the optional live-cloth module (`@vession/runtime/cloth`). Independent of the cached-deformation module. */
+export interface ClothSpecLike { meshId: string; durationTicks: number; digest: string; coupling?: 'scripted' | 'world' }
+export type ClothInputResult = { ok: true } | { ok: false; reason: string };
+export interface LiveClothSourceLike extends DeformationSourceLike {
+  readonly triangles: number;
+  bind(asset: number, spec: ClothSpecLike, startTick?: number): void;
+  setInput(asset: number, key: string, value: number | null): ClothInputResult;
+  inputs(asset: number): { key: string; min: number; max: number }[];
+  info(asset: number): { profile: string; resolution: number; substeps: number; iterations: number; step: number; overrides: string[] } | null;
+  dispose(): void;
+}
+export interface ClothModuleLike {
+  parseClothSpec(bytes: Uint8Array): ClothSpecLike;
+  LiveClothRegistry: new (profile?: 'low-mobile' | 'standard-mobile' | 'desktop') => LiveClothSourceLike;
+}
 export interface GpuModuleLike {
   gpuAvailable(doc: Document): boolean;
   GpuSpatialRenderer: new (host: HTMLElement, options: {
@@ -60,7 +79,11 @@ export interface GpuModuleLike {
  * never imports it. The host supplies `loadWorld` (like `loadGpu`); a host that omits it never downloads or starts the module.
  */
 export interface WorldTransformLike { px: number; py: number; pz: number; qx: number; qy: number; qz: number; qw: number }
-export interface WorldDriverLike { sync(tick: number): Readonly<Record<string, WorldTransformLike>>; dispose(): void }
+export interface WorldDriverLike {
+  sync(tick: number): Readonly<Record<string, WorldTransformLike>>; dispose(): void;
+  /** I11: a world that drives a cloth offers its vertices through the same renderer-neutral source, and takes its student input. */
+  readonly deformation?: DeformationSourceLike; input?(key: string, value: number): { ok: true } | { ok: false; reason: string };
+}
 export interface WorldModuleLike { createDriver(): WorldDriverLike }
 
 export interface PlayerOptions {
@@ -80,6 +103,10 @@ export interface PlayerOptions {
   resolveModelAsset?: (assetId: number) => Promise<Uint8Array | null>;
   /** Optional cached deformation (ADR 0080, capability `deformcache1`). Lessons with MODEL version 4 objects fetch their SHA-256-verified cache through `resolveModelAsset`; absent, they show a fitted box and an `asseterror`. */
   loadDeform?: () => Promise<DeformModuleLike>;
+  /** Optional live cloth (ADR 0090, capability `cloth1`). Lessons whose MODEL version 4 object names a cloth spec (asset kind 5) fetch it through `resolveModelAsset`; absent, they show the fitted box and an asset error. Cached deformation never activates it. */
+  loadCloth?: () => Promise<ClothModuleLike>;
+  /** Solver profile for live cloth, pinned for this player's lifetime so a replay is deterministic. Default `standard-mobile`. Unmeasured provisional budgets. */
+  clothProfile?: 'low-mobile' | 'standard-mobile' | 'desktop';
   /** Overrides the operating system motion preference when specified. */
   reducedMotion?: boolean;
   resolveAudioAsset?: AudioResolver;
@@ -145,13 +172,19 @@ export class VessionPlayer {
   private readonly pendingModels = new Set<number>();
   private readonly modelResolver: PlayerOptions['resolveModelAsset'];
   private readonly loadDeform: PlayerOptions['loadDeform'];
+  private readonly loadCloth: PlayerOptions['loadCloth'];
+  private readonly clothProfile: NonNullable<PlayerOptions['clothProfile']>;
+  private clothRegistry: LiveClothSourceLike | null = null;
+  private readonly clothState = new Map<number, 'loading' | 'ready' | 'failed'>();
+  /** Cloth assets whose vertices come from the host's world coordinator (spec `coupling: 'world'`). */
+  private readonly coupledCloth = new Set<number>();
   private deformRegistry: (DeformationSourceLike & { bind(asset: number, cache: DeformCacheLike, startTick?: number): void; dispose(): void }) | null = null;
   private readonly deformState = new Map<number, 'loading' | 'ready' | 'failed'>();
   /** Stable proxy handed to the GPU adapter; resolves to the registry once caches are bound. */
   private readonly deformSource: DeformationSourceLike = {
-    has: (a) => this.deformRegistry?.has(a) ?? false,
-    topology: (a) => this.deformRegistry?.topology(a) ?? null,
-    sample: (a, t) => this.deformRegistry?.sample(a, t) ?? null,
+    has: (a) => (this.deformRegistry?.has(a) ?? false) || (this.clothRegistry?.has(a) ?? false) || (this.world?.deformation?.has(a) ?? false),
+    topology: (a) => this.deformRegistry?.topology(a) ?? this.clothRegistry?.topology(a) ?? this.world?.deformation?.topology(a) ?? null,
+    sample: (a, t) => this.deformRegistry?.sample(a, t) ?? this.clothRegistry?.sample(a, t) ?? this.world?.deformation?.sample(a, t) ?? null,
   };
   private readonly motionPreference: MediaQueryList | null;
   private readonly reducedMotionOverride: boolean | undefined;
@@ -223,7 +256,7 @@ export class VessionPlayer {
       cancelFrame: (handle) => win.cancelAnimationFrame(handle),
     };
     this.controller = new PlaybackController(lesson);
-    this.modelResolver = options.resolveModelAsset; this.loadDeform = options.loadDeform;
+    this.modelResolver = options.resolveModelAsset; this.loadDeform = options.loadDeform; this.loadCloth = options.loadCloth; this.clothProfile = options.clothProfile ?? 'standard-mobile';
     this.loadGpu = options.loadGpu;
     this.loadWorld = options.loadWorld;
     this.onWorld = options.onWorld;
@@ -555,7 +588,7 @@ export class VessionPlayer {
     this.spatialControls.clear();
     this.spatialMeshes.clear();
     ledger.setLive('spatial-mesh-cache', 0);
-    this.disposeGpu(); this.deformRegistry?.dispose(); this.deformRegistry = null;
+    this.disposeGpu(); this.deformRegistry?.dispose(); this.deformRegistry = null; this.clothRegistry?.dispose(); this.clothRegistry = null;
     this.world?.dispose();
     this.world = null;
     this.models.clear();
@@ -922,6 +955,10 @@ export class VessionPlayer {
     return null;
   }
 
+  private readonly bonePoses = new Map<number, BonePoseLike>();
+  /** I06/I07, host-driven: set (or clear with null) the solved pose of a skinned model asset. Stored here and forwarded to the GPU adapter; it never triggers a redraw by itself. */
+  setBonePose(asset: number, pose: BonePoseLike | null): void { if (pose) this.bonePoses.set(asset, pose); else this.bonePoses.delete(asset); this.gpu?.setBonePose?.(asset, pose); }
+
   /** ADR 0075: the only place the world coordinator is advanced, and only with the controller's own tick. */
   private syncWorld(tick: number): void {
     if (!this.loadWorld || this.destroyed) return;
@@ -950,6 +987,7 @@ export class VessionPlayer {
     void this.loadModels(frame);
     void this.loadSpatialModels(frame);
     void this.loadDeformations(frame);
+    void this.loadClothObjects(frame);
     this.narration.update(frame, this.controller.rate);
     const width = Math.max(1, this.stage.clientWidth);
     const height = Math.max(1, this.stage.clientHeight);
@@ -1367,6 +1405,7 @@ export class VessionPlayer {
     for (const object of frame.state.spatial?.objects.values() ?? []) {
       if (object.generator !== SpatialGenerator.MODEL || object.generatorVersion !== 4) continue;
       const id = object.params[0]!;
+      if (this.lesson.assets.some((item) => item.id === id && item.kind === AssetKind.CLOTH)) continue; // live cloth has its own module and path (ADR 0090)
       if (this.deformState.has(id)) continue;
       this.deformState.set(id, 'loading');
       const fail = (message: string): void => { this.deformState.set(id, 'failed'); if (!this.destroyed) this.dispatch('asseterror', { assetId: id, message: `Cached deformation not shown: ${message}` }); };
@@ -1392,6 +1431,65 @@ export class VessionPlayer {
     }
   }
 
+  /**
+   * ADR 0090: live cloth for `MODEL` version 4 objects whose asset is a cloth spec (kind 5). Fetched through the host's resolver, checked against the lesson's
+   * asset record (size, SHA-256), parsed and validated, then its mesh id, length and the profile's triangle count are matched to what the lesson declared.
+   * Nothing here runs unless the lesson names a cloth asset, so cached lessons never load the solver.
+   */
+  private async loadClothObjects(frame: PlaybackFrame): Promise<void> {
+    for (const object of frame.state.spatial?.objects.values() ?? []) {
+      if (object.generator !== SpatialGenerator.MODEL || object.generatorVersion !== 4) continue;
+      const id = object.params[0]!;
+      const asset = this.lesson.assets.find((item) => item.id === id && item.kind === AssetKind.CLOTH);
+      if (!asset || this.clothState.has(id)) continue;
+      this.clothState.set(id, 'loading');
+      const fail = (message: string): void => { this.clothState.set(id, 'failed'); if (!this.destroyed) this.dispatch('asseterror', { assetId: id, message: `Live cloth not shown: ${message}` }); };
+      try {
+        if (!this.loadCloth || !this.modelResolver) return fail('this host does not support live cloth');
+        const [mod, bytes] = await Promise.all([this.loadCloth(), this.modelResolver(id)]);
+        if (this.destroyed) return;
+        if (!bytes || bytes.byteLength !== asset.sizeBytes) return fail('size does not match the lesson');
+        const hash = new Uint8Array(await this.window.crypto.subtle.digest('SHA-256', bytes.slice().buffer));
+        if (this.destroyed) return;
+        if (hash.length !== asset.sha256.length || hash.some((value, index) => value !== asset.sha256[index])) return fail('SHA-256 does not match the lesson');
+        const spec = mod.parseClothSpec(bytes);
+        if (spec.meshId !== (asset.altStringId === null ? '' : this.lesson.strings[asset.altStringId])) return fail('mesh id differs from the lesson');
+        if (spec.durationTicks !== asset.durationTicks) return fail('length differs from the lesson');
+        if (spec.coupling === 'world') {
+          // I11: driven by the world coordinator the host supplies through `loadWorld`; this player binds no scripted solver for it
+          if (!this.loadWorld) return fail('this lesson needs a world host and none was supplied');
+          this.coupledCloth.add(id); this.clothState.set(id, 'ready'); this.draw(this.controller.frame(this.nowMs())); return;
+        }
+        this.clothRegistry ??= new mod.LiveClothRegistry(this.clothProfile);
+        if (this.clothRegistry.triangles > object.params[2]!) return fail('more triangles than the lesson declared');
+        this.clothRegistry.bind(id, spec, 0);
+        this.clothState.set(id, 'ready');
+        this.draw(this.controller.frame(this.nowMs()));
+      } catch (error) { fail(error instanceof Error ? error.message : 'unavailable'); }
+    }
+  }
+
+  /**
+   * Student input for a live cloth (a pin on/off or a pin/collider target the lesson lists as interactive). Transient: it acts on the time that plays
+   * from now on and is discarded by a backward seek or restart. A cached deformation (asset kind 4) is refused, visibly, and the live solver is not started for it.
+   */
+  setClothInput(assetId: number, key: string, value: number | null): ClothInputResult {
+    const rec = this.lesson.assets.find((item) => item.id === assetId);
+    if (!rec) return { ok: false, reason: 'the lesson has no such asset' };
+    if (rec.kind === AssetKind.DEFORM) return { ok: false, reason: 'a cached deformation is a recording and cannot be manipulated' };
+    if (rec.kind !== AssetKind.CLOTH) return { ok: false, reason: 'that asset is not a live cloth' };
+    if (this.coupledCloth.has(assetId)) {
+      if (!this.world?.input) return { ok: false, reason: 'the world driving this cloth is not ready' };
+      if (value === null) return { ok: false, reason: 'a world-coupled cloth keeps its input history; send a value instead' };
+      return this.world.input(key, value);
+    }
+    if (!this.clothRegistry || this.clothState.get(assetId) !== 'ready') return { ok: false, reason: 'the live cloth is not ready' };
+    return this.clothRegistry.setInput(assetId, key, value);
+  }
+  /** The inputs a student may set on a live cloth and how the solver was pinned (empty for anything else). */
+  clothInputs(assetId: number): { key: string; min: number; max: number }[] { return this.clothRegistry?.inputs(assetId) ?? []; }
+  clothInfo(assetId: number): ReturnType<LiveClothSourceLike['info']> { return this.clothRegistry?.info(assetId) ?? null; }
+
   /** GLB models for the vector picture of a Pure 3D scene: verified like any asset, then decoded in memory. */
   private async loadSpatialModels(frame: PlaybackFrame): Promise<void> {
     if (!this.modelResolver) return;
@@ -1410,6 +1508,8 @@ export class VessionPlayer {
         const hash = new Uint8Array(await this.window.crypto.subtle.digest('SHA-256', bytes.slice().buffer));
         if (this.destroyed) return;
         if (hash.length !== asset.sha256.length || hash.some((value, index) => value !== asset.sha256[index])) throw new Error('Model hash mismatch');
+        const { extractGlbModel } = await import('@vession/runtime/spatial'); // ADR 0070 B: GLB parsing is loaded only when a model asset exists
+        if (this.destroyed) return;
         this.spatialModels.set(id, extractGlbModel(bytes, object.params[2]!));
         this.draw(this.controller.frame(this.nowMs()));
       } catch (error) {

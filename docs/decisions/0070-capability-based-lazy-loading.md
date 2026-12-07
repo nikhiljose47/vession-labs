@@ -39,3 +39,14 @@ bundler cannot separate them.
 ## NOT RUN
 
 Implementation, bundle re-measurement, browser playback of any lazy-loaded lesson, device checks.
+
+## Phase B completion (2026-12-06, experimental)
+The Pure 3D sampler, mesh builder, GLB/skin parsing and vector renderer were already behind a dynamic import (`render/spatial-hooks.ts`), but the runtime barrel
+still re-exported their values, and an esbuild code-splitting build kept them in the **static** closure of the player entry (measured with
+`tools/quality/route-trace.mjs --bundle`: 36,488 B of spatial code; removing the barrel re-exports from a built copy moved it into the lazy chunk).
+- New subpath `@vession/runtime/spatial` (`src/spatial/index.ts`, plus `geometry-owner` and the `render/spatial` values) holds every heavy Pure 3D **value**.
+  The barrel keeps only `export type` lines and the tiny `spatialObjectShown`. `tsconfig.base.json` paths and `vitest.config.ts` aliases added.
+- Breaking for importers of those values from `@vession/runtime`: gpu3d, the player, tests and demo scripts were rewritten (the player now loads `extractGlbModel`
+  with `await import('@vession/runtime/spatial')` when a model asset exists). No wire, schema, capability or behaviour change.
+- Measured, same bundler settings: static closure 254,546 B to 208,160 B (-46,386 B, -18.2%); spatial/GLB code in it 36,488 B to 615 B (hooks and visibility helper only).
+- NOT RUN: real-browser playback of a model-asset lesson (the new dynamic GLB import), touch/devices, cold network transfer, Angular host build. Phase C (release reporting) not started.

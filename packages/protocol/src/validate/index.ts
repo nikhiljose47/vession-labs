@@ -9,6 +9,7 @@ import {
 } from './sections.js';
 
 export { deriveCapabilities } from './capabilities.js';
+export * from './intent.js';
 export { rootRegion, topology } from './geometry.js';
 
 /**

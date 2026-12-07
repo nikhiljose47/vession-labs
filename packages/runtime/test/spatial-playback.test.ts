@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { compileSemantic } from '@vession/authoring';
-import { PlaybackController, sampleSpatial, stateAtTick } from '@vession/runtime';
+import { PlaybackController, stateAtTick } from '@vession/runtime';
+import { sampleSpatial } from '@vession/runtime/spatial';
 import { quatRotate } from '../src/spatial/math.js';
 
 const source = [

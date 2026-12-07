@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { SpatialGenerator as G, spatialGenerator } from '@vession/protocol';
-import { buildSpatialMesh } from '@vession/runtime';
+import { buildSpatialMesh } from '@vession/runtime/spatial';
 
 const U = 1_000_000;
 const samples: [string, number, number[]][] = [

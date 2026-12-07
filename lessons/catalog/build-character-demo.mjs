@@ -5,7 +5,7 @@
 // One full-body humanoid plays three authored actions in sequence (idle, walk in place, reach), turning to face a plain cube.
 // The reach is authored movement: nothing here solves contact, IK or grip, and the walk does not move the character.
 import { copyFile, mkdir, readFile, writeFile } from 'node:fs/promises';
-import { inspectGlb } from '../../packages/runtime/dist/index.js';
+import { inspectGlb } from '../../packages/runtime/dist/spatial/index.js';
 import { actionSequence } from '../../tools/build/dist/character/index.js';
 
 const OUT = 'local/character-demo';

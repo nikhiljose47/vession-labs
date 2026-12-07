@@ -3,7 +3,7 @@
  *  Rights, review state, provider allowlist and capability profile are filtered BEFORE ranking. */
 import { createHash, randomUUID } from 'node:crypto';
 import { publicProjection, related, refKey, type KnowledgeRecord } from './knowledge.js';
-import { routeRequest, type Mode } from './route.js';
+import { profileById, routeRequest, type Mode } from './route.js';
 import type { Query, Use } from './store.js';
 
 export const ERROR_CLASSES = ['geometry', 'motion', 'rights', 'layout', 'scientific', 'unsupported', 'performance'] as const;
@@ -14,7 +14,7 @@ export const MAX_RESULT_BYTES = 20_000;
 export const MAX_RELATED = 8;
 const MAX_PAGES = 10;
 
-export interface RetrieveRequest { text: string; mode: Mode; use: Use; provider?: string; language?: string; kind?: string; limit?: number; maxBytes?: number; maxRelated?: number }
+export interface RetrieveRequest { text: string; mode: Mode; profile?: string; use: Use; provider?: string; language?: string; kind?: string; limit?: number; maxBytes?: number; maxRelated?: number }
 export interface RetrievedItem { record: KnowledgeRecord; score: number; why: string[]; projected2d: boolean; related: boolean }
 export interface CorrectionNote { key: string; errorClass: string; reason: string; targets: string }
 export interface PrivateTrace {
@@ -32,10 +32,10 @@ export interface RetrieveResult { items: RetrievedItem[]; corrections: Correctio
 /** The repository call. Callers pass their already-authorised query function (the secure service), so tenancy and project checks are never bypassed. */
 export type QueryFn = (q: Query) => { hits: KnowledgeRecord[]; trace: unknown };
 
-const tokens = (t: string): string[] => [...new Set(t.toLowerCase().split(/\W+/).filter((w) => w.length > 1))].slice(0, 24);
-const norm = (s: string): string => s.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+export const tokens = (t: string): string[] => [...new Set(t.toLowerCase().split(/\W+/).filter((w) => w.length > 1))].slice(0, 24);
+export const norm = (s: string): string => s.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
 
-function score(r: KnowledgeRecord, words: string[]): { score: number; why: string[] } {
+export function score(r: KnowledgeRecord, words: string[]): { score: number; why: string[] } {
   let s = 0; const why: string[] = [];
   const name = norm(r.name), aliases = r.aliases.map(norm), tags = r.tags.map(norm), domain = norm(r.domain), summary = norm(String(r.body['summary'] ?? ''));
   const phrase = words.join(' ');
@@ -61,7 +61,7 @@ function project2d(r: KnowledgeRecord, allowed: readonly string[]): KnowledgeRec
 }
 
 export function retrieveForRequest(query: QueryFn, req: RetrieveRequest): RetrieveResult {
-  const profile = routeRequest({ text: req.text.slice(0, 2000), mode: req.mode });
+  const profile = (req.profile ? profileById(req.profile) : undefined) ?? routeRequest({ text: req.text.slice(0, 2000), mode: req.mode });
   const limit = Math.min(Math.max(req.limit ?? 5, 1), MAX_RESULTS), maxBytes = Math.min(req.maxBytes ?? MAX_RESULT_BYTES, MAX_RESULT_BYTES);
   const filters = { use: req.use, provider: req.provider ?? null, language: req.language ?? null, kind: req.kind ?? null };
   const omitted: Record<string, number> = {};
@@ -143,7 +143,9 @@ export function retrieveForRequest(query: QueryFn, req: RetrieveRequest): Retrie
 
 /* ---------------------------------------------------------------- corrections */
 
-export interface CorrectionInput { errorClass: ErrorClass; failure: string; reason: string; requestText?: string; selectedKeys?: string[]; invalidArtifactSha256?: string; correctedKey?: string }
+export interface CorrectionInput { errorClass: ErrorClass; failure: string; reason: string; requestText?: string; selectedKeys?: string[]; invalidArtifactSha256?: string; correctedKey?: string;
+  /** I14 optional capture fields (bounded text, no URLs/code): request category, tool versions, reproduction steps and the metric that shows whether the fix helps. */
+  category?: string; compilerVersion?: string; runtimeVersion?: string; reproduction?: string; metric?: string; kind?: 'factual' | 'preference' }
 /** Validates structured correction fields. Free text is bounded; ids are checked by shape only (existence is the store's job). */
 export function checkCorrectionInput(i: Partial<Record<keyof CorrectionInput, unknown>>): { ok?: CorrectionInput; error?: string } {
   if (!(ERROR_CLASSES as readonly string[]).includes(String(i.errorClass))) return { error: `errorClass must be one of ${ERROR_CLASSES.join(', ')}` };
@@ -154,6 +156,9 @@ export function checkCorrectionInput(i: Partial<Record<keyof CorrectionInput, un
   if (sel.length > 20 || sel.some((k) => !key.test(k))) return { error: 'selectedKeys must be up to 20 exact id@revision keys' };
   if (i.correctedKey !== undefined && i.correctedKey !== '' && !key.test(String(i.correctedKey))) return { error: 'correctedKey must be an exact id@revision key' };
   if (i.invalidArtifactSha256 !== undefined && i.invalidArtifactSha256 !== '' && !/^[0-9a-f]{64}$/.test(String(i.invalidArtifactSha256))) return { error: 'invalidArtifactSha256 must be a SHA-256 hex digest' };
-  return { ok: { errorClass: i.errorClass as ErrorClass, failure, reason, requestText: String(i.requestText ?? '').slice(0, 2000), selectedKeys: sel, invalidArtifactSha256: String(i.invalidArtifactSha256 ?? ''), correctedKey: String(i.correctedKey ?? '') } };
+  const opt = (k: string, n: number): string => String((i as Record<string, unknown>)[k] ?? '').trim().slice(0, n);
+  for (const t of [opt('category', 80), opt('compilerVersion', 40), opt('runtimeVersion', 40), opt('reproduction', 900), opt('metric', 300)]) if (/(<script|javascript:|https?:\/\/|\beval\s*\(|\bFunction\s*\()/i.test(t)) return { error: 'correction fields must be plain text without code or URLs' };
+  const ckind = i.kind === 'preference' ? 'preference' : 'factual';
+  return { ok: { category: opt('category', 80), compilerVersion: opt('compilerVersion', 40), runtimeVersion: opt('runtimeVersion', 40), reproduction: opt('reproduction', 900), metric: opt('metric', 300), kind: ckind as 'factual' | 'preference', errorClass: i.errorClass as ErrorClass, failure, reason, requestText: String(i.requestText ?? '').slice(0, 2000), selectedKeys: sel, invalidArtifactSha256: String(i.invalidArtifactSha256 ?? ''), correctedKey: String(i.correctedKey ?? '') } };
 }
 export const requestDigest = (text: string): string => createHash('sha256').update(text, 'utf8').digest('hex');

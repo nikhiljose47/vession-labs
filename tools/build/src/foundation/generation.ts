@@ -107,8 +107,8 @@ export function validateModelResponse(text: string, profile: Profile, maxBytes =
   const result = compile(value);
   const errors = result.diagnostics.filter((d) => d.severity === 'error');
   if (errors.length || !result.bytes) return fail(...errors.slice(0, 12).map((d) => `${d.path}: ${d.message}`));
-  const route = checkCompiled(result.stats.capabilities, profile);
-  const caps = [...result.stats.capabilities].sort();
+  const route = checkCompiled([...result.stats.capabilities, ...(result.planCapabilities ?? [])], profile);
+  const caps = [...new Set([...result.stats.capabilities, ...(result.planCapabilities ?? [])])].sort();
   if (!route.ok) return { ok: false, diagnostics: [route.error ?? `uses capabilities outside profile ${profile.id}: ${route.outsideProfile.join(', ')} (no silent escalation; regenerate within the profile)`], capabilities: caps, outsideProfile: route.outsideProfile };
   return { ok: true, diagnostics: [], capabilities: caps, outsideProfile: [], bytes: result.bytes, source: value, sha256: createHash('sha256').update(result.bytes).digest('hex') };
 }

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { compileSemantic } from '@vession/authoring';
-import { spatialObjectShown, spatialPlan, stateAtTick } from '@vession/runtime';
+import { spatialObjectShown, stateAtTick } from '@vession/runtime';
+import { spatialPlan } from '@vession/runtime/spatial';
 
 const make = (view: string) => compileSemantic([
   'VSI/1',

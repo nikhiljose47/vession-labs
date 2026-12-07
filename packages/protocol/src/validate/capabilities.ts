@@ -14,6 +14,11 @@ const readsSceneTime = (expr: CborValue): boolean =>
   isArr(expr) && (expr[0] === EXPR_SCENE_TIME || expr.some((node) => readsSceneTime(node)));
 
 /** Derive the required capability list from what the lesson actually uses (spec 02 section 8). */
+/** A MODEL version 4 object whose asset is a cloth spec (kind 5) is `cloth1`, not `deformcache1`: the two capabilities load independently. */
+function isClothObject(lesson: IrLesson, params: unknown): boolean {
+  return Array.isArray(params) && lesson.assets.some((a) => a.id === params[0] && a.kind === AssetKind.CLOTH);
+}
+
 export function deriveCapabilities(lesson: IrLesson): string[] {
   const caps = new Set<string>(MANDATORY_CAPABILITIES);
   if (lesson.simulations.some((sim) => sim.templateId === SimTemplate.BRAKING)) caps.add('braking1');
@@ -29,6 +34,7 @@ export function deriveCapabilities(lesson: IrLesson): string[] {
     if (a.kind === AssetKind.IMAGE) caps.add('images');
     if (a.kind === AssetKind.MODEL) caps.add('model3d');
     if (a.kind === AssetKind.DEFORM) caps.add('deformcache1');
+    if (a.kind === AssetKind.CLOTH) caps.add('cloth1');
   }
   if (lesson.narration.some((n) => n.audioAssetId !== null)) caps.add('audio-recorded');
   /*
@@ -120,7 +126,7 @@ export function deriveCapabilities(lesson: IrLesson): string[] {
           if (e.opcode === Op.SPATIAL_OBJECT && e.fields[1] === SpatialGenerator.INSTANCE) caps.add('instance3d');
           if (e.opcode === Op.SPATIAL_OBJECT && e.fields[1] === SpatialGenerator.MODEL && e.fields[2] === 2) caps.add('model3dpbr');
           if (e.opcode === Op.SPATIAL_OBJECT && e.fields[1] === SpatialGenerator.MODEL && e.fields[2] === 3) caps.add('skin3d');
-          if (e.opcode === Op.SPATIAL_OBJECT && e.fields[1] === SpatialGenerator.MODEL && e.fields[2] === 4) caps.add('deformcache1');
+          if (e.opcode === Op.SPATIAL_OBJECT && e.fields[1] === SpatialGenerator.MODEL && e.fields[2] === 4 && !isClothObject(lesson, e.fields[3])) caps.add('deformcache1');
           if (e.opcode === Op.SPATIAL_TRACK) {
             // A sixth label value (anchor mode) is unreadable to a `label3d` player.
             if (e.fields[1] === SpatialTrackOp.LABEL_PLACE && isArr(e.fields[3]) && e.fields[3].length > 5) caps.add('anchor3d');

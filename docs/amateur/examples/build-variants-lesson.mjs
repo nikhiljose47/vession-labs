@@ -3,7 +3,7 @@
 import { createHash } from 'node:crypto';
 import { mkdir, writeFile } from 'node:fs/promises';
 import { compile, lightingPreset, viewCamera } from '../../../packages/authoring/dist/index.js';
-import { extractGlbModel, inspectGlb } from '../../../packages/runtime/dist/index.js';
+import { extractGlbModel, inspectGlb } from '../../../packages/runtime/dist/spatial/index.js';
 import { buildCubeGlb, buildGearGlb } from '../../../tools/build/dist/foundation/asset-family-rich.js';
 const um = (m) => Math.round(m * 1e6);
 const gear = { id: 'pair', kind: 'gear', module: 0.02, thickness: 0.05, gears: [{ id: 'g20', teeth: 20, x: 0, y: 0 }, { id: 'g10', teeth: 10, x: 0.3, y: 0 }] };

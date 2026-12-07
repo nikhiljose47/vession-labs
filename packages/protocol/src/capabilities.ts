@@ -15,6 +15,8 @@ export const CAPABILITIES = [
   'linkage3d',
   // AM12 (KAI-approved): skeletal skinning and cached deformation. `skin3d` is derived from content (ADR 0081, MODEL v3 / CLIP track); `deformcache1` is derived from content too (a DEFORM asset or a MODEL v4 object; ADR 0080). Comment-only change: no wire effect.
   'skin3d', 'deformcache1',
+  // I09 (KAI-approved 2026-12-07, ADR 0090): live bounded cloth. Derived from content: a CLOTH asset (kind 5). Independent of `deformcache1`.
+  'cloth1',
 ] as const;
 
 export type Capability = (typeof CAPABILITIES)[number];
@@ -32,7 +34,7 @@ export const CAPABILITY_DEPENDENCIES: Readonly<Record<string, readonly string[]>
   math: ['core2d'], images: ['core2d'], motion2: ['core2d'], interaction2: ['interaction'],
   spatial3d: ['primitive3d'], camera3d: ['spatial3d'], label3d: ['spatial3d'], cutaway3d: ['spatial3d'], anchor3d: ['spatial3d'], instance3d: ['spatial3d'],
   model3dpbr: ['model3d'], pose3d: ['rig1', 'spatial3d'], env3d: ['spatial3d'], particles3d: ['spatial3d'], linkage3d: ['assemblies', 'spatial3d'],
-  skin3d: ['model3d', 'spatial3d'], deformcache1: ['spatial3d'],
+  skin3d: ['model3d', 'spatial3d'], deformcache1: ['spatial3d'], cloth1: ['spatial3d'],
 };
 
 /** Expand the dependency closure deterministically; throws on an unknown capability or a cycle (fail closed). */

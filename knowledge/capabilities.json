@@ -52,7 +52,8 @@
     "particles3d",
     "linkage3d",
     "skin3d",
-    "deformcache1"
+    "deformcache1",
+    "cloth1"
   ],
   "mandatory": [
     "core2d",

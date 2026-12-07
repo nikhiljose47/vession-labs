@@ -8,14 +8,16 @@ import { AssetAccess } from './asset-access.js';
 import { AssetError } from './assets.js';
 import { AuthError, UserRegistry, type AuthProvider } from './auth.js';
 import { KINDS, type KnowledgeRecord, completeness, publicProjection, validateRecord , mapToRuntime } from './knowledge.js';
-import { MAX_IMPORT_ROWS, checkImportRows, computeMetrics, diffRecords, diffRights, kindGuidance, providersOk, validAssignment, type Assignment } from './studio-ops.js';
+import { MAX_IMPORT_ROWS, approvalStats, checkImportRows, computeMetrics, correctionList, workQueue, diffRecords, diffRights, kindGuidance, providersOk, validAssignment, type Assignment } from './studio-ops.js';
 import { appendFileSync } from 'node:fs';
 import { checkCorrectionInput, requestDigest, retrieveForRequest } from './retrieval.js';
+import { buildDatasetManifest } from './dataset.js';
+import { groundRequest, PURPOSES, RetrievalIndex, type Purpose } from './graph-retrieval.js';
 import { PROFILE_IDS, profileById, routeRequest, type Mode } from './route.js';
 import { HttpProvider, MockProvider, TIERS, UsageLedger, buildScopedPrompt, loadPolicy, runGeneration, selectModel, validateModelResponse, verifyModelAvailability, type AiPolicy, type GenProvider, type GenTier } from './generation.js';
 import { APPLICATIONS, CONSEQUENCES, RUBRIC, type RiskDeclaration, type RubricItem } from './security.js';
 import { SecureService, type Principal } from './secure.js';
-import { StoreError, type Actor, type Rights, type Role, type Use } from './store.js';
+import { StoreError, type Actor, type AuditEvent, type Rights, type Role, type Use } from './store.js';
 
 export interface Reply { status: number; body: unknown }
 const ROLES: Role[] = ['owner', 'contributor', 'reviewer', 'publisher', 'evaluator', 'public'];
@@ -36,6 +38,8 @@ export class IntelService {
   readonly registry: UserRegistry;
   readonly secure: SecureService;
   readonly assets: AssetAccess;
+  /** I13 cache; keyed by snapshot + purpose + permissions, so approvals and revocations can never be served stale. */
+  private readonly groundIndex = new RetrievalIndex();
   private readonly usersPath: string;
   private readonly dir: string;
   private readonly auth?: AuthProvider;
@@ -140,11 +144,11 @@ export class IntelService {
     if (method === 'POST' && path === '/revise') return ok(S.newRevision(p, TENANT, key, String(b.reason ?? ''), b.correctionKey ? String(b.correctionKey) : undefined));
     if (method === 'POST' && path === '/correction') {
       const t = S.detail(p, TENANT, String(b.targetKey)); const target = t.record;
-      const ci = checkCorrectionInput({ errorClass: b.errorClass ?? 'unsupported', failure: b.failure, reason: b.reason, requestText: b.requestText, selectedKeys: b.selectedKeys, invalidArtifactSha256: b.invalidArtifactSha256, correctedKey: b.correctedKey });
+      const ci = checkCorrectionInput({ errorClass: b.errorClass ?? 'unsupported', category: b.category, compilerVersion: b.compilerVersion, runtimeVersion: b.runtimeVersion, reproduction: b.reproduction, metric: b.metric, kind: b.correctionKind, failure: b.failure, reason: b.reason, requestText: b.requestText, selectedKeys: b.selectedKeys, invalidArtifactSha256: b.invalidArtifactSha256, correctedKey: b.correctedKey });
       if (!ci.ok) return bad(ci.error ?? 'invalid correction');
       const { reason, failure } = ci.ok;
       let n = 1; while (S.has(p, TENANT, `corr-${target.recordId}-${n}@1`)) n++;
-      const rec: KnowledgeRecord = { recordId: `corr-${target.recordId}-${n}`.slice(0, 64), revision: 1, schemaVersion: 1, kind: 'correction', name: `Correction ${n} for ${target.name}`.slice(0, 200), aliases: [], tags: ['correction'], domain: target.domain, language: target.language, provenanceRefs: ['correction-request'], reviewState: 'draft', authorId: actor.id, reviewerIds: [], createdAt: new Date().toISOString(), factStatus: 'unknown', capabilities: target.capabilities, relations: [{ type: 'corrects', targetId: target.recordId, targetRevision: target.revision }], parts: [], params: [], body: { reason, failure, errorClass: ci.ok.errorClass, selectedKeys: ci.ok.selectedKeys ?? [], ...(ci.ok.correctedKey ? { correctedKey: ci.ok.correctedKey } : {}), ...(ci.ok.invalidArtifactSha256 ? { invalidArtifactSha256: ci.ok.invalidArtifactSha256 } : {}), ...(ci.ok.requestText ? { requestSha256: requestDigest(ci.ok.requestText) } : {}) }, ...(ci.ok.requestText ? { privateNotes: `original request: ${ci.ok.requestText}` } : {}) };
+      const rec: KnowledgeRecord = { recordId: `corr-${target.recordId}-${n}`.slice(0, 64), revision: 1, schemaVersion: 1, kind: 'correction', name: `Correction ${n} for ${target.name}`.slice(0, 200), aliases: [], tags: ['correction'], domain: target.domain, language: target.language, provenanceRefs: ['correction-request'], reviewState: 'draft', authorId: actor.id, reviewerIds: [], createdAt: new Date().toISOString(), factStatus: 'unknown', capabilities: target.capabilities, relations: [{ type: 'corrects', targetId: target.recordId, targetRevision: target.revision }], parts: [], params: [], body: { reason, failure, errorClass: ci.ok.errorClass, correctionKind: ci.ok.kind ?? 'factual', ...(ci.ok.category ? { category: ci.ok.category } : {}), ...(ci.ok.compilerVersion ? { compilerVersion: ci.ok.compilerVersion } : {}), ...(ci.ok.runtimeVersion ? { runtimeVersion: ci.ok.runtimeVersion } : {}), ...(ci.ok.reproduction ? { reproduction: ci.ok.reproduction } : {}), ...(ci.ok.metric ? { metric: ci.ok.metric } : {}), selectedKeys: ci.ok.selectedKeys ?? [], ...(ci.ok.correctedKey ? { correctedKey: ci.ok.correctedKey } : {}), ...(ci.ok.invalidArtifactSha256 ? { invalidArtifactSha256: ci.ok.invalidArtifactSha256 } : {}), ...(ci.ok.requestText ? { requestSha256: requestDigest(ci.ok.requestText) } : {}) }, ...(ci.ok.requestText ? { privateNotes: `original request: ${ci.ok.requestText}` } : {}) };
       const d = S.createDraft(p, TENANT, rec, String(b.submissionId ?? `corr-${target.recordId}-${n}`));
       return ok({ key: d.key, version: S.updateDraft(p, TENANT, d.key, {}, d.version, t.rights ?? undefined) });
     }
@@ -239,6 +243,12 @@ export class IntelService {
       }
       return ok({ dryRun: dry, limit: MAX_IMPORT_ROWS, rows: r.reports, created, note: dry ? 'dry run: nothing was written' : 'drafts created; submit and review them as usual. Nothing was published and no provider permission was granted unless a row listed it.' });
     }
+    if (method === 'GET' && (path === '/corrections' || path === '/stats' || path === '/queue')) { // I14 read-only views over what this identity may already see
+      if (path === '/stats' && !actor.roles.some((r) => r === 'owner' || r === 'reviewer' || r === 'publisher' || r === 'evaluator')) return bad('forbidden', 403);
+      const items = S.list(p, TENANT).map((r) => S.detail(p, TENANT, r.key)).map((d) => ({ record: d.record, audit: d.audit as AuditEvent[] }));
+      if (path === '/corrections') return ok(correctionList(items));
+      return ok(path === '/stats' ? approvalStats(items) : workQueue(items, actor.id, actor.roles));
+    }
     if (method === 'GET' && path === '/metrics') {
       if (!actor.roles.some((r) => r === 'owner' || r === 'reviewer' || r === 'publisher' || r === 'evaluator')) return bad('forbidden', 403);
       const recs = S.list(p, TENANT).map((r) => S.detail(p, TENANT, r.key).record);
@@ -263,6 +273,19 @@ export class IntelService {
       const r = retrieveForRequest((q) => this.secure.retrieve(p, TENANT, q), { text: String(b.text ?? ''), mode, use: (USES as string[]).includes(String(b.use)) ? (b.use as Use) : 'reference', ...(b.provider ? { provider: String(b.provider) } : {}), limit: Number(b.limit) || 5 });
       this.logUse('retrieve', r.trace);
       return ok({ decision: r.decision, reason: r.reason, items: r.items.map((i) => ({ key: `${i.record.recordId}@${i.record.revision}`, name: i.record.name, score: i.score, why: i.why, projected2d: i.projected2d, related: i.related })), corrections: r.corrections, trace: r.trace, publicTrace: r.publicTrace });
+    }
+    if (method === 'GET' && path === '/dataset') { // I14: private training manifest; owner/evaluator only; writes nothing, trains nothing
+      if (!actor.roles.includes('owner') && !actor.roles.includes('evaluator')) return bad('owner or evaluator only', 403);
+      const inputs = S.list(p, TENANT).map((r) => S.detail(p, TENANT, r.key)).map((d) => ({ record: d.record, rights: d.rights }));
+      return ok(buildDatasetManifest(inputs, new Date().toISOString()));
+    }
+    if (method === 'POST' && path === '/ground') { // I13: purpose-scoped hybrid retrieval, bounded graph, affordances, pinned grounding projection. No provider, asset, bank or embedding is touched.
+      const mode = (['2d', '3d', 'auto'].includes(String(b.mode)) ? b.mode : 'auto') as Mode;
+      const purpose = ((PURPOSES as readonly string[]).includes(String(b.purpose)) ? b.purpose : 'local-generation') as Purpose;
+      const strs = (v: unknown): string[] | undefined => (Array.isArray(v) ? v.map(String).slice(0, 32) : undefined);
+      const r = groundRequest((q) => this.secure.retrieve(p, TENANT, q), { text: String(b.text ?? ''), mode, purpose, ...(b.provider ? { provider: String(b.provider) } : {}), ...(b.profile ? { profile: String(b.profile) } : {}), ...(strs(b.roles) ? { roles: strs(b.roles) as string[] } : {}), ...(strs(b.materials) ? { materials: strs(b.materials) as string[] } : {}), ...(strs(b.anchors) ? { anchors: strs(b.anchors) as string[] } : {}), limit: Number(b.limit) || 5 }, { index: this.groundIndex });
+      this.logUse('ground', { requestId: r.evidence.resultDigest.slice(0, 16), decision: r.decision, selected: r.evidence.pinned });
+      return ok(r);
     }
     if (method === 'POST' && (path === '/generate' || path === '/generate/import')) {
       const mode = (['2d', '3d', 'auto'].includes(String(b.mode)) ? b.mode : 'auto') as Mode;

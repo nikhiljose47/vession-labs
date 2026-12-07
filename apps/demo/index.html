@@ -20,6 +20,8 @@
           "@vession/player": "../../packages/player/dist/index.js",
           "@vession/runtime": "../../packages/runtime/dist/index.js",
           "@vession/runtime/deform": "../../packages/runtime/dist/deform/index.js",
+          "@vession/runtime/spatial": "../../packages/runtime/dist/spatial/index.js",
+          "@vession/runtime/cloth": "../../packages/runtime/dist/cloth/index.js",
           "@vession/runtime/world": "../../packages/runtime/dist/world/index.js",
           "@vession/protocol": "../../packages/protocol/dist/index.js"
         }
@@ -63,7 +65,7 @@ tag    x ${w.tag.px.toFixed(3)} y ${w.tag.py.toFixed(3)} z ${w.tag.pz.toFixed(3)
         const graph = new URLSearchParams(location.search).get('lesson') === 'graph';
         const motion = new URLSearchParams(location.search).get('lesson') === 'motion';
         const rapid = new URLSearchParams(location.search).get('lesson');
-        const rapidRef = rapid === 'deform' ? '/local/deform-flag-demo.ves' : rapid === 'combined' ? '/local/combined-demo.ves' : rapid === 'variants' ? '/local/variants-demo.ves' : rapid === 'media' ? '/local/media-demo.ves' : rapid !== null && /^rapid-[a-z0-9-]{1,56}$/.test(rapid) ? `/local/reference/${rapid}.ves` : null;
+        const rapidRef = rapid === 'deform' ? '/local/deform-flag-demo.ves' : rapid === 'cloth' ? '/local/cloth-live-demo.ves' : rapid === 'coupled' ? '/local/cloth-coupled-demo.ves' : rapid === 'combined' ? '/local/combined-demo.ves' : rapid === 'variants' ? '/local/variants-demo.ves' : rapid === 'media' ? '/local/media-demo.ves' : rapid !== null && /^rapid-[a-z0-9-]{1,56}$/.test(rapid) ? `/local/reference/${rapid}.ves` : null;
         const bundle = new URLSearchParams(location.search).get('bundle');
         if (bundle !== null && !/^[A-Za-z0-9._-]{1,64}$/.test(bundle)) throw new Error('bundle must be an export folder name such as en-IN');
         const bundleRoot = bundle ? `/local/audio/export/${bundle}` : null;
@@ -90,7 +92,18 @@ tag    x ${w.tag.px.toFixed(3)} y ${w.tag.py.toFixed(3)} z ${w.tag.pz.toFixed(3)
         // AM12: only modules the decoded content needs can be requested; `window.__loads` exposes request/initialization counters.
         const plan = planRuntime(lesson);
         if (worldOn && !plan.modules.includes('rigid')) plan.modules.push('rigid'); // explicit host opt-in (ADR 0075 demo)
-        const selective = new SelectiveHost(plan, { gpu3d: gpuLoader, ...(worldLoader ? { rigid: worldLoader } : {}) }, planScenes(lesson));
+        // ADR 0090 (experimental): live cloth is a separate optional module; it is requested only when the lesson plan contains `cloth1`.
+        // I11 (experimental): `?lesson=coupled` is an explicit host opt-in to a coupled world (articulated hands + rigid ball driving the cloth); no other lesson loads it.
+        const coupledLoader = rapid !== 'coupled' ? null : async () => {
+          const [W, C, rigs, scene, r] = await Promise.all([import('@vession/runtime/world'), import('@vession/runtime/cloth'), import('/tools/build/dist/character/rigs.js'), import('/apps/demo/i11-scene.mjs'), fetch('/local/cloth-coupled-demo.spec.json')]);
+          const spec = C.parseClothSpec(new Uint8Array(await r.arrayBuffer()));
+          return { createDriver: () => scene.i11World(W, C, rigs, spec, new URLSearchParams(location.search).get('clothProfile') || q.profile.id, 1).driver };
+        };
+        if (coupledLoader && !plan.modules.includes('rigid')) plan.modules.push('rigid');
+        // a host-added module must also be named by the scene plans, or the first scene activation releases it mid-load
+        const scenePlans = planScenes(lesson);
+        if (coupledLoader) for (const sp of scenePlans) if (!sp.modules.includes('rigid')) sp.modules.push('rigid');
+        const selective = new SelectiveHost(plan, { gpu3d: gpuLoader, cloth: () => import('@vession/runtime/cloth'), ...(coupledLoader ? { rigid: coupledLoader } : worldLoader ? { rigid: worldLoader } : {}) }, scenePlans);
         const loadGpu = selective.loadGpu, loadWorld = selective.loadWorld;
         const q = chooseQuality(plan, 'auto', detectDevice(window));
         const quality = { fidelity: q.fidelity, useGpu: q.useGpu };
@@ -103,7 +116,7 @@ tag    x ${w.tag.px.toFixed(3)} y ${w.tag.py.toFixed(3)} z ${w.tag.pz.toFixed(3)
           await player.load(lesson);
         } else {
           await prepareLesson(lesson);
-          if (rapid === 'deform' || rapid === 'combined' || rapid === 'variants') {
+          if (rapid === 'deform' || rapid === 'combined' || rapid === 'variants' || rapid === 'cloth' || rapid === 'coupled') {
             // Resolve each deformation asset by the lesson's own digest: /local/deform-assets/<sha256> (hash-addressed, git-ignored).
             deformAssets = async (assetId) => {
               const rec = lesson.assets.find((x) => x.id === assetId); if (!rec) return null;
@@ -113,9 +126,20 @@ tag    x ${w.tag.px.toFixed(3)} y ${w.tag.py.toFixed(3)} z ${w.tag.pz.toFixed(3)
               return b;
             };
           }
-          player = mountPlayer(host, lesson, { loadGpu, quality, ...(deformAssets ? { loadDeform, resolveModelAsset: deformAssets } : {}), ...(loadWorld ? { loadWorld, onWorld } : {}), annotation: true, ...(resolveAudioAsset ? { resolveAudioAsset, resolveModelAsset: resolveAudioAsset, resolveImageAsset: resolveAudioAsset } : {}) });
+          player = mountPlayer(host, lesson, { loadGpu, quality, ...(deformAssets ? { loadDeform, resolveModelAsset: deformAssets, ...(selective.loadCloth && plan.modules.includes('cloth') ? { loadCloth: selective.loadCloth, clothProfile: new URLSearchParams(location.search).get('clothProfile') || q.profile.id } : {}) } : {}), ...(loadWorld ? { loadWorld, onWorld } : {}), annotation: true, ...(resolveAudioAsset ? { resolveAudioAsset, resolveModelAsset: resolveAudioAsset, resolveImageAsset: resolveAudioAsset, loadDeform } : {}) });
         }
         selective.attach(host);
+        window.__player = player;
+        if (rapid === 'cloth' || rapid === 'coupled') {
+          // Student controls (ADR 0090): each button is one `setClothInput` call; the lesson lists which inputs are allowed. Inputs act as time plays; seeking back or restarting discards them.
+          const bar = document.createElement('div'); bar.setAttribute('role', 'group'); bar.setAttribute('aria-label', 'Cloth controls'); bar.style.cssText = 'display:flex;gap:.5rem;flex-wrap:wrap;margin:.5rem 0';
+          const status = document.createElement('p'); status.id = 'cloth-status'; status.setAttribute('role', 'status'); status.textContent = 'Cloth controls act while the lesson plays; seeking back or restarting discards them.';
+          if (rapid === 'coupled') status.textContent = 'Cloth controls act from the current moment and are kept when you replay.';
+          const add = (label, key, value) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = label; b.addEventListener('click', () => { const r = player.setClothInput(1, key, value); status.textContent = r.ok ? `${label}: applied (acts as time plays)` : `${label}: not applied (${r.reason})`; }); bar.append(b); };
+          add('Let go with the left hand', 'pin.l.on', 0); add('Grab again (left)', 'pin.l.on', 1); add('Let go with the right hand', 'pin.r.on', 0); add('Grab again (right)', 'pin.r.on', 1);
+          if (rapid === 'cloth') { add('Bar forward', 'col.bar.pz', 0.3); add('Bar back', 'col.bar.pz', -0.3); add('Bar: follow the script', 'col.bar.pz', null); }
+          host.after(bar, status);
+        }
         message.textContent = 'Ready. Start playback with the Play button. This demo loads no external assets.';
         host.addEventListener('asseterror', (event) => { if (event.detail && event.detail.message) message.textContent = event.detail.message; });
         host.addEventListener('error', (event) => {

@@ -24,6 +24,7 @@
       "@vession/codec": ["packages/codec/src/index.ts"],
       "@vession/authoring": ["packages/authoring/src/index.ts"],
       "@vession/runtime": ["packages/runtime/src/index.ts"],
+      "@vession/runtime/spatial": ["packages/runtime/src/spatial/index.ts"],
       "@vession/runtime/world": ["packages/runtime/src/world/index.ts"],
       "@vession/gpu3d": ["packages/gpu3d/src/index.ts"],
       "@vession/player": ["packages/player/src/index.ts"],

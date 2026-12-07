@@ -1,0 +1,16 @@
+# ADR 0093 — Semantic action catalog and bounded deterministic planner (I08)
+
+Status: accepted, experimental. Date 2026-12-07. Private development tooling (`tools/build/src/foundation/action-planner.ts`); nothing ships, no runtime AI, no new opcode.
+
+## What changed
+- `ACTION_CATALOG`: 8 reusable templates (reach, grasp, release, turn-handwheel, turn-cube-face, turn-cube-face-abstract, drive-vehicle = `verified`; pin-cloth = `private-only`) over three object families (valve, cube, vehicle; cloth private-only). Each names actor/object families, required anchors, predicate preconditions/effects, owned channels it writes, duration ticks, bounded unit-bearing parameters, capabilities and evidence record ids from the private graph. Reach/grasp/release are one family reused by the valve and cube sequences.
+- `planActions(request)`: breadth-first search over a symbolic world (predicates + scene-declared channel owners). Fixed tie break (template id, actor id, object id), visited-state set (no cycles), limits on steps (8), expansions (5000) and total ticks (600). A template is usable only if the object/actor families match, its capabilities are inside the allowed profile, its evidence records are in the I13 `cleared` map (pinned exact keys, purpose-checked) and its anchors exist. Unusable templates become structured diagnostics (`missing-anchor`, `unsupported-capability`, `unsupported-target`, `rights-denied`, `private-only`, `missing-precondition`, `budget-exceeded`, `conflict`, `invalid-plan`, `no-plan`); the leading code is the failure class. A different template that reaches the same goal (for example the rig-free `turn-cube-face-abstract`) is the deterministic alternative.
+- `compilePlan` lowers steps to the existing I02 `SemanticAction[]` (contiguous windows, one phase each, writers taken from scene owners, evidence pinned). `validateActionPlan` is the only conflict checker (duplicate overlapping writes, unknown parts, capability gate). `replayCompiled` re-checks every precondition and applies every effect from the COMPILED actions and verifies the goal, so the comparison is on compiled output, not the planner's internal steps.
+- Provenance: planner version, pinned selected record keys, failure class, expansion count and plan digest only; no prompts or free text.
+- `exportActionCatalog()` for I13/I15: ids, supports, capabilities, evidence ids, ticks, units, verification note and the verified subset. `foundation action-proof` runs the scenarios; clearance comes from I13 over the synthetic seed store.
+
+## Wire / version / capability effect
+None: no opcode, schema, registry, golden or protocol change (`validateActionPlan` is used unchanged).
+
+## Limits / NOT RUN
+"verified" means symbolically replayed against the shared validator only. No action is executed by the runtime world adapters (grasp, IK, rigid driver, cloth): wiring, a compile of a lesson carrying the plan, rendering and human review of motion belong to I15. Evidence ids resolve only to synthetic demo records here. No re-grip/solved-predicate step, no learned motion, no parallel scheduling (sequences are contiguous). Teaching beats/captions are not generated. External prompt/provider vocabulary hookup and returned-plan revalidation are not added. Full `npm run check` deferred. Tests: `tools/build/test/action-planner.test.ts`.

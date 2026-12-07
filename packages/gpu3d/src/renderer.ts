@@ -4,14 +4,12 @@ import {
   Sphere, Vector3, WebGLRenderer, PMREMGenerator, OrthographicCamera, type Material, type Texture,
 } from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
-import {
-  buildSpatialMesh, composeMat4, cutCap, INSTANCE_HIGHLIGHT, SPATIAL_TINTS, sampleSpatial, spatialParticlesAt, viewedCamera, worldMatrices,
-  type SpatialFrame, type SpatialMesh, type SpatialMeshCache, type SpatialObjectFrame, type SpatialState, type SpatialViewOffset, type Transform,
-} from '@vession/runtime';
+import { type SpatialFrame, type SpatialMesh, type SpatialMeshCache, type SpatialObjectFrame, type SpatialState, type SpatialViewOffset, type Transform } from '@vession/runtime';
+import { buildSpatialMesh, composeMat4, cutCap, INSTANCE_HIGHLIGHT, SPATIAL_TINTS, sampleSpatial, spatialParticlesAt, viewedCamera, worldMatrices } from '@vession/runtime/spatial';
 import { SpatialGenerator, SpatialProjection } from '@vession/protocol';
 import { Atmosphere, ParticleClouds } from './atmosphere.js';
 import { materialFor } from './materials.js';
-import { ModelLibrary, singlePass, type ModelRequest, type ModelResolver } from './model.js';
+import { ModelLibrary, singlePass, type BonePose, type ModelRequest, type ModelResolver } from './model.js';
 
 export interface GpuFrameOptions {
   spatial: SpatialState;
@@ -676,6 +674,9 @@ export class GpuSpatialRenderer {
       this.orthographic.projectionMatrixInverse.copy(m).invert();
     }
   }
+
+  /** Host-driven pose for a skinned model asset (I06/I07). The next `render` applies it after the clip pose; the renderer computes nothing. */
+  setBonePose(asset: number, pose: BonePose | null): void { this.models.setBonePose(asset, pose); }
 
   dispose(): void {
     if (this.disposed) return;

@@ -2,7 +2,7 @@
  *  Private data stays private: these functions never read files or the network; callers pass already-authorised records. */
 import { createHash } from 'node:crypto';
 import { KIND_REQUIRED_BODY, KINDS, REL_RULES, completeness, validateRecord, type Kind, type KnowledgeRecord } from './knowledge.js';
-import type { Rights, Use } from './store.js';
+import type { AuditEvent, Rights, Use } from './store.js';
 
 /** Guidance for a new record of this kind. Invents no data: required fields are named, never filled. */
 export function kindGuidance(kind: string): { kind: Kind; required: string[]; simple: string[]; technical: string[]; relations: { type: string; direction: 'from' | 'to'; other: readonly string[] }[]; note: string } | undefined {
@@ -108,3 +108,61 @@ export function computeMetrics(records: readonly KnowledgeRecord[], usedKeys: re
 
 /** The provider allowlist is explicit and shape-checked wherever rights enter. Absent means none (default deny); nothing is ever granted implicitly. */
 export const providersOk = (p: unknown): boolean => p === undefined || (Array.isArray(p) && p.length <= 10 && p.every((x) => PROVIDER_ID.test(String(x))));
+
+/* ----- I14 daily views. Pure functions over records and audit events the caller is already authorised to read. ----- */
+export interface AuditedRecord { record: KnowledgeRecord; audit: readonly AuditEvent[] }
+const keyOf = (r: KnowledgeRecord): string => `${r.recordId}@${r.revision}`;
+const text = (v: unknown): string => (typeof v === 'string' ? v : '');
+
+export interface CorrectionRow { key: string; state: string; author: string; createdAt: string; target: string; errorClass: string; kind: string; category: string; failure: string; reason: string; reproduction: string; metric: string; compilerVersion: string; runtimeVersion: string; correctedKey: string }
+/** Correction records newest first, plus recurrence: the same record id failing with the same error class more than once. */
+export function correctionList(items: readonly AuditedRecord[]): { rows: CorrectionRow[]; recurrence: { recordId: string; errorClass: string; count: number }[] } {
+  const rows = items.filter((i) => i.record.kind === 'correction').map(({ record: r }) => {
+    const rel = r.relations.find((x) => x.type === 'corrects'), b = r.body as Record<string, unknown>;
+    return { key: keyOf(r), state: r.reviewState, author: r.authorId, createdAt: r.createdAt, target: rel ? `${rel.targetId}@${rel.targetRevision}` : '', errorClass: text(b.errorClass), kind: text(b.correctionKind) || 'factual', category: text(b.category), failure: text(b.failure), reason: text(b.reason), reproduction: text(b.reproduction), metric: text(b.metric), compilerVersion: text(b.compilerVersion), runtimeVersion: text(b.runtimeVersion), correctedKey: text(b.correctedKey) };
+  }).sort((a, b) => b.createdAt.localeCompare(a.createdAt) || a.key.localeCompare(b.key));
+  const seen = new Map<string, number>();
+  for (const r of rows) if (r.target && r.state !== 'rejected' && r.state !== 'revoked') { const k = `${r.target.split('@')[0]}|${r.errorClass}`; seen.set(k, (seen.get(k) ?? 0) + 1); }
+  const recurrence = [...seen].filter(([, n]) => n > 1).map(([k, count]) => { const [recordId = '', errorClass = ''] = k.split('|'); return { recordId, errorClass, count }; }).sort((a, b) => b.count - a.count || a.recordId.localeCompare(b.recordId));
+  return { rows, recurrence };
+}
+
+export interface ContributorStats { submitted: number; approved: number; changesRequested: number; rejected: number; published: number; revoked: number }
+export interface ApprovalStats { decisions: { approved: number; changesRequested: number; rejected: number }; approvalRate: number | null; reviewHours: { samples: number; median: number | null; max: number | null }; contributors: Record<string, ContributorStats>; note: string }
+const COUNTED: Record<string, keyof ContributorStats> = { submitted: 'submitted', approved: 'approved', changes_requested: 'changesRequested', rejected: 'rejected', published: 'published', revoked: 'revoked' };
+/** From the audit trail only. A revision resubmitted after changes counts each decision; latency is last submission to approval. */
+export function approvalStats(items: readonly AuditedRecord[]): ApprovalStats {
+  const contributors: Record<string, ContributorStats> = {}, hours: number[] = [];
+  const decisions = { approved: 0, changesRequested: 0, rejected: 0 };
+  for (const { record, audit } of items) {
+    const c = (contributors[record.authorId] ??= { submitted: 0, approved: 0, changesRequested: 0, rejected: 0, published: 0, revoked: 0 });
+    let submittedAt: number | undefined;
+    for (const e of audit) {
+      const field = e.from === e.to ? undefined : COUNTED[e.to];
+      if (!field) continue;
+      c[field]++;
+      if (field === 'submitted') submittedAt = Date.parse(e.at);
+      if (field === 'approved' || field === 'changesRequested' || field === 'rejected') decisions[field]++;
+      if (field === 'approved' && submittedAt !== undefined) { const h = (Date.parse(e.at) - submittedAt) / 3_600_000; if (Number.isFinite(h) && h >= 0) hours.push(h); }
+    }
+  }
+  hours.sort((a, b) => a - b);
+  const total = decisions.approved + decisions.changesRequested + decisions.rejected, mid = Math.floor(hours.length / 2);
+  const round = (n: number): number => Math.round(n * 100) / 100;
+  return { decisions, approvalRate: total ? Math.round((decisions.approved / total) * 1000) / 1000 : null,
+    reviewHours: { samples: hours.length, median: hours.length ? round(hours.length % 2 ? hours[mid]! : (hours[mid - 1]! + hours[mid]!) / 2) : null, max: hours.length ? round(hours[hours.length - 1]!) : null },
+    contributors, note: 'Computed from the audit trail of records this identity can see. Review cost is not measured.' };
+}
+
+export interface QueueItem { key: string; name: string; state: string; detail: string }
+/** What this identity can act on now. The two-person rule is kept: nobody is offered their own work to review or publish. */
+export function workQueue(items: readonly AuditedRecord[], actorId: string, roles: readonly string[]): { toFix: QueueItem[]; drafts: QueueItem[]; toReview: QueueItem[]; toPublish: QueueItem[] } {
+  const item = (r: KnowledgeRecord, detail: string): QueueItem => ({ key: keyOf(r), name: r.name, state: r.reviewState, detail });
+  const mine = items.filter((i) => i.record.authorId === actorId), others = items.filter((i) => i.record.authorId !== actorId);
+  return {
+    toFix: mine.filter((i) => i.record.reviewState === 'changes_requested').map((i) => { const e = [...i.audit].reverse().find((x) => x.to === 'changes_requested' && x.from !== x.to); return item(i.record, e ? `${e.actor}: ${e.reason}` : ''); }),
+    drafts: mine.filter((i) => i.record.reviewState === 'draft').map((i) => item(i.record, completeness(i.record).join('; ') || 'complete, ready to submit')),
+    toReview: roles.includes('reviewer') ? others.filter((i) => i.record.reviewState === 'submitted' || i.record.reviewState === 'in_review').map((i) => item(i.record, `by ${i.record.authorId}`)) : [],
+    toPublish: roles.includes('publisher') ? others.filter((i) => i.record.reviewState === 'approved').map((i) => item(i.record, `by ${i.record.authorId}`)) : [],
+  };
+}

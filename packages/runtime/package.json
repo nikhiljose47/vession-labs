@@ -16,9 +16,17 @@
       "types": "./dist/deform/index.d.ts",
       "import": "./dist/deform/index.js"
     },
+    "./cloth": {
+      "types": "./dist/cloth/index.d.ts",
+      "import": "./dist/cloth/index.js"
+    },
     "./world": {
       "types": "./dist/world/index.d.ts",
       "import": "./dist/world/index.js"
+    },
+    "./spatial": {
+      "types": "./dist/spatial/index.d.ts",
+      "import": "./dist/spatial/index.js"
     }
   },
   "files": [

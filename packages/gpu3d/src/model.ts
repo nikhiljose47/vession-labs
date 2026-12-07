@@ -1,7 +1,8 @@
 import { AnimationMixer, Box3, BufferGeometry, DoubleSide, FrontSide, Float32BufferAttribute, Group, Matrix4, MeshPhysicalMaterial, Mesh, PropertyBinding, SkeletonHelper, Vector3, type AnimationAction, type AnimationClip, type Material, type Object3D, type SkinnedMesh } from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { clone as cloneSkinned } from 'three/addons/utils/SkeletonUtils.js';
-import { buildSpatialMesh, clipLocalTime, composeMat4, SKIN_PROFILE_JOINTS, type SpatialMeshCache, type SpatialObjectFrame } from '@vession/runtime';
+import { type SpatialMeshCache, type SpatialObjectFrame } from '@vession/runtime';
+import { buildSpatialMesh, clipLocalTime, composeMat4, SKIN_PROFILE_JOINTS } from '@vession/runtime/spatial';
 import { inspectGlb } from './glb.js';
 
 export type ModelResolver = (assetIndex: number) => Promise<Uint8Array | null>;
@@ -12,7 +13,9 @@ interface SkinInfo { clips: AnimationClip[]; joints: number }
 type Entry = { state: 'loading'; done?: Promise<void> } | { state: 'failed'; reason: string } | { state: 'ready'; scene: Object3D; triangles: number; box: Box3; skin?: SkinInfo };
 
 /** One placed copy of a skinned model: its own skeleton, a mixer that is only ever driven by scene time, and its actions. */
-interface Rig { mixer: AnimationMixer; actions: Map<number, AnimationAction>; clips: AnimationClip[]; helper?: SkeletonHelper; meshes: SkinnedMesh[] }
+interface Rig { mixer: AnimationMixer; actions: Map<number, AnimationAction>; clips: AnimationClip[]; helper?: SkeletonHelper; meshes: SkinnedMesh[]; bones: Map<string, Object3D>; rest: Map<string, { q: [number, number, number, number]; p: [number, number, number] }>; overridden: boolean }
+/** Solved bone rotations from the runtime (I06/I07, ADR 0089): ABSOLUTE local rotations by joint name, applied after the clip pose. The renderer only applies them; it solves nothing. */
+export interface BonePose { bones: Record<string, [number, number, number, number]>; root?: [number, number, number] }
 
 /** A model a lesson will show, so it can be fetched and parsed before its first appearance. */
 export interface ModelRequest { asset: number; triangles: number; textured: boolean; /** Declared joint count of a skinned model (`MODEL` version 3). */ joints?: number }
@@ -169,7 +172,9 @@ export class ModelLibrary {
   private rig(root: Object3D, copy: Object3D, skin: SkinInfo): void {
     const meshes: SkinnedMesh[] = [];
     copy.traverse((child) => { const m = child as SkinnedMesh; if (m.isSkinnedMesh) meshes.push(m); });
-    const rig: Rig = { mixer: new AnimationMixer(copy), actions: new Map(), clips: skin.clips, meshes };
+    const bones = new Map<string, Object3D>(); const rest = new Map<string, { q: [number, number, number, number]; p: [number, number, number] }>();
+    for (const b of meshes[0]?.skeleton.bones ?? []) { bones.set(b.name, b); rest.set(b.name, { q: [b.quaternion.x, b.quaternion.y, b.quaternion.z, b.quaternion.w], p: [b.position.x, b.position.y, b.position.z] }); }
+    const rig: Rig = { mixer: new AnimationMixer(copy), actions: new Map(), clips: skin.clips, meshes, bones, rest, overridden: false };
     if (skin.joints > SKIN_PROFILE_JOINTS[this.options.skinProfile ?? 'desktop']) {
       for (const m of meshes) m.visible = false;
       rig.helper = new SkeletonHelper(copy);
@@ -193,6 +198,7 @@ export class ModelLibrary {
     if (!state || !clip) {
       // Before the first clip, or a clip index this file does not hold: the bind pose.
       if (rig.actions.size > 0) { rig.mixer.stopAllAction(); rig.mixer.update(0); }
+      this.applyBonePose(rig, obj.params[0]!);
       return;
     }
     const action = rig.actions.get(state.index) ?? rig.mixer.clipAction(clip);
@@ -201,6 +207,21 @@ export class ModelLibrary {
     if (!action.isRunning()) { action.reset(); action.play(); }
     action.time = clipLocalTime(state.seconds, clip.duration, state.loop);
     rig.mixer.update(0);
+    this.applyBonePose(rig, obj.params[0]!);
+  }
+
+  private readonly bonePoses = new Map<number, BonePose>();
+  /** Host-driven pose for every placed copy of a model asset (null clears it). A pure function of what the host computed for the current tick. */
+  setBonePose(asset: number, pose: BonePose | null): void { if (pose) this.bonePoses.set(asset, pose); else this.bonePoses.delete(asset); }
+  private applyBonePose(rig: Rig, asset: number): void {
+    const pose = this.bonePoses.get(asset);
+    if (!pose) {
+      if (rig.overridden) { for (const [n, r] of rig.rest) { const b = rig.bones.get(n); if (b) { b.quaternion.set(...r.q); b.position.set(...r.p); } } rig.overridden = false; }
+      return;
+    }
+    for (const [name, q] of Object.entries(pose.bones)) rig.bones.get(name)?.quaternion.set(q[0], q[1], q[2], q[3]);
+    if (pose.root) { const first = rig.rest.keys().next().value as string | undefined; const r = first ? rig.rest.get(first) : undefined; const b = first ? rig.bones.get(first) : undefined; if (b && r) b.position.set(r.p[0] + pose.root[0], r.p[1] + pose.root[1], r.p[2] + pose.root[2]); }
+    rig.overridden = true;
   }
 
   /** Free what one placed copy owns (its skeleton texture and helper); shared geometry and textures stay with the library. */

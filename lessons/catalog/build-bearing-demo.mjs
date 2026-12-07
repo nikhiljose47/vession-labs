@@ -8,7 +8,7 @@ import { createHash } from 'node:crypto';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { cameraFocus, cameraMove, cutaway, labelPart, pinLabel, ringInstance, spinTrack, viewCamera } from '../../packages/authoring/dist/index.js';
-import { extractGlbModel } from '../../packages/runtime/dist/index.js';
+import { extractGlbModel } from '../../packages/runtime/dist/spatial/index.js';
 
 const um = (m) => Math.round(m * 1e6);
 const object = (id, generator, params, at, rotate = [0, 0, 0]) => ({

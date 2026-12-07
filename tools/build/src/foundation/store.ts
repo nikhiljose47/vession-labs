@@ -7,7 +7,9 @@ export type Role = 'owner' | 'contributor' | 'reviewer' | 'publisher' | 'evaluat
 export interface Actor { id: string; roles: Role[] }
 const has = (a: Actor, ...r: Role[]): boolean => a.roles.some((x) => x === 'owner' || r.includes(x));
 /** `providers` is the explicit external-AI allowlist (default deny): "external-provider" use alone never authorises a provider. */
-export interface Rights { creator: string; license: string; permittedUses: Use[]; evidence: string; providers?: string[] }
+export interface Rights { creator: string; license: string; permittedUses: Use[]; evidence: string; providers?: string[];
+  /** Optional ISO-8601 instant after which the grant lapses (additive; absent = no expiry). Enforced at query time against the store clock, so an expired record leaves retrieval without any state change. */
+  expiresAt?: string }
 export type Use = 'reference' | 'commercial-playback' | 'redistribution' | 'modification' | 'training' | 'external-provider';
 export interface Stored { record: KnowledgeRecord; rights?: Rights; version: number; approvals: string[] }
 export interface AuditEvent { at: string; actor: string; recordKey: string; from: ReviewState | 'none'; to: ReviewState | 'none'; reason: string }
@@ -236,6 +238,7 @@ export class IntelligenceStore implements KnowledgeRepository {
       const r = s.record;
       if (r.reviewState !== 'published') skip('not-published');
       else if (!s.rights?.permittedUses.includes(q.use)) skip('rights-' + q.use);
+      else if (s.rights.expiresAt !== undefined && !(Date.parse(s.rights.expiresAt) > Date.parse(this.now()))) skip('rights-expired');
       else if (q.use === 'external-provider' && (q.provider === undefined || !s.rights.providers?.includes(q.provider))) skip('provider-not-allowlisted');
       else if (q.kind && r.kind !== q.kind) skip('kind');
       else if (q.domain && r.domain !== q.domain) skip('domain');

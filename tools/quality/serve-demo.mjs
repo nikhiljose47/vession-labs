@@ -29,7 +29,11 @@ function allowedPath(pathname) {
   if (pathname === '/local/geometry-explorers.ves') return pathname.slice(1);
   if (pathname === '/local/graph-classification.ves') return pathname.slice(1);
   if (pathname === '/local/motion-solids-demo.ves') return pathname.slice(1);
-  if (pathname === '/local/deform-flag-demo.ves' || pathname === '/local/combined-demo.ves' || pathname === '/local/variants-demo.ves' || pathname === '/local/media-demo.ves' || /^\/local\/deform-assets\/[0-9a-f]{64}$/.test(pathname)) return pathname.slice(1); // AM06 cached deformation demo
+  if (pathname === '/local/deform-flag-demo.ves' || pathname === '/local/cloth-live-demo.ves' || pathname === '/local/combined-demo.ves' || pathname === '/local/variants-demo.ves' || pathname === '/local/media-demo.ves' || /^\/local\/deform-assets\/[0-9a-f]{64}$/.test(pathname)) return pathname.slice(1); // AM06 cached deformation demo
+  if (/^\/local\/human-ops\/(?:human-(?:cube|valve)(?:-baked)?\.ves|assets\/[0-9a-f]{64})$/.test(pathname)) return pathname.slice(1); // I06/I07 demo (git-ignored local/)
+  if (pathname === '/apps/demo/human.html') return 'apps/demo/human.html';
+  if (pathname === '/apps/demo/i11-scene.mjs' || pathname === '/local/cloth-coupled-demo.ves' || pathname === '/local/cloth-coupled-demo.spec.json') return pathname.slice(1); // I11 coupled demo
+  if (pathname === '/tools/build/dist/character/rigs.js') return pathname.slice(1); // fixture rigs (dev demo only)
   if (/^\/local\/reference\/[a-z0-9-]{1,64}\.ves$/.test(pathname)) return pathname.slice(1); // reference lessons (git-ignored local/)
   if (/^\/local\/audio\/export\/[A-Za-z0-9._-]{1,64}\/(lesson\.ves|manifest\.json|assets\/[0-9a-f]{64})$/.test(pathname)) return pathname.slice(1);
   const match = /^\/packages\/(protocol|codec|runtime|player|gpu3d)\/dist\/[A-Za-z0-9_./-]+\.m?js$/.exec(pathname);

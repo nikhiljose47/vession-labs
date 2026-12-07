@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { checkCompatibility, PROTOCOL_SUPPORT } from '@vession/protocol';
 import { decodeLessonStrict } from '@vession/codec';
-import { sampleSpatial, spatialPlan, stateAtTick, worldMatrices } from '@vession/runtime';
+import { stateAtTick } from '@vession/runtime';
+import { sampleSpatial, spatialPlan, worldMatrices } from '@vession/runtime/spatial';
 import {
   beltConveyor, beltDrive, compile, composeMechanism, mechanism, motorGearbox, openBeltLoop, showDuring, speedSchedule,
   type MechanismSpec, type Recipe3dEvent,

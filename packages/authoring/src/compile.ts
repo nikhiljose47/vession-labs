@@ -1,5 +1,5 @@
 import { decodeLessonStrict, encodeLesson } from '@vession/codec';
-import { hasErrors, validateLesson, type Diagnostic, type IrLesson } from '@vession/protocol';
+import { CAPABILITIES, CAPABILITY_ISSUE_MARK, checkActionPlan, hasErrors, validateLesson, type Diagnostic, type IrLesson } from '@vession/protocol';
 import { parseStrictJson, utf8Length } from './json.js';
 import { lower } from './lower.js';
 import { optimize, type OptimizeReport } from './optimize.js';
@@ -43,6 +43,8 @@ export interface CompileResult {
   bytes?: Uint8Array;
   /** Present when optimization was requested and the lesson compiled. */
   optimization?: OptimizationResult;
+  /** Capabilities derived from a validated `actionPlan` (dependency closure); absent when the source has no plan. Not encoded in the bytes. */
+  planCapabilities?: string[];
   /** The validated IR, present with `bytes`. */
   lesson?: IrLesson;
   /** Every independent error and warning, with JSON-pointer paths into the source. */
@@ -95,6 +97,15 @@ export function compile(source: string | unknown, options: CompileOptions = {}):
   // 4. Semantic dry run with the same validator the runtime uses, reported at source paths.
   const semantic = mapDiagnostics(validateLesson(lesson), map, loweringDiagnostics);
   const diagnostics = [...loweringDiagnostics, ...semantic];
+
+  // 4a. Optional action plan: one validation gate, only when the source carries a plan (plain 2D and 3D lessons never reach it).
+  let planCapabilities: string[] | undefined;
+  const plan = (parsed.value as SourceLesson).actionPlan;
+  if (plan !== undefined) {
+    const check = checkActionPlan(plan, new Set<string>(CAPABILITIES));
+    for (const message of check.issues) diagnostics.push({ code: message.includes(CAPABILITY_ISSUE_MARK) ? 'UNSUPPORTED_CAPABILITY' : 'SEMANTIC_INVALID', severity: 'error', path: '/actionPlan', message });
+    if (check.issues.length === 0) planCapabilities = check.capabilities;
+  }
   if (hasErrors(diagnostics)) return { diagnostics, stats: statsFor(sourceBytes, lesson) };
 
   // 4b. Optional exact optimization; it proves equivalence itself and is re-validated here.
@@ -131,5 +142,6 @@ export function compile(source: string | unknown, options: CompileOptions = {}):
   return {
     bytes, lesson: final, diagnostics, stats: statsFor(sourceBytes, final, bytes),
     ...(optimization ? { optimization } : {}),
+    ...(planCapabilities ? { planCapabilities } : {}),
   };
 }

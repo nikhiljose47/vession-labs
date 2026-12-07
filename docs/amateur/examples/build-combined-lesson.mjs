@@ -3,7 +3,7 @@
 import { createHash } from 'node:crypto';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { MATERIALS_3D, compile, cubeRecipe, lightingPreset, solvedCube, viewCamera } from '../../../packages/authoring/dist/index.js';
-import { inspectGlb } from '../../../packages/runtime/dist/index.js';
+import { inspectGlb } from '../../../packages/runtime/dist/spatial/index.js';
 import { actionSequence } from '../../../tools/build/dist/character/index.js';
 import { bakeFlag } from './deform-bake.mjs';
 const um = (m) => Math.round(m * 1e6);

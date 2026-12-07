@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { gearOutline } from '@vession/runtime';
+import { gearOutline } from '@vession/runtime/spatial';
 
 type Point = [number, number];
 const place = (outline: Point[], dx: number, angle: number): Point[] => outline.map(([x, y]) => [dx + x * Math.cos(angle) - y * Math.sin(angle), x * Math.sin(angle) + y * Math.cos(angle)]);

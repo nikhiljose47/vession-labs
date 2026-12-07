@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { SpatialGenerator } from '@vession/protocol';
-import { geometryOwner } from '../src/index.js';
+import { geometryOwner } from '../src/spatial/index.js';
 
 describe('geometry ownership: one writer per object', () => {
   it('assigns by wire version: v3 skeleton, v4 deformation (reserved), anything else static', () => {

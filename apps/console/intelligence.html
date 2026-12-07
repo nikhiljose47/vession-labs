@@ -13,7 +13,8 @@ input,select,textarea{width:100%}
 button{cursor:pointer;margin:4px 4px 0 0}
 :focus-visible{outline:3px solid #f59e0b;outline-offset:2px}
 .err{color:#b00020}.ok{color:#146c2e}pre{white-space:pre-wrap;word-break:break-word;background:#f0f4fb;padding:8px;border-radius:6px}
-table{border-collapse:collapse;width:100%}td,th{border-bottom:1px solid #e3eaf8;padding:4px;text-align:left}
+table{border-collapse:collapse;width:100%}td,th{border-bottom:1px solid #e3eaf8;padding:4px;text-align:left;vertical-align:top;overflow-wrap:anywhere}
+section{min-width:0;overflow-x:auto}h3{margin-bottom:4px}
 </style></head>
 <body data-token="__TOKEN__" data-header="__HEADER__">
 <header><h1 style="margin:0;font-size:1.2rem">Intelligence Studio</h1></header>
@@ -25,6 +26,12 @@ table{border-collapse:collapse;width:100%}td,th{border-bottom:1px solid #e3eaf8;
 <label for="idtoken">Firebase ID token (production mode only; the name and roles above are ignored there. A Firebase sign-in widget is not installed yet, so paste a token.)</label><input id="idtoken" type="password" autocomplete="off">
 <button id="refresh" type="button">Refresh dashboard</button>
 <div id="dash" aria-live="polite"></div></section>
+
+<section aria-labelledby="h-wk"><h2 id="h-wk">My work</h2>
+<button id="wkgo" type="button">Refresh my work</button>
+<div id="wk" aria-live="polite">Not loaded.</div>
+<h3>My assignments</h3><div id="wkas"></div>
+<div id="wkmsg" class="err" role="alert"></div></section>
 
 <section aria-labelledby="h-ed"><h2 id="h-ed">Guided record editor</h2>
 <label for="kind">Bank / kind</label><select id="kind"></select>
@@ -87,6 +94,17 @@ table{border-collapse:collapse;width:100%}td,th{border-bottom:1px solid #e3eaf8;
 <h3>Report a correction</h3>
 <label for="cfail">What failed (observed in generation or playback)</label><input id="cfail">
 <label for="cclass">Error class</label><select id="cclass"><option>geometry</option><option>motion</option><option>rights</option><option>layout</option><option>scientific</option><option selected>unsupported</option><option>performance</option></select>
+<label for="ckind">Correction kind</label><select id="ckind"><option value="factual">factual (something was wrong)</option><option value="preference">preference (a better choice)</option></select>
+<details><summary>More detail (optional; plain text, no links or code)</summary>
+<label for="ccat">Request category</label><input id="ccat" maxlength="80" placeholder="mechanism">
+<label for="crepro">Steps to reproduce</label><textarea id="crepro" rows="2" maxlength="900"></textarea>
+<label for="cmetric">How we will know it is fixed</label><input id="cmetric" maxlength="300">
+<label for="ccomp">Compiler version</label><input id="ccomp" maxlength="40">
+<label for="crun">Runtime version</label><input id="crun" maxlength="40">
+<label for="cfixed">Fixed record (id@revision)</label><input id="cfixed">
+<label for="csha">Failed artifact SHA-256</label><input id="csha" maxlength="64">
+<label for="creq">Original request (stored privately, only its digest is in the record body)</label><textarea id="creq" rows="2" maxlength="2000"></textarea></details>
+<p>The reviewer rationale is the Reason field above.</p>
 <button id="corr" type="button">Create correction record for the open record</button>
 <div id="rvmsg" class="err" role="alert"></div></section>
 
@@ -94,11 +112,33 @@ table{border-collapse:collapse;width:100%}td,th{border-bottom:1px solid #e3eaf8;
 <h3>Assignments</h3>
 <label for="afam">Family (a tag or domain)</label><input id="afam" placeholder="rigid mechanisms"><label for="aperson">Contributor id</label><input id="aperson"><label for="anote">Note</label><input id="anote">
 <button id="assign" type="button">Assign (owner)</button><button id="alist" type="button">Show assignments</button><pre id="aout">No assignments loaded.</pre>
-<h3>Revision comparison</h3><button id="cmp" type="button">Compare open record with its previous revision</button><pre id="cmpout">Open a record with revision 2 or later.</pre>
 <h3>Import drafts from JSON</h3>
 <label for="imp">JSON list of {"record": {...}, "rights": {...}} (up to 50 rows; drafts only)</label><textarea id="imp" rows="4"></textarea>
 <button id="impdry" type="button">Dry run</button><button id="imprun" type="button">Create drafts</button><pre id="impout">Nothing imported. Import never publishes and never overwrites.</pre>
 <h3>Review and quality metrics</h3><button id="met" type="button">Show metrics (owner, reviewer, publisher)</button><pre id="metout">Not loaded.</pre></section>
+
+<section aria-labelledby="h-hi"><h2 id="h-hi">Revision history</h2>
+<div id="hist" aria-live="polite">Open a record to see every revision and its decisions.</div>
+<label for="cmpa">Compare revision</label><select id="cmpa"></select>
+<label for="cmpb">with revision</label><select id="cmpb"></select>
+<button id="cmp" type="button">Compare</button><pre id="cmpout">Needs a record with two or more revisions.</pre></section>
+
+<section aria-labelledby="h-cm"><h2 id="h-cm">Corrections</h2>
+<label for="cmstate">State</label><select id="cmstate"><option value="">any</option><option>draft</option><option>submitted</option><option>in_review</option><option>changes_requested</option><option>approved</option><option>published</option><option>rejected</option><option>revoked</option></select>
+<button id="cmgo" type="button">Show corrections</button>
+<div id="cmsum" aria-live="polite">Not loaded.</div>
+<table><thead><tr><th>Correction</th><th>State</th><th>Fixes</th><th>Class</th><th>Failure and rationale</th><th>Open</th></tr></thead><tbody id="cmrows"></tbody></table></section>
+
+<section aria-labelledby="h-st"><h2 id="h-st">Approval statistics</h2>
+<button id="stgo" type="button">Show statistics (owner, reviewer, publisher, evaluator)</button>
+<div id="stsum" aria-live="polite">Not loaded.</div>
+<table><thead><tr><th>Contributor</th><th>Submitted</th><th>Approved</th><th>Changes</th><th>Rejected</th><th>Published</th><th>Revoked</th></tr></thead><tbody id="strows"></tbody></table></section>
+
+<section aria-labelledby="h-ds"><h2 id="h-ds">Dataset manifest</h2>
+<p>Private list of published records whose rights allow training. Building it writes nothing and trains nothing.</p>
+<button id="dsgo" type="button">Build manifest (owner, evaluator)</button><button id="dsdl" type="button" disabled>Download JSON</button>
+<div id="dssum" aria-live="polite">Not built.</div>
+<table><thead><tr><th>Record</th><th>Split</th><th>Family</th><th>Licence</th></tr></thead><tbody id="dsrows"></tbody></table></section>
 
 <section aria-labelledby="h-as"><h2 id="h-as">Assets (PNG and GLB)</h2>
 <p>New files arrive quarantined. A reviewer other than the submitter approves; a publisher publishes (needs commercial playback permission) or revokes. Public playback also needs redistribution permission.</p>

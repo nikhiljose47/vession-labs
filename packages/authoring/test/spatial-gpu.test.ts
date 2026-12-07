@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { decodeLessonStrict, encodeLesson } from '@vession/codec';
 import { Op, SpatialMaterial } from '@vession/protocol';
-import { applyEvent, createSceneState, sampleSpatial } from '@vession/runtime';
+import { applyEvent, createSceneState } from '@vession/runtime';
+import { sampleSpatial } from '@vession/runtime/spatial';
 import { compile, compileSemantic } from '../src/index.js';
 
 const head = [

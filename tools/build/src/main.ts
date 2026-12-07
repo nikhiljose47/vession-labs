@@ -6,6 +6,8 @@ import { runProof } from './foundation/proof.js';
 import { runFamilyProof } from './foundation/asset-family-proof.js';
 import { runAdapterProof } from './foundation/adapters.js';
 import { runWorldProof } from './foundation/world-proof.js';
+import { runGraphProof } from './foundation/graph-seed.js';
+import { runActionProof } from './foundation/action-proof.js';
 import { runSecurityProof } from './foundation/security-proof.js';
 import { factoryCommand } from './factory/commands.js';
 import { audioCommand } from './narration/commands.js';
@@ -34,6 +36,8 @@ Audio (run: vession audio --help)
 
 Foundation (development)
   foundation proof                          local knowledge/route/store/asset/world proof (dev fixtures)
+  foundation action-proof                   I08 action catalog/planner proof (synthetic evidence, temp store)
+  foundation graph-proof                    I13 graph retrieval/affordance/grounding proof (synthetic seeds, temp store)
 
 Content factory (run: vession factory --help)
   factory plan|status|estimate|run|regenerate|export|catalogue   bulk curriculum generation
@@ -90,6 +94,9 @@ export async function main(argv: readonly string[], io: Io): Promise<number> {
   if (argv[0] === 'foundation' && argv[1] === 'security-proof') return runSecurityProof((l) => io.out(`${l}
 `)) ? ExitCode.OK : ExitCode.INVALID;
   if (argv[0] === 'foundation' && argv[1] === 'adapter-proof') return runAdapterProof((l) => io.out(`${l}
+`)) ? ExitCode.OK : ExitCode.INVALID;
+  if (argv[0] === 'foundation' && argv[1] === 'action-proof') return runActionProof((l) => io.out(`${l}\n`)) ? ExitCode.OK : ExitCode.INVALID;
+  if (argv[0] === 'foundation' && argv[1] === 'graph-proof') return runGraphProof((l) => io.out(`${l}
 `)) ? ExitCode.OK : ExitCode.INVALID;
   if (argv[0] === 'foundation' && argv[1] === 'world-proof') return runWorldProof((l) => io.out(`${l}
 `)) ? ExitCode.OK : ExitCode.INVALID;

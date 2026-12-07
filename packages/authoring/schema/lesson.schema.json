@@ -3235,7 +3235,8 @@
               1,
               2,
               3,
-              4
+              4,
+              5
             ]
           },
           "sha256": {
@@ -3359,6 +3360,603 @@
           },
           "description": {
             "type": "string"
+          }
+        }
+      }
+    },
+    "actionPlan": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "contract",
+        "maxTick",
+        "entities",
+        "actions"
+      ],
+      "properties": {
+        "contract": {
+          "const": 1
+        },
+        "maxTick": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "entities": {
+          "type": "array",
+          "maxItems": 256,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "id"
+            ],
+            "properties": {
+              "id": {
+                "type": "string",
+                "pattern": "^[A-Za-z0-9_.@:-]{1,80}$"
+              },
+              "parts": {
+                "type": "array",
+                "maxItems": 64,
+                "items": {
+                  "type": "string",
+                  "pattern": "^[A-Za-z0-9_.@:-]{1,80}$"
+                }
+              },
+              "owners": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [],
+                "properties": {
+                  "pose": {
+                    "type": "string",
+                    "pattern": "^[A-Za-z0-9_.@:-]{1,80}$"
+                  },
+                  "skeleton": {
+                    "type": "string",
+                    "pattern": "^[A-Za-z0-9_.@:-]{1,80}$"
+                  },
+                  "deformation": {
+                    "type": "string",
+                    "pattern": "^[A-Za-z0-9_.@:-]{1,80}$"
+                  },
+                  "hierarchy": {
+                    "type": "string",
+                    "pattern": "^[A-Za-z0-9_.@:-]{1,80}$"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "actions": {
+          "type": "array",
+          "maxItems": 128,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "contract",
+              "actionId",
+              "revision",
+              "participants",
+              "preconditions",
+              "params",
+              "window",
+              "phases",
+              "writes",
+              "constraints",
+              "postconditions",
+              "fallback",
+              "capabilities",
+              "evidence"
+            ],
+            "properties": {
+              "contract": {
+                "const": 1
+              },
+              "actionId": {
+                "type": "string",
+                "pattern": "^[A-Za-z0-9_.@:-]{1,80}$"
+              },
+              "revision": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "participants": {
+                "type": "array",
+                "maxItems": 16,
+                "items": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "role",
+                    "ref"
+                  ],
+                  "properties": {
+                    "role": {
+                      "type": "string",
+                      "pattern": "^[A-Za-z0-9_.@:-]{1,80}$"
+                    },
+                    "ref": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "entityId"
+                      ],
+                      "properties": {
+                        "entityId": {
+                          "type": "string",
+                          "pattern": "^[A-Za-z0-9_.@:-]{1,80}$"
+                        },
+                        "partId": {
+                          "type": "string",
+                          "pattern": "^[A-Za-z0-9_.@:-]{1,80}$"
+                        }
+                      }
+                    }
+                  }
+                }
+              },
+              "preconditions": {
+                "type": "array",
+                "maxItems": 16,
+                "items": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "kind",
+                        "role"
+                      ],
+                      "properties": {
+                        "kind": {
+                          "const": "exists"
+                        },
+                        "role": {
+                          "type": "string",
+                          "pattern": "^[A-Za-z0-9_.@:-]{1,80}$"
+                        }
+                      }
+                    },
+                    {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "kind",
+                        "role",
+                        "field",
+                        "writer"
+                      ],
+                      "properties": {
+                        "kind": {
+                          "const": "owned-by"
+                        },
+                        "role": {
+                          "type": "string",
+                          "pattern": "^[A-Za-z0-9_.@:-]{1,80}$"
+                        },
+                        "field": {
+                          "enum": [
+                            "pose",
+                            "skeleton",
+                            "deformation",
+                            "hierarchy"
+                          ]
+                        },
+                        "writer": {
+                          "type": "string",
+                          "pattern": "^[A-Za-z0-9_.@:-]{1,80}$"
+                        }
+                      }
+                    },
+                    {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "kind",
+                        "role",
+                        "partId"
+                      ],
+                      "properties": {
+                        "kind": {
+                          "const": "has-part"
+                        },
+                        "role": {
+                          "type": "string",
+                          "pattern": "^[A-Za-z0-9_.@:-]{1,80}$"
+                        },
+                        "partId": {
+                          "type": "string",
+                          "pattern": "^[A-Za-z0-9_.@:-]{1,80}$"
+                        }
+                      }
+                    }
+                  ]
+                }
+              },
+              "postconditions": {
+                "type": "array",
+                "maxItems": 16,
+                "items": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "kind",
+                        "role"
+                      ],
+                      "properties": {
+                        "kind": {
+                          "const": "exists"
+                        },
+                        "role": {
+                          "type": "string",
+                          "pattern": "^[A-Za-z0-9_.@:-]{1,80}$"
+                        }
+                      }
+                    },
+                    {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "kind",
+                        "role",
+                        "field",
+                        "writer"
+                      ],
+                      "properties": {
+                        "kind": {
+                          "const": "owned-by"
+                        },
+                        "role": {
+                          "type": "string",
+                          "pattern": "^[A-Za-z0-9_.@:-]{1,80}$"
+                        },
+                        "field": {
+                          "enum": [
+                            "pose",
+                            "skeleton",
+                            "deformation",
+                            "hierarchy"
+                          ]
+                        },
+                        "writer": {
+                          "type": "string",
+                          "pattern": "^[A-Za-z0-9_.@:-]{1,80}$"
+                        }
+                      }
+                    },
+                    {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "kind",
+                        "role",
+                        "partId"
+                      ],
+                      "properties": {
+                        "kind": {
+                          "const": "has-part"
+                        },
+                        "role": {
+                          "type": "string",
+                          "pattern": "^[A-Za-z0-9_.@:-]{1,80}$"
+                        },
+                        "partId": {
+                          "type": "string",
+                          "pattern": "^[A-Za-z0-9_.@:-]{1,80}$"
+                        }
+                      }
+                    }
+                  ]
+                }
+              },
+              "params": {
+                "type": "array",
+                "maxItems": 16,
+                "items": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "name",
+                    "unit",
+                    "min",
+                    "max",
+                    "value"
+                  ],
+                  "properties": {
+                    "name": {
+                      "type": "string",
+                      "pattern": "^[A-Za-z0-9_.@:-]{1,80}$"
+                    },
+                    "unit": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 16
+                    },
+                    "min": {
+                      "type": "number"
+                    },
+                    "max": {
+                      "type": "number"
+                    },
+                    "value": {
+                      "type": "number"
+                    }
+                  }
+                }
+              },
+              "window": {
+                "type": "array",
+                "prefixItems": [
+                  {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  {
+                    "type": "integer",
+                    "minimum": 0
+                  }
+                ],
+                "minItems": 2,
+                "items": false
+              },
+              "phases": {
+                "type": "array",
+                "maxItems": 16,
+                "items": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "id",
+                    "startTick",
+                    "endTick"
+                  ],
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "pattern": "^[A-Za-z0-9_.@:-]{1,80}$"
+                    },
+                    "startTick": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "endTick": {
+                      "type": "integer",
+                      "minimum": 0
+                    }
+                  }
+                }
+              },
+              "writes": {
+                "type": "array",
+                "maxItems": 32,
+                "items": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "ref",
+                    "field",
+                    "writer"
+                  ],
+                  "properties": {
+                    "ref": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "entityId"
+                      ],
+                      "properties": {
+                        "entityId": {
+                          "type": "string",
+                          "pattern": "^[A-Za-z0-9_.@:-]{1,80}$"
+                        },
+                        "partId": {
+                          "type": "string",
+                          "pattern": "^[A-Za-z0-9_.@:-]{1,80}$"
+                        }
+                      }
+                    },
+                    "field": {
+                      "enum": [
+                        "pose",
+                        "skeleton",
+                        "deformation",
+                        "hierarchy"
+                      ]
+                    },
+                    "writer": {
+                      "type": "string",
+                      "pattern": "^[A-Za-z0-9_.@:-]{1,80}$"
+                    }
+                  }
+                }
+              },
+              "constraints": {
+                "type": "array",
+                "maxItems": 32,
+                "items": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "id",
+                    "type",
+                    "a",
+                    "owner",
+                    "activeTicks",
+                    "priority",
+                    "failure"
+                  ],
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "pattern": "^[A-Za-z0-9_.@:-]{1,80}$"
+                    },
+                    "type": {
+                      "enum": [
+                        "attachment",
+                        "target",
+                        "contact-proxy",
+                        "pin",
+                        "drive"
+                      ]
+                    },
+                    "a": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "entityId"
+                      ],
+                      "properties": {
+                        "entityId": {
+                          "type": "string",
+                          "pattern": "^[A-Za-z0-9_.@:-]{1,80}$"
+                        },
+                        "partId": {
+                          "type": "string",
+                          "pattern": "^[A-Za-z0-9_.@:-]{1,80}$"
+                        }
+                      }
+                    },
+                    "b": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "entityId"
+                      ],
+                      "properties": {
+                        "entityId": {
+                          "type": "string",
+                          "pattern": "^[A-Za-z0-9_.@:-]{1,80}$"
+                        },
+                        "partId": {
+                          "type": "string",
+                          "pattern": "^[A-Za-z0-9_.@:-]{1,80}$"
+                        }
+                      }
+                    },
+                    "axis": {
+                      "type": "array",
+                      "prefixItems": [
+                        {
+                          "type": "number"
+                        },
+                        {
+                          "type": "number"
+                        },
+                        {
+                          "type": "number"
+                        }
+                      ],
+                      "minItems": 3,
+                      "items": false
+                    },
+                    "limits": {
+                      "type": "array",
+                      "prefixItems": [
+                        {
+                          "type": "number"
+                        },
+                        {
+                          "type": "number"
+                        }
+                      ],
+                      "minItems": 2,
+                      "items": false
+                    },
+                    "owner": {
+                      "type": "string",
+                      "pattern": "^[A-Za-z0-9_.@:-]{1,80}$"
+                    },
+                    "activeTicks": {
+                      "type": "array",
+                      "prefixItems": [
+                        {
+                          "type": "integer",
+                          "minimum": 0
+                        },
+                        {
+                          "type": "integer",
+                          "minimum": 0
+                        }
+                      ],
+                      "minItems": 2,
+                      "items": false
+                    },
+                    "priority": {
+                      "type": "integer"
+                    },
+                    "failure": {
+                      "enum": [
+                        "hold-last",
+                        "stop-scene",
+                        "ignore"
+                      ]
+                    }
+                  }
+                }
+              },
+              "fallback": {
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "kind"
+                    ],
+                    "properties": {
+                      "kind": {
+                        "enum": [
+                          "skip",
+                          "hold",
+                          "stop-scene"
+                        ]
+                      }
+                    }
+                  },
+                  {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "kind",
+                      "actionId"
+                    ],
+                    "properties": {
+                      "kind": {
+                        "const": "action"
+                      },
+                      "actionId": {
+                        "type": "string",
+                        "pattern": "^[A-Za-z0-9_.@:-]{1,80}$"
+                      }
+                    }
+                  }
+                ]
+              },
+              "capabilities": {
+                "type": "array",
+                "maxItems": 16,
+                "items": {
+                  "type": "string",
+                  "maxLength": 40
+                }
+              },
+              "evidence": {
+                "type": "array",
+                "maxItems": 16,
+                "items": {
+                  "type": "string",
+                  "maxLength": 80
+                }
+              },
+              "approximation": {
+                "type": "string",
+                "maxLength": 300
+              }
+            }
           }
         }
       }

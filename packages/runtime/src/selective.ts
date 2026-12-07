@@ -6,8 +6,8 @@
 import { capabilityClosure, deriveCapabilities, type Capability, type IrLesson } from '@vession/protocol';
 
 /** Optional modules a host may register. Keys are fixed here, never read from lesson data. */
-export type OptionalModule = 'gpu3d' | 'rigid' | 'articulated' | 'deformation';
-export const OPTIONAL_MODULES: readonly OptionalModule[] = ['gpu3d', 'rigid', 'articulated', 'deformation'];
+export type OptionalModule = 'gpu3d' | 'rigid' | 'articulated' | 'deformation' | 'cloth';
+export const OPTIONAL_MODULES: readonly OptionalModule[] = ['gpu3d', 'rigid', 'articulated', 'deformation', 'cloth'];
 const WORLD_MODULES: readonly OptionalModule[] = ['rigid', 'articulated', 'deformation'];
 
 /** capability -> optional module it makes necessary. Everything else is covered by the always-present 2D runtime. */
@@ -18,6 +18,7 @@ export const MODULE_FOR_CAPABILITY: Readonly<Partial<Record<Capability, Optional
   pose3d: 'articulated',
   skin3d: 'deformation',
   deformcache1: 'deformation',
+  cloth1: 'cloth',
 };
 
 export interface RuntimePlan {
@@ -74,7 +75,7 @@ export interface LoadCounters { requested: Record<string, number>; initialized: 
 
 /** A registered loader's module. World-type modules expose `createDriver()`; `release` frees host-owned resources. */
 export type ModuleLoaders = Partial<Record<OptionalModule, () => Promise<unknown>>>;
-interface DriverLike { sync(tick: number): Readonly<Record<string, unknown>>; dispose(): void }
+interface DriverLike { deformation?: unknown; input?(key: string, value: number): unknown; sync(tick: number): Readonly<Record<string, unknown>>; dispose(): void }
 interface WorldLike { createDriver(): DriverLike }
 
 /**
@@ -117,6 +118,11 @@ export class SelectiveHost {
     return this.registered.gpu3d ? (() => this.load('gpu3d') as Promise<never>) : undefined;
   }
 
+  /** I09: the optional live-cloth module (`@vession/runtime/cloth`), loaded only when the lesson plan contains `cloth1`. Independent of the world modules and of cached deformation. */
+  get loadCloth(): (() => Promise<never>) | undefined {
+    return this.registered.cloth ? (() => this.load('cloth') as Promise<never>) : undefined;
+  }
+
   /** One world driver composed from only the planned, registered rigid/articulated/deformation modules. Ids must not collide. */
   get loadWorld(): (() => Promise<never>) | undefined {
     if (!WORLD_MODULES.some((m) => this.registered[m])) return undefined;
@@ -127,9 +133,15 @@ export class SelectiveHost {
       return {
         createDriver: (): DriverLike => {
           const drivers = mods.map((m) => m.createDriver());
+          // I11: a driver may also offer a deformed mesh and its student input; composing must not drop them, and two providers would be a writer conflict
+          const rich = drivers.filter((d) => d.deformation ?? d.input);
+          if (rich.length > 1) { for (const d of drivers) d.dispose(); throw new Error('two world modules offer deformation or input'); }
+          const r = rich[0];
           return {
             sync: (tick) => Object.assign({}, ...drivers.map((d) => d.sync(tick))),
             dispose: () => { for (const d of drivers) d.dispose(); },
+            ...(r?.deformation ? { deformation: r.deformation } : {}),
+            ...(r?.input ? { input: (key: string, value: number) => r.input!(key, value) } : {}),
           };
         },
       } as never;

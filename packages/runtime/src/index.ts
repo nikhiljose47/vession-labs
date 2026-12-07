@@ -33,21 +33,17 @@ export * from './particles.js';
 export * from './render/particles.js';
 export * from './render/elements.js';
 export * from './render/plan.js';
-// Named (not `export *`) so a build that never uses the heavy Pure 3D renderer can drop it entirely (ADR 0070 phase B).
-export {
-  SPATIAL_LABEL_NODE_ID, SPATIAL_PARTICLES_NODE_ID, SPATIAL_FACES_NODE_ID, INSTANCE_HIGHLIGHT, SPATIAL_TINTS, viewedCamera, describeSpatialObject, spatialPlan,
-  type SpatialViewOffset, type SpatialPlanOptions, type SpatialPlan,
-} from './render/spatial.js';
+// Heavy Pure 3D VALUES live in `@vession/runtime/spatial` (ADR 0070 phase B); the barrel keeps only types and the tiny visibility helper,
+// because a re-exported value is bundled into every consumer's static closure whether or not it is used.
+export type { SpatialViewOffset, SpatialPlanOptions, SpatialPlan } from './render/spatial.js';
 export { spatialObjectShown } from './render/spatial-shown.js';
 export * from './render/svg.js';
 export type { Mat4, Quat, Vec3 } from './spatial/math.js';
-export { composeMat4, mulMat4, transformPoint } from './spatial/math.js';
-export { sampleSpatial, worldMatrices, type SpatialObjectFrame, type SpatialCameraFrame, type SpatialLabelFrame, type SpatialFrame } from './spatial/evaluate.js';
-export { gearOutline, buildSpatialMesh, type SpatialMesh, type SpatialPart, type SpatialBuild, type SpatialMeshCache } from './spatial/geometry.js';
-export { GLB_LIMITS, GLB_TEXTURED_LIMITS, inspectGlb, extractGlbModel, type GlbJson, type GlbReport, type GlbModel } from './spatial/glb.js';
-export { SKIN_LIMITS, SKIN_PROFILE_JOINTS, checkSkinnedGlb, clipLocalTime, skinRepresentation, type SkinnedGlbSummary, type SpatialClipState } from './spatial/skeleton.js';
-export { geometryOwner, MODEL_SKINNED_VERSION, MODEL_DEFORMING_VERSION, type GeometryOwner, type GeometryDecision } from './spatial/geometry-owner.js';
-export { cutCap } from './spatial/cap.js';
-export { spatialParticlesAt, type SpatialParticleGroup } from './spatial/particles.js';
+export type { SpatialObjectFrame, SpatialCameraFrame, SpatialLabelFrame, SpatialFrame } from './spatial/evaluate.js';
+export type { SpatialMesh, SpatialPart, SpatialBuild, SpatialMeshCache } from './spatial/geometry.js';
+export type { GlbJson, GlbReport, GlbModel } from './spatial/glb.js';
+export type { SkinnedGlbSummary, SpatialClipState } from './spatial/skeleton.js';
+export type { GeometryOwner, GeometryDecision } from './spatial/geometry-owner.js';
+export type { SpatialParticleGroup } from './spatial/particles.js';
 export { configureMathTypesetter, type MathTypesetter } from './render/math.js';
 export * from './selective.js';

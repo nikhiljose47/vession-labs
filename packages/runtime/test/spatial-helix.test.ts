@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { SpatialGenerator } from '@vession/protocol';
-import { buildSpatialMesh } from '../src/index.js';
+import { buildSpatialMesh } from '../src/spatial/index.js';
 
 describe('HELIX handedness', () => {
   it('is right-handed about +Y: it turns counter-clockwise about +Y as it climbs', () => {

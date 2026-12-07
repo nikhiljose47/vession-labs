@@ -12,6 +12,7 @@ export const LIMITS = {
   maxModelBytes: 20_000_000,
   /** ADR 0080: one cached-deformation asset. */
   maxDeformBytes: 4_194_304,
+  maxClothBytes: 65_536,
   maxTotalAssetBytes: 60_000_000,
   maxImagePixels: 16_000_000,
   maxMainTicks: 9000,

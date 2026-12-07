@@ -50,3 +50,7 @@ records by tick and original order, and emits its non-blocking selections in rev
 the existing interaction controller offers them in the author's order. This changes the output of
 the new adapter and does not change the canonical source schema's event-order rule. See ADRs 0061
 and 0062. Full spatial compatibility and human review are NOT RUN.
+
+## Amendment: recordings beside a cloth declaration are kept (2026-12-07)
+
+As for particle declarations (ADR 0102), a source with a cloth asset (kind 5) keeps its cached deformation assets (kind 4) even when no object names them, because the declaration refers to one by digest (ADR 0090). Sources without that combination compile to the same bytes.

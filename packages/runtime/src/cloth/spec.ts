@@ -14,10 +14,12 @@ export interface ClothSpec {
   pins: ClothPinSpec[]; colliders: ClothCollider[]; durationTicks: number; tracks: ClothTrack[]; interactive: ClothInputRule[];
   /** 'world' (I11): pins/colliders with `follow` are driven by the shared world coordinator from committed poses of other adapters; the scripted registry refuses such a spec. Default 'scripted'. */
   coupling?: 'scripted' | 'world';
+  /** SHA-256 (hex) of a `deformcache1` recording shown only when live cloth is unavailable. Refused for an interactive or world-coupled cloth. */
+  fallback?: string;
 }
 export type ParsedClothSpec = ClothSpec & { /** FNV-1a of the exact bytes (identifies this spec in a replay key; not a security hash) */ digest: string };
 
-const KEYS = ['format', 'version', 'meshId', 'width', 'depth', 'origin', 'material', 'thickness', 'pins', 'colliders', 'durationTicks', 'tracks', 'interactive', 'coupling'];
+const KEYS = ['format', 'version', 'meshId', 'width', 'depth', 'origin', 'material', 'thickness', 'pins', 'colliders', 'durationTicks', 'tracks', 'interactive', 'coupling', 'fallback'];
 const fin = (n: unknown): n is number => typeof n === 'number' && Number.isFinite(n);
 
 /** Input keys the solver accepts for this spec (pin on/off and target, movable collider reference point). */
@@ -47,6 +49,10 @@ export function clothSpecProblems(x: unknown): string[] {
   if (!Number.isInteger(o['durationTicks']) || (o['durationTicks'] as number) < 1 || (o['durationTicks'] as number) > CLOTH_SPEC_LIMITS.maxTicks) e.push(`durationTicks must be an integer in 1..${CLOTH_SPEC_LIMITS.maxTicks}`);
   if (!Array.isArray(o['pins']) || !Array.isArray(o['colliders']) || !Array.isArray(o['tracks']) || !Array.isArray(o['interactive'])) return [...e, 'pins, colliders, tracks and interactive must be arrays'];
   const spec = o as unknown as ClothSpec;
+  if (spec.fallback !== undefined) {
+    if (typeof spec.fallback !== 'string' || !/^[0-9a-f]{64}$/.test(spec.fallback)) e.push('fallback must be a SHA-256 hex digest');
+    if (spec.interactive.length || spec.coupling === 'world') e.push('an interactive or world-coupled cloth cannot have a recorded fallback');
+  }
   e.push(...validateClothConfig(clothConfigFor(spec, 8, 2, 4)).map((m) => `config: ${m}`));
   if (e.length) return e;
   const valid = clothInputKeys(spec);

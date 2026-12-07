@@ -19,6 +19,13 @@ describe('live cloth', () => {
     expect(() => parseClothSpec(new Uint8Array([0xff, 0xfe]))).toThrow(RangeError);
   });
 
+  it('allows a recorded fallback only where a recording is an honest stand-in', () => {
+    const fallback = 'a'.repeat(64);
+    expect(parseClothSpec(spec({ interactive: [], fallback })).fallback).toBe(fallback);
+    expect(() => parseClothSpec(spec({ fallback }))).toThrow(/recorded fallback/);
+    expect(() => parseClothSpec(spec({ interactive: [], fallback: 'nope' }))).toThrow(/SHA-256/);
+  });
+
   it('reaches the same vertices by seeking as by playing', () => {
     const straight = bound(), seeked = bound();
     for (const t of [0, 10, 20]) at(straight, t);

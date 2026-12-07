@@ -1564,13 +1564,14 @@ export class VessionPlayer {
       this.clothState.set(id, 'loading');
       const fail = (message: string): void => { this.clothState.set(id, 'failed'); if (!this.destroyed) this.dispatch('asseterror', { assetId: id, message: `Live cloth not shown: ${message}` }); };
       try {
-        if (!this.loadCloth || !this.modelResolver) return fail('this host does not support live cloth');
-        const [mod, bytes] = await Promise.all([this.loadCloth(), this.modelResolver(id)]);
+        if (!this.modelResolver) return fail('this host does not support live cloth');
+        const [mod, bytes] = await Promise.all([this.loadCloth ? this.loadCloth().catch(() => null) : null, this.modelResolver(id)]);
         if (this.destroyed) return;
         if (!bytes || bytes.byteLength !== asset.sizeBytes) return fail('size does not match the lesson');
         const hash = new Uint8Array(await this.window.crypto.subtle.digest('SHA-256', bytes.slice().buffer));
         if (this.destroyed) return;
         if (hash.length !== asset.sha256.length || hash.some((value, index) => value !== asset.sha256[index])) return fail('SHA-256 does not match the lesson');
+        if (!mod) { if (await this.showClothRecording(id, bytes, asset, object.params[2]!)) return; return fail('this host does not support live cloth'); }
         const spec = mod.parseClothSpec(bytes);
         if (spec.meshId !== (asset.altStringId === null ? '' : this.lesson.strings[asset.altStringId])) return fail('mesh id differs from the lesson');
         if (spec.durationTicks !== asset.durationTicks) return fail('length differs from the lesson');
@@ -1584,8 +1585,10 @@ export class VessionPlayer {
           this.coupledCloth.add(id); this.clothState.set(id, 'ready'); this.draw(this.controller.frame(this.nowMs())); return;
         }
         this.clothRegistry ??= new mod.LiveClothRegistry(this.clothProfile);
-        if (this.clothRegistry.triangles > object.params[2]!) return fail('more triangles than the lesson declared');
-        this.clothRegistry.bind(id, spec, 0);
+        try {
+          if (this.clothRegistry.triangles > object.params[2]!) throw new Error('more triangles than the lesson declared');
+          this.clothRegistry.bind(id, spec, 0);
+        } catch (error) { if (await this.showClothRecording(id, bytes, asset, object.params[2]!)) return; throw error; } // this profile cannot run it live
         this.clothState.set(id, 'ready');
         this.draw(this.controller.frame(this.nowMs()));
       } catch (error) { fail(error instanceof Error ? error.message : 'unavailable'); }
@@ -1648,19 +1651,44 @@ export class VessionPlayer {
   private async showParticleRecording(id: number, bytes: Uint8Array, maxTriangles: number): Promise<boolean> {
     let spec: { fallback?: unknown; emitters?: { interactive?: unknown }[] };
     try { spec = JSON.parse(new TextDecoder().decode(bytes)) as typeof spec; } catch { return false; }
-    if (typeof spec.fallback !== 'string' || !this.loadDeform || spec.emitters?.some((e) => e.interactive === true) !== false) return false;
-    const record = this.lesson.assets.find((a) => a.kind === AssetKind.DEFORM && Array.from(a.sha256, (v) => v.toString(16).padStart(2, '0')).join('') === spec.fallback);
+    if (spec.emitters?.some((e) => e.interactive === true) !== false) return false;
+    if (!(await this.bindRecording(id, spec.fallback, maxTriangles))) return false;
+    this.particleState.set(id, 'ready');
+    this.announceRecording(id, 'particles');
+    return true;
+  }
+
+  /** ADR 0090: a cloth nobody can manipulate may carry a recording of itself. The live module may be absent, so the spec is read here without it. */
+  private async showClothRecording(id: number, bytes: Uint8Array, asset: { altStringId: number | null; durationTicks: number }, maxTriangles: number): Promise<boolean> {
+    let spec: { fallback?: unknown; interactive?: unknown; coupling?: unknown };
+    try { spec = JSON.parse(new TextDecoder().decode(bytes)) as typeof spec; } catch { return false; }
+    if (!Array.isArray(spec.interactive) || spec.interactive.length || spec.coupling === 'world') return false;
+    const meshId = asset.altStringId === null ? '' : this.lesson.strings[asset.altStringId];
+    if (!(await this.bindRecording(id, spec.fallback, maxTriangles, { meshId, durationTicks: asset.durationTicks }))) return false;
+    this.clothState.set(id, 'ready');
+    this.announceRecording(id, 'cloth');
+    return true;
+  }
+
+  /** Binds the lesson's `deformcache1` asset with this SHA-256 under the live asset's id. False when there is none or it does not fit. */
+  private async bindRecording(id: number, fallback: unknown, maxTriangles: number, expect?: { meshId: string | undefined; durationTicks: number }): Promise<boolean> {
+    if (typeof fallback !== 'string' || !this.loadDeform) return false;
+    const record = this.lesson.assets.find((a) => a.kind === AssetKind.DEFORM && Array.from(a.sha256, (v) => v.toString(16).padStart(2, '0')).join('') === fallback);
     if (!record) return false;
     const [module, data] = await Promise.all([this.loadDeform(), this.verifiedAsset(record.id)]);
     if (this.destroyed) return true;
-    const cache = module.parseDeformCache(data);
-    if (cache.header.indexCount / 3 > maxTriangles) return false;
+    const cache = module.parseDeformCache(data); const h = cache.header;
+    if (h.indexCount / 3 > maxTriangles) return false;
+    if (expect && (h.meshId !== expect.meshId || Math.abs(((h.frameCount - 1) * 10) / h.sampleRateHz - expect.durationTicks) > 1e-6)) return false;
     this.deformRegistry ??= new module.DeformationRegistry();
     this.deformRegistry.bind(id, cache, 0);
-    this.particleState.set(id, 'ready');
-    this.dispatch('asseterror', { assetId: id, message: 'Live particles unavailable: showing the lesson\u2019s recording, which cannot be changed.' });
-    this.draw(this.controller.frame(this.nowMs()));
     return true;
+  }
+
+  private announceRecording(id: number, what: 'particles' | 'cloth'): void {
+    if (this.destroyed) return;
+    this.dispatch('asseterror', { assetId: id, message: `Live ${what} unavailable: showing the lesson\u2019s recording, which cannot be changed.` });
+    this.draw(this.controller.frame(this.nowMs()));
   }
 
   /** Student control of an emitter the lesson marks interactive. Transient: discarded by a backward seek, restart or scene change. */

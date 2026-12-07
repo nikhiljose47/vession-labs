@@ -8,9 +8,9 @@ import type { SpatialObjectState, SpatialState } from '../state.js';
 import { sampleSpatial, worldMatrices, type SpatialFrame } from '../spatial/evaluate.js';
 import { transformPoint, type Mat4, type Vec3 } from '../spatial/math.js';
 import type { SpatialParticleGroup } from '../spatial/particles.js';
-import type { PointMediaSource } from '../world/emitters.js';
 import { evaluateEmitter, PARTICLE_LIMITS, type EmitterKey } from '../world/particles.js';
-import { readBoneModel, type BoneModel } from './bones.js';
+import { jointPoint, readBoneModel, type BoneModel } from './bones.js';
+import { lifeValue, type PointMediaSource } from '../world/emitters.js';
 import type { LiveEmitter, ParticlesSpec } from './spec.js';
 
 /** Poses of objects another writer owns (the lesson's coupled world, ADR 0104), at any tick up to the one drawn. */
@@ -125,14 +125,7 @@ export class LiveParticleRegistry implements PointMediaSource {
         const model = parent ? this.models.get(parent.params[0]!) : undefined;
         if (!parent || !model || !model.has(e.bone)) return null;
         const joint = model.frame(e.bone, frame.objects.find((o) => o.id === parent.id)?.clip);
-        const factor = parent.params[1]! / SPATIAL_UNITS.LENGTH / model.largest;
-        const origin = transformPoint(joint, [0, 0, 0]);
-        // offset and direction turn with the joint; the offset stays in metres whatever the model's units are
-        point = (p) => {
-          const turned = transformPoint(joint, p), length = Math.hypot(...p);
-          const delta = [turned[0] - origin[0], turned[1] - origin[1], turned[2] - origin[2]] as Vec3, scaled = Math.hypot(...delta) || 1;
-          return [0, 1, 2].map((c) => (origin[c]! - model.centre[c]!) * factor + (delta[c]! / scaled) * length) as Vec3;
-        };
+        point = (p) => jointPoint(model, joint, parent.params[1]! / SPATIAL_UNITS.LENGTH, p);
         m = world.get(parent.id);
       }
       if (!m) return null;
@@ -163,15 +156,16 @@ export class LiveParticleRegistry implements PointMediaSource {
         let buffer = this.buffers.get(key);
         if (!buffer) { buffer = new Float32Array(e.spec.capacity * 4); this.buffers.set(key, buffer); }
         const count = evaluateEmitter(e.spec, track, Math.min(PARTICLE_LIMITS.seconds, tick / 10), buffer, this.spawns);
-        const particles: SpatialParticleGroup['particles'] = [];
+        const colours = e.look.colours ?? [e.look.rgb];
+        const stages: SpatialParticleGroup['particles'][] = colours.map(() => []);
         for (let i = 0; i < count; i++) {
           if (this.spawns[i]! % keep !== 0) continue; // by spawn number, so thinning never flickers
           const life = buffer[i * 4 + 3]!;
-          particles.push({ position: [buffer[i * 4]!, buffer[i * 4 + 1]!, buffer[i * 4 + 2]!], size: e.look.size[0] + (e.look.size[1] - e.look.size[0]) * life, opacity: e.look.opacity[0] + (e.look.opacity[1] - e.look.opacity[0]) * life });
+          stages[Math.min(colours.length - 1, Math.floor(life * colours.length))]!.push({ position: [buffer[i * 4]!, buffer[i * 4 + 1]!, buffer[i * 4 + 2]!], size: lifeValue(e.look.size, e.look.sizeMid, life), opacity: lifeValue(e.look.opacity, e.look.opacityMid, life) });
         }
         this.active += count; // live particles, whatever drawing density the renderer chose
         // negative ids never collide with authored SPATIAL_EMIT emitters
-        if (particles.length) groups.push({ emitterId: -(asset * 100 + index + 1), kind: e.look.kind, rgb: e.look.rgb, particles });
+        stages.forEach((particles, stage) => { if (particles.length) groups.push({ emitterId: -(stage * 1_000_000 + asset * 100 + index + 1), kind: e.look.kind, rgb: colours[stage]!, particles }); });
       });
     }
     return groups;

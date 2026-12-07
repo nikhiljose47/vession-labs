@@ -703,6 +703,20 @@
     "what": "A model asset may carry Basis Universal KTX2 textures, transcoded by Three.js from a host-supplied path.",
     "limits": "A host must supply ktx2TranscoderPath, loadGpu and resolveModelAsset, otherwise the lesson is refused. GPU only. Download size can be larger than JPEG (ADR 0113)."
   },
+  "spatialClothV2": {
+    "status": "IMPLEMENTED",
+    "capability": "cloth2",
+    "tested": "Experimental. One headless-Chrome software-WebGL run of lessons/catalog/build-ad09-ad10-demo.mjs. No unit tests. Hardware GPU, mobile speed, screen readers and human review NOT RUN.",
+    "what": "A version 2 cloth declaration: elastic-fabric and rubber presets, a hard stretch cap, and pins or sphere/capsule colliders that follow rig bones.",
+    "limits": "Visual tuning, not material data. The cap can be briefly exceeded while pins move to their first pose. At most 10 s; no self-collision or tearing (ADR 0115)."
+  },
+  "spatialLiveParticlesV2": {
+    "status": "IMPLEMENTED",
+    "capability": "particles2",
+    "tested": "Experimental. The same demo run: flame, drag, wind, vortex and a bouncing box collider drawn and replayed. Sphere, kill and stop responses NOT RUN. No unit tests.",
+    "what": "vession.particles2: a flame effect, seeded lifetime and speed ranges, wind, drag, a bounded vortex, and static sphere or box colliders (kill, stop, bounce).",
+    "limits": "Illustrations, not combustion or fluid simulation. Same 1200 particle budget. A vortex or collider limits lifetime to 3 s (ADR 0115)."
+  },
   "spatialLiveParticles": {
     "status": "IMPLEMENTED",
     "capability": "particles1",

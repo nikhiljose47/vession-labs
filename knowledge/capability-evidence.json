@@ -3,7 +3,7 @@
   "rule": "quoted-name-reference-v2",
   "disclaimer": "Name references only. Not proof a test ran, passed or exercises the capability; a person reviews the listed files.",
   "summary": {
-    "total": 54,
+    "total": 56,
     "referenced": 33,
     "unreferenced": [
       "audio-tts",
@@ -26,7 +26,9 @@
       "particles1",
       "coupling1",
       "meshopt1",
-      "ktx2tex1"
+      "ktx2tex1",
+      "cloth2",
+      "particles2"
     ],
     "referencedOnlyByFixture": []
   },
@@ -594,6 +596,20 @@
     },
     {
       "capability": "ktx2tex1",
+      "mandatory": false,
+      "status": "unreferenced",
+      "tests": [],
+      "fixtures": []
+    },
+    {
+      "capability": "cloth2",
+      "mandatory": false,
+      "status": "unreferenced",
+      "tests": [],
+      "fixtures": []
+    },
+    {
+      "capability": "particles2",
       "mandatory": false,
       "status": "unreferenced",
       "tests": [],

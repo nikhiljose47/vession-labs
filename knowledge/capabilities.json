@@ -58,7 +58,9 @@
     "particles1",
     "coupling1",
     "meshopt1",
-    "ktx2tex1"
+    "ktx2tex1",
+    "cloth2",
+    "particles2"
   ],
   "mandatory": [
     "core2d",

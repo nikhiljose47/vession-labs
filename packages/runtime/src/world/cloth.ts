@@ -29,7 +29,17 @@ export const CLOTH_MATERIALS: Readonly<Record<string, ClothMaterial>> = {
   cotton: { density: 0.15, stretchCompliance: 2e-5, bendCompliance: 2e-3, damping: 0.8, friction: 0.6 },
   silk: { density: 0.05, stretchCompliance: 1e-5, bendCompliance: 8e-3, damping: 0.4, friction: 0.3 },
   canvas: { density: 0.4, stretchCompliance: 5e-6, bendCompliance: 5e-4, damping: 1.2, friction: 0.7 },
+  // AD09 (KAI starting values): visual tuning, not measured material properties.
+  'elastic-fabric': { density: 0.25, stretchCompliance: 5e-4, bendCompliance: 5e-3, damping: 1.5, friction: 0.45 },
+  rubber: { density: 1.2, stretchCompliance: 2e-4, bendCompliance: 2e-3, damping: 2.5, friction: 0.8 },
 };
+/** Presets only a version 2 spec may name. */
+export const CLOTH_V2_MATERIALS: readonly string[] = ['elastic-fabric', 'rubber'];
+/** Hard cap on edge length / rest length per preset (version 2 specs). A solver safeguard, not a material limit. */
+export const CLOTH_STRETCH_CAPS: Readonly<Record<string, number>> = { cotton: 1.1, silk: 1.12, canvas: 1.05, 'elastic-fabric': 1.5, rubber: 1.8 };
+/** Penetration target in metres: 5 mm at metre scale, proportionally less for a sheet smaller than 1 m. */
+export const clothPenetrationTolerance = (width: number, depth: number): number => 0.005 * Math.min(1, Math.max(width, depth));
+const CAP_PASSES = 8;
 export interface ClothPinSpec {
   /** canonical short id; the world id is `${meshId}:${id}` */ id: string;
   /** rest-state location on the grid, 0..1 along width (u) and depth (v); snaps to the nearest node, so every quality variant keeps the same anchor */ u: number; v: number;
@@ -47,8 +57,9 @@ export interface ClothConfig {
   /** m/s a pin or movable collider may travel toward its commanded target (default 4): neither teleports, so grabbing a far target, re-pinning or a student moving the bar cannot snap the sheet in one step */ maxPinSpeed?: number;
   /** I11: 'world' = pins and movable colliders with a `follow` id are driven by committed poses from other adapters (translation only: a followed collider keeps its authored orientation); a missing pose stops the step with a diagnostic. Default 'scripted'. */
   coupling?: 'scripted' | 'world';
+  /** Hard limit on structural and shear edge length / rest length (1.01..2). Absent: no limit, as before. */ maxStretch?: number;
 }
-export interface ClothStats { steps: number; /** deepest free node centre left inside a collider surface at the end of the last step (m) */ maxPenetration: number; /** max |edge length / rest length - 1| over structural edges now */ maxStretch: number; maxSpeed: number }
+export interface ClothStats { steps: number; /** deepest free node centre left inside a collider surface at the end of the last step (m) */ maxPenetration: number; /** max |edge length / rest length - 1| over structural edges now */ maxStretch: number; maxSpeed: number; /** max edge length / rest length - 1, counting only edges that are longer than rest */ maxElongation: number }
 export interface ClothPinProxy { id: string; worldId: string; node: number; pinned: boolean; follow?: string; position: V3; target: V3 }
 export interface ClothColliderProxy { id: string; kind: ClothCollider['kind']; mode: 'static' | 'movable'; point?: V3; normal?: V3; center?: V3; a?: V3; b?: V3; radius?: number }
 export type ClothAdapter = DeformableAdapter & {
@@ -82,6 +93,7 @@ export function validateClothConfig(c: ClothConfig): string[] {
   if (c.maxPinSpeed !== undefined && !(fin(c.maxPinSpeed) && c.maxPinSpeed > 0 && c.maxPinSpeed <= 50)) e.push('maxPinSpeed must be in (0, 50] m/s');
   if (c.coupling !== undefined && c.coupling !== 'scripted' && c.coupling !== 'world') e.push("coupling must be 'scripted' or 'world'");
   if (c.thickness !== undefined && !(fin(c.thickness) && c.thickness >= 0 && c.thickness <= 0.1)) e.push('thickness must be in 0..0.1 m');
+  if (c.maxStretch !== undefined && !(fin(c.maxStretch) && c.maxStretch >= 1.01 && c.maxStretch <= 2)) e.push('maxStretch must be in 1.01..2');
   const m = typeof c.material === 'string' ? CLOTH_MATERIALS[c.material] : c.material ?? CLOTH_MATERIALS['cotton'];
   if (!m) e.push(`unknown material ${String(c.material).slice(0, 20)}`);
   else {
@@ -161,6 +173,7 @@ export function clothAdapter(config: ClothConfig): ClothAdapter {
   for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) { const a = j * nx + i; if (i < nx - 1) addC(a, a + 1, mat.stretchCompliance); if (j < ny - 1) addC(a, a + nx, mat.stretchCompliance); }
   nStruct = ca.length;
   for (let j = 0; j < ny - 1; j++) for (let i = 0; i < nx - 1; i++) { const a = j * nx + i; addC(a, a + nx + 1, mat.stretchCompliance); addC(a + 1, a + nx, mat.stretchCompliance); }
+  const nStretch = ca.length; const cap = config.maxStretch ?? 0;
   if (bend) for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) { const a = j * nx + i; if (i < nx - 2) addC(a, a + 2, mat.bendCompliance); if (j < ny - 2) addC(a, a + 2 * nx, mat.bendCompliance); }
   const nC = ca.length; const A = Uint16Array.from(ca), B = Uint16Array.from(cb), L = Float64Array.from(cl), AL = Float64Array.from(cal);
   const lam = new Float64Array(nC);
@@ -236,6 +249,29 @@ export function clothAdapter(config: ClothConfig): ClothAdapter {
       // collisions are projected after every constraint pass (stable order: collider id, node index), so the two systems converge together
       for (let ci = 0; ci < cols.length; ci++) for (let n = 0; n < N; n++) { const pi = pinNode[n]!; if (pi >= 0 && pins[pi]!.on) continue; collide(cols[ci]!, n, cd[ci]!, false); }
     }
+    // stretch safeguard. A moving pin can cross several cells in one step, faster than edge corrections spread, so each free node is first tethered to
+    // every held pin (never further than cap x its rest distance); local edges are then pulled back, both sweep directions, and collisions re-projected.
+    if (cap) {
+      const held = (n: number): boolean => pinNode[n]! >= 0 && pins[pinNode[n]!]!.on;
+      const tether = (): void => {
+        for (const p of pins) {
+          if (!p.on) continue; const o = p.node * 3;
+          for (let n = 0; n < N; n++) {
+            if (held(n)) continue; const m = n * 3; const ox = x[m]! - x[o]!, oy = x[m + 1]! - x[o + 1]!, oz = x[m + 2]! - x[o + 2]!; const d = Math.hypot(ox, oy, oz);
+            const max = cap * Math.hypot(rest[m]! - rest[o]!, rest[m + 1]! - rest[o + 1]!, rest[m + 2]! - rest[o + 2]!); if (d <= max) continue;
+            const k = max / d; x[m] = x[o]! + ox * k; x[m + 1] = x[o + 1]! + oy * k; x[m + 2] = x[o + 2]! + oz * k;
+          }
+        }
+      };
+      tether();
+      for (let pass = 0; pass < CAP_PASSES; pass++) for (let k = 0; k < nStretch; k++) {
+        const c = pass % 2 ? nStretch - 1 - k : k; const a = A[c]!, b = B[c]!; const ox = x[a * 3]! - x[b * 3]!, oy = x[a * 3 + 1]! - x[b * 3 + 1]!, oz = x[a * 3 + 2]! - x[b * 3 + 2]!; const d = Math.hypot(ox, oy, oz); const max = L[c]! * cap; if (d <= max) continue;
+        const wa = held(a) ? 0 : invM[a]!, wb = held(b) ? 0 : invM[b]!; const w = wa + wb; if (w === 0) continue;
+        const s = (max - d) / d / w;
+        x[a * 3]! += wa * s * ox; x[a * 3 + 1]! += wa * s * oy; x[a * 3 + 2]! += wa * s * oz; x[b * 3]! -= wb * s * ox; x[b * 3 + 1]! -= wb * s * oy; x[b * 3 + 2]! -= wb * s * oz;
+      }
+      for (let ci = 0; ci < cols.length; ci++) for (let n = 0; n < N; n++) { if (held(n)) continue; collide(cols[ci]!, n, cd[ci]!, false); }
+    }
     let ms = 0; for (let o = 0; o < N * 3; o += 3) { v[o] = (x[o]! - prev[o]!) / h; v[o + 1] = (x[o + 1]! - prev[o + 1]!) / h; v[o + 2] = (x[o + 2]! - prev[o + 2]!) / h; ms = Math.max(ms, Math.hypot(v[o]!, v[o + 1]!, v[o + 2]!)); }
     lastMaxSpeed = ms;
   };
@@ -303,7 +339,7 @@ export function clothAdapter(config: ClothConfig): ClothAdapter {
       cols.forEach((k, i) => { k.c = [cc[i * 3]!, cc[i * 3 + 1]!, cc[i * 3 + 2]!]; k.c0 = [...k.c] as V3; });
       stepNo = s.tick; maxPen = fin(st['maxPen']) ? (st['maxPen'] as number) : 0; lastMaxSpeed = fin(st['lastMaxSpeed']) ? (st['lastMaxSpeed'] as number) : 0;
     },
-    stats(): ClothStats { let ms = 0; for (let c = 0; c < nStruct; c++) { const a = A[c]! * 3, b = B[c]! * 3; ms = Math.max(ms, Math.abs(Math.hypot(x[a]! - x[b]!, x[a + 1]! - x[b + 1]!, x[a + 2]! - x[b + 2]!) / L[c]! - 1)); } return { steps: stepNo, maxPenetration: maxPen, maxStretch: ms, maxSpeed: lastMaxSpeed }; },
+    stats(): ClothStats { let ms = 0, long = 0; for (let c = 0; c < nStruct; c++) { const a = A[c]! * 3, b = B[c]! * 3; const e = Math.hypot(x[a]! - x[b]!, x[a + 1]! - x[b + 1]!, x[a + 2]! - x[b + 2]!) / L[c]! - 1; ms = Math.max(ms, Math.abs(e)); long = Math.max(long, e); } return { steps: stepNo, maxPenetration: maxPen, maxStretch: ms, maxSpeed: lastMaxSpeed, maxElongation: long }; },
     /** I11 pin contract: plain numbers keyed by canonical ids. A host pins/unpins with step input `pin.<id>.on` (1/0) and moves a pin with `pin.<id>.px|py|pz`. */
     pins(): ClothPinProxy[] { return pins.map((p) => ({ id: p.spec.id, worldId: pinWorldId(p), node: p.node, pinned: p.on, ...(p.spec.follow ? { follow: p.spec.follow } : {}), position: pinPos(p), target: [...p.target] as V3 })); },
     /** I11 collider proxy contract: world-space shapes a host may pick or move with step input `col.<id>.px|py|pz` (reference point: sphere centre, capsule midpoint). */

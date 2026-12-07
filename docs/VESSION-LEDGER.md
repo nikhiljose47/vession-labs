@@ -182,3 +182,16 @@ Limits (one desktop, 60 Hz, 12 iterations; not device figures):
 Owner decision (2026-12-07): Intermediate keeps this solver and recorded playback; `coupling1` is not extended for live rotation. Live rotational dynamics and the evaluation of Rapier or another mature physics library belong to Advanced AD03.
 
 NOT RUN: devices, hardware GPU, human review.
+
+## Advanced AD01 baseline (2026-12-07, branch `ad01-ad05`, worktree vession-AD)
+
+- Baseline `e198269` (local main, 5 ahead of origin). Node 22.22.3, npm 11.4.2 (manifest names 12.1.0). `npm ci`, `npm run typecheck`, `npm run audit` PASS. Full check not re-run; last recorded results are in the sections above.
+- Other work: worktree vession-I11b (`i11-particle-coupling`) has uncommitted edits to `player.ts`, `about.html`, coupling and particle files; not touched, and AD work must coordinate before editing them.
+- Landed, not to be redone: coupling1 (ADR 0104), regions, particles, rigid rotation (0105), recorded cloth fallback (`9954ac4`), distribution tracking, skin3d (0081), semantic rigs/IK/retarget (0089), rig compatibility classes (`foundation/compatibility.ts`).
+- Contracts in force: one lesson clock; metres, +y up; skinned models face +z, root motion dropped; assets resolve by digest through the host; private records never ship.
+- Dependencies: no new ones. three 0.180.0 and gltf-transform 4.x stay; meshoptimizer is already in the lockfile (transitive); Blender 5.3 is installed, authoring only. Rapier versus the current solver is deferred to AD03 (owner decision 2026-12-07).
+- Ownership: AD05 owns `tools/assets/*character*`, `tools/build/src/character/`, `knowledge/characters/`; protocol, codec, player and registries stay core-owned (frozen interface revision is AD02, not started).
+
+## Advanced AD05 characters (2026-12-07, branch `ad01-ad05`, experimental)
+
+`tools/assets/build-character-family.mjs`, `knowledge/characters/` (family manifest, limits v1, rig and asset records), `selectCharacter`/`variantActions`, demo `lessons/catalog/build-character-family-demo.mjs` (ADR 0106). Male, female and robot animate in headless software WebGL; mobile variants only pass the GLB validator. Owed: vitest for selection and the builder; devices; human review; confirm toe sign and wrist deviation sign with KAI.

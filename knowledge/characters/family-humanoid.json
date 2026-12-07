@@ -1,0 +1,91 @@
+{
+ "schema": "vession.character-family/1",
+ "family": "humanoid",
+ "note": "One character family; other articulated bodies get their own families and limit profiles.",
+ "limitProfile": "humanoid-limits-v1.json",
+ "variants": [
+  {
+   "assetId": "character-ubc-ual-humanoid",
+   "rigId": "humanoid-ubc65",
+   "quality": "desktop",
+   "fingers": true,
+   "joints": 65,
+   "triangles": 14318,
+   "bytes": 2384008,
+   "sha256": "f12484a4ff767a7014cd9b5da8bad2e247b5bd850349ad3ab88b407e5feb9d46"
+  },
+  {
+   "assetId": "character-ubc-female",
+   "rigId": "humanoid-ubc65f",
+   "quality": "desktop",
+   "fingers": true,
+   "joints": 65,
+   "triangles": 13996,
+   "bytes": 2122008,
+   "sha256": "9b1e565f424027e20dc99d4593be3efdd3ad91892a47b806eef1354983fe6cc8"
+  },
+  {
+   "assetId": "character-ubc-male-mobile",
+   "rigId": "humanoid-ubc23m",
+   "quality": "mobile",
+   "fingers": false,
+   "joints": 23,
+   "triangles": 7250,
+   "bytes": 1330156,
+   "sha256": "bdbf341d35e52d5b875b2398eaeb670f8bddbd5a9259a5084017237ad0f46f76"
+  },
+  {
+   "assetId": "character-ubc-female-mobile",
+   "rigId": "humanoid-ubc23f",
+   "quality": "mobile",
+   "fingers": false,
+   "joints": 23,
+   "triangles": 7318,
+   "bytes": 1264976,
+   "sha256": "96553248f533232f726afacc8e50441acb9e49c682872cafe388ee03973dab98"
+  },
+  {
+   "assetId": "character-vession-robot",
+   "rigId": "robot-mk1",
+   "quality": "both",
+   "fingers": false,
+   "joints": 22,
+   "triangles": 276,
+   "bytes": 147668,
+   "sha256": "a0fffa7b8b7016a48fda9ac901d884cb5c80f5b67510761016987f6c10993d73"
+  }
+ ],
+ "compatibilityFromMale": [
+  {
+   "assetId": "character-ubc-ual-humanoid",
+   "rigId": "humanoid-ubc65",
+   "direct": "DIRECT",
+   "withDraftRetargetProfile": "DIRECT"
+  },
+  {
+   "assetId": "character-ubc-female",
+   "rigId": "humanoid-ubc65f",
+   "direct": "INCOMPATIBLE",
+   "withDraftRetargetProfile": "RETARGET_REQUIRED"
+  },
+  {
+   "assetId": "character-ubc-male-mobile",
+   "rigId": "humanoid-ubc23m",
+   "direct": "INCOMPATIBLE",
+   "withDraftRetargetProfile": "RETARGET_REQUIRED"
+  },
+  {
+   "assetId": "character-ubc-female-mobile",
+   "rigId": "humanoid-ubc23f",
+   "direct": "INCOMPATIBLE",
+   "withDraftRetargetProfile": "RETARGET_REQUIRED"
+  },
+  {
+   "assetId": "character-vession-robot",
+   "rigId": "robot-mk1",
+   "direct": "INCOMPATIBLE",
+   "withDraftRetargetProfile": "RETARGET_REQUIRED"
+  }
+ ],
+ "retargetReview": "draft profiles; unreviewed, so not approved reuse"
+}

@@ -1,0 +1,61 @@
+{
+ "schema": "vession.character-asset/1",
+ "assetId": "character-ubc-female",
+ "revision": 1,
+ "rigId": "humanoid-ubc65f",
+ "family": "humanoid",
+ "quality": "desktop",
+ "fingers": true,
+ "file": "local/assets-prepared/character-ubc-female/humanoid.glb",
+ "sha256": "9b1e565f424027e20dc99d4593be3efdd3ad91892a47b806eef1354983fe6cc8",
+ "bytes": 2122008,
+ "triangles": 13996,
+ "joints": 65,
+ "fitMetres": 1.7751,
+ "clips": [
+  "Idle_Loop",
+  "Walk_Loop",
+  "Jog_Fwd_Loop",
+  "Interact"
+ ],
+ "rights": {
+  "sourceLicence": "CC0-1.0",
+  "commercialUse": "permitted by CC0 1.0 (public-domain dedication)",
+  "trainingUse": "not assessed; no claim is made",
+  "consent": "not applicable: no real person is depicted",
+  "attribution": "not required by CC0; credit kept as a courtesy: Quaternius",
+  "approvedForUse": true,
+  "approvedBy": "KAI decision 2026-12-07 (AD05)"
+ },
+ "provenance": {
+  "sources": [
+   {
+    "name": "Universal Base Characters[Standard].zip",
+    "author": "Quaternius",
+    "page": "https://quaternius.itch.io/universal-base-characters",
+    "licence": "CC0-1.0",
+    "files": {
+     "Superhero_Female_FullBody.gltf": "adedf28000a0716f689b009a70314506fc62f827498f77ba852acb5610f3f3f4",
+     "Superhero_Female_FullBody.bin": "3a8220a485b33d05d879115a50697728b45a151781106033afb8b8c243fca208",
+     "T_Superhero_Female_Dark_BaseColor.png": "d366843ee7d9e9f37ec87a0e1c98c7f2e45573c08eeb80a51a6d9344e68cf288",
+     "T_Eye_Brown.png": "d08e3356a83211bc6ca21fe3a8e39f4b5c1a3b8f85457fc2c0fb57be09935025",
+     "License_Standard.txt": "0f4beaf0fe360a7732e58bbe3dbf60a2422367fbea60cb9ea4add968f383268e"
+    }
+   },
+   {
+    "name": "Universal Animation Library[Standard].zip",
+    "author": "Quaternius",
+    "page": "https://quaternius.itch.io/universal-animation-library",
+    "licence": "CC0-1.0",
+    "files": {
+     "Unreal-Godot/UAL1_Standard.glb": "69591853d817488edaa8fd9bf8fc1d821eaeaf789f8627b3cd23b41c4ed67997"
+    }
+   }
+  ],
+  "conversion": "Normal, roughness and hair maps and extra UV/colour sets dropped; textures <= 1024 px; simplified to the desktop budget; clips retargeted from the library rest pose to this rest pose (pelvis motion scaled by height)."
+ },
+ "retargeted": {
+  "from": "humanoid-ubc65",
+  "review": "unreviewed"
+ }
+}

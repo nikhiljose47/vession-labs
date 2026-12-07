@@ -16,11 +16,14 @@ export interface RigProfile {
 export interface CharacterAsset {
   schema: 'vession.character-asset/1'; assetId: string; revision: number; rigId: string; sha256: string; bytes: number; triangles: number; joints: number;
   rights: { sourceLicence: string; commercialUse: string; trainingUse: string; consent: string; approvedForUse: boolean };
+  /** AD05: the character family, its quality profile and whether it has individual finger joints. */
+  family?: string; quality?: 'desktop' | 'mobile' | 'both'; fingers?: boolean;
 }
 export interface ActionDef {
   id: string; label: string; revision: number; rigId: string; assetId: string; assetRevision: number; clip: string;
   source: { pack: string; clip: string; range: [number, number] }; durationSeconds: number; loop: boolean; rootMotion: boolean;
-  contactIntent: string; phases: { label: string; from: number; to: number }[]; limitations: string[];
+  /** AD05: the motion moves individual fingers; a rig without them must not play it. */
+  needsFingers?: boolean; contactIntent: string; phases: { label: string; from: number; to: number }[]; limitations: string[];
 }
 export interface ActionLibrary { schema: 'vession.action-library/1'; library: string; revision: number; actions: ActionDef[] }
 export interface Diagnostic { code: string; message: string }
@@ -109,4 +112,26 @@ export function actionSequence(library: ActionLibrary, asset: CharacterAsset, sk
     events.push({ tick: step.fromTick, op: 'SPATIAL_TRACK', id: object.id, track: 'CLIP', duration, params: [r.value.clipIndex, speed, (step.loop ?? r.value.action.loop) ? 1 : 0, step.offsetMs ?? 0] });
   }
   return diagnostics.length ? { ok: false, diagnostics } : { ok: true, events };
+}
+
+/** AD05: the same clips on a derived or retargeted variant. Only clips the variant file holds are offered. */
+export function variantActions(library: ActionLibrary, variant: CharacterAsset & { clips: string[] }): ActionLibrary {
+  return { ...library, actions: library.actions.filter((a) => variant.clips.includes(a.clip) && (!a.needsFingers || variant.fingers === true))
+    .map((a) => ({ ...a, rigId: variant.rigId, assetId: variant.assetId, assetRevision: variant.revision, limitations: [...a.limitations, 'variant motion is unreviewed'] })) };
+}
+
+/** Joint budgets of the two playback profiles (the runtime draws bone lines above them, ADR 0081). */
+export const PROFILE_JOINTS = { desktop: 80, mobile: 40 } as const;
+
+/**
+ * AD05: pick a variant for a device profile without silently losing an interaction. A motion that needs fingers only gets a rig
+ * with fingers that also fits the joint budget; otherwise the named alternative motion is used, or the request is refused.
+ */
+export function selectCharacter<T extends CharacterAsset>(variants: readonly T[], req: { profile: keyof typeof PROFILE_JOINTS; action: ActionDef; alternative?: ActionDef }): { ok: true; asset: T; action: ActionDef } | { ok: false; diagnostics: Diagnostic[] } {
+  for (const action of [req.action, ...(req.alternative ? [req.alternative] : [])]) {
+    const fit = variants.filter((v) => v.joints <= PROFILE_JOINTS[req.profile] && v.rights.approvedForUse && (!action.needsFingers || v.fingers === true));
+    const asset = fit.find((v) => v.quality === req.profile) ?? fit.find((v) => v.quality === 'both') ?? fit[0];
+    if (asset) return { ok: true, asset, action };
+  }
+  return { ok: false, diagnostics: [{ code: 'UNSUPPORTED_ON_PROFILE', message: `action "${req.action.id}" needs ${req.action.needsFingers ? 'finger joints' : 'a character'} that no approved variant provides within ${PROFILE_JOINTS[req.profile]} joints (${req.profile})` }] };
 }

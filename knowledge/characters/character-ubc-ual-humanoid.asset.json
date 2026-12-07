@@ -43,5 +43,9 @@
   ],
   "conversion": "@gltf-transform/core 4.x: mesh and skin from the character file; clips Idle_Loop, Walk_Loop, Jog_Fwd_Loop, Interact copied by joint name from the in-place (non root-motion) library file; body and eye colour textures resized to <= 1024px PNG; normal, roughness and hair maps dropped; no vertex or weight edits."
  },
- "note": "The GLB itself is NOT committed (local/ is git-ignored). Rebuild: node tools/assets/bake-character.mjs <extracted-dir>; the baked hash must match sha256 above."
+ "note": "The GLB itself is NOT committed (local/ is git-ignored). Rebuild: node tools/assets/bake-character.mjs <extracted-dir>; the baked hash must match sha256 above.",
+ "family": "humanoid",
+ "quality": "desktop",
+ "fingers": true,
+ "fitMetres": 1.8
 }

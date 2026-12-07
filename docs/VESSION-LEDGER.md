@@ -246,3 +246,30 @@ NOT RUN: devices, hardware GPU, touch, screen reader, video export of a coupled 
 
 `tools/build/src/foundation/{embedding,embedding-eval,extraction,contributor,contributor-proof}.ts`, ADR 0114. `@huggingface/transformers` 4.3.2 (development only), model Xenova/all-MiniLM-L6-v2 pinned. Synthetic comparison: lexical 2/4, embeddings 2/4, so embeddings stay off. I14 package rule: a record's own superseded earlier revision no longer blocks. Open: browser run of the new panel, real contributions, real video through MediaPipe, PostgreSQL/pgvector not justified, shared deployment needs real auth.
 
+
+## Advanced consolidation (2026-12-07)
+
+Merged into `main`: AD01, AD05, AD06, AD08, AD11, AD12, AD13, AD14, AD15, AD17 (all experimental). Owner decisions: grid A* with optional Recast is accepted and Yuka is not required; the AD17 synthetic evaluation is accepted and no further classifier is trained.
+
+- AD13 (ADR 0113): meshopt and optional KTX2 models, low-detail variants; the demo page supplies both decoders. AD17 (ADR 0117): synthetic harness only; real-data training NOT RUN.
+- Checks: `VITEST_MAX_WORKERS=2 npm run check` on the KTX2 commit: 1805 passed, 1 skipped, 2 tests over the 5 s default (`graph-retrieval`, `semantic-moves`), which pass with `--testTimeout=30000`; later stages run separately and pass. After merging the AD14/AD15 follow-up: typecheck, lint, three focused test files and the later stages pass; the full test run was not repeated.
+
+**Remaining gaps.**
+
+| Task | State | What is missing |
+|---|---|---|
+| AD02 | not started | frozen shared contract and production-build route proof |
+| AD03 | not started | live rigid dynamics and the Rapier decision (I04 gives recorded rotation only) |
+| AD04 | not started | reusable vehicle and machinery behaviour |
+| AD07 | not started | AD-level manipulation on the AD05 characters (I06–I08, I11 are the base) |
+| AD09 | not started | cloth and elastic improvements beyond I09 |
+| AD10 | not started | water, fire and cached continuous media beyond I10 |
+| AD16 | not started | grounded generation end to end; live provider deferred |
+| AD18 | not started | authoring-to-export path |
+| AD19, AD20 | not started | combined scenes, packaging and release gates |
+| AD05, AD06, AD12 | partial | tests owed; flat ground, static obstacles, no agent avoidance, no climbing |
+| AD08, AD11 | partial | hands, asset approval, device budgets |
+| AD13 | partial | memory, frame and decode measurements; Console has no decoders |
+| AD14, AD15 | partial | real data, real contributors, Studio panel in a browser |
+
+All: physical devices, hardware GPU and human review NOT RUN.

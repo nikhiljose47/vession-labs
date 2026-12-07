@@ -50,9 +50,9 @@ describe('I08 action planner', () => {
     expect(replayCompiled(overlap, req(['turned:valve1'])).failures.some((f) => /duplicate write/.test(f))).toBe(true);
     expect(compilePlan([], req([]))).toEqual([]);
   });
-  it('exports a catalog with fourteen verified actions and one private-only action, and the proof passes', () => {
+  it('exports a catalog with sixteen verified actions and one private-only action, and the proof passes', () => {
     const c = exportActionCatalog();
-    expect(c.supportedSubset).toHaveLength(15); expect(ACTION_CATALOG.filter((t) => t.status === 'private-only').map((t) => t.id)).toEqual(['pin-cloth']);
+    expect(c.supportedSubset).toHaveLength(16); expect(ACTION_CATALOG.filter((t) => t.status === 'private-only').map((t) => t.id)).toEqual(['pin-cloth']);
     expect(c.note).toMatch(/judged separately by executePlan/);
     const lines: string[] = []; expect(runActionProof((l) => lines.push(l))).toBe(true);
   });

@@ -10,9 +10,9 @@ export function clearedFor(profile: string): Map<string, string> {
   const g = groundRequest((q) => store.queryApproved(q), { text: 'syn-grasp-handwheel syn-turn-handwheel syn-cube-face-turn syn-drive syn-cloth-drape', mode: 'auto', profile, purpose: 'local-generation', limit: 10 });
   const cleared = new Map(g.grounding.pinned.map((p) => [p.key.split('@')[0] as string, p.key]));
   // the moves and walking have no real reviewed record yet: synthetic copies, approved only inside this temporary store
-  const moves = actionRecords('synthetic-author', '2026-12-07T00:00:00Z').filter((r) => ['act-carry', 'act-place', 'act-push', 'act-pull', 'act-push-dynamic', 'act-pull-dynamic', 'act-walk'].includes(r.recordId));
+  const moves = actionRecords('synthetic-author', '2026-12-07T00:00:00Z').filter((r) => ['act-carry', 'act-place', 'act-push', 'act-pull', 'act-push-dynamic', 'act-pull-dynamic', 'act-walk', 'act-open-door'].includes(r.recordId));
   approveSyntheticInto(store, moves.map((r) => ({ ...r, tags: [SYNTHETIC_TAG, ...r.tags], provenanceRefs: ['synthetic-demo'], sourceEvidence: ['SYNTHETIC DEMO: not real evidence'] })));
-  const m = groundRequest((q) => store.queryApproved(q), { text: moves.map((r) => r.recordId).join(' '), mode: 'auto', profile, purpose: 'local-generation', limit: 10 });
+  const m = groundRequest((q) => store.queryApproved(q), { text: moves.map((r) => r.recordId).join(' '), mode: 'auto', profile, purpose: 'local-generation', limit: 12 });
   for (const p of m.grounding.pinned) if (p.key.startsWith('act-')) cleared.set(p.key.split('@')[0] as string, p.key);
   return cleared;
 }

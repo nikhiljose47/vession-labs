@@ -93,7 +93,9 @@ export const isSolved = (s: CubeState): boolean => s.cubies.every((c) => c.pos.e
 export type CubeVariant = 'schematic' | 'rich';
 export interface CubeOptions { id?: string; /** edge length of the whole cube in metres, 0.02..2 */ size?: number; at?: Vec3m; variant?: CubeVariant; state?: CubeState;
   /** AM03: animate one face turn from `state`. The layer's cubies sit under a turn group spun by an analytic SPIN track; the committed discrete state is `turnedState`. */
-  turn?: CubeTurn }
+  turn?: CubeTurn;
+  /** AD07: animate several face turns of any faces, in order. Not with `turn`. */
+  turns?: readonly CubeTurn[] }
 export interface CubeTurn { move: string; /** start tick */ tick: number; /** ticks (10 per second) */ duration: number }
 export interface CubeRecipe extends Recipe3d {
   /** Variant-independent semantic surface: ids, part roles and anchors. Two variants are interchangeable iff these are equal. */
@@ -102,6 +104,8 @@ export interface CubeRecipe extends Recipe3d {
   triangles: number;
   /** Present when `turn` was given: the exact discrete state at the end of the turn, the turning layer's cubie ids and the turn group id. */
   turned?: { state: CubeState; layer: string[]; group: string; angleDeg: number };
+  /** Present when `turns` was given: the exact discrete state after the last turn. */
+  finalState?: CubeState;
 }
 /** Layer, rotation axis and signed angle (right-handed, degrees) of a move; rejects bad moves and non-exact timing. */
 function planTurn(state: CubeState, t: CubeTurn): { layer: Set<string>; axisVec: [number, number, number]; signedAngle: number } {
@@ -144,8 +148,23 @@ export function cubeRecipe(o: CubeOptions = {}): CubeRecipe {
   const anchors: string[] = [root];
   const plan = o.turn ? planTurn(state, o.turn) : undefined;
   const group = plan ? a.add('turn', 'turn', 'GROUP', [], root, {}) : undefined;
+  // AD07 multi-face turns: a SPIN is once per object, so each cubie gets one pivot group per turn it takes part in, first turn innermost.
+  const chains = new Map<string, string[]>(); let after = state;
+  if (o.turns) {
+    if (o.turn) throw new RangeError('give `turn` or `turns`, not both');
+    assertTurnsDoNotOverlap(o.turns);
+    const parts = o.turns.map((t) => { const p = planTurn(after, t); after = applyMove(after, t.move); return p; });
+    for (const c of state.cubies) {
+      const mine = parts.flatMap((p, i) => (p.layer.has(c.id) ? [i] : []));
+      if (mine.length > 5) throw new RangeError(`cubie ${c.id} takes part in ${mine.length} turns; the hierarchy limit allows 5`);
+      let parent = root; const chain: string[] = [];
+      for (const i of [...mine].reverse()) { parent = a.add('turn', `turn${i}_${c.id}`, 'GROUP', [], parent, {}); chain.unshift(parent); }
+      chains.set(c.id, chain);
+      mine.forEach((i, k) => { const t = o.turns![i]!, p = parts[i]!; a.events.push({ tick: t.tick, op: 'SPATIAL_TRACK', id: chain[k]!, track: 'SPIN', duration: t.duration, params: [...p.axisVec.map((v) => v * 1000), p.signedAngle * 5000 / (3 * t.duration)] }); });
+    }
+  }
   for (const c of state.cubies) {
-    const id = a.add(`${c.kind}:${c.id}`, c.id, 'BOX', [um(body), um(body), um(body)], plan?.layer.has(c.id) ? group! : root, { at: [c.pos[0] * pitch, c.pos[1] * pitch, c.pos[2] * pitch] }, BODY);
+    const id = a.add(`${c.kind}:${c.id}`, c.id, 'BOX', [um(body), um(body), um(body)], chains.get(c.id)?.[0] ?? (plan?.layer.has(c.id) ? group! : root), { at: [c.pos[0] * pitch, c.pos[1] * pitch, c.pos[2] * pitch] }, BODY);
     for (const s of c.stickers) {
       const axis = s.normal.findIndex((v) => v !== 0); const sgn = s.normal[axis]!;
       const dims: [number, number, number] = [plate, plate, plate]; dims[axis] = thick;
@@ -163,7 +182,7 @@ export function cubeRecipe(o: CubeOptions = {}): CubeRecipe {
   const stickerIds = state.cubies.flatMap((c) => c.stickers.map((s) => prefix + s.id)).sort();
   const triangles = (1 + cubieIds.length + stickerIds.length) * 12 - 12; // GROUP draws nothing; every other object is a 12-triangle BOX
   return { ...a.done(), semantics: { cubies: cubieIds, stickers: stickerIds, anchors: [...anchors, ...cubieIds].sort() }, triangles,
-    physical: { edgeM: size, cubieM: pitch }, ...(turned ? { turned } : {}) };
+    physical: { edgeM: size, cubieM: pitch }, ...(turned ? { turned } : {}), ...(o.turns ? { finalState: after } : {}) };
 }
 
 /** Variant replacement is allowed only when ids and anchors are identical; otherwise rejected (never silently remapped). */

@@ -290,3 +290,7 @@ AD20, headless Chrome/Edge with software WebGL: cold 2D fetched no `three`, `gpu
 Not integrated: AD02 to AD04, AD07, AD09, AD10 (not started); AD16 and AD18 (uncommitted in the main tree by another session). NOT RUN: devices, hardware GPU, human review, narration and audio sync, video export, forced context loss, `npm audit`, new tests.
 
 Check: 1808 tests passed, 1 skipped, 1 over the 5 s default under load (`action-planner` catalog export; passes alone, timeout unchanged); the other check stages passed when run separately.
+
+## Advanced AD07 manipulation (2026-12-07, branch `ad07-manipulation`, experimental)
+
+`tools/build/src/character/manipulation.ts`, `tools/manipulation/build.mjs`, `cubeRecipe({ turns })`, planner `open-door` (ADR 0118). No new dependency. `node tools/manipulation/build.mjs <quaternius dir>`: all execution checks passed; a 720p capture was looked at by the agent. NOT RUN: devices, human review, other bodies, live dynamics.

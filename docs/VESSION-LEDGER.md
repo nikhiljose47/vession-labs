@@ -242,6 +242,8 @@ NOT RUN: devices, hardware GPU, touch, screen reader, video export of a coupled 
 
 `tools/assets/build-character-family.mjs`, `knowledge/characters/` (family manifest, limits v1, rig and asset records), `selectCharacter`/`variantActions`, demo `lessons/catalog/build-character-family-demo.mjs` (ADR 0106). Male, female and robot animate in headless software WebGL; mobile variants only pass the GLB validator. Owed: vitest for selection and the builder; devices; human review; confirm toe sign and wrist deviation sign with KAI.
 
+2026-12-08 (on `main`, uncommitted): dressed male (family default) and female from the CC0 Quaternius outfit pack and head-rigged hair (ADR 0106 amendment). The builder now takes `<extracted-dir> <outfit-dir>`. The character and family demos use the dressed pair, rendered on the GPU (headless) and inspected. Open: dressed mobile variants, moving locomotion, manipulation and workshop to the dressed rig (anchors), a test for the builder, human review.
+
 ## Advanced AD14/AD15 retrieval and contribution (2026-12-07, branch `ad14-ad15`, experimental)
 
 `tools/build/src/foundation/{embedding,embedding-eval,extraction,contributor,contributor-proof}.ts`, ADR 0114. `@huggingface/transformers` 4.3.2 (development only), model Xenova/all-MiniLM-L6-v2 pinned. Synthetic comparison: lexical 2/4, embeddings 2/4, so embeddings stay off. I14 package rule: a record's own superseded earlier revision no longer blocks. Open: browser run of the new panel, real contributions, real video through MediaPipe, PostgreSQL/pgvector not justified, shared deployment needs real auth.

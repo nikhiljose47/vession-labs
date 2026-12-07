@@ -9,7 +9,7 @@ const OUT = 'local/character-family-demo';
 const um = (v) => Math.round(v * 1_000_000);
 await mkdir(`${OUT}/assets`, { recursive: true });
 const library = JSON.parse(await readFile('knowledge/characters/actions.json', 'utf8'));
-const cast = [['male', 'character-ubc-ual-humanoid', -1.5, 'Male: library motion'], ['female', 'character-ubc-female', 0, 'Female: retargeted'], ['robot', 'character-vession-robot', 1.5, 'Robot: same roles']];
+const cast = [['male', 'character-ubc-male-dressed', -1.5, 'Male: library motion'], ['female', 'character-ubc-female-dressed', 0, 'Female: retargeted'], ['robot', 'character-vession-robot', 1.5, 'Robot: same roles']];
 
 const objects = [], tracks = [], assets = [];
 for (const [index, [id, assetId, x, label]] of cast.entries()) {
@@ -17,7 +17,7 @@ for (const [index, [id, assetId, x, label]] of cast.entries()) {
   const report = inspectGlb(new Uint8Array(await readFile(asset.file)), { skinned: true });
   if (!report.ok) throw new Error(`${assetId}: ${report.problem}`);
   await copyFile(asset.file, `${OUT}/assets/${asset.sha256}`);
-  const actions = index === 0 ? library : variantActions(library, { ...asset, clips: report.skin.clips.map((c) => c.name) });
+  const actions = assetId === 'character-ubc-ual-humanoid' ? library : variantActions(library, { ...asset, clips: report.skin.clips.map((c) => c.name) });
   const sequence = actionSequence(actions, asset, report.skin, { id, rigId: asset.rigId, assetRevision: asset.revision }, [
     { actionId: 'idle', fromTick: 0, durationTicks: 20 }, { actionId: 'walk-in-place', fromTick: 20, durationTicks: 50 }, { actionId: 'reach-gesture', fromTick: 70, durationTicks: 20 },
   ]);
@@ -37,7 +37,7 @@ const lesson = {
   schemaVersion: 1,
   metadata: { lessonId: 'character-family-demo', revision: 1, title: 'One motion, three bodies', locale: 'en-IN', classLevel: 9, subject: 'Demonstration', chapter: 'Articulated bodies', division: 'A',
     objectives: ['See one idle, walk and reach motion play on two human bodies and a robot'],
-    sourceRefs: ['Universal Base Characters and Universal Animation Library [Standard] by Quaternius (CC0 1.0).', 'Original robot generated in this repository.', 'Technical demonstration; retargeting is unreviewed.'], layout: 0 },
+    sourceRefs: ['Universal Base Characters, Modular Character Outfits - Fantasy and Universal Animation Library [Standard] by Quaternius (CC0 1.0).', 'Original robot generated in this repository.', 'Technical demonstration; retargeting is unreviewed.'], layout: 0 },
   main: ['stage'],
   scenes: [{ id: 'stage', title: 'One motion, three bodies', durationTicks: 90, view: [1280, 720], events: events.map((e, i) => [e, i]).sort((a, b) => a[0].tick - b[0].tick || a[1] - b[1]).map((x) => x[0]) }],
   questions: [], simulations: [], narration: [], assets,

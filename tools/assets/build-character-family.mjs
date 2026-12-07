@@ -1,7 +1,9 @@
 // AD05: offline ingestion of the humanoid character family. Authoring-time only; reads local files, fetches nothing.
-//   npm run build && node tools/assets/bake-character.mjs <extracted Quaternius dir> && node tools/assets/build-character-family.mjs <same dir>
+//   npm run build && node tools/assets/bake-character.mjs <extracted Quaternius dir> && node tools/assets/build-character-family.mjs <same dir> <outfit dir>
 // From the pinned male desktop GLB and the CC0 sources it derives: female desktop (clips RETARGETED, her rest pose differs),
-// male and female mobile (<= 40 joints, ~7k triangles, finger weights merged into the hand) and an original humanoid robot.
+// male and female mobile (<= 40 joints, ~7k triangles, finger weights merged into the hand), dressed male (the default) and
+// female, and an original humanoid robot. <outfit dir> holds the glTF "Outfits" of Modular Character Outfits - Fantasy [Standard]
+// with their textures, plus the "Rigged to Head Bone" glTF hairstyles of Universal Base Characters [Standard] (all CC0).
 // GLBs go to local/assets-prepared/ (git-ignored); rig profiles, asset records and the family manifest to knowledge/characters/.
 import { createHash } from 'node:crypto';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
@@ -321,6 +323,111 @@ for (const [base, bytes, assetId, rigId] of [[male, maleBytes, 'character-ubc-ma
     derivedFrom: { assetId: base.assetId, revision: base.revision, sha256: base.sha256, steps: 'finger and leaf joints removed, weights merged into the hand; mesh simplified' } });
 }
 
+// ---------- dressed variants (CC0 outfit pack + head-rigged hair) ----------
+// The outfits ship without a head ("only the head of the model is required"): the base character's head, eyes and eyebrows are cut at
+// the neck and rebound from the base bind pose onto the outfit's, joint by joint, so they sit where the outfit's skeleton puts them.
+// Same 65 joint names, so weights and joint indices carry over unchanged. Clothing alone is simplified; the face keeps its geometry.
+const mat4mul = (a, b) => Array.from({ length: 16 }, (_, i) => { const c = Math.floor(i / 4), r = i % 4; return a[r] * b[c * 4] + a[4 + r] * b[c * 4 + 1] + a[8 + r] * b[c * 4 + 2] + a[12 + r] * b[c * 4 + 3]; });
+function affineInverse(m) { // column-major affine: inverse of the 3x3 block, then the translation
+  const [a, b, c, , d, e, f, , g, h, i] = m, det = a * (e * i - f * h) - d * (b * i - c * h) + g * (b * f - c * e);
+  const r = [(e * i - f * h) / det, (c * h - b * i) / det, (b * f - c * e) / det, 0, (f * g - d * i) / det, (a * i - c * g) / det, (c * d - a * f) / det, 0, (d * h - e * g) / det, (b * g - a * h) / det, (a * e - b * d) / det, 0, 0, 0, 0, 1];
+  for (let k = 0; k < 3; k++) r[12 + k] = -(r[k] * m[12] + r[4 + k] * m[13] + r[8 + k] * m[14]);
+  return r;
+}
+const textureFrom = (doc, srcTexture, name) => doc.createTexture(name).setImage(srcTexture.getImage()).setMimeType(srcTexture.getMimeType());
+function piece(srcDoc, meshName, keep = () => true) {
+  const prims = srcDoc.getRoot().listNodes().filter((n) => n.getMesh() && (n.getName() === meshName || n.getMesh().getName() === meshName)).flatMap((n) => n.getMesh().listPrimitives());
+  if (!prims.length) throw new Error(`no mesh "${meshName}" in the source`);
+  const names = skeleton(srcDoc).names;
+  return prims.map((p) => {
+    const idx = p.getIndices().getArray(), jn = p.getAttribute('JOINTS_0'), wt = p.getAttribute('WEIGHTS_0');
+    const ok = Array.from({ length: p.getAttribute('POSITION').getCount() }, (_, v) => keep(jn.getElement(v, []).map((j) => names[j]), wt.getElement(v, [])));
+    const tris = []; for (let t = 0; t < idx.length; t += 3) if (ok[idx[t]] && ok[idx[t + 1]] && ok[idx[t + 2]]) tris.push(idx[t], idx[t + 1], idx[t + 2]);
+    return { srcDoc, prim: p, tris };
+  });
+}
+/** Copy the kept triangles of a skinned primitive into `doc`, moving every vertex from the source bind pose to the target's. */
+function addPiece(doc, mesh, { srcDoc, prim, tris }, material) {
+  const src = skeleton(srcDoc), dst = skeleton(doc);
+  if (JSON.stringify(src.names) !== JSON.stringify(dst.names)) throw new Error('a dressed piece does not use the outfit skeleton');
+  const sIbm = src.skin.getInverseBindMatrices().getArray(), dIbm = dst.skin.getInverseBindMatrices().getArray();
+  const M = src.names.map((_, j) => mat4mul(affineInverse([...dIbm.slice(j * 16, j * 16 + 16)]), [...sIbm.slice(j * 16, j * 16 + 16)]));
+  const order = [...new Set(tris)], at = new Map(order.map((v, i) => [v, i]));
+  const P = prim.getAttribute('POSITION'), N = prim.getAttribute('NORMAL'), UV = prim.getAttribute('TEXCOORD_0'), J = prim.getAttribute('JOINTS_0'), W = prim.getAttribute('WEIGHTS_0');
+  const pos = [], nor = [], uv = [], joints = [], weights = [];
+  for (const v of order) {
+    const p = P.getElement(v, []), n = N.getElement(v, []), j = J.getElement(v, []), w = W.getElement(v, []);
+    const bp = [0, 0, 0], bn = [0, 0, 0];
+    for (let k = 0; k < 4; k++) if (w[k] > 0) {
+      const m = M[j[k]], q = xform(m, p), r = [0, 1, 2].map((row) => m[row] * n[0] + m[4 + row] * n[1] + m[8 + row] * n[2]);
+      for (let c = 0; c < 3; c++) { bp[c] += w[k] * q[c]; bn[c] += w[k] * r[c]; }
+    }
+    pos.push(...bp); nor.push(...unit(bn)); if (UV) uv.push(...UV.getElement(v, [])); joints.push(...j); weights.push(...w);
+  }
+  const buf = doc.getRoot().listBuffers()[0], acc = (type, array) => doc.createAccessor().setType(type).setArray(array).setBuffer(buf);
+  const out = doc.createPrimitive().setAttribute('POSITION', acc('VEC3', new Float32Array(pos))).setAttribute('NORMAL', acc('VEC3', new Float32Array(nor)))
+    .setAttribute('JOINTS_0', acc('VEC4', new Uint16Array(joints))).setAttribute('WEIGHTS_0', acc('VEC4', new Float32Array(weights)))
+    .setIndices(acc('SCALAR', new Uint16Array(tris.map((v) => at.get(v))))).setMaterial(material);
+  if (UV) out.setAttribute('TEXCOORD_0', acc('VEC2', new Float32Array(uv)));
+  mesh.addPrimitive(out);
+}
+const HEAD_JOINTS = new Set(['Head', 'neck_01']);
+const headOnly = (names, w) => names.reduce((s, n, k) => s + (HEAD_JOINTS.has(n) ? w[k] : 0), 0) >= 0.5;
+const pieceTris = (ps) => ps.reduce((n, p) => n + p.tris.length / 3, 0);
+async function dressed({ outfit, base, baseMesh, skin, hair, hairTint, browTint }) {
+  const doc = await io.read(join(OUTFIT, `${outfit}.gltf`)), baseDoc = await io.read(join(src, `${base}.gltf`)), hairDoc = await io.read(join(OUTFIT, `${hair}.gltf`));
+  const buffer = doc.getRoot().listBuffers()[0];
+  for (const a of doc.getRoot().listAccessors()) a.setBuffer(buffer);
+  for (const extra of doc.getRoot().listBuffers().slice(1)) extra.dispose();
+  // Materials: base colour only, flat factors for the rest (as the other variants).
+  for (const m of doc.getRoot().listMaterials()) m.setNormalTexture(null).setOcclusionTexture(null).setMetallicRoughnessTexture(null).setEmissiveTexture(null).setMetallicFactor(0).setRoughnessFactor(0.85);
+  // The pieces that keep their geometry: the head cut at the neck, eyes, eyebrows and hair.
+  const pieces = [piece(baseDoc, baseMesh, headOnly), piece(baseDoc, 'Eyes'), piece(baseDoc, 'Eyebrows'), piece(hairDoc, hair)];
+  // Clothing (and hands) to the desktop budget less the head pieces. reduce() prunes, so the new materials come after it.
+  trimAttributes(doc);
+  await reduce(doc, 14000 - pieces.reduce((n, ps) => n + pieceTris(ps), 0));
+  const skinImage = readFileSync(join(OUTFIT, `T_Regular_${skin}_Dark_BaseColor.png`));
+  let skinMat = doc.getRoot().listMaterials().find((m) => /^MI_Regular_/.test(m.getName()));
+  if (!skinMat) skinMat = doc.createMaterial(`MI_Regular_${skin}`).setMetallicFactor(0);
+  skinMat.setBaseColorTexture(doc.createTexture('skin').setImage(new Uint8Array(skinImage)).setMimeType('image/png')).setRoughnessFactor(0.6);
+  const baseColour = (ps) => ps[0].prim.getMaterial().getBaseColorTexture(); // the piece's own base colour map, never a normal map
+  const eyeTex = baseColour(pieces[1]), hairTex = baseColour(pieces[3]);
+  const hairMat = doc.createMaterial('MI_Hair').setBaseColorTexture(textureFrom(doc, hairTex, 'hair')).setBaseColorFactor([...hairTint, 1]).setMetallicFactor(0).setRoughnessFactor(0.7);
+  const browMat = doc.createMaterial('MI_Brows').setBaseColorTexture(textureFrom(doc, hairTex, 'brows')).setBaseColorFactor([...browTint, 1]).setMetallicFactor(0).setRoughnessFactor(0.75);
+  const eyeMat = doc.createMaterial('MI_Eyes').setBaseColorTexture(textureFrom(doc, eyeTex, 'eyes')).setMetallicFactor(0).setRoughnessFactor(0.3);
+  const materials = [skinMat, eyeMat, browMat, hairMat];
+  const mesh = doc.createMesh('Head'), node = doc.createNode('Head').setMesh(mesh).setSkin(skeleton(doc).skin);
+  doc.getRoot().listScenes()[0].addChild(node);
+  pieces.forEach((ps, i) => { for (const p of ps) addPiece(doc, mesh, p, materials[i]); });
+  for (const t of doc.getRoot().listTextures()) {
+    const side = /skin|eyes|hair|brows/.test(t.getName()) ? 1024 : 2048;
+    t.setImage(new Uint8Array(await sharp(Buffer.from(t.getImage())).resize(side, side, { fit: 'inside', withoutEnlargement: true }).png({ compressionLevel: 9 }).toBuffer())).setMimeType('image/png');
+  }
+  await doc.transform(prune());
+  return { doc, hairFiles: [`${hair}.gltf`, `${hair}.bin`, hairTex.getURI()] };
+}
+const OUTFIT = process.argv[3];
+if (!OUTFIT) throw new Error('usage: node tools/assets/build-character-family.mjs <extracted-dir> <outfit-dir>');
+const outfitSha = (n) => sha(readFileSync(join(OUTFIT, n)));
+const outfitSource = (files) => ({ name: 'Modular Character Outfits - Fantasy[Standard].zip', author: 'Quaternius', page: 'https://quaternius.itch.io/modular-character-outfits-fantasy', licence: 'CC0-1.0', files: Object.fromEntries([...files, 'License_Standard.txt'].map((n) => [n, outfitSha(n)])) });
+const hairSource = (files) => ({ name: 'Universal Base Characters[Standard].zip (Hairstyles/Rigged to Head Bone)', author: 'Quaternius', page: 'https://quaternius.itch.io/universal-base-characters', licence: 'CC0-1.0', files: Object.fromEntries(files.map((n) => [n, outfitSha(n)])) });
+const DRESSED_NOTE = 'Head, eyes and eyebrows cut at the neck from the base character and rebound onto the outfit bind pose; hair rigged to the head bone; clothing simplified to the desktop budget; base colour textures only (skin and hair <= 1024 px, clothing <= 2048 px).';
+{
+  const { doc, hairFiles } = await dressed({ outfit: 'Male_Peasant', base: 'Superhero_Male_FullBody', baseMesh: 'SuperHero_Male', skin: 'Male', hair: 'Hair_SimpleParted', hairTint: [0.2, 0.12, 0.07], browTint: [0.16, 0.1, 0.06] });
+  for (const name of CLIPS) addClip(doc, name, channelsOf(lib.getRoot().listAnimations().find((a) => a.getName() === name))); // same skeleton as the library: copied by joint name, as the base male
+  await emit({ assetId: 'character-ubc-male-dressed', rigId: 'humanoid-ubc65d', doc, roles: maleRoles, quality: 'desktop', dir: 'character-ubc-male-dressed', rights: rights('KAI decision 2026-12-08 (AD05 dressed default)'),
+    provenance: { sources: [male.provenance.sources[0], outfitSource(['Male_Peasant.gltf', 'Male_Peasant.bin', 'T_Peasant_BaseColor.png', 'T_Regular_Male_Dark_BaseColor.png']), hairSource(hairFiles), male.provenance.sources[1]], conversion: `${DRESSED_NOTE} Clips copied by joint name from the in-place library.` },
+    extra: { outfit: 'peasant', default: true } });
+}
+{
+  const { doc, hairFiles } = await dressed({ outfit: 'Female_Peasant', base: 'Superhero_Female_FullBody', baseMesh: 'Superhero_Female', skin: 'Female', hair: 'Hair_Buns', hairTint: [0.34, 0.16, 0.08], browTint: [0.24, 0.12, 0.06] });
+  const rig = Rig.from(rigSpec('female-dressed', doc, maleRoles));
+  for (const name of CLIPS) addClip(doc, name, retargetClip(channelsOf(lib.getRoot().listAnimations().find((a) => a.getName() === name)), libRig, rig));
+  await emit({ assetId: 'character-ubc-female-dressed', rigId: 'humanoid-ubc65fd', doc, roles: maleRoles, quality: 'desktop', dir: 'character-ubc-female-dressed', rights: rights('KAI decision 2026-12-08 (AD05 dressed default)'),
+    provenance: { sources: [femaleProvenance.sources[0], outfitSource(['Female_Peasant.gltf', 'Female_Peasant.bin', 'T_Peasant_BaseColor.png', 'T_Regular_Female_Dark_BaseColor.png']), hairSource(hairFiles), male.provenance.sources[1]], conversion: `${DRESSED_NOTE} Clips retargeted from the library rest pose to this rest pose (as the female).` },
+    retargeted: { from: 'humanoid-ubc65', review: 'unreviewed' }, extra: { outfit: 'peasant' } });
+}
+
 // ---------- original robot ----------
 const ROBOT_RADIAL = { L: [0, 0, 1], R: [0, 0, 1] }; // thumbs forward, palms down
 {
@@ -419,6 +526,7 @@ for (const r of records.slice(1)) {
   writeJson(join(KB, `${r.profile.rigId}.rig.json`), r.profile);
 }
 const manifest = { schema: 'vession.character-family/1', family: 'humanoid', note: 'One character family; other articulated bodies get their own families and limit profiles.', limitProfile: 'humanoid-limits-v1.json',
+  defaultAssetId: records.find((r) => r.asset.default)?.asset.assetId ?? records[0].asset.assetId,
   variants: records.map((r) => ({ assetId: r.asset.assetId, rigId: r.profile.rigId, quality: r.asset.quality, fingers: r.asset.fingers, joints: r.asset.joints, triangles: r.asset.triangles, bytes: r.asset.bytes, sha256: r.asset.sha256 })),
   compatibilityFromMale: classes, retargetReview: 'draft profiles; unreviewed, so not approved reuse' };
 writeJson(join(KB, 'family-humanoid.json'), manifest);

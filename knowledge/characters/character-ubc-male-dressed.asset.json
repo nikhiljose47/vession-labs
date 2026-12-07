@@ -1,0 +1,82 @@
+{
+ "schema": "vession.character-asset/1",
+ "assetId": "character-ubc-male-dressed",
+ "revision": 1,
+ "rigId": "humanoid-ubc65d",
+ "family": "humanoid",
+ "quality": "desktop",
+ "fingers": true,
+ "file": "local/assets-prepared/character-ubc-male-dressed/humanoid.glb",
+ "sha256": "1ce9534cc1ceecaae6b2d81d7aa47aeee3839b380e389644cbae0c7486c00bb9",
+ "bytes": 6555532,
+ "triangles": 13996,
+ "joints": 65,
+ "fitMetres": 1.8437,
+ "clips": [
+  "Idle_Loop",
+  "Walk_Loop",
+  "Jog_Fwd_Loop",
+  "Interact"
+ ],
+ "rights": {
+  "sourceLicence": "CC0-1.0",
+  "commercialUse": "permitted by CC0 1.0 (public-domain dedication)",
+  "trainingUse": "not assessed; no claim is made",
+  "consent": "not applicable: no real person is depicted",
+  "attribution": "not required by CC0; credit kept as a courtesy: Quaternius",
+  "approvedForUse": true,
+  "approvedBy": "KAI decision 2026-12-08 (AD05 dressed default)"
+ },
+ "provenance": {
+  "sources": [
+   {
+    "name": "Universal Base Characters[Standard].zip",
+    "author": "Quaternius",
+    "page": "https://quaternius.itch.io/universal-base-characters",
+    "licence": "CC0-1.0",
+    "files": {
+     "Superhero_Male_FullBody.gltf": "e7fcea214ecf8855afbf910b50de6f9c7d1decfb71ca28bad8a4481452dafeb4",
+     "Superhero_Male_FullBody.bin": "459003f9745853ae562a85506a2b94dd56515c1f37728f9fa3d2ce1a3e4cd92f",
+     "T_Superhero_Male_Dark.png": "df680cbc1967a61e85998bfafb8f7bc0a36dd604bb3266486c4b06b1a184bb45",
+     "T_Eye_Brown.png": "d08e3356a83211bc6ca21fe3a8e39f4b5c1a3b8f85457fc2c0fb57be09935025"
+    }
+   },
+   {
+    "name": "Modular Character Outfits - Fantasy[Standard].zip",
+    "author": "Quaternius",
+    "page": "https://quaternius.itch.io/modular-character-outfits-fantasy",
+    "licence": "CC0-1.0",
+    "files": {
+     "Male_Peasant.gltf": "8f5a6cf6c1cf96e0a0f8e1a861b4245d42b7f88d44e5076da3d48f3fc52f4e76",
+     "Male_Peasant.bin": "e46bde795f7b69b351d322d7a5628e07131cfb48ed0afe366293f1b3f530433c",
+     "T_Peasant_BaseColor.png": "a43635628d95571cd62fd4db0cc3a6ea32778b2bc02f242dda224c89d07f1ade",
+     "T_Regular_Male_Dark_BaseColor.png": "b4dcc0f4139aab548d7c070c4655bd2080ef16caeaaabee6c4aeb693c524e802",
+     "License_Standard.txt": "2202cc2f608c4210790b112e5f121bc2e7f8dced7b5b1c7f4be6203461bdebbb"
+    }
+   },
+   {
+    "name": "Universal Base Characters[Standard].zip (Hairstyles/Rigged to Head Bone)",
+    "author": "Quaternius",
+    "page": "https://quaternius.itch.io/universal-base-characters",
+    "licence": "CC0-1.0",
+    "files": {
+     "Hair_SimpleParted.gltf": "fe0f354d7f95d83d38e15c60794dcc063fa4d60550706f3d7ba51491cdc07c56",
+     "Hair_SimpleParted.bin": "ecd7c81959f3985d6254458a440daaaa18a8bfbb1dbe111c68a04a72374d54db",
+     "T_Hair_1_BaseColor.png": "bc7aa863bd22ab0a995cd838cceb4d3a5186ee54ee2fb0108fad85d20c057e6e"
+    }
+   },
+   {
+    "name": "Universal Animation Library[Standard].zip",
+    "author": "Quaternius",
+    "page": "https://quaternius.itch.io/universal-animation-library",
+    "licence": "CC0-1.0",
+    "files": {
+     "Unreal-Godot/UAL1_Standard.glb": "69591853d817488edaa8fd9bf8fc1d821eaeaf789f8627b3cd23b41c4ed67997"
+    }
+   }
+  ],
+  "conversion": "Head, eyes and eyebrows cut at the neck from the base character and rebound onto the outfit bind pose; hair rigged to the head bone; clothing simplified to the desktop budget; base colour textures only (skin and hair <= 1024 px, clothing <= 2048 px). Clips copied by joint name from the in-place library."
+ },
+ "outfit": "peasant",
+ "default": true
+}

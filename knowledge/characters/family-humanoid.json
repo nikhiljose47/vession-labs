@@ -3,6 +3,7 @@
  "family": "humanoid",
  "note": "One character family; other articulated bodies get their own families and limit profiles.",
  "limitProfile": "humanoid-limits-v1.json",
+ "defaultAssetId": "character-ubc-male-dressed",
  "variants": [
   {
    "assetId": "character-ubc-ual-humanoid",
@@ -45,6 +46,26 @@
    "sha256": "96553248f533232f726afacc8e50441acb9e49c682872cafe388ee03973dab98"
   },
   {
+   "assetId": "character-ubc-male-dressed",
+   "rigId": "humanoid-ubc65d",
+   "quality": "desktop",
+   "fingers": true,
+   "joints": 65,
+   "triangles": 13996,
+   "bytes": 6555532,
+   "sha256": "1ce9534cc1ceecaae6b2d81d7aa47aeee3839b380e389644cbae0c7486c00bb9"
+  },
+  {
+   "assetId": "character-ubc-female-dressed",
+   "rigId": "humanoid-ubc65fd",
+   "quality": "desktop",
+   "fingers": true,
+   "joints": 65,
+   "triangles": 13997,
+   "bytes": 6933040,
+   "sha256": "6e23d54f8a69ecf652665a3c6d3b401563d8f3c83bac897b8ec7cb47d9ee5fcd"
+  },
+  {
    "assetId": "character-vession-robot",
    "rigId": "robot-mk1",
    "quality": "both",
@@ -77,6 +98,18 @@
   {
    "assetId": "character-ubc-female-mobile",
    "rigId": "humanoid-ubc23f",
+   "direct": "INCOMPATIBLE",
+   "withDraftRetargetProfile": "RETARGET_REQUIRED"
+  },
+  {
+   "assetId": "character-ubc-male-dressed",
+   "rigId": "humanoid-ubc65d",
+   "direct": "INCOMPATIBLE",
+   "withDraftRetargetProfile": "RETARGET_REQUIRED"
+  },
+  {
+   "assetId": "character-ubc-female-dressed",
+   "rigId": "humanoid-ubc65fd",
    "direct": "INCOMPATIBLE",
    "withDraftRetargetProfile": "RETARGET_REQUIRED"
   },

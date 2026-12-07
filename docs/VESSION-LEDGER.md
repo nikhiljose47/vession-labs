@@ -1,4 +1,4 @@
-| AD19, AD20 | partial (merged) | AD02–04 and AD07; devices and human review || AD18 | partial (merged) | listening review, successful distribution export, tests || AD16 | partial (merged) | grounded evidence, real AI reply, live provider, tests || AD10 | implemented, experimental (merged, ADR 0115) | unit tests, devices, human review || AD09 | implemented, experimental (merged, ADR 0115) | unit tests, devices, human review || G06 deformable | PASS (bounded) | live particles and non-interactive live cloth have a recorded fallback; the cloth fallback is unit-tested only || I15 | COMPLETE (bounded engineering) | eight fixtures, six 34-72 s experiences, 251 s tour, per-bundle load/seek/replay figures, MP4 export, pipeline 9/9 | live provider, pasted external reply, devices, human review (external) || I14 | PARTIAL | vitest, Studio browser 36/36 | no real login or contributors; distribution tracking merged, its tests and browser run owed || I09 | IMPLEMENTED (bounded) | vitest, 27/27, 39/39, browser 11/11; recorded fallback by unit and jsdom tests | fallback drawing not seen in a browser; profiles unmeasured |# Vession engineering ledger
+# Vession engineering ledger
 
 Baseline commit: `9a21967bd3f60cab04dcb48ede31641468dd0f03` | Runtime version: `0.1.0`
 
@@ -129,13 +129,13 @@ Full check on the consolidated tree: 1738 tests passed, 1 skipped, catalog 50/50
 | I06 | IMPLEMENTED | 36/36 proof, vitest | schematic figure; retarget not visually reviewed |
 | I07 | COMPLETE (bounded) | vitest, headless playback | human review |
 | I08 | COMPLETE (bounded) | vitest, six lessons 18/18 | 11 draft action records await owner review |
-| I09 | PARTIAL | vitest, 27/27, 39/39, browser 11/11 | no automatic cached fallback for live cloth |
+| I09 | IMPLEMENTED (bounded) | vitest, 27/27, 39/39, browser 11/11; recorded fallback by unit and jsdom tests | fallback drawing not seen in a browser; profiles unmeasured |
 | I10 | IMPLEMENTED | vitest, browser 11/11 | frame cost not measured |
 | I11 | IMPLEMENTED (experimental) | A+B, A+C, A+B+C play natively from .ves (ADR 0104); i11-native-browser.mjs 18/18, software WebGL | devices, hardware GPU, human review, video export of a coupled lesson NOT RUN |
 | I12 | PARTIAL | vitest, `?bundle=regions` seeks | terrain, navigation, collision proxies, per-region lighting; memory and frame cost not measured |
 | I13 | COMPLETE (local) | vitest, proofs | synthetic data only |
-| I14 | PARTIAL | vitest, Studio browser 36/36 | no real login or contributors; distribution tracking merged (see Consolidation); its tests are owed |
-| I15 | PARTIAL | eight fixtures, six 34-72 s experiences, 251 s tour, per-bundle load/seek/replay figures, MP4 export, pipeline 9/9 | live provider, pasted external reply, devices, human review |
+| I14 | PARTIAL | vitest, Studio browser 36/36 | no real login or contributors; distribution tracking merged, its tests and browser run owed |
+| I15 | COMPLETE (bounded engineering) | eight fixtures, six 34-72 s experiences, 251 s tour, per-bundle load/seek/replay figures, MP4 export, pipeline 9/9 | live provider, pasted external reply, devices, human review (external) |
 | I16 | PARTIAL | check, I16 bundles 32/32, Angular 20 consumer 7/7, Node import of 12 entry points | devices, touch, screen reader, real SSR render |
 | I17 | COMPLETE | this table | none |
 
@@ -146,7 +146,7 @@ Full check on the consolidated tree: 1738 tests passed, 1 skipped, catalog 50/50
 | G03 selective route | PASS | |
 | G04 rigid | PASS (bounded) | rotation recorded, not live; vehicle not watched |
 | G05 articulated | PASS (bounded) | prepared two-turn solve, not a solver |
-| G06 deformable | PARTIAL | live particles now have a cached fallback; live cloth does not |
+| G06 deformable | PASS (bounded) | live particles and non-interactive live cloth have a recorded fallback; the cloth fallback is unit-tested only |
 | G07 coupled | PASS (headless) | native lesson-declared coupling and recorded alternative; ADR 0104 |
 | G08 world | PARTIAL | levels of detail seen in the headless region report; no memory or frame measurement |
 | G09 private intelligence | PASS (local) | synthetic records, no AI model |
@@ -258,15 +258,15 @@ Merged into `main`: AD01, AD05, AD06, AD08, AD11, AD12, AD13, AD14, AD15, AD17 (
 
 | Task | State | What is missing |
 |---|---|---|
-| AD02 | not started | frozen shared contract and production-build route proof |
-| AD03 | not started | live rigid dynamics and the Rapier decision (I04 gives recorded rotation only) |
-| AD04 | not started | reusable vehicle and machinery behaviour |
-| AD07 | not started | AD-level manipulation on the AD05 characters (I06–I08, I11 are the base) |
-| AD09 | implemented, experimental (branch ad09-ad10, ADR 0115) | unit tests, devices, human review |
-| AD10 | implemented, experimental (branch ad09-ad10, ADR 0115) | unit tests, devices, human review |
-| AD16 | not started | grounded generation end to end; live provider deferred |
-| AD18 | not started | authoring-to-export path |
-| AD19, AD20 | not started | combined scenes, packaging and release gates |
+| AD02 | partial | only the physics and vehicle contract (ADR 0119); production-build route proof open |
+| AD03 | experimental, PARTIAL (merged) | Rapier 0.21.0 at build time (ADR 0119); recorded playback; tests, live physics, devices and human review open |
+| AD04 | experimental, PARTIAL (merged) | dynamic vehicle, parking and bump scenes, crank-slider and conveyor (ADR 0119); tests and live controls open |
+| AD07 | experimental, PARTIAL (merged) | kinematic only (ADR 0118); other bodies, live dynamics, devices and human review |
+| AD09 | implemented, experimental (merged, ADR 0115) | unit tests, devices, human review |
+| AD10 | implemented, experimental (merged, ADR 0115) | unit tests, devices, human review |
+| AD16 | partial (merged) | grounded evidence, real AI reply, live provider, tests |
+| AD18 | partial (merged) | listening review, successful distribution export, tests |
+| AD19, AD20 | partial (merged) | the workshop demo predates AD03, AD04 and AD07; devices and human review |
 | AD05, AD06, AD12 | partial | tests owed; flat ground, static obstacles, no agent avoidance, no climbing |
 | AD08, AD11 | partial | hands, asset approval, device budgets |
 | AD13 | partial | memory, frame and decode measurements; Console has no decoders |
@@ -297,7 +297,7 @@ Check: 1808 tests passed, 1 skipped, 1 over the 5 s default under load (`action-
 
 ## Advanced integration 2 (2026-12-07)
 
-Merged into `main` (pushed 95d6dd0): `ad09-ad10` eba793a, `ad16-ad18` 2674f78, `ad19-showcases` df2cb6e. Conflicts only in the release log and this ledger; both sides kept. `VITEST_MAX_WORKERS=2 npm run check` on 95d6dd0: exit 0, 1809 passed, 1 skipped. AD02, AD03, AD04 and AD07 have no branch yet.
+Merged into `main` (pushed 95d6dd0): `ad09-ad10` eba793a, `ad16-ad18` 2674f78, `ad19-showcases` df2cb6e. Conflicts only in the release log and this ledger; both sides kept. `VITEST_MAX_WORKERS=2 npm run check` on 95d6dd0: exit 0, 1809 passed, 1 skipped. AD02, AD03, AD04 and AD07 had no branch at that point.
 
 `x-workshop` then gained a forearm towel that follows the arm bones (`cloth2`), and version 2 particles (spray bounces in its tray; smoke has an authored wind and swirl, not driven by the fan): 231 s, 14 scenes, `.ves` 142,711 B.
 

@@ -13,6 +13,7 @@
     "build": "tsc -b"
   },
   "dependencies": {
+    "@dimforge/rapier3d-deterministic-compat": "0.21.0",
     "@gltf-transform/core": "^4.5.1",
     "@huggingface/transformers": "4.3.2",
     "@recast-navigation/core": "0.44.0",

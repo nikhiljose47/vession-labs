@@ -1,4 +1,4 @@
-# Vession engineering ledger
+| G06 deformable | PASS (bounded) | live particles and non-interactive live cloth have a recorded fallback; the cloth fallback is unit-tested only || I15 | COMPLETE (bounded engineering) | eight fixtures, six 34-72 s experiences, 251 s tour, per-bundle load/seek/replay figures, MP4 export, pipeline 9/9 | live provider, pasted external reply, devices, human review (external) || I14 | PARTIAL | vitest, Studio browser 36/36 | no real login or contributors; distribution tracking merged, its tests and browser run owed || I09 | IMPLEMENTED (bounded) | vitest, 27/27, 39/39, browser 11/11; recorded fallback by unit and jsdom tests | fallback drawing not seen in a browser; profiles unmeasured |# Vession engineering ledger
 
 Baseline commit: `9a21967bd3f60cab04dcb48ede31641468dd0f03` | Runtime version: `0.1.0`
 
@@ -182,3 +182,31 @@ Limits (one desktop, 60 Hz, 12 iterations; not device figures):
 Owner decision (2026-12-07): Intermediate keeps this solver and recorded playback; `coupling1` is not extended for live rotation. Live rotational dynamics and the evaluation of Rapier or another mature physics library belong to Advanced AD03.
 
 NOT RUN: devices, hardware GPU, human review.
+
+## Intermediate baseline and Advanced start (2026-12-07)
+
+**Intermediate is a bounded engineering baseline. It is not production-certified.**
+
+**Advanced starts at `e198269`** (the commit that adds this section changes only this ledger). Contents: `i14-distribution`, the I09 cloth fallback and `i15-visual` merged into main. `VITEST_MAX_WORKERS=2 npm run check` on a clean, force-rebuilt `e198269`: exit 0, 1799 tests passed, 1 skipped; boundary audit, CLI smoke, catalog, registry, evidence and release gate passed. 52 capabilities.
+
+Carried to Advanced, not part of this baseline:
+- AD03: live rigid-body rotation and the evaluation of a mature physics library.
+- Advanced (task numbers not yet recorded here): coupling beyond ADR 0104 (particles following a coupled object, live valve operation, releasing an unreachable arm), terrain, navigation, collision proxies, per-region lighting, pgvector and private-cloud intelligence, real embeddings, authentication and real contributors.
+- Session vession-labs-8f reports owner-requested I11/I14 work in progress on branch `i11-particle-coupling`. It is not merged or checked here.
+
+Unresolved limitations:
+- SSR render and further performance measurements (I10 and I12 frame cost, region memory): NOT RUN; the owner stopped that step during consolidation.
+- Cloth fallback drawing and the I14 distribution screen: not tried in a browser. I14 distribution tests are owed.
+- 19 capabilities have no test that names them in `knowledge/capability-evidence.json`.
+- No new vulnerability audit (four low KaTeX advisories from the earlier one).
+- The 11 draft action records remain drafts; nothing was published.
+- Some 5 s test timeouts occur when this 7.7 GB machine is loaded.
+
+External blockers (need the owner):
+- Physical devices, touch, stylus, screen reader and a hardware GPU (G11).
+- Human visual and teaching review of the demonstrations; review of the 11 draft action records.
+- A live AI provider and a real pasted external reply.
+- Terrain and navigation field decisions.
+
+Old worktrees were removed; local branches remain. Uncommitted drafts from I10, I12 and I15 are saved under the git-ignored `local/checkpoints/worktrees-2026-12-07/`. Drafts in the A, B, C, core, I04 and I08 worktrees and two exported videos in `vession-console-home` were deleted without a copy.
+

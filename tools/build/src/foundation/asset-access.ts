@@ -1,6 +1,6 @@
 /** F07 x F09 — authorization, tenant isolation and distribution rules around BlobStore/S3. Reuses F09 `assetUsable`; does not change F02/F06/F08/F09 contracts. A service (F08) mounts these methods; identity comes from F09 `resolveIdentity`. */
 import { join } from 'node:path';
-import { AssetError, BlobStore, type AssetManifest, type IngestMeta } from './assets.js';
+import { AssetError, BlobStore, type AssetManifest, type AssetRepresentation, type IngestMeta } from './assets.js';
 import { assetUsable } from './security.js';
 import { type S3Adapter, syncToCloud } from './s3-adapter.js';
 import type { Actor, Role } from './store.js';
@@ -32,6 +32,14 @@ export class AssetAccess {
     if (!has(a, 'contributor')) this.deny(a, tenant, 'submit', '', 'forbidden', 'role cannot submit assets');
     const m = this.store(tenant).ingest(bytes, { ...meta, submittedBy: a.id });
     this.log(a, tenant, 'submit', m.digest, true, 'quarantined'); return m;
+  }
+  /** A derived variant of an existing asset: quarantined, same or narrower rights, lineage kept. */
+  derive(a: Actor, tenant: string, originDigest: string, bytes: Uint8Array, v: { representation: AssetRepresentation; tool: string; toolVersion: string }): AssetManifest {
+    if (!has(a, 'contributor')) this.deny(a, tenant, 'derive', originDigest, 'forbidden', 'role cannot submit assets');
+    this.get(tenant, originDigest);
+    const m = this.store(tenant).addVariant(originDigest, bytes, { ...v, submittedBy: a.id });
+    this.log(a, tenant, 'derive', m.digest, true, `from ${originDigest.slice(0, 12)}`);
+    return m;
   }
   /** Inspect: contributors see their own tenant's manifest; the public sees nothing but published, redistributable assets. */
   inspect(a: Actor, tenant: string, digest: string): AssetManifest {

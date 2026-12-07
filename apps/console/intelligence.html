@@ -25,11 +25,13 @@ section{min-width:0;overflow-x:auto}h3{margin-bottom:4px}
 <label for="actor">Name</label><input id="actor" value="alice" autocomplete="off">
 <label for="roles">Roles (comma separated: owner, contributor, reviewer, publisher, evaluator, public)</label><input id="roles" value="contributor">
 <label for="idtoken">Firebase ID token (production mode only; the name and roles above are ignored there. A Firebase sign-in widget is not installed yet, so paste a token.)</label><input id="idtoken" type="password" autocomplete="off">
+<label for="view">View</label><select id="view"><option value="auto">automatic (simple for contributors only)</option><option value="simple">simple: contribute and fix my work</option><option value="all">all tools</option></select>
 <button id="refresh" type="button">Refresh dashboard</button>
 <div id="dash" aria-live="polite"></div></section>
 
 <section aria-labelledby="h-wk"><h2 id="h-wk">My work</h2>
 <button id="wkgo" type="button">Refresh my work</button>
+<label for="wkfilter">Show only a domain or tag</label><input id="wkfilter">
 <div id="wk" aria-live="polite">Not loaded.</div>
 <h3>My assignments</h3><div id="wkas"></div>
 <div id="wkmsg" class="err" role="alert"></div></section>
@@ -76,7 +78,7 @@ section{min-width:0;overflow-x:auto}h3{margin-bottom:4px}
 <fieldset><legend>Permitted uses</legend><div id="uses"></div></fieldset>
 <label><input type="checkbox" id="privonly" style="width:auto"> Private only: never leave Vession (reference use only, no provider)</label>
 <label for="providers">External AI providers allowed to receive this record (comma separated ids; empty = none, default deny)</label><input id="providers" placeholder="manual-copy">
-<label for="img">Reference images of this one thing (PNG, optional, up to 8 views)</label><input id="img" type="file" accept="image/png" multiple>
+<label for="img">Pictures or 3D model of this one thing (PNG views, or a self-contained .glb; optional, up to 8)</label><input id="img" type="file" accept="image/png,.glb" multiple>
 <label for="views">View names in the same order (comma separated, e.g. front, side, top)</label><input id="views">
 <label for="eapp">What it will be used for (required to submit)</label><select id="eapp"><option value="">choose…</option></select>
 <label for="econs">What happens if it is wrong (required to submit)</label><select id="econs"><option value="">choose…</option></select>
@@ -87,7 +89,7 @@ section{min-width:0;overflow-x:auto}h3{margin-bottom:4px}
 <section aria-labelledby="h-br"><h2 id="h-br">Browse, upload and export</h2>
 <div id="overview" aria-live="polite"></div>
 <h3>Reference images (one or many)</h3>
-<label for="bimgs">Choose PNG files; each becomes a quarantined asset and an incomplete draft object you finish later</label><input id="bimgs" type="file" accept="image/png" multiple>
+<label for="bimgs">Choose PNG or GLB files; each becomes a quarantined asset and an incomplete draft object you finish later</label><input id="bimgs" type="file" accept="image/png,.glb" multiple>
 <label for="bkind">Kind for new drafts</label><select id="bkind"></select>
 <button id="bupload" type="button">Create drafts from images (uses source, licence and permitted uses from the editor)</button><div id="bmsg" role="status"></div>
 <h3>Search and filter</h3>
@@ -101,7 +103,7 @@ section{min-width:0;overflow-x:auto}h3{margin-bottom:4px}
 <label for="ecap">Capabilities allowed (comma separated; empty = all, e.g. core2d, math)</label><input id="ecap" value="core2d">
 <button id="exp" type="button">Export approved records (JSON)</button><div id="emsg" role="status"></div></section>
 
-<section aria-labelledby="h-rv"><h2 id="h-rv">Records and review</h2>
+<section data-adv aria-labelledby="h-rv"><h2 id="h-rv">Records and review</h2>
 <table><thead><tr><th>Record</th><th>State</th><th>Open</th></tr></thead><tbody id="recs"></tbody></table>
 <div id="detail"></div>
 <label for="reason">Reason (required for any decision)</label><input id="reason">
@@ -115,6 +117,7 @@ section{min-width:0;overflow-x:auto}h3{margin-bottom:4px}
 <label style="font-weight:400"><input id="rspec" type="checkbox" style="width:auto"> I am a domain specialist for this record</label>
 <label for="rmin">Minutes spent reviewing (optional)</label><input id="rmin" type="number" min="1" max="600" step="1">
 <div id="gatebtns"></div></fieldset>
+<button id="prov" type="button">Show provenance and similar records</button><button id="impact" type="button">Show what depends on this record</button><pre id="provout">Open a record first.</pre>
 <h3>Revisions</h3><div id="revs"></div>
 <h3>Report a correction</h3>
 <label for="cfail">What failed (observed in generation or playback)</label><input id="cfail">
@@ -133,47 +136,68 @@ section{min-width:0;overflow-x:auto}h3{margin-bottom:4px}
 <button id="corr" type="button">Create correction record for the open record</button>
 <div id="rvmsg" class="err" role="alert"></div></section>
 
-<section aria-labelledby="h-op"><h2 id="h-op">Daily operations</h2>
+<section data-adv data-owner aria-labelledby="h-ow"><h2 id="h-ow">Owner: today and review cost</h2>
+<button id="daygo" type="button">Show today</button><pre id="dayout">Not loaded.</pre>
+<h3>Review rates (INR per hour)</h3>
+<label for="rdef">Default rate (empty = not configured)</label><input id="rdef" type="number" min="1">
+<label for="rper">Per person, one per line: id rate</label><textarea id="rper" rows="2"></textarea>
+<button id="rload" type="button">Load rates</button><button id="rsave" type="button">Save rates</button>
+<button id="costgo" type="button">Show review cost</button><pre id="costout">Not loaded.</pre></section>
+
+<section data-adv aria-labelledby="h-op"><h2 id="h-op">Daily operations</h2>
 <h3>Assignments</h3>
 <label for="afam">Family (a tag or domain)</label><input id="afam" placeholder="rigid mechanisms"><label for="aperson">Contributor id</label><input id="aperson"><label for="anote">Note</label><input id="anote">
+<label for="aprio">Priority</label><select id="aprio"><option>normal</option><option>high</option><option>low</option></select>
 <button id="assign" type="button">Assign (owner)</button><button id="alist" type="button">Show assignments</button><pre id="aout">No assignments loaded.</pre>
 <h3>Import drafts from JSON</h3>
 <label for="imp">JSON list of {"record": {...}, "rights": {...}} (up to 50 rows; drafts only)</label><textarea id="imp" rows="4"></textarea>
 <button id="impdry" type="button">Dry run</button><button id="imprun" type="button">Create drafts</button><pre id="impout">Nothing imported. Import never publishes and never overwrites.</pre>
 <h3>Review and quality metrics</h3><button id="met" type="button">Show metrics (owner, reviewer, publisher)</button><pre id="metout">Not loaded.</pre></section>
 
-<section aria-labelledby="h-hi"><h2 id="h-hi">Revision history</h2>
+<section data-adv aria-labelledby="h-hi"><h2 id="h-hi">Revision history</h2>
 <div id="hist" aria-live="polite">Open a record to see every revision and its decisions.</div>
 <label for="cmpa">Compare revision</label><select id="cmpa"></select>
 <label for="cmpb">with revision</label><select id="cmpb"></select>
 <button id="cmp" type="button">Compare</button><pre id="cmpout">Needs a record with two or more revisions.</pre></section>
 
-<section aria-labelledby="h-cm"><h2 id="h-cm">Corrections</h2>
+<section data-adv aria-labelledby="h-cm"><h2 id="h-cm">Corrections</h2>
 <label for="cmstate">State</label><select id="cmstate"><option value="">any</option><option>draft</option><option>submitted</option><option>in_review</option><option>changes_requested</option><option>approved</option><option>published</option><option>rejected</option><option>revoked</option></select>
 <button id="cmgo" type="button">Show corrections</button>
 <div id="cmsum" aria-live="polite">Not loaded.</div>
-<table><thead><tr><th>Correction</th><th>State</th><th>Fixes</th><th>Class</th><th>Failure and rationale</th><th>Open</th></tr></thead><tbody id="cmrows"></tbody></table></section>
+<table><thead><tr><th>Correction</th><th>State</th><th>Fixes</th><th>Class</th><th>Failure and rationale</th><th>Effect</th><th>Open</th></tr></thead><tbody id="cmrows"></tbody></table>
+<label for="cokey">Did it help? Approved correction (id@revision)</label><input id="cokey">
+<label for="conote">What you observed</label><input id="conote" maxlength="300">
+<button id="cofixed" type="button">Fixed the next result</button><button id="corec" type="button">Failure happened again</button><div id="comsg" role="status"></div></section>
 
-<section aria-labelledby="h-st"><h2 id="h-st">Approval statistics</h2>
+<section data-adv aria-labelledby="h-st"><h2 id="h-st">Approval statistics</h2>
 <button id="stgo" type="button">Show statistics (owner, reviewer, publisher, evaluator)</button>
 <div id="stsum" aria-live="polite">Not loaded.</div>
 <table><thead><tr><th>Contributor</th><th>Submitted</th><th>Approved</th><th>Changes</th><th>Rejected</th><th>Published</th><th>Revoked</th></tr></thead><tbody id="strows"></tbody></table></section>
 
-<section aria-labelledby="h-ds"><h2 id="h-ds">Dataset manifest</h2>
+<section data-adv aria-labelledby="h-ds"><h2 id="h-ds">Dataset manifest</h2>
 <p>Private list of published records whose rights allow training. Building it writes nothing and trains nothing.</p>
 <button id="dsgo" type="button">Build manifest (owner, evaluator)</button><button id="dsdl" type="button" disabled>Download JSON</button>
 <div id="dssum" aria-live="polite">Not built.</div>
-<table><thead><tr><th>Record</th><th>Split</th><th>Family</th><th>Licence</th></tr></thead><tbody id="dsrows"></tbody></table></section>
+<table><thead><tr><th>Record</th><th>Split</th><th>Family</th><th>Licence</th></tr></thead><tbody id="dsrows"></tbody></table>
+<h3>Released versions</h3>
+<p>A released version is never edited. A record keeps its train or held-out split in later versions.</p>
+<label for="dsnote">Why release now</label><input id="dsnote" maxlength="300">
+<button id="dsrel" type="button">Release this version (owner)</button><button id="dsver" type="button">Show versions</button><pre id="dsout">Not loaded.</pre></section>
 
-<section aria-labelledby="h-as"><h2 id="h-as">Assets (PNG and GLB)</h2>
+<section data-adv aria-labelledby="h-as"><h2 id="h-as">Assets (PNG and GLB)</h2>
 <p>New files arrive quarantined. A reviewer other than the submitter approves; a publisher publishes (needs commercial playback permission) or revokes. Public playback also needs redistribution permission.</p>
 <table><thead><tr><th>Asset</th><th>State</th><th>Type</th><th>Open</th></tr></thead><tbody id="assets"></tbody></table>
 <div id="asset-detail" aria-live="polite"></div><img id="asset-img" alt="Preview of the selected asset" hidden style="max-width:100%;max-height:200px">
+<details><summary>Add a derived file (low detail, collision proxy…) for the open asset</summary>
+<label for="dfile">File (PNG or GLB)</label><input id="dfile" type="file" accept="image/png,.glb">
+<label for="drep">Representation</label><select id="drep"><option>low</option><option>medium</option><option>high</option><option>collision-proxy</option><option>placeholder</option></select>
+<label for="dtool">Tool used</label><input id="dtool"><label for="dtoolv">Tool version</label><input id="dtoolv">
+<button id="dgo" type="button">Add derivative (starts quarantined)</button></details>
 <label for="areason">Reason</label><input id="areason">
 <div id="asset-actions"></div><pre id="asset-audit"></pre>
 <div id="asmsg" class="err" role="alert"></div></section>
 
-<section aria-labelledby="h-rt"><h2 id="h-rt">Retrieval check</h2>
+<section data-adv aria-labelledby="h-rt"><h2 id="h-rt">Retrieval check</h2>
 <p>What a request would receive now from approved, cleared records.</p>
 <label for="rt-text">Request</label><input id="rt-text">
 <label for="rt-mode">Mode</label><select id="rt-mode"><option>auto</option><option>2d</option><option>3d</option></select>
@@ -183,11 +207,11 @@ section{min-width:0;overflow-x:auto}h3{margin-bottom:4px}
 <label style="font-weight:400"><input type="checkbox" id="rt-rig" style="width:auto"> Use the rig fields in the editor as the scene rig</label>
 <button id="rt-go" type="button">Retrieve</button><pre id="rt-out">Not run.</pre></section>
 
-<section aria-labelledby="h-us"><h2 id="h-us">Contributors (owner only)</h2>
+<section data-adv aria-labelledby="h-us"><h2 id="h-us">Contributors (owner only)</h2>
 <label for="roster">Roster JSON, e.g. {"nikhil":["owner"],"asha":["contributor"],"ravi":["reviewer","publisher"]}. Saving it limits claimed roles to this list (still no real login).</label>
 <textarea id="roster" rows="4"></textarea><button id="saveroster" type="button">Save roster</button><div id="usmsg" role="status"></div></section>
 
-<section aria-labelledby="h-gn"><h2 id="h-gn">Generation panel</h2>
+<section data-adv aria-labelledby="h-gn"><h2 id="h-gn">Generation panel</h2>
 <label for="gtext">Request</label><textarea id="gtext" rows="2"></textarea>
 <label for="gmode">Mode</label><select id="gmode"><option value="auto">auto</option><option value="2d">2D only</option><option value="3d">basic 3D</option></select>
 <button id="gen" type="button">Build scoped prompt</button><button id="copy" type="button">Copy prompt</button>

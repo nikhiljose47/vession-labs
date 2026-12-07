@@ -3,6 +3,9 @@
 import { createHash } from 'node:crypto';
 import { KIND_REQUIRED_BODY, KINDS, REL_RULES, completeness, validateRecord, type Kind, type KnowledgeRecord } from './knowledge.js';
 import type { AuditEvent, Rights, Use } from './store.js';
+import type { EffortEntry } from './studio-insight.js';
+import { hamming, NEAR_IMAGE_BITS } from './image-hash.js';
+export type { EffortEntry };
 
 /** Guidance for a new record of this kind. Invents no data: required fields are named, never filled. */
 export function kindGuidance(kind: string): { kind: Kind; required: string[]; simple: string[]; technical: string[]; relations: { type: string; direction: 'from' | 'to'; other: readonly string[] }[]; note: string } | undefined {
@@ -78,7 +81,9 @@ export function checkImportRows(rows: unknown, actorId: string, findDuplicates: 
   return { reports, valid };
 }
 
-export interface Assignment { id: string; family: string; assignee: string; note: string; createdBy: string; createdAt: string; status: 'open' | 'done' }
+export interface Assignment { id: string; family: string; assignee: string; note: string; createdBy: string; createdAt: string; status: 'open' | 'done'; priority?: Priority }
+export const PRIORITIES = ['high', 'normal', 'low'] as const;
+export type Priority = (typeof PRIORITIES)[number];
 export const ASSIGNEE = /^[a-z0-9._-]{1,40}$/i;
 export function validAssignment(b: Record<string, unknown>): { family?: string; assignee?: string; note?: string; error?: string } {
   const family = String(b.family ?? '').trim(), assignee = String(b.assignee ?? '').trim(), note = String(b.note ?? '').trim().slice(0, 300);
@@ -154,10 +159,10 @@ export function approvalStats(items: readonly AuditedRecord[]): ApprovalStats {
     contributors, note: 'Computed from the audit trail of records this identity can see. Review cost in money is not measured.' };
 }
 
-export interface QueueItem { key: string; name: string; state: string; detail: string }
+export interface QueueItem { key: string; name: string; state: string; detail: string; domain: string; tags: string[] }
 /** What this identity can act on now. The two-person rule is kept: nobody is offered their own work to review or publish. */
 export function workQueue(items: readonly AuditedRecord[], actorId: string, roles: readonly string[]): { toFix: QueueItem[]; drafts: QueueItem[]; toReview: QueueItem[]; toPublish: QueueItem[] } {
-  const item = (r: KnowledgeRecord, detail: string): QueueItem => ({ key: keyOf(r), name: r.name, state: r.reviewState, detail });
+  const item = (r: KnowledgeRecord, detail: string): QueueItem => ({ key: keyOf(r), name: r.name, state: r.reviewState, detail, domain: r.domain, tags: [...r.tags] });
   const mine = items.filter((i) => i.record.authorId === actorId), others = items.filter((i) => i.record.authorId !== actorId);
   return {
     toFix: mine.filter((i) => i.record.reviewState === 'changes_requested').map((i) => { const e = [...i.audit].reverse().find((x) => x.to === 'changes_requested' && x.from !== x.to); return item(i.record, e ? `${e.actor}: ${e.reason}` : ''); }),
@@ -199,12 +204,22 @@ export const FORM_TEMPLATES = [
   { id: 'teaching', label: 'Teaching idea', kind: 'teaching', tags: ['teaching'], capabilities: ['core2d'],
     hints: { summary: 'How the idea is explained', parts: '', props: '', source: 'Original, or the cited source' },
     checklist: ['state the learning objective', 'link what it teaches', 'invent no syllabus or exam claims', 'record the licence'] },
+  { id: 'model', label: '3D model (GLB)', kind: 'object', tags: ['3d-model'], capabilities: ['spatial3d'],
+    hints: { summary: 'What the model is, which axis is up and which is forward, and one real size', parts: 'wheel:axle, handle:graspSurface, base:support', props: 'length 1.2 m', source: 'Who modelled it, with which tool, and under which licence' },
+    checklist: ['attach a self-contained .glb (no external files)', 'state units, up and forward axes', 'give one real reference dimension', 'name parts and anchors', 'no ripped game or product assets'] },
+  { id: 'motion', label: 'Motion clip', kind: 'action', tags: ['motion-clip'], capabilities: ['rig1'],
+    hints: { summary: 'What the motion does, how long it lasts and how it starts and ends', parts: '', props: 'duration 2 s', source: 'Own recording or animation, or the licence' },
+    checklist: ['give the duration', 'declare the rig under compatibility', 'state precondition and postcondition', 'no identifiable person without recorded consent'] },
+  { id: 'flow', label: 'Material or flow cache', kind: 'material', tags: ['flow-cache'], capabilities: ['core2d'],
+    hints: { summary: 'Which substance, how it was produced, and whether it is simulated or illustrative', parts: '', props: 'duration 3 s', source: 'Tool and settings, or the licence' },
+    checklist: ['say how it was generated', 'give units and duration', 'label illustrative results as illustrative', 'record the licence'] },
 ] as const;
 
-export interface SimilarRecord { key: string; name: string; why: 'same image' | 'similar name' }
+export interface SimilarRecord { key: string; name: string; why: 'same image' | 'similar image' | 'similar name' }
 const tokens = (v: string): Set<string> => new Set(v.toLowerCase().split(/[^a-z0-9]+/).filter(Boolean));
 /** Suggestions for a reviewer, never a decision. Pass only records this identity may already see. Identical names are found by the store itself. */
-export function similarRecords(records: readonly KnowledgeRecord[], q: { name: string; aliases?: readonly string[]; digests?: readonly string[]; recordId?: string }): SimilarRecord[] {
+export function similarRecords(records: readonly KnowledgeRecord[], q: { name: string; aliases?: readonly string[]; digests?: readonly string[]; recordId?: string }, hashOf?: (digest: string) => bigint | undefined): SimilarRecord[] {
+  const hashes = hashOf ? (q.digests ?? []).map(hashOf).filter((h): h is bigint => h !== undefined) : [];
   const mine = [q.name, ...(q.aliases ?? [])].map(tokens).filter((t) => t.size);
   const digests = new Set(q.digests ?? []);
   const out = new Map<string, SimilarRecord>();
@@ -215,12 +230,12 @@ export function similarRecords(records: readonly KnowledgeRecord[], q: { name: s
       const shared = [...own].filter((t) => other.has(t)).length;
       return shared >= 2 && shared / (own.size + other.size - shared) >= 0.5;
     }));
-    if (sameImage || similar) out.set(r.recordId, { key: keyOf(r), name: r.name, why: sameImage ? 'same image' : 'similar name' });
+    const nearImage = !sameImage && hashes.length > 0 && (r.representations ?? []).some((x) => { const h = x.assetDigest === undefined ? undefined : hashOf!(x.assetDigest); return h !== undefined && hashes.some((own) => hamming(own, h) <= NEAR_IMAGE_BITS); });
+    if (sameImage || nearImage || similar) out.set(r.recordId, { key: keyOf(r), name: r.name, why: sameImage ? 'same image' : nearImage ? 'similar image' : 'similar name' });
   }
   return [...out.values()].slice(0, 20);
 }
 
-export interface EffortEntry { key: string; reviewer: string; minutes: number; at: string }
 export const MAX_REVIEW_MINUTES = 600;
 /** Effort: submissions needed per approved revision (audit trail) and the minutes reviewers chose to report. Unreported time is not estimated. */
 export function reviewEffort(items: readonly AuditedRecord[], entries: readonly EffortEntry[]): { rounds: { approvedRevisions: number; average: number | null }; minutes: { reports: number; total: number; byReviewer: Record<string, number> } } {

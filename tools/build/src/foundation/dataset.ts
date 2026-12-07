@@ -11,7 +11,9 @@ import type { Rights } from './store.js';
 
 export const DATASET_FORMAT = 'vession.intelligence.dataset/1';
 export interface DatasetInput { record: KnowledgeRecord; rights: (Rights & { consent?: { obtained?: boolean; trainingConsent?: boolean } }) | null }
-export interface DatasetEntry { key: string; digest: string; kind: string; family: string; split: 'train' | 'eval'; license: string; creator: string; labels: { kind: string; domain: string; tags: string[]; capabilities: string[] }; lineage: string[]; factStatus: string }
+export interface DatasetEntry { key: string; digest: string; kind: string; family: string; split: 'train' | 'eval'; license: string; creator: string; labels: { kind: string; domain: string; tags: string[]; capabilities: string[] }; lineage: string[]; factStatus: string; assets: string[] }
+export type PriorSplit = 'train' | 'eval' | 'quarantined';
+export interface DatasetOptions { /** Splits fixed by earlier released versions, by record id. */ prior?: ReadonlyMap<string, PriorSplit>; /** Whether an attached asset may be trained on. */ assetOk?: (digest: string) => boolean; nearDuplicate?: number }
 export interface DatasetManifest {
   format: typeof DATASET_FORMAT; version: number; entries: DatasetEntry[]; families: number; counts: { train: number; eval: number; total: number }; excluded: Record<string, number>;
   leakage: { crossSplitFamilies: number; crossSplitNearDuplicates: number }; heldOutReserved: boolean; manifestSha256: string;
@@ -32,9 +34,16 @@ export function eligibleForTraining(i: DatasetInput, nowIso: string): string | u
   return undefined;
 }
 
-export function buildDatasetManifest(inputs: readonly DatasetInput[], nowIso: string, nearDuplicate = 0.8): DatasetManifest {
+export const assetDigests = (r: KnowledgeRecord): string[] => [...new Set((r.representations ?? []).map((x) => x.assetDigest).filter((d): d is string => typeof d === 'string'))].sort();
+
+export function buildDatasetManifest(inputs: readonly DatasetInput[], nowIso: string, options: DatasetOptions = {}): DatasetManifest {
+  return buildDataset(inputs, nowIso, options).manifest;
+}
+
+export function buildDataset(inputs: readonly DatasetInput[], nowIso: string, options: DatasetOptions = {}): { manifest: DatasetManifest; quarantinedIds: string[] } {
+  const nearDuplicate = options.nearDuplicate ?? 0.8, prior = options.prior ?? new Map<string, PriorSplit>();
   const excluded: Record<string, number> = {}, ok: DatasetInput[] = [];
-  for (const i of inputs) { const why = eligibleForTraining(i, nowIso); if (why) excluded[why] = (excluded[why] ?? 0) + 1; else ok.push(i); }
+  for (const i of inputs) { const why = eligibleForTraining(i, nowIso) ?? (options.assetOk && !assetDigests(i.record).every(options.assetOk) ? 'asset-rights' : undefined); if (why) excluded[why] = (excluded[why] ?? 0) + 1; else ok.push(i); }
   ok.sort((a, b) => refKey(a.record.recordId, a.record.revision).localeCompare(refKey(b.record.recordId, b.record.revision)));
   // union-find over id (all revisions of an id share a family), relations among eligible records, and near-duplicate name/tag overlap
   const parent = new Map<string, string>(); const find = (x: string): string => { let p = parent.get(x) ?? x; if (p !== x) { p = find(p); parent.set(x, p); } return p; };
@@ -47,17 +56,39 @@ export function buildDatasetManifest(inputs: readonly DatasetInput[], nowIso: st
   const uniq = [...ids].sort(); const bags = new Map(uniq.map((id) => [id, bag((ok.find((i) => i.record.recordId === id) as DatasetInput).record)]));
   const nearPairs: [string, string][] = [];
   for (let a = 0; a < uniq.length; a++) for (let b = a + 1; b < uniq.length; b++) { const x = uniq[a] as string, y = uniq[b] as string; if (jaccard(bags.get(x) as Set<string>, bags.get(y) as Set<string>) >= nearDuplicate) { nearPairs.push([x, y]); union(x, y); } }
-  const entries: DatasetEntry[] = ok.map((i) => {
+  // A record keeps its split across versions. A family that would join train and held-out data is quarantined, and stays so.
+  const earlier = new Map<string, Set<PriorSplit>>();
+  for (const i of ok) {
+    const family = find(i.record.recordId), seen = earlier.get(family) ?? new Set<PriorSplit>();
+    for (const id of [i.record.recordId, ...i.record.relations.filter((x) => x.type !== 'corrects').map((x) => x.targetId)]) { const s = prior.get(id); if (s) seen.add(s); }
+    earlier.set(family, seen);
+  }
+  const conflicted = (family: string): boolean => { const s = earlier.get(family)!; return s.has('quarantined') || s.size > 1; };
+  const quarantinedIds = uniq.filter((id) => conflicted(find(id)));
+  const kept = ok.filter((i) => !conflicted(find(i.record.recordId)));
+  if (kept.length < ok.length) excluded['split-conflict'] = ok.length - kept.length;
+  const entries: DatasetEntry[] = kept.map((i) => {
     const r = i.record, family = find(r.recordId);
-    return { key: refKey(r.recordId, r.revision), digest: revisionId(r), kind: r.kind, family, split: splitOf(family), license: i.rights?.license ?? '', creator: i.rights?.creator ?? '',
+    return { key: refKey(r.recordId, r.revision), digest: revisionId(r), kind: r.kind, family, split: ([...earlier.get(family)!][0] as 'train' | 'eval' | undefined) ?? splitOf(family), assets: assetDigests(r), license: i.rights?.license ?? '', creator: i.rights?.creator ?? '',
       labels: { kind: r.kind, domain: r.domain, tags: [...r.tags].sort(), capabilities: [...r.capabilities].sort() }, lineage: r.relations.filter((x) => x.type === 'derivedFrom').map((x) => refKey(x.targetId, x.targetRevision)).sort(), factStatus: r.factStatus };
   });
   const fam = new Map<string, Set<string>>(); for (const e of entries) { const s = fam.get(e.family) ?? new Set(); s.add(e.split); fam.set(e.family, s); }
   const splitOfId = new Map(entries.map((e) => [e.key.split('@')[0] as string, e.split]));
   const body = { format: DATASET_FORMAT as typeof DATASET_FORMAT, version: 1, entries };
   const train = entries.filter((e) => e.split === 'train').length;
-  return { ...body, families: fam.size, counts: { train, eval: entries.length - train, total: entries.length }, excluded,
-    leakage: { crossSplitFamilies: [...fam.values()].filter((s) => s.size > 1).length, crossSplitNearDuplicates: nearPairs.filter(([a, b]) => splitOfId.get(a) !== splitOfId.get(b)).length },
+  return { quarantinedIds, manifest: { ...body, families: fam.size, counts: { train, eval: entries.length - train, total: entries.length }, excluded,
+    leakage: { crossSplitFamilies: [...fam.values()].filter((s) => s.size > 1).length, crossSplitNearDuplicates: nearPairs.filter(([a, b]) => splitOfId.has(a) && splitOfId.has(b) && splitOfId.get(a) !== splitOfId.get(b)).length },
     heldOutReserved: entries.some((e) => e.split === 'eval'), manifestSha256: createHash('sha256').update(JSON.stringify(body)).digest('hex'),
-    note: 'private manifest: pins exact revisions and digests; carries no record bodies, assets or rights evidence; exclusions are counts only; nothing is trained or promoted automatically' };
+    note: 'private manifest: pins exact revisions and digests; carries no record bodies, assets or rights evidence; exclusions are counts only; nothing is trained or promoted automatically' } };
+}
+
+export interface DatasetVersion { version: number; parent: number | null; at: string; by: string; note: string; manifest: DatasetManifest; quarantinedIds: string[] }
+/** Splits already fixed by released versions. Quarantine is permanent. */
+export function priorSplits(versions: readonly DatasetVersion[]): Map<string, PriorSplit> {
+  const out = new Map<string, PriorSplit>();
+  for (const v of versions) {
+    for (const e of v.manifest.entries) { const id = e.key.split('@')[0]!; if (out.get(id) !== 'quarantined') out.set(id, e.split); }
+    for (const id of v.quarantinedIds) out.set(id, 'quarantined');
+  }
+  return out;
 }

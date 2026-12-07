@@ -32,3 +32,11 @@ The manifest now excludes `synthetic-demo` records (category `synthetic`) and pu
 - Fixed: editing in the form dropped action metadata and unshown body fields. Fixed: Studio and Console processes each cached the store and could overwrite each other; every request now re-reads it. Write requests now take a lock file in the store folder (`foundation/lock.ts`, one machine only; a lock left by a dead process expires after 15 s; a busy store answers 503). A shared deployment still needs a transactional store.
 - No wire, capability or golden change. Evidence: `i14-studio-browser.mjs` 31/31 (headless, temporary store, synthetic records), `tools/build` tests 164/164.
 - NOT RUN: real contributors or data, 10+ concurrent users, real authentication, touch, screen reader, usability review. Review cost is reported minutes only, not money.
+
+## Remaining I14 functions (2026-12-07, KAI decisions)
+- Cost: owner-entered INR hourly rate (default plus per person); each review stores the rate then in force; rejected, sent-back and repeat reviews count; totals by approved record, family, contributor, reviewer and bank; owner only; "Not configured" without a rate. No payroll.
+- Near-duplicate PNG: 64-bit dHash, at most 6 differing bits, suggestion only.
+- Dataset versions: immutable files; a record keeps its split; a family joining train and held-out data is quarantined permanently; records whose attached files are not approved with training permission are excluded; versions report entries no longer eligible.
+- Also: 3D model, motion and flow-cache templates; simple view; `/daily`, `/provenance`, `/impact`, `/asset/derive`, `/correction/outcome`; assignment priority.
+- Private store only: no wire, capability or golden change; no shared runtime, compiler, protocol or encoder file touched.
+- Limits: dataset and rates files are local to one machine; split history does not follow near-duplicates of records that have left the dataset. Browser run of the new screens and new test cases are NOT RUN (tests owed).

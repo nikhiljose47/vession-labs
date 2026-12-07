@@ -5,7 +5,7 @@ import { KINDS, type KnowledgeRecord } from '../src/foundation/knowledge.js';
 const record = (recordId: string, name: string, extra: Partial<KnowledgeRecord> = {}): KnowledgeRecord => ({ recordId, revision: 1, name, aliases: [], ...extra }) as KnowledgeRecord;
 
 it('offers image, rig and material templates that fill in no facts', () => {
-  expect(FORM_TEMPLATES.map((t) => t.id)).toEqual(['image', 'rig', 'material', 'components', 'properties', 'action', 'pose', 'interaction', 'environment', 'teaching']);
+  expect(FORM_TEMPLATES.map((t) => t.id)).toEqual(['image', 'rig', 'material', 'components', 'properties', 'action', 'pose', 'interaction', 'environment', 'teaching', 'model', 'motion', 'flow']);
   for (const t of FORM_TEMPLATES) expect(KINDS).toContain(t.kind);
   expect(Object.keys(FORM_TEMPLATES[0])).not.toContain('rights');
 });

@@ -2,17 +2,19 @@
  *  ONE authorization path: this layer only establishes WHO the caller is (local dev header+roster, or a verified provider token + contributor registry) and hands a Principal to
  *  F09 SecureService (records, review gates, tenancy) and an Actor to F07 AssetAccess (assets). It holds no raw store and makes no policy decision of its own.
  *  Local developer identity is a header convenience, not authentication, and is refused when VESSION_ENV=production or when an auth provider is configured. */
-import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { AssetAccess } from './asset-access.js';
 import { AssetError } from './assets.js';
 import { AuthError, UserRegistry, type AuthProvider } from './auth.js';
 import { KINDS, type KnowledgeRecord, completeness, publicProjection, validateRecord , mapToRuntime } from './knowledge.js';
-import { MAX_IMPORT_ROWS, approvalStats, checkImportRows, computeMetrics, correctionList, workQueue, diffRecords, diffRights, kindGuidance, providersOk, validAssignment, FORM_TEMPLATES, MAX_REVIEW_MINUTES, reviewEffort, similarRecords, type Assignment, type EffortEntry } from './studio-ops.js';
+import { MAX_IMPORT_ROWS, approvalStats, checkImportRows, computeMetrics, correctionList, workQueue, diffRecords, diffRights, kindGuidance, providersOk, validAssignment, FORM_TEMPLATES, MAX_REVIEW_MINUTES, reviewEffort, similarRecords, PRIORITIES, type Assignment, type Priority } from './studio-ops.js';
+import { checkRates, costReport, dailyView, familyIndex, rateFor, NO_RATES, type CorrectionOutcome, type EffortEntry, type Rates } from './studio-insight.js';
+import { dHash } from './image-hash.js';
 import { appendFileSync } from 'node:fs';
 import { BusyError, withDirLock } from './lock.js';
 import { checkCorrectionInput, requestDigest, retrieveForRequest, SYNTHETIC_TAG } from './retrieval.js';
-import { buildDatasetManifest } from './dataset.js';
+import { assetDigests, buildDataset, eligibleForTraining, priorSplits, type DatasetVersion } from './dataset.js';
 import { groundRequest, PURPOSES, RetrievalIndex, type Purpose } from './graph-retrieval.js';
 import { refKey, type RelType } from './knowledge.js';
 import { compatibilityFromRig, type SceneRig } from './compatibility.js';
@@ -47,6 +49,8 @@ export class IntelService {
   /** I13 cache; keyed by snapshot + purpose + permissions, so approvals and revocations can never be served stale. */
   private readonly groundIndex = new RetrievalIndex();
   private readonly usersPath: string;
+  /** Content addressed, so a hash never changes for a digest. */
+  private readonly imageHashes = new Map<string, bigint | undefined>();
   private readonly dir: string;
   private readonly auth?: AuthProvider;
 
@@ -144,11 +148,24 @@ export class IntelService {
     }
     if (method === 'GET' && path === '/asset/playback') return this.playback(actor, query);
     if (!actor.roles.some((r) => r !== 'public')) return bad('forbidden: this identity has no role in the workspace', 403);
+    const full = () => S.list(p, TENANT).map((r) => S.detail(p, TENANT, r.key)).map((d) => ({ record: d.record, rights: d.rights, audit: d.audit as AuditEvent[] }));
+    const hashOf = (digest: string): bigint | undefined => {
+      if (!this.imageHashes.has(digest)) {
+        try { this.imageHashes.set(digest, dHash(this.assets.readPrivate(S.assetActor(p, TENANT), TENANT, digest))); } catch { return undefined; }
+      }
+      return this.imageHashes.get(digest);
+    };
+    const minutesGiven = b.minutes === undefined || b.minutes === '' ? undefined : Number(b.minutes);
+    const badMinutes = minutesGiven !== undefined && !(Number.isInteger(minutesGiven) && minutesGiven >= 1 && minutesGiven <= MAX_REVIEW_MINUTES);
+    const spent = (outcome: NonNullable<EffortEntry['outcome']>): void => {
+      if (minutesGiven === undefined) return;
+      writeFileSync(join(this.dir, 'review-effort.json'), JSON.stringify([...this.effort(), { key, reviewer: actor.id, minutes: minutesGiven, at: new Date().toISOString(), rateInr: rateFor(this.rates(), actor.id), outcome, category: 'review' }]));
+    };
     if (method === 'GET' && path === '/dashboard') return ok(S.dashboard(p, TENANT));
     if (method === 'GET' && path === '/records') return ok({ records: S.list(p, TENANT).map((r) => ({ ...r, version: 0 })) });
     if (method === 'GET' && path === '/record') return ok(S.detail(p, TENANT, key));
     if (method === 'GET' && path === '/revisions') return ok({ revisions: S.revisions(p, TENANT, String(query.get('id') ?? '')) });
-    if (method === 'POST' && path === '/duplicates') return ok({ similar: similarRecords(S.list(p, TENANT).map((r) => S.detail(p, TENANT, r.key).record), { name: String(b.name ?? ''), aliases: Array.isArray(b.aliases) ? b.aliases.map(String) : [], recordId: String(b.recordId ?? '') }), candidates: S.duplicates(p, TENANT, String(b.name ?? ''), Array.isArray(b.aliases) ? b.aliases.map(String) : [], String(b.recordId ?? '')) });
+    if (method === 'POST' && path === '/duplicates') return ok({ similar: similarRecords(full().map((d) => d.record), { name: String(b.name ?? ''), aliases: Array.isArray(b.aliases) ? b.aliases.map(String) : [], recordId: String(b.recordId ?? ''), digests: Array.isArray(b.digests) ? b.digests.map(String).slice(0, 8) : [] }, hashOf), candidates: S.duplicates(p, TENANT, String(b.name ?? ''), Array.isArray(b.aliases) ? b.aliases.map(String) : [], String(b.recordId ?? '')) });
     if (method === 'POST' && path === '/validate') return ok({ errors: validateRecord({ ...(b.record as object), authorId: actor.id, reviewState: 'draft', reviewerIds: [] }) });
     if (method === 'POST' && path === '/draft') return ok(S.createDraft(p, TENANT, b.record as KnowledgeRecord, String(b.submissionId ?? '')));
     if (method === 'POST' && path === '/update' && !providersOk((b.rights as { providers?: unknown } | undefined)?.providers)) return bad('rights.providers must list up to 10 provider ids');
@@ -172,7 +189,13 @@ export class IntelService {
         const digests = (S.detail(p, TENANT, key).record.representations ?? []).map((r) => r.assetDigest).filter((d): d is string => typeof d === 'string');
         return ok({ revoke: S.revoke(p, TENANT, key, reason, ver, digests) });
       }
-      if (['submitted', 'in_review', 'changes_requested', 'rejected'].includes(to)) return ok({ version: S.advance(p, TENANT, key, to as 'submitted', reason, ver) });
+      if (['submitted', 'in_review', 'changes_requested', 'rejected'].includes(to)) {
+        const decision = to === 'changes_requested' || to === 'rejected';
+        if (decision && badMinutes) return bad(`minutes must be a whole number from 1 to ${MAX_REVIEW_MINUTES}`);
+        const version = S.advance(p, TENANT, key, to as 'submitted', reason, ver);
+        if (decision) spent(to === 'rejected' ? 'reject' : 'changes_requested');
+        return ok({ version });
+      }
       return bad('transition not available', 400);
     }
     if (method === 'POST' && path === '/risk') {
@@ -182,10 +205,9 @@ export class IntelService {
     }
     if (method === 'POST' && path === '/review') {
       const r = (b.rubric ?? {}) as Partial<Record<RubricItem, boolean>>;
-      const minutes = b.minutes === undefined || b.minutes === '' ? undefined : Number(b.minutes);
-      if (minutes !== undefined && !(Number.isInteger(minutes) && minutes >= 1 && minutes <= MAX_REVIEW_MINUTES)) return bad(`minutes must be a whole number from 1 to ${MAX_REVIEW_MINUTES}`);
+      if (badMinutes) return bad(`minutes must be a whole number from 1 to ${MAX_REVIEW_MINUTES}`);
       S.review(p, TENANT, key, { verdict: b.verdict === 'reject' ? 'reject' : 'approve', rubric: r, evidenceKind: b.evidenceKind === 'observed' ? 'observed' : 'illustrative', note: String(b.note ?? ''), specialist: b.specialist === true });
-      if (minutes !== undefined) writeFileSync(join(this.dir, 'review-effort.json'), JSON.stringify([...this.effort(), { key, reviewer: actor.id, minutes, at: new Date().toISOString() }].slice(-10_000)));
+      spent(b.verdict === 'reject' ? 'reject' : 'approve');
       return ok({ recorded: true });
     }
     if (!actor.roles.some((r) => r !== 'public')) return bad('forbidden: this identity has no role in the workspace', 403);
@@ -213,7 +235,7 @@ export class IntelService {
       const rec = { recordId: id, revision: 1, schemaVersion: 1, kind, name: String(b.name || base).slice(0, 200), aliases: [], tags: [], domain: String(b.domain || 'general').slice(0, 60), language: 'en', provenanceRefs: [String(b.source || 'unknown').slice(0, 200)], reviewState: 'draft', authorId: actor.id, reviewerIds: [], createdAt: new Date().toISOString(), factStatus: 'unknown', capabilities: ['core2d'], relations: [], params: [], parts: [], body: {} } as KnowledgeRecord;
       const d = S.createDraft(p, TENANT, rec, `img-${m.digest.slice(0, 16)}-${id}`);
       const v = S.updateDraft(p, TENANT, d.key, { representations: [{ variantId: `ref-${m.digest.slice(0, 8)}`, mediaClass: m.mediaType === 'image/png' ? 'raster-image' : 'glb', assetDigest: m.digest, partMap: {} }] }, d.version, b.rights as Rights);
-      const similar = similarRecords(S.list(p, TENANT).map((r) => S.detail(p, TENANT, r.key).record), { name: rec.name, digests: [m.digest], recordId: id });
+      const similar = similarRecords(full().map((d) => d.record), { name: rec.name, digests: [m.digest], recordId: id }, hashOf);
       return ok({ key: d.key, version: v, digest: m.digest, similar });
     }
     if (method === 'POST' && path === '/duplicate') { // new draft from an existing record or template; representations keep the same asset digest (no bytes are copied)
@@ -269,7 +291,13 @@ export class IntelService {
     if (method === 'GET' && (path === '/corrections' || path === '/stats' || path === '/queue')) { // I14 read-only views over what this identity may already see
       if (path === '/stats' && !actor.roles.some((r) => r === 'owner' || r === 'reviewer' || r === 'publisher' || r === 'evaluator')) return bad('forbidden', 403);
       const items = S.list(p, TENANT).map((r) => S.detail(p, TENANT, r.key)).map((d) => ({ record: d.record, audit: d.audit as AuditEvent[] }));
-      if (path === '/corrections') return ok(correctionList(items));
+      if (path === '/corrections') {
+        const list = correctionList(items), outcomes = this.outcomes(), applied = new Map<string, number>();
+        for (const k of this.appliedCorrections()) applied.set(k, (applied.get(k) ?? 0) + 1);
+        const approver = (k: string): string => items.find((i) => `${i.record.recordId}@${i.record.revision}` === k)?.audit.find((e) => e.to === 'approved' && e.from !== e.to)?.actor ?? '';
+        const seen = (k: string, result: string): number => outcomes.filter((o) => o.key === k && o.result === result).length;
+        return ok({ ...list, rows: list.rows.map((r) => ({ ...r, timesApplied: applied.get(r.key) ?? 0, fixed: seen(r.key, 'fixed'), recurred: seen(r.key, 'recurred'), approvedBy: approver(r.key) })) });
+      }
       return ok(path === '/stats' ? { ...approvalStats(items), effort: reviewEffort(items, this.effort()) } : workQueue(items, actor.id, actor.roles));
     }
     if (method === 'GET' && path === '/metrics') {
@@ -283,11 +311,13 @@ export class IntelService {
       if (b.close) { const a = list.find((x) => x.id === String(b.close)); if (!a) return bad('no such assignment', 404); a.status = 'done'; this.saveAssignments(list); return ok({ assignment: a }); }
       const v = validAssignment(b); if (v.error) return bad(v.error);
       if (list.filter((x) => x.status === 'open').length >= 200) return bad('too many open assignments; close some first');
-      const a: Assignment = { id: `a${Date.now().toString(36)}${list.length}`, family: v.family!, assignee: v.assignee!, note: v.note ?? '', createdBy: actor.id, createdAt: new Date().toISOString(), status: 'open' };
+      const priority = ((PRIORITIES as readonly string[]).includes(String(b.priority)) ? b.priority : 'normal') as Priority;
+      const a: Assignment = { priority, id: `a${Date.now().toString(36)}${list.length}`, family: v.family!, assignee: v.assignee!, note: v.note ?? '', createdBy: actor.id, createdAt: new Date().toISOString(), status: 'open' };
       list.push(a); this.saveAssignments(list); return ok({ assignment: a });
     }
     if (method === 'GET' && path === '/assignments') { // owner sees all; everyone else only their own. Progress counts the assignee's own records in that family (tag or domain).
-      const all = this.assignments().filter((a) => actor.roles.includes('owner') || a.assignee === actor.id);
+      const rank = (a: Assignment): number => PRIORITIES.indexOf(a.priority ?? 'normal');
+      const all = this.assignments().filter((a) => actor.roles.includes('owner') || a.assignee === actor.id).sort((x, y) => rank(x) - rank(y));
       const recs = S.list(p, TENANT).map((r) => S.detail(p, TENANT, r.key).record);
       return ok({ assignments: all.map((a) => { const mine = recs.filter((r) => r.authorId === a.assignee && (r.domain === a.family || r.tags.includes(a.family))); const byState: Record<string, number> = {}; for (const r of mine) byState[r.reviewState] = (byState[r.reviewState] ?? 0) + 1; return { ...a, progress: byState }; }) });
     }
@@ -295,13 +325,92 @@ export class IntelService {
       const mode = (['2d', '3d', 'auto'].includes(String(b.mode)) ? b.mode : 'auto') as Mode;
       if (b.use === 'training' && !mayTrain(actor)) return bad('owner or evaluator only', 403);
       const r = retrieveForRequest((q) => this.secure.retrieve(p, TENANT, q), { text: String(b.text ?? ''), mode, use: (USES as string[]).includes(String(b.use)) ? (b.use as Use) : 'reference', ...(b.provider ? { provider: String(b.provider) } : {}), limit: Number(b.limit) || 5, excludeSynthetic: true });
-      this.logUse('retrieve', r.trace);
+      this.logUse('retrieve', r.trace, r.corrections.map((c) => c.key));
       return ok({ decision: r.decision, reason: r.reason, items: r.items.map((i) => ({ key: `${i.record.recordId}@${i.record.revision}`, name: i.record.name, score: i.score, why: i.why, projected2d: i.projected2d, related: i.related })), corrections: r.corrections, trace: actor.roles.includes('owner') ? r.trace : { ...r.trace, omitted: {} }, publicTrace: { ...r.publicTrace, omittedByCategory: actor.roles.includes('owner') ? r.publicTrace.omittedByCategory : {} } });
     }
-    if (method === 'GET' && path === '/dataset') { // I14: private training manifest; owner/evaluator only; writes nothing, trains nothing
-      if (!actor.roles.includes('owner') && !actor.roles.includes('evaluator')) return bad('owner or evaluator only', 403);
-      const inputs = S.list(p, TENANT).map((r) => S.detail(p, TENANT, r.key)).map((d) => ({ record: d.record, rights: d.rights }));
-      return ok(buildDatasetManifest(inputs, new Date().toISOString()));
+    if (path === '/dataset' || path.startsWith('/dataset/')) { // I14: private training manifests; owner/evaluator read, owner releases; trains nothing
+      if (!mayTrain(actor)) return bad('owner or evaluator only', 403);
+      const aa = S.assetActor(p, TENANT), now = new Date().toISOString(), versions = this.datasetVersions();
+      const assetOk = (digest: string): boolean => {
+        try { const m = this.assets.inspect(aa, TENANT, digest); return (m.state === 'approved' || m.state === 'published') && m.rights.permittedUses.includes('training'); } catch { return false; }
+      };
+      const inputs = full().map((d) => ({ record: d.record, rights: d.rights }));
+      const current = () => buildDataset(inputs, now, { prior: priorSplits(versions), assetOk });
+      if (method === 'GET' && path === '/dataset') return ok(current().manifest);
+      if (method === 'GET' && path === '/dataset/versions') {
+        const eligible = new Set(inputs.filter((i) => !eligibleForTraining(i, now) && assetDigests(i.record).every(assetOk)).map((i) => refKey(i.record.recordId, i.record.revision)));
+        return ok({ versions: versions.map((v, n) => {
+          const keys = v.manifest.entries.map((e) => e.key), before = new Set(versions[n - 1]?.manifest.entries.map((e) => e.key) ?? []);
+          return { version: v.version, parent: v.parent, at: v.at, by: v.by, note: v.note, sha256: v.manifest.manifestSha256, counts: v.manifest.counts, added: keys.filter((k) => !before.has(k)), removed: [...before].filter((k) => !keys.includes(k)), noLongerEligible: keys.filter((k) => !eligible.has(k)) };
+        }) });
+      }
+      if (method === 'GET' && path === '/dataset/version') {
+        const v = versions.find((x) => x.version === Number(query.get('n')));
+        return v ? ok(v) : bad('no such dataset version', 404);
+      }
+      if (method === 'POST' && path === '/dataset/release') {
+        if (!actor.roles.includes('owner')) return bad('owner only', 403);
+        const note = String(b.note ?? '').trim().slice(0, 300), built = current(), last = versions.at(-1);
+        if (!note) return bad('say why this version is released');
+        if (!built.manifest.entries.length) return bad('nothing is eligible; no version was written');
+        if (last && last.manifest.manifestSha256 === built.manifest.manifestSha256) return bad(`unchanged since version ${last.version}; no version was written`, 409);
+        const v: DatasetVersion = { version: (last?.version ?? 0) + 1, parent: last?.version ?? null, at: now, by: actor.id, note, ...built };
+        mkdirSync(join(this.dir, 'datasets'), { recursive: true });
+        writeFileSync(join(this.dir, 'datasets', `v${String(v.version).padStart(5, '0')}.json`), JSON.stringify(v), { flag: 'wx' });
+        return ok({ version: v.version, sha256: v.manifest.manifestSha256, counts: v.manifest.counts });
+      }
+      return bad('not found', 404);
+    }
+    if (method === 'POST' && path === '/correction/outcome') { // did an approved correction actually help the next time?
+      if (!actor.roles.some((r) => r === 'owner' || r === 'reviewer' || r === 'evaluator')) return bad('forbidden', 403);
+      const r = S.detail(p, TENANT, key).record;
+      if (r.kind !== 'correction' || !['approved', 'published'].includes(r.reviewState)) return bad('outcomes are recorded for approved or published corrections only');
+      if (b.result !== 'fixed' && b.result !== 'recurred') return bad('result must be fixed or recurred');
+      const note = String(b.note ?? '').trim().slice(0, 300);
+      if (!note) return bad('say what you observed');
+      writeFileSync(join(this.dir, 'correction-outcomes.json'), JSON.stringify([...this.outcomes(), { key, result: b.result, note, by: actor.id, at: new Date().toISOString() }]));
+      return ok({ recorded: true });
+    }
+    if (path === '/rates' || path === '/costs' || path === '/daily') { // money and the whole-team view are owner only
+      if (!actor.roles.includes('owner')) return bad('owner only', 403);
+      if (method === 'GET' && path === '/rates') return ok(this.rates());
+      if (method === 'POST' && path === '/rates') {
+        const r = checkRates(b);
+        if (!r.rates) return bad(r.error ?? 'invalid rates');
+        writeFileSync(join(this.dir, 'review-rates.json'), JSON.stringify(r.rates));
+        return ok(r.rates);
+      }
+      if (method === 'GET' && path === '/costs') {
+        const items = full();
+        return ok(costReport(items, this.effort(), familyIndex(items.map((i) => i.record))));
+      }
+      if (method === 'GET' && path === '/daily') {
+        const rates = this.rates();
+        return ok(dailyView(full(), this.assignments(), this.roster() ?? {}, new Date().toISOString(), rates.defaultInr !== null || Object.keys(rates.byPerson).length > 0));
+      }
+      return bad('not found', 404);
+    }
+    if (method === 'GET' && path === '/provenance') { // where each attached file came from, what was derived from it and who else uses it
+      const aa = S.assetActor(p, TENANT), record = S.detail(p, TENANT, key).record, all = full().map((d) => d.record), stored = this.assets.list(aa, TENANT);
+      const seesEvidence = actor.roles.some((r) => r === 'owner' || r === 'reviewer');
+      return ok({ key, assets: assetDigests(record).flatMap((digest) => {
+        const m = stored.find((x) => x.digest === digest);
+        if (!m) return [];
+        return [{ digest, state: m.state, mediaType: m.mediaType, source: m.provenance?.source ?? m.source, creator: m.provenance?.creator ?? m.rights.creator, ...(seesEvidence ? { evidence: m.provenance?.evidence ?? m.rights.evidence } : {}), tool: m.provenance?.tool ?? null, submittedBy: m.submittedBy ?? null, permittedUses: m.rights.permittedUses, originDigest: m.originDigest ?? null, derivatives: stored.filter((x) => x.originDigest === digest).map((x) => ({ digest: x.digest, representation: x.representation ?? 'original', state: x.state })), usedBy: all.filter((r) => assetDigests(r).includes(digest)).map((r) => refKey(r.recordId, r.revision)).filter((k) => k !== key) }];
+      }), similar: similarRecords(all, { name: record.name, aliases: record.aliases, recordId: record.recordId, digests: assetDigests(record) }, hashOf) });
+    }
+    if (method === 'GET' && path === '/impact') { // what a revocation touches
+      if (!actor.roles.some((r) => r === 'owner' || r === 'reviewer' || r === 'publisher')) return bad('forbidden', 403);
+      const record = S.detail(p, TENANT, key).record;
+      return ok({ key, datasetVersions: this.datasetVersions().filter((v) => v.manifest.entries.some((e) => e.key === key)).map((v) => v.version), timesSelected: this.usedKeys().filter((k) => k === key).length, referencedBy: full().map((d) => d.record).filter((r) => r.relations.some((x) => x.targetId === record.recordId && x.targetRevision === record.revision)).map((r) => refKey(r.recordId, r.revision)), assets: assetDigests(record) });
+    }
+    if (method === 'POST' && path === '/asset/derive') {
+      const rep = String(b.representation), origin = String(b.digest ?? '');
+      if (!['low', 'medium', 'high', 'collision-proxy', 'placeholder'].includes(rep)) return bad('representation must be low, medium, high, collision-proxy or placeholder');
+      const tool = String(b.tool ?? '').trim().slice(0, 80), toolVersion = String(b.toolVersion ?? '').trim().slice(0, 40);
+      if (!tool) return bad('name the tool that made the derivative');
+      const m = this.assets.derive(S.assetActor(p, TENANT), TENANT, origin, Buffer.from(String(b.base64 ?? ''), 'base64'), { representation: rep as 'low', tool, toolVersion });
+      return ok({ digest: m.digest, state: m.state, originDigest: m.originDigest, representation: m.representation });
     }
     if (method === 'POST' && path === '/ground') { // I13: purpose-scoped hybrid retrieval, bounded graph, affordances, pinned grounding projection. No provider, asset, bank or embedding is touched.
       const mode = (['2d', '3d', 'auto'].includes(String(b.mode)) ? b.mode : 'auto') as Mode;
@@ -312,7 +421,7 @@ export class IntelService {
       // Shape-checked by classifyRig; a malformed rig makes every rig-dependent motion INCOMPATIBLE.
       const rig = typeof b.rig === 'object' && b.rig !== null && JSON.stringify(b.rig).length <= 8000 ? (b.rig as SceneRig) : undefined;
       const r = groundRequest((q) => this.secure.retrieve(p, TENANT, q), { actorPurposes, budget, ...(rig ? { rig } : {}), ...(b.language ? { language: String(b.language).slice(0, 16) } : {}), ...(b.kind ? { kind: String(b.kind).slice(0, 32) } : {}), ...(strs(b.relations) ? { relations: strs(b.relations) as RelType[] } : {}), text: String(b.text ?? ''), mode, purpose, ...(b.provider ? { provider: String(b.provider) } : {}), ...(b.profile ? { profile: String(b.profile) } : {}), ...(strs(b.roles) ? { roles: strs(b.roles) as string[] } : {}), ...(strs(b.materials) ? { materials: strs(b.materials) as string[] } : {}), ...(strs(b.anchors) ? { anchors: strs(b.anchors) as string[] } : {}), limit: Number(b.limit) || 5 }, { index: this.groundIndex, excludeSynthetic: true });
-      this.logUse('ground', { requestId: r.evidence.resultDigest.slice(0, 16), decision: r.decision, selected: r.evidence.pinned });
+      this.logUse('ground', { requestId: r.evidence.resultDigest.slice(0, 16), decision: r.decision, selected: r.evidence.pinned }, r.corrections.map((c) => c.key));
       // Omitted/blocked totals reveal that forbidden records exist: owner only.
       return ok(actor.roles.includes('owner') ? r : { ...r, trace: { ...r.trace, omitted: {} } });
     }
@@ -342,7 +451,7 @@ export class IntelService {
   private promptFor(p: Principal, b: Record<string, unknown>, mode: Mode, profile: ReturnType<typeof routeRequest>, provider = MANUAL) {
     const rr = retrieveForRequest((q) => this.secure.retrieve(p, TENANT, q), { text: String(b.text ?? ''), mode, use: 'external-provider', provider, limit: 5, excludeSynthetic: true });
     const hits = rr.items.map((i) => i.record), trace = rr.trace;
-    this.logUse('prompt', rr.trace);
+    this.logUse('prompt', rr.trace, rr.corrections.map((c) => c.key));
     const built = buildScopedPrompt({ text: String(b.text ?? ''), mode }, profile, [...hits.map((h) => publicProjection(h)), ...rr.corrections.map((c) => ({ recordId: c.key, revision: 0, name: 'approved correction', body: { errorClass: c.errorClass, reason: c.reason, corrects: c.targets } }))]);
     const omitted = rr.trace.omitted;
     const fb = (profile as { fallback?: string }).fallback;
@@ -357,11 +466,23 @@ export class IntelService {
   }
 
   private effort(): EffortEntry[] { try { return JSON.parse(readFileSync(join(this.dir, 'review-effort.json'), 'utf8')) as EffortEntry[]; } catch { return []; } }
+  private readJson<T>(file: string, fallback: T): T { try { return JSON.parse(readFileSync(join(this.dir, file), 'utf8')) as T; } catch { return fallback; } }
+  private rates(): Rates { return this.readJson('review-rates.json', NO_RATES); }
+  private outcomes(): CorrectionOutcome[] { return this.readJson<CorrectionOutcome[]>('correction-outcomes.json', []); }
+  private appliedCorrections(): string[] {
+    try { return readFileSync(join(this.dir, 'retrieval-log.jsonl'), 'utf8').split('\n').filter(Boolean).flatMap((l) => (JSON.parse(l) as { corrections?: string[] }).corrections ?? []); } catch { return []; }
+  }
+  /** Released versions are immutable files; a damaged one stops the request rather than silently losing split history. */
+  private datasetVersions(): DatasetVersion[] {
+    const dir = join(this.dir, 'datasets');
+    if (!existsSync(dir)) return [];
+    return readdirSync(dir).filter((f) => /^v\d{5}\.json$/.test(f)).sort().map((f) => JSON.parse(readFileSync(join(dir, f), 'utf8')) as DatasetVersion);
+  }
   private assignments(): Assignment[] { try { return JSON.parse(readFileSync(join(this.dir, 'assignments.json'), 'utf8')) as Assignment[]; } catch { return []; } }
   private saveAssignments(a: Assignment[]): void { writeFileSync(join(this.dir, 'assignments.json'), JSON.stringify(a, null, 1)); }
   /** Private, id-only reuse log: which approved revisions were selected, when, by which route. No request text, no actor. */
-  private logUse(route: string, t: { requestId: string; decision: string; selected: string[] }): void {
-    try { appendFileSync(join(this.dir, 'retrieval-log.jsonl'), JSON.stringify({ at: new Date().toISOString(), route, requestId: t.requestId, decision: t.decision, selected: t.selected }) + '\n'); } catch { /* reuse metrics are best-effort */ }
+  private logUse(route: string, t: { requestId: string; decision: string; selected: string[] }, corrections: string[] = []): void {
+    try { appendFileSync(join(this.dir, 'retrieval-log.jsonl'), JSON.stringify({ at: new Date().toISOString(), route, requestId: t.requestId, decision: t.decision, selected: t.selected, corrections }) + '\n'); } catch { /* reuse metrics are best-effort */ }
   }
   private usedKeys(): string[] {
     const keys: string[] = [];

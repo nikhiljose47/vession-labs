@@ -141,10 +141,13 @@ export class BlobStore {
   allows(digest: string, use: Use): boolean { return this.manifest(digest).rights.permittedUses.includes(use); }
 
   /** Register a derived playable variant of an origin. Rights inherit as an intersection (never widen); new variant starts quarantined; variant IDs are immutable. */
-  addVariant(originDigest: string, bytes: Uint8Array, v: { representation: AssetRepresentation; tool: string; toolVersion: string; semanticParts?: string[] }): AssetManifest {
+  addVariant(originDigest: string, bytes: Uint8Array, v: { representation: AssetRepresentation; tool: string; toolVersion: string; semanticParts?: string[]; submittedBy?: string }): AssetManifest {
     const origin = this.manifest(originDigest);
+    if (origin.state === 'revoked') throw new AssetError('revoked', 'a revoked asset cannot be derived from');
+    const existing = this.adapter.getManifest(sha(bytes));
+    if (existing && existing.originDigest !== originDigest) throw new AssetError('variant', 'these bytes are already stored as a separate asset');
     if (v.semanticParts && origin.semanticParts && origin.semanticParts.some((p) => !v.semanticParts?.includes(p))) throw new AssetError('semantic', 'variant drops required semantic anchors; refusing');
-    const m = this.ingest(bytes, { source: `derived from ${originDigest}`, rights: origin.rights, semanticRef: origin.semanticRef, semanticParts: v.semanticParts ?? origin.semanticParts, provenance: { source: origin.source, creator: origin.rights.creator, evidence: origin.rights.evidence, tool: v.tool, toolVersion: v.toolVersion } });
+    const m = this.ingest(bytes, { submittedBy: v.submittedBy, source: `derived from ${originDigest}`, rights: origin.rights, semanticRef: origin.semanticRef, semanticParts: v.semanticParts ?? origin.semanticParts, provenance: { source: origin.source, creator: origin.rights.creator, evidence: origin.rights.evidence, tool: v.tool, toolVersion: v.toolVersion } });
     if (m.digest === originDigest) throw new AssetError('variant', 'variant bytes identical to origin');
     if (m.originDigest && m.originDigest !== originDigest) throw new AssetError('variant', 'variant ID is immutable; digest already belongs to another origin');
     m.originDigest = originDigest; m.representation = v.representation; m.variantId = `${originDigest.slice(0, 12)}:${v.representation}:${m.digest.slice(0, 12)}`;

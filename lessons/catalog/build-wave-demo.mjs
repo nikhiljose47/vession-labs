@@ -21,7 +21,7 @@ const events = [
   ...solid('back', [1.62, 0.22, 0.03], [0, -0.03, -0.37]),
   ...solid('left', [0.03, 0.22, 0.72], [-0.82, -0.03, 0]),
   { tick: 0, op: 'SPATIAL_OBJECT', id: 'water', generator: 'MODEL', version: 4, params: [1, um(1), TRIANGLES], parent: null, transform: [0, 0, 0, 0, 0, 0, 1000, 1000, 1000] },
-  { tick: 0, op: 'SPATIAL_MATERIAL', id: 'water', preset: 'PLASTIC', rgb: 0x2f7fd0, finish: [0, 300, 1000] },
+  { tick: 0, op: 'SPATIAL_MATERIAL', id: 'water', preset: 'PLASTIC', rgb: 0x2f7fd0, finish: [300, 0, 1000] },
   { tick: 0, op: 'SPATIAL_LABEL', id: 'water', text: 'A travelling wave: follow one crest', duration: 40 },
   { tick: 40, op: 'SPATIAL_LABEL', id: 'water', text: 'Drawn shape only, not a water simulation', duration: 40 },
 ].map((e, i) => [e, i]).sort((a, b) => a[0].tick - b[0].tick || a[1] - b[1]).map((x) => x[0]);

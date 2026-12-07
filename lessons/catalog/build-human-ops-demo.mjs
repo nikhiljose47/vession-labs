@@ -52,7 +52,7 @@ for (const [name, sc] of Object.entries(scenarios)) {
       { tick: 0, op: 'SPATIAL_CAMERA', projection: 'PERSPECTIVE', eye: um3([1.3, 1.5, 2.3]), lookAt: um3([0, 1.1, 0.25]), lens: 400 },
       { tick: 0, op: 'SPATIAL_ENVIRONMENT', environment: 'STUDIO', sky: null, settings: [850, 0] },
       { tick: 0, op: 'SPATIAL_OBJECT', id: 'floor', generator: 'BOX', version: 1, params: um3([4, 0.02, 4]), parent: null, transform: [0, um(-0.01), 0, 0, 0, 0, 1000, 1000, 1000] },
-      { tick: 0, op: 'SPATIAL_MATERIAL', id: 'floor', preset: 'MATTE', rgb: 0xcfd6df, finish: [0, 800, 1000] },
+      { tick: 0, op: 'SPATIAL_MATERIAL', id: 'floor', preset: 'MATTE', rgb: 0xcfd6df, finish: [900, 0, 1000] },
       ...sc.objects(),
       { tick: 0, op: 'SPATIAL_OBJECT', id: 'person', generator: 'MODEL', version: 3, params: [1, um(fit), glb.triangles, glb.joints], parent: null, transform: [...um3(centre), 0, 0, 0, 1000, 1000, 1000] },
       ...(baked ? [{ tick: 0, op: 'SPATIAL_TRACK', id: 'person', track: 'CLIP', duration: END, params: [0, 1000, 0, 0] }] : []),

@@ -113,6 +113,7 @@ Existing decisions remain in [docs/decisions](decisions/). The supplied agent ru
 - I14: write requests to the Intelligence store are serialised across processes by a lock file (one machine only; ADR 0092). Reported by vession-labs-10: tools/build 165/165, Studio browser 31/31, 10 processes x 5 writes kept 50/50.
 - I15/I16 tour (2026-12-07, experimental): `lessons/catalog/build-intermediate-tour.mjs` joins the fixtures into one 211.9 s, 21-scene lesson (64.8 KB, 1.88 MB assets); cube camera now shows the full body. `i16-tour-browser.mjs` 5/5 in headless Edge and Chrome (software WebGL), `i16-browser.mjs` 31/31. NOT RUN: devices, human review.
 - I15 pipeline leg (2026-12-07): `docs/amateur/examples/i15-pipeline.mjs` 9/9 on a temporary store with synthetic records: contribution, independent review, publication, retrieval, compile, headless playback, correction to a new revision, revocation. A deterministic stand-in author reads the record from the real scoped prompt; no AI model was called.
+- I15 viewing pass (2026-12-07, experimental): `lessons/catalog/build-i15-experiences.mjs` builds `x-handling|cube|valve|soft|vehicle|mechanism` and now the tour (251.3 s, 24 scenes, 77 KB lesson, 1.98 MB assets). `i15-metrics.mjs` 9/9 bundles: cold mount 0.5-2.5 s, transfer 0.9-3.6 MB, seek median 33-546 ms (worst 939 ms), replay to start up to 2.5 s (tour), playback frame median 17-33 ms. `x-valve` and `x-cube` exported to 720p MP4. Headless desktop only. Mirror-like floors were a `finish` order mistake ([roughness, metalness, opacity]). NOT RUN: devices, human review, live provider, pasted external reply.
 
 ## Intermediate consolidation status (2026-12-07)
 
@@ -134,7 +135,7 @@ Full check on the consolidated tree: 1738 tests passed, 1 skipped, catalog 50/50
 | I12 | PARTIAL | vitest, `?bundle=regions` seeks | terrain, navigation, collision proxies, per-region lighting; memory and frame cost not measured |
 | I13 | COMPLETE (local) | vitest, proofs | synthetic data only |
 | I14 | PARTIAL | vitest, Studio browser 36/36 | no real login or contributors; distribution tracking merged (see Consolidation); its tests are owed |
-| I15 | PARTIAL | eight fixtures, tour, pipeline 9/9 | live provider, pasted external reply, per-fixture network figures, several fixtures under 30 s, human review |
+| I15 | PARTIAL | eight fixtures, six 34-72 s experiences, 251 s tour, per-bundle load/seek/replay figures, MP4 export, pipeline 9/9 | live provider, pasted external reply, devices, human review |
 | I16 | PARTIAL | check, I16 bundles 32/32, Angular 20 consumer 7/7, Node import of 12 entry points | devices, touch, screen reader, real SSR render |
 | I17 | COMPLETE | this table | none |
 

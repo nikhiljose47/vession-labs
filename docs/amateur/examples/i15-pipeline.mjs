@@ -99,7 +99,7 @@ check('the lesson carries no record id, rights evidence or author name', ![ID, M
 const s = new BrowserSession(findBrowser(), { gpu: true }); await s.start(); await s.resize(1100, 900);
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 mkdirSync('local/i15', { recursive: true });
-await s.navigate('http://127.0.0.1:4173/?bundle=pipeline-r1');
+await s.navigate(`http://127.0.0.1:${process.env.VESSION_DEMO_PORT ?? 4173}/?bundle=pipeline-r1`);
 for (let i = 0; i < 60 && !(await s.evaluate('!!window.__player')); i++) await sleep(300);
 await sleep(4000);
 const shot = async (t) => { await s.evaluate(`window.__player.seek(${t})`); await sleep(2000); const png = await s.screenshot(); writeFileSync(`local/i15/pipeline-${t}s.png`, png); return png; };

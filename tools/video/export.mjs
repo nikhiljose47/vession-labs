@@ -208,7 +208,7 @@ html,body{margin:0;padding:0;width:${width}px;height:${height}px;overflow:hidden
 *{transition:none!important;animation:none!important;caret-color:transparent}
 ${cinematic ? '[data-vp-interactive],#player :focus,#player :focus-visible{outline:none!important}#player .vp-spatial-ring{display:none!important}#player [data-vp-picked]:not(.vp-demo-pick){stroke:none!important}' : ''}
 </style>
-<script type="importmap">{"imports":{"katex":"/node_modules/katex/dist/katex.mjs","three":"/node_modules/three/build/three.module.js","three/addons/":"/node_modules/three/examples/jsm/","@vession/codec":"/packages/codec/dist/index.js","@vession/player":"/packages/player/dist/index.js","@vession/runtime":"/packages/runtime/dist/index.js","@vession/protocol":"/packages/protocol/dist/index.js","@vession/gpu3d":"/packages/gpu3d/dist/index.js"}}</script>
+<script type="importmap">{"imports":{"katex":"/node_modules/katex/dist/katex.mjs","three":"/node_modules/three/build/three.module.js","three/addons/":"/node_modules/three/examples/jsm/","@vession/codec":"/packages/codec/dist/index.js","@vession/player":"/packages/player/dist/index.js","@vession/runtime":"/packages/runtime/dist/index.js","@vession/runtime/spatial":"/packages/runtime/dist/spatial/index.js","@vession/runtime/deform":"/packages/runtime/dist/deform/index.js","@vession/runtime/cloth":"/packages/runtime/dist/cloth/index.js","@vession/runtime/regions":"/packages/runtime/dist/world/regions.js","@vession/runtime/world":"/packages/runtime/dist/world/index.js","@vession/protocol":"/packages/protocol/dist/index.js","@vession/gpu3d":"/packages/gpu3d/dist/index.js"}}</script>
 <div id="player"></div><div id="card" hidden></div><div id="pointer" hidden></div><script type="module" src="/page.js"></script>`;
 }
 
@@ -242,11 +242,14 @@ async function start() {
     }
     return { gpuAvailable: mod.gpuAvailable, GpuSpatialRenderer: Native };
   };
-  const player = mountPlayer(host, lesson, { reducedMotion: false, resolveImageAsset: asset, resolveModelAsset: asset, ...(gpu ? { loadGpu } : {}), ...(query.get('clip') === '1' ? { clipSpatialToBoard: true } : {}) });
+  const player = mountPlayer(host, lesson, { reducedMotion: false, resolveImageAsset: asset, resolveModelAsset: asset, ...(gpu ? { loadGpu } : {}),
+    // Optional runtime modules: the player imports one only when this lesson names that kind of asset.
+    loadDeform: () => import('@vession/runtime/deform'), loadCloth: () => import('@vession/runtime/cloth'), clothProfile: 'desktop', loadRegions: () => import('@vession/runtime/regions'), regionProfile: 'desktop', ...(query.get('clip') === '1' ? { clipSpatialToBoard: true } : {}) });
   let completed = null;
   host.addEventListener('interaction', (e) => { if (e.detail.how === 'completed') completed = e.detail.interactionId; });
   await document.fonts.ready;
-  const busy = () => player.pendingImageUrls.size + player.pendingModels.size > 0 || player.gpuState === 'loading'
+  const busy = () => player.pendingImageUrls.size + player.pendingModels.size > 0 || player.gpuState === 'loading' || player.regionState === 'loading'
+    || [...player.deformState.values(), ...player.clothState.values()].includes('loading')
     || [...(player.gpu?.models?.entries?.values() ?? [])].some((m) => m.state === 'loading');
   const settle = async () => {
     await paint();

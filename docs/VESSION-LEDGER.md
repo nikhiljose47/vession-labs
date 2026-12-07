@@ -113,3 +113,44 @@ Existing decisions remain in [docs/decisions](decisions/). The supplied agent ru
 - I14: write requests to the Intelligence store are serialised across processes by a lock file (one machine only; ADR 0092). Reported by vession-labs-10: tools/build 165/165, Studio browser 31/31, 10 processes x 5 writes kept 50/50.
 - I15/I16 tour (2026-12-07, experimental): `lessons/catalog/build-intermediate-tour.mjs` joins the fixtures into one 211.9 s, 21-scene lesson (64.8 KB, 1.88 MB assets); cube camera now shows the full body. `i16-tour-browser.mjs` 5/5 in headless Edge and Chrome (software WebGL), `i16-browser.mjs` 31/31. NOT RUN: devices, human review.
 - I15 pipeline leg (2026-12-07): `docs/amateur/examples/i15-pipeline.mjs` 9/9 on a temporary store with synthetic records: contribution, independent review, publication, retrieval, compile, headless playback, correction to a new revision, revocation. A deterministic stand-in author reads the record from the real scoped prompt; no AI model was called.
+
+## Intermediate consolidation status (2026-12-07)
+
+Full check on the consolidated tree: 1738 tests passed, 1 skipped, catalog 50/50. The run stopped at the stale capability evidence; the file was regenerated and the two remaining steps passed (release gate 32/32). Two earlier attempts had 5 s timeouts on a loaded 7.7 GB machine.
+
+| ID | Owner | Status | Evidence / open |
+|---|---|---|---|
+| I01 | Core | PASS | main reconciled; Amateur merged at 0bdf467; owner decisions 2026-12-06 |
+| I02 | Core | PASS | ADR 0087; intent.test.ts, compile gate |
+| I03 | Core | PASS | route-trace + cold headless network: 2D requests nothing optional, basic 3D only gpu3d; 615 B of hooks stay in the static entry by design |
+| I04 | A | PARTIAL | 34/34 proof, world-solvers.test.ts, carry plays in browser; AABB/sphere, translation only; drop/slider/door not watched in a browser |
+| I05 | A | PARTIAL | 45/45 proof, vehicle-cube.test.ts, mechanism plays; vehicle never watched in a browser |
+| I06 | B | PARTIAL | 36/36 proof, vitest; schematic box-limbed figure; retarget/robot fixture not visually reviewed |
+| I07 | B | PASS (bounded) | cube hold/turn/regrip and valve; contact under 5 mm; full body now framed; no finger physics or balance |
+| I08 | B/core | PASS (bounded) | planner and execution through real adapters (action-exec.test.ts); ADR 0093, 0099 |
+| I09 | C | PARTIAL | live cloth and cached towel play; no automatic cached fallback; devices not run |
+| I10 | C | PARTIAL | recorded spray and cached wave drawn from .ves; live particles are not on main (patch waiting for an owner decision) |
+| I11 | All | PASS (recorded) | carry (A+B), valve (A+B), towel with rigid ball (A+B+C), spray; live coupling is a demo host only |
+| I12 | Core/asset | PARTIAL | region streaming plays and tears down; level of detail covered by unit test only; memory and frame cost per region not measured |
+| I13 | Data/core | PASS (local) | retrieval, graph, rights, revocation; synthetic data; no pgvector or private cloud |
+| I14 | vession-labs-10 | PARTIAL | templates, queue, corrections, lineage, reported review minutes, write lock; no real auth or contributor data, no image near-duplicates, no money cost |
+| I15 | KAI | PARTIAL | eight fixtures, 211.9 s tour, pipeline 9/9, one MP4 export; live provider NOT RUN, no pasted external reply validated, several fixtures under 30 s, human review NOT RUN |
+| I16 | KAI | PARTIAL | see gates; G11 NOT RUN |
+| I17 | Core | PASS | this table |
+
+| Gate | Status | Evidence / open |
+|---|---|---|
+| G01 prerequisite | PASS | I01 reconciliation; ADRs 0087-0101 |
+| G02 compatibility | PASS | goldens and unsupported-capability rejection inside the 1738-test run; existing 2D and 3D bundles play and seek |
+| G03 selective route | PASS | bundler graph, cold headless network and module counters; provider calls 0 |
+| G04 rigid | PASS (bounded) | contact and constraint proofs, gear mechanism, cube state; vehicle not watched |
+| G05 articulated | PASS (bounded) | prepared two-turn solve (R U undone by U' R'), 54/54 stickers home; not a general solver |
+| G06 deformable | PARTIAL | live cloth and cached media with replay; particles recorded only; no automatic cached fallback |
+| G07 coupled | PASS (recorded) | real adapters recorded onto one timeline; repeat seeks identical |
+| G08 world | PARTIAL | region transitions and teardown observed; level-of-detail switch by unit test only |
+| G09 private intelligence | PASS (local) | i15-pipeline.mjs 9/9 and Studio browser 31/31; synthetic records, stand-in author, no AI model |
+| G10 clean host | PASS (headless) | Angular 20.3 consumer from fresh tarballs on fed4d35 package sources (unchanged since); SSR NOT RUN |
+| G11 devices | NOT RUN | no phone, touch, screen reader or measured device; desktop headless figures only |
+| G12 governance | PARTIAL | checks, ADRs, evidence and release log current; earlier finding of 4 low KaTeX advisories stands; no new vulnerability audit; 28 catalog licence/view warnings |
+
+Tour on this desktop, headless Edge and Chrome with a software GPU: mount 1.1-1.6 s cold, about 1.0 MB transferred, seek median 23-34 ms (worst 0.55 s), frame median 50 ms, JS heap 18-21 MB. Not device figures.

@@ -12,4 +12,6 @@ with the hand following the committed grip point, through a new additive `path` 
 
 **Limits.** A held body does not collide with static bodies; one hand; authored path; recording, not live interaction; no finger physics.
 
-**NOT RUN.** Vitest cases for hold, carry and `path` anchors (owed), browser playback of `carry`, devices, human review.
+**Verified later (2026-12-07).** `world-carry.test.ts` (hold, carry), `world-solvers.test.ts` (fall, contact, budget refusal); `carry` plays in headless browsers (`i16-browser.mjs`).
+
+**NOT RUN.** Devices, human review.

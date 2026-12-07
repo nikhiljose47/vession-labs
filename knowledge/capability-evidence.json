@@ -457,6 +457,7 @@
         "packages/authoring/test/semantic-validation.test.ts",
         "packages/authoring/test/spatial-gpu.test.ts",
         "packages/authoring/test/spatial-wire.test.ts",
+        "packages/protocol/test/intent.test.ts",
         "packages/runtime/test/world-clock.test.ts"
       ],
       "fixtures": []

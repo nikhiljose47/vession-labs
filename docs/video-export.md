@@ -19,6 +19,7 @@ Call `node tools/video/export.mjs <lesson.ves> --out <file.mp4> [options]` with 
 
 ## Behaviour and limits
 
+- Cached deformation, live cloth (desktop profile) and region streaming (desktop profile) are loaded when the lesson names them.
 - Each playback frame is the player seeked to its lesson time. Sampling is deterministic; encoded bytes differ across
   encoders and machines.
 - Sizes: short side 720, 1080, 1440 or 2160. The board is laid out with a 720 px short side and scaled; portrait and

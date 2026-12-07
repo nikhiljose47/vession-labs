@@ -26,3 +26,6 @@ export * from './action-planner.js';
 export * from './action-proof.js';
 export * from './action-exec.js';
 export * from './action-lower.js';
+export * from './embedding.js';
+export * from './extraction.js';
+export * from './contributor.js';

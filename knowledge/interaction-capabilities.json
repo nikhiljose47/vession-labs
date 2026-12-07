@@ -689,6 +689,13 @@
     "what": "Asset kind 8 (vession.coupling1): the lesson declares rigid bodies, arms that follow them and an optional world-coupled cloth; the player runs them on the lesson clock with exact replay. The cloth's listed student inputs work through the host API setClothInput. A lesson may list bounded hinge-angle or kinematic-position inputs for setCoupledInput, and let an arm release an unreachable target (couplingrelease event, no re-grip).",
     "limits": "One-way only (rigid, then arms, then cloth); no reaction forces or finger physics. At most one coupled world per lesson, 10 s per coupled scene, one cloth, four arms. A host must opt in with loadCoupling; otherwise only the lesson's recorded tracks play and the cloth is not shown. A driven hinge turns at most 2 rad/s; no torque control. A released arm returns to the rig's rest pose; the object it held is unaffected. No INTERACT mode and no built-in control, so a host must provide the keyboard route."
   },
+  "spatialMeshoptModels": {
+    "status": "IMPLEMENTED",
+    "capability": "meshopt1",
+    "tested": "Experimental. packages/runtime/test/meshopt-glb.test.ts and a headless-Chrome run (tools/quality/ad13-proof.mjs). Hardware GPU, mobile decode time, memory and human visual review NOT RUN.",
+    "what": "A model asset with mime model/gltf-binary+meshopt is expanded after hash verification by a host-supplied decoder, then drawn like any model.",
+    "limits": "A host must supply loadMeshopt and resolveModelAsset, otherwise the lesson is refused. Expanded size at most 20 MB. No KTX2 texture compression (ADR 0113)."
+  },
   "spatialLiveParticles": {
     "status": "IMPLEMENTED",
     "capability": "particles1",

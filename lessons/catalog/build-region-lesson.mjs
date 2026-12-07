@@ -6,15 +6,20 @@ import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { createHash } from 'node:crypto';
 import { carRecipe, compile, lightingPreset, sampledTrack } from '../../packages/authoring/dist/index.js';
 
-const OUT = 'local/audio/export/regions';
+// `--meshopt` (AD13, ADR 0113) compresses every model; the lesson then requires `meshopt1`.
+const MESHOPT = process.argv.includes('--meshopt');
+const { optimize } = MESHOPT ? await import('../../tools/assets/optimize-glb.mjs') : {};
+const OUT = `local/audio/export/regions${MESHOPT ? '-meshopt' : ''}`;
 const manifest = JSON.parse(await readFile('local/regions/manifest.json', 'utf8'));
 const um = (v) => Math.round(v * 1e6);
 const sha = (b) => createHash('sha256').update(b).digest('hex');
 
 const files = []; // lesson asset id = position + 1
 const assetFor = async (hash) => {
-  const found = files.findIndex((f) => f.sha === hash); if (found >= 0) return found + 1;
-  files.push({ sha: hash, id: `model${files.length + 1}`, kind: 3, bytes: new Uint8Array(await readFile(`local/regions/assets/${hash}`)), mime: 'model/gltf-binary' });
+  const found = files.findIndex((f) => f.origin === hash); if (found >= 0) return found + 1;
+  const plain = new Uint8Array(await readFile(`local/regions/assets/${hash}`));
+  const bytes = MESHOPT ? (await optimize(plain, 1)).bytes : plain;
+  files.push({ origin: hash, sha: sha(bytes), id: `model${files.length + 1}`, kind: 3, bytes, mime: MESHOPT ? 'model/gltf-binary+meshopt' : 'model/gltf-binary' });
   return files.length;
 };
 const declaration = { format: 'vession.regions1', version: 1, regions: [] };
@@ -53,7 +58,7 @@ const source = { schemaVersion: 1, metadata: { lessonId: 'regions', revision: 1,
   main: ['s'], scenes: [{ id: 's', title: 'Three places', durationTicks: D, view: [1280, 720], events }], questions: [], simulations: [], narration: [],
   assets: files.map((f) => ({ id: f.id, kind: f.kind, sha256: f.sha, sizeBytes: f.bytes.length, mime: f.mime, width: 0, height: 0, durationTicks: 0, alt: null })) };
 const out = compile(JSON.stringify(source)); if (!out.bytes) throw new Error(JSON.stringify(out.diagnostics.filter((d) => d.severity === 'error').slice(0, 4)));
-await mkdir('local/lessons', { recursive: true }); await writeFile(`local/lessons/${source.metadata.lessonId}.json`, JSON.stringify(source)); // read by build-intermediate-tour.mjs
+if (!MESHOPT) await mkdir('local/lessons', { recursive: true }); if (!MESHOPT) await writeFile(`local/lessons/${source.metadata.lessonId}.json`, JSON.stringify(source)); // read by build-intermediate-tour.mjs
 await mkdir(`${OUT}/assets`, { recursive: true });
 await writeFile(`${OUT}/lesson.ves`, out.bytes);
 for (const f of files) await writeFile(`${OUT}/assets/${f.sha}`, f.bytes);

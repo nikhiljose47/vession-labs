@@ -13,8 +13,9 @@ import type * as Regions from '@vession/runtime/regions';
 import type * as Particles from '@vession/runtime/particles';
 import type * as Cloth from '@vession/runtime/cloth';
 import type * as Coupling from '@vession/runtime/coupling';
+import type { MeshoptDecoderLike } from '@vession/runtime/meshopt';
 import { ensureSimulationModule, ledger, prepareLesson, sampleObject, type GlbModel } from '@vession/runtime';
-import { ObjectType, AssetKind, SpatialGenerator, type CborValue } from '@vession/protocol';
+import { ObjectType, AssetKind, SpatialGenerator, MESHOPT_MIME, VessionError, type CborValue } from '@vession/protocol';
 import type { ClientState } from './client-api.js';
 
 let nextPlayerId = 0;
@@ -121,6 +122,9 @@ export interface PlayerOptions {
   /** Optional region streaming (ADR 0100, capability `regions1`): only the current region's models and its neighbours' are fetched, at a level of detail
    *  that fits `regionProfile`, through `resolveModelAsset` and verified against the lesson's SHA-256. Absent, every model of the lesson loads as usual. */
   loadRegions?: () => Promise<typeof Regions>;
+  /** AD13 (ADR 0113, capability `meshopt1`): the host's meshopt decoder, loaded only for a compressed model. A lesson that needs it
+   *  is refused when this or `resolveModelAsset` is absent: its geometry is never replaced by boxes. */
+  loadMeshopt?: () => Promise<MeshoptDecoderLike>;
   regionProfile?: Regions.RegionProfileId;
   /** Solver profile for live cloth, pinned for this player's lifetime so a replay is deterministic. Default `standard-mobile`. Unmeasured provisional budgets. */
   clothProfile?: 'low-mobile' | 'standard-mobile' | 'desktop';
@@ -201,6 +205,7 @@ export class VessionPlayer {
     groupsAt: (t, o) => this.particles?.groupsAt(t, o) ?? [],
   };
   private loadRegions: PlayerOptions['loadRegions'];
+  private loadMeshopt: PlayerOptions['loadMeshopt'];
   private regionProfile: Regions.RegionProfileId = 'standard-mobile';
   private regionBusy = false;
   private regionRun = 0;
@@ -296,6 +301,10 @@ export class VessionPlayer {
     this.controller = new PlaybackController(lesson);
     this.modelResolver = options.resolveModelAsset; this.loadDeform = options.loadDeform; this.loadCloth = options.loadCloth; this.loadParticles = options.loadParticles; this.loadCoupling = options.loadCoupling; this.clothProfile = options.clothProfile ?? 'standard-mobile';
     this.loadRegions = options.loadRegions;
+    this.loadMeshopt = options.loadMeshopt;
+    if (lesson.metadata.requiredCapabilities.includes('meshopt1') && !(options.loadMeshopt && options.resolveModelAsset)) {
+      throw new VessionError('UNSUPPORTED_CAPABILITY', '/metadata/requiredCapabilities', 'this lesson has compressed models and this host cannot decode them');
+    }
     this.regionProfile = options.regionProfile ?? (host.ownerDocument.defaultView?.matchMedia?.('(pointer: coarse)').matches ? 'standard-mobile' : 'desktop');
     this.loadGpu = options.loadGpu;
     this.loadWorld = options.loadWorld;
@@ -901,7 +910,7 @@ export class VessionPlayer {
           if (this.destroyed) return;
           if (!mod.gpuAvailable(this.host.ownerDocument)) throw new Error('WebGL 2 is not available');
           this.gpu = new mod.GpuSpatialRenderer(this.stage, {
-            ...(this.modelResolver ? { resolveModel: (id: number) => (this.regionBytes.has(id) ? Promise.resolve(this.regionBytes.get(id)!) : this.modelResolver!(id)) } : {}),
+            ...(this.modelResolver ? { resolveModel: (id: number) => (this.regionBytes.has(id) ? Promise.resolve(this.regionBytes.get(id)!) : (this.compressed(id) ? this.verifiedAsset(id) : this.modelResolver!(id))) } : {}),
             deformation: this.deformSource,
             media: this.mediaSource,
             onModelChange: () => this.drawCurrent(),
@@ -1727,7 +1736,17 @@ export class VessionPlayer {
     if (!asset || !bytes || bytes.byteLength !== asset.sizeBytes) throw new Error('Asset byte size mismatch');
     const hash = new Uint8Array(await this.window.crypto.subtle.digest('SHA-256', bytes.slice().buffer));
     if (hash.some((value, index) => value !== asset.sha256[index])) throw new Error('Asset hash mismatch');
-    return bytes;
+    return this.compressed(id) ? this.expand(bytes) : bytes;
+  }
+
+  private compressed(id: number): boolean {
+    return this.lesson.assets.some((a) => a.id === id && a.kind === AssetKind.MODEL && this.lesson.strings[a.mimeStringId] === MESHOPT_MIME);
+  }
+
+  /** Called only after the compressed bytes match the lesson's SHA-256. */
+  private async expand(bytes: Uint8Array): Promise<Uint8Array> {
+    const [{ decodeMeshoptGlb }, decoder] = await Promise.all([import('@vession/runtime/meshopt'), this.loadMeshopt!()]);
+    return decodeMeshoptGlb(bytes, decoder);
   }
 
   /** Follow the authored camera: load what the view needs, release what it left. Presentation only; the lesson's objects and state are unaffected. */
@@ -1816,7 +1835,9 @@ export class VessionPlayer {
         if (hash.length !== asset.sha256.length || hash.some((value, index) => value !== asset.sha256[index])) throw new Error('Model hash mismatch');
         const { extractGlbModel } = await import('@vession/runtime/spatial'); // ADR 0070 B: GLB parsing is loaded only when a model asset exists
         if (this.destroyed) return;
-        this.spatialModels.set(id, extractGlbModel(bytes, object.params[2]!));
+        const plain = this.compressed(id) ? await this.expand(bytes) : bytes;
+        if (this.destroyed) return;
+        this.spatialModels.set(id, extractGlbModel(plain, object.params[2]!));
         this.draw(this.controller.frame(this.nowMs()));
       } catch (error) {
         if (!this.destroyed) this.dispatch('asseterror', { assetId: id, message: error instanceof Error ? error.message : 'Model unavailable' });

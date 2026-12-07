@@ -4,7 +4,7 @@
 import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
-import { groundRequest, RetrievalIndex, type EmbeddingAdapter, type GraphRequest, type GroundResult } from './graph-retrieval.js';
+import { groundRequest, type RetrievalIndex, type EmbeddingAdapter, type GraphRequest, type GroundResult } from './graph-retrieval.js';
 import type { QueryFn } from './retrieval.js';
 
 export const EMBEDDING_MODEL = { id: 'Xenova/all-MiniLM-L6-v2', revision: '751bff37182d3f1213fa05d7196b954e230abad9', license: 'Apache-2.0', dtype: 'q8' } as const;

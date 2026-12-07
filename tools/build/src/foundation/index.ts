@@ -24,3 +24,4 @@ export * from './dataset.js';
 export * from './action-planner.js';
 export * from './action-proof.js';
 export * from './action-exec.js';
+export * from './action-lower.js';

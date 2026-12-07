@@ -1,13 +1,20 @@
 /** I08 proof: runs the planner against clearance obtained from I13 over the SYNTHETIC seed store (temporary; never a real store). Prints PASS/FAIL. */
 import { groundRequest } from './graph-retrieval.js';
-import { buildSeedStore } from './graph-seed.js';
-import { ACTION_CATALOG, demoScene, exportActionCatalog, planActions, replayCompiled, type PlanRequest } from './action-planner.js';
+import { approveSyntheticInto, buildSeedStore } from './graph-seed.js';
+import { SYNTHETIC_TAG } from './retrieval.js';
+import { ACTION_CATALOG, actionRecords, demoScene, exportActionCatalog, planActions, replayCompiled, type PlanRequest } from './action-planner.js';
 import { profileById } from './route.js';
 
 export function clearedFor(profile: string): Map<string, string> {
   const { store } = buildSeedStore();
   const g = groundRequest((q) => store.queryApproved(q), { text: 'syn-grasp-handwheel syn-turn-handwheel syn-cube-face-turn syn-drive syn-cloth-drape', mode: 'auto', profile, purpose: 'local-generation', limit: 10 });
-  return new Map(g.grounding.pinned.map((p) => [p.key.split('@')[0] as string, p.key]));
+  const cleared = new Map(g.grounding.pinned.map((p) => [p.key.split('@')[0] as string, p.key]));
+  // the moves and walking have no real reviewed record yet: synthetic copies, approved only inside this temporary store
+  const moves = actionRecords('synthetic-author', '2026-12-07T00:00:00Z').filter((r) => ['act-carry', 'act-place', 'act-push', 'act-pull', 'act-push-dynamic', 'act-pull-dynamic', 'act-walk'].includes(r.recordId));
+  approveSyntheticInto(store, moves.map((r) => ({ ...r, tags: [SYNTHETIC_TAG, ...r.tags], provenanceRefs: ['synthetic-demo'], sourceEvidence: ['SYNTHETIC DEMO: not real evidence'] })));
+  const m = groundRequest((q) => store.queryApproved(q), { text: moves.map((r) => r.recordId).join(' '), mode: 'auto', profile, purpose: 'local-generation', limit: 10 });
+  for (const p of m.grounding.pinned) if (p.key.startsWith('act-')) cleared.set(p.key.split('@')[0] as string, p.key);
+  return cleared;
 }
 export function runActionProof(print: (s: string) => void): boolean {
   let ok = true;
@@ -45,7 +52,7 @@ export function runActionProof(print: (s: string) => void): boolean {
   const bad = { ...a.actions[0]!, actionId: 'x.0' }, dup = { ...a.actions[0]!, actionId: 'reach.1' };
   check('conflicting writes (same channel, overlapping window) are rejected by the shared validator', replayCompiled([bad, dup], valve).failures.some((f) => /duplicate write/.test(f)));
   const ex = exportActionCatalog();
-  check('catalog export lists the supported subset (7 verified, 1 private-only) across valve, cube and vehicle families', ex.supportedSubset.length === 7 && ACTION_CATALOG.filter((t) => t.status === 'private-only').length === 1 && new Set(ACTION_CATALOG.flatMap((t) => t.objectFamilies)).size >= 3);
-  print('NOT RUN  runtime execution of any action (adapter wiring is I15); browser; human review of the motion; full npm run check');
+  check('catalog export lists the supported subset (14 verified, 1 private-only) across valve, cube, block and vehicle families', ex.supportedSubset.length === 14 && ACTION_CATALOG.filter((t) => t.status === 'private-only').length === 1 && new Set(ACTION_CATALOG.flatMap((t) => t.objectFamilies)).size >= 3);
+  print('NOT RUN  runtime execution in this proof (see executePlan); browser; human review of the motion; full npm run check');
   return ok;
 }

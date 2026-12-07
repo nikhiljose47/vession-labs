@@ -40,8 +40,8 @@ export function humanoidRig(o: HumanoidOptions = {}): RigSpec {
 }
 
 /** A different anatomy on purpose: a turret and three hinged links (no humanoid role names), so retargeting reports roles as unmapped instead of guessing. */
-export function robotArmRig(id = 'arm'): RigSpec {
-  return {
+export function robotArmRig(id = 'arm', o: { jaws?: boolean } = {}): RigSpec {
+  const arm: RigSpec = {
     id, revision: 1, representation: 'rigid-links', requiredRoles: ['base', 'turret', 'shoulder', 'elbow', 'wrist'],
     bones: [
       { id: 'base', role: 'base', pos: [0, 0, 0] },
@@ -51,6 +51,26 @@ export function robotArmRig(id = 'arm'): RigSpec {
       { id: 'wrist', role: 'wrist', parent: 'elbow', pos: [0, 0.35, 0], limit: hinge([0, 0, 1], -1.9, 1.9) },
     ],
     effectors: [{ id: 'gripper', bone: 'wrist', offset: [0, 0.12, 0], kind: 'grip' }],
+  };
+  if (o.jaws) for (const [side, sx] of [['A', 1], ['B', -1]] as const) arm.bones.push(
+    { id: `jaw${side}`, parent: 'wrist', pos: [sx * 0.045, 0.06, 0], limit: hinge([0, 0, 1], -0.6, 0.6) },
+    { id: `jawTip${side}`, parent: `jaw${side}`, pos: [0, 0.07, 0], limit: { kind: 'fixed' } },
+  );
+  return arm;
+}
+
+/** Authored two-step gait cycle (1 s): legs swing in opposition, arms counter-swing. Foot planting overrides the legs at the contact points. */
+export function walkClip(rig = 'human'): Clip {
+  const down = 1.4, swing = 0.35;
+  const arm = (side: number, a: number): Q => qmul(qx(a), qz(side * down));
+  return {
+    id: 'walk-cycle', revision: 1, rig, duration: 1, loop: true, rootMotion: 'in-place', provenance: 'original procedural clip authored for I08 (no captured data)',
+    roles: {
+      thighL: keys([[0, qx(0.3)], [0.5, qx(-0.4)], [1, qx(0.3)]]), thighR: keys([[0, qx(-0.4)], [0.5, qx(0.3)], [1, qx(-0.4)]]),
+      shinL: keys([[0, qx(0.2)], [0.5, qx(0.5)], [1, qx(0.2)]]), shinR: keys([[0, qx(0.5)], [0.5, qx(0.2)], [1, qx(0.5)]]),
+      upperArmL: keys([[0, arm(-1, swing)], [0.5, arm(-1, -swing)], [1, arm(-1, swing)]]), upperArmR: keys([[0, arm(1, -swing)], [0.5, arm(1, swing)], [1, arm(1, -swing)]]),
+      chest: keys([[0, qy(0.05)], [0.5, qy(-0.05)], [1, qy(0.05)]]),
+    },
   };
 }
 

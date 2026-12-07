@@ -14,3 +14,12 @@ None: no opcode, schema, registry, golden or protocol change (`validateActionPla
 
 ## Limits / NOT RUN
 "verified" means symbolically replayed against the shared validator only. No action is executed by the runtime world adapters (grasp, IK, rigid driver, cloth): wiring, a compile of a lesson carrying the plan, rendering and human review of motion belong to I15. Evidence ids resolve only to synthetic demo records here. No re-grip/solved-predicate step, no learned motion, no parallel scheduling (sequences are contiguous). Teaching beats/captions are not generated. External prompt/provider vocabulary hookup and returned-plan revalidation are not added. Full `npm run check` deferred. Tests: `tools/build/test/action-planner.test.ts`.
+
+## Amendment 2026-12-07: moves, composition, execution and lowering
+Added carry, place, push, pull (one adapter, `world/carry`: kinematic hold, not force-based) and an unavailable `walk`. `composePlans` schedules plan blocks so contending participants never overlap. `actionRecords` emits the catalog as DRAFT private-graph action records. `action-lower.ts` bakes an executed move into a schemaVersion 1 source with its `actionPlan` and compiles it. No wire, runtime or capability change. Robot arms stay unsupported (the interaction contract requires finger bones). NOT RUN: browser playback, devices, human review, new tests for the moves and composition, full `npm run check`.
+
+## Amendment 2026-12-07 (owner decisions): robot arm, walking, two push/pull modes
+- Shared runtime change (needs core-maintainer review before merge): in `world/interact.ts` finger preset and bones are optional on rigs without finger bones, with optional configurable `gripper` joints; rigs with fingers are validated as before. New `world/walk.ts` (authored gait clip, planted feet on a bounded height profile, straight line, pure function of the tick).
+- Kinematic push/pull is hand-guided and not physically simulated. `push-dynamic`/`pull-dynamic` use the existing rigid adapter (force, friction, mass, collision; no torque), human actor only.
+- Baked output uses existing tracks; walking travel is an object move track because playback drops model root translation (ADR 0081). Walking creates no rigid or deformable solver. No wire or capability change.
+- Evidence: demo builds six lessons; headless Edge/Chrome software WebGL 18/18. NOT RUN: devices, human review, new unit tests for walk, gripper, moves and composition.

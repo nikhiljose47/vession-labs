@@ -16,3 +16,4 @@ export * from './coupled-cloth.js';
 export * from './particles.js';
 export * from './regions.js';
 export * from './emitters.js';
+export * from './walk.js';

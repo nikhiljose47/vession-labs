@@ -18,7 +18,13 @@ export type AnchorMotion =
   | { kind: 'fixed'; pos: V3; rot: Q }
   | { kind: 'path'; /** [tick, position], ticks strictly increasing; linear between keys, held outside them */ keys: [number, V3][]; rot: Q }
   | { kind: 'orbit'; centre: V3; /** unit axis */ axis: V3; /** rest offset from the centre */ offset: V3; restRot: Q; /** [tick, degrees], ticks strictly increasing */ keys: [number, number][]; /** false: the grip keeps its orientation while the point travels (a hand does not have to turn with the object) */ followRot?: boolean };
-export interface GraspRoleDef { role: 'hold-base' | 'turn-face' | 'rim' | 'custom'; finger: FingerPreset; /** hand bone, finger and thumb bones the preset drives */ bones: { fingers: string; thumb: string } }
+/** One jaw (or other closing joint) of a nonhuman gripper: rotates about `axis` from `open` to `closed` radians as the grip scalar goes 0..1. */
+export interface GripperJoint { bone: string; axis: V3; open: number; closed: number }
+export interface GraspRoleDef {
+  role: 'hold-base' | 'turn-face' | 'rim' | 'custom';
+  /** finger preset and bones: REQUIRED on a rig with finger bones (humanoid), omitted on other articulated rigs */ finger?: FingerPreset; bones?: { fingers: string; thumb: string };
+  gripper?: GripperJoint[];
+}
 export interface InteractionSpec {
   version: typeof INTERACTION_CONTRACT_VERSION; id: string; rig: string; /** object id -> part id -> anchor */ objects: Record<string, Record<string, AnchorMotion>>;
   tasks: GraspTask[]; roles: Record<string, GraspRoleDef>; /** human-readable, shown to learners and checked by I08 */ outcome: string;
@@ -48,9 +54,15 @@ export function validateInteraction(rig: Rig, s: InteractionSpec): string[] {
     else if (!fin(m.centre) || !fin(m.offset) || Math.abs(Math.hypot(...m.axis) - 1) > 1e-6 || m.keys.length < 1 || m.keys.some((k, i) => !Number.isFinite(k[0]) || !Number.isFinite(k[1]) || (i > 0 && k[0] <= (m.keys[i - 1] as [number, number])[0]))) e.push(`${o}.${p}: bad orbit anchor (unit axis, finite values, strictly increasing key ticks)`);
   }
   e.push(...validateGraspTasks(rig, s.tasks));
+  const fingered = rig.roles().some((x) => x.startsWith('fingers'));
+  const known = (id: string): boolean => { try { rig.bone(id); return true; } catch { return false; } };
   for (const t of s.tasks) {
     if (!s.objects[t.object]) e.push(`${t.id}: unknown object ${t.object}`); else if (t.part !== undefined && !s.objects[t.object]?.[t.part]) e.push(`${t.id}: unknown part ${t.part} on ${t.object}`);
-    const r = s.roles[t.id]; if (!r) e.push(`${t.id}: no grasp role declared`); else for (const b of [r.bones.fingers, r.bones.thumb]) { try { rig.bone(b); } catch { e.push(`${t.id}: unknown finger bone ${b}`); } }
+    const r = s.roles[t.id]; if (!r) { e.push(`${t.id}: no grasp role declared`); continue; }
+    if (fingered && (!r.bones || !r.finger)) e.push(`${t.id}: a rig with fingers needs a finger preset and finger bones`);
+    if (r.bones && !r.finger) e.push(`${t.id}: finger bones need a finger preset`);
+    for (const b of r.bones ? [r.bones.fingers, r.bones.thumb] : []) if (!known(b)) e.push(`${t.id}: unknown finger bone ${b}`);
+    for (const g of r.gripper ?? []) if (!known(g.bone) || g.axis.length !== 3 || !(Math.hypot(...g.axis) > 1e-9) || ![g.open, g.closed].every(Number.isFinite)) e.push(`${t.id}: bad gripper joint ${g.bone}`);
   }
   return e;
 }
@@ -63,10 +75,13 @@ export function evaluateInteraction(rig: Rig, spec: InteractionSpec, base: (tick
   const { pose, reports } = evaluateGrasp(rig, base, spec.tasks, frames, tick);
   const rot = { ...pose.rot };
   for (const rep of reports) {
-    const role = spec.roles[rep.task] as GraspRoleDef; const preset = FINGER_PRESETS[role.finger]; const side = (id: string): Q => {
-      const l = rig.bone(id).limit; const sgn = l?.kind === 'hinge' && l.min < 0 ? -1 : 1; return qaxisAngle([0, 0, 1], sgn * (id === role.bones.thumb ? preset.thumb : preset.fingers) * rep.grip);
+    const role = spec.roles[rep.task] as GraspRoleDef;
+    for (const g of role.gripper ?? []) rot[g.bone] = clampDelta(rig.bone(g.bone).limit, qaxisAngle(g.axis, g.open + (g.closed - g.open) * rep.grip));
+    if (!role.bones || !role.finger) continue;
+    const bones = role.bones, preset = FINGER_PRESETS[role.finger]; const side = (id: string): Q => {
+      const l = rig.bone(id).limit; const sgn = l?.kind === 'hinge' && l.min < 0 ? -1 : 1; return qaxisAngle([0, 0, 1], sgn * (id === bones.thumb ? preset.thumb : preset.fingers) * rep.grip);
     };
-    for (const id of [role.bones.fingers, role.bones.thumb]) rot[id] = clampDelta(rig.bone(id).limit, side(id));
+    for (const id of [bones.fingers, bones.thumb]) rot[id] = clampDelta(rig.bone(id).limit, side(id));
   }
   const anchors: Record<string, AnchorFrame> = {};
   for (const [o, parts] of Object.entries(spec.objects)) for (const [p, m] of Object.entries(parts)) anchors[`${o}.${p}`] = anchorFrame(m, tick);

@@ -19,12 +19,16 @@ const MIME = {
   '.ves': 'application/octet-stream',
   '.vdc': 'application/octet-stream',
   '.json': 'application/json; charset=utf-8',
+  '.wasm': 'application/wasm',
   '.png': 'image/png',
 };
 
 function allowedPath(pathname) {
   if (pathname === '/node_modules/katex/dist/katex.mjs') return pathname.slice(1);
   if (/^\/node_modules\/three\/(?:build\/three\.(?:module|core)|examples\/jsm\/(?:environments\/RoomEnvironment|loaders\/GLTFLoader|utils\/(?:BufferGeometryUtils|SkeletonUtils)))\.js$/.test(pathname)) return pathname.slice(1); // optional GPU adapter (ADR 0065)
+  // AD13: the meshopt decoder and the KTX2 loader with its transcoder, loaded only by lessons with compressed models.
+  if (pathname === '/node_modules/meshoptimizer/meshopt_decoder.module.js') return pathname.slice(1);
+  if (/^\/node_modules\/three\/examples\/jsm\/(?:loaders\/KTX2Loader\.js|utils\/WorkerPool\.js|math\/ColorSpaces\.js|libs\/(?:zstddec|ktx-parse)\.module\.js|libs\/basis\/basis_transcoder\.(?:js|wasm))$/.test(pathname)) return pathname.slice(1);
   if (pathname === '/' || pathname === '/apps/demo/' || pathname === '/apps/demo/index.html') return 'apps/demo/index.html';
   if (pathname === '/packages/test-fixtures/golden/v1/minimal.ves') return pathname.slice(1);
   if (pathname === '/local/geometry-explorers.ves') return pathname.slice(1);

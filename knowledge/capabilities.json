@@ -57,7 +57,8 @@
     "regions1",
     "particles1",
     "coupling1",
-    "meshopt1"
+    "meshopt1",
+    "ktx2tex1"
   ],
   "mandatory": [
     "core2d",

@@ -74,6 +74,8 @@ export interface GpuRendererOptions {
   lighting?: GpuLighting;
   /** Resolves a model asset index to its bytes (verified by the host). Absent: models are shown as fitted boxes. */
   resolveModel?: ModelResolver;
+  /** AD13: the host's Basis transcoder folder; set only for lessons with compressed textures. */
+  ktx2TranscoderPath?: string;
   /** Joint budget profile for skinned models: over it, a skeleton is drawn as bone lines (schematic), never truncated. Default desktop. */
   skinProfile?: 'mobile' | 'desktop';
   /** Called when an asynchronous model finishes or fails, so the host can redraw. */
@@ -227,6 +229,7 @@ export class GpuSpatialRenderer {
 
     this.models = new ModelLibrary({
       plainGlass: this.adaptive,
+      ...(options.ktx2TranscoderPath ? { ktx2TranscoderPath: options.ktx2TranscoderPath, renderer: this.renderer } : {}),
       ...(options.skinProfile ? { skinProfile: options.skinProfile } : {}),
       ...(options.resolveModel ? { resolve: options.resolveModel } : {}),
       onChange: () => options.onModelChange?.(),

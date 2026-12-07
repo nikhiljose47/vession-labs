@@ -1,7 +1,7 @@
 import { MANDATORY_CAPABILITIES } from '../capabilities.js';
 import type { CborValue } from '../cbor.js';
 import type { IrLesson } from '../ir.js';
-import { AnimProperty, AssetKind, InteractionFlag, InteractionMode, MESHOPT_MIME, ObjectType, SimTemplate } from '../objects.js';
+import { AnimProperty, AssetKind, InteractionFlag, InteractionMode, KTX2_MIMES, MESHOPT_MIMES, ObjectType, SimTemplate } from '../objects.js';
 import { Op } from '../opcodes.js';
 import { SpatialGenerator, SpatialTrackOp } from '../spatial.js';
 import { isArr } from './context.js';
@@ -33,7 +33,11 @@ export function deriveCapabilities(lesson: IrLesson): string[] {
   for (const a of lesson.assets) {
     if (a.kind === AssetKind.IMAGE) caps.add('images');
     if (a.kind === AssetKind.MODEL) caps.add('model3d');
-    if (a.kind === AssetKind.MODEL && lesson.strings[a.mimeStringId] === MESHOPT_MIME) caps.add('meshopt1');
+    if (a.kind === AssetKind.MODEL) {
+      const mime = lesson.strings[a.mimeStringId] ?? '';
+      if (MESHOPT_MIMES.includes(mime)) caps.add('meshopt1');
+      if (KTX2_MIMES.includes(mime)) caps.add('ktx2tex1');
+    }
     if (a.kind === AssetKind.DEFORM) caps.add('deformcache1');
     if (a.kind === AssetKind.CLOTH) caps.add('cloth1');
     if (a.kind === AssetKind.REGIONS) caps.add('regions1');

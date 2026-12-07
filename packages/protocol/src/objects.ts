@@ -109,6 +109,10 @@ export const MAX_TEXT_ROLE = 7;
 /** DEFORM (ADR 0080, capability `deformcache1`): a VDC1 cached-deformation file. Its `alt` string is the mesh id; `durationTicks` is the cache length. */
 /** CLOTH (I09, ADR 0090, capability `cloth1`): a `vession.cloth1` JSON spec for the bounded live cloth solver. Its `alt` string is the mesh id; `durationTicks` is how long its scripted tracks run. Drawn through the same MODEL version 4 object as DEFORM. */
 export const MESHOPT_MIME = 'model/gltf-binary+meshopt';
+export const KTX2_MIME = 'model/gltf-binary+ktx2';
+export const MESHOPT_KTX2_MIME = 'model/gltf-binary+meshopt+ktx2';
+export const MESHOPT_MIMES: readonly string[] = [MESHOPT_MIME, MESHOPT_KTX2_MIME];
+export const KTX2_MIMES: readonly string[] = [KTX2_MIME, MESHOPT_KTX2_MIME];
 
 export const AssetKind = { IMAGE: 1, AUDIO: 2, MODEL: 3, DEFORM: 4, CLOTH: 5, /** I12 (ADR 0100, capability `regions1`): a `vession.regions1` JSON declaration of environment regions and their model levels of detail. */ REGIONS: 6, /** I10 (ADR 0102, capability `particles1`): a `vession.particles1` JSON declaration of live emitters, placed by a MODEL version 4 anchor object. */ PARTICLES: 7, /** I11 (ADR 0104, capability `coupling1`): a `vession.coupling1` JSON declaration of a live coupled world, placed by a MODEL version 4 anchor object. */ COUPLING: 8 } as const;
 export const SimTemplate = { CIRCLE_CHORD: 1, GRAPH: 2, NUMBER_CLASSIFICATION: 3, TRIANGLE_ANGLE: 4, PRIMITIVE_3D: 5, PROJECTILE: 6, BRAKING: 7, SPRING_HARMONIC: 8, PENDULUM_SMALL_ANGLE: 9, BOUNCING_BALL: 10, BEAM_STATICS: 18, CIRCUIT_DC: 15 } as const;

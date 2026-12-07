@@ -349,7 +349,7 @@
           </details></li>
           <li><details><summary><time datetime="2026-12-07">2026-12-07</time> Compressed 3D models and a small ML pilot (AD13, AD17, experimental)</summary>
             <p>3D models can be shipped meshopt-compressed with a lower-detail variant, and a player expands them only when a lesson needs it. A developer-only pilot compares a tiny invalid-instruction classifier with the compiler on synthetic examples.</p>
-            <p><strong>Limits.</strong> A host without the decoder refuses the lesson. Textures are not compressed. No device or memory measurement. No model was trained on real data and none is used in authoring.</p>
+            <p><strong>Limits.</strong> A host without the decoder refuses the lesson. Textures can optionally be KTX2, which saves graphics memory but may enlarge the download; the Console preview cannot play compressed models yet. No device or memory measurement. No model was trained on real data and none is used in authoring.</p>
           </details></li>
           <li><details><summary><time datetime="2026-12-07">2026-12-07</time> Motion capture to draft clips (AD08, experimental)</summary>
             <p>An offline contributor tool turns a permitted video into estimated body landmarks, a draft motion clip, a preview lesson and a private draft record. It is not part of the player. Limits: estimated motion, no hand or finger retargeting, box-limb preview body, no travel; no person has reviewed a captured motion.</p>

@@ -28,6 +28,20 @@ function imageSize(b: Uint8Array, mime: unknown): [number, number] | null {
   return null;
 }
 
+/** Size of a bounded 2D Basis Universal KTX2 file, or null. Every level must lie inside the file and stay within the memory limit. */
+function ktx2Size(b: Uint8Array): [number, number] | null {
+  if (b.length < 104 || [0xab, 0x4b, 0x54, 0x58, 0x20, 0x32, 0x30, 0xbb, 0x0d, 0x0a, 0x1a, 0x0a].some((v, i) => b[i] !== v)) return null;
+  const v = new DataView(b.buffer, b.byteOffset, b.byteLength);
+  const [format, , width, height, depth, layers, faces, levels, scheme] = Array.from({ length: 9 }, (_, i) => v.getUint32(12 + i * 4, true)) as [number, number, number, number, number, number, number, number, number];
+  if (format !== 0 || depth !== 0 || layers !== 0 || faces !== 1 || levels < 1 || levels > 13 || scheme > 2 || !width || !height || 80 + levels * 24 > b.length) return null;
+  for (let l = 0; l < levels; l++) {
+    const u64 = (at: number): number => v.getUint32(at, true) + v.getUint32(at + 4, true) * 2 ** 32;
+    const at = 80 + l * 24;
+    if (u64(at) + u64(at + 8) > b.length || u64(at + 16) > width * height * 4) return null;
+  }
+  return [width, height];
+}
+
 /** Extensions a model may use: material factors are fine; anything that needs a decoder or a network is not. */
 const ALLOWED_EXTENSIONS = new Set([
   'KHR_materials_clearcoat', 'KHR_materials_emissive_strength', 'KHR_materials_ior', 'KHR_materials_specular', 'KHR_materials_transmission',
@@ -50,7 +64,7 @@ const list = (v: unknown): unknown[] => (Array.isArray(v) ? v : []);
  * `skinned` (MODEL version 3, ADR 0081) additionally allows exactly one skin and bounded animation clips, validated in full by
  * `checkSkinnedGlb`; it implies `textured`. Without it, skins and animations are refused exactly as before.
  */
-export function inspectGlb(bytes: Uint8Array, options: { textured?: boolean; skinned?: boolean } = {}): GlbReport {
+export function inspectGlb(bytes: Uint8Array, options: { textured?: boolean; skinned?: boolean; /** ADR 0113: only for a lesson that declares `ktx2tex1`. */ ktx2?: boolean } = {}): GlbReport {
   if (!(bytes instanceof Uint8Array) || bytes.byteLength < 20) return fail('not a GLB: too short');
   const skinned = options.skinned === true;
   const textured = options.textured === true || skinned;
@@ -84,7 +98,8 @@ export function inspectGlb(bytes: Uint8Array, options: { textured?: boolean; ski
     const view = views[image.bufferView ?? -1];
     const from = view?.byteOffset ?? 0, length = view?.byteLength ?? 0;
     if (!bin || !view || !(from >= 0 && length > 0 && from + length <= bin.byteLength)) return fail('an image runs past the model data');
-    const dims = imageSize(bin.subarray(from, from + length), image.mimeType);
+    const data = bin.subarray(from, from + length);
+    const dims = options.ktx2 && image.mimeType === 'image/ktx2' ? ktx2Size(data) : imageSize(data, image.mimeType);
     if (!dims) return fail('only PNG and JPEG textures are allowed');
     if (dims[0] > GLB_TEXTURED_LIMITS.imageSide || dims[1] > GLB_TEXTURED_LIMITS.imageSide) return fail('a texture is larger than 4096 pixels');
     decoded += (dims[0] * dims[1] * 4 * 4) / 3;
@@ -94,7 +109,7 @@ export function inspectGlb(bytes: Uint8Array, options: { textured?: boolean; ski
     if (list(v).length > 0 && !(skinned && name !== 'cameras')) return fail(`${name} are not supported`);
   }
   for (const ext of [...list(json.extensionsUsed), ...list(json.extensionsRequired)]) {
-    if (typeof ext !== 'string' || !(ALLOWED_EXTENSIONS.has(ext) || (textured && TEXTURED_EXTENSIONS.has(ext)))) return fail(`the extension ${String(ext).slice(0, 40)} is not allowed`);
+    if (typeof ext !== 'string' || !(ALLOWED_EXTENSIONS.has(ext) || (textured && (TEXTURED_EXTENSIONS.has(ext) || (options.ktx2 && ext === 'KHR_texture_basisu'))))) return fail(`the extension ${String(ext).slice(0, 40)} is not allowed`);
   }
   if (list(json.nodes).length > GLB_LIMITS.nodes) return fail('too many nodes');
   if (list(json.meshes).length > GLB_LIMITS.meshes) return fail('too many meshes');

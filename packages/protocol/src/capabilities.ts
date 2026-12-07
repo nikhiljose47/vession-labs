@@ -24,6 +24,8 @@ export const CAPABILITIES = [
   'coupling1',
   // AD13 (owner-approved 2026-12-07, ADR 0113): meshopt-compressed models. Derived from content: a MODEL asset with `MESHOPT_MIME`.
   'meshopt1',
+  // AD13: KTX2 (Basis Universal) textures inside a model. Derived from content: a MODEL asset with one of `KTX2_MIMES`.
+  'ktx2tex1',
 ] as const;
 
 export type Capability = (typeof CAPABILITIES)[number];
@@ -41,7 +43,7 @@ export const CAPABILITY_DEPENDENCIES: Readonly<Record<string, readonly string[]>
   math: ['core2d'], images: ['core2d'], motion2: ['core2d'], interaction2: ['interaction'],
   spatial3d: ['primitive3d'], camera3d: ['spatial3d'], label3d: ['spatial3d'], cutaway3d: ['spatial3d'], anchor3d: ['spatial3d'], instance3d: ['spatial3d'],
   model3dpbr: ['model3d'], pose3d: ['rig1', 'spatial3d'], env3d: ['spatial3d'], particles3d: ['spatial3d'], linkage3d: ['assemblies', 'spatial3d'],
-  skin3d: ['model3d', 'spatial3d'], deformcache1: ['spatial3d'], cloth1: ['spatial3d'], regions1: ['model3d', 'spatial3d'], particles1: ['spatial3d'], coupling1: ['spatial3d'], meshopt1: ['model3d'],
+  skin3d: ['model3d', 'spatial3d'], deformcache1: ['spatial3d'], cloth1: ['spatial3d'], regions1: ['model3d', 'spatial3d'], particles1: ['spatial3d'], coupling1: ['spatial3d'], meshopt1: ['model3d'], ktx2tex1: ['model3d'],
 };
 
 /** Expand the dependency closure deterministically; throws on an unknown capability or a cycle (fail closed). */

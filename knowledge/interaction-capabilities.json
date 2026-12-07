@@ -694,7 +694,14 @@
     "capability": "meshopt1",
     "tested": "Experimental. packages/runtime/test/meshopt-glb.test.ts and a headless-Chrome run (tools/quality/ad13-proof.mjs). Hardware GPU, mobile decode time, memory and human visual review NOT RUN.",
     "what": "A model asset with mime model/gltf-binary+meshopt is expanded after hash verification by a host-supplied decoder, then drawn like any model.",
-    "limits": "A host must supply loadMeshopt and resolveModelAsset, otherwise the lesson is refused. Expanded size at most 20 MB. No KTX2 texture compression (ADR 0113)."
+    "limits": "A host must supply loadMeshopt and resolveModelAsset, otherwise the lesson is refused. Expanded size at most 20 MB (ADR 0113)."
+  },
+  "spatialKtx2Textures": {
+    "status": "IMPLEMENTED",
+    "capability": "ktx2tex1",
+    "tested": "Experimental. Header bounds test and one headless-Chrome software-WebGL view in the demo page. Hardware GPU, mobile, GPU memory and human visual review NOT RUN.",
+    "what": "A model asset may carry Basis Universal KTX2 textures, transcoded by Three.js from a host-supplied path.",
+    "limits": "A host must supply ktx2TranscoderPath, loadGpu and resolveModelAsset, otherwise the lesson is refused. GPU only. Download size can be larger than JPEG (ADR 0113)."
   },
   "spatialLiveParticles": {
     "status": "IMPLEMENTED",

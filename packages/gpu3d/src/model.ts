@@ -1,5 +1,6 @@
-import { AnimationMixer, Box3, BufferGeometry, DoubleSide, FrontSide, Float32BufferAttribute, Group, Matrix4, MeshPhysicalMaterial, Mesh, PropertyBinding, SkeletonHelper, Vector3, type AnimationAction, type AnimationClip, type Material, type Object3D, type SkinnedMesh } from 'three';
+import { AnimationMixer, Box3, BufferGeometry, DoubleSide, FrontSide, Float32BufferAttribute, Group, Matrix4, MeshPhysicalMaterial, Mesh, PropertyBinding, SkeletonHelper, Vector3, type AnimationAction, type AnimationClip, type Material, type Object3D, type SkinnedMesh, type WebGLRenderer } from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import type { KTX2Loader } from 'three/addons/loaders/KTX2Loader.js';
 import { clone as cloneSkinned } from 'three/addons/utils/SkeletonUtils.js';
 import { type SpatialMeshCache, type SpatialObjectFrame } from '@vession/runtime';
 import { buildSpatialMesh, clipLocalTime, composeMat4, SKIN_PROFILE_JOINTS } from '@vession/runtime/spatial';
@@ -7,7 +8,7 @@ import { inspectGlb } from './glb.js';
 
 export type ModelResolver = (assetIndex: number) => Promise<Uint8Array | null>;
 
-interface Options { skinProfile?: keyof typeof SKIN_PROFILE_JOINTS; plainGlass?: boolean; resolve?: ModelResolver; onChange: () => void; onWarning?: (message: string) => void }
+interface Options { skinProfile?: keyof typeof SKIN_PROFILE_JOINTS; plainGlass?: boolean; resolve?: ModelResolver; onChange: () => void; onWarning?: (message: string) => void; ktx2TranscoderPath?: string; renderer?: WebGLRenderer }
 /** What a loaded skinned model keeps for playback: its clips (root translation already removed) and skeleton size. */
 interface SkinInfo { clips: AnimationClip[]; joints: number }
 type Entry = { state: 'loading'; done?: Promise<void> } | { state: 'failed'; reason: string } | { state: 'ready'; scene: Object3D; triangles: number; box: Box3; skin?: SkinInfo };
@@ -140,6 +141,13 @@ export class ModelLibrary {
     root.add(box);
   }
 
+  private ktx2: Promise<KTX2Loader> | null = null;
+  /** Loaded on first use, from the host's own path: lesson data never names it. */
+  private transcoder(): Promise<KTX2Loader> {
+    return (this.ktx2 ??= import('three/addons/loaders/KTX2Loader.js').then(({ KTX2Loader }) =>
+      new KTX2Loader().setTranscoderPath(this.options.ktx2TranscoderPath!).detectSupport(this.options.renderer!)));
+  }
+
   private load(asset: number, declared: number, textured: boolean, joints?: number): Promise<void> {
     const pending: Entry = { state: 'loading' };
     this.entries.set(asset, pending);
@@ -149,11 +157,16 @@ export class ModelLibrary {
       try {
         const bytes = resolve ? await resolve(asset) : null;
         if (!bytes) throw new Error('the model asset is not available');
-        const report = inspectGlb(bytes, joints === undefined ? { textured } : { skinned: true });
+        const ktx2 = this.options.ktx2TranscoderPath !== undefined;
+        const report = inspectGlb(bytes, joints === undefined ? { textured, ktx2 } : { skinned: true, ktx2 });
         if (!report.ok) throw new Error(report.problem);
         if (joints !== undefined && report.skin?.joints !== joints) throw new Error(`the model has ${report.skin?.joints} joints but the lesson declared ${joints}`);
         const buffer = bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer;
-        const gltf = await new GLTFLoader().parseAsync(buffer, '');
+        const loader = new GLTFLoader();
+        if (ktx2) loader.setKTX2Loader(await this.transcoder());
+        const gltf = await loader.parseAsync(buffer, '');
+        // GLTFLoader keeps going when a texture fails; a model that would lose its surface is refused instead.
+        if (ktx2) for (let i = 0; i < (gltf.parser.json.textures?.length ?? 0); i++) if (!(await gltf.parser.getDependency('texture', i))) throw new Error('a compressed texture could not be decoded');
         let triangles = 0;
         gltf.scene.traverse((child) => {
           const mesh = child as Mesh;
@@ -257,6 +270,7 @@ export class ModelLibrary {
 
   dispose(): void {
     this.disposed = true;
+    void this.ktx2?.then((loader) => loader.dispose(), () => undefined);
     for (const e of this.entries.values()) {
       if (e.state !== 'ready') continue;
       e.scene.traverse((child) => {

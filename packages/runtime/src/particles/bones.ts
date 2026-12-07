@@ -17,7 +17,7 @@ export interface BoneModel {
 }
 
 export function readBoneModel(bytes: Uint8Array): BoneModel {
-  const report = inspectGlb(bytes, { skinned: true });
+  const report = inspectGlb(bytes, { skinned: true, ktx2: true });
   if (!report.ok || !report.json || !report.skin) throw new Error(report.problem ?? 'not a skinned model');
   const json = report.json as unknown as Json;
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);

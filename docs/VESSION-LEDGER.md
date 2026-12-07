@@ -1,4 +1,4 @@
-| G06 deformable | PASS (bounded) | live particles and non-interactive live cloth have a recorded fallback; the cloth fallback is unit-tested only || I15 | COMPLETE (bounded engineering) | eight fixtures, six 34-72 s experiences, 251 s tour, per-bundle load/seek/replay figures, MP4 export, pipeline 9/9 | live provider, pasted external reply, devices, human review (external) || I14 | PARTIAL | vitest, Studio browser 36/36 | no real login or contributors; distribution tracking merged, its tests and browser run owed || I09 | IMPLEMENTED (bounded) | vitest, 27/27, 39/39, browser 11/11; recorded fallback by unit and jsdom tests | fallback drawing not seen in a browser; profiles unmeasured |# Vession engineering ledger
+| AD19, AD20 | partial (merged) | AD02–04 and AD07; devices and human review || AD18 | partial (merged) | listening review, successful distribution export, tests || AD16 | partial (merged) | grounded evidence, real AI reply, live provider, tests || AD10 | implemented, experimental (merged, ADR 0115) | unit tests, devices, human review || AD09 | implemented, experimental (merged, ADR 0115) | unit tests, devices, human review || G06 deformable | PASS (bounded) | live particles and non-interactive live cloth have a recorded fallback; the cloth fallback is unit-tested only || I15 | COMPLETE (bounded engineering) | eight fixtures, six 34-72 s experiences, 251 s tour, per-bundle load/seek/replay figures, MP4 export, pipeline 9/9 | live provider, pasted external reply, devices, human review (external) || I14 | PARTIAL | vitest, Studio browser 36/36 | no real login or contributors; distribution tracking merged, its tests and browser run owed || I09 | IMPLEMENTED (bounded) | vitest, 27/27, 39/39, browser 11/11; recorded fallback by unit and jsdom tests | fallback drawing not seen in a browser; profiles unmeasured |# Vession engineering ledger
 
 Baseline commit: `9a21967bd3f60cab04dcb48ede31641468dd0f03` | Runtime version: `0.1.0`
 
@@ -287,10 +287,17 @@ AD19: `lessons/catalog/build-workshop-demo.mjs` builds `x-workshop` (223 s, 13 s
 
 AD20, headless Chrome/Edge with software WebGL: cold 2D fetched no `three`, `gpu3d`, `spatial` or `world`; basic 3D fetched no `world`, `particles` or `deform`. Workshop: cold mount 0.6 to 1.6 s, seek median 2.9 s, worst 5.3 s, playback about 1 frame per second, JS heap 22 MB; repeat-seek picture matches only after the models have loaded (0.0163 at 2.5 s, 0.0005 at 9 s). Packed tarballs in a clean Angular 20 host: mount, play, teardown, context release and remount 7/7; all six packages import in Node (SSR render itself NOT RUN).
 
-Not integrated: AD02 to AD04, AD07, AD09, AD10 (not started); AD16 and AD18 (uncommitted in the main tree by another session). NOT RUN: devices, hardware GPU, human review, narration and audio sync, video export, forced context loss, `npm audit`, new tests.
+NOT RUN at that increment: devices, hardware GPU, human review, narration and audio sync, video export, forced context loss, `npm audit`, new tests.
 
 Check: 1808 tests passed, 1 skipped, 1 over the 5 s default under load (`action-planner` catalog export; passes alone, timeout unchanged); the other check stages passed when run separately.
 
 ## Advanced AD07 manipulation (2026-12-07, branch `ad07-manipulation`, experimental)
 
 `tools/build/src/character/manipulation.ts`, `tools/manipulation/build.mjs`, `cubeRecipe({ turns })`, planner `open-door` (ADR 0118). No new dependency. `node tools/manipulation/build.mjs <quaternius dir>`: all execution checks passed; a 720p capture was looked at by the agent. NOT RUN: devices, human review, other bodies, live dynamics.
+## Advanced integration 2 (2026-12-07)
+
+Merged into `main` (pushed 95d6dd0): `ad09-ad10` eba793a, `ad16-ad18` 2674f78, `ad19-showcases` df2cb6e. Conflicts only in the release log and this ledger; both sides kept. `VITEST_MAX_WORKERS=2 npm run check` on 95d6dd0: exit 0, 1809 passed, 1 skipped. AD02, AD03, AD04 and AD07 have no branch yet.
+
+`x-workshop` then gained a forearm towel that follows the arm bones (`cloth2`), and version 2 particles (spray bounces in its tray; smoke has an authored wind and swirl, not driven by the fan): 231 s, 14 scenes, `.ves` 142,711 B.
+
+AD20 on ea5ee73 packages: Angular 20 host 7/7; cold 2D and basic 3D module sets unchanged. The video export of `x-workshop` first failed at the coupled scene because the export page loaded no coupling module; `tools/video/export.mjs` now loads it and waits for it. Private preview then written: 720p, 24 fps, 231.00 s, silent, 43,005,924 bytes, captured in 208.6 s. Eight spot frames viewed; the towel is nearly edge-on in some of them. Full human review, distribution export, devices, SSR render, `npm audit` NOT RUN. After 95d6dd0 only lint was re-run, not the full check.

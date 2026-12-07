@@ -30,12 +30,16 @@ for (const bundle of process.argv.slice(2)) {
   const repeat = diffFraction(first, await s.screenshot(), 8, rect);
   const errors = (s.drainErrors?.() ?? []).filter((e) => !/favicon|status of 404/.test(e));
   const heapBytes = await ev('performance.memory?.usedJSHeapSize ?? null');
+  // AD20: what a cold visit actually fetched, so an optional engine that loads for a simple lesson is visible
+  const modules = await ev('window.__loads?.plan.modules ?? []');
+  const paths = await ev('performance.getEntriesByType("resource").map(e => new URL(e.name).pathname)');
+  const fetched = [...new Set(paths.map((p) => /node_modules\/([^/]+)/.exec(p)?.[1] ?? /packages\/(gpu3d|runtime\/dist\/[a-z0-9]+)\//.exec(p)?.[1]).filter(Boolean))];
   const left = await ev('(()=>{window.__player.destroy();window.__loads?.selective.dispose();return {children:document.getElementById("player").childElementCount,canvases:document.querySelectorAll("canvas").length}})()');
   await s.close();
   latency.sort((a, b) => a - b);
   const ok = errors.length === 0 && moved > 0.001 && repeat < 0.01 && left.children === 0 && left.canvases === 0;
   if (!ok) failed++;
-  const row = { bundle, ok, seconds, coldMountMs, transferBytes, seekMedianMs: Math.round(latency[2]), seekWorstMs: Math.round(latency.at(-1)), replayToStartMs: Math.round(replayMs), restartSeekMs: Math.round(restartMs), playback: frames, playbackChangedFraction: +moved.toFixed(4), repeatSeekDifference: +repeat.toFixed(4), heapBytes, errors: errors.slice(0, 3), left };
+  const row = { bundle, ok, seconds, coldMountMs, transferBytes, seekMedianMs: Math.round(latency[2]), seekWorstMs: Math.round(latency.at(-1)), replayToStartMs: Math.round(replayMs), restartSeekMs: Math.round(restartMs), playback: frames, playbackChangedFraction: +moved.toFixed(4), repeatSeekDifference: +repeat.toFixed(4), heapBytes, errors: errors.slice(0, 3), left, modules, fetched };
   out.push(row); console.log(JSON.stringify(row));
 }
 mkdirSync('local/i15', { recursive: true });

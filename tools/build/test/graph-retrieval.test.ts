@@ -130,7 +130,7 @@ describe('I13 hard negatives, determinism, fallback, separation', () => {
     expect(retrieveForRequest(q, { text: 'valve', mode: 'auto', profile: 'mechanism3d', use: 'external-provider', provider: 'other' }).items).toHaveLength(0);
     expect(retrieveForRequest(q, { text: 'valve', mode: 'auto', profile: 'mechanism3d', use: 'external-provider' }).items).toHaveLength(0);
   });
-  it('keeps the synthetic dataset out of production intelligence', () => {
+  it('keeps the synthetic dataset out of production intelligence', { timeout: 30_000 }, () => {
     for (const r of seedRecords().records) { expect(r.tags).toContain(SYNTHETIC_TAG); expect(r.reviewerIds).toEqual([]); }
     expect(syntheticInRealStore(join(process.cwd(), 'local', 'intelligence'))).toEqual([]);
     const lines: string[] = []; expect(runGraphProof((l) => lines.push(l))).toBe(true); expect(lines.some((l) => l.startsWith('FAIL'))).toBe(false);

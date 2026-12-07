@@ -210,3 +210,11 @@ External blockers (need the owner):
 
 Old worktrees were removed; local branches remain. Uncommitted drafts from I10, I12 and I15 are saved under the git-ignored `local/checkpoints/worktrees-2026-12-07/`. Drafts in the A, B, C, core, I04 and I08 worktrees and two exported videos in `vession-console-home` were deleted without a copy.
 
+
+## I11 particles on a coupled object (2026-12-07, after the baseline; session vession-labs-8f, owner request)
+
+Experimental. A live emitter may ride, and a valve opening may read, an object posed by the coupled world (ADR 0104 amendment; no wire change). I14 distribution closure and flags now have `tools/build/test/distribution.test.ts`; the `factory package` path is still untested. I09 cloth fallback re-verified (7/7).
+
+`VITEST_MAX_WORKERS=2 npm run check` on this code over `e198269`: exit 0, 1802 passed, 1 skipped. Headless software WebGL: `i11-native-browser.mjs` 18/18, `i16-browser.mjs` 32/32. NOT RUN: a browser view of an emitter on a coupled object, devices, human review.
+
+Still open, awaiting the owner: live valve operation and unreachable-arm release (both need new `vession.coupling1` fields).

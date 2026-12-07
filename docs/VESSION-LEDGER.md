@@ -218,3 +218,13 @@ Experimental. A live emitter may ride, and a valve opening may read, an object p
 `VITEST_MAX_WORKERS=2 npm run check` on this code over `e198269`: exit 0, 1802 passed, 1 skipped. Headless software WebGL: `i11-native-browser.mjs` 18/18, `i16-browser.mjs` 32/32. NOT RUN: a browser view of an emitter on a coupled object, devices, human review.
 
 Still open, awaiting the owner: live valve operation and unreachable-arm release (both need new `vession.coupling1` fields).
+
+## I11 final increment and hand-over to Advanced (2026-12-07)
+
+Experimental. Live valve control (`setCoupledInput`, bounded hinge angles and kinematic positions) and arm release (`onUnreachable: "release"`, `couplingrelease`, no re-grip), as optional `vession.coupling1` fields (ADR 0104 amendment). Demo `?bundle=coupled-valve`.
+
+`VITEST_MAX_WORKERS=2 npm run check` exit 0 (1804 passed, 1 skipped). Headless software WebGL `i11-native-browser.mjs` 22/22; screenshots of particles riding the coupled handle, the spray opening with it and the released arm were looked at by the agent, not a person.
+
+I11 bounded scope is closed. This supersedes the coupling items listed under "Carried to Advanced" above (particles, valve, release). Advanced keeps: torque manipulation, on-board and keyboard controls, re-gripping, two-way coupling, terrain, navigation, collision proxies, per-region lighting.
+
+NOT RUN: devices, hardware GPU, touch, screen reader, video export of a coupled lesson, human review.

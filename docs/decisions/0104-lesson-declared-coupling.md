@@ -35,3 +35,16 @@ Particles stay with ADR 0102 and never write to this world. A cold seek replays 
 **Amendment 2026-12-07 (A drives C).** A live particle emitter may ride a bound object, and a valve opening may read one: the emitter reads the
 coupled poses of past ticks (kept per scene, at most 101 ticks). One-way; no wire or capability change. Earlier players refused such a scene's
 coupled world and played the recorded tracks. Browser view of this case NOT RUN.
+
+**Amendment 2026-12-07 (valve control and arm release; owner/KAI approved).** Optional fields, still `version: 1`:
+- `inputs` (up to 16 `{key, min, max}`): `<hinge>.angle` inside the hinge limits, or a kinematic body's `px|py|pz`. Set through the host API
+  `setCoupledInput` / `coupledInputs`; a value acts from the next tick, and a later authored event still overrides it. A driven hinge turns at
+  most 2 rad/s and ignores gravity and torque.
+- Arm `onUnreachable: "release"` (default `stop`, unchanged) with `recoverTicks` 1..50 (default 10): the arm lets go once, eases to the rig's rest
+  pose, never grips again in that history, and the player dispatches `couplingrelease {effector, tick, sceneId}` once. Part of the snapshot, so
+  seeks replay it exactly. The held object is unaffected (one-way); a cloth pinned to that hand stays pinned to it.
+
+**Compatibility.** Declarations without these fields behave as before. An earlier player refuses a declaration that has them (unknown key) and
+plays the recorded tracks with an `asseterror`. No opcode, asset kind, capability or golden change.
+
+**NOT RUN.** Hardware GPU, devices, touch, screen reader, human review. No built-in or keyboard control; a host supplies it.

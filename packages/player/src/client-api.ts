@@ -31,7 +31,7 @@ export interface ClientState {
 }
 export type ClientEventType = 'loading' | 'statechange' | 'ready' | 'play' | 'pause' | 'timeupdate'
   | 'progress' | 'scenechange' | 'interaction' | 'complete'
-  | 'narrationstatus' | 'asseterror' | 'error';
+  | 'narrationstatus' | 'asseterror' | 'couplingrelease' | 'error';
 export interface ClientEvent {
   type: ClientEventType;
   state: Readonly<ClientState>;

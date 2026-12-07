@@ -4,7 +4,8 @@ import { SpatialTrackOp } from '@vession/protocol';
 import type { SpatialObjectState, SpatialState } from '../state.js';
 import type { Transform, WorldState } from '../world/contract.js';
 import type { CoupledVertexSource } from '../world/coupled-cloth.js';
-import { createCouplingWorld, type CouplingCloth, type CouplingSpec, type CouplingWorld } from '../world/coupling.js';
+import { createCouplingWorld, type CouplingCloth, type CouplingInput, type CouplingRelease, type CouplingSpec, type CouplingWorld } from '../world/coupling.js';
+export type { CouplingInput, CouplingRelease } from '../world/coupling.js';
 
 export interface CouplingBind { /** 0-based declaration position of a root spatial object in the anchor's scene */ object: number; /** world id whose pose it shows */ id: string; rotate?: boolean }
 export interface CouplingAsset { spec: CouplingSpec; bind: CouplingBind[] }
@@ -49,6 +50,7 @@ export class LessonCoupling {
   /** Every committed tick so far (at most 101): live particles read past poses, and reading them must never rewind the solver. */
   private readonly frames = new Map<number, WorldState>();
   private reached = -1;
+  private readonly released = new Map<string, number>();
   /** The tick on screen; student input forks from here, not from a look-ahead tick. */
   private shown = 0;
   private last: WorldState;
@@ -65,7 +67,10 @@ export class LessonCoupling {
   private at(tick: number): WorldState {
     const hit = this.frames.get(tick); if (hit) return hit;
     try {
-      while (this.reached < tick) { const state = this.world.sync(this.reached + 1); this.frames.set(++this.reached, state); }
+      while (this.reached < tick) {
+        const state = this.world.sync(this.reached + 1); this.frames.set(++this.reached, state);
+        for (const r of this.world.releases?.() ?? []) this.released.set(r.effector, r.tick);
+      }
       this.error = null;
     } catch (e) { this.error = e instanceof Error ? e.message : 'coupled step refused'; }
     this.last = this.frames.get(Math.min(tick, this.reached)) ?? this.last;
@@ -105,14 +110,23 @@ export class LessonCoupling {
     };
   }
 
+  /** The values a host may set with `input`. */
+  inputs(): CouplingInput[] { return (this.asset.spec.inputs ?? []).map((i) => ({ ...i })); }
+  /** Arms that have let go at or before `tick`. */
+  releasesAt(tick: number): CouplingRelease[] {
+    const t = this.clamp(tick); this.at(Math.floor(t + 1e-9));
+    return [...this.released].filter(([, at]) => at <= t).map(([effector, at]) => ({ effector, tick: at }));
+  }
+
   input(key: string, value: number): { ok: true } | { ok: false; reason: string } {
     if (!this.world.input) return { ok: false, reason: 'this coupled world takes no input' };
-    this.world.sync(this.shown);
+    try { this.world.sync(this.shown); } catch { return { ok: false, reason: 'the coupled world has stopped' }; }
     const result = this.world.input(key, value);
     if (result.ok) {
       const kept = this.world.coordinator.tick;
       for (const t of [...this.frames.keys()]) if (t > kept) this.frames.delete(t);
       this.reached = Math.min(this.reached, kept);
+      for (const [effector, at] of [...this.released]) if (at > kept) this.released.delete(effector);
     }
     return result;
   }

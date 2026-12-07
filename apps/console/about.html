@@ -323,9 +323,13 @@
 
         <h3>Timeline</h3>
         <ol class="timeline">
+          <li><details><summary><time datetime="2026-12-07">2026-12-07</time> Live valve control and arm release (I11, experimental)</summary>
+            <p>A lesson may let the host turn a valve or move a part within set limits, and let an arm that can no longer reach let go and return to rest. The player reports the release, and seeking replays it exactly.</p>
+            <p><strong>Limits.</strong> Host controls only: no on-board or keyboard control yet, and no torque. The arm does not grip again and the held part is unaffected. Checked by unit tests and a headless browser; devices and human review are NOT RUN.</p>
+          </details></li>
           <li><details><summary><time datetime="2026-12-07">2026-12-07</time> Live particles can follow a coupled object (I11, experimental)</summary>
             <p>A spray or smoke source may now ride an object moved by the lesson&rsquo;s coupled world, and its strength may follow a coupled valve. Earlier players refused this.</p>
-            <p><strong>Limits.</strong> One way only: particles never push anything. The student cannot yet turn a coupled valve. Checked by unit tests only; browser drawing and devices are NOT RUN.</p>
+            <p><strong>Limits.</strong> One way only: particles never push anything. Checked by unit tests and a headless browser; devices are NOT RUN.</p>
           </details></li>
           <li><details><summary><time datetime="2026-12-07">2026-12-07</time> Live cloth can carry a recorded fallback (I09, experimental)</summary>
             <p>A cloth that nobody can manipulate may now include a recording of itself. A player that cannot run it live shows the recording and says so.</p>

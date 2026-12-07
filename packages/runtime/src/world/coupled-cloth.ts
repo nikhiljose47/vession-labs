@@ -41,6 +41,7 @@ export interface CoupledWorldConfig {
   /** The lesson asset id the cloth's vertices answer to. */ asset: number;
   /** Inputs a student may send (key -> range). */ allow?: Record<string, [number, number]>;
   maxReplayTicks?: number;
+  /** Allowed keys that go to a writer other than the cloth: key -> adapter id. */ inputTargets?: Record<string, string>;
   /** Dependencies between the writers themselves (A before B). The cloth's own are derived. */ dependencies?: Dependency[];
 }
 
@@ -93,7 +94,7 @@ export function createCoupledWorld(cfg: CoupledWorldConfig): CoupledWorldDriver 
       const r = cfg.allow?.[key]; if (!r) return { ok: false, reason: `the lesson does not allow input ${key.slice(0, 40)}` };
       if (!Number.isFinite(value) || value < r[0] || value > r[1]) return { ok: false, reason: `${key} must be between ${r[0]} and ${r[1]}` };
       if (coordinator.tick > shown + 1) coordinator.seek(shown); // one tick of lead is the interpolation look-ahead, not an earlier position
-      coordinator.post({ tick: coordinator.tick + 1, type: 'input', adapterId: cfg.cloth.descriptor.adapterId, values: { [key]: value } });
+      coordinator.post({ tick: coordinator.tick + 1, type: 'input', adapterId: cfg.inputTargets?.[key] ?? cfg.cloth.descriptor.adapterId, values: { [key]: value } });
       for (const t of [...frames.keys()]) if (t > coordinator.tick) frames.delete(t);
       return { ok: true };
     },

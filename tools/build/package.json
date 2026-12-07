@@ -14,6 +14,8 @@
   },
   "dependencies": {
     "@gltf-transform/core": "^4.5.1",
+    "@recast-navigation/core": "0.44.0",
+    "@recast-navigation/generators": "0.44.0",
     "@vession/authoring": "0.1.0",
     "@vession/codec": "0.1.0",
     "@vession/protocol": "0.1.0",

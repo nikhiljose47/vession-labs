@@ -1,0 +1,225 @@
+{
+ "schema": "vession.locomotion-library/1",
+ "version": 1,
+ "rigs": [
+  {
+   "rigId": "humanoid-ubc65",
+   "assetId": "character-ubc-ual-humanoid",
+   "assetSha256": "f12484a4ff767a7014cd9b5da8bad2e247b5bd850349ad3ab88b407e5feb9d46",
+   "strideMetresPerSecond": {
+    "walk": 0.9976413099712533,
+    "jog": 5.770339898404062
+   }
+  },
+  {
+   "rigId": "humanoid-ubc65f",
+   "assetId": "character-ubc-female",
+   "assetSha256": "9b1e565f424027e20dc99d4593be3efdd3ad91892a47b806eef1354983fe6cc8",
+   "strideMetresPerSecond": {
+    "walk": 0.9633141828675497,
+    "jog": 5.953168063641373
+   }
+  }
+ ],
+ "actions": [
+  {
+   "id": "idle",
+   "kind": "source-clip",
+   "clip": "idle",
+   "loop": true,
+   "source": {
+    "pack": "Universal Animation Library [Standard]",
+    "clip": "Idle_Loop",
+    "licence": "CC0-1.0",
+    "sha256": "69591853d817488edaa8fd9bf8fc1d821eaeaf789f8627b3cd23b41c4ed67997"
+   },
+   "limitations": [
+    "In place: only the body track moves the character. No balance, collision or learned locomotion. Retargeted motion is unreviewed."
+   ]
+  },
+  {
+   "id": "walk",
+   "kind": "source-clip",
+   "clip": "walk",
+   "loop": true,
+   "source": {
+    "pack": "Universal Animation Library [Standard]",
+    "clip": "Walk_Loop",
+    "licence": "CC0-1.0",
+    "sha256": "69591853d817488edaa8fd9bf8fc1d821eaeaf789f8627b3cd23b41c4ed67997"
+   },
+   "limitations": [
+    "In place: only the body track moves the character. No balance, collision or learned locomotion. Retargeted motion is unreviewed."
+   ]
+  },
+  {
+   "id": "jog",
+   "kind": "source-clip",
+   "clip": "jog",
+   "loop": true,
+   "source": {
+    "pack": "Universal Animation Library [Standard]",
+    "clip": "Jog_Fwd_Loop",
+    "licence": "CC0-1.0",
+    "sha256": "69591853d817488edaa8fd9bf8fc1d821eaeaf789f8627b3cd23b41c4ed67997"
+   },
+   "limitations": [
+    "In place: only the body track moves the character. No balance, collision or learned locomotion. Retargeted motion is unreviewed."
+   ]
+  },
+  {
+   "id": "sprint",
+   "kind": "source-clip",
+   "clip": "sprint",
+   "loop": true,
+   "source": {
+    "pack": "Universal Animation Library [Standard]",
+    "clip": "Sprint_Loop",
+    "licence": "CC0-1.0",
+    "sha256": "69591853d817488edaa8fd9bf8fc1d821eaeaf789f8627b3cd23b41c4ed67997"
+   },
+   "limitations": [
+    "In place: only the body track moves the character. No balance, collision or learned locomotion. Retargeted motion is unreviewed."
+   ]
+  },
+  {
+   "id": "sit-enter",
+   "kind": "source-clip",
+   "clip": "sit-enter",
+   "loop": false,
+   "source": {
+    "pack": "Universal Animation Library [Standard]",
+    "clip": "Sitting_Enter",
+    "licence": "CC0-1.0",
+    "sha256": "69591853d817488edaa8fd9bf8fc1d821eaeaf789f8627b3cd23b41c4ed67997"
+   },
+   "limitations": [
+    "In place: only the body track moves the character. No balance, collision or learned locomotion. Retargeted motion is unreviewed.",
+    "The seat is not solved against a chair; feet are not planted."
+   ]
+  },
+  {
+   "id": "sit-idle",
+   "kind": "source-clip",
+   "clip": "sit-idle",
+   "loop": true,
+   "source": {
+    "pack": "Universal Animation Library [Standard]",
+    "clip": "Sitting_Idle_Loop",
+    "licence": "CC0-1.0",
+    "sha256": "69591853d817488edaa8fd9bf8fc1d821eaeaf789f8627b3cd23b41c4ed67997"
+   },
+   "limitations": [
+    "In place: only the body track moves the character. No balance, collision or learned locomotion. Retargeted motion is unreviewed.",
+    "The seat is not solved against a chair; feet are not planted."
+   ]
+  },
+  {
+   "id": "sit-exit",
+   "kind": "source-clip",
+   "clip": "sit-exit",
+   "loop": false,
+   "source": {
+    "pack": "Universal Animation Library [Standard]",
+    "clip": "Sitting_Exit",
+    "licence": "CC0-1.0",
+    "sha256": "69591853d817488edaa8fd9bf8fc1d821eaeaf789f8627b3cd23b41c4ed67997"
+   },
+   "limitations": [
+    "In place: only the body track moves the character. No balance, collision or learned locomotion. Retargeted motion is unreviewed.",
+    "The seat is not solved against a chair; feet are not planted."
+   ]
+  },
+  {
+   "id": "turn-left-90",
+   "kind": "procedural",
+   "clip": "turn-left-90",
+   "loop": false,
+   "source": {
+    "generator": "tools/build/src/character/locomotion.ts",
+    "parameters": "any angle; these two are baked at 90 degrees"
+   },
+   "limitations": [
+    "In place: only the body track moves the character. No balance, collision or learned locomotion. Retargeted motion is unreviewed.",
+    "Stepping is procedural; the body weight does not shift."
+   ]
+  },
+  {
+   "id": "turn-right-90",
+   "kind": "procedural",
+   "clip": "turn-right-90",
+   "loop": false,
+   "source": {
+    "generator": "tools/build/src/character/locomotion.ts",
+    "parameters": "any angle; these two are baked at 90 degrees"
+   },
+   "limitations": [
+    "In place: only the body track moves the character. No balance, collision or learned locomotion. Retargeted motion is unreviewed.",
+    "Stepping is procedural; the body weight does not shift."
+   ]
+  },
+  {
+   "id": "idle-to-walk",
+   "kind": "transition",
+   "clip": "idle-to-walk",
+   "loop": false,
+   "source": {
+    "from": "idle",
+    "to": "walk",
+    "seconds": 0.6
+   },
+   "limitations": [
+    "In place: only the body track moves the character. No balance, collision or learned locomotion. Retargeted motion is unreviewed.",
+    "A cross-fade, not phase-matched."
+   ]
+  },
+  {
+   "id": "walk-to-idle",
+   "kind": "transition",
+   "clip": "walk-to-idle",
+   "loop": false,
+   "source": {
+    "from": "walk",
+    "to": "idle",
+    "seconds": 0.6
+   },
+   "limitations": [
+    "In place: only the body track moves the character. No balance, collision or learned locomotion. Retargeted motion is unreviewed.",
+    "A cross-fade, not phase-matched."
+   ]
+  },
+  {
+   "id": "walk-to-jog",
+   "kind": "transition",
+   "clip": "walk-to-jog",
+   "loop": false,
+   "source": {
+    "from": "walk",
+    "to": "jog",
+    "seconds": 0.6
+   },
+   "limitations": [
+    "In place: only the body track moves the character. No balance, collision or learned locomotion. Retargeted motion is unreviewed.",
+    "A cross-fade, not phase-matched."
+   ]
+  },
+  {
+   "id": "jog-to-sprint",
+   "kind": "transition",
+   "clip": "jog-to-sprint",
+   "loop": false,
+   "source": {
+    "from": "jog",
+    "to": "sprint",
+    "seconds": 0.6
+   },
+   "limitations": [
+    "In place: only the body track moves the character. No balance, collision or learned locomotion. Retargeted motion is unreviewed.",
+    "A cross-fade, not phase-matched."
+   ]
+  }
+ ],
+ "unsupported": {
+  "climb": "no licensed climbing clip is available"
+ }
+}

@@ -273,3 +273,13 @@ Merged into `main`: AD01, AD05, AD06, AD08, AD11, AD12, AD13, AD14, AD15, AD17 (
 | AD14, AD15 | partial | real data, real contributors, Studio panel in a browser |
 
 All: physical devices, hardware GPU and human review NOT RUN.
+
+## AD19 and AD20, first increment (2026-12-07, branch `ad19-showcases`, experimental, both PARTIAL)
+
+AD19: `lessons/catalog/build-workshop-demo.mjs` builds `x-workshop` (223 s, 13 scenes, one lesson clock) from existing capabilities; shared clip helpers moved to `tools/locomotion/lib.mjs`. Live: particles and one-way rigid-to-cloth coupling. Recorded: navigation, hand IK (worst held grip error 26 mm), cube turns (verified inverse of R U F'), machinery, robot arm. `.ves` 133,191 B (14,844 B gzip), assets 6.4 MB. No wire, player or capability change. Run: `node lessons/catalog/build-workshop-demo.mjs <quaternius dir>` with an AD11 build in `local/environments/standard`.
+
+AD20, headless Chrome/Edge with software WebGL: cold 2D fetched no `three`, `gpu3d`, `spatial` or `world`; basic 3D fetched no `world`, `particles` or `deform`. Workshop: cold mount 0.6 to 1.6 s, seek median 2.9 s, worst 5.3 s, playback about 1 frame per second, JS heap 22 MB; repeat-seek picture matches only after the models have loaded (0.0163 at 2.5 s, 0.0005 at 9 s). Packed tarballs in a clean Angular 20 host: mount, play, teardown, context release and remount 7/7; all six packages import in Node (SSR render itself NOT RUN).
+
+Not integrated: AD02 to AD04, AD07, AD09, AD10 (not started); AD16 and AD18 (uncommitted in the main tree by another session). NOT RUN: devices, hardware GPU, human review, narration and audio sync, video export, forced context loss, `npm audit`, new tests.
+
+Check: 1808 tests passed, 1 skipped, 1 over the 5 s default under load (`action-planner` catalog export; passes alone, timeout unchanged); the other check stages passed when run separately.

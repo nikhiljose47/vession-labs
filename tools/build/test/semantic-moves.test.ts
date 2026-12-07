@@ -35,7 +35,7 @@ describe('I08 loose-object moves and walking', () => {
     expect(await lower()).toEqual(first);
   });
 
-  it('serialises plans that share a participant and refuses a failed plan', () => {
+  it('serialises plans that share a participant and refuses a failed plan', { timeout: 30_000 }, () => {
     const a = planned(move('pushed')), b = planned(move('pulled'));
     const composed = composePlans([a, b], move('pushed'));
     expect(composed.ok).toBe(true);

@@ -10,13 +10,14 @@ import { NodeIO } from '@gltf-transform/core';
 import { ALL_EXTENSIONS } from '@gltf-transform/extensions';
 import { prune } from '@gltf-transform/functions';
 import { inspectGlb } from '../../packages/runtime/dist/spatial/index.js';
-import { LESSON_HZ, Rig, blendPoses, qconj, qmul, qnorm, qrot, qslerp, retarget, smoothstep } from '../../packages/runtime/dist/world/index.js';
+import { LESSON_HZ, blendPoses, smoothstep } from '../../packages/runtime/dist/world/index.js';
 import { LOCOMOTION_LIMITS, LOCOMOTION_VERSION, UNSUPPORTED_ACTIONS, bodyAt, bodyTracks, buildTimeline, plantedPoses, strideSpeed } from '../build/dist/character/locomotion.js';
 import { approach, gridNavigator } from '../build/dist/navigation/index.js';
 import { IntelligenceStore } from '../build/dist/foundation/store.js';
 import { planActions } from '../build/dist/foundation/action-planner.js';
 import { clearedFor } from '../build/dist/foundation/action-proof.js';
 import { instantiate } from '../environments/templates.mjs';
+import { addClip, channelData, clipLibrary, dropClips, legsOf, rigOf, skeleton } from './lib.mjs';
 
 const arg = (name, fallback) => { const i = process.argv.indexOf(name); return i < 0 ? fallback : process.argv[i + 1]; };
 const src = process.argv[2];
@@ -29,67 +30,12 @@ const io = new NodeIO().registerExtensions(ALL_EXTENSIONS);
 mkdirSync(`${OUT}/assets`, { recursive: true });
 mkdirSync(CACHE, { recursive: true });
 
-// ---------- skeletons ----------
-function skeleton(doc) {
-  const joints = doc.getRoot().listSkins()[0].listJoints(), parent = new Map();
-  for (const n of doc.getRoot().listNodes()) for (const c of n.listChildren()) parent.set(c, n);
-  return { joints, parent: joints.map((j) => joints.indexOf(parent.get(j))) };
-}
-function rigOf(id, doc, roles) {
-  const s = skeleton(doc), roleOf = new Map(Object.entries(roles).map(([r, j]) => [j, r]));
-  return Rig.from({ id, revision: 1, representation: 'skinned',
-    effectors: ['L', 'R'].map((side) => ({ id: `ankle${side}`, bone: roles[`foot${side}`], offset: [0, 0, 0], kind: 'foot' })),
-    bones: s.joints.map((j, i) => ({ id: j.getName(), ...(s.parent[i] >= 0 ? { parent: s.joints[s.parent[i]].getName() } : {}), ...(roleOf.has(j.getName()) ? { role: roleOf.get(j.getName()) } : {}), pos: j.getTranslation(), rot: qnorm(j.getRotation()) })) });
-}
-const legsOf = (roles) => ['L', 'R'].map((s) => ({ thigh: roles[`thigh${s}`], shin: roles[`shin${s}`], foot: roles[`foot${s}`], effector: `ankle${s}` }));
-
 // ---------- source clips ----------
 const SOURCE = { idle: ['Idle_Loop', true], walk: ['Walk_Loop', true], jog: ['Jog_Fwd_Loop', true], sprint: ['Sprint_Loop', true], 'sit-enter': ['Sitting_Enter', false], 'sit-idle': ['Sitting_Idle_Loop', true], 'sit-exit': ['Sitting_Exit', false] };
-const libBytes = readFileSync(join(src, 'UAL1_Standard.glb'));
-const lib = await io.readBinary(new Uint8Array(libBytes));
 const maleProfile = readJson(`${KB}/humanoid-ubc65.rig.json`);
-const srcRig = rigOf('ual', lib, maleProfile.roles);
-const srcRoleOf = new Map(Object.entries(maleProfile.roles).map(([r, j]) => [j, r]));
-const channelsByClip = Object.fromEntries(Object.entries(SOURCE).map(([id, [name]]) => {
-  const anim = lib.getRoot().listAnimations().find((a) => a.getName() === name);
-  if (!anim) throw new Error(`the animation library has no clip "${name}"`);
-  return [id, anim.listChannels().map((c) => ({ joint: c.getTargetNode().getName(), path: c.getTargetPath(), times: [...c.getSampler().getInput().getArray()], values: [...c.getSampler().getOutput().getArray()] }))];
-}));
-const keyAt = (times, t) => { let i = 0; while (i < times.length - 2 && times[i + 1] <= t) i++; const j = Math.min(i + 1, times.length - 1); return [i, j, j === i ? 0 : Math.min(1, Math.max(0, (t - times[i]) / (times[j] - times[i])))]; };
-
-/** A source clip as a MotionClip on a target rig: rotations retargeted by role, pelvis offset scaled by height, no travel. */
-function clipOn(rig, id) {
-  const channels = channelsByClip[id], seconds = Math.max(...channels.map((c) => c.times[c.times.length - 1]));
-  const ratio = (rig.world().get('pelvis').py) / (srcRig.world().get('pelvis').py);
-  const memo = new Map();
-  return { id, seconds, loop: SOURCE[id][1], at(t) {
-    const key = Math.round(t * 1000);
-    if (memo.has(key)) return memo.get(key);
-    const roles = {}; let root = [0, 0, 0];
-    for (const c of channels) {
-      const [i, j, u] = keyAt(c.times, t);
-      if (c.path === 'rotation') {
-        const role = srcRoleOf.get(c.joint);
-        if (role) roles[role] = qnorm(qmul(qconj(srcRig.bone(c.joint).rot), qslerp(qnorm(c.values.slice(i * 4, i * 4 + 4)), qnorm(c.values.slice(j * 4, j * 4 + 4)), u)));
-      } else if (c.path === 'translation' && c.joint === 'pelvis') {
-        const d = [0, 1, 2].map((k) => c.values[i * 3 + k] + (c.values[j * 3 + k] - c.values[i * 3 + k]) * u - srcRig.bone('pelvis').pos[k]);
-        root = qrot(srcRig.restWorldQ(srcRig.rootId), d).map((v) => v * ratio);
-      }
-    }
-    const pose = { rot: retarget(srcRig, rig, { roles }, 'in-place').pose.rot, root };
-    memo.set(key, pose);
-    return pose;
-  } };
-}
+const { bytes: libBytes, clipOn } = await clipLibrary(io, join(src, 'UAL1_Standard.glb'), maleProfile, SOURCE);
 
 // ---------- baking ----------
-/** Poses as GLB channel data: absolute local rotations per joint and the pelvis translation. The root joint is never translated. */
-function channelData(rig, times, poses) {
-  const joints = [...new Set(poses.flatMap((p) => Object.keys(p.rot)))].sort();
-  const toLocal = qconj(rig.restWorldQ(rig.rootId));
-  return { times, pelvis: poses.flatMap((p) => { const d = qrot(toLocal, p.root ?? [0, 0, 0]); return rig.bone('pelvis').pos.map((v, k) => v + d[k]); }),
-    rotations: Object.fromEntries(joints.map((j) => { let last; return [j, poses.flatMap((p) => { let q = qnorm(qmul(rig.bone(j).rot ?? [0, 0, 0, 1], p.rot[j] ?? [0, 0, 0, 1])); if (last && q.reduce((n, v, k) => n + v * last[k], 0) < 0) q = q.map((v) => -v); last = q; return q; })]; })) };
-}
 let cacheHits = 0, cacheMisses = 0;
 function cached(inputs, make) {
   const key = sha(JSON.stringify([LOCOMOTION_VERSION, HZ, LOCOMOTION_LIMITS, sha(libBytes), inputs])), file = `${CACHE}/${key}.json`;
@@ -102,17 +48,6 @@ function cached(inputs, make) {
 const sampled = (rig, seconds, at) => { const n = Math.ceil(seconds * HZ - 1e-3), times = Array.from({ length: n + 1 }, (_, i) => Math.min(seconds, i / HZ)); return channelData(rig, times, times.map(at)); };
 const TRANSITIONS = [['idle', 'walk'], ['walk', 'idle'], ['walk', 'jog'], ['jog', 'sprint']];
 const TRANSITION_SECONDS = 0.6;
-function addClip(doc, name, data) {
-  const anim = doc.createAnimation(name), buffer = doc.getRoot().listBuffers()[0], nodes = new Map(skeleton(doc).joints.map((j) => [j.getName(), j]));
-  const input = doc.createAccessor().setType('SCALAR').setArray(new Float32Array(data.times)).setBuffer(buffer);
-  const channel = (joint, path, type, values) => {
-    const sampler = doc.createAnimationSampler().setInput(input).setOutput(doc.createAccessor().setType(type).setArray(new Float32Array(values)).setBuffer(buffer)).setInterpolation('LINEAR');
-    anim.addSampler(sampler).addChannel(doc.createAnimationChannel().setTargetNode(nodes.get(joint)).setTargetPath(path).setSampler(sampler));
-  };
-  for (const [joint, values] of Object.entries(data.rotations)) channel(joint, 'rotation', 'VEC4', values);
-  channel('pelvis', 'translation', 'VEC3', data.pelvis);
-}
-
 // ---------- characters ----------
 const CAST = [['male', `${KB}/character-ubc-ual-humanoid.asset.json`, `${KB}/humanoid-ubc65.rig.json`], ['female', `${KB}/character-ubc-female.asset.json`, `${KB}/humanoid-ubc65f.rig.json`]];
 const cast = [];
@@ -186,7 +121,7 @@ for (const [index, c] of cast.entries()) {
     ...TRANSITIONS.map(([a, b]) => [`${a}-to-${b}`, cached(inputs(['transition', a, b, TRANSITION_SECONDS]), () => sampled(c.rig, TRANSITION_SECONDS, (t) => blendPoses(c.clips.get(a).at(t % c.clips.get(a).seconds), c.clips.get(b).at(t % c.clips.get(b).seconds), smoothstep(t / TRANSITION_SECONDS))))]),
     ...['sequence', 'route'].map((id) => [id, cached(inputs([id, c[id]]), () => { const r = plantedPoses(c.rig, c.legs, c[id], c.clips, HZ); return { ...channelData(c.rig, r.times, r.poses), contact: r.contact }; })]),
   ];
-  for (const a of c.doc.getRoot().listAnimations()) { for (const ch of a.listChannels()) ch.dispose(); for (const s of a.listSamplers()) s.dispose(); a.dispose(); }
+  dropClips(c.doc);
   for (const [name, data] of library) addClip(c.doc, name, data);
   await c.doc.transform(prune());
   const bytes = Buffer.from(await io.writeBinary(c.doc));

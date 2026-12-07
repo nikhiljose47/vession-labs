@@ -26,6 +26,7 @@ export {
 } from './recipes3d.js';
 export { mediaEmitter, assertMediaBudget, MEDIA_LIMITS, MEDIA_RECIPE_VERSION, type MediaRecipe, type MediaBuild, type MediaKind } from "./media3d.js";
 export { bakeTracks, type BakeTransform, type BakeOptions, type BakedMotion } from './bake3d.js';
+export { conveyorDiverter, type ConveyorOptions, type ConveyorRecipe } from './conveyor3d.js';
 export {
   environmentPreset, lightingPreset, groundPath, alongPath, repeatSpaced, onSurface, relativeTo, seededRandom,
   ENVIRONMENT_PRESETS, ENVIRONMENT_LAYERS, LIGHTING_PRESETS, ENVIRONMENT_TRIANGLE_BUDGET, PLACEMENT_LIMIT, SCENE_MATERIALS,

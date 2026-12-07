@@ -21,6 +21,7 @@ export * from './compatibility.js';
 export * from './graph-retrieval.js';
 export * from './graph-seed.js';
 export * from './dataset.js';
+export * from './distribution.js';
 export * from './action-planner.js';
 export * from './action-proof.js';
 export * from './action-exec.js';

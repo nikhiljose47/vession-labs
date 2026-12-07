@@ -1,6 +1,7 @@
 /** F09 — rights dossiers, two-person review gate, publish/revoke gates, takedown tracking, public-safety scan, identity fail-closed, ML dataset snapshots.
  *  Layered ON the F06 store and F07 asset manifests through their public APIs; it changes neither. Engineering policy, not legal advice.
  *  Limit: a caller holding the raw IntelligenceStore can still bypass this gate; production needs the store behind this gate only (listed in docs/foundation/F09). */
+import type { DistributionEntry, Remediation } from './distribution.js';
 import { createHash } from 'node:crypto';
 import { existsSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import type { AssetManifest } from './assets.js';
@@ -90,7 +91,7 @@ export function classifyRisk(d: RiskDeclaration): RiskLevel {
   if (c >= 1 || a >= 1) return 'STANDARD';
   return 'LOW';
 }
-interface Ledger { risk?: Record<string, RiskAssessment>; reviews: Record<string, ReviewEntry[]>; packages: Record<string, { keys: string[]; assets: string[] }>; takedowns: Takedown[] }
+interface Ledger { risk?: Record<string, RiskAssessment>; reviews: Record<string, ReviewEntry[]>; packages: Record<string, DistributionEntry>; takedowns: Takedown[]; remediations?: Remediation[] }
 export interface GateAudit { at: string; actor: string; action: string; key: string; ok: boolean; detail: string }
 
 export interface GateOptions { now?: () => string }
@@ -198,7 +199,19 @@ export class PolicyGate {
   }
 
   /** Declare which published revisions and asset digests a generated package contains (for takedown tracking). */
-  registerPackage(packageId: string, keys: string[], assets: string[] = []): void { this.ledger.packages[packageId] = { keys: [...keys], assets: [...assets] }; this.save(); }
+  registerPackage(packageId: string, keys: string[], assets: string[] = []): void { this.recordDistribution(packageId, { keys: [...keys], assets: [...assets] }); }
+  /** Append-only: a recorded distribution is never rewritten. */
+  recordDistribution(packageId: string, entry: DistributionEntry): void {
+    if (this.ledger.packages[packageId]?.at) throw new StoreError('immutable', 'this distribution is already recorded');
+    this.ledger.packages[packageId] = structuredClone(entry); this.save(); this.log(entry.by ?? 'system', 'distribute', packageId, true, `${entry.keys.length} record(s), ${entry.assets.length} asset(s)`);
+  }
+  distributions(): [string, DistributionEntry][] { return Object.entries(this.ledger.packages); }
+  get remediations(): readonly Remediation[] { return this.ledger.remediations ?? []; }
+  remediate(actor: Actor, r: Remediation): void {
+    if (!actor.roles.some((x) => x === 'owner' || x === 'publisher')) this.deny(actor, 'remediate', r.packageId, 'forbidden', 'publisher role required');
+    if (!r.note.trim()) this.deny(actor, 'remediate', r.packageId, 'reason', 'a note is required');
+    (this.ledger.remediations ??= []).push(r); this.save(); this.log(actor.id, 'remediate', r.packageId, true, r.status);
+  }
   affectedPackages(key: string, assetDigest?: string): string[] {
     return Object.entries(this.ledger.packages).filter(([, p]) => p.keys.includes(key) || (assetDigest !== undefined && p.assets.includes(assetDigest))).map(([id]) => id);
   }

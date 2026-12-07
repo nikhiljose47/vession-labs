@@ -101,6 +101,13 @@ whitelist (`lesson.ves`, `manifest.json`, hash-named assets). The export is buil
 when complete, so a failed package leaves the previous export untouched. Each run replaces the whole export folder, so package
 the full scope you want to upload.
 
+**Provenance (distribution only).** Every lesson needs provenance: captured automatically when its compiled bytes match a
+generation result from the Intelligence service, otherwise declared with
+`factory provenance --job J --lesson ID (--none | --records id@rev,... [--assets sha256,...]) --name WHO`.
+Used records, their content dependencies and files must be published with commercial-playback and redistribution rights.
+The package digest, revisions and rights are recorded privately in the Intelligence store (`--intel`, default
+`local/intelligence`). `--drafts` skips this and marks the folder `NOT-DISTRIBUTABLE.txt`.
+
 | Need | Command |
 |---|---|
 | What exists | `factory list --job J [--job J2] [scope]` |

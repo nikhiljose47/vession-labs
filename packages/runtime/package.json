@@ -24,6 +24,10 @@
       "types": "./dist/particles/index.d.ts",
       "import": "./dist/particles/index.js"
     },
+    "./coupling": {
+      "types": "./dist/coupling/index.d.ts",
+      "import": "./dist/coupling/index.js"
+    },
     "./cloth": {
       "types": "./dist/cloth/index.d.ts",
       "import": "./dist/cloth/index.js"

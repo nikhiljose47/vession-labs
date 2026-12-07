@@ -14,9 +14,9 @@ const readsSceneTime = (expr: CborValue): boolean =>
   isArr(expr) && (expr[0] === EXPR_SCENE_TIME || expr.some((node) => readsSceneTime(node)));
 
 /** Derive the required capability list from what the lesson actually uses (spec 02 section 8). */
-/** A MODEL version 4 object whose asset is a live spec (cloth, kind 5; particles, kind 7) is not `deformcache1`: the two capabilities load independently. */
+/** A MODEL version 4 object whose asset is a live spec (cloth, kind 5; particles, kind 7; coupling, kind 8) is not `deformcache1`: the capabilities load independently. */
 function isClothObject(lesson: IrLesson, params: unknown): boolean {
-  return Array.isArray(params) && lesson.assets.some((a) => a.id === params[0] && (a.kind === AssetKind.CLOTH || a.kind === AssetKind.PARTICLES));
+  return Array.isArray(params) && lesson.assets.some((a) => a.id === params[0] && (a.kind === AssetKind.CLOTH || a.kind === AssetKind.PARTICLES || a.kind === AssetKind.COUPLING));
 }
 
 export function deriveCapabilities(lesson: IrLesson): string[] {
@@ -37,6 +37,7 @@ export function deriveCapabilities(lesson: IrLesson): string[] {
     if (a.kind === AssetKind.CLOTH) caps.add('cloth1');
     if (a.kind === AssetKind.REGIONS) caps.add('regions1');
     if (a.kind === AssetKind.PARTICLES) caps.add('particles1');
+    if (a.kind === AssetKind.COUPLING) caps.add('coupling1');
   }
   if (lesson.narration.some((n) => n.audioAssetId !== null)) caps.add('audio-recorded');
   /*

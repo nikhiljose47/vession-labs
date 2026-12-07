@@ -130,7 +130,7 @@ Full check on the consolidated tree: 1738 tests passed, 1 skipped, catalog 50/50
 | I08 | COMPLETE (bounded) | vitest, six lessons 18/18 | 11 draft action records await owner review |
 | I09 | PARTIAL | vitest, 27/27, 39/39, browser 11/11 | no automatic cached fallback for live cloth |
 | I10 | IMPLEMENTED | vitest, browser 11/11 | frame cost not measured |
-| I11 | PARTIAL | 20/20 proof, browser 6/6, I16 bundles; input forking and data-built coupling (ADR 0103) | a .ves cannot yet declare live coupling; combined-scene snapshot size and replay latency not recorded |
+| I11 | IMPLEMENTED (experimental) | A+B, A+C, A+B+C play natively from .ves (ADR 0104); i11-native-browser.mjs 18/18, software WebGL | devices, hardware GPU, human review, video export of a coupled lesson NOT RUN |
 | I12 | PARTIAL | vitest, `?bundle=regions` seeks | terrain, navigation, collision proxies, per-region lighting; memory and frame cost not measured |
 | I13 | COMPLETE (local) | vitest, proofs | synthetic data only |
 | I14 | PARTIAL | vitest, Studio browser 36/36 | no real login or contributors; nothing outside proofs registers a distributed package, so revocation lists none |
@@ -146,7 +146,7 @@ Full check on the consolidated tree: 1738 tests passed, 1 skipped, catalog 50/50
 | G04 rigid | PASS (bounded) | vehicle not watched |
 | G05 articulated | PASS (bounded) | prepared two-turn solve, not a solver |
 | G06 deformable | PARTIAL | live particles now have a cached fallback; live cloth does not |
-| G07 coupled | PARTIAL | recorded playback passes; native live coupling not yet in canonical playback |
+| G07 coupled | PASS (headless) | native lesson-declared coupling and recorded alternative; ADR 0104 |
 | G08 world | PARTIAL | levels of detail seen in the headless region report; no memory or frame measurement |
 | G09 private intelligence | PASS (local) | synthetic records, no AI model |
 | G10 clean host | PASS (headless) | repacked after I10 |
@@ -160,3 +160,7 @@ Tour on this desktop, headless Edge and Chrome with a software GPU: mount 1.1-1.
 - I10 live particles (asset kind 7 `vession.particles1`, capability `particles1`, ADR 0102) and the I12 loading behaviour (ADR 0100 amendment) are integrated into main. Two conflicts, in `player.ts` and the release log, were resolved by keeping both sides. `VITEST_MAX_WORKERS=2 npm run check` exit 0 (1742 passed, 1 skipped; release gate 32/32). Headless software WebGL: I10 particles 11/11, I16 bundles 31/31, tour 5/5, `?bundle=regions` seeks with no asset errors.  NOT RUN: hardware GPU, devices, human review.
 - I08 moves and walking (carry, place, push, pull, planar robot arm, straight-line walk, plan composition; ADR 0093) integrated into main after a core review of the additive `world/interact.ts` change. Added `tools/build/test/semantic-moves.test.ts` (10 tests). `npm run check` exit 0 (1752 passed, 1 skipped); the six action lessons 18/18 in headless software WebGL. No wire or capability change. NOT RUN: devices, human review.
 - Later on 2026-12-07: I14 review cost, dataset versions, near-image suggestions, bulk upload and simple view merged (`15f3bc5`, by session vession-labs-8c). Added the owed tests (`studio-insight`, `live-cloth`, `regions-loading`), Studio browser steps for the new screens, and fixes for graphics context loss and nested particle emitters. The tables above are the current status.
+
+## I11 native coupling (2026-12-07)
+
+Asset kind 8 `vession.coupling1`, capability `coupling1`, module `@vession/runtime/coupling`, player `loadCoupling` (ADR 0104; owner-approved wire change). Demo builder `lessons/catalog/build-coupled-world-demo.mjs`. Desktop headless: snapshot 16-53 KB, seek 0 to 55 in 7-82 ms. NOT RUN: devices, hardware GPU, human review, video export.

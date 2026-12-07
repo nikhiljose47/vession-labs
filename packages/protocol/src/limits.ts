@@ -15,6 +15,7 @@ export const LIMITS = {
   maxClothBytes: 65_536,
   maxRegionsBytes: 65_536,
   maxParticlesBytes: 65_536,
+  maxCouplingBytes: 65_536,
   maxTotalAssetBytes: 60_000_000,
   maxImagePixels: 16_000_000,
   maxMainTicks: 9000,

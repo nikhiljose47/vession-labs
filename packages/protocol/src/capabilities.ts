@@ -20,6 +20,8 @@ export const CAPABILITIES = [
   'regions1',
   // I10 (KAI-approved 2026-12-07, ADR 0102): live bounded particles. Derived from content: a PARTICLES asset (kind 7). Distinct from `particles3d` (SPATIAL_EMIT).
   'particles1',
+  // I11 (KAI-approved 2026-12-07, ADR 0104): live one-way coupling declared by the lesson. Derived from content: a COUPLING asset (kind 8).
+  'coupling1',
 ] as const;
 
 export type Capability = (typeof CAPABILITIES)[number];
@@ -37,7 +39,7 @@ export const CAPABILITY_DEPENDENCIES: Readonly<Record<string, readonly string[]>
   math: ['core2d'], images: ['core2d'], motion2: ['core2d'], interaction2: ['interaction'],
   spatial3d: ['primitive3d'], camera3d: ['spatial3d'], label3d: ['spatial3d'], cutaway3d: ['spatial3d'], anchor3d: ['spatial3d'], instance3d: ['spatial3d'],
   model3dpbr: ['model3d'], pose3d: ['rig1', 'spatial3d'], env3d: ['spatial3d'], particles3d: ['spatial3d'], linkage3d: ['assemblies', 'spatial3d'],
-  skin3d: ['model3d', 'spatial3d'], deformcache1: ['spatial3d'], cloth1: ['spatial3d'], regions1: ['model3d', 'spatial3d'], particles1: ['spatial3d'],
+  skin3d: ['model3d', 'spatial3d'], deformcache1: ['spatial3d'], cloth1: ['spatial3d'], regions1: ['model3d', 'spatial3d'], particles1: ['spatial3d'], coupling1: ['spatial3d'],
 };
 
 /** Expand the dependency closure deterministically; throws on an unknown capability or a cycle (fail closed). */

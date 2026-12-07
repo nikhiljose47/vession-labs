@@ -96,4 +96,5 @@ it('builds A+B and A+B+C from data alone and replays them exactly', () => {
 it('refuses a missing target and an unknown key', () => {
   expect(() => createCouplingWorld({ format: 'vession.coupling1', version: 1, articulated: arm })).toThrow(/not a rigid body/);
   expect(() => createCouplingWorld({ format: 'vession.coupling1', version: 1, rigid, script: 'x' } as never)).toThrow(/unknown key/);
+  expect(() => createCouplingWorld({ format: 'vession.coupling1', version: 1, rigid: { ...rigid!, bodies: [{ ...rigid!.bodies[0]!, spin: 1 } as never] } })).toThrow(/unknown key spin/);
 });

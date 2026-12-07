@@ -1,6 +1,5 @@
 /** I11 (experimental) — a coupled world built from DATA only: rigid bodies (A), articulated arms (B) and optionally the lesson's cloth (C),
- *  in the one-way order A -> B -> C. A host writes no adapter, dependency or ownership code. NOT a wire record: no lesson can carry this
- *  declaration yet (that needs a core-owned, capability-gated asset kind). */
+ *  in the one-way order A -> B -> C. A host writes no adapter, dependency or ownership code. A lesson carries this declaration as asset kind 8 (`../coupling`, ADR 0104). */
 import { ADAPTER_INTERFACE_VERSION, AdapterUnavailable, type ArticulatedAdapter, type FamilyAdapter, type FamilyDescriptor, type Transform, type WorldState } from './contract.js';
 import { IDENTITY, WorldCoordinator, WorldGraph, type Dependency, type StateField, type WriterId } from './coordinator.js';
 import { LESSON_HZ, STEPS_PER_TICK } from './clock.js';
@@ -15,9 +14,10 @@ export interface CoupledArm {
   /** Exactly one of: a keyed path in lesson ticks, or the id of a rigid body (A) whose committed position the effector follows. */
   keys?: [number, V3][]; follow?: string; offset?: V3;
 }
-export interface CouplingSpec { format: 'vession.coupling1'; version: 1; rigid?: RigidConfig; articulated?: { rig: RigSpec; arms: CoupledArm[] } }
+export interface CouplingSpec { format: 'vession.coupling1'; version: 1; rigid?: RigidConfig; articulated?: { rig: RigSpec; arms: CoupledArm[] };
+  /** Authored inputs to the rigid solver (hold a body, move its target); each stays until changed. */ events?: { tick: number; values: Record<string, number> }[] }
 
-const MAX_ARMS = 4, MAX_KEYS = 256, REACH_TOLERANCE = 1e-3;
+const MAX_ARMS = 4, MAX_KEYS = 256, MAX_EVENTS = 256, REACH_TOLERANCE = 1e-3;
 const fin3 = (v: unknown): v is V3 => Array.isArray(v) && v.length === 3 && v.every((x) => Number.isFinite(x));
 const only = (o: object, keys: string[], at: string): void => { const extra = Object.keys(o).find((k) => !keys.includes(k)); if (extra !== undefined) throw new Error(`${at}: unknown key ${extra.slice(0, 40)}`); };
 
@@ -81,11 +81,20 @@ export interface CouplingWorld {
 }
 export interface CouplingCloth { adapter: ClothAdapter; asset: number; allow?: Record<string, [number, number]> }
 
+/** The rigid keys a declaration may use. A new solver field is not part of the lesson format until it is listed here (and recorded in an ADR). */
+function checkRigidKeys(c: RigidConfig): void {
+  only(c, ['bodies', 'hinges', 'sliders', 'gravity', 'fixedDt', 'maxSpeed', 'iterations', 'restThreshold'], 'coupling.rigid');
+  for (const b of c.bodies) only(b, ['id', 'mode', 'shape', 'position', 'velocity', 'mass', 'friction', 'restitution', 'layer', 'mask'], 'body');
+  for (const h of c.hinges ?? []) only(h, ['id', 'shape', 'mass', 'pivot', 'axis', 'offset', 'limits', 'angle', 'inertia', 'damping', 'limitRestitution'], 'hinge');
+  for (const x of c.sliders ?? []) only(x, ['id', 'shape', 'mass', 'anchor', 'axis', 'limits', 'offset', 'limitRestitution'], 'slider');
+}
+
 /** Validate the declaration and build the world. Anything unsupported (feedback, a missing target, an unknown key) is refused before playback. */
 export function createCouplingWorld(spec: CouplingSpec, cloth?: CouplingCloth): CouplingWorld {
-  only(spec, ['format', 'version', 'rigid', 'articulated'], 'coupling');
+  only(spec, ['format', 'version', 'rigid', 'articulated', 'events'], 'coupling');
   if (spec.format !== 'vession.coupling1' || spec.version !== 1) throw new Error('unsupported coupling declaration');
   const writers: FamilyAdapter[] = []; const dependencies: Dependency[] = [];
+  if (spec.rigid) checkRigidKeys(spec.rigid);
   const rigid = spec.rigid ? rigidAdapter(spec.rigid) : undefined;
   if (rigid) writers.push(rigid);
   if (spec.articulated) {
@@ -105,7 +114,11 @@ export function createCouplingWorld(spec: CouplingSpec, cloth?: CouplingCloth): 
     if (rigid && reads.size) dependencies.push({ from: rigid.descriptor.adapterId, to: b.descriptor.adapterId, reads: [...reads] });
   }
   if (!writers.length) throw new Error('coupling declares no rigid or articulated part');
-  if (cloth) return createCoupledWorld({ writers, cloth: cloth.adapter, asset: cloth.asset, dependencies, ...(cloth.allow ? { allow: cloth.allow } : {}) });
+  const events = spec.events ?? [];
+  if (!Array.isArray(events) || events.length > MAX_EVENTS || (events.length && !rigid)) throw new Error(`events need a rigid part and at most ${MAX_EVENTS} entries`);
+  for (const e of events) { only(e, ['tick', 'values'], 'event'); if (!Number.isInteger(e.tick) || e.tick < 1) throw new Error('an event tick must be a whole number from 1'); }
+  const post = (c: WorldCoordinator): void => { for (const e of events) c.post({ tick: e.tick, type: 'input', adapterId: rigid!.descriptor.adapterId, values: e.values, origin: 'authored' }); };
+  if (cloth) { const w = createCoupledWorld({ writers, cloth: cloth.adapter, asset: cloth.asset, dependencies, ...(cloth.allow ? { allow: cloth.allow } : {}) }); post(w.coordinator); return w; }
 
   const ownership: [string, StateField, WriterId][] = []; const owner = new Set<string>();
   for (const a of writers) {
@@ -113,7 +126,7 @@ export function createCouplingWorld(spec: CouplingSpec, cloth?: CouplingCloth): 
     for (const id of Object.keys(a.evaluateAt(0))) { if (owner.has(id)) throw new Error(`conflicting writers for ${id}`); owner.add(id); ownership.push([id, 'pose', a.descriptor.adapterId]); }
   }
   const coordinator = new WorldCoordinator({ adapters: writers, dependencies, ownership, graph: WorldGraph.from([...owner].map((id) => ({ id, kind: 'object' as const, local: IDENTITY }))), stepsPerTick: STEPS_PER_TICK, lessonTicksPerSecond: LESSON_HZ });
-  coordinator.start();
+  coordinator.start(); post(coordinator);
   return {
     coordinator, dependencies,
     sync(tick) { const t = Math.max(0, Math.floor(tick)); const d = t - coordinator.tick; return d === 0 ? coordinator.committed : d > 0 && d <= 8 ? coordinator.advance(t) : coordinator.seek(t); },

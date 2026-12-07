@@ -280,7 +280,7 @@ export const LESSON_SCHEMA: Schema = {
       correct: { anyOf: [int, list(int)] }, explanation: text, concept: text,
     }, ['id', 'kind', 'prompt', 'options', 'correct', 'explanation', 'concept'])),
     assets: list(record({
-      id: slug, kind: oneOfValues(1, 2, 3, 4, 5, 6, 7), sha256: { type: 'string', pattern: '^[0-9a-f]{64}$' }, sizeBytes: pos,
+      id: slug, kind: oneOfValues(1, 2, 3, 4, 5, 6, 7, 8), sha256: { type: 'string', pattern: '^[0-9a-f]{64}$' }, sizeBytes: pos,
       mime: text, width: nonNeg, height: nonNeg, durationTicks: nonNeg, alt: orNull(text),
     }, ['id', 'kind', 'sha256', 'sizeBytes', 'mime', 'width', 'height', 'durationTicks', 'alt'])),
     simulations: list(record({

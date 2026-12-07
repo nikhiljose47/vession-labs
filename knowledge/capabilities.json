@@ -55,7 +55,8 @@
     "deformcache1",
     "cloth1",
     "regions1",
-    "particles1"
+    "particles1",
+    "coupling1"
   ],
   "mandatory": [
     "core2d",

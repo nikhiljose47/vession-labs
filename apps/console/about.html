@@ -323,6 +323,10 @@
 
         <h3>Timeline</h3>
         <ol class="timeline">
+          <li><details><summary><time datetime="2026-12-07">2026-12-07</time> A lesson file can carry its own coupled 3D world (I11, experimental)</summary>
+            <p>Rigid bodies, arms that follow them and a cloth now run live from the lesson itself, with the same result after any rewind. Players without this support show the lesson's recorded motion and say so.</p>
+            <p><strong>Limits.</strong> One-way influence only, at most 10 seconds per coupled scene, and the cloth is not shown without live support. Checked in a headless browser with a software GPU; devices and a person judging the motion are NOT RUN. ADR 0104.</p>
+          </details></li>
           <li><details><summary><time datetime="2026-12-07">2026-12-07</time> Coupled 3D world: new input after rewinding starts a new branch (I11, experimental, developer level)</summary>
             <p>Rewinding alone keeps everything. A new input given from an earlier point replaces the inputs that came after it. Replay checkpoints are limited to 64. Rigid bodies, arms and cloth can be coupled from a data description without writing adapter code.</p>
             <p><strong>Limits.</strong> A lesson file cannot yet carry that description, so I11 is not complete. Checked by unit tests only; not tried in a browser or on a device. ADR 0103.</p>

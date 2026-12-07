@@ -11,6 +11,8 @@ import { LazyThreeControls } from './lazy-three-controls.js';
 import { LazySpatialControls } from './lazy-spatial-controls.js';
 import type * as Regions from '@vession/runtime/regions';
 import type * as Particles from '@vession/runtime/particles';
+import type * as Cloth from '@vession/runtime/cloth';
+import type * as Coupling from '@vession/runtime/coupling';
 import { ensureSimulationModule, ledger, prepareLesson, sampleObject, type GlbModel } from '@vession/runtime';
 import { ObjectType, AssetKind, SpatialGenerator, type CborValue } from '@vession/protocol';
 import type { ClientState } from './client-api.js';
@@ -113,6 +115,9 @@ export interface PlayerOptions {
   /** Optional live particles (ADR 0102, capability `particles1`). A MODEL version 4 object naming a particle declaration (asset kind 7) is fetched through
    *  `resolveModelAsset` and verified. Absent, a declared recording is shown if the declaration allows one, otherwise an `asseterror` and no particles. */
   loadParticles?: () => Promise<typeof Particles>;
+  /** Optional lesson-declared coupling (ADR 0104, capability `coupling1`): rigid bodies, arms and a world-coupled cloth, from a verified asset of kind 8
+   *  placed by a MODEL version 4 anchor. Absent, the lesson's own authored motion plays and an `asseterror` says the coupled world is not running. */
+  loadCoupling?: () => Promise<typeof Coupling>;
   /** Optional region streaming (ADR 0100, capability `regions1`): only the current region's models and its neighbours' are fetched, at a level of detail
    *  that fits `regionProfile`, through `resolveModelAsset` and verified against the lesson's SHA-256. Absent, every model of the lesson loads as usual. */
   loadRegions?: () => Promise<typeof Regions>;
@@ -187,6 +192,9 @@ export class VessionPlayer {
   private readonly loadCloth: PlayerOptions['loadCloth'];
   private readonly loadParticles: PlayerOptions['loadParticles'];
   private particles: Particles.LiveParticleRegistry | null = null;
+  private readonly loadCoupling: PlayerOptions['loadCoupling'];
+  /** The one coupled world of the scene on screen; released when the scene changes. */
+  private coupling: { sceneId: PlaybackFrame['sceneId']; world: Coupling.LessonCoupling | null; reported: boolean } | null = null;
   private readonly particleState = new Map<number, 'loading' | 'ready' | 'failed'>();
   private readonly mediaSource: Pick<Particles.LiveParticleRegistry, 'owns' | 'groupsAt'> = {
     owns: (a) => this.particles?.owns(a) ?? false,
@@ -212,9 +220,9 @@ export class VessionPlayer {
   private readonly deformState = new Map<number, 'loading' | 'ready' | 'failed'>();
   /** Stable proxy handed to the GPU adapter; resolves to the registry once caches are bound. */
   private readonly deformSource: DeformationSourceLike = {
-    has: (a) => (this.deformRegistry?.has(a) ?? false) || (this.clothRegistry?.has(a) ?? false) || (this.world?.deformation?.has(a) ?? false),
-    topology: (a) => this.deformRegistry?.topology(a) ?? this.clothRegistry?.topology(a) ?? this.world?.deformation?.topology(a) ?? null,
-    sample: (a, t) => this.deformRegistry?.sample(a, t) ?? this.clothRegistry?.sample(a, t) ?? this.world?.deformation?.sample(a, t) ?? null,
+    has: (a) => (this.deformRegistry?.has(a) ?? false) || (this.clothRegistry?.has(a) ?? false) || (this.world?.deformation?.has(a) ?? false) || (this.coupling?.world?.deformation?.has(a) ?? false),
+    topology: (a) => this.deformRegistry?.topology(a) ?? this.clothRegistry?.topology(a) ?? this.world?.deformation?.topology(a) ?? this.coupling?.world?.deformation?.topology(a) ?? null,
+    sample: (a, t) => this.deformRegistry?.sample(a, t) ?? this.clothRegistry?.sample(a, t) ?? this.world?.deformation?.sample(a, t) ?? this.coupling?.world?.deformation?.sample(a, t) ?? null,
   };
   private readonly motionPreference: MediaQueryList | null;
   private readonly reducedMotionOverride: boolean | undefined;
@@ -286,7 +294,7 @@ export class VessionPlayer {
       cancelFrame: (handle) => win.cancelAnimationFrame(handle),
     };
     this.controller = new PlaybackController(lesson);
-    this.modelResolver = options.resolveModelAsset; this.loadDeform = options.loadDeform; this.loadCloth = options.loadCloth; this.loadParticles = options.loadParticles; this.clothProfile = options.clothProfile ?? 'standard-mobile';
+    this.modelResolver = options.resolveModelAsset; this.loadDeform = options.loadDeform; this.loadCloth = options.loadCloth; this.loadParticles = options.loadParticles; this.loadCoupling = options.loadCoupling; this.clothProfile = options.clothProfile ?? 'standard-mobile';
     this.loadRegions = options.loadRegions;
     this.regionProfile = options.regionProfile ?? (host.ownerDocument.defaultView?.matchMedia?.('(pointer: coarse)').matches ? 'standard-mobile' : 'desktop');
     this.loadGpu = options.loadGpu;
@@ -623,6 +631,8 @@ export class VessionPlayer {
     this.disposeGpu(); this.deformRegistry?.dispose(); this.deformRegistry = null; this.clothRegistry?.dispose(); this.clothRegistry = null; this.particles?.dispose(); this.particles = null; this.regions?.residency.dispose(); this.regions = null; this.regionBytes.clear();
     this.world?.dispose();
     this.world = null;
+    this.coupling?.world?.dispose();
+    this.coupling = null;
     this.models.clear();
     this.spatialModels.clear();
     this.motionPreference?.removeEventListener('change', this.onMotionPreferenceChange);
@@ -1007,6 +1017,63 @@ export class VessionPlayer {
   /** I06/I07, host-driven: set (or clear with null) the solved pose of a skinned model asset. Stored here and forwarded to the GPU adapter; it never triggers a redraw by itself. */
   setBonePose(asset: number, pose: BonePoseLike | null): void { if (pose) this.bonePoses.set(asset, pose); else this.bonePoses.delete(asset); this.gpu?.setBonePose?.(asset, pose); }
 
+  /** ADR 0104: the frame with coupled objects posed by the lesson's own world. A lesson without a coupling asset takes the first return. */
+  private coupled(frame: PlaybackFrame): PlaybackFrame {
+    if (this.destroyed || !this.lesson.assets.some((a) => a.kind === AssetKind.COUPLING)) return frame;
+    if (this.coupling && this.coupling.sceneId !== frame.sceneId) { this.coupling.world?.dispose(); this.coupling = null; }
+    const spatial = frame.state.spatial;
+    if (!spatial) return frame;
+    if (!this.coupling) {
+      for (const o of spatial.objects.values()) {
+        if (o.generator !== SpatialGenerator.MODEL || o.generatorVersion !== 4) continue;
+        const asset = this.lesson.assets.find((a) => a.id === o.params[0] && a.kind === AssetKind.COUPLING);
+        if (asset) { this.coupling = { sceneId: frame.sceneId, world: null, reported: false }; void this.loadCoupledWorld(this.coupling, asset.id, asset.durationTicks, spatial); break; }
+      }
+      return frame;
+    }
+    const { world } = this.coupling;
+    if (!world) return frame;
+    try {
+      const posed = world.apply(spatial, frame.state.tick);
+      if (world.error && !this.coupling.reported) { this.coupling.reported = true; this.dispatch('asseterror', { message: `Coupled world stopped: ${world.error}` }); }
+      return { ...frame, state: { ...frame.state, spatial: posed } };
+    } catch (error) {
+      world.dispose(); this.coupling.world = null;
+      this.dispatch('asseterror', { message: `Coupled world not shown: ${error instanceof Error ? error.message : 'unavailable'}` });
+      return frame;
+    }
+  }
+
+  private async loadCoupledWorld(slot: NonNullable<VessionPlayer['coupling']>, id: number, durationTicks: number, spatial: NonNullable<PlaybackFrame['state']['spatial']>): Promise<void> {
+    const stale = (): boolean => this.destroyed || this.coupling !== slot;
+    try {
+      await Promise.resolve(); // never report from inside the host's own mount call, before it can listen
+      if (!this.loadCoupling || !this.modelResolver) throw new Error('this host does not support coupled lessons');
+      const [module, bytes] = await Promise.all([this.loadCoupling(), this.verifiedAsset(id)]);
+      if (stale()) return;
+      const declaration = module.parseCouplingAsset(bytes!);
+      let cloth: Coupling.LessonCouplingOptions['cloth'];
+      for (const o of spatial.objects.values()) {
+        if (o.generator !== SpatialGenerator.MODEL || o.generatorVersion !== 4 || !this.lesson.assets.some((a) => a.id === o.params[0] && a.kind === AssetKind.CLOTH)) continue;
+        if (!this.loadCloth) throw new Error('this host does not support live cloth');
+        const [mod, clothBytes] = await Promise.all([this.loadCloth() as unknown as Promise<typeof Cloth>, this.verifiedAsset(o.params[0]!)]);
+        if (stale()) return;
+        const spec = mod.parseClothSpec(clothBytes!);
+        if (spec.coupling !== 'world') continue;
+        if (cloth) throw new Error('only one cloth can be coupled (unsupported coupling)');
+        const p = mod.CLOTH_PROFILES[this.clothProfile];
+        const adapter = mod.clothAdapter(mod.clothConfigFor(spec, p.resolution, p.substeps, p.iterations));
+        if (adapter.indices.length / 3 > o.params[2]!) throw new Error('more triangles than the lesson declared');
+        cloth = { adapter, asset: o.params[0]!, allow: Object.fromEntries(spec.interactive.map((r) => [r.key, [r.min, r.max] as [number, number]])) };
+      }
+      const emitterAssets = new Set(this.lesson.assets.filter((a) => a.kind === AssetKind.PARTICLES).map((a) => a.id));
+      slot.world = new module.LessonCoupling(declaration, { durationTicks, emitterAssets, ...(cloth ? { cloth } : {}) });
+      this.draw(this.controller.frame(this.nowMs()));
+    } catch (error) {
+      if (!stale()) this.dispatch('asseterror', { assetId: id, message: `Coupled world not shown: ${error instanceof Error ? error.message : 'unavailable'}` });
+    }
+  }
+
   /** ADR 0075: the only place the world coordinator is advanced, and only with the controller's own tick. */
   private syncWorld(tick: number): void {
     if (!this.loadWorld || this.destroyed) return;
@@ -1028,7 +1095,8 @@ export class VessionPlayer {
     if (this.gpuState === 'ready') this.gpuState = 'idle';
   }
 
-  private draw(frame: PlaybackFrame): void {
+  private draw(authored: PlaybackFrame): void {
+    const frame = this.coupled(authored);
     if (this.lastSceneId !== null && this.lastSceneId !== frame.sceneId) { this.spatialMeshes.clear(); ledger.setLive('spatial-mesh-cache', 0); }
     this.three.update(frame);
     this.spatialControls.update(frame);
@@ -1456,7 +1524,7 @@ export class VessionPlayer {
     for (const object of frame.state.spatial?.objects.values() ?? []) {
       if (object.generator !== SpatialGenerator.MODEL || object.generatorVersion !== 4) continue;
       const id = object.params[0]!;
-      if (this.lesson.assets.some((item) => item.id === id && (item.kind === AssetKind.CLOTH || item.kind === AssetKind.PARTICLES))) continue; // live cloth and particles have their own modules and paths (ADR 0090, 0102)
+      if (this.lesson.assets.some((item) => item.id === id && (item.kind === AssetKind.CLOTH || item.kind === AssetKind.PARTICLES || item.kind === AssetKind.COUPLING))) continue; // live cloth and particles have their own modules and paths (ADR 0090, 0102)
       if (this.deformState.has(id)) continue;
       this.deformState.set(id, 'loading');
       const fail = (message: string): void => { this.deformState.set(id, 'failed'); if (!this.destroyed) this.dispatch('asseterror', { assetId: id, message: `Cached deformation not shown: ${message}` }); };
@@ -1506,6 +1574,10 @@ export class VessionPlayer {
         const spec = mod.parseClothSpec(bytes);
         if (spec.meshId !== (asset.altStringId === null ? '' : this.lesson.strings[asset.altStringId])) return fail('mesh id differs from the lesson');
         if (spec.durationTicks !== asset.durationTicks) return fail('length differs from the lesson');
+        if (spec.coupling === 'world' && this.lesson.assets.some((a) => a.kind === AssetKind.COUPLING)) {
+          // ADR 0104: the lesson declares the world itself; the coupling module builds the solver for this cloth
+          this.coupledCloth.add(id); this.clothState.set(id, 'ready'); return;
+        }
         if (spec.coupling === 'world') {
           // I11: driven by the world coordinator the host supplies through `loadWorld`; this player binds no scripted solver for it
           if (!this.loadWorld) return fail('this lesson needs a world host and none was supplied');
@@ -1530,9 +1602,10 @@ export class VessionPlayer {
     if (rec.kind === AssetKind.DEFORM) return { ok: false, reason: 'a cached deformation is a recording and cannot be manipulated' };
     if (rec.kind !== AssetKind.CLOTH) return { ok: false, reason: 'that asset is not a live cloth' };
     if (this.coupledCloth.has(assetId)) {
-      if (!this.world?.input) return { ok: false, reason: 'the world driving this cloth is not ready' };
+      const driver = this.coupling?.world ?? this.world;
+      if (!driver?.input) return { ok: false, reason: 'the world driving this cloth is not ready' };
       if (value === null) return { ok: false, reason: 'a world-coupled cloth keeps its input history; send a value instead' };
-      return this.world.input(key, value);
+      return driver.input(key, value);
     }
     if (!this.clothRegistry || this.clothState.get(assetId) !== 'ready') return { ok: false, reason: 'the live cloth is not ready' };
     return this.clothRegistry.setInput(assetId, key, value);

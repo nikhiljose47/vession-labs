@@ -22,9 +22,20 @@ console.log('loads', JSON.stringify(loads));
 check('cloth module requested once, deformation module never', loads.req.cloth === 1 && !loads.req.deformation, JSON.stringify(loads.req));
 const info = await ev('window.__player.clothInfo(1)'); check('live cloth is bound with the pinned profile', info && info.profile === 'desktop' && info.resolution === 16, JSON.stringify(info));
 // warm-up: the GPU renderer's adaptive quality settles over its first seconds (first-frame shadow/AA differences are not solver state), so capture after it
+// a fixed 3D detail setting: at "High" the renderer changes resolution with speed, which is not playback state
+await s.evaluate(`(()=>{const q=[...document.querySelectorAll("select")].find((x)=>[...x.options].some((o)=>o.textContent==="High"));q.value=[...q.options].find((o)=>o.textContent!=="High").value;q.dispatchEvent(new Event("change",{bubbles:true}));})()`);
 await sleep(5000); for (const t of [0, 20, 40, 70, 90]) await seek(t);
-const shots = {}; for (const t of [0, 20, 40, 70, 90]) { await seek(t); shots[t] = await shot(`t${t}`); }
-await seek(40); const again = await shot('t40-again'); await seek(0); const back = await shot('t0-again');
+await sleep(8000); // let the adaptive resolution settle
+// The renderer lowers its resolution on a slow machine. Frames are only comparable at one resolution, so retake the set if it changes.
+const width = () => s.evaluate('document.querySelector("canvas").width');
+let shots, again, back, steady = false;
+for (let attempt = 0; attempt < 4 && !steady; attempt++) {
+  const at = await width(); shots = {}; const widths = [];
+  for (const t of [0, 20, 40, 70, 90]) { await seek(t); shots[t] = await shot(`t${t}`); widths.push(await width()); }
+  await seek(40); again = await shot('t40-again'); widths.push(await width()); await seek(0); back = await shot('t0-again'); widths.push(await width());
+  steady = widths.every((w) => w === at);
+}
+check('captures were taken at one render resolution', steady, '');
 const rect = await ev('(()=>{const r=document.querySelector("canvas").getBoundingClientRect();return {x:Math.round(r.x),y:Math.round(r.y),w:Math.round(r.width),h:Math.round(r.height)}})()');
 const d = (a, b) => diffFraction(a, b, 8, rect); const pct = (x) => (100 * x).toFixed(2) + ' %';
 check('same tick after seeking around is identical', d(shots[40], again) < 0.0005, `t40 vs t40-again ${pct(d(shots[40], again))}`);

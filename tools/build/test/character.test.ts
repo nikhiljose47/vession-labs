@@ -15,7 +15,7 @@ const req = { actionId: 'walk-in-place', rigId: profile.rigId, assetId: asset.as
 describe('rig profile and action resolver', () => {
   it('accepts the shipped humanoid profile', () => expect(checkRigProfile(profile, skin)).toEqual([]));
   it('rejects a missing required role, an unknown joint, an ambiguous name and a cycle', () => {
-    const missing = { ...profile, roles: { ...profile.roles, hand_r: '' } };
+    const missing = { ...profile, roles: { ...profile.roles, handR: '' } };
     expect(checkRigProfile(missing, skin).map((d) => d.code)).toContain('ROLE_MISSING');
     expect(checkRigProfile({ ...profile, roles: { ...profile.roles, head: 'nope' } }, skin).map((d) => d.code)).toContain('JOINT_UNKNOWN');
     expect(checkRigProfile(profile, { ...skin, jointNames: skin.jointNames.map((n) => (n === 'Head' ? 'pelvis' : n)) }).map((d) => d.code)).toContain('JOINT_AMBIGUOUS');

@@ -1,0 +1,33 @@
+{
+ "schema": "vession.joint-limits/1",
+ "profileId": "vession-humanoid-v1",
+ "revision": 1,
+ "family": "humanoid",
+ "anatomicalAccuracy": "unreviewed",
+ "source": "KAI decision 2026-12-07: proposed animation limits, not clinical ranges and not copied from a dataset. Plausibility references: CDC Normal Joint Range of Motion Study (public use); NASA Human Integration Design Handbook (US government work, third-party exceptions apply).",
+ "convention": "Degrees from the neutral anatomical pose (standing, arms down, palms forward). The first named movement is positive, except toe where extension is positive (an interpretation, to be confirmed). Wrist side deviation: ulnar positive (interpretation). Axes are given for the LEFT side in the character frame (+y up, +z forward, +x left); the right side uses [x,-y,-z].",
+ "joints": {
+  "spine": { "roles": ["spine", "chest"], "dof": [["flexion", [1, 0, 0], -15, 25], ["sideBend", [0, 0, 1], -15, 15], ["twist", [0, 1, 0], -20, 20]] },
+  "neck": { "roles": ["neck"], "dof": [["flexion", [1, 0, 0], -35, 40], ["rotation", [0, 1, 0], -60, 60]] },
+  "head": { "roles": ["head"], "dof": [["nod", [1, 0, 0], -25, 25], ["tilt", [0, 0, 1], -20, 20]] },
+  "clavicle": { "roles": ["clavicle"], "sided": true, "dof": [["elevation", [0, 0, 1], -10, 25], ["protraction", [0, -1, 0], -20, 20]] },
+  "shoulder": { "roles": ["upperArm"], "sided": true, "dof": [["flexion", [-1, 0, 0], -45, 160], ["abduction", [0, 0, 1], -30, 150], ["internalRotation", [0, -1, 0], -70, 80]] },
+  "elbow": { "roles": ["forearm"], "sided": true, "chain": true, "dof": [["flexion", [-1, 0, 0], 0, 145]] },
+  "wrist": { "roles": ["hand"], "sided": true, "dof": [["flexion", [-1, 0, 0], -60, 65], ["ulnarDeviation", [0, 0, -1], -20, 30]] },
+  "fingerMcp": { "roles": ["index1", "middle1", "ring1", "pinky1"], "sided": true, "dof": [["flexion", [-1, 0, 0], -10, 90], ["abduction", [0, 0, 1], -15, 15]] },
+  "fingerPip": { "roles": ["index2", "middle2", "ring2", "pinky2"], "sided": true, "chain": true, "dof": [["flexion", [-1, 0, 0], 0, 100]] },
+  "fingerDip": { "roles": ["index3", "middle3", "ring3", "pinky3"], "sided": true, "chain": true, "dof": [["flexion", [-1, 0, 0], 0, 75]] },
+  "thumbCmc": { "roles": ["thumb1"], "sided": true, "dof": [["abduction", [0, 0, 1], 0, 45], ["opposition", [0, -1, 0], 0, 45]] },
+  "thumbMcp": { "roles": ["thumb2"], "sided": true, "chain": true, "dof": [["flexion", [-1, 0, 0], -10, 50]] },
+  "thumbIp": { "roles": ["thumb3"], "sided": true, "chain": true, "dof": [["flexion", [-1, 0, 0], -10, 80]] },
+  "hip": { "roles": ["thigh"], "sided": true, "dof": [["flexion", [-1, 0, 0], -25, 120], ["abduction", [0, 0, 1], -25, 45], ["internalRotation", [0, -1, 0], -40, 40]] },
+  "knee": { "roles": ["shin"], "sided": true, "chain": true, "dof": [["flexion", [1, 0, 0], 0, 135]] },
+  "ankle": { "roles": ["foot"], "sided": true, "dof": [["dorsiflexion", [-1, 0, 0], -45, 20], ["inversion", [0, 0, -1], -15, 25]] },
+  "toe": { "roles": ["toe"], "sided": true, "dof": [["extension", [-1, 0, 0], -30, 60]] }
+ },
+ "notEnforced": { "forearmPronation": { "range": [-80, 80], "reason": "these rigs have no separate forearm twist joint" }, "clipTwist": { "reason": "limits constrain solved poses, not authored clip playback: the library clips turn the forearm joint up to 75 degrees and the knee up to 42 degrees off the hinge axis (measured 2026-12-07), which a hinge clamp would remove" } },
+ "runtimeProjection": "One-axis joints become runtime hinges. Multi-axis joints become a cone of the largest excursion, which is looser than the per-axis ranges.",
+ "overrides": {
+  "robot-mk1": { "neck": { "rotation": [-90, 90] }, "elbow": { "flexion": [0, 150] }, "knee": { "flexion": [0, 140] }, "wrist": { "flexion": [-90, 90] } }
+ }
+}

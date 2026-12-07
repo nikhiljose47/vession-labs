@@ -1,0 +1,62 @@
+{
+ "schema": "vession.character-asset/1",
+ "assetId": "character-ubc-male-mobile",
+ "revision": 1,
+ "rigId": "humanoid-ubc23m",
+ "family": "humanoid",
+ "quality": "mobile",
+ "fingers": false,
+ "file": "local/assets-prepared/character-ubc-male-mobile/humanoid.glb",
+ "sha256": "bdbf341d35e52d5b875b2398eaeb670f8bddbd5a9259a5084017237ad0f46f76",
+ "bytes": 1330156,
+ "triangles": 7250,
+ "joints": 23,
+ "fitMetres": 1.8579,
+ "clips": [
+  "Idle_Loop",
+  "Walk_Loop",
+  "Jog_Fwd_Loop",
+  "Interact"
+ ],
+ "rights": {
+  "sourceLicence": "CC0-1.0",
+  "commercialUse": "permitted by CC0 1.0 (public-domain dedication)",
+  "trainingUse": "not assessed; no claim is made",
+  "consent": "not applicable: no real person is depicted",
+  "attribution": "not required by CC0; credit kept as a courtesy: Quaternius",
+  "approvedForUse": true,
+  "approvedBy": "KAI decision 2026-12-07 (AD05)"
+ },
+ "provenance": {
+  "sources": [
+   {
+    "name": "Universal Base Characters[Standard].zip",
+    "author": "Quaternius",
+    "page": "https://quaternius.itch.io/universal-base-characters",
+    "licence": "CC0-1.0",
+    "files": {
+     "Superhero_Male_FullBody.gltf": "e7fcea214ecf8855afbf910b50de6f9c7d1decfb71ca28bad8a4481452dafeb4",
+     "Superhero_Male_FullBody.bin": "459003f9745853ae562a85506a2b94dd56515c1f37728f9fa3d2ce1a3e4cd92f",
+     "T_Superhero_Male_Dark.png": "df680cbc1967a61e85998bfafb8f7bc0a36dd604bb3266486c4b06b1a184bb45",
+     "T_Eye_Brown.png": "d08e3356a83211bc6ca21fe3a8e39f4b5c1a3b8f85457fc2c0fb57be09935025"
+    }
+   },
+   {
+    "name": "Universal Animation Library[Standard].zip",
+    "author": "Quaternius",
+    "page": "https://quaternius.itch.io/universal-animation-library",
+    "licence": "CC0-1.0",
+    "files": {
+     "Unreal-Godot/UAL1_Standard.glb": "69591853d817488edaa8fd9bf8fc1d821eaeaf789f8627b3cd23b41c4ed67997"
+    }
+   }
+  ],
+  "conversion": "@gltf-transform/core 4.x: mesh and skin from the character file; clips Idle_Loop, Walk_Loop, Jog_Fwd_Loop, Interact copied by joint name from the in-place (non root-motion) library file; body and eye colour textures resized to <= 1024px PNG; normal, roughness and hair maps dropped; no vertex or weight edits."
+ },
+ "derivedFrom": {
+  "assetId": "character-ubc-ual-humanoid",
+  "revision": 1,
+  "sha256": "f12484a4ff767a7014cd9b5da8bad2e247b5bd850349ad3ab88b407e5feb9d46",
+  "steps": "finger and leaf joints removed, weights merged into the hand; mesh simplified"
+ }
+}

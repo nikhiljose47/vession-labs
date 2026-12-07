@@ -1,0 +1,1358 @@
+{
+ "schema": "vession.rig-profile/1",
+ "rigId": "humanoid-ubc23m",
+ "roleSet": "humanoid",
+ "assetId": "character-ubc-male-mobile",
+ "assetRevision": 1,
+ "units": "metres",
+ "axes": {
+  "up": "+y",
+  "forward": "+z"
+ },
+ "rootMotion": "in-place: root joint translation is dropped at load",
+ "requiredRoles": [
+  "root",
+  "hips",
+  "spine",
+  "head",
+  "upperArmL",
+  "forearmL",
+  "handL",
+  "thighL",
+  "shinL",
+  "footL",
+  "upperArmR",
+  "forearmR",
+  "handR",
+  "thighR",
+  "shinR",
+  "footR"
+ ],
+ "roles": {
+  "root": "root",
+  "hips": "pelvis",
+  "spine": "spine_01",
+  "chest": "spine_03",
+  "neck": "neck_01",
+  "head": "Head",
+  "clavicleL": "clavicle_l",
+  "upperArmL": "upperarm_l",
+  "forearmL": "lowerarm_l",
+  "handL": "hand_l",
+  "thighL": "thigh_l",
+  "shinL": "calf_l",
+  "footL": "foot_l",
+  "toeL": "ball_l",
+  "clavicleR": "clavicle_r",
+  "upperArmR": "upperarm_r",
+  "forearmR": "lowerarm_r",
+  "handR": "hand_r",
+  "thighR": "thigh_r",
+  "shinR": "calf_r",
+  "footR": "foot_r",
+  "toeR": "ball_r"
+ },
+ "anchors": {
+  "head_top": {
+   "role": "head",
+   "offset": [
+    0,
+    0.21061,
+    0.00847
+   ],
+   "note": "measured from the mesh, unreviewed"
+  },
+  "palmL": {
+   "role": "handL",
+   "offset": [
+    0.019158,
+    0.11811,
+    0.01685
+   ],
+   "note": "measured from the mesh, unreviewed"
+  },
+  "heelL": {
+   "role": "footL",
+   "offset": [
+    0.000933,
+    -0.017958,
+    0.084865
+   ],
+   "note": "measured from the mesh, unreviewed"
+  },
+  "toeTipL": {
+   "role": "toeL",
+   "offset": [
+    0.019346,
+    0.073337,
+    0.005556
+   ],
+   "note": "measured from the mesh, unreviewed"
+  },
+  "palmR": {
+   "role": "handR",
+   "offset": [
+    -0.019997,
+    0.116649,
+    0.017708
+   ],
+   "note": "measured from the mesh, unreviewed"
+  },
+  "heelR": {
+   "role": "footR",
+   "offset": [
+    -0.000933,
+    -0.017958,
+    0.084865
+   ],
+   "note": "measured from the mesh, unreviewed"
+  },
+  "toeTipR": {
+   "role": "toeR",
+   "offset": [
+    -0.019346,
+    0.073337,
+    0.005556
+   ],
+   "note": "measured from the mesh, unreviewed"
+  }
+ },
+ "collisionProxies": [
+  {
+   "role": "hips",
+   "shape": "capsule",
+   "a": [
+    0,
+    0,
+    0
+   ],
+   "b": [
+    0,
+    0.128092,
+    0
+   ],
+   "radius": 0.1529,
+   "note": "measured from the mesh, unreviewed"
+  },
+  {
+   "role": "spine",
+   "shape": "capsule",
+   "a": [
+    0,
+    0,
+    0
+   ],
+   "b": [
+    0,
+    0.239066,
+    -0.010532
+   ],
+   "radius": 0.149,
+   "note": "measured from the mesh, unreviewed"
+  },
+  {
+   "role": "chest",
+   "shape": "capsule",
+   "a": [
+    0,
+    0,
+    0
+   ],
+   "b": [
+    0,
+    0.215093,
+    0
+   ],
+   "radius": 0.2126,
+   "note": "measured from the mesh, unreviewed"
+  },
+  {
+   "role": "neck",
+   "shape": "capsule",
+   "a": [
+    0,
+    0,
+    0
+   ],
+   "b": [
+    0,
+    0.082852,
+    0
+   ],
+   "radius": 0.1054,
+   "note": "measured from the mesh, unreviewed"
+  },
+  {
+   "role": "head",
+   "shape": "capsule",
+   "a": [
+    0,
+    0,
+    0
+   ],
+   "b": [
+    -0.000372,
+    0.096483,
+    0.06463
+   ],
+   "radius": 0.0979,
+   "note": "measured from the mesh, unreviewed"
+  },
+  {
+   "role": "upperArmL",
+   "shape": "capsule",
+   "a": [
+    0,
+    0,
+    0
+   ],
+   "b": [
+    0,
+    0.251115,
+    0
+   ],
+   "radius": 0.0982,
+   "note": "measured from the mesh, unreviewed"
+  },
+  {
+   "role": "forearmL",
+   "shape": "capsule",
+   "a": [
+    0,
+    0,
+    0
+   ],
+   "b": [
+    0,
+    0.243594,
+    0
+   ],
+   "radius": 0.0784,
+   "note": "measured from the mesh, unreviewed"
+  },
+  {
+   "role": "handL",
+   "shape": "capsule",
+   "a": [
+    0,
+    0,
+    0
+   ],
+   "b": [
+    0.019158,
+    0.11811,
+    0.01685
+   ],
+   "radius": 0.0963,
+   "note": "measured from the mesh, unreviewed"
+  },
+  {
+   "role": "thighL",
+   "shape": "capsule",
+   "a": [
+    0,
+    0,
+    0
+   ],
+   "b": [
+    0,
+    0.4288,
+    0
+   ],
+   "radius": 0.1123,
+   "note": "measured from the mesh, unreviewed"
+  },
+  {
+   "role": "shinL",
+   "shape": "capsule",
+   "a": [
+    0,
+    0,
+    0
+   ],
+   "b": [
+    0,
+    0.458788,
+    0
+   ],
+   "radius": 0.0879,
+   "note": "measured from the mesh, unreviewed"
+  },
+  {
+   "role": "footL",
+   "shape": "capsule",
+   "a": [
+    0,
+    0,
+    0
+   ],
+   "b": [
+    0.010781,
+    0.054291,
+    0.028392
+   ],
+   "radius": 0.0999,
+   "note": "measured from the mesh, unreviewed"
+  },
+  {
+   "role": "upperArmR",
+   "shape": "capsule",
+   "a": [
+    0,
+    0,
+    0
+   ],
+   "b": [
+    0,
+    0.251115,
+    0
+   ],
+   "radius": 0.0982,
+   "note": "measured from the mesh, unreviewed"
+  },
+  {
+   "role": "forearmR",
+   "shape": "capsule",
+   "a": [
+    0,
+    0,
+    0
+   ],
+   "b": [
+    0,
+    0.243595,
+    0
+   ],
+   "radius": 0.0784,
+   "note": "measured from the mesh, unreviewed"
+  },
+  {
+   "role": "handR",
+   "shape": "capsule",
+   "a": [
+    0,
+    0,
+    0
+   ],
+   "b": [
+    -0.019997,
+    0.116649,
+    0.017708
+   ],
+   "radius": 0.0961,
+   "note": "measured from the mesh, unreviewed"
+  },
+  {
+   "role": "thighR",
+   "shape": "capsule",
+   "a": [
+    0,
+    0,
+    0
+   ],
+   "b": [
+    0,
+    0.4288,
+    0
+   ],
+   "radius": 0.1123,
+   "note": "measured from the mesh, unreviewed"
+  },
+  {
+   "role": "shinR",
+   "shape": "capsule",
+   "a": [
+    0,
+    0,
+    0
+   ],
+   "b": [
+    0,
+    0.458788,
+    0
+   ],
+   "radius": 0.0879,
+   "note": "measured from the mesh, unreviewed"
+  },
+  {
+   "role": "footR",
+   "shape": "capsule",
+   "a": [
+    0,
+    0,
+    0
+   ],
+   "b": [
+    -0.011433,
+    0.054878,
+    0.028928
+   ],
+   "radius": 0.0996,
+   "note": "measured from the mesh, unreviewed"
+  }
+ ],
+ "jointLimitProfile": {
+  "profileId": "vession-humanoid-v1",
+  "revision": 1,
+  "status": "unreviewed"
+ },
+ "jointLimits": {
+  "spine": {
+   "joint": "spine",
+   "dofs": [
+    {
+     "name": "flexion",
+     "axis": [
+      1,
+      0,
+      0
+     ],
+     "min": -15,
+     "max": 25,
+     "restOffset": 0
+    },
+    {
+     "name": "sideBend",
+     "axis": [
+      0,
+      0.101552,
+      0.99483
+     ],
+     "min": -15,
+     "max": 15,
+     "restOffset": 0
+    },
+    {
+     "name": "twist",
+     "axis": [
+      0,
+      0.99483,
+      -0.101552
+     ],
+     "min": -20,
+     "max": 20,
+     "restOffset": 0
+    }
+   ],
+   "runtime": {
+    "kind": "ball",
+    "maxAngle": 0.4363
+   }
+  },
+  "chest": {
+   "joint": "spine",
+   "dofs": [
+    {
+     "name": "flexion",
+     "axis": [
+      1,
+      0,
+      0
+     ],
+     "min": -15,
+     "max": 25,
+     "restOffset": 0
+    },
+    {
+     "name": "sideBend",
+     "axis": [
+      0,
+      -0.224554,
+      0.974462
+     ],
+     "min": -15,
+     "max": 15,
+     "restOffset": 0
+    },
+    {
+     "name": "twist",
+     "axis": [
+      0,
+      0.974462,
+      0.224554
+     ],
+     "min": -20,
+     "max": 20,
+     "restOffset": 0
+    }
+   ],
+   "runtime": {
+    "kind": "ball",
+    "maxAngle": 0.4363
+   }
+  },
+  "neck": {
+   "joint": "neck",
+   "dofs": [
+    {
+     "name": "flexion",
+     "axis": [
+      1,
+      0,
+      0
+     ],
+     "min": -35,
+     "max": 40,
+     "restOffset": 0
+    },
+    {
+     "name": "rotation",
+     "axis": [
+      0,
+      0.957126,
+      -0.289672
+     ],
+     "min": -60,
+     "max": 60,
+     "restOffset": 0
+    }
+   ],
+   "runtime": {
+    "kind": "ball",
+    "maxAngle": 1.0472
+   }
+  },
+  "head": {
+   "joint": "head",
+   "dofs": [
+    {
+     "name": "nod",
+     "axis": [
+      1,
+      0,
+      0
+     ],
+     "min": -25,
+     "max": 25,
+     "restOffset": 0
+    },
+    {
+     "name": "tilt",
+     "axis": [
+      0,
+      0.028966,
+      0.99958
+     ],
+     "min": -20,
+     "max": 20,
+     "restOffset": 0
+    }
+   ],
+   "runtime": {
+    "kind": "ball",
+    "maxAngle": 0.4363
+   }
+  },
+  "clavicleL": {
+   "joint": "clavicle",
+   "dofs": [
+    {
+     "name": "elevation",
+     "axis": [
+      0.897551,
+      -0.44091,
+      -0.000304
+     ],
+     "min": -10,
+     "max": 25,
+     "restOffset": 0
+    },
+    {
+     "name": "protraction",
+     "axis": [
+      -0.000032,
+      0.000625,
+      -1
+     ],
+     "min": -20,
+     "max": 20,
+     "restOffset": 0
+    }
+   ],
+   "runtime": {
+    "kind": "ball",
+    "maxAngle": 0.4363
+   }
+  },
+  "clavicleR": {
+   "joint": "clavicle",
+   "dofs": [
+    {
+     "name": "elevation",
+     "axis": [
+      0.897551,
+      0.44091,
+      0.000304
+     ],
+     "min": -10,
+     "max": 25,
+     "restOffset": 0
+    },
+    {
+     "name": "protraction",
+     "axis": [
+      -0.000032,
+      -0.000625,
+      1
+     ],
+     "min": -20,
+     "max": 20,
+     "restOffset": 0
+    }
+   ],
+   "runtime": {
+    "kind": "ball",
+    "maxAngle": 0.4363
+   }
+  },
+  "upperArmL": {
+   "joint": "shoulder",
+   "dofs": [
+    {
+     "name": "flexion",
+     "axis": [
+      0.999539,
+      0,
+      -0.030347
+     ],
+     "min": -45,
+     "max": 160,
+     "restOffset": 0
+    },
+    {
+     "name": "abduction",
+     "axis": [
+      0.030347,
+      0,
+      0.999539
+     ],
+     "min": -30,
+     "max": 150,
+     "restOffset": 90
+    },
+    {
+     "name": "internalRotation",
+     "axis": [
+      0,
+      1,
+      0
+     ],
+     "min": -70,
+     "max": 80,
+     "restOffset": 0
+    }
+   ],
+   "runtime": {
+    "kind": "ball",
+    "maxAngle": 2.7925
+   }
+  },
+  "upperArmR": {
+   "joint": "shoulder",
+   "dofs": [
+    {
+     "name": "flexion",
+     "axis": [
+      0.999539,
+      0,
+      0.030347
+     ],
+     "min": -45,
+     "max": 160,
+     "restOffset": 0
+    },
+    {
+     "name": "abduction",
+     "axis": [
+      0.030347,
+      0,
+      -0.999539
+     ],
+     "min": -30,
+     "max": 150,
+     "restOffset": 90
+    },
+    {
+     "name": "internalRotation",
+     "axis": [
+      0,
+      -1,
+      0
+     ],
+     "min": -70,
+     "max": 80,
+     "restOffset": 0
+    }
+   ],
+   "runtime": {
+    "kind": "ball",
+    "maxAngle": 2.7925
+   }
+  },
+  "forearmL": {
+   "joint": "elbow",
+   "dofs": [
+    {
+     "name": "flexion",
+     "axis": [
+      0.999542,
+      -0.00186,
+      -0.030207
+     ],
+     "min": 0,
+     "max": 145,
+     "restOffset": 3.52
+    }
+   ],
+   "runtime": {
+    "kind": "hinge",
+    "axis": [
+     0.999542,
+     -0.00186,
+     -0.030207
+    ],
+    "min": -0.0614,
+    "max": 2.4693
+   }
+  },
+  "forearmR": {
+   "joint": "elbow",
+   "dofs": [
+    {
+     "name": "flexion",
+     "axis": [
+      0.999542,
+      0.001859,
+      0.030207
+     ],
+     "min": 0,
+     "max": 145,
+     "restOffset": 3.52
+    }
+   ],
+   "runtime": {
+    "kind": "hinge",
+    "axis": [
+     0.999542,
+     0.001859,
+     0.030207
+    ],
+    "min": -0.0614,
+    "max": 2.4693
+   }
+  },
+  "handL": {
+   "joint": "wrist",
+   "dofs": [
+    {
+     "name": "flexion",
+     "axis": [
+      0.999513,
+      -0.000973,
+      0.031184
+     ],
+     "min": -60,
+     "max": 65,
+     "restOffset": 0
+    },
+    {
+     "name": "ulnarDeviation",
+     "axis": [
+      0.0312,
+      0.031184,
+      -0.999027
+     ],
+     "min": -20,
+     "max": 30,
+     "restOffset": 0
+    }
+   ],
+   "runtime": {
+    "kind": "ball",
+    "maxAngle": 1.1345
+   }
+  },
+  "handR": {
+   "joint": "wrist",
+   "dofs": [
+    {
+     "name": "flexion",
+     "axis": [
+      0.999513,
+      0.000973,
+      -0.031184
+     ],
+     "min": -60,
+     "max": 65,
+     "restOffset": 0
+    },
+    {
+     "name": "ulnarDeviation",
+     "axis": [
+      0.031199,
+      -0.031184,
+      0.999027
+     ],
+     "min": -20,
+     "max": 30,
+     "restOffset": 0
+    }
+   ],
+   "runtime": {
+    "kind": "ball",
+    "maxAngle": 1.1345
+   }
+  },
+  "thighL": {
+   "joint": "hip",
+   "dofs": [
+    {
+     "name": "flexion",
+     "axis": [
+      -1,
+      0,
+      0
+     ],
+     "min": -25,
+     "max": 120,
+     "restOffset": -0.01
+    },
+    {
+     "name": "abduction",
+     "axis": [
+      0,
+      0,
+      -1
+     ],
+     "min": -25,
+     "max": 45,
+     "restOffset": 0
+    },
+    {
+     "name": "internalRotation",
+     "axis": [
+      0,
+      1,
+      0
+     ],
+     "min": -40,
+     "max": 40,
+     "restOffset": 0
+    }
+   ],
+   "runtime": {
+    "kind": "ball",
+    "maxAngle": 2.0946
+   }
+  },
+  "thighR": {
+   "joint": "hip",
+   "dofs": [
+    {
+     "name": "flexion",
+     "axis": [
+      -1,
+      0,
+      0
+     ],
+     "min": -25,
+     "max": 120,
+     "restOffset": -0.01
+    },
+    {
+     "name": "abduction",
+     "axis": [
+      0,
+      0,
+      1
+     ],
+     "min": -25,
+     "max": 45,
+     "restOffset": 0
+    },
+    {
+     "name": "internalRotation",
+     "axis": [
+      0,
+      -1,
+      0
+     ],
+     "min": -40,
+     "max": 40,
+     "restOffset": 0
+    }
+   ],
+   "runtime": {
+    "kind": "ball",
+    "maxAngle": 2.0946
+   }
+  },
+  "shinL": {
+   "joint": "knee",
+   "dofs": [
+    {
+     "name": "flexion",
+     "axis": [
+      1,
+      0,
+      0
+     ],
+     "min": 0,
+     "max": 135,
+     "restOffset": 6.42
+    }
+   ],
+   "runtime": {
+    "kind": "hinge",
+    "axis": [
+     1,
+     0,
+     0
+    ],
+    "min": -0.1121,
+    "max": 2.2441
+   }
+  },
+  "shinR": {
+   "joint": "knee",
+   "dofs": [
+    {
+     "name": "flexion",
+     "axis": [
+      1,
+      0,
+      0
+     ],
+     "min": 0,
+     "max": 135,
+     "restOffset": 6.42
+    }
+   ],
+   "runtime": {
+    "kind": "hinge",
+    "axis": [
+     1,
+     0,
+     0
+    ],
+    "min": -0.1121,
+    "max": 2.2441
+   }
+  },
+  "footL": {
+   "joint": "ankle",
+   "dofs": [
+    {
+     "name": "dorsiflexion",
+     "axis": [
+      -1,
+      0,
+      0
+     ],
+     "min": -45,
+     "max": 20,
+     "restOffset": 0
+    },
+    {
+     "name": "inversion",
+     "axis": [
+      0,
+      -0.893924,
+      0.448219
+     ],
+     "min": -15,
+     "max": 25,
+     "restOffset": 0
+    }
+   ],
+   "runtime": {
+    "kind": "ball",
+    "maxAngle": 0.7854
+   }
+  },
+  "footR": {
+   "joint": "ankle",
+   "dofs": [
+    {
+     "name": "dorsiflexion",
+     "axis": [
+      -1,
+      0,
+      0
+     ],
+     "min": -45,
+     "max": 20,
+     "restOffset": 0
+    },
+    {
+     "name": "inversion",
+     "axis": [
+      0,
+      0.893924,
+      -0.448219
+     ],
+     "min": -15,
+     "max": 25,
+     "restOffset": 0
+    }
+   ],
+   "runtime": {
+    "kind": "ball",
+    "maxAngle": 0.7854
+   }
+  },
+  "toeL": {
+   "joint": "toe",
+   "dofs": [
+    {
+     "name": "extension",
+     "axis": [
+      1,
+      0,
+      0
+     ],
+     "min": -30,
+     "max": 60,
+     "restOffset": 0
+    }
+   ],
+   "runtime": {
+    "kind": "hinge",
+    "axis": [
+     1,
+     0,
+     0
+    ],
+    "min": -0.5236,
+    "max": 1.0472
+   }
+  },
+  "toeR": {
+   "joint": "toe",
+   "dofs": [
+    {
+     "name": "extension",
+     "axis": [
+      1,
+      0,
+      0
+     ],
+     "min": -30,
+     "max": 60,
+     "restOffset": 0
+    }
+   ],
+   "runtime": {
+    "kind": "hinge",
+    "axis": [
+     1,
+     0,
+     0
+    ],
+    "min": -0.5236,
+    "max": 1.0472
+   }
+  }
+ },
+ "restPose": {
+  "root": {
+   "t": [
+    0,
+    0,
+    0
+   ],
+   "r": [
+    -0.707107,
+    0,
+    0,
+    0.707107
+   ]
+  },
+  "pelvis": {
+   "t": [
+    0,
+    0.043,
+    0.9491
+   ],
+   "r": [
+    0.800571,
+    0,
+    0,
+    0.599238
+   ]
+  },
+  "spine_01": {
+   "t": [
+    0,
+    0.128092,
+    0
+   ],
+   "r": [
+    -0.091856,
+    0,
+    0,
+    0.995772
+   ]
+  },
+  "spine_02": {
+   "t": [
+    0,
+    0.10635,
+    0
+   ],
+   "r": [
+    -0.039585,
+    0,
+    0,
+    0.999216
+   ]
+  },
+  "spine_03": {
+   "t": [
+    0,
+    0.133134,
+    0
+   ],
+   "r": [
+    -0.124189,
+    0,
+    0,
+    0.992259
+   ]
+  },
+  "neck_01": {
+   "t": [
+    0,
+    0.215093,
+    0
+   ],
+   "r": [
+    0.257259,
+    0,
+    0,
+    0.966342
+   ]
+  },
+  "Head": {
+   "t": [
+    0,
+    0.082852,
+    0
+   ],
+   "r": [
+    -0.13207,
+    0,
+    0,
+    0.99124
+   ]
+  },
+  "clavicle_l": {
+   "t": [
+    0.0314,
+    0.173718,
+    0.067328
+   ],
+   "r": [
+    -0.528737,
+    -0.329102,
+    -0.413808,
+    0.663997
+   ]
+  },
+  "upperarm_l": {
+   "t": [
+    -0.009136,
+    0.205739,
+    -0.039671
+   ],
+   "r": [
+    0.149803,
+    0.691131,
+    -0.149388,
+    0.691072
+   ]
+  },
+  "lowerarm_l": {
+   "t": [
+    0,
+    0.251115,
+    0
+   ],
+   "r": [
+    0.030732,
+    0.000042,
+    -0.000001,
+    0.999528
+   ]
+  },
+  "hand_l": {
+   "t": [
+    0,
+    0.243594,
+    0
+   ],
+   "r": [
+    -0.015602,
+    0,
+    0,
+    0.999878
+   ]
+  },
+  "clavicle_r": {
+   "t": [
+    -0.0314,
+    0.173718,
+    0.067328
+   ],
+   "r": [
+    -0.528737,
+    0.329102,
+    0.413808,
+    0.663997
+   ]
+  },
+  "upperarm_r": {
+   "t": [
+    0.009136,
+    0.205739,
+    -0.039671
+   ],
+   "r": [
+    0.149803,
+    -0.691131,
+    0.149388,
+    0.691072
+   ]
+  },
+  "lowerarm_r": {
+   "t": [
+    0,
+    0.251115,
+    0
+   ],
+   "r": [
+    0.030732,
+    -0.000042,
+    0.000001,
+    0.999528
+   ]
+  },
+  "hand_r": {
+   "t": [
+    0,
+    0.243594,
+    0
+   ],
+   "r": [
+    -0.015602,
+    0,
+    0,
+    0.999878
+   ]
+  },
+  "thigh_l": {
+   "t": [
+    0.114305,
+    0.023177,
+    0.000488
+   ],
+   "r": [
+    0.989831,
+    0,
+    0,
+    0.142248
+   ]
+  },
+  "calf_l": {
+   "t": [
+    0,
+    0.4288,
+    0
+   ],
+   "r": [
+    0.055989,
+    0,
+    0,
+    0.998431
+   ]
+  },
+  "foot_l": {
+   "t": [
+    0,
+    0.458788,
+    0
+   ],
+   "r": [
+    -0.572168,
+    0,
+    0,
+    0.820136
+   ]
+  },
+  "ball_l": {
+   "t": [
+    0,
+    0.159074,
+    0
+   ],
+   "r": [
+    0,
+    0.97312,
+    -0.2303,
+    0
+   ]
+  },
+  "thigh_r": {
+   "t": [
+    -0.114305,
+    0.023177,
+    0.000488
+   ],
+   "r": [
+    0.989831,
+    0,
+    0,
+    0.142248
+   ]
+  },
+  "calf_r": {
+   "t": [
+    0,
+    0.4288,
+    0
+   ],
+   "r": [
+    0.055989,
+    0,
+    0,
+    0.998431
+   ]
+  },
+  "foot_r": {
+   "t": [
+    0,
+    0.458788,
+    0
+   ],
+   "r": [
+    -0.572168,
+    0,
+    0,
+    0.820136
+   ]
+  },
+  "ball_r": {
+   "t": [
+    0,
+    0.159074,
+    0
+   ],
+   "r": [
+    0,
+    -0.97312,
+    0.2303,
+    0
+   ]
+  }
+ }
+}

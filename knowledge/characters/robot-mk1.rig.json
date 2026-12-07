@@ -1,0 +1,1231 @@
+{
+ "schema": "vession.rig-profile/1",
+ "rigId": "robot-mk1",
+ "roleSet": "humanoid",
+ "assetId": "character-vession-robot",
+ "assetRevision": 1,
+ "units": "metres",
+ "axes": {
+  "up": "+y",
+  "forward": "+z"
+ },
+ "rootMotion": "in-place: root joint translation is dropped at load",
+ "requiredRoles": [
+  "root",
+  "hips",
+  "spine",
+  "head",
+  "upperArmL",
+  "forearmL",
+  "handL",
+  "thighL",
+  "shinL",
+  "footL",
+  "upperArmR",
+  "forearmR",
+  "handR",
+  "thighR",
+  "shinR",
+  "footR"
+ ],
+ "roles": {
+  "root": "root",
+  "hips": "hips",
+  "spine": "spine",
+  "chest": "chest",
+  "neck": "neck",
+  "head": "head",
+  "upperArmL": "upperArmL",
+  "forearmL": "forearmL",
+  "handL": "handL",
+  "fingersL": "fingersL",
+  "thumbL": "thumbL",
+  "thighL": "thighL",
+  "shinL": "shinL",
+  "footL": "footL",
+  "upperArmR": "upperArmR",
+  "forearmR": "forearmR",
+  "handR": "handR",
+  "fingersR": "fingersR",
+  "thumbR": "thumbR",
+  "thighR": "thighR",
+  "shinR": "shinR",
+  "footR": "footR"
+ },
+ "anchors": {
+  "head_top": {
+   "role": "head",
+   "offset": [
+    -0.095,
+    0.195,
+    0.09
+   ],
+   "note": "measured from the mesh, unreviewed"
+  },
+  "palmL": {
+   "role": "handL",
+   "offset": [
+    0.035,
+    0,
+    0
+   ],
+   "note": "measured from the mesh, unreviewed"
+  },
+  "heelL": {
+   "role": "footL",
+   "offset": [
+    -0.055,
+    -0.05,
+    -0.06
+   ],
+   "note": "measured from the mesh, unreviewed"
+  },
+  "toeTipL": {
+   "role": "footL",
+   "offset": [
+    -0.055,
+    -0.05,
+    0.16
+   ],
+   "note": "measured from the mesh, unreviewed"
+  },
+  "palmR": {
+   "role": "handR",
+   "offset": [
+    -0.035,
+    0,
+    0
+   ],
+   "note": "measured from the mesh, unreviewed"
+  },
+  "heelR": {
+   "role": "footR",
+   "offset": [
+    -0.055,
+    -0.05,
+    -0.06
+   ],
+   "note": "measured from the mesh, unreviewed"
+  },
+  "toeTipR": {
+   "role": "footR",
+   "offset": [
+    -0.055,
+    -0.05,
+    0.16
+   ],
+   "note": "measured from the mesh, unreviewed"
+  }
+ },
+ "collisionProxies": [
+  {
+   "role": "hips",
+   "shape": "capsule",
+   "a": [
+    0,
+    0,
+    0
+   ],
+   "b": [
+    0,
+    0.12,
+    0
+   ],
+   "radius": 0.164,
+   "note": "measured from the mesh, unreviewed"
+  },
+  {
+   "role": "spine",
+   "shape": "capsule",
+   "a": [
+    0,
+    0,
+    0
+   ],
+   "b": [
+    0,
+    0.2,
+    0
+   ],
+   "radius": 0.1082,
+   "note": "measured from the mesh, unreviewed"
+  },
+  {
+   "role": "chest",
+   "shape": "capsule",
+   "a": [
+    0,
+    0,
+    0
+   ],
+   "b": [
+    0,
+    0.25,
+    0
+   ],
+   "radius": 0.2062,
+   "note": "measured from the mesh, unreviewed"
+  },
+  {
+   "role": "neck",
+   "shape": "capsule",
+   "a": [
+    0,
+    0,
+    0
+   ],
+   "b": [
+    0,
+    0.1,
+    0
+   ],
+   "radius": 0.0495,
+   "note": "measured from the mesh, unreviewed"
+  },
+  {
+   "role": "head",
+   "shape": "capsule",
+   "a": [
+    0,
+    0,
+    0
+   ],
+   "b": [
+    0,
+    0.113333,
+    0.063333
+   ],
+   "radius": 0.131,
+   "note": "measured from the mesh, unreviewed"
+  },
+  {
+   "role": "upperArmL",
+   "shape": "capsule",
+   "a": [
+    0,
+    0,
+    0
+   ],
+   "b": [
+    0.28,
+    0,
+    0
+   ],
+   "radius": 0.0636,
+   "note": "measured from the mesh, unreviewed"
+  },
+  {
+   "role": "forearmL",
+   "shape": "capsule",
+   "a": [
+    0,
+    0,
+    0
+   ],
+   "b": [
+    0.26,
+    0,
+    0
+   ],
+   "radius": 0.053,
+   "note": "measured from the mesh, unreviewed"
+  },
+  {
+   "role": "handL",
+   "shape": "capsule",
+   "a": [
+    0,
+    0,
+    0
+   ],
+   "b": [
+    0.035,
+    0,
+    0
+   ],
+   "radius": 0.056,
+   "note": "measured from the mesh, unreviewed"
+  },
+  {
+   "role": "thighL",
+   "shape": "capsule",
+   "a": [
+    0,
+    0,
+    0
+   ],
+   "b": [
+    0,
+    -0.45,
+    0
+   ],
+   "radius": 0.0849,
+   "note": "measured from the mesh, unreviewed"
+  },
+  {
+   "role": "shinL",
+   "shape": "capsule",
+   "a": [
+    0,
+    0,
+    0
+   ],
+   "b": [
+    0,
+    -0.45,
+    0
+   ],
+   "radius": 0.0672,
+   "note": "measured from the mesh, unreviewed"
+  },
+  {
+   "role": "footL",
+   "shape": "capsule",
+   "a": [
+    0,
+    0,
+    0
+   ],
+   "b": [
+    0,
+    -0.025,
+    0.05
+   ],
+   "radius": 0.1255,
+   "note": "measured from the mesh, unreviewed"
+  },
+  {
+   "role": "upperArmR",
+   "shape": "capsule",
+   "a": [
+    0,
+    0,
+    0
+   ],
+   "b": [
+    -0.28,
+    0,
+    0
+   ],
+   "radius": 0.0636,
+   "note": "measured from the mesh, unreviewed"
+  },
+  {
+   "role": "forearmR",
+   "shape": "capsule",
+   "a": [
+    0,
+    0,
+    0
+   ],
+   "b": [
+    -0.26,
+    0,
+    0
+   ],
+   "radius": 0.053,
+   "note": "measured from the mesh, unreviewed"
+  },
+  {
+   "role": "handR",
+   "shape": "capsule",
+   "a": [
+    0,
+    0,
+    0
+   ],
+   "b": [
+    -0.035,
+    0,
+    0
+   ],
+   "radius": 0.056,
+   "note": "measured from the mesh, unreviewed"
+  },
+  {
+   "role": "thighR",
+   "shape": "capsule",
+   "a": [
+    0,
+    0,
+    0
+   ],
+   "b": [
+    0,
+    -0.45,
+    0
+   ],
+   "radius": 0.0849,
+   "note": "measured from the mesh, unreviewed"
+  },
+  {
+   "role": "shinR",
+   "shape": "capsule",
+   "a": [
+    0,
+    0,
+    0
+   ],
+   "b": [
+    0,
+    -0.45,
+    0
+   ],
+   "radius": 0.0672,
+   "note": "measured from the mesh, unreviewed"
+  },
+  {
+   "role": "footR",
+   "shape": "capsule",
+   "a": [
+    0,
+    0,
+    0
+   ],
+   "b": [
+    0,
+    -0.025,
+    0.05
+   ],
+   "radius": 0.1255,
+   "note": "measured from the mesh, unreviewed"
+  }
+ ],
+ "jointLimitProfile": {
+  "profileId": "vession-humanoid-v1",
+  "revision": 1,
+  "status": "unreviewed"
+ },
+ "jointLimits": {
+  "spine": {
+   "joint": "spine",
+   "dofs": [
+    {
+     "name": "flexion",
+     "axis": [
+      1,
+      0,
+      0
+     ],
+     "min": -15,
+     "max": 25,
+     "restOffset": 0
+    },
+    {
+     "name": "sideBend",
+     "axis": [
+      0,
+      0,
+      1
+     ],
+     "min": -15,
+     "max": 15,
+     "restOffset": 0
+    },
+    {
+     "name": "twist",
+     "axis": [
+      0,
+      1,
+      0
+     ],
+     "min": -20,
+     "max": 20,
+     "restOffset": 0
+    }
+   ],
+   "runtime": {
+    "kind": "ball",
+    "maxAngle": 0.4363
+   }
+  },
+  "chest": {
+   "joint": "spine",
+   "dofs": [
+    {
+     "name": "flexion",
+     "axis": [
+      1,
+      0,
+      0
+     ],
+     "min": -15,
+     "max": 25,
+     "restOffset": 0
+    },
+    {
+     "name": "sideBend",
+     "axis": [
+      0,
+      0,
+      1
+     ],
+     "min": -15,
+     "max": 15,
+     "restOffset": 0
+    },
+    {
+     "name": "twist",
+     "axis": [
+      0,
+      1,
+      0
+     ],
+     "min": -20,
+     "max": 20,
+     "restOffset": 0
+    }
+   ],
+   "runtime": {
+    "kind": "ball",
+    "maxAngle": 0.4363
+   }
+  },
+  "neck": {
+   "joint": "neck",
+   "dofs": [
+    {
+     "name": "flexion",
+     "axis": [
+      1,
+      0,
+      0
+     ],
+     "min": -35,
+     "max": 40,
+     "restOffset": 0
+    },
+    {
+     "name": "rotation",
+     "axis": [
+      0,
+      1,
+      0
+     ],
+     "min": -90,
+     "max": 90,
+     "restOffset": 0
+    }
+   ],
+   "runtime": {
+    "kind": "ball",
+    "maxAngle": 1.5708
+   }
+  },
+  "head": {
+   "joint": "head",
+   "dofs": [
+    {
+     "name": "nod",
+     "axis": [
+      1,
+      0,
+      0
+     ],
+     "min": -25,
+     "max": 25,
+     "restOffset": 0
+    },
+    {
+     "name": "tilt",
+     "axis": [
+      0,
+      0,
+      1
+     ],
+     "min": -20,
+     "max": 20,
+     "restOffset": 0
+    }
+   ],
+   "runtime": {
+    "kind": "ball",
+    "maxAngle": 0.4363
+   }
+  },
+  "upperArmL": {
+   "joint": "shoulder",
+   "dofs": [
+    {
+     "name": "flexion",
+     "axis": [
+      0,
+      -1,
+      0
+     ],
+     "min": -45,
+     "max": 160,
+     "restOffset": 0
+    },
+    {
+     "name": "abduction",
+     "axis": [
+      0,
+      0,
+      1
+     ],
+     "min": -30,
+     "max": 150,
+     "restOffset": 90
+    },
+    {
+     "name": "internalRotation",
+     "axis": [
+      1,
+      0,
+      0
+     ],
+     "min": -70,
+     "max": 80,
+     "restOffset": 0
+    }
+   ],
+   "runtime": {
+    "kind": "ball",
+    "maxAngle": 2.7925
+   }
+  },
+  "upperArmR": {
+   "joint": "shoulder",
+   "dofs": [
+    {
+     "name": "flexion",
+     "axis": [
+      0,
+      1,
+      0
+     ],
+     "min": -45,
+     "max": 160,
+     "restOffset": 0
+    },
+    {
+     "name": "abduction",
+     "axis": [
+      0,
+      0,
+      -1
+     ],
+     "min": -30,
+     "max": 150,
+     "restOffset": 90
+    },
+    {
+     "name": "internalRotation",
+     "axis": [
+      1,
+      0,
+      0
+     ],
+     "min": -70,
+     "max": 80,
+     "restOffset": 0
+    }
+   ],
+   "runtime": {
+    "kind": "ball",
+    "maxAngle": 2.7925
+   }
+  },
+  "forearmL": {
+   "joint": "elbow",
+   "dofs": [
+    {
+     "name": "flexion",
+     "axis": [
+      0,
+      -1,
+      0
+     ],
+     "min": 0,
+     "max": 150,
+     "restOffset": 0
+    }
+   ],
+   "runtime": {
+    "kind": "hinge",
+    "axis": [
+     0,
+     -1,
+     0
+    ],
+    "min": 0,
+    "max": 2.618
+   }
+  },
+  "forearmR": {
+   "joint": "elbow",
+   "dofs": [
+    {
+     "name": "flexion",
+     "axis": [
+      0,
+      1,
+      0
+     ],
+     "min": 0,
+     "max": 150,
+     "restOffset": 0
+    }
+   ],
+   "runtime": {
+    "kind": "hinge",
+    "axis": [
+     0,
+     1,
+     0
+    ],
+    "min": 0,
+    "max": 2.618
+   }
+  },
+  "handL": {
+   "joint": "wrist",
+   "dofs": [
+    {
+     "name": "flexion",
+     "axis": [
+      0,
+      -1,
+      0
+     ],
+     "min": -90,
+     "max": 90,
+     "restOffset": 0
+    },
+    {
+     "name": "ulnarDeviation",
+     "axis": [
+      0,
+      0,
+      -1
+     ],
+     "min": -20,
+     "max": 30,
+     "restOffset": 0
+    }
+   ],
+   "runtime": {
+    "kind": "ball",
+    "maxAngle": 1.5708
+   }
+  },
+  "handR": {
+   "joint": "wrist",
+   "dofs": [
+    {
+     "name": "flexion",
+     "axis": [
+      0,
+      1,
+      0
+     ],
+     "min": -90,
+     "max": 90,
+     "restOffset": 0
+    },
+    {
+     "name": "ulnarDeviation",
+     "axis": [
+      0,
+      0,
+      1
+     ],
+     "min": -20,
+     "max": 30,
+     "restOffset": 0
+    }
+   ],
+   "runtime": {
+    "kind": "ball",
+    "maxAngle": 1.5708
+   }
+  },
+  "thighL": {
+   "joint": "hip",
+   "dofs": [
+    {
+     "name": "flexion",
+     "axis": [
+      -1,
+      0,
+      0
+     ],
+     "min": -25,
+     "max": 120,
+     "restOffset": 0
+    },
+    {
+     "name": "abduction",
+     "axis": [
+      0,
+      0,
+      1
+     ],
+     "min": -25,
+     "max": 45,
+     "restOffset": 0
+    },
+    {
+     "name": "internalRotation",
+     "axis": [
+      0,
+      -1,
+      0
+     ],
+     "min": -40,
+     "max": 40,
+     "restOffset": 0
+    }
+   ],
+   "runtime": {
+    "kind": "ball",
+    "maxAngle": 2.0944
+   }
+  },
+  "thighR": {
+   "joint": "hip",
+   "dofs": [
+    {
+     "name": "flexion",
+     "axis": [
+      -1,
+      0,
+      0
+     ],
+     "min": -25,
+     "max": 120,
+     "restOffset": 0
+    },
+    {
+     "name": "abduction",
+     "axis": [
+      0,
+      0,
+      -1
+     ],
+     "min": -25,
+     "max": 45,
+     "restOffset": 0
+    },
+    {
+     "name": "internalRotation",
+     "axis": [
+      0,
+      1,
+      0
+     ],
+     "min": -40,
+     "max": 40,
+     "restOffset": 0
+    }
+   ],
+   "runtime": {
+    "kind": "ball",
+    "maxAngle": 2.0944
+   }
+  },
+  "shinL": {
+   "joint": "knee",
+   "dofs": [
+    {
+     "name": "flexion",
+     "axis": [
+      1,
+      0,
+      0
+     ],
+     "min": 0,
+     "max": 140,
+     "restOffset": 0
+    }
+   ],
+   "runtime": {
+    "kind": "hinge",
+    "axis": [
+     1,
+     0,
+     0
+    ],
+    "min": 0,
+    "max": 2.4435
+   }
+  },
+  "shinR": {
+   "joint": "knee",
+   "dofs": [
+    {
+     "name": "flexion",
+     "axis": [
+      1,
+      0,
+      0
+     ],
+     "min": 0,
+     "max": 140,
+     "restOffset": 0
+    }
+   ],
+   "runtime": {
+    "kind": "hinge",
+    "axis": [
+     1,
+     0,
+     0
+    ],
+    "min": 0,
+    "max": 2.4435
+   }
+  },
+  "footL": {
+   "joint": "ankle",
+   "dofs": [
+    {
+     "name": "dorsiflexion",
+     "axis": [
+      -1,
+      0,
+      0
+     ],
+     "min": -45,
+     "max": 20,
+     "restOffset": 0
+    },
+    {
+     "name": "inversion",
+     "axis": [
+      0,
+      0,
+      -1
+     ],
+     "min": -15,
+     "max": 25,
+     "restOffset": 0
+    }
+   ],
+   "runtime": {
+    "kind": "ball",
+    "maxAngle": 0.7854
+   }
+  },
+  "footR": {
+   "joint": "ankle",
+   "dofs": [
+    {
+     "name": "dorsiflexion",
+     "axis": [
+      -1,
+      0,
+      0
+     ],
+     "min": -45,
+     "max": 20,
+     "restOffset": 0
+    },
+    {
+     "name": "inversion",
+     "axis": [
+      0,
+      0,
+      1
+     ],
+     "min": -15,
+     "max": 25,
+     "restOffset": 0
+    }
+   ],
+   "runtime": {
+    "kind": "ball",
+    "maxAngle": 0.7854
+   }
+  }
+ },
+ "restPose": {
+  "root": {
+   "t": [
+    0,
+    0,
+    0
+   ],
+   "r": [
+    0,
+    0,
+    0,
+    1
+   ]
+  },
+  "hips": {
+   "t": [
+    0,
+    0.95,
+    0
+   ],
+   "r": [
+    0,
+    0,
+    0,
+    1
+   ]
+  },
+  "spine": {
+   "t": [
+    0,
+    0.12,
+    0
+   ],
+   "r": [
+    0,
+    0,
+    0,
+    1
+   ]
+  },
+  "chest": {
+   "t": [
+    0,
+    0.2,
+    0
+   ],
+   "r": [
+    0,
+    0,
+    0,
+    1
+   ]
+  },
+  "neck": {
+   "t": [
+    0,
+    0.25,
+    0
+   ],
+   "r": [
+    0,
+    0,
+    0,
+    1
+   ]
+  },
+  "head": {
+   "t": [
+    0,
+    0.1,
+    0
+   ],
+   "r": [
+    0,
+    0,
+    0,
+    1
+   ]
+  },
+  "upperArmL": {
+   "t": [
+    0.2,
+    0.2,
+    0
+   ],
+   "r": [
+    0,
+    0,
+    0,
+    1
+   ]
+  },
+  "forearmL": {
+   "t": [
+    0.28,
+    0,
+    0
+   ],
+   "r": [
+    0,
+    0,
+    0,
+    1
+   ]
+  },
+  "handL": {
+   "t": [
+    0.26,
+    0,
+    0
+   ],
+   "r": [
+    0,
+    0,
+    0,
+    1
+   ]
+  },
+  "fingersL": {
+   "t": [
+    0.07,
+    0,
+    0
+   ],
+   "r": [
+    0,
+    0,
+    0,
+    1
+   ]
+  },
+  "thumbL": {
+   "t": [
+    0.03,
+    0,
+    0.03
+   ],
+   "r": [
+    0,
+    0,
+    0,
+    1
+   ]
+  },
+  "thighL": {
+   "t": [
+    0.09,
+    -0.05,
+    0
+   ],
+   "r": [
+    0,
+    0,
+    0,
+    1
+   ]
+  },
+  "shinL": {
+   "t": [
+    0,
+    -0.45,
+    0
+   ],
+   "r": [
+    0,
+    0,
+    0,
+    1
+   ]
+  },
+  "footL": {
+   "t": [
+    0,
+    -0.45,
+    0
+   ],
+   "r": [
+    0,
+    0,
+    0,
+    1
+   ]
+  },
+  "upperArmR": {
+   "t": [
+    -0.2,
+    0.2,
+    0
+   ],
+   "r": [
+    0,
+    0,
+    0,
+    1
+   ]
+  },
+  "forearmR": {
+   "t": [
+    -0.28,
+    0,
+    0
+   ],
+   "r": [
+    0,
+    0,
+    0,
+    1
+   ]
+  },
+  "handR": {
+   "t": [
+    -0.26,
+    0,
+    0
+   ],
+   "r": [
+    0,
+    0,
+    0,
+    1
+   ]
+  },
+  "fingersR": {
+   "t": [
+    -0.07,
+    0,
+    0
+   ],
+   "r": [
+    0,
+    0,
+    0,
+    1
+   ]
+  },
+  "thumbR": {
+   "t": [
+    -0.03,
+    0,
+    0.03
+   ],
+   "r": [
+    0,
+    0,
+    0,
+    1
+   ]
+  },
+  "thighR": {
+   "t": [
+    -0.09,
+    -0.05,
+    0
+   ],
+   "r": [
+    0,
+    0,
+    0,
+    1
+   ]
+  },
+  "shinR": {
+   "t": [
+    0,
+    -0.45,
+    0
+   ],
+   "r": [
+    0,
+    0,
+    0,
+    1
+   ]
+  },
+  "footR": {
+   "t": [
+    0,
+    -0.45,
+    0
+   ],
+   "r": [
+    0,
+    0,
+    0,
+    1
+   ]
+  }
+ }
+}

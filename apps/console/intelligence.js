@@ -96,10 +96,25 @@ function resetForm() {
   keptBody = {}; keptAction = {}; $('extra').replaceChildren(); extraFields(); fillRig();
   $('rid').disabled = false; $('eapp').value = ''; $('econs').value = ''; $('caps').value = 'core2d'; $('source').value = 'original work'; editing = null; text($('editing'), 'New record'); text($('dups'), '');
 }
+const simple = () => document.body.dataset.view === 'simple';
+function applyView() {
+  const chosen = $('view').value, roles = csv($('roles').value);
+  const view = chosen === 'auto' ? (roles.some((r) => ['owner', 'reviewer', 'publisher', 'evaluator'].includes(r)) ? 'all' : 'simple') : chosen;
+  document.body.dataset.view = view;
+  for (const s of document.querySelectorAll('section[data-adv]')) s.hidden = view === 'simple' || (s.hasAttribute('data-owner') && !roles.includes('owner'));
+}
 async function open(key) {
   try {
     const d = await api('/record?key=' + encodeURIComponent(key)); current = { key, version: d.version };
     const r = d.record;
+    // The simple view has no review panel: opening your own unfinished work puts it straight into the form.
+    if (simple() && ['draft', 'changes_requested'].includes(r.reviewState) && r.authorId === ($('actor').value.trim() || 'anonymous')) {
+      fillForm(r, d);
+      const asked = [...d.audit].reverse().find((a) => a.to === 'changes_requested' && a.from !== a.to);
+      text($('edmsg'), r.reviewState === 'changes_requested' && asked ? `${asked.actor} asked for changes: ${asked.reason}` : '');
+      $('h-ed').scrollIntoView();
+    }
+    text($('provout'), 'Not loaded for ' + key + '.');
     text($('detail'), `${key} — ${r.kind} — ${r.reviewState} (v${d.version})
 Name: ${r.name}
 Author: ${r.authorId}   Reviewers: ${r.reviewerIds.join(', ') || 'none'}
@@ -144,7 +159,15 @@ Audit:
   } catch (e) { text($('rvmsg'), e.message); }
 }
 async function decide(to) {
-  try { await api('/transition', { key: current.key, to, reason: $('reason').value.trim(), expectedVersion: current.version }); await dash(); await open(current.key); text($('rvmsg'), ''); }
+  try {
+    if (to === 'revoked') {
+      const x = await api('/impact?key=' + encodeURIComponent(current.key));
+      if (!window.confirm(`Revoke ${current.key}?\nDataset versions holding it: ${x.datasetVersions.join(', ') || 'none'}\nTimes selected by retrieval or generation: ${x.timesSelected}\nRecords that reference it: ${x.referencedBy.join(', ') || 'none'}`)) return;
+    }
+    const decision = ['changes_requested', 'rejected'].includes(to);
+    await api('/transition', { key: current.key, to, reason: $('reason').value.trim(), expectedVersion: current.version, ...(decision ? { minutes: $('rmin').value } : {}) });
+    if (decision) $('rmin').value = '';
+    await dash(); await open(current.key); text($('rvmsg'), ''); }
   catch (e) { text($('rvmsg'), e.message); }
 }
 async function save(submit) {
@@ -163,7 +186,7 @@ async function save(submit) {
       const buf = new Uint8Array(await f.arrayBuffer()); let s = ''; for (const b of buf) s += String.fromCharCode(b);
       const a = await api('/asset', { base64: btoa(s), source: $('source').value, rights: rights(), semanticRef: key });
       const cur2 = await api('/record?key=' + encodeURIComponent(key)); const digest = a.digest || (a.manifest && a.manifest.digest);
-      if (digest) { const reps = (cur2.record.representations || []).filter((r) => r.assetDigest !== digest); const view = (views[i] || '').toLowerCase().replace(/[^a-z0-9]+/g, '-').slice(0, 30); reps.push({ variantId: (view ? 'view-' + view + '-' : 'ref-') + digest.slice(0, 8), mediaClass: 'raster-image', assetDigest: digest, partMap: {} }); await api('/update', { key, patch: { representations: reps.slice(-8) }, expectedVersion: cur2.version }); }
+      if (digest) { const reps = (cur2.record.representations || []).filter((r) => r.assetDigest !== digest); const view = (views[i] || '').toLowerCase().replace(/[^a-z0-9]+/g, '-').slice(0, 30); reps.push({ variantId: (view ? 'view-' + view + '-' : 'ref-') + digest.slice(0, 8), mediaClass: /\.glb$/i.test(f.name) ? 'glb' : 'raster-image', assetDigest: digest, partMap: {} }); await api('/update', { key, patch: { representations: reps.slice(-8) }, expectedVersion: cur2.version }); }
     }
     if (risk.application && risk.consequence) await api('/risk', { key, ...risk });
     if (submit) { const cur = await api('/record?key=' + encodeURIComponent(key)); await api('/transition', { key, to: 'submitted', reason: 'submitted from studio', expectedVersion: cur.version }); }
@@ -185,6 +208,7 @@ async function assets() {
   } catch (e) { text($('asmsg'), e.message); }
 }
 async function openAsset(d) {
+  openedAsset = d;
   try {
     const a = await api('/asset?digest=' + encodeURIComponent(d));
     text($('asset-detail'), `${a.digest}
@@ -234,6 +258,8 @@ async function myWork() {
   const box = $('wk'), as = $('wkas'); box.replaceChildren(); as.replaceChildren(); text($('wkmsg'), '');
   try {
     const q = await api('/queue');
+    const wanted = $('wkfilter').value.trim().toLowerCase();
+    for (const k of Object.keys(q)) if (wanted) q[k] = q[k].filter((it) => it.domain.toLowerCase() === wanted || it.tags.some((t) => t.toLowerCase() === wanted));
     for (const [label, items] of [['Changes requested from me', q.toFix], ['My drafts', q.drafts], ['Waiting for my review', q.toReview], ['Approved, waiting for me to publish', q.toPublish]]) {
       line(box, `${label} (${items.length})`, 'h3');
       for (const it of items) { const d = line(box, '', 'div'); addBtn(d, it.key, () => open(it.key)); d.append(` ${it.name} [${it.state}] ${it.detail}`); }
@@ -241,7 +267,7 @@ async function myWork() {
     const { assignments } = await api('/assignments');
     if (!assignments.length) line(as, 'None.');
     for (const a of assignments) {
-      const d = line(as, `${a.family} -> ${a.assignee} [${a.status}] ${a.note} ${Object.entries(a.progress).map(([k, n]) => `${k}: ${n}`).join(', ') || 'no records yet'} `, 'div');
+      const d = line(as, `${a.priority && a.priority !== 'normal' ? a.priority.toUpperCase() + ' ' : ''}${a.family} -> ${a.assignee} [${a.status}] ${a.note} ${Object.entries(a.progress).map(([k, n]) => `${k}: ${n}`).join(', ') || 'no records yet'} `, 'div');
       if (a.status === 'open' && $('roles').value.includes('owner')) addBtn(d, 'Mark done', async () => { try { await api('/assign', { close: a.id }); await myWork(); } catch (e) { text($('wkmsg'), e.message); } });
     }
   } catch (e) { text($('wkmsg'), e.message); }
@@ -261,7 +287,7 @@ async function corrections() {
   const tb = $('cmrows'); tb.replaceChildren();
   try {
     const r = await api('/corrections'); const state = $('cmstate').value; const rows = r.rows.filter((x) => !state || x.state === state);
-    for (const x of rows) row(tb, [x.key, x.state, x.target + (x.correctedKey ? ' (fixed in ' + x.correctedKey + ')' : ''), `${x.errorClass}, ${x.kind}${x.category ? ', ' + x.category : ''}`, `${x.failure} | ${x.reason}${x.reproduction ? ' | reproduce: ' + x.reproduction : ''}${x.metric ? ' | check: ' + x.metric : ''}`], x.key);
+    for (const x of rows) row(tb, [x.key, x.state, x.target + (x.correctedKey ? ' (fixed in ' + x.correctedKey + ')' : ''), `${x.errorClass}, ${x.kind}${x.category ? ', ' + x.category : ''}`, `${x.failure} | ${x.reason}${x.reproduction ? ' | reproduce: ' + x.reproduction : ''}${x.metric ? ' | check: ' + x.metric : ''}`, `used ${x.timesApplied}, fixed ${x.fixed}, again ${x.recurred}`], x.key);
     text($('cmsum'), `${rows.length} shown of ${r.rows.length}. Repeated failures: ${r.recurrence.map((x) => `${x.recordId} ${x.errorClass} x${x.count}`).join('; ') || 'none'}.`);
   } catch (e) { text($('cmsum'), e.message); }
 }
@@ -273,6 +299,32 @@ async function statistics() {
     for (const [who, c] of Object.entries(s.contributors).sort(([x], [y]) => x.localeCompare(y))) row(tb, [who, c.submitted, c.approved, c.changesRequested, c.rejected, c.published, c.revoked]);
   } catch (e) { text($('stsum'), e.message); }
 }
+const b64 = async (f) => { const buf = new Uint8Array(await f.arrayBuffer()); let s = ''; for (const x of buf) s += String.fromCharCode(x); return btoa(s); };
+const say = async (out, fn) => { try { text($(out), await fn()); } catch (e) { text($(out), e.message); } };
+const money = (c) => (c.inr === null ? 'Not configured' : 'INR ' + c.inr.toFixed(2)) + ` (${c.minutes} min${c.unpricedMinutes && c.inr !== null ? ', ' + c.unpricedMinutes + ' min not configured' : ''})`;
+const daily = () => say('dayout', async () => {
+  const d = await api('/daily');
+  return [
+    `${d.day}: ${d.review.length} waiting for review, ${d.toPublish.length} to publish, ${d.openCorrections} open corrections, ${d.blocked.length} rights problem(s).`,
+    'People:', ...d.contributors.map((c) => `  ${c.id}: submitted ${c.submittedToday}, approved ${c.approvedToday}, to fix ${c.toFix}, drafts ${c.drafts}; assigned: ${c.assignments.join(', ') || 'nothing'}`),
+    'Review next (oldest first):', ...d.review.slice(0, 20).map((r) => `  ${r.key} "${r.name}" by ${r.author}, ${r.waitingHours} h; suggest ${r.suggestedReviewer || 'no other reviewer in the roster'}`),
+    ...(d.toPublish.length ? ['To publish: ' + d.toPublish.join(', ')] : []), ...d.blocked.map((b) => `Rights: ${b.key} ${b.why}`),
+    ...(d.unassigned.length ? ['Without an assignment: ' + d.unassigned.join(', ')] : []), ...(d.ratesConfigured ? [] : ['Review rates are not configured.']), d.note,
+  ].join('\n');
+});
+const showRates = (r) => { $('rdef').value = r.defaultInr ?? ''; $('rper').value = Object.entries(r.byPerson).map(([k, v]) => k + ' ' + v).join('\n'); };
+const costs = () => say('costout', async () => {
+  const c = await api('/costs');
+  const table = (title, map) => [title, ...Object.entries(map).map(([k, v]) => `  ${k}: ${money(v)}`)];
+  return [`Total: ${money(c.total)}`, `Rejected or sent back: ${money(c.rejectedOrChanges)}`, `Repeat reviews: ${money(c.repeated)}`,
+    `Average per approved record: ${c.costPerApprovedRecord === null ? 'Not configured' : 'INR ' + c.costPerApprovedRecord.toFixed(2)} (${c.approvedRecords} approved)`,
+    ...table('By approved record:', c.byRecord), ...table('By family:', c.byFamily), ...table('By contributor:', c.byContributor), ...table('By reviewer:', c.byReviewer), ...table('By knowledge bank:', c.byBank), c.note].join('\n');
+});
+const versions = () => say('dsout', async () => {
+  const { versions: all } = await api('/dataset/versions');
+  return all.map((v) => `v${v.version} (after ${v.parent ?? 'none'}) ${v.at} ${v.by}: ${v.note}\n  ${v.counts.train} train, ${v.counts.eval} eval, +${v.added.length} -${v.removed.length}, SHA-256 ${v.sha256}${v.noLongerEligible.length ? '\n  NO LONGER ELIGIBLE, do not use: ' + v.noLongerEligible.join(', ') : ''}`).join('\n') || 'No version released yet.';
+});
+let openedAsset = null;
 let manifest = null;
 async function dataset() {
   const tb = $('dsrows'); tb.replaceChildren(); manifest = null; $('dsdl').disabled = true;
@@ -290,6 +342,40 @@ async function dataset() {
   rubricItems = st.rubric;
   for (const k of st.kinds) { for (const id of ['bkind', 'skind']) { const o = document.createElement('option'); o.textContent = k; $(id).append(o); } }
   $('sgo').onclick = browse;
+  $('view').value = new window.URLSearchParams(window.location.search).get('view') || 'auto';
+  $('view').onchange = () => { if ($('view').value === 'simple') { $('edmode').value = 'guided'; applyMode(); } applyView(); };
+  $('roles').addEventListener('change', applyView); applyView();
+  $('wkfilter').onchange = myWork;
+  $('prov').onclick = () => say('provout', async () => {
+    if (!current) throw new Error('open a record first');
+    const p = await api('/provenance?key=' + encodeURIComponent(current.key));
+    return [...p.assets.map((a) => `${a.digest.slice(0, 12)} ${a.mediaType} ${a.state}\n  source: ${a.source}; creator: ${a.creator}${a.evidence ? '; evidence: ' + a.evidence : ''}\n  uses: ${a.permittedUses.join(', ') || 'none'}; submitted by ${a.submittedBy || 'unknown'}${a.originDigest ? '; derived from ' + a.originDigest.slice(0, 12) + ' with ' + a.tool : ''}\n  derivatives: ${a.derivatives.map((x) => x.representation + ' ' + x.digest.slice(0, 12)).join(', ') || 'none'}; also used by: ${a.usedBy.join(', ') || 'nothing'}`),
+      ...(p.assets.length ? [] : ['No files attached.']), 'Similar (check, never automatic): ' + (p.similar.map((x) => `${x.why} ${x.key}`).join(', ') || 'none')].join('\n');
+  });
+  $('impact').onclick = () => say('provout', async () => {
+    if (!current) throw new Error('open a record first');
+    const x = await api('/impact?key=' + encodeURIComponent(current.key));
+    return `Dataset versions: ${x.datasetVersions.join(', ') || 'none'}\nTimes selected: ${x.timesSelected}\nReferenced by: ${x.referencedBy.join(', ') || 'nothing'}\nFiles: ${x.assets.map((d) => d.slice(0, 12)).join(', ') || 'none'}`;
+  });
+  const outcome = (result) => say('comsg', async () => { await api('/correction/outcome', { key: $('cokey').value.trim(), result, note: $('conote').value }); $('conote').value = ''; await corrections(); return 'Recorded.'; });
+  $('cofixed').onclick = () => outcome('fixed'); $('corec').onclick = () => outcome('recurred');
+  $('daygo').onclick = daily; $('costgo').onclick = costs;
+  $('rload').onclick = () => say('costout', async () => { showRates(await api('/rates')); return 'Rates loaded.'; });
+  $('rsave').onclick = () => say('costout', async () => {
+    const byPerson = Object.fromEntries(lines('rper').map(([id, v]) => [id, Number(v)]));
+    showRates(await api('/rates', { defaultInr: $('rdef').value, byPerson }));
+    return 'Saved. Reviews already recorded keep their earlier rate.';
+  });
+  $('dsver').onclick = versions;
+  $('dsrel').onclick = () => say('dsout', async () => { const r = await api('/dataset/release', { note: $('dsnote').value }); $('dsnote').value = ''; return `Released v${r.version}: ${r.counts.train} train, ${r.counts.eval} eval.`; });
+  $('dgo').onclick = async () => {
+    try {
+      const f = $('dfile').files[0];
+      if (!openedAsset || !f) throw new Error('open an asset and choose a file');
+      const r = await api('/asset/derive', { digest: openedAsset, base64: await b64(f), representation: $('drep').value, tool: $('dtool').value, toolVersion: $('dtoolv').value });
+      await assets(); await openAsset(r.digest);
+    } catch (e) { text($('asmsg'), e.message); }
+  };
   $('bupload').onclick = async () => {
     const files = [...$('bimgs').files]; if (!files.length) { text($('bmsg'), 'Choose at least one PNG.'); return; }
     let made = [], failed = [];
@@ -342,7 +428,7 @@ async function dataset() {
       $('kind').dispatchEvent(new window.Event('change'));
     };
   }).catch((e) => text($('tplguide'), e.message));
-  $('assign').onclick = async () => { try { const r = await api('/assign', { family: $('afam').value, assignee: $('aperson').value, note: $('anote').value }); text($('aout'), 'Assigned ' + r.assignment.family + ' to ' + r.assignment.assignee); await myWork(); } catch (e) { text($('aout'), e.message); } };
+  $('assign').onclick = async () => { try { const r = await api('/assign', { family: $('afam').value, assignee: $('aperson').value, note: $('anote').value, priority: $('aprio').value }); text($('aout'), 'Assigned ' + r.assignment.family + ' to ' + r.assignment.assignee); await myWork(); } catch (e) { text($('aout'), e.message); } };
   $('alist').onclick = async () => { try { const r = await api('/assignments'); text($('aout'), r.assignments.map((a) => a.family + ' -> ' + a.assignee + ' [' + a.status + '] ' + JSON.stringify(a.progress)).join(NL2) || 'None.'); } catch (e) { text($('aout'), e.message); } };
   $('wkgo').onclick = myWork; $('cmgo').onclick = corrections; $('stgo').onclick = statistics; $('dsgo').onclick = dataset;
   $('dsdl').onclick = () => { if (manifest) dl('vession-dataset-manifest.json', manifest); };

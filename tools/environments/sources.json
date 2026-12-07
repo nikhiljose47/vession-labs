@@ -1,0 +1,13 @@
+{
+ "schema": "vession.environment-sources/1",
+ "note": "Direct file downloads of individual Poly Haven assets (CC0 1.0, https://polyhaven.com/license). The Poly Haven API is not used. Files are kept under local/ and pinned by SHA-256 in the generated manifest.",
+ "base": "https://dl.polyhaven.org/file/ph-assets",
+ "downloadLimitBytes": 100000000,
+ "textures": ["asphalt_02", "concrete_pavers", "concrete_floor_worn_001", "metal_plate", "wood_floor", "wood_table_001", "painted_plaster_wall", "aerial_grass_rock"],
+ "maps": ["diff", "nor_gl", "arm"],
+ "hdris": ["urban_street_01", "lebombo", "autoshop_01"],
+ "budgets": {
+  "standard": { "triangles": 150000, "textureSide": 1024, "propTextureSide": 512, "sceneBytes": 8000000 },
+  "desktop-high": { "triangles": 400000, "textureSide": 1024, "propTextureSide": 1024, "sceneBytes": 20000000 }
+ }
+}

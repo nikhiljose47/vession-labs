@@ -2,10 +2,17 @@
  *  assets are held; object ids and simulation state live elsewhere and are never unloaded here. No clock, DOM or URL: the host's trusted resolver
  *  is injected and `update` is called by the host. Budgets are KAI's PROPOSED engineering limits, not measured device capacity. */
 export type RegionProfileId = 'low-mobile' | 'standard-mobile' | 'desktop';
-export const REGION_PROFILES: Readonly<Record<RegionProfileId, { bytes: number; triangles: number }>> = {
-  'low-mobile': { bytes: 64 * 1024 * 1024, triangles: 100_000 },
-  'standard-mobile': { bytes: 128 * 1024 * 1024, triangles: 300_000 },
-  desktop: { bytes: 512 * 1024 * 1024, triangles: 1_000_000 },
+export const REGION_PROFILES: Readonly<Record<RegionProfileId, { bytes: number; triangles: number; /** most detailed level this profile draws */ finest: number }>> = {
+  'low-mobile': { bytes: 64 * 1024 * 1024, triangles: 100_000, finest: 1 },
+  'standard-mobile': { bytes: 128 * 1024 * 1024, triangles: 300_000, finest: 0 },
+  desktop: { bytes: 512 * 1024 * 1024, triangles: 1_000_000, finest: 0 },
+};
+/** Which region the view is in and which others are worth holding. The default is authored adjacency; a grid or terrain tile index plugs in here. */
+export type RegionSelect = (position: readonly [number, number, number], regions: readonly RegionSpec[]) => { current: string; nearby: readonly string[] };
+export const adjacencySelect: RegionSelect = (position, regions) => {
+  const near = (r: RegionSpec): number => Math.hypot(position[0] - r.centre[0], position[1] - r.centre[1], position[2] - r.centre[2]) / r.radius;
+  const current = [...regions].sort((a, b) => near(a) - near(b) || (a.id < b.id ? -1 : 1))[0]!;
+  return { current: current.id, nearby: current.neighbours };
 };
 export const REGION_LIMITS = { regions: 16, assetsPerRegion: 64, variants: 3, concurrent: 4 } as const;
 
@@ -32,8 +39,9 @@ export interface RegionOptions<T> {
   load(hash: string, signal: AbortSignal): Promise<T>;
   release(hash: string, value: T): void;
   concurrent?: number;
+  select?: RegionSelect;
 }
-interface Held<T> { abort: AbortController; done: Promise<boolean>; value?: T }
+interface Held<T> { abort: AbortController; done: Promise<boolean>; value?: T; bytes: number; triangles: number }
 
 export class RegionResidency<T> {
   private readonly byId = new Map<string, RegionSpec>();
@@ -58,22 +66,30 @@ export class RegionResidency<T> {
     for (const r of regions) for (const n of r.neighbours) if (!this.byId.has(n)) throw new RangeError(`${r.id}: unknown neighbour ${n}`);
   }
 
-  async update(view: { position: readonly [number, number, number]; pinned?: readonly string[] }): Promise<RegionReport> {
+  /** `position` is what the view looks at. With `eye`, a neighbour wholly behind the camera is held one level coarser and admitted last. */
+  async update(view: { position: readonly [number, number, number]; eye?: readonly [number, number, number]; pinned?: readonly string[] }): Promise<RegionReport> {
     if (this.disposed) throw new Error('disposed');
     const epoch = ++this.epoch;
     const distance = (r: RegionSpec): number => Math.hypot(view.position[0] - r.centre[0], view.position[1] - r.centre[1], view.position[2] - r.centre[2]);
     const order = (a: RegionSpec, b: RegionSpec): number => distance(a) / a.radius - distance(b) / b.radius || (a.id < b.id ? -1 : 1);
-    const current = [...this.byId.values()].sort(order)[0]!;
+    const selected = (this.options.select ?? adjacencySelect)(view.position, [...this.byId.values()]);
+    const current = this.byId.get(selected.current);
+    if (!current) throw new RangeError(`unknown current region ${selected.current}`);
+    const behind = (r: RegionSpec): boolean => {
+      const e = view.eye; if (!e) return false;
+      const to = [r.centre[0] - e[0], r.centre[1] - e[1], r.centre[2] - e[2]] as const;
+      return to[0] * (view.position[0] - e[0]) + to[1] * (view.position[1] - e[1]) + to[2] * (view.position[2] - e[2]) < 0 && Math.hypot(...to) > r.radius;
+    };
     const required = new Set([current.id]);
     for (const id of view.pinned ?? []) { if (!this.byId.has(id)) throw new RangeError(`unknown pinned region ${id}`); required.add(id); }
-    const optional = current.neighbours.filter((id) => !required.has(id)).map((id) => this.byId.get(id)!).sort(order);
+    const optional = selected.nearby.filter((id) => !required.has(id) && this.byId.has(id)).map((id) => this.byId.get(id)!).sort((a, b) => Number(behind(a)) - Number(behind(b)) || order(a, b));
 
     const budget = REGION_PROFILES[this.options.profile];
     const wanted = new Map<string, RegionVariant>();
     const plan = new Map<string, { level: number; hashes: string[] }>();
     const skipped: string[] = []; let bytes = 0; let triangles = 0;
     const admit = (r: RegionSpec, from: number): boolean => {
-      for (let level = from; level < REGION_LIMITS.variants; level++) {
+      for (let level = Math.max(from, budget.finest); level < REGION_LIMITS.variants; level++) {
         const picked = r.assets.map((a) => a.variants[Math.min(level, a.variants.length - 1)]!);
         const fresh = [...new Map(picked.filter((v) => !wanted.has(v.hash)).map((v) => [v.hash, v])).values()];
         const b = bytes + fresh.reduce((s, v) => s + v.bytes, 0); const t = triangles + fresh.reduce((s, v) => s + v.triangles, 0);
@@ -87,12 +103,21 @@ export class RegionResidency<T> {
     };
     // Required regions first, so optional detail can never push them out.
     for (const id of required) if (!admit(this.byId.get(id)!, this.level(this.byId.get(id)!, distance(this.byId.get(id)!)))) throw new RangeError(`${id} does not fit the ${this.options.profile} budget even at its lowest detail`);
-    for (const r of optional) if (!admit(r, this.level(r, distance(r)))) skipped.push(r.id);
+    for (const r of optional) if (!admit(r, Math.min(REGION_LIMITS.variants - 1, this.level(r, distance(r)) + Number(behind(r))))) skipped.push(r.id);
 
-    // Release before loading so memory never exceeds the budget.
-    for (const [hash, h] of this.held) if (!wanted.has(hash)) this.drop(hash, h);
+    // Unwanted loads in flight are cancelled at once. Unwanted ready assets stay until their replacements arrive (no gap on a level
+    // change), unless both together would exceed the budget: then they are released first.
+    let peakBytes = bytes; let peakTriangles = triangles;
+    for (const [hash, h] of this.held) {
+      if (wanted.has(hash)) continue;
+      if (h.value === undefined) this.drop(hash, h);
+      else { peakBytes += h.bytes; peakTriangles += h.triangles; }
+    }
+    const releaseUnwanted = (): void => { for (const [hash, h] of this.held) if (!wanted.has(hash)) this.drop(hash, h); };
+    if (peakBytes > budget.bytes || peakTriangles > budget.triangles) releaseUnwanted();
     const results = new Map<string, boolean>();
-    await Promise.all([...wanted.keys()].map(async (hash) => results.set(hash, await (this.held.get(hash) ?? this.start(hash)).done)));
+    await Promise.all([...wanted.values()].map(async (v) => results.set(v.hash, await (this.held.get(v.hash) ?? this.start(v)).done)));
+    if (epoch === this.epoch) releaseUnwanted();
 
     const resident: Record<string, number> = {}; const blocked: string[] = [];
     for (const [id, p] of plan) {
@@ -117,9 +142,9 @@ export class RegionResidency<T> {
     return next;
   }
 
-  private start(hash: string): Held<T> {
+  private start({ hash, bytes, triangles }: RegionVariant): Held<T> {
     const abort = new AbortController();
-    const h: Held<T> = { abort, done: Promise.resolve(false) };
+    const h: Held<T> = { abort, done: Promise.resolve(false), bytes, triangles };
     this.held.set(hash, h);
     const limit = Math.min(REGION_LIMITS.concurrent, Math.max(1, this.options.concurrent ?? 2));
     h.done = (async () => {
@@ -182,6 +207,11 @@ export function parseRegionsAsset(bytes: Uint8Array, models: ReadonlyMap<number,
 export function regionVariantMap(d: RegionDeclaration, resident: Readonly<Record<string, number>>): Map<number, { asset: number; triangles: number } | null> {
   const map = new Map<number, { asset: number; triangles: number } | null>();
   for (const role of d.roles) if (!map.has(role.variants[0]!.asset)) map.set(role.variants[0]!.asset, null);
-  for (const role of d.roles) { const level = resident[role.region]; if (level !== undefined) map.set(role.variants[0]!.asset, role.variants[Math.min(level, role.variants.length - 1)]!); }
+  // An object reused by several regions is drawn at the most detailed level any resident one holds.
+  for (const role of d.roles) {
+    const level = resident[role.region]; if (level === undefined) continue;
+    const pick = role.variants[Math.min(level, role.variants.length - 1)]!; const was = map.get(role.variants[0]!.asset);
+    if (!was || pick.triangles > was.triangles) map.set(role.variants[0]!.asset, pick);
+  }
   return map;
 }

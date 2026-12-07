@@ -154,3 +154,7 @@ Full check on the consolidated tree: 1738 tests passed, 1 skipped, catalog 50/50
 | G12 governance | PARTIAL | checks, ADRs, evidence and release log current; earlier finding of 4 low KaTeX advisories stands; no new vulnerability audit; 28 catalog licence/view warnings |
 
 Tour on this desktop, headless Edge and Chrome with a software GPU: mount 1.1-1.6 s cold, about 1.0 MB transferred, seek median 23-34 ms (worst 0.55 s), frame median 50 ms, JS heap 18-21 MB. Not device figures.
+
+## Consolidation (2026-12-07, later)
+
+- I10 live particles (asset kind 7 `vession.particles1`, capability `particles1`, ADR 0102) and the I12 loading behaviour (ADR 0100 amendment) are integrated into main. Two conflicts, in `player.ts` and the release log, were resolved by keeping both sides. `VITEST_MAX_WORKERS=2 npm run check` exit 0 (1742 passed, 1 skipped; release gate 32/32). Headless software WebGL: I10 particles 11/11, I16 bundles 31/31, tour 5/5, `?bundle=regions` seeks with no asset errors. This supersedes the "live particles are not on main" notes in the I10 row below. NOT RUN: hardware GPU, devices, human review.

@@ -4,7 +4,7 @@ import {
   Sphere, Vector3, WebGLRenderer, PMREMGenerator, OrthographicCamera, type Material, type Texture,
 } from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
-import { type SpatialFrame, type SpatialMesh, type SpatialMeshCache, type SpatialObjectFrame, type SpatialState, type SpatialViewOffset, type Transform } from '@vession/runtime';
+import { type SpatialFrame, type SpatialMesh, type SpatialMeshCache, type SpatialObjectFrame, type SpatialState, type SpatialParticleGroup, type SpatialViewOffset, type Transform } from '@vession/runtime';
 import { buildSpatialMesh, composeMat4, cutCap, INSTANCE_HIGHLIGHT, SPATIAL_TINTS, sampleSpatial, spatialParticlesAt, viewedCamera, worldMatrices } from '@vession/runtime/spatial';
 import { SpatialGenerator, SpatialProjection } from '@vession/protocol';
 import { Atmosphere, ParticleClouds } from './atmosphere.js';
@@ -49,6 +49,10 @@ const LIGHTING = {
  * ADR 0080: renderer-neutral cached vertices for a spatial object. The host supplies it; this package imports nothing of the
  * deformation module, so lessons without deformation never load it. Positions are object-local (the object's world transform still applies).
  */
+export interface MediaSourceLike {
+  owns(asset: number): boolean;
+  groupsAt(tick: number, options?: { density?: number; reducedMotion?: boolean }): SpatialParticleGroup[];
+}
 export interface DeformationSource {
   has(asset: number): boolean;
   topology(asset: number): { meshId: string; vertexCount: number; indices: Uint16Array } | null;
@@ -60,6 +64,8 @@ interface Deforming { asset: number; geometry: BufferGeometry; position: BufferA
 export interface GpuRendererOptions {
   /** Cached deformation (ADR 0080). Absent: nothing deforms. An object listed here is drawn from its own mutable buffers, never from shared static geometry. */
   deformation?: DeformationSource;
+  /** Live point media (ADR 0102). An anchor object it owns is drawn as nothing; its points go through the same clouds as authored particles. */
+  media?: MediaSourceLike;
   /** Highest canvas pixels per CSS pixel; 2 unless a host (video export) asks for more. Never above the device's limit. */
   maxPixelRatio?: number;
   /** Trade a little resolution and shadow detail for frame rate when playback is slow. Default true; off for video export. */
@@ -142,6 +148,7 @@ export class GpuSpatialRenderer {
   private readonly meshCache: SpatialMeshCache = new Map();
   private readonly models: ModelLibrary;
   private readonly deformation: DeformationSource | undefined;
+  private readonly media: MediaSourceLike | undefined;
   private readonly onWarning: ((message: string) => void) | undefined;
   private readonly deforming = new Map<number, Deforming>();
   private fittedScene: number | null = null;
@@ -164,7 +171,7 @@ export class GpuSpatialRenderer {
   private lit = false;
 
   constructor(host: HTMLElement, options: GpuRendererOptions = {}) {
-    this.deformation = options.deformation; this.onWarning = options.onWarning;
+    this.deformation = options.deformation; this.media = options.media; this.onWarning = options.onWarning;
     const doc = host.ownerDocument;
     const light = LIGHTING[options.lighting ?? 'studio'];
     this.studio = light;
@@ -296,7 +303,8 @@ export class GpuSpatialRenderer {
     this.aimCamera(frame, o, w, h);
     // Point sprites are sized in canvas pixels: pixels per metre at one metre of view depth.
     const lensScale = Math.abs(this.perspective.projectionMatrix.elements[5]!) * (h * dpr) / 2;
-    this.clouds.update(spatialParticlesAt(o.spatial, o.tick, { density: quality === 'high' ? (this.adaptive ? level.particles : 1) : 0.5, reducedMotion: o.reducedMotion === true }), lensScale);
+    const points = { density: quality === 'high' ? (this.adaptive ? level.particles : 1) : 0.5, reducedMotion: o.reducedMotion === true };
+    this.clouds.update([...spatialParticlesAt(o.spatial, o.tick, points), ...(this.media?.groupsAt(o.tick, points) ?? [])], lensScale);
     const camera = frame.camera.projection === SpatialProjection.ORTHOGRAPHIC ? this.orthographic : this.perspective;
     if (this.warm) this.warmUp(camera);
     const clip = o.clipToBoard ? this.boardRect(o, w, h) : null;
@@ -366,7 +374,7 @@ export class GpuSpatialRenderer {
       const material = spatial.objects.get(obj.id)?.material;
       const tint = SPATIAL_TINTS[index % SPATIAL_TINTS.length]!;
       const surfaceKey = material ? `m${Object.values(material).join(',')}` : `t${tint.join(',')}`;
-      const key = `${obj.generator}.${obj.generatorVersion}:${obj.params.join(',')}|${surfaceKey}|${obj.generator === SpatialGenerator.MODEL ? (obj.generatorVersion === 4 ? (this.deformation?.has(obj.params[0]!) ? 'deform' : 'nodeform') : this.models.stateOf(obj.params[0]!)) : ''}`;
+      const key = `${obj.generator}.${obj.generatorVersion}:${obj.params.join(',')}|${surfaceKey}|${obj.generator === SpatialGenerator.MODEL ? (obj.generatorVersion === 4 ? (this.media?.owns(obj.params[0]!) ? 'media' : this.deformation?.has(obj.params[0]!) ? 'deform' : 'nodeform') : this.models.stateOf(obj.params[0]!)) : ''}`;
       const placed = this.objects.get(obj.id);
       if (placed && placed.key === key) return;
       if (placed) this.release(obj.id, placed);
@@ -383,7 +391,8 @@ export class GpuSpatialRenderer {
       const surface = shared.material;
       try {
         const topo = obj.generator === SpatialGenerator.MODEL && obj.generatorVersion === 4 ? this.deformation?.topology(obj.params[0]!) ?? null : null;
-        if (obj.generator === SpatialGenerator.MODEL && obj.generatorVersion === 4) { if (topo) this.attachDeforming(obj.id, obj.params[0]!, root, surface, topo); else this.attachFallbackBox(root, obj); }
+        if (obj.generator === SpatialGenerator.MODEL && obj.generatorVersion === 4 && this.media?.owns(obj.params[0]!)) { /* an emitter anchor has no surface */ }
+        else if (obj.generator === SpatialGenerator.MODEL && obj.generatorVersion === 4) { if (topo) this.attachDeforming(obj.id, obj.params[0]!, root, surface, topo); else this.attachFallbackBox(root, obj); }
         else if (obj.generator === SpatialGenerator.MODEL) this.models.attach(root, obj, material ? surface : null, this.meshCache);
         else {
           for (const part of buildSpatialMesh(obj.generator, obj.generatorVersion, obj.params, this.meshCache).parts) {
@@ -680,6 +689,8 @@ export class GpuSpatialRenderer {
   /** I12: region level of detail and release (ADR 0100). */
   setModelVariants(map: ReadonlyMap<number, { asset: number; triangles: number } | null>): void { this.models.setVariants(map); }
   evictModel(asset: number): void { this.models.evict(asset); }
+  /** Fetch and decode models before they are drawn (region level changes), without warming or resetting adaptive quality. */
+  preloadModels(requests: Parameters<ModelLibrary['preload']>[0]): Promise<void> { return this.models.preload(requests); }
 
   dispose(): void {
     if (this.disposed) return;

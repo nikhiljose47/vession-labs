@@ -22,6 +22,7 @@
           "@vession/runtime/deform": "../../packages/runtime/dist/deform/index.js",
           "@vession/runtime/spatial": "../../packages/runtime/dist/spatial/index.js",
           "@vession/runtime/cloth": "../../packages/runtime/dist/cloth/index.js",
+          "@vession/runtime/particles": "../../packages/runtime/dist/particles/index.js",
           "@vession/runtime/regions": "../../packages/runtime/dist/world/regions.js",
           "@vession/runtime/world": "../../packages/runtime/dist/world/index.js",
           "@vession/protocol": "../../packages/protocol/dist/index.js"
@@ -104,7 +105,7 @@ tag    x ${w.tag.px.toFixed(3)} y ${w.tag.py.toFixed(3)} z ${w.tag.pz.toFixed(3)
         // a host-added module must also be named by the scene plans, or the first scene activation releases it mid-load
         const scenePlans = planScenes(lesson);
         if (coupledLoader) for (const sp of scenePlans) if (!sp.modules.includes('rigid')) sp.modules.push('rigid');
-        const selective = new SelectiveHost(plan, { gpu3d: gpuLoader, cloth: () => import('@vession/runtime/cloth'), regions: () => import('@vession/runtime/regions'), ...(coupledLoader ? { rigid: coupledLoader } : worldLoader ? { rigid: worldLoader } : {}) }, scenePlans);
+        const selective = new SelectiveHost(plan, { gpu3d: gpuLoader, cloth: () => import('@vession/runtime/cloth'), regions: () => import('@vession/runtime/regions'), particles: () => import('@vession/runtime/particles'), ...(coupledLoader ? { rigid: coupledLoader } : worldLoader ? { rigid: worldLoader } : {}) }, scenePlans);
         const loadGpu = selective.loadGpu, loadWorld = selective.loadWorld;
         const q = chooseQuality(plan, 'auto', detectDevice(window));
         const quality = { fidelity: q.fidelity, useGpu: q.useGpu };
@@ -127,11 +128,28 @@ tag    x ${w.tag.px.toFixed(3)} y ${w.tag.py.toFixed(3)} z ${w.tag.pz.toFixed(3)
               return b;
             };
           }
-          player = mountPlayer(host, lesson, { loadGpu, quality, ...(deformAssets ? { loadDeform, resolveModelAsset: deformAssets, ...(selective.loadCloth && plan.modules.includes('cloth') ? { loadCloth: selective.loadCloth, clothProfile: new URLSearchParams(location.search).get('clothProfile') || q.profile.id } : {}) } : {}), ...(loadWorld ? { loadWorld, onWorld } : {}), annotation: true, ...(resolveAudioAsset ? { resolveAudioAsset, resolveModelAsset: resolveAudioAsset, resolveImageAsset: resolveAudioAsset, loadDeform, ...(plan.modules.includes('cloth') ? { loadCloth: selective.loadCloth, clothProfile: q.profile.id } : {}), ...(plan.modules.includes('regions') ? { loadRegions: selective.loadRegions, regionProfile: q.profile.id } : {}) } : {}) });
+          player = mountPlayer(host, lesson, { loadGpu, quality, ...(deformAssets ? { loadDeform, resolveModelAsset: deformAssets, ...(selective.loadCloth && plan.modules.includes('cloth') ? { loadCloth: selective.loadCloth, clothProfile: new URLSearchParams(location.search).get('clothProfile') || q.profile.id } : {}) } : {}), ...(loadWorld ? { loadWorld, onWorld } : {}), annotation: true, ...(resolveAudioAsset ? { resolveAudioAsset, resolveModelAsset: resolveAudioAsset, resolveImageAsset: resolveAudioAsset, loadDeform, ...(plan.modules.includes('cloth') ? { loadCloth: selective.loadCloth, clothProfile: q.profile.id } : {}), ...(plan.modules.includes('regions') ? { loadRegions: selective.loadRegions, regionProfile: q.profile.id } : {}), ...(plan.modules.includes('particles') && !new URLSearchParams(location.search).has('nolive') ? { loadParticles: selective.loadParticles } : {}) } : {}) });
         window.__regions = []; host.addEventListener('regionchange', (e) => window.__regions.push(e.detail));
         }
         selective.attach(host);
         window.__player = player;
+        window.__assetErrors = []; host.addEventListener('asseterror', (e) => window.__assetErrors.push(e.detail));
+        // ADR 0102: one button per interactive emitter, built from the lesson's own particle declarations. Changes act from now on; seeking back discards them.
+        if (plan.modules.includes('particles') && resolveAudioAsset && !new URLSearchParams(location.search).has('nolive')) {
+          const bar = document.createElement('div'); bar.setAttribute('role', 'group'); bar.setAttribute('aria-label', 'Particle controls'); bar.style.cssText = 'display:flex;gap:8px;flex-wrap:wrap;margin-top:8px';
+          const status = document.createElement('p'); status.id = 'particle-status'; status.setAttribute('role', 'status'); status.textContent = 'Controls act while the lesson plays.';
+          const { parseParticlesSpec } = await import('@vession/runtime/particles');
+          for (const asset of lesson.assets.filter((a) => a.kind === 7)) {
+            for (const e of parseParticlesSpec(await resolveAudioAsset(asset.id)).emitters.filter((x) => x.interactive)) {
+              for (const [word, value] of [['off', 0], ['full', 1], ['as the lesson', null]]) {
+                const b = document.createElement('button'); b.type = 'button'; b.textContent = `${e.spec.id}: ${word}`;
+                b.addEventListener('click', () => { const r = player.setParticleInput(asset.id, e.spec.id, value); status.textContent = r.ok ? `${b.textContent} set.` : `Not changed: ${r.reason}.`; });
+                bar.append(b);
+              }
+            }
+          }
+          host.after(bar, status);
+        }
         if (rapid === 'cloth' || rapid === 'coupled') {
           // Student controls (ADR 0090): each button is one `setClothInput` call; the lesson lists which inputs are allowed. Inputs act as time plays; seeking back or restarting discards them.
           const bar = document.createElement('div'); bar.setAttribute('role', 'group'); bar.setAttribute('aria-label', 'Cloth controls'); bar.style.cssText = 'display:flex;gap:.5rem;flex-wrap:wrap;margin:.5rem 0';

@@ -15,3 +15,4 @@ export * from './recipes.js';
 export * from './coupled-cloth.js';
 export * from './particles.js';
 export * from './regions.js';
+export * from './emitters.js';

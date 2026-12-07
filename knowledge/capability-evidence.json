@@ -3,7 +3,7 @@
   "rule": "quoted-name-reference-v2",
   "disclaimer": "Name references only. Not proof a test ran, passed or exercises the capability; a person reviews the listed files.",
   "summary": {
-    "total": 50,
+    "total": 51,
     "referenced": 33,
     "unreferenced": [
       "audio-tts",
@@ -22,7 +22,8 @@
       "env3d",
       "particles3d",
       "cloth1",
-      "regions1"
+      "regions1",
+      "particles1"
     ],
     "referencedOnlyByFixture": []
   },
@@ -562,6 +563,13 @@
     },
     {
       "capability": "regions1",
+      "mandatory": false,
+      "status": "unreferenced",
+      "tests": [],
+      "fixtures": []
+    },
+    {
+      "capability": "particles1",
       "mandatory": false,
       "status": "unreferenced",
       "tests": [],

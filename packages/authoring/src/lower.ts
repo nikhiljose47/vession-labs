@@ -214,6 +214,8 @@ class Lowerer {
     for (const n of this.src.narration ?? []) if (n.audio !== null) used.add(n.audio);
     // ADR 0100: a region declaration names model assets by compiled number (source order), so it and every model beside it are kept.
     if ((this.src.assets ?? []).some((x) => x.kind === 6)) for (const x of this.src.assets ?? []) if (x.kind === 3 || x.kind === 6) used.add(x.id);
+    // ADR 0102: a particle declaration may name a recorded fallback by digest, so the recordings beside it are kept.
+    if ((this.src.assets ?? []).some((x) => x.kind === 7)) for (const x of this.src.assets ?? []) if (x.kind === 4) used.add(x.id);
 
     const seen = new Set<string>();
     (this.src.assets ?? []).forEach((a, i) => {

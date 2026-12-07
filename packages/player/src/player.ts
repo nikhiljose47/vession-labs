@@ -10,6 +10,7 @@ import { LazyNarration } from './lazy-narration.js';
 import { LazyThreeControls } from './lazy-three-controls.js';
 import { LazySpatialControls } from './lazy-spatial-controls.js';
 import type * as Regions from '@vession/runtime/regions';
+import type * as Particles from '@vession/runtime/particles';
 import { ensureSimulationModule, ledger, prepareLesson, sampleObject, type GlbModel } from '@vession/runtime';
 import { ObjectType, AssetKind, SpatialGenerator, type CborValue } from '@vession/protocol';
 import type { ClientState } from './client-api.js';
@@ -40,6 +41,7 @@ export interface GpuRendererLike {
   setBonePose?(asset: number, pose: BonePoseLike | null): void;
   setModelVariants?(map: ReadonlyMap<number, { asset: number; triangles: number } | null>): void;
   evictModel?(asset: number): void;
+  preloadModels?(requests: readonly { asset: number; triangles: number; textured: boolean }[]): Promise<void>;
   /** Optional: load models and ready the GPU before they first appear. */
   prepare?(models: readonly { asset: number; triangles: number; textured: boolean; joints?: number }[]): Promise<void>;
   dispose(): void;
@@ -73,7 +75,7 @@ export interface ClothModuleLike {
 export interface GpuModuleLike {
   gpuAvailable(doc: Document): boolean;
   GpuSpatialRenderer: new (host: HTMLElement, options: {
-    adaptive?: boolean; deformation?: DeformationSourceLike; resolveModel?: (assetIndex: number) => Promise<Uint8Array | null>; onModelChange?: () => void; onWarning?: (message: string) => void;
+    adaptive?: boolean; deformation?: DeformationSourceLike; media?: Pick<Particles.LiveParticleRegistry, 'owns' | 'groupsAt'>; resolveModel?: (assetIndex: number) => Promise<Uint8Array | null>; onModelChange?: () => void; onWarning?: (message: string) => void;
   }) => GpuRendererLike;
 }
 
@@ -103,11 +105,14 @@ export interface PlayerOptions {
    * never shows 3D beside a split-screen panel. Default false (the earlier full-stage GPU drawing).
    */
   clipSpatialToBoard?: boolean;
-  resolveModelAsset?: (assetId: number) => Promise<Uint8Array | null>;
+  resolveModelAsset?: (assetId: number, signal?: AbortSignal) => Promise<Uint8Array | null>;
   /** Optional cached deformation (ADR 0080, capability `deformcache1`). Lessons with MODEL version 4 objects fetch their SHA-256-verified cache through `resolveModelAsset`; absent, they show a fitted box and an `asseterror`. */
   loadDeform?: () => Promise<DeformModuleLike>;
   /** Optional live cloth (ADR 0090, capability `cloth1`). Lessons whose MODEL version 4 object names a cloth spec (asset kind 5) fetch it through `resolveModelAsset`; absent, they show the fitted box and an asset error. Cached deformation never activates it. */
   loadCloth?: () => Promise<ClothModuleLike>;
+  /** Optional live particles (ADR 0102, capability `particles1`). A MODEL version 4 object naming a particle declaration (asset kind 7) is fetched through
+   *  `resolveModelAsset` and verified. Absent, a declared recording is shown if the declaration allows one, otherwise an `asseterror` and no particles. */
+  loadParticles?: () => Promise<typeof Particles>;
   /** Optional region streaming (ADR 0100, capability `regions1`): only the current region's models and its neighbours' are fetched, at a level of detail
    *  that fits `regionProfile`, through `resolveModelAsset` and verified against the lesson's SHA-256. Absent, every model of the lesson loads as usual. */
   loadRegions?: () => Promise<typeof Regions>;
@@ -180,8 +185,19 @@ export class VessionPlayer {
   private readonly modelResolver: PlayerOptions['resolveModelAsset'];
   private readonly loadDeform: PlayerOptions['loadDeform'];
   private readonly loadCloth: PlayerOptions['loadCloth'];
+  private readonly loadParticles: PlayerOptions['loadParticles'];
+  private particles: Particles.LiveParticleRegistry | null = null;
+  private readonly particleState = new Map<number, 'loading' | 'ready' | 'failed'>();
+  private readonly mediaSource: Pick<Particles.LiveParticleRegistry, 'owns' | 'groupsAt'> = {
+    owns: (a) => this.particles?.owns(a) ?? false,
+    groupsAt: (t, o) => this.particles?.groupsAt(t, o) ?? [],
+  };
   private loadRegions: PlayerOptions['loadRegions'];
   private regionProfile: Regions.RegionProfileId = 'standard-mobile';
+  private regionBusy = false;
+  private regionRun = 0;
+  private readonly regionEvictions = new Set<number>();
+  private regionTextured: Set<number> | null = null;
   private regions: { module: typeof Regions; declaration: Regions.RegionDeclaration; residency: Regions.RegionResidency<Uint8Array> } | null = null;
   private regionState: 'idle' | 'loading' | 'ready' | 'failed' = 'idle';
   private regionVariants: Map<number, { asset: number; triangles: number } | null> | null = null;
@@ -270,8 +286,9 @@ export class VessionPlayer {
       cancelFrame: (handle) => win.cancelAnimationFrame(handle),
     };
     this.controller = new PlaybackController(lesson);
-    this.modelResolver = options.resolveModelAsset; this.loadDeform = options.loadDeform; this.loadCloth = options.loadCloth; this.clothProfile = options.clothProfile ?? 'standard-mobile';
-    this.loadRegions = options.loadRegions; this.regionProfile = options.regionProfile ?? 'standard-mobile';
+    this.modelResolver = options.resolveModelAsset; this.loadDeform = options.loadDeform; this.loadCloth = options.loadCloth; this.loadParticles = options.loadParticles; this.clothProfile = options.clothProfile ?? 'standard-mobile';
+    this.loadRegions = options.loadRegions;
+    this.regionProfile = options.regionProfile ?? (host.ownerDocument.defaultView?.matchMedia?.('(pointer: coarse)').matches ? 'standard-mobile' : 'desktop');
     this.loadGpu = options.loadGpu;
     this.loadWorld = options.loadWorld;
     this.onWorld = options.onWorld;
@@ -603,7 +620,7 @@ export class VessionPlayer {
     this.spatialControls.destroy();
     this.spatialMeshes.clear();
     ledger.setLive('spatial-mesh-cache', 0);
-    this.disposeGpu(); this.deformRegistry?.dispose(); this.deformRegistry = null; this.clothRegistry?.dispose(); this.clothRegistry = null; this.regions?.residency.dispose(); this.regions = null; this.regionBytes.clear();
+    this.disposeGpu(); this.deformRegistry?.dispose(); this.deformRegistry = null; this.clothRegistry?.dispose(); this.clothRegistry = null; this.particles?.dispose(); this.particles = null; this.regions?.residency.dispose(); this.regions = null; this.regionBytes.clear();
     this.world?.dispose();
     this.world = null;
     this.models.clear();
@@ -876,6 +893,7 @@ export class VessionPlayer {
           this.gpu = new mod.GpuSpatialRenderer(this.stage, {
             ...(this.modelResolver ? { resolveModel: (id: number) => (this.regionBytes.has(id) ? Promise.resolve(this.regionBytes.get(id)!) : this.modelResolver!(id)) } : {}),
             deformation: this.deformSource,
+            media: this.mediaSource,
             onModelChange: () => this.drawCurrent(),
             onWarning: (message) => this.dispatch('asseterror', { message }),
           });
@@ -1007,6 +1025,8 @@ export class VessionPlayer {
     void this.loadSpatialModels(frame);
     void this.loadDeformations(frame);
     void this.loadClothObjects(frame);
+    void this.loadParticleObjects(frame);
+    if (frame.state.spatial) this.particles?.setScene(frame.state.spatial, frame.sceneId, frame.state.tick);
     void this.updateRegions(frame);
     this.narration.update(frame, this.controller.rate);
     const width = Math.max(1, this.stage.clientWidth);
@@ -1425,7 +1445,7 @@ export class VessionPlayer {
     for (const object of frame.state.spatial?.objects.values() ?? []) {
       if (object.generator !== SpatialGenerator.MODEL || object.generatorVersion !== 4) continue;
       const id = object.params[0]!;
-      if (this.lesson.assets.some((item) => item.id === id && item.kind === AssetKind.CLOTH)) continue; // live cloth has its own module and path (ADR 0090)
+      if (this.lesson.assets.some((item) => item.id === id && (item.kind === AssetKind.CLOTH || item.kind === AssetKind.PARTICLES))) continue; // live cloth and particles have their own modules and paths (ADR 0090, 0102)
       if (this.deformState.has(id)) continue;
       this.deformState.set(id, 'loading');
       const fail = (message: string): void => { this.deformState.set(id, 'failed'); if (!this.destroyed) this.dispatch('asseterror', { assetId: id, message: `Cached deformation not shown: ${message}` }); };
@@ -1506,13 +1526,75 @@ export class VessionPlayer {
     if (!this.clothRegistry || this.clothState.get(assetId) !== 'ready') return { ok: false, reason: 'the live cloth is not ready' };
     return this.clothRegistry.setInput(assetId, key, value);
   }
+  /**
+   * ADR 0102: live particles for a MODEL version 4 anchor naming a particle declaration (kind 7). Nothing here runs unless the lesson names one.
+   * A recording is used only when the live module is unavailable AND the declaration names one (the parser refuses that for interactive emitters),
+   * and it is always announced.
+   */
+  private async loadParticleObjects(frame: PlaybackFrame): Promise<void> {
+    for (const object of frame.state.spatial?.objects.values() ?? []) {
+      if (object.generator !== SpatialGenerator.MODEL || object.generatorVersion !== 4) continue;
+      const id = object.params[0]!;
+      if (!this.lesson.assets.some((a) => a.id === id && a.kind === AssetKind.PARTICLES) || this.particleState.has(id)) continue;
+      this.particleState.set(id, 'loading');
+      const fail = (message: string): void => { this.particleState.set(id, 'failed'); if (!this.destroyed) this.dispatch('asseterror', { assetId: id, message: `Live particles not shown: ${message}` }); };
+      try {
+        if (!this.modelResolver) return fail('this host cannot resolve lesson assets');
+        const bytes = await this.verifiedAsset(id);
+        if (this.destroyed) return;
+        const module = this.loadParticles && this.loadGpu ? await this.loadParticles().catch(() => null) : null;
+        if (this.destroyed) return;
+        if (!module) { if (await this.showParticleRecording(id, bytes, object.params[2]!)) return; return fail('this host does not support live particles'); }
+        const spec = module.parseParticlesSpec(bytes);
+        const registry = (this.particles ??= new module.LiveParticleRegistry());
+        if (spec.emitters.some((e) => e.bone !== null)) {
+          const parent = frame.state.spatial!.objects.get(object.parent);
+          if (!parent || parent.generator !== SpatialGenerator.MODEL || parent.generatorVersion !== 3) return fail('a bone emitter must be a child of a skinned model');
+          const model = await this.verifiedAsset(parent.params[0]!);
+          if (this.destroyed) return;
+          registry.bindModel(parent.params[0]!, model);
+        }
+        registry.bind(id, spec);
+        this.particleState.set(id, 'ready');
+        this.draw(this.controller.frame(this.nowMs()));
+      } catch (error) { fail(error instanceof Error ? error.message : 'unavailable'); }
+    }
+  }
+
+  private async showParticleRecording(id: number, bytes: Uint8Array, maxTriangles: number): Promise<boolean> {
+    let spec: { fallback?: unknown; emitters?: { interactive?: unknown }[] };
+    try { spec = JSON.parse(new TextDecoder().decode(bytes)) as typeof spec; } catch { return false; }
+    if (typeof spec.fallback !== 'string' || !this.loadDeform || spec.emitters?.some((e) => e.interactive === true) !== false) return false;
+    const record = this.lesson.assets.find((a) => a.kind === AssetKind.DEFORM && Array.from(a.sha256, (v) => v.toString(16).padStart(2, '0')).join('') === spec.fallback);
+    if (!record) return false;
+    const [module, data] = await Promise.all([this.loadDeform(), this.verifiedAsset(record.id)]);
+    if (this.destroyed) return true;
+    const cache = module.parseDeformCache(data);
+    if (cache.header.indexCount / 3 > maxTriangles) return false;
+    this.deformRegistry ??= new module.DeformationRegistry();
+    this.deformRegistry.bind(id, cache, 0);
+    this.particleState.set(id, 'ready');
+    this.dispatch('asseterror', { assetId: id, message: 'Live particles unavailable: showing the lesson\u2019s recording, which cannot be changed.' });
+    this.draw(this.controller.frame(this.nowMs()));
+    return true;
+  }
+
+  /** Student control of an emitter the lesson marks interactive. Transient: discarded by a backward seek, restart or scene change. */
+  setParticleInput(assetId: number, emitterId: string, value: number | null): { ok: true } | { ok: false; reason: string } {
+    if (!this.particles || this.particleState.get(assetId) !== 'ready') return { ok: false, reason: 'the live particles are not ready' };
+    const result = this.particles.setInput(assetId, emitterId, value);
+    if (result.ok) this.drawCurrent();
+    return result;
+  }
+  particleInfo(): { emitters: number; capacity: number; active: number; bytes: number } | null { return this.particles?.info() ?? null; }
+
   private streamsRegions(): boolean {
     return this.loadRegions !== undefined && this.modelResolver !== undefined && this.regionState !== 'failed' && this.lesson.assets.some((a) => a.kind === AssetKind.REGIONS);
   }
 
-  private async verifiedAsset(id: number): Promise<Uint8Array> {
+  private async verifiedAsset(id: number, signal?: AbortSignal): Promise<Uint8Array> {
     const asset = this.lesson.assets.find((a) => a.id === id);
-    const bytes = asset ? await this.modelResolver!(id) : null;
+    const bytes = asset ? await this.modelResolver!(id, signal) : null;
     if (!asset || !bytes || bytes.byteLength !== asset.sizeBytes) throw new Error('Asset byte size mismatch');
     const hash = new Uint8Array(await this.window.crypto.subtle.digest('SHA-256', bytes.slice().buffer));
     if (hash.some((value, index) => value !== asset.sha256[index])) throw new Error('Asset hash mismatch');
@@ -1532,25 +1614,46 @@ export class VessionPlayer {
         const declaration = module.parseRegionsAsset(bytes, new Map(this.lesson.assets.filter((a) => a.kind === AssetKind.MODEL).map((a) => [a.id, a] as const)));
         const residency = new module.RegionResidency<Uint8Array>(declaration.regions, {
           profile: this.regionProfile,
-          load: async (hash) => { const id = declaration.assetOf.get(hash)!; const value = await this.verifiedAsset(id); this.regionBytes.set(id, value); return value; },
-          release: (hash) => { const id = declaration.assetOf.get(hash)!; this.regionBytes.delete(id); this.gpu?.evictModel?.(id); },
+          load: async (hash, signal) => { const id = declaration.assetOf.get(hash)!; const value = await this.verifiedAsset(id, signal); signal.throwIfAborted(); this.regionBytes.set(id, value); this.regionEvictions.delete(id); return value; },
+          // the GPU copy is freed only after the picture has stopped using it
+          release: (hash) => { const id = declaration.assetOf.get(hash)!; this.regionBytes.delete(id); this.regionEvictions.add(id); },
         });
         this.regions = { module, declaration, residency };
         this.regionState = 'ready';
       }
       const { sampleSpatial } = await import('@vession/runtime/spatial');
       if (this.destroyed || !this.regions) return;
-      const target = sampleSpatial(spatial, frame.state.tick).camera.target;
+      const { target, eye } = sampleSpatial(spatial, frame.state.tick).camera;
       const at = this.regionView;
-      if (at && Math.hypot(target[0] - at[0], target[1] - at[1], target[2] - at[2]) < 0.5) return;
+      const moved = at ? Math.hypot(target[0] - at[0], target[1] - at[1], target[2] - at[2]) : Infinity;
+      // While an update is loading, only a jump (a seek) replaces it and cancels its loads; steady motion waits, so it always makes progress.
+      if (moved < 0.5 || (this.regionBusy && moved < 5)) return;
       this.regionView = [target[0], target[1], target[2]];
       const { module, declaration, residency } = this.regions;
-      const report = await residency.update({ position: this.regionView });
-      if (this.destroyed || report.stale) return;
-      this.regionVariants = module.regionVariantMap(declaration, report.resident);
-      if (report.blocked.length) this.dispatch('asseterror', { message: `Region not available: ${report.blocked.join(', ')}` });
-      this.dispatch('regionchange', report);
-      this.drawCurrent();
+      const jumped = moved >= 5;
+      const run = ++this.regionRun;
+      this.regionBusy = true;
+      if (jumped) this.setPreparing(true); // hold the clock until a first view or a seek has its assets
+      try {
+        const report = await residency.update({ position: this.regionView, eye: [eye[0], eye[1], eye[2]] });
+        if (this.destroyed || report.stale) return;
+        const next = module.regionVariantMap(declaration, report.resident);
+        this.regionTextured ??= new Set(this.modelRequests().filter((r) => r.textured).map((r) => r.asset));
+        await this.gpu?.preloadModels?.([...next].flatMap(([base, v]) => (v ? [{ ...v, textured: this.regionTextured!.has(base) }] : [])));
+        if (this.destroyed || run !== this.regionRun) return;
+        this.regionVariants = next;
+        if (report.blocked.length) this.dispatch('asseterror', { message: `Region not available: ${report.blocked.join(', ')}` });
+        this.dispatch('regionchange', report);
+        this.drawCurrent();
+        for (const id of this.regionEvictions) this.gpu?.evictModel?.(id);
+        this.regionEvictions.clear();
+      } finally {
+        if (run === this.regionRun) {
+          this.regionBusy = false;
+          if (jumped) this.setPreparing(false);
+          if (!this.destroyed) this.drawCurrent(); // pick up motion that happened while loading
+        }
+      }
     } catch (error) {
       if (this.destroyed) return;
       this.regionState = 'failed'; // fall back to ordinary model loading

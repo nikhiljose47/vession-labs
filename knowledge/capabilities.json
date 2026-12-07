@@ -54,7 +54,8 @@
     "skin3d",
     "deformcache1",
     "cloth1",
-    "regions1"
+    "regions1",
+    "particles1"
   ],
   "mandatory": [
     "core2d",

@@ -17,3 +17,11 @@ an open world. Budgets are proposed, not measured.
 
 **Evidence.** `packages/runtime/test/regions-asset.test.ts`, `world-regions.test.ts`; demo `?bundle=regions` in headless software WebGL.
 **NOT RUN.** Devices, real GPU, measured memory or frame time, human review.
+
+## Amendment (2026-12-07): loading behaviour
+
+Replaced assets stay until their replacements are decoded, unless both would exceed the budget. Steady camera motion no longer starves updates; only
+a jump (seek) cancels loads and holds the clock. `resolveModelAsset` receives an optional abort signal. A neighbour wholly behind the camera is held
+one level coarser; `low-mobile` never draws level 0; without `regionProfile` a coarse pointer selects `standard-mobile`, otherwise `desktop`.
+`RegionSelect` is the seam for a later grid or terrain index. No wire, capability or declaration change. Terrain, navigation, collision proxies and
+per-region lighting are not implemented. **Owed.** Vitest cases for these behaviours. **NOT RUN.** Devices, real GPU, memory and frame time.

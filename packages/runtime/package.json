@@ -20,6 +20,10 @@
       "types": "./dist/world/regions.d.ts",
       "import": "./dist/world/regions.js"
     },
+    "./particles": {
+      "types": "./dist/particles/index.d.ts",
+      "import": "./dist/particles/index.js"
+    },
     "./cloth": {
       "types": "./dist/cloth/index.d.ts",
       "import": "./dist/cloth/index.js"

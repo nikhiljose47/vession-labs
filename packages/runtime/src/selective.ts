@@ -6,8 +6,8 @@
 import { capabilityClosure, deriveCapabilities, type Capability, type IrLesson } from '@vession/protocol';
 
 /** Optional modules a host may register. Keys are fixed here, never read from lesson data. */
-export type OptionalModule = 'gpu3d' | 'rigid' | 'articulated' | 'deformation' | 'cloth' | 'regions';
-export const OPTIONAL_MODULES: readonly OptionalModule[] = ['gpu3d', 'rigid', 'articulated', 'deformation', 'cloth', 'regions'];
+export type OptionalModule = 'gpu3d' | 'rigid' | 'articulated' | 'deformation' | 'cloth' | 'regions' | 'particles';
+export const OPTIONAL_MODULES: readonly OptionalModule[] = ['gpu3d', 'rigid', 'articulated', 'deformation', 'cloth', 'regions', 'particles'];
 const WORLD_MODULES: readonly OptionalModule[] = ['rigid', 'articulated', 'deformation'];
 
 /** capability -> optional module it makes necessary. Everything else is covered by the always-present 2D runtime. */
@@ -20,6 +20,7 @@ export const MODULE_FOR_CAPABILITY: Readonly<Partial<Record<Capability, Optional
   deformcache1: 'deformation',
   cloth1: 'cloth',
   regions1: 'regions',
+  particles1: 'particles',
 };
 
 export interface RuntimePlan {
@@ -127,6 +128,11 @@ export class SelectiveHost {
   /** I12: the optional region module (`@vession/runtime/regions`), loaded only when the lesson plan contains `regions1`. */
   get loadRegions(): (() => Promise<never>) | undefined {
     return this.registered.regions ? (() => this.load('regions') as Promise<never>) : undefined;
+  }
+
+  /** I10: the optional live-particle module (`@vession/runtime/particles`), loaded only when the lesson plan contains `particles1`. */
+  get loadParticles(): (() => Promise<never>) | undefined {
+    return this.registered.particles ? (() => this.load('particles') as Promise<never>) : undefined;
   }
 
   /** One world driver composed from only the planned, registered rigid/articulated/deformation modules. Ids must not collide. */

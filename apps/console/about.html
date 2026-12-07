@@ -323,6 +323,10 @@
 
         <h3>Timeline</h3>
         <ol class="timeline">
+          <li><details><summary><time datetime="2026-12-07">2026-12-07</time> Distribution tracking and revocation impact (I14, experimental)</summary>
+            <p>Packaging lessons for distribution now needs to know what each was built from, either captured at generation or declared with <code>factory provenance</code>. Missing or revoked sources stop the package. Each package is recorded privately with its digest, exact revisions and rights. Intelligence Studio shows the history and flags packages affected by a revocation.</p>
+            <p><strong>Limits.</strong> Local store on one machine. Copies already downloaded cannot be recalled. An edited AI reply loses automatic capture and must be declared. Checked by one command-line smoke run; the Studio screen was not tried in a browser.</p>
+          </details></li>
           <li><details><summary><time datetime="2026-12-07">2026-12-07</time> Coupled 3D world: new input after rewinding starts a new branch (I11, experimental, developer level)</summary>
             <p>Rewinding alone keeps everything. A new input given from an earlier point replaces the inputs that came after it. Replay checkpoints are limited to 64. Rigid bodies, arms and cloth can be coupled from a data description without writing adapter code.</p>
             <p><strong>Limits.</strong> A lesson file cannot yet carry that description, so I11 is not complete. Checked by unit tests only; not tried in a browser or on a device. ADR 0103.</p>

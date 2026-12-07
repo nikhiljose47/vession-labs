@@ -40,3 +40,10 @@ The manifest now excludes `synthetic-demo` records (category `synthetic`) and pu
 - Also: 3D model, motion and flow-cache templates; simple view; `/daily`, `/provenance`, `/impact`, `/asset/derive`, `/correction/outcome`; assignment priority.
 - Private store only: no wire, capability or golden change; no shared runtime, compiler, protocol or encoder file touched.
 - Limits: dataset and rates files are local to one machine; split history does not follow near-duplicates of records that have left the dataset. Browser run of the new screens and new test cases are NOT RUN (tests owed).
+
+## Distribution tracking (2026-12-07, KAI decisions)
+- A non-draft `factory package` is a distribution. It needs captured or declared provenance per lesson and refuses missing, inconsistent, revoked or unauthorized dependencies.
+- Followed links: hasComponent, instanceOf, usesMaterial, actsOn, constrainedBy, derivedFrom (depth 16, 512 records). Records actually used are direct dependencies. `corrects` targets are kept for audit only.
+- Records and files need published state plus commercial-playback and redistribution. Originals of derived files are not shipped: they must exist, not be revoked and keep valid rights.
+- Recorded append-only in the existing review ledger. Flags are computed live; owner or publisher marks replaced or withdrawn.
+- No wire, capability, golden or bundle change. Tests are owed.

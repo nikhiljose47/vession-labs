@@ -184,6 +184,14 @@ section{min-width:0;overflow-x:auto}h3{margin-bottom:4px}
 <label for="dsnote">Why release now</label><input id="dsnote" maxlength="300">
 <button id="dsrel" type="button">Release this version (owner)</button><button id="dsver" type="button">Show versions</button><pre id="dsout">Not loaded.</pre></section>
 
+<section data-adv aria-labelledby="h-di"><h2 id="h-di">Distributions and revocation impact</h2>
+<p>Private history of packaged lessons. A package is flagged when a record or file it used is revoked or loses its rights. Copies already downloaded cannot be recalled.</p>
+<button id="dist-go" type="button">Show distributions (owner, publisher, reviewer)</button><pre id="dist-out" aria-live="polite">Not loaded.</pre>
+<label for="dist-id">Flagged package digest</label><input id="dist-id" maxlength="64">
+<label for="dist-new">Replacement package digest (only for replaced)</label><input id="dist-new" maxlength="64">
+<label for="dist-note">What was done</label><input id="dist-note" maxlength="500">
+<button id="dist-rep" type="button">Mark replaced</button><button id="dist-wd" type="button">Mark withdrawn</button><div id="dist-msg" aria-live="polite"></div></section>
+
 <section data-adv aria-labelledby="h-as"><h2 id="h-as">Assets (PNG and GLB)</h2>
 <p>New files arrive quarantined. A reviewer other than the submitter approves; a publisher publishes (needs commercial playback permission) or revokes. Public playback also needs redistribution permission.</p>
 <table><thead><tr><th>Asset</th><th>State</th><th>Type</th><th>Open</th></tr></thead><tbody id="assets"></tbody></table>

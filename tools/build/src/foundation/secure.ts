@@ -2,6 +2,7 @@
  *  live in private fields of per-tenant vaults and are never returned. Tenancy comes from verified identity + the membership directory, never from a client tenant id.
  *  One vault per tenant (own store file, assets, ledger, audit) gives isolation of records, assets, retrieval, review, publication, audit, exports and ML snapshots.
  *  Local operation: tenants "core" (Vession proprietary) and "vession" (the one initial organization). NOT DEPLOYED to any cloud. */
+import { viewDistribution, type DistributionEntry, type DistributionLookup, type DistributionView } from './distribution.js';
 import { appendFileSync, existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { BlobStore, type AssetManifest } from './assets.js';
@@ -123,6 +124,28 @@ export class SecureService {
     return this.#wrap(() => { const t = v.gate.revoke(actor, key, reason, version, assets); for (const d of assets) { try { v.blobs.setState(d, 'quarantined'); } catch { /* unknown digest in this tenant: ignore, no cross-tenant lookup exists */ } } return { packages: t.packages, note: t.note }; });
   }
   registerPackage(p: Principal, tenant: TenantId, id: string, keys: string[], assets: string[] = []): void { const a = this.#need(p, tenant, ['owner', 'publisher']); void a; this.#vault(tenant).gate.registerPackage(safeName(id), keys, assets); }
+  /* ----- I14 distribution provenance (private; owner/publisher write) ----- */
+  #lookup(tenant: TenantId): DistributionLookup {
+    const v = this.#vault(tenant), sys: Actor = { id: 'system', roles: ['owner'] };
+    return {
+      record: (k) => { try { const s = v.store.getRevision(sys, k); return { record: s.record, rights: s.rights }; } catch { return undefined; } },
+      asset: (d) => { try { return v.blobs.manifest(d); } catch { return undefined; } },
+    };
+  }
+  distributionLookup(p: Principal, tenant: TenantId): DistributionLookup { this.#need(p, tenant, ['owner', 'publisher']); return this.#lookup(tenant); }
+  recordDistribution(p: Principal, tenant: TenantId, packageId: string, entry: DistributionEntry): void {
+    const actor = this.#need(p, tenant, ['owner', 'publisher']); this.#wrap(() => this.#vault(tenant).gate.recordDistribution(safeName(packageId), { ...entry, by: actor.id }));
+  }
+  distributions(p: Principal, tenant: TenantId, now = new Date().toISOString()): DistributionView[] {
+    this.#need(p, tenant, ['owner', 'publisher', 'reviewer']); const v = this.#vault(tenant), l = this.#lookup(tenant);
+    return v.gate.distributions().map(([id, e]) => viewDistribution(l, id, e, v.gate.remediations, now)).sort((a, b) => (b.at ?? '').localeCompare(a.at ?? ''));
+  }
+  remediate(p: Principal, tenant: TenantId, r: { packageId: string; status: 'replaced' | 'withdrawn'; replacement?: string; note: string }): void {
+    const actor = this.#need(p, tenant, ['owner', 'publisher']); const all = this.distributions(p, tenant), t = all.find((x) => x.packageId === r.packageId);
+    if (!t || t.flag !== 'needs-remediation') throw new StoreError('bad-state', 'only a distribution flagged for remediation can be marked');
+    if (r.status === 'replaced' && !all.some((x) => x.packageId === r.replacement && x.packageId !== r.packageId && x.flag === 'clean')) throw new StoreError('bad-replacement', 'replacement must be the digest of another recorded, clean package');
+    this.#wrap(() => this.#vault(tenant).gate.remediate(actor, { packageId: r.packageId, status: r.status, ...(r.status === 'replaced' ? { replacement: r.replacement } : {}), note: r.note.slice(0, 500), by: actor.id, at: new Date().toISOString(), issues: t.issues }));
+  }
   get(p: Principal, tenant: TenantId, key: string): { record: KnowledgeRecord; version: number } {
     const { v, actor } = this.#visible(p, tenant, key); const s = v.store.getRevision(actor, key); return { record: structuredClone(s.record), version: s.version };
   }

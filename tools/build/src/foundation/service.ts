@@ -2,6 +2,8 @@
  *  ONE authorization path: this layer only establishes WHO the caller is (local dev header+roster, or a verified provider token + contributor registry) and hands a Principal to
  *  F09 SecureService (records, review gates, tenancy) and an Actor to F07 AssetAccess (assets). It holds no raw store and makes no policy decision of its own.
  *  Local developer identity is a header convenience, not authentication, and is refused when VESSION_ENV=production or when an auth provider is configured. */
+import { randomUUID } from 'node:crypto';
+import type { DistributionEntry, DistributionLookup } from './distribution.js';
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { AssetAccess } from './asset-access.js';
@@ -430,11 +432,19 @@ export class IntelService {
       const profile = routeRequest({ text: String(b.text ?? '').slice(0, 2000), mode });
       if (path === '/generate/import') { // validate a pasted external reply through the real parser, route profile and compiler; nothing is stored or approved
         const v = validateModelResponse(String(b.response ?? ''), profile);
+        const used = this.promptIncludes(String(b.promptSha256 ?? ''));
+        if (v.ok && used) appendFileSync(join(this.dir, 'generation-lineage.jsonl'), JSON.stringify({ requestId: randomUUID(), at: new Date().toISOString(), promptSha256: b.promptSha256, provider: MANUAL, records: used, ok: true, resultSha256: v.sha256 }) + '\n');
         return ok({ profile: profile.id, ok: v.ok, unsupported: v.unsupported ?? null, diagnostics: v.diagnostics, capabilities: v.capabilities, outsideProfile: v.outsideProfile, sha256: v.sha256 ?? null, canonicalBytes: v.bytes?.length ?? 0, status: v.ok ? 'unreviewed: rights and quality gates still apply' : 'rejected; correct it manually and re-import' });
       }
       const g = this.promptFor(p, b, mode, profile);
       const { built: _built, ...pub } = g; void _built;
       return ok(pub);
+    }
+    if (method === 'GET' && path === '/distributions') return ok({ distributions: S.distributions(p, TENANT) });
+    if (method === 'POST' && path === '/distributions/remediate') {
+      if (b.status !== 'replaced' && b.status !== 'withdrawn') return bad('status must be replaced or withdrawn');
+      S.remediate(p, TENANT, { packageId: String(b.packageId ?? ''), status: b.status, replacement: String(b.replacement ?? ''), note: String(b.note ?? '') });
+      return ok({ recorded: true });
     }
     if (!this.auth && method === 'GET' && path === '/users') { if (!actor.roles.includes('owner')) return bad('owner only', 403); return ok({ roster: this.roster() ?? null }); }
     if (!this.auth && method === 'POST' && path === '/users') {
@@ -453,6 +463,7 @@ export class IntelService {
     const hits = rr.items.map((i) => i.record), trace = rr.trace;
     this.logUse('prompt', rr.trace, rr.corrections.map((c) => c.key));
     const built = buildScopedPrompt({ text: String(b.text ?? ''), mode }, profile, [...hits.map((h) => publicProjection(h)), ...rr.corrections.map((c) => ({ recordId: c.key, revision: 0, name: 'approved correction', body: { errorClass: c.errorClass, reason: c.reason, corrects: c.targets } }))]);
+    appendFileSync(join(this.dir, 'prompt-includes.jsonl'), JSON.stringify({ promptSha256: built.promptSha256, records: built.included.map((i) => ({ recordId: i.recordId, revision: i.revision })) }) + '\n');
     const omitted = rr.trace.omitted;
     const fb = (profile as { fallback?: string }).fallback;
     const gaps = [...(rr.decision !== 'ok' ? [`Retrieval: ${rr.decision} — ${rr.reason}.`] : []), ...(hits.length ? [] : ['No approved record is cleared for this transfer: it must be published, permit external-provider use AND list "' + provider + '" in its provider allowlist. The prompt carries no private knowledge.']), ...(omitted['provider-not-allowlisted'] && p.memberships.some((m) => m.roles.includes('owner')) ? [`${omitted['provider-not-allowlisted']} record(s) were left out because "${provider}" is not on their provider allowlist.`] : []), ...(omitted.capability ? [`${omitted.capability} approved record(s) need capabilities outside the ${profile.id} profile and were left out (unsupported here).`] : []), ...(fb ? [`Mode fallback: ${fb}`] : [])];
@@ -490,6 +501,28 @@ export class IntelService {
     for (const e of lines('retrieval-log.jsonl') as { selected?: string[] }[]) keys.push(...(e.selected ?? []));
     for (const e of lines('generation-lineage.jsonl') as { records?: { recordId: string; revision: number }[] }[]) keys.push(...(e.records ?? []).map((r) => `${r.recordId}@${r.revision}`));
     return keys;
+  }
+
+  private promptIncludes(promptSha256: string): { recordId: string; revision: number }[] | undefined {
+    try { return readFileSync(join(this.dir, 'prompt-includes.jsonl'), 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l) as { promptSha256: string; records: { recordId: string; revision: number }[] }).reverse().find((x) => x.promptSha256 === promptSha256)?.records; } catch { return undefined; }
+  }
+
+  /** I14 packaging gate for the local publishing tool. The caller's name is checked against the local roster like any header identity. */
+  distributor(name: string): { lookup: () => DistributionLookup; record: (packageId: string, entry: DistributionEntry) => void; lineage: (resultSha256: string) => { requestId: string; keys: string[] }[]; locked: <T>(run: () => T) => T } {
+    if (this.auth) throw new StoreError('forbidden', 'local packaging identity is disabled when an auth provider is configured');
+    const principal = (): Principal => { this.secure.refresh(); this.assets.refresh(); return this.principalFor(this.localActor(`${name}:owner,publisher`)); };
+    return {
+      lookup: () => this.secure.distributionLookup(principal(), TENANT),
+      record: (id, entry) => this.secure.recordDistribution(principal(), TENANT, id, entry),
+      // A correction in a prompt is listed as { recordId: "id@rev", revision: 0 }; it was used, so it is a direct dependency.
+      lineage: (sha) => {
+        const file = join(this.dir, 'generation-lineage.jsonl');
+        if (!existsSync(file)) return [];
+        return readFileSync(file, 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l) as { requestId: string; ok?: boolean; resultSha256?: string; records?: { recordId: string; revision: number }[] })
+          .filter((e) => e.ok && e.resultSha256 === sha).map((e) => ({ requestId: e.requestId, keys: (e.records ?? []).map((r) => (r.recordId.includes('@') ? r.recordId : refKey(r.recordId, r.revision))) }));
+      },
+      locked: (run) => withDirLock(this.dir, run),
+    };
   }
 
   private policy(): { policy?: AiPolicy; error?: string } { return loadPolicy(join(this.dir, 'ai-policy.json')); }

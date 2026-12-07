@@ -14,8 +14,17 @@ export interface PackageOptions {
   exportRoot: string;
   /** Include unapproved revisions. They go to a separate folder, never into the distribution one. */
   drafts: boolean;
+  /** Provenance and rights gate for distribution; not consulted for drafts. */
+  gate?: PackageGate;
   /** An explicit revision; otherwise the latest approved one (the latest of any status with --drafts). */
   revision?: number;
+}
+
+export interface PackageGate {
+  /** Throws when the lesson may not be distributed. */
+  lesson(lesson: PlannedLesson, record: RevisionRecord, bundleDir: string): void;
+  /** Re-checks and records the finished folder, immediately before it replaces the destination. Throws to abort. */
+  commit(stagingDir: string): void;
 }
 
 export interface PackagedLesson { lessonId: string; conceptId: string; locale: string; revision: number; approved: boolean; path: string; facts: BundleFacts }
@@ -118,6 +127,7 @@ export function packageLessons(sources: readonly PackageSource[], o: PackageOpti
       try { f = verifyBundle(dir); } catch (e) { missing.push({ lessonId: lesson.lessonId, reason: e instanceof Error ? e.message : String(e) }); continue; }
       const rel = relOf(o.outputRoot, dir);
       if (rel.startsWith('..') || rel.split('/').length !== 7) { missing.push({ lessonId: lesson.lessonId, reason: `bundle folder ${rel} is outside the expected output layout` }); continue; }
+      if (!o.drafts) o.gate?.lesson(lesson, picked.record, dir);
       const copied = copyBundle(dir, join(staging, rel));
       void copied;
       const item: PackagedLesson = { lessonId: lesson.lessonId, conceptId: conceptIdOf(lesson), locale: lesson.locale, revision: picked.record.revision, approved: isApproved(picked.record), path: rel, facts: f };
@@ -130,6 +140,8 @@ export function packageLessons(sources: readonly PackageSource[], o: PackageOpti
     if (packaged.length === 0) throw new AudioError(`nothing to package: ${missing.length} lesson(s) unavailable (${missing[0]?.reason ?? 'none selected'})`);
 
     const catalogues = writeCatalogues(staging, packaged);
+    if (o.drafts) writeAtomic(join(staging, 'NOT-DISTRIBUTABLE.txt'), 'Local preview only. Approval and provenance were not checked and nothing was recorded. Do not distribute.\n');
+    else o.gate?.commit(staging);
     publish(staging, exportRoot);
     return {
       exportRoot, lessons: packaged.length, durationTicks: facts.reduce((n, f) => n + f.durationTicks, 0),

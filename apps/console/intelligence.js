@@ -360,6 +360,23 @@ async function dataset() {
   const outcome = (result) => say('comsg', async () => { await api('/correction/outcome', { key: $('cokey').value.trim(), result, note: $('conote').value }); $('conote').value = ''; await corrections(); return 'Recorded.'; });
   $('cofixed').onclick = () => outcome('fixed'); $('corec').onclick = () => outcome('recurred');
   $('daygo').onclick = daily; $('costgo').onclick = costs;
+  const dists = async () => {
+    const { distributions } = await api('/distributions');
+    const short = (d) => d.slice(0, 12);
+    return distributions.map((d) => [
+      `${d.flag === 'needs-remediation' ? 'NEEDS REMEDIATION' : d.flag === 'remediated' ? 'Remediated' : 'Clean'}  ${d.packageId}`,
+      `  distributed ${d.at || 'unknown time'} by ${d.by || 'unknown'}`,
+      ...(d.lessons || []).map((l) => `  ${l.lessonId} r${l.revision} ${l.locale}: ${l.noIntelligenceUsed ? 'no intelligence used' : l.keys.join(', ') || 'files only'} (${l.provenance})`),
+      `  records: ${d.keys.join(', ') || 'none'}`, `  files: ${d.assets.map(short).join(', ') || 'none'}${d.originals && d.originals.length ? '; originals: ' + d.originals.map(short).join(', ') : ''}`,
+      ...(d.corrected && d.corrected.length ? [`  corrected revisions (audit): ${d.corrected.join(', ')}`] : []),
+      ...Object.entries(d.rights || {}).map(([k, r]) => `  rights ${k.includes('@') ? k : short(k)}: ${r.license}; ${r.permittedUses.join(', ')}${r.expiresAt ? '; expires ' + r.expiresAt : ''}`),
+      ...d.issues.map((i) => `  ! ${i}`),
+      ...d.remediations.map((r) => `  ${r.status} by ${r.by} at ${r.at}${r.replacement ? ' with ' + short(r.replacement) : ''}: ${r.note}`),
+    ].join('\n')).join('\n\n') || 'No distributions recorded.';
+  };
+  $('dist-go').onclick = () => say('dist-out', dists);
+  const remedy = (status) => say('dist-msg', async () => { await api('/distributions/remediate', { packageId: $('dist-id').value.trim(), status, replacement: $('dist-new').value.trim(), note: $('dist-note').value }); text($('dist-out'), await dists()); return 'Recorded.'; });
+  $('dist-rep').onclick = () => remedy('replaced'); $('dist-wd').onclick = () => remedy('withdrawn');
   $('rload').onclick = () => say('costout', async () => { showRates(await api('/rates')); return 'Rates loaded.'; });
   $('rsave').onclick = () => say('costout', async () => {
     const byPerson = Object.fromEntries(lines('rper').map(([id, v]) => [id, Number(v)]));
@@ -397,9 +414,9 @@ async function dataset() {
   $('corr').onclick = async () => { try { if (!current) throw new Error('open a record first'); const v = (id) => $(id).value.trim(); const r = await api('/correction', { targetKey: current.key, failure: v('cfail'), errorClass: $('cclass').value, reason: v('reason'), correctionKind: $('ckind').value, category: v('ccat'), reproduction: v('crepro'), metric: v('cmetric'), compilerVersion: v('ccomp'), runtimeVersion: v('crun'), correctedKey: v('cfixed'), invalidArtifactSha256: v('csha'), requestText: v('creq') }); for (const id of ['cfail', 'ccat', 'crepro', 'cmetric', 'ccomp', 'crun', 'cfixed', 'csha', 'creq']) $(id).value = ''; await dash(); await open(r.key); await corrections(); } catch (e) { text($('rvmsg'), e.message); } };
   $('saveroster').onclick = async () => { try { const r = await api('/users', { roster: JSON.parse($('roster').value || '{}') }); text($('usmsg'), 'Saved roster for ' + Object.keys(r.roster).join(', ')); } catch (e) { text($('usmsg'), e.message); } };
   $('refresh').onclick = dash; $('save').onclick = () => save(false); $('submit').onclick = () => save(true);
-  $('gen').onclick = async () => { try { const g = await api('/generate', { text: $('gtext').value, mode: $('gmode').value, use: 'external-provider' }); text($('gout'), (g.gaps && g.gaps.length ? 'GAPS:' + String.fromCharCode(10) + '- ' + g.gaps.join(String.fromCharCode(10) + '- ') + String.fromCharCode(10, 10) : '') + `Profile: ${g.profile} (${g.reason})${g.fallback ? '\nNote: ' + g.fallback : ''}\nIncluded snippets: ${g.included.map((i) => i.recordId + '@' + i.revision).join(', ') || 'none'}\n${g.providerCall}\n\n${g.prompt}`); window.lastPrompt = g.prompt; } catch (e) { text($('gout'), e.message); } };
+  $('gen').onclick = async () => { try { const g = await api('/generate', { text: $('gtext').value, mode: $('gmode').value, use: 'external-provider' }); text($('gout'), (g.gaps && g.gaps.length ? 'GAPS:' + String.fromCharCode(10) + '- ' + g.gaps.join(String.fromCharCode(10) + '- ') + String.fromCharCode(10, 10) : '') + `Profile: ${g.profile} (${g.reason})${g.fallback ? '\nNote: ' + g.fallback : ''}\nIncluded snippets: ${g.included.map((i) => i.recordId + '@' + i.revision).join(', ') || 'none'}\n${g.providerCall}\n\n${g.prompt}`); window.lastPrompt = g.prompt; window.lastPromptSha = g.promptSha256; } catch (e) { text($('gout'), e.message); } };
   const NL = String.fromCharCode(10);
-  $('gimport').onclick = async () => { try { const r = await api('/generate/import', { text: $('gtext').value, mode: $('gmode').value, response: $('gresp').value }); text($('gimp'), (r.ok ? 'ACCEPTED' : r.unsupported ? 'MODEL SAID UNSUPPORTED: ' + r.unsupported : 'REJECTED') + ' (profile ' + r.profile + ')' + NL + r.status + NL + (r.capabilities.length ? 'Capabilities: ' + r.capabilities.join(', ') + NL : '') + (r.outsideProfile.length ? 'Outside profile: ' + r.outsideProfile.join(', ') + NL : '') + r.diagnostics.map((d) => '- ' + d).join(NL)); } catch (e) { text($('gimp'), e.message); } };
+  $('gimport').onclick = async () => { try { const r = await api('/generate/import', { text: $('gtext').value, mode: $('gmode').value, response: $('gresp').value, promptSha256: window.lastPromptSha }); text($('gimp'), (r.ok ? 'ACCEPTED' : r.unsupported ? 'MODEL SAID UNSUPPORTED: ' + r.unsupported : 'REJECTED') + ' (profile ' + r.profile + ')' + NL + r.status + NL + (r.capabilities.length ? 'Capabilities: ' + r.capabilities.join(', ') + NL : '') + (r.outsideProfile.length ? 'Outside profile: ' + r.outsideProfile.join(', ') + NL : '') + r.diagnostics.map((d) => '- ' + d).join(NL)); } catch (e) { text($('gimp'), e.message); } };
   $('grun').onclick = async () => { try { const r = await api('/generate/run', { text: $('gtext').value, mode: $('gmode').value, tier: $('gtier').value, useMock: $('gmock').checked, mockReply: $('gmockreply').value, confirmProvider: $('gconfirm').checked }); text($('grunout'), r.label + ' — ' + (r.ok ? 'valid, unreviewed' : 'failed') + NL + 'Model: ' + (r.model || 'n/a') + '  attempts: ' + r.attempts + '  cost INR: ' + (r.costInr ?? 'not measured') + '  latency ms: ' + (r.latencyMs ?? 'not measured') + NL + (r.error ? 'Error: ' + r.error + NL : '') + r.diagnostics.map((d) => '- ' + d).join(NL)); } catch (e) { text($('grunout'), e.message); } };
   const NL2 = String.fromCharCode(10);
   const fmt = (v) => (typeof v === 'string' ? v : JSON.stringify(v));

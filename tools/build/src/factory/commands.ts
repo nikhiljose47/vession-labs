@@ -9,6 +9,7 @@ import { buildPlan, loadCurriculum } from './curriculum.js';
 import { allRevisions, openJob, readPlan, writeJob, DONE, PLAN_FILE } from './job.js';
 import { verifyBundle } from './bundle.js';
 import { packageLessons, reviseLesson } from './package.js';
+import { declareProvenance, distributionGate } from './provenance.js';
 import { refreshBriefs, runLessons, writeCatalogue } from './run.js';
 import { ExitCode, type Io } from '../output.js';
 import type { Curriculum, FactoryPlan, PlannedLesson } from './types.js';
@@ -28,6 +29,9 @@ export const FACTORY_USAGE = `Usage: vession factory <command> [options]
   revise --job <dir> --lesson ID [--note T]  open revision N+1; revision N and its folder are never touched
   package --job <dir> [--job <dir2>] [scope] [--out export] [--revision N] [--drafts]
         copy verified bundles into a portable folder with catalogues; approved content only unless --drafts
+        distribution needs provenance for every lesson and is recorded privately ([--intel local/intelligence] [--name WHO])
+  provenance --job <dir> --lesson ID (--none | --records id@rev,... [--assets sha256,...]) --name WHO [--revision N] [--force]
+        declare what intelligence an externally authored lesson used (private, beside the source)
   approve --job <dir> --lesson ID --name "<reviewer>" --confirm      human only, after review
 
 Scope: --chapter ID and --lesson ID may be repeated; --locale selects one language variant.
@@ -42,6 +46,7 @@ const OPTIONS = {
   resume: { type: 'boolean', default: false }, 'audio-only': { type: 'boolean', default: false }, 'visual-only': { type: 'boolean', default: false },
   scene: { type: 'string' }, cue: { type: 'string' }, name: { type: 'string' }, confirm: { type: 'boolean', default: false },
   revision: { type: 'string' }, drafts: { type: 'boolean', default: false }, note: { type: 'string' },
+  intel: { type: 'string' }, records: { type: 'string' }, assets: { type: 'string' }, none: { type: 'boolean', default: false },
   help: { type: 'boolean', short: 'h', default: false },
 } as const;
 
@@ -177,7 +182,8 @@ export async function factoryCommand(argv: readonly string[], io: Io, provider?:
       const revision = v.revision === undefined ? undefined : Number(v.revision);
       if (revision !== undefined && (!Number.isInteger(revision) || revision < 1)) throw new AudioError('--revision must be a positive whole number');
       const sources = loaded.map(({ plan: p, job: jb }) => ({ plan: p, job: jb, lessons: select(p, v) }));
-      const summary = packageLessons(sources, { outputRoot, exportRoot: resolve(v.out ?? 'export'), drafts: v.drafts === true, ...(revision !== undefined ? { revision } : {}) });
+      const gate = v.drafts ? undefined : distributionGate(resolve(v.intel ?? join('local', 'intelligence')), v.name ?? 'local-cli');
+      const summary = packageLessons(sources, { outputRoot, exportRoot: resolve(v.out ?? 'export'), drafts: v.drafts === true, ...(gate ? { gate } : {}), ...(revision !== undefined ? { revision } : {}) });
       const mb = (n: number): string => (n / 1_048_576).toFixed(2);
       io.out([
         `packaged ${summary.lessons} lesson(s) into ${summary.exportRoot}${v.drafts ? ' (DRAFTS for local preview; not for distribution)' : ' (approved content only)'}`,
@@ -191,6 +197,16 @@ export async function factoryCommand(argv: readonly string[], io: Io, provider?:
         '  Upload the folder yourself; nothing is sent anywhere.',
       ].join('\n') + '\n');
       return summary.missing.length > 0 ? ExitCode.INVALID : ExitCode.OK;
+    }
+
+    if (sub === 'provenance') {
+      const id = need(v.lesson?.[0], '--lesson');
+      const lesson = plan.lessons.find((l) => l.lessonId === id);
+      if (!lesson) throw new AudioError(`lesson "${id}" is not in the plan`);
+      const list = (s: string | undefined): string[] => (s ?? '').split(',').map((x) => x.trim()).filter(Boolean);
+      const file = declareProvenance(lesson, job, { revision: v.revision === undefined ? undefined : Number(v.revision), none: v.none === true, records: list(v.records), assets: list(v.assets), by: need(v.name, '--name'), force: v.force === true });
+      io.out(`provenance declared in ${file} (private; never copied into a package)\n`);
+      return ExitCode.OK;
     }
 
     if (sub === 'revise') {

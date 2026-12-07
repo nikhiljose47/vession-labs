@@ -130,7 +130,7 @@ Full check on the consolidated tree: 1738 tests passed, 1 skipped, catalog 50/50
 | I08 | COMPLETE (bounded) | vitest, six lessons 18/18 | 11 draft action records await owner review |
 | I09 | PARTIAL | vitest, 27/27, 39/39, browser 11/11 | no automatic cached fallback for live cloth |
 | I10 | IMPLEMENTED | vitest, browser 11/11 | frame cost not measured |
-| I11 | IMPLEMENTED (recorded) | 20/20 proof, browser 6/6, I16 bundles | live coupling only in a demo host; combined-scene snapshot size and replay latency not recorded |
+| I11 | PARTIAL | 20/20 proof, browser 6/6, I16 bundles; input forking and data-built coupling (ADR 0103) | a .ves cannot yet declare live coupling; combined-scene snapshot size and replay latency not recorded |
 | I12 | PARTIAL | vitest, `?bundle=regions` seeks | terrain, navigation, collision proxies, per-region lighting; memory and frame cost not measured |
 | I13 | COMPLETE (local) | vitest, proofs | synthetic data only |
 | I14 | PARTIAL | vitest, Studio browser 36/36 | no real login or contributors; nothing outside proofs registers a distributed package, so revocation lists none |
@@ -146,7 +146,7 @@ Full check on the consolidated tree: 1738 tests passed, 1 skipped, catalog 50/50
 | G04 rigid | PASS (bounded) | vehicle not watched |
 | G05 articulated | PASS (bounded) | prepared two-turn solve, not a solver |
 | G06 deformable | PARTIAL | live particles now have a cached fallback; live cloth does not |
-| G07 coupled | PASS (recorded) | |
+| G07 coupled | PARTIAL | recorded playback passes; native live coupling not yet in canonical playback |
 | G08 world | PARTIAL | levels of detail seen in the headless region report; no memory or frame measurement |
 | G09 private intelligence | PASS (local) | synthetic records, no AI model |
 | G10 clean host | PASS (headless) | repacked after I10 |

@@ -121,10 +121,12 @@ export class Ownership {
 export type WorldEvent =
   | { tick: number; type: 'reparent'; id: string; parent: string | null; preserveWorld?: boolean }
   | { tick: number; type: 'transfer'; id: string; field: StateField; from: WriterId; to: WriterId }
-  | { tick: number; type: 'input'; adapterId: string; values: Record<string, number> };
+  /** An input is the student's unless it says `origin: 'authored'`. Reparent and transfer are always authored. */
+  | { tick: number; type: 'input'; adapterId: string; values: Record<string, number>; origin?: 'user' | 'authored' };
+const isUser = (e: WorldEvent): boolean => e.type === 'input' && e.origin !== 'authored';
 /** One-way coupling: `to` receives `reads` (node ids written by `from` this tick) as step input keys `<id>.px|py|pz|qx|qy|qz|qw`. */
 export interface Dependency { from: string; to: string; reads: string[] }
-export interface WorldSnapshot { version: 1; tick: number; seed: number; assetRevisions: Record<string, string>; graph: WorldNode[]; ownership: [string, WriterId][]; inputs: Record<string, Record<string, number>>; adapters: AdapterSnapshot[]; committed: WorldState }
+export interface WorldSnapshot { version: 1; tick: number; seed: number; assetRevisions: Record<string, string>; graph: WorldNode[]; ownership: [string, WriterId][]; inputs: Record<string, Record<string, number>>; adapters: AdapterSnapshot[]; committed: WorldState; /** every event applied up to `tick`, in canonical order */ history: WorldEvent[] }
 export interface CoordinatorConfig {
   adapters: FamilyAdapter[]; dependencies?: Dependency[]; graph: WorldGraph; ownership: [string, StateField, WriterId][];
   /** Pure function of tick (authored targets); writes only nodes owned by 'authored'. */
@@ -135,16 +137,19 @@ export interface CoordinatorConfig {
   stepsPerTick?: number; lessonTicksPerSecond?: number;
   /** Explicitly declared solver substeps per coordinator step, by adapterId (each step(dt/n) called n times). */
   substeps?: Record<string, number>;
-  checkpointSeconds?: number; maxCatchupTicks?: number; maxReplayTicks?: number; maxCheckpointBytes?: number; seed?: number; assetRevisions?: Record<string, string>;
+  checkpointSeconds?: number; maxCatchupTicks?: number; maxReplayTicks?: number; maxCheckpointBytes?: number; maxCheckpoints?: number; seed?: number; assetRevisions?: Record<string, string>;
 }
 const MAX_READS = 16;
 const ANCHOR_TOLERANCE = 1e-6;
+const MAX_CHECKPOINTS = 64;
 
 export class WorldCoordinator {
   static readonly SNAPSHOT_VERSION = 1;
   private graph: WorldGraph; private owners: Ownership; private inputs: Record<string, Record<string, number>> = {};
   private committedState: WorldState = {}; private t = -1;
-  private log: { seq: number; e: WorldEvent }[] = []; private seq = 0;
+  private log: { seq: number; branch: number; e: WorldEvent }[] = []; private seq = 0;
+  /** Raised when the position moves back. It changes no history by itself; the next accepted user input uses it to drop the old branch. */
+  private branch = 0;
   private cps: WorldSnapshot[] = [];
   private readonly adapters: FamilyAdapter[]; private readonly byId = new Map<string, FamilyAdapter>(); private readonly families = new Map<string, Family>();
   private readonly order: string[]; private readonly deps: Dependency[];
@@ -180,20 +185,29 @@ export class WorldCoordinator {
   get graphView(): WorldGraph { return this.graph.clone(); }
   ownerOf(id: string, f: StateField): WriterId { return this.owners.ownerOf(id, f); }
 
-  /** Input/semantic events are never dropped; they must lie in the future of the committed tick (history is immutable until a seek). */
+  /** Events must lie after the committed tick (history is immutable until a seek). Seeking alone changes nothing. A user input accepted after
+   *  a move back FORKS the history: old-branch user inputs after the committed tick are discarded, authored events stay. Same-tick order is
+   *  authored events in posting order, then user inputs in acceptance order, so the student's value wins. */
   post(e: WorldEvent): void {
     if (!Number.isInteger(e.tick) || e.tick < 0) throw new Error('event tick must be a non-negative integer');
     if (e.tick <= this.t) throw new Error(`event at tick ${e.tick} is not after committed tick ${this.t}; seek back first`);
     if (e.type === 'input' && !this.byId.has(e.adapterId)) throw new Error(`input for unknown adapter ${e.adapterId}`);
     if (e.type === 'input' && Object.values(e.values).some((v) => !Number.isFinite(v))) throw new Error('non-finite input');
-    this.log.push({ seq: this.seq++, e: structuredClone(e) });
-    this.cps = this.cps.filter((c) => c.tick < e.tick);
+    let from = e.tick;
+    if (isUser(e)) this.log = this.log.filter((x) => { const stale = x.branch < this.branch && x.e.tick > this.t && isUser(x.e); if (stale) from = Math.min(from, x.e.tick); return !stale; });
+    this.log.push({ seq: this.seq++, branch: this.branch, e: structuredClone(e) });
+    this.cps = this.cps.filter((c) => c.tick < from);
   }
-  private eventsAt(t: number): WorldEvent[] { return this.log.filter((x) => x.e.tick === t).sort((a, b) => a.seq - b.seq).map((x) => x.e); }
+  private ordered(keep: (t: number) => boolean): WorldEvent[] { return this.log.filter((x) => keep(x.e.tick)).sort((a, b) => a.e.tick - b.e.tick || Number(isUser(a.e)) - Number(isUser(b.e)) || a.seq - b.seq).map((x) => x.e); }
+  private historyTo(t: number): WorldEvent[] { return this.ordered((k) => k <= t); }
+  /** Periodic, and at every ownership boundary (reparent or transfer). */
+  private checkpointDue(t: number): boolean { return t % this.cpEvery === 0 || this.eventsAt(t).some((e) => e.type !== 'input'); }
+  private eventsAt(t: number): WorldEvent[] { return this.ordered((k) => k === t); }
 
   /** Initialise from the baseline graph at tick 0 and take the permanent tick-0 checkpoint. */
   start(): WorldState {
     for (const a of this.adapters) { a.initialize(this.graph.ids().reduce<WorldState>((w, id) => { w[id] = this.graph.worldOf(id); return w; }, {})); }
+    if (this.t > 0) this.branch++;
     this.t = -1; this.cps = []; this.committedState = {};
     this.runTick(0); this.pushCheckpoint(); return this.committed;
   }
@@ -202,7 +216,7 @@ export class WorldCoordinator {
     if (this.t < 0) throw new Error('start() first');
     if (!Number.isInteger(target) || target < this.t) throw new Error('advance target must be an integer >= current tick (use seek to go back)');
     if (target - this.t > this.maxCatchup) throw new Error(`catch-up of ${target - this.t} ticks exceeds bound ${this.maxCatchup}; use seek`);
-    for (let k = this.t + 1; k <= target; k++) { this.runTick(k); if (k % this.cpEvery === 0) this.pushCheckpoint(); }
+    for (let k = this.t + 1; k <= target; k++) { this.runTick(k); if (this.checkpointDue(k)) this.pushCheckpoint(); }
     return this.committed;
   }
   /** Deterministic seek: nearest checkpoint (or current state if forward) then ordered replay. Fails explicitly where it cannot be exact. */
@@ -221,28 +235,40 @@ export class WorldCoordinator {
     const pending = this.log.some((x) => x.e.tick > from && x.e.tick <= target);
     if (!stateful.length && !pending) { this.runTick(target); return this.committed; }
     if (target - from > this.maxReplay) throw new Error(`replay of ${target - from} ticks exceeds bound ${this.maxReplay}`);
-    for (let k = from + 1; k <= target; k++) { this.runTick(k); if (k % this.cpEvery === 0 && !this.cps.some((c) => c.tick === k)) this.pushCheckpoint(); }
+    for (let k = from + 1; k <= target; k++) { this.runTick(k); if (this.checkpointDue(k) && !this.cps.some((c) => c.tick === k)) this.pushCheckpoint(); }
     return this.committed;
   }
 
   exportState(): WorldSnapshot {
     const adapters = this.adapters.filter((a) => a.descriptor.mode === 'fixed-step').map((a) => { const s = a.snapshot(); if (snapshotBytes(s) > MAX_STATE_BYTES) throw new Error('adapter snapshot exceeds size bound'); return s; });
-    return structuredClone({ version: 1 as const, tick: this.t, seed: this.cfg.seed ?? 0, assetRevisions: this.cfg.assetRevisions ?? {}, graph: this.graph.nodes(), ownership: this.owners.entries(), inputs: this.inputs, adapters, committed: this.committedState });
+    return structuredClone({ version: 1 as const, tick: this.t, seed: this.cfg.seed ?? 0, assetRevisions: this.cfg.assetRevisions ?? {}, graph: this.graph.nodes(), ownership: this.owners.entries(), inputs: this.inputs, adapters, committed: this.committedState, history: this.historyTo(this.t) });
   }
   restore(s: WorldSnapshot): void {
     if (s.version !== WorldCoordinator.SNAPSHOT_VERSION) throw new Error(`snapshot version ${s.version} unsupported`);
     if (s.seed !== (this.cfg.seed ?? 0)) throw new Error('snapshot seed differs from this world');
     if (JSON.stringify(s.assetRevisions) !== JSON.stringify(this.cfg.assetRevisions ?? {})) throw new Error('snapshot asset revisions differ from this world');
+    // a snapshot is compatible only with the history that produced it; a coordinator with no events yet adopts it
+    const adopt = this.log.length === 0;
+    if (!adopt && JSON.stringify(this.historyTo(s.tick)) !== JSON.stringify(s.history)) throw new Error('snapshot event history differs from this world');
     const graph = WorldGraph.from(s.graph); const owners = Ownership.restore(s.ownership, this.fam);
     for (const a of this.adapters.filter((x) => x.descriptor.mode === 'fixed-step')) { const as = s.adapters.find((x) => x.adapterId === a.descriptor.adapterId); if (!as) throw new Error(`snapshot lacks state for ${a.descriptor.adapterId}`); }
     for (const as of s.adapters) this.byId.get(as.adapterId)?.restore(as);
+    if (s.tick < this.t) this.branch++;
     this.graph = graph; this.owners = owners; this.inputs = structuredClone(s.inputs); this.committedState = structuredClone(s.committed); this.t = s.tick;
+    if (adopt) for (const e of s.history) this.log.push({ seq: this.seq++, branch: this.branch, e: structuredClone(e) });
   }
   private pushCheckpoint(): void {
     if (this.adapters.some((a) => a.descriptor.mode === 'fixed-step' && (!a.step || !a.descriptor.deterministic))) { if (this.t !== 0) return; }
     const s = this.exportState(); this.cps = this.cps.filter((c) => c.tick !== s.tick); this.cps.push(s); this.cps.sort((a, b) => a.tick - b.tick);
-    // memory bound: evict oldest non-zero checkpoints; the tick-0 baseline is permanent
-    while (this.cps.length > 1 && this.cps.reduce((n, c) => n + JSON.stringify(c).length, 0) > this.maxCpBytes) this.cps.splice(1, 1);
+    // count and memory bounds: evict oldest non-zero checkpoints; the tick-0 baseline is permanent
+    while (this.cps.length > 1 && (this.cps.length > (this.cfg.maxCheckpoints ?? MAX_CHECKPOINTS) || this.cps.reduce((n, c) => n + JSON.stringify(c).length, 0) > this.maxCpBytes)) this.cps.splice(this.thinnest(), 1);
+  }
+
+  /** Which checkpoint to evict: never tick 0, and otherwise the one whose loss leaves the smallest replay gap (the newest is kept if possible). */
+  private thinnest(): number {
+    let best = 1; let gap = Infinity;
+    for (let i = 1; i < this.cps.length - 1; i++) { const g = (this.cps[i + 1] as WorldSnapshot).tick - (this.cps[i - 1] as WorldSnapshot).tick; if (g < gap) { gap = g; best = i; } }
+    return best;
   }
 
   /** One tick: events -> authored -> dependencies -> adapters -> constraints -> validate -> atomic commit. */

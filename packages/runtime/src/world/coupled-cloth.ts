@@ -41,6 +41,7 @@ export interface CoupledWorldConfig {
   /** The lesson asset id the cloth's vertices answer to. */ asset: number;
   /** Inputs a student may send (key -> range). */ allow?: Record<string, [number, number]>;
   maxReplayTicks?: number;
+  /** Dependencies between the writers themselves (A before B). The cloth's own are derived. */ dependencies?: Dependency[];
 }
 
 export function createCoupledWorld(cfg: CoupledWorldConfig): CoupledWorldDriver & { coordinator: WorldCoordinator; dependencies: Dependency[] } {
@@ -53,13 +54,15 @@ export function createCoupledWorld(cfg: CoupledWorldConfig): CoupledWorldDriver 
     owner.set(id, id0); ownership.push([id, 'pose', id0]);
   }
   ownership.push([cfg.cloth.meshId, 'deformation', cfg.cloth.descriptor.adapterId]);
-  const dependencies = clothDependencies(cfg.cloth, (id) => owner.get(id));
+  const dependencies = [...(cfg.dependencies ?? []), ...clothDependencies(cfg.cloth, (id) => owner.get(id))];
   const coordinator = new WorldCoordinator({
     adapters, dependencies, graph: WorldGraph.from([...owner.keys()].map((id) => ({ id, kind: 'object' as const, local: IDENTITY }))), ownership,
     stepsPerTick: STEPS_PER_TICK, lessonTicksPerSecond: LESSON_HZ, ...(cfg.maxReplayTicks !== undefined ? { maxReplayTicks: cfg.maxReplayTicks } : {}),
   });
   coordinator.start();
   let alive = true;
+  /** The tick last shown to the student. A cached frame can be behind the solver, so input must rewind to here before it forks. */
+  let shown = 0;
   // last few committed ticks (world state + vertices), so interpolation (which looks one tick ahead) and the host's own sync(tick) never rewind the solver
   const frames = new Map<number, { positions: Float32Array; world: WorldState }>(); const n = cfg.cloth.vertexCount * 3;
   const out = new Float32Array(n), nrm = new Float32Array(n);
@@ -72,13 +75,13 @@ export function createCoupledWorld(cfg: CoupledWorldConfig): CoupledWorldDriver 
     if (frames.size > 4) frames.delete(frames.keys().next().value as number);
     return entry;
   };
-  const sync = (tick: number): WorldState => at(Math.max(0, Math.floor(tick))).world;
+  const sync = (tick: number): WorldState => { shown = Math.max(0, Math.floor(tick)); return at(shown).world; };
   const deformation: CoupledVertexSource = {
     has: (a) => alive && a === cfg.asset,
     topology: (a) => (alive && a === cfg.asset ? { meshId: cfg.cloth.meshId, vertexCount: cfg.cloth.vertexCount, indices: cfg.cloth.indices } : null),
     sample: (a, tick) => {
       if (!alive || a !== cfg.asset || !(tick >= 0)) return null;
-      const k = Math.floor(tick + 1e-9); const f = Math.max(0, tick - k); const p = at(k).positions;
+      const k = Math.floor(tick + 1e-9); const f = Math.max(0, tick - k); shown = k; const p = at(k).positions;
       if (f < 1e-9) out.set(p); else { const q = at(k + 1).positions; for (let i = 0; i < n; i++) out[i] = p[i]! + (q[i]! - p[i]!) * f; }
       clothNormalsInto(out, cfg.cloth.indices, nrm); return { positions: out, normals: nrm };
     },
@@ -89,6 +92,7 @@ export function createCoupledWorld(cfg: CoupledWorldConfig): CoupledWorldDriver 
     input(key, value) {
       const r = cfg.allow?.[key]; if (!r) return { ok: false, reason: `the lesson does not allow input ${key.slice(0, 40)}` };
       if (!Number.isFinite(value) || value < r[0] || value > r[1]) return { ok: false, reason: `${key} must be between ${r[0]} and ${r[1]}` };
+      if (coordinator.tick > shown + 1) coordinator.seek(shown); // one tick of lead is the interpolation look-ahead, not an earlier position
       coordinator.post({ tick: coordinator.tick + 1, type: 'input', adapterId: cfg.cloth.descriptor.adapterId, values: { [key]: value } });
       for (const t of [...frames.keys()]) if (t > coordinator.tick) frames.delete(t);
       return { ok: true };

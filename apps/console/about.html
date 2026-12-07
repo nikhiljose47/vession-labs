@@ -323,6 +323,10 @@
 
         <h3>Timeline</h3>
         <ol class="timeline">
+          <li><details><summary><time datetime="2026-12-07">2026-12-07</time> Coupled 3D world: new input after rewinding starts a new branch (I11, experimental, developer level)</summary>
+            <p>Rewinding alone keeps everything. A new input given from an earlier point replaces the inputs that came after it. Replay checkpoints are limited to 64. Rigid bodies, arms and cloth can be coupled from a data description without writing adapter code.</p>
+            <p><strong>Limits.</strong> A lesson file cannot yet carry that description, so I11 is not complete. Checked by unit tests only; not tried in a browser or on a device. ADR 0103.</p>
+          </details></li>
           <li><details><summary><time datetime="2026-12-07">2026-12-07</time> Fixes: 3D no longer goes blank if the browser drops the graphics context; particles on nested objects start in the right place (experimental)</summary>
             <p>If the graphics context is lost, the player now switches to its simplified vector 3D picture and reports it. Smoke or dust attached to an object inside another object now starts at that object.</p>
             <p><strong>Limits.</strong> The player stays on the vector picture until it is reloaded. Checked by forcing the loss in a headless browser; not tried on a device.</p>

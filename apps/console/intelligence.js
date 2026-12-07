@@ -43,8 +43,9 @@ async function dash() {
 const NEXT = { draft: [['submitted', 'Submit']], submitted: [['in_review', 'Start review']], in_review: [['approved', 'Approve'], ['changes_requested', 'Request changes'], ['rejected', 'Reject']], changes_requested: [['submitted', 'Resubmit']], approved: [['published', 'Publish']], published: [['revoked', 'Revoke']] };
 let rubricItems = [];
 async function post(path, body) { try { const r = await api(path, body); text($('rvmsg'), ''); return r; } catch (e) { text($('rvmsg'), e.message); throw e; } }
-function addBtn(box, label, fn) { const b = document.createElement('button'); b.type = 'button'; b.textContent = label; b.onclick = fn; box.append(b); }
+function addBtn(box, label, fn) { const b = document.createElement('button'); b.type = 'button'; b.textContent = label; b.onclick = () => Promise.resolve(fn()).catch(() => { /* the handler has already shown the message */ }); box.append(b); }
 function fillForm(r, d) {
+  $('eapp').value = ''; $('econs').value = ''; // a declaration made for one record must never carry over to another
   $('rid').value = r.recordId; $('rid').disabled = true; $('kind').value = r.kind; $('name').value = r.name; $('aliases').value = r.aliases.join(', '); $('tags').value = r.tags.join(', ');
   $('domain').value = r.domain; $('caps').value = r.capabilities.join(', '); $('fact').value = r.factStatus; $('parts').value = r.parts.map((p) => p.partId + ':' + p.role).join(', ');
   $('rels').value = r.relations.map((x) => `${x.type} ${x.targetId}@${x.targetRevision}`).join('\n'); $('summary').value = String(r.body.summary || ''); $('expl').value = String(r.body.explanation || ''); $('props').value = (r.params || []).map((x) => `${x.name} ${x.value} ${x.unit}`).join('\n'); $('actor-role').value = r.action ? r.action.actorRole : ''; $('target-role').value = r.action && r.action.targetRole ? r.action.targetRole : '';
@@ -55,7 +56,7 @@ function fillForm(r, d) {
 }
 function resetForm() {
   for (const id of ['rid', 'name', 'aliases', 'tags', 'rels', 'summary', 'license', 'parts', 'props', 'expl', 'actor-role', 'target-role']) $(id).value = '';
-  $('rid').disabled = false; $('caps').value = 'core2d'; $('source').value = 'original work'; editing = null; text($('editing'), 'New record'); text($('dups'), '');
+  $('rid').disabled = false; $('eapp').value = ''; $('econs').value = ''; $('caps').value = 'core2d'; $('source').value = 'original work'; editing = null; text($('editing'), 'New record'); text($('dups'), '');
 }
 async function open(key) {
   try {
@@ -76,7 +77,7 @@ Audit:
     for (const [to, label] of NEXT[r.reviewState] || []) addBtn(act, label, () => decide(to));
     if (['draft', 'changes_requested'].includes(r.reviewState)) addBtn(act, 'Edit in form', () => fillForm(r, d));
     if (['approved', 'published', 'superseded', 'rejected'].includes(r.reviewState)) addBtn(act, 'Start new revision', async () => {
-      try { const n = await api('/revise', { key, reason: $('reason').value.trim() }); await dash(); await open(`${r.recordId}@${n.record.revision}`); } catch (e) { text($('rvmsg'), e.message); }
+      try { const n = await api('/revise', { key, reason: $('reason').value.trim() }); await dash(); await open(n.key); } catch (e) { text($('rvmsg'), e.message); }
     });
     const rv = await api('/revisions?id=' + encodeURIComponent(r.recordId)); const rb = $('revs'); rb.replaceChildren();
     for (const x of rv.revisions) addBtn(rb, `r${x.revision}: ${x.state} (${x.author})`, () => open(x.key));
@@ -107,7 +108,9 @@ async function decide(to) {
   catch (e) { text($('rvmsg'), e.message); }
 }
 async function save(submit) {
-  const rec = readRecord(); const msg = $('edmsg'); text(msg, '');
+  const rec = readRecord(); const msg = $('edmsg'); text(msg, ''); msg.className = 'err';
+  const risk = { application: $('eapp').value, consequence: $('econs').value };
+  if (submit && !(risk.application && risk.consequence)) { text(msg, 'Before submitting, say what the record will be used for and what happens if it is wrong.'); return; }
   try {
     const v = await api('/validate', { record: rec });
     if (v.errors.length) { text(msg, v.errors.join('\n')); return; }
@@ -122,6 +125,7 @@ async function save(submit) {
       const cur2 = await api('/record?key=' + encodeURIComponent(key)); const digest = a.digest || (a.manifest && a.manifest.digest);
       if (digest) { const reps = (cur2.record.representations || []).filter((r) => r.assetDigest !== digest); reps.push({ variantId: 'ref-' + digest.slice(0, 8), mediaClass: 'raster-image', assetDigest: digest, partMap: {} }); await api('/update', { key, patch: { representations: reps.slice(-8) }, expectedVersion: cur2.version }); }
     }
+    if (risk.application && risk.consequence) await api('/risk', { key, ...risk });
     if (submit) { const cur = await api('/record?key=' + encodeURIComponent(key)); await api('/transition', { key, to: 'submitted', reason: 'submitted from studio', expectedVersion: cur.version }); }
     assets(); msg.className = 'ok'; text(msg, submit ? 'Saved and submitted.' : 'Saved.'); editing = null; await dash(); await browse(); await open(key);
   } catch (e) { msg.className = 'err'; text(msg, e.message); }
@@ -259,7 +263,7 @@ async function dataset() {
   };
   $('exp').onclick = async () => { try { const r = await api('/export?cap=' + encodeURIComponent($('ecap').value)); dl('vession-intelligence-export.json', r); text($('emsg'), `Exported ${r.count} approved record(s) (public projection only).`); } catch (e) { text($('emsg'), e.message); } };
   const opt = (x) => { const o = document.createElement('option'); o.textContent = x; return o; };
-  for (const x of st.applications) $('rapp').append(opt(x)); for (const x of st.consequences) $('rcons').append(opt(x));
+  for (const x of st.applications) { $('rapp').append(opt(x)); $('eapp').append(opt(x)); } for (const x of st.consequences) { $('rcons').append(opt(x)); $('econs').append(opt(x)); }
   for (const k of st.rubric) { const l = document.createElement('label'); l.style.fontWeight = '400'; const c = document.createElement('input'); c.type = 'checkbox'; c.id = 'rb-' + k; c.style.width = 'auto'; l.append(c, ' ' + k); $('rubric').append(l); }
   $('newrec').onclick = resetForm;
   const dupCheck = async () => { try { const r = await api('/duplicates', { name: $('name').value, aliases: csv($('aliases').value), recordId: $('rid').value.trim() }); text($('dups'), r.candidates.length ? 'Possible duplicates: ' + r.candidates.map((c) => `${c.key}${c.name ? ' "' + c.name + '"' : ''} [${c.state}]`).join('; ') + ' — open one and start a revision instead if it is the same thing.' : ''); } catch { /* advisory only */ } };

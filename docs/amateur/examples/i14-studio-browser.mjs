@@ -32,20 +32,21 @@ await s.navigate(`http://127.0.0.1:${server.address().port}/intelligence`); awai
 const KEY = 'test-valve-wheel@1';
 
 await as('alice', 'contributor');
-await set({ rid: 'test-valve-wheel', name: 'Synthetic valve wheel', tags: 'valve', summary: 'A synthetic hand wheel used only by this check.', license: 'authored for this check', source: 'synthetic', 'use-commercial-playback': true, 'use-redistribution': true, 'use-training': true, 'use-external-provider': true, providers: 'manual-copy' });
+await set({ rid: 'test-valve-wheel', name: 'Synthetic valve wheel', tags: 'valve', parts: 'rim:graspSurface', summary: 'A synthetic hand wheel used only by this check.', license: 'authored for this check', source: 'synthetic', 'use-commercial-playback': true, 'use-redistribution': true, 'use-training': true, 'use-external-provider': true, providers: 'manual-copy' });
+await click('submit');
+check('submitting without a risk declaration is refused with words', (await txt('edmsg')).includes('Before submitting'), await txt('edmsg'));
+await set({ eapp: 'teaching-illustration', econs: 'illustrative-teaching' });
 await click('submit'); await sleep(1500);
 check('contributor drafts and submits through the form', (await state(KEY)).includes('submitted'), (await txt('edmsg')) + (await state(KEY)));
-await set({ rapp: 'teaching-illustration', rcons: 'illustrative-teaching' });
 
 await as('bob', 'reviewer'); await click('wkgo');
 check('reviewer sees it in "Waiting for my review"', (await txt('wk')).includes('Waiting for my review (1)'), await txt('wk'));
-await press('wk', KEY); await press('actions', 'Start review'); await set({ reason: 'name the closing direction' }); await press('actions', 'Request changes');
+await press('wk', KEY); await set({ reason: 'taking this one' }); await press('actions', 'Start review'); await set({ reason: 'name the closing direction' }); await press('actions', 'Request changes');
 check('reviewer requests changes', (await state(KEY)).includes('changes_requested'), await txt('rvmsg'));
 
 await as('alice', 'contributor');
 check('author sees the requested change and its reason', /Changes requested from me \(1\)[\s\S]*bob: name the closing direction/.test(await txt('wk')), await txt('wk'));
-await press('wk', KEY); await press('actions', 'Edit in form'); await set({ summary: 'A synthetic hand wheel. Clockwise closes it.' }); await click('save'); await sleep(1200);
-await set({ rapp: 'teaching-illustration', rcons: 'illustrative-teaching' }); await press('gatebtns', 'Declare risk (author)');
+await press('wk', KEY); await press('actions', 'Edit in form'); await set({ summary: 'A synthetic hand wheel. Clockwise closes it.' }); await set({ eapp: 'teaching-illustration', econs: 'illustrative-teaching' }); await click('save'); await sleep(1200);
 await set({ reason: 'direction added' }); await press('actions', 'Resubmit');
 check('author edits and resubmits', (await state(KEY)).includes('submitted'), await txt('rvmsg'));
 
@@ -63,8 +64,7 @@ check('publisher publishes', (await state(KEY)).includes('published'), await txt
 await set({ gtext: 'synthetic valve wheel', gmode: 'auto' }); await click('gen'); await sleep(800);
 check('published record is retrieved for generation', (await txt('gout')).includes(`Included snippets: ${KEY}`), (await txt('gout')).slice(0, 300));
 
-await as('alice', 'contributor'); await press('wk', KEY).catch(() => {});
-await js(`[...document.querySelectorAll('#recs button')].find((b)=>b.getAttribute('aria-label')==='Open ${KEY}')?.click()`); await sleep(800);
+await as('alice', 'contributor');
 for (const n of [1, 2]) {
   await js(`[...document.querySelectorAll('#recs button')].find((b)=>b.getAttribute('aria-label')==='Open ${KEY}').click()`); await sleep(800);
   await set({ cfail: `wheel turned the wrong way, report ${n}`, cclass: 'motion', ckind: 'factual', reason: 'clockwise closes', crepro: 'compile then seek to 4 s', cmetric: 'direction matches the rule' });

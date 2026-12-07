@@ -14,5 +14,11 @@ Review/publish/revoke state machine, role denial, no self-approval, rights quara
 ## Wire / version / capability effect
 None. No store, record-schema, wire, registry or golden change (the only shared-contract addition is `Rights.expiresAt?`, ADR 0091).
 
+## Studio and Console screens (2026-12-07, later)
+The shared panel (`apps/console/intelligence.{html,js}`, served by both Studio and Console) now has: My work, revision history with any-two comparison, correction capture with the fields above, a corrections list with repeated failures, approval statistics, and the dataset manifest with download.
+Read-only routes: `GET /queue`, `GET /corrections`, `GET /stats` (owner, reviewer, publisher or evaluator), computed only from records and audit events the identity can already read.
+Two defects fixed: "Submit for review" never declared risk, so such records could not be approved (the form now asks, with no pre-selected value); "Start new revision" did not open the new revision.
+
 ## Limits / NOT RUN
-No UI changes: the Studio and Console panels for the dataset manifest and the new correction fields are NOT built or browser-checked. No real approved/reused example counts exist (only synthetic fixtures), so none are claimed. Cost, review latency and recurrence metrics beyond existing `computeMetrics` are not added. Image multi-view/rig/material templates, DVC/MLflow and the I15 compile-and-play leg are not done here. Full `npm run check` deferred to integration. Tests: `tools/build/test/dataset.test.ts`.
+Local developer mode only: the identity is self-declared. All counts come from synthetic records; no real approved or reused numbers exist. Review cost is not measured. Image multi-view, rig and material templates, near-duplicate image suggestions, DVC/MLflow and the I15 compile-and-play leg are not done. Touch, screen reader, phones, human usability review and the full `npm run check` are NOT RUN.
+Evidence: `tools/build/test/dataset.test.ts`, `studio-views.test.ts`; `docs/amateur/examples/i14-studio-browser.mjs` (headless Chrome/Edge, temporary store, 22 of 22).

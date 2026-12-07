@@ -17,7 +17,7 @@ const results = []; const check = (name, ok, detail = '') => { results.push(ok);
 const s = new BrowserSession(exe, { gpu: true }); await s.start(); await s.resize(1100, 760);
 const ev = async (code) => JSON.parse(await s.evaluate(`JSON.stringify(${code})`));
 const open = async () => {
-  const t0 = Date.now(); await s.navigate('http://127.0.0.1:4173/?bundle=intermediate-tour');
+  const t0 = Date.now(); await s.navigate(`http://127.0.0.1:${process.env.VESSION_DEMO_PORT ?? 4173}/?bundle=intermediate-tour`);
   for (let i = 0; i < 100 && !(await ev('!!window.__player')); i++) await sleep(100);
   return Date.now() - t0;
 };
@@ -37,7 +37,7 @@ for (const [i, [id, start, length]] of starts.entries()) {
 }
 const errors = (s.drainErrors?.() ?? []).filter((e) => !/favicon|status of 404/.test(e));
 check(`all ${starts.length} scenes seek and draw with no error`, errors.length === 0, errors.slice(0, 4).join(' | '));
-const [id, start, length] = starts.find((x) => x[0].startsWith('cube-'));
+const [id, start, length] = starts.find((x) => x[0].endsWith('-solve'));
 await seek(start + length * 0.6); await sleep(2500);
 const repeat = diffFraction(shots.get(id), await s.screenshot(), 8, rect);
 check('a repeated seek gives the same picture', repeat < 0.005, `${(100 * repeat).toFixed(2)} % differs`);

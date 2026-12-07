@@ -33,6 +33,8 @@ async function bundle(name, title, files, events, durationTicks) {
   if (!out.bytes) throw new Error(JSON.stringify(out.diagnostics.filter((d) => d.severity === 'error').slice(0, 4)));
   const dir = `local/audio/export/${name}`;
   await mkdir(`${dir}/assets`, { recursive: true });
+  await mkdir('local/lessons', { recursive: true });
+  await writeFile(`local/lessons/${name}.json`, JSON.stringify(source)); // read by build-i15-experiences.mjs
   await writeFile(`${dir}/lesson.ves`, out.bytes);
   for (const f of files) await writeFile(`${dir}/assets/${sha(f.bytes)}`, f.bytes);
   await writeFile(`${dir}/manifest.json`, JSON.stringify({ assets: files.map((f, i) => ({ id: i + 1, sha256: sha(f.bytes), sizeBytes: f.bytes.length })) }));

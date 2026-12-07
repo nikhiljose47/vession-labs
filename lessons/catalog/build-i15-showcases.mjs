@@ -143,7 +143,7 @@ await bundle('i15-3-mechanism', compiled(JSON.parse(await readFile('local/lesson
   const events = [
     { tick: 0, op: 'SPATIAL_CAMERA', projection: 'PERSPECTIVE', eye: um3(WIDE[0]), lookAt: um3(WIDE[1]), lens: 450 }, glide(30, 12, CLOSE), glide(164, 14, WIDE),
     ...lightingPreset('whiteStudio').events,
-    ...solid('floor', 'BOX', [4, 0.02, 4], [0, -0.01, 0], { preset: 'MATTE', rgb: 0xcfd6df, finish: [0, 800, 1000] }),
+    ...solid('floor', 'BOX', [4, 0.02, 4], [0, -0.01, 0], { preset: 'MATTE', rgb: 0xcfd6df, finish: [900, 0, 1000] }),
     ...solid('stand', 'BOX', [0.04, AT[1] - h, 0.04], [AT[0], (AT[1] - h) / 2, AT[2]], MATERIALS_3D.rubber),
     ...cubeEvents, spin('cube_gU', [0, 1000, 0], T1), spin('cube_gUR', [0, 1000, 0], T1), spin('cube_gR', [1000, 0, 0], T2),
     { tick: 0, op: 'SPATIAL_OBJECT', id: 'person', generator: 'MODEL', version: 3, params: [1, um(fit), glb.triangles, glb.joints], parent: null, transform: [...um3(centre), 0, 0, 0, 1000, 1000, 1000] },

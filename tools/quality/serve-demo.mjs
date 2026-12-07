@@ -19,6 +19,7 @@ const MIME = {
   '.ves': 'application/octet-stream',
   '.vdc': 'application/octet-stream',
   '.json': 'application/json; charset=utf-8',
+  '.png': 'image/png',
 };
 
 function allowedPath(pathname) {
@@ -32,6 +33,8 @@ function allowedPath(pathname) {
   if (pathname === '/local/deform-flag-demo.ves' || pathname === '/local/cloth-live-demo.ves' || pathname === '/local/combined-demo.ves' || pathname === '/local/variants-demo.ves' || pathname === '/local/media-demo.ves' || /^\/local\/deform-assets\/[0-9a-f]{64}$/.test(pathname)) return pathname.slice(1); // AM06 cached deformation demo
   if (/^\/local\/human-ops\/(?:human-(?:cube|valve)(?:-baked)?\.ves|assets\/[0-9a-f]{64})$/.test(pathname)) return pathname.slice(1); // I06/I07 demo (git-ignored local/)
   if (pathname === '/apps/demo/human.html') return 'apps/demo/human.html';
+  if (pathname === '/showcase.html') return 'apps/demo/showcase.html';
+  if (/^\/local\/showcase-dashboard\/(?:catalog\.json|[a-z0-9-]{1,64}\.png)$/.test(pathname)) return pathname.slice(1); // owner's quality showcase (git-ignored local/)
   if (pathname === '/apps/demo/i11-scene.mjs' || pathname === '/local/cloth-coupled-demo.ves' || pathname === '/local/cloth-coupled-demo.spec.json') return pathname.slice(1); // I11 coupled demo
   if (pathname === '/tools/build/dist/character/rigs.js') return pathname.slice(1); // fixture rigs (dev demo only)
   if (/^\/local\/reference\/[a-z0-9-]{1,64}\.ves$/.test(pathname)) return pathname.slice(1); // reference lessons (git-ignored local/)

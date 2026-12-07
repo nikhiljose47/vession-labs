@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Vession quality showcase</title>
+<style>
+  body{margin:0;padding:20px;background:#f6f7f9;color:#111;font:15px/1.45 system-ui,sans-serif}
+  main{max-width:1200px;margin:0 auto}h1{font-size:1.4rem;margin:0 0 4px}h2{font-size:1.1rem;margin:24px 0 8px}
+  .grid{display:grid;gap:14px;grid-template-columns:repeat(auto-fill,minmax(300px,1fr))}
+  article{background:#fff;border:1px solid #d7dbe0;border-radius:8px;overflow:hidden;display:flex;flex-direction:column}
+  article img{width:100%;height:190px;object-fit:cover;object-position:top;border-bottom:1px solid #eee}
+  .body{padding:10px 12px;display:flex;flex-direction:column;gap:6px}h3{font-size:1rem;margin:0}
+  .tag{font-size:.75rem;border:1px solid #889;border-radius:10px;padding:0 8px;align-self:flex-start}
+  dl{display:grid;grid-template-columns:auto 1fr;gap:0 10px;margin:0;font-size:.85rem}dt{color:#555}dd{margin:0}
+  button,.link{font:inherit;padding:4px 10px;border:1px solid #345;border-radius:6px;background:#fff;color:#123;cursor:pointer;text-decoration:none}
+  button[aria-pressed=true]{background:#123;color:#fff}
+  .row{display:flex;gap:8px;flex-wrap:wrap}.bad{color:#a00}
+  #stage{position:fixed;inset:3vh 3vw;background:#fff;border:1px solid #345;border-radius:8px;box-shadow:0 0 0 100vmax #0008;display:flex;flex-direction:column;z-index:2}
+  #stage[hidden]{display:none}#stage .row{padding:8px;align-items:center}#stage iframe{flex:1;border:0;width:100%}
+</style>
+</head>
+<body>
+<main>
+  <h1>Vession quality showcase</h1>
+  <p id="note" role="status">Loading…</p>
+  <div class="row" role="group" aria-label="Presentation style" id="filter"></div>
+  <div id="list"></div>
+  <h2>Tools</h2>
+  <ul>
+    <li><a href="http://127.0.0.1:4175/intelligence" target="_blank" rel="noopener">Intelligence Studio</a> (needs <code>npm run console</code>)</li>
+    <li><a href="http://127.0.0.1:4175/" target="_blank" rel="noopener">Console: compile and play a lesson</a></li>
+    <li><a href="http://127.0.0.1:4174/" target="_blank" rel="noopener">Studio: record review feedback</a> (needs <code>npm run studio</code>)</li>
+  </ul>
+</main>
+<div id="stage" hidden role="dialog" aria-labelledby="stage-title">
+  <div class="row"><strong id="stage-title"></strong><a class="link" id="stage-open" target="_blank" rel="noopener">Open full page</a><button type="button" id="stage-close">Close</button></div>
+  <iframe id="frame" title="Lesson player" allow="fullscreen"></iframe>
+</div>
+<script type="module">
+const el = (tag, text, cls) => { const e = document.createElement(tag); if (text !== undefined) e.textContent = text; if (cls) e.className = cls; return e; };
+const $ = (id) => document.getElementById(id);
+const kb = (n) => n < 1024 ? `${n} B` : n < 1048576 ? `${(n / 1024).toFixed(1)} KB` : `${(n / 1048576).toFixed(2)} MB`;
+const close = () => { $('stage').hidden = true; $('frame').src = 'about:blank'; };
+$('stage-close').addEventListener('click', close);
+addEventListener('keydown', (e) => { if (e.key === 'Escape') close(); });
+
+const response = await fetch('/local/showcase-dashboard/catalog.json');
+if (!response.ok) $('note').textContent = 'Not built yet: run node lessons/catalog/build-showcase.mjs';
+else {
+  const catalog = await response.json();
+  const gpu = catalog.rows.find((r) => r.measured?.gpu)?.measured.gpu ?? 'not measured';
+  $('note').textContent = `Built ${catalog.builtAt.slice(0, 16).replace('T', ' ')} UTC. Timings are from headless desktop browser runs (GPU: ${gpu}), not from a phone. No lesson here has had a recorded human quality review.`;
+  let style = 'All';
+  const draw = () => {
+    const groups = new Map();
+    for (const r of catalog.rows) if (style === 'All' || r.style === style) (groups.get(r.group) ?? groups.set(r.group, []).get(r.group)).push(r);
+    $('list').replaceChildren(...[...groups].flatMap(([name, rows]) => {
+      const grid = el('div', undefined, 'grid');
+      grid.append(...rows.map((r) => {
+        const card = el('article');
+        if (r.measured && !r.measured.failed) { const img = el('img'); img.src = `/local/showcase-dashboard/${r.bundle}.png`; img.alt = `Mid-lesson frame of ${r.title}`; img.loading = 'lazy'; card.append(img); }
+        const body = el('div', undefined, 'body');
+        body.append(el('h3', r.title), el('span', r.style, 'tag'));
+        if (r.error) body.append(el('p', `Cannot run: ${r.error}`, 'bad'));
+        else {
+          const dl = el('dl'); const m = r.measured;
+          for (const [k, v] of [['Duration', `${r.seconds} s`], ['Needs', r.capabilities.join(', ')], ['Instructions', kb(r.instructionBytes)], ['Assets', kb(r.assetBytes)],
+            ['Mount', m?.mountMs ? `${(m.mountMs / 1000).toFixed(1)} s` : 'not measured'], ['Frame gap', m?.frameMedianMs ? `${m.frameMedianMs} ms median, ${m.frameP95Ms} ms p95` : 'not measured']]) dl.append(el('dt', k), el('dd', v));
+          body.append(dl);
+          if (m?.errors?.length) body.append(el('p', `Reported: ${m.errors.join('; ')}`, 'bad'));
+          const play = el('button', 'Play here'); play.type = 'button';
+          play.addEventListener('click', () => { $('stage-title').textContent = r.title; $('stage-open').href = r.url; $('frame').src = r.url; $('stage').hidden = false; $('stage-close').focus(); });
+          const open = el('a', 'Open full page', 'link'); open.href = r.url; open.target = '_blank'; open.rel = 'noopener';
+          const row = el('div', undefined, 'row'); row.append(play, open); body.append(row);
+        }
+        card.append(body); return card;
+      }));
+      return [el('h2', name), grid];
+    }));
+  };
+  $('filter').append(...['All', 'Educational', 'Realistic'].map((name) => {
+    const b = el('button', name); b.type = 'button'; b.setAttribute('aria-pressed', String(name === style));
+    b.addEventListener('click', () => { style = name; for (const x of $('filter').children) x.setAttribute('aria-pressed', String(x === b)); draw(); });
+    return b;
+  }));
+  draw();
+}
+</script>
+</body>
+</html>

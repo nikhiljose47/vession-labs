@@ -151,6 +151,23 @@ tag    x ${w.tag.px.toFixed(3)} y ${w.tag.py.toFixed(3)} z ${w.tag.pz.toFixed(3)
           }
           host.after(bar, status);
         }
+        // ADR 0104: one slider per input the coupled lesson allows. The world loads with the first frame, so the controls appear once it reports them.
+        if (plan.modules.includes('coupling') && player.coupledInputs) {
+          const bar = document.createElement('div'); bar.setAttribute('role', 'group'); bar.setAttribute('aria-label', 'Coupled world controls');
+          const status = document.createElement('p'); status.setAttribute('role', 'status');
+          host.after(bar, status);
+          host.addEventListener('couplingrelease', (e) => { status.textContent = `The arm let go at ${(e.detail.tick / 10).toFixed(1)} s.`; });
+          const wait = setInterval(() => {
+            const inputs = player.coupledInputs(); if (!inputs.length) return;
+            clearInterval(wait);
+            for (const input of inputs) {
+              const label = document.createElement('label'); label.style.marginRight = '16px';
+              const range = document.createElement('input'); range.type = 'range'; range.min = input.min; range.max = input.max; range.step = (input.max - input.min) / 100;
+              range.addEventListener('input', () => { const r = player.setCoupledInput(input.key, Number(range.value)); status.textContent = r.ok ? `${input.key} = ${Number(range.value).toFixed(2)} (acts while the lesson plays)` : `Not changed: ${r.reason}.`; });
+              label.append(`${input.key} `, range); bar.append(label);
+            }
+          }, 300);
+        }
         if (rapid === 'cloth' || rapid === 'coupled') {
           // Student controls (ADR 0090): each button is one `setClothInput` call; the lesson lists which inputs are allowed. Inputs act as time plays; seeking back or restarting discards them.
           const bar = document.createElement('div'); bar.setAttribute('role', 'group'); bar.setAttribute('aria-label', 'Cloth controls'); bar.style.cssText = 'display:flex;gap:.5rem;flex-wrap:wrap;margin:.5rem 0';

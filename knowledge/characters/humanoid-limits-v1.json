@@ -5,7 +5,7 @@
  "family": "humanoid",
  "anatomicalAccuracy": "unreviewed",
  "source": "KAI decision 2026-12-07: proposed animation limits, not clinical ranges and not copied from a dataset. Plausibility references: CDC Normal Joint Range of Motion Study (public use); NASA Human Integration Design Handbook (US government work, third-party exceptions apply).",
- "convention": "Degrees from the neutral anatomical pose (standing, arms down, palms forward). The first named movement is positive, except toe where extension is positive (an interpretation, to be confirmed). Wrist side deviation: ulnar positive (interpretation). Axes are given for the LEFT side in the character frame (+y up, +z forward, +x left); the right side uses [x,-y,-z].",
+ "convention": "Degrees from the neutral anatomical pose (standing, arms down, palms forward). The first named movement is positive, except toe, where extension is positive. Wrist side deviation: ulnar positive. (Both confirmed by KAI 2026-12-07.) Axes are given for the LEFT side in the character frame (+y up, +z forward, +x left); the right side uses [x,-y,-z]. Hand and finger axes are carried into each rig's actual palm frame (thumb side), whatever way its palms rest.",
  "joints": {
   "spine": { "roles": ["spine", "chest"], "dof": [["flexion", [1, 0, 0], -15, 25], ["sideBend", [0, 0, 1], -15, 15], ["twist", [0, 1, 0], -20, 20]] },
   "neck": { "roles": ["neck"], "dof": [["flexion", [1, 0, 0], -35, 40], ["rotation", [0, 1, 0], -60, 60]] },

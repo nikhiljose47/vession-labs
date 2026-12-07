@@ -194,7 +194,7 @@ export class VessionPlayer {
   private particles: Particles.LiveParticleRegistry | null = null;
   private readonly loadCoupling: PlayerOptions['loadCoupling'];
   /** The one coupled world of the scene on screen; released when the scene changes. */
-  private coupling: { sceneId: PlaybackFrame['sceneId']; world: Coupling.LessonCoupling | null; reported: boolean } | null = null;
+  private coupling: { sceneId: PlaybackFrame['sceneId']; world: Coupling.LessonCoupling | null; reported: boolean; /** releases already announced, so replaying them is silent */ announced: Set<string> } | null = null;
   private readonly particleState = new Map<number, 'loading' | 'ready' | 'failed'>();
   private readonly mediaSource: Pick<Particles.LiveParticleRegistry, 'owns' | 'groupsAt'> = {
     owns: (a) => this.particles?.owns(a) ?? false,
@@ -1027,7 +1027,7 @@ export class VessionPlayer {
       for (const o of spatial.objects.values()) {
         if (o.generator !== SpatialGenerator.MODEL || o.generatorVersion !== 4) continue;
         const asset = this.lesson.assets.find((a) => a.id === o.params[0] && a.kind === AssetKind.COUPLING);
-        if (asset) { this.coupling = { sceneId: frame.sceneId, world: null, reported: false }; void this.loadCoupledWorld(this.coupling, asset.id, asset.durationTicks, spatial); break; }
+        if (asset) { this.coupling = { sceneId: frame.sceneId, world: null, reported: false, announced: new Set() }; void this.loadCoupledWorld(this.coupling, asset.id, asset.durationTicks, spatial); break; }
       }
       return frame;
     }
@@ -1036,6 +1036,12 @@ export class VessionPlayer {
     try {
       const posed = world.apply(spatial, frame.state.tick);
       if (world.error && !this.coupling.reported) { this.coupling.reported = true; this.dispatch('asseterror', { message: `Coupled world stopped: ${world.error}` }); }
+      for (const release of world.releasesAt(frame.state.tick)) {
+        const key = `${release.effector}@${release.tick}`;
+        if (this.coupling.announced.has(key)) continue;
+        this.coupling.announced.add(key);
+        this.dispatch('couplingrelease', { ...release, sceneId: frame.sceneId });
+      }
       return { ...frame, state: { ...frame.state, spatial: posed } };
     } catch (error) {
       world.dispose(); this.coupling.world = null;
@@ -1066,12 +1072,22 @@ export class VessionPlayer {
         if (adapter.indices.length / 3 > o.params[2]!) throw new Error('more triangles than the lesson declared');
         cloth = { adapter, asset: o.params[0]!, allow: Object.fromEntries(spec.interactive.map((r) => [r.key, [r.min, r.max] as [number, number]])) };
       }
-      const emitterAssets = new Set(this.lesson.assets.filter((a) => a.kind === AssetKind.PARTICLES).map((a) => a.id));
-      slot.world = new module.LessonCoupling(declaration, { durationTicks, emitterAssets, ...(cloth ? { cloth } : {}) });
+      slot.world = new module.LessonCoupling(declaration, { durationTicks, ...(cloth ? { cloth } : {}) });
       this.draw(this.controller.frame(this.nowMs()));
     } catch (error) {
       if (!stale()) this.dispatch('asseterror', { assetId: id, message: `Coupled world not shown: ${error instanceof Error ? error.message : 'unavailable'}` });
     }
+  }
+
+  /** The values the coupled world on screen lets a host set (ADR 0104): empty when there is none. */
+  coupledInputs(): { key: string; min: number; max: number }[] { return this.coupling?.world?.inputs() ?? []; }
+  /** Sets one of them from the next tick. A later seek back keeps it until another value is set from an earlier tick. */
+  setCoupledInput(key: string, value: number): { ok: true } | { ok: false; reason: string } {
+    const world = this.coupling?.world;
+    if (!world) return { ok: false, reason: 'no coupled world is running' };
+    const result = world.input(key, value);
+    if (result.ok) this.drawCurrent();
+    return result;
   }
 
   /** ADR 0075: the only place the world coordinator is advanced, and only with the controller's own tick. */
@@ -1105,7 +1121,8 @@ export class VessionPlayer {
     void this.loadDeformations(frame);
     void this.loadClothObjects(frame);
     void this.loadParticleObjects(frame);
-    if (frame.state.spatial) this.particles?.setScene(frame.state.spatial, frame.sceneId, frame.state.tick);
+    const spatialNow = frame.state.spatial, coupledWorld = this.coupling?.world;
+    if (spatialNow) this.particles?.setScene(spatialNow, frame.sceneId, frame.state.tick, coupledWorld ? (t) => coupledWorld.posesAt(spatialNow, t) : null);
     void this.updateRegions(frame);
     this.narration.update(frame, this.controller.rate);
     const width = Math.max(1, this.stage.clientWidth);

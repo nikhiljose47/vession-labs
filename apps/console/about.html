@@ -323,9 +323,23 @@
 
         <h3>Timeline</h3>
         <ol class="timeline">
+          <li><details><summary><time datetime="2026-12-07">2026-12-07</time> Live valve control and arm release (I11, experimental)</summary>
+            <p>A lesson may let the host turn a valve or move a part within set limits, and let an arm that can no longer reach let go and return to rest. The player reports the release, and seeking replays it exactly.</p>
+            <p><strong>Limits.</strong> Host controls only: no on-board or keyboard control yet, and no torque. The arm does not grip again and the held part is unaffected. Checked by unit tests and a headless browser; devices and human review are NOT RUN.</p>
+          </details></li>
+          <li><details><summary><time datetime="2026-12-07">2026-12-07</time> Live particles can follow a coupled object (I11, experimental)</summary>
+            <p>A spray or smoke source may now ride an object moved by the lesson&rsquo;s coupled world, and its strength may follow a coupled valve. Earlier players refused this.</p>
+            <p><strong>Limits.</strong> One way only: particles never push anything. Checked by unit tests and a headless browser; devices are NOT RUN.</p>
+          </details></li>
           <li><details><summary><time datetime="2026-12-07">2026-12-07</time> A humanoid character family for authors (AD05, experimental)</summary>
             <p>An offline tool builds a female character (motion retargeted), mobile male and female versions without finger joints, and an original robot that plays the same motion. Joint limits, anchors and collision shapes are recorded as data, and choosing a variant refuses to drop finger motion silently.</p>
             <p>Limits: anchors, collision shapes, retargeting and joint limits are unreviewed; nothing here solves contact or balance; checked only in headless desktop software graphics.</p>
+          </details></li>
+          <li><details><summary><time datetime="2026-12-07">2026-12-07</time> Motion capture to draft clips (AD08, experimental)</summary>
+            <p>An offline contributor tool turns a permitted video into estimated body landmarks, a draft motion clip, a preview lesson and a private draft record. It is not part of the player. Limits: estimated motion, no hand or finger retargeting, box-limb preview body, no travel; no person has reviewed a captured motion.</p>
+          </details></li>
+          <li><details><summary><time datetime="2026-12-07">2026-12-07</time> Three reusable 3D environments (AD11, experimental)</summary>
+            <p>An authoring tool builds a street with a moving car, a furnished room and a workshop from original Blender geometry and CC0 Poly Haven textures, with asset records and size budgets. No format or player change. All assets are drafts awaiting human review; devices and frame rate were not measured.</p>
           </details></li>
           <li><details><summary><time datetime="2026-12-07">2026-12-07</time> Live cloth can carry a recorded fallback (I09, experimental)</summary>
             <p>A cloth that nobody can manipulate may now include a recording of itself. A player that cannot run it live shows the recording and says so.</p>

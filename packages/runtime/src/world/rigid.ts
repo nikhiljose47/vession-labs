@@ -145,6 +145,9 @@ function checkRotation(c: RigidConfig, ids: Set<string>): string[] {
 }
 
 const unit = (a: V3): V3 => { const l = len(a); return [a[0] / l, a[1] / l, a[2] / l]; };
+/** Fastest a driven hinge turns, rad/s (`<id>.angle`, ADR 0104 amendment). */
+const HINGE_DRIVE_RATE = 2;
+
 /** Moment of inertia about the (unit) hinge axis through the pivot: box about its centre plus the parallel-axis term; a sphere uses 2/5 m r². */
 function hingeInertia(h: HingeSpec): number {
   if (h.inertia !== undefined) return h.inertia;
@@ -240,6 +243,12 @@ export function rigidAdapter(config: RigidConfig): RigidSolver {
       s.s = p; s.v = v;
     }
     for (const c of hinges) {
+      const drive = input[`${c.spec.id}.angle`];
+      if (drive !== undefined) { // a driven angle (host control): inside the limits, at a bounded rate; gravity and torque do not act
+        const goal = Math.min(c.spec.limits[1], Math.max(c.spec.limits[0], drive)), step = HINGE_DRIVE_RATE * h;
+        const th = c.th + Math.min(step, Math.max(-step, goal - c.th));
+        c.w = (th - c.th) / h; c.th = th; continue;
+      }
       const tq = input[`${c.spec.id}.torque`] ?? 0; const a0 = hingeAlpha(c, c.th, c.w, tq);
       let th = c.th + c.w * h + 0.5 * a0 * h * h; const wp = c.w + a0 * h; const a1 = hingeAlpha(c, th, wp, tq); let w = c.w + 0.5 * (a0 + a1) * h; const [lo, hi] = c.spec.limits;
       if (th > hi) { th = hi; if (w > 0) w = c.rest === 0 ? 0 : -c.rest * w; } else if (th < lo) { th = lo; if (w < 0) w = c.rest === 0 ? 0 : -c.rest * w; }

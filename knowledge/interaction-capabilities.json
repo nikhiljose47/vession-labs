@@ -685,9 +685,9 @@
   "spatialLessonCoupling": {
     "status": "IMPLEMENTED",
     "capability": "coupling1",
-    "tested": "Experimental. packages/runtime/test/lesson-coupling.test.ts, world-coupling.test.ts, packages/authoring/test/coupling-asset.test.ts and a headless-Chrome software-WebGL run (docs/amateur/examples/i11-native-browser.mjs, 18 checks). Hardware GPU, touch, mobile speed, screen readers, video export and human visual review NOT RUN.",
-    "what": "Asset kind 8 (vession.coupling1): the lesson declares rigid bodies, arms that follow them and an optional world-coupled cloth; the player runs them on the lesson clock with exact replay. The cloth's listed student inputs work through the host API setClothInput.",
-    "limits": "One-way only (rigid, then arms, then cloth); no reaction forces or finger physics. At most one coupled world per lesson, 10 s per coupled scene, one cloth, four arms. A host must opt in with loadCoupling; otherwise only the lesson's recorded tracks play and the cloth is not shown. No INTERACT mode and no built-in control."
+    "tested": "Experimental. packages/runtime/test/lesson-coupling.test.ts, world-coupling.test.ts, packages/authoring/test/coupling-asset.test.ts and a headless-Chrome software-WebGL run (docs/amateur/examples/i11-native-browser.mjs, 22 checks, including the valve and arm release). Hardware GPU, touch, mobile speed, screen readers, video export and human visual review NOT RUN.",
+    "what": "Asset kind 8 (vession.coupling1): the lesson declares rigid bodies, arms that follow them and an optional world-coupled cloth; the player runs them on the lesson clock with exact replay. The cloth's listed student inputs work through the host API setClothInput. A lesson may list bounded hinge-angle or kinematic-position inputs for setCoupledInput, and let an arm release an unreachable target (couplingrelease event, no re-grip).",
+    "limits": "One-way only (rigid, then arms, then cloth); no reaction forces or finger physics. At most one coupled world per lesson, 10 s per coupled scene, one cloth, four arms. A host must opt in with loadCoupling; otherwise only the lesson's recorded tracks play and the cloth is not shown. A driven hinge turns at most 2 rad/s; no torque control. A released arm returns to the rig's rest pose; the object it held is unaffected. No INTERACT mode and no built-in control, so a host must provide the keyboard route."
   },
   "spatialLiveParticles": {
     "status": "IMPLEMENTED",

@@ -26,7 +26,7 @@ const { destroy, mountPlayer } = vi.hoisted(() => {
   });
   return { destroy, mountPlayer };
 });
-vi.mock('@vession/player', () => ({ mountPlayer, ensureSimulationModule: async () => {} }));
+vi.mock('@vession/player', () => ({ mountPlayer, ensureSimulationModule: async () => {}, prepareLesson: async () => {} }));
 vi.mock('@vession/codec', () => ({ decodeLessonStrict: () => ({}) }));
 
 const routes = vi.fn(async (target, options) => {

@@ -65,6 +65,9 @@ const CSP = [
 function findAsset(sha) {
   const folders = ['local/console/image-assets'];
   try { for (const entry of readdirSync(join(ROOT, 'local'), { withFileTypes: true })) if (entry.isDirectory()) folders.push(`local/${entry.name}/assets`); } catch { /* no local folder yet */ }
+  // exported demo bundles keep their assets one level deeper; cached deformation demos use a flat hash folder
+  try { for (const entry of readdirSync(join(ROOT, 'local/audio/export'), { withFileTypes: true })) if (entry.isDirectory()) folders.push(`local/audio/export/${entry.name}/assets`); } catch { /* no exports yet */ }
+  folders.push('local/deform-assets');
   for (const folder of folders) {
     const path = inside(`${folder}/${sha}`);
     if (path && existsSync(path)) return path;
@@ -536,7 +539,7 @@ function aboutMeta() {
 
 function allowedStatic(pathname) {
   if (pathname === '/node_modules/katex/dist/katex.mjs') return pathname.slice(1);
-  if (/^\/node_modules\/three\/(?:build\/three\.(?:module|core)|examples\/jsm\/(?:environments\/RoomEnvironment|loaders\/GLTFLoader|utils\/BufferGeometryUtils))\.js$/.test(pathname)) return pathname.slice(1); // optional GPU adapter (ADR 0065)
+  if (/^\/node_modules\/three\/(?:build\/three\.(?:module|core)|examples\/jsm\/(?:environments\/RoomEnvironment|loaders\/GLTFLoader|utils\/(?:BufferGeometryUtils|SkeletonUtils)))\.js$/.test(pathname)) return pathname.slice(1); // optional GPU adapter (ADR 0065)
   if (['/apps/console/console.js', '/apps/console/quality-ui.js', '/apps/console/brief-plan.js', '/apps/console/areas.js', '/apps/console/flow.js', '/apps/console/console.css', '/apps/console/about.js', '/apps/console/about.css', '/apps/console/dev/areas.js', '/apps/console/dev/brief-plan.js', '/apps/console/dev/console.css', '/apps/console/dev/console.js', '/apps/console/dev/quality-ui.js'].includes(pathname)) return pathname.slice(1);
   if (/^\/apps\/console\/assets\/(?:0[1-8]-[a-z]+|09-engine-pipeline|10-performance-snapshot|11-roadmap)\.svg$/.test(pathname)) return pathname.slice(1);
   if (/^\/apps\/console\/prompt-kit\/(index\.json|0[1-3]-[A-Z-]+\.md|subjects\/[0-5][0-9]-[a-z-]+\.md)$/.test(pathname)) return pathname.slice(1);

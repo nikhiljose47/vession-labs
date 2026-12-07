@@ -2,7 +2,7 @@
 // Vession Console page. All text from the server or from a lesson is shown with textContent only;
 // nothing is parsed as HTML or evaluated.
 import { decodeLessonStrict } from '@vession/codec';
-import { ensureSimulationModule, mountPlayer } from '@vession/player';
+import { ensureSimulationModule, mountPlayer, prepareLesson } from '@vession/player';
 // Authoring preview: previews any lesson, so it loads the solver module up front (ADR 0070 phase A). The student path loads it only on demand.
 await ensureSimulationModule();
 import { AREAS, areaNote, areaSection } from './areas.js';
@@ -302,7 +302,13 @@ function clearPreview() {
   $('open-player').disabled = true;
 }
 
-function mountPreview(lesson, options = {}, bundle = null) {
+// resolved by the page import map; the name is built so test bundlers do not try to resolve it
+const runtimeModule = (name) => () => import(/* @vite-ignore */ `@vession/runtime/${name}`);
+
+async function mountPreview(lesson, options = {}, bundle = null) {
+  clearPreview();
+  // 3D lessons need their math modules before the player exists; the optional modules below load only if the lesson declares them.
+  await prepareLesson(lesson);
   clearPreview();
   // Local imported pictures, looked up by the hash the lesson declares; the player verifies the bytes.
   const resolveImageAsset = async (id) => {
@@ -311,7 +317,15 @@ function mountPreview(lesson, options = {}, bundle = null) {
     const sha = Array.from(asset.sha256, (b) => b.toString(16).padStart(2, '0')).join('');
     try { return new Uint8Array(await (await api(`/api/image-asset?sha=${sha}`)).arrayBuffer()); } catch { return null; }
   };
-  state.player = mountPlayer($('player'), lesson, { resolveImageAsset, resolveModelAsset: resolveImageAsset, ...options, annotation: true, loadGpu: () => import('@vession/gpu3d'), fullscreenTarget: playerWindow });
+  const needs = new Set(lesson.metadata?.requiredCapabilities ?? []);
+  const modules = {
+    ...(needs.has('deformcache1') ? { loadDeform: runtimeModule('deform') } : {}),
+    ...(needs.has('cloth1') ? { loadCloth: runtimeModule('cloth') } : {}),
+    ...(needs.has('particles1') ? { loadParticles: runtimeModule('particles') } : {}),
+    ...(needs.has('coupling1') ? { loadCoupling: runtimeModule('coupling') } : {}),
+    ...(needs.has('regions1') ? { loadRegions: runtimeModule('regions') } : {}),
+  };
+  state.player = mountPlayer($('player'), lesson, { ...modules, resolveImageAsset, resolveModelAsset: resolveImageAsset, ...options, annotation: true, loadGpu: () => import('@vession/gpu3d'), fullscreenTarget: playerWindow });
   state.previewBundle = bundle;
   groupPlayerControls();
   $('preview-empty').hidden = true;
@@ -702,7 +716,7 @@ async function preview(ref, selection) {
     const blob = await api(`/api/output?ref=${encodeURIComponent(ref)}&kind=ves`);
     const lesson = decodeLessonStrict(new Uint8Array(await blob.arrayBuffer()));
     if (selection !== state.selection) return;
-    mountPreview(lesson);
+    await mountPreview(lesson);
     say('Player ready. Press Play.', 'ok');
   } catch (error) {
     if (selection === state.selection) problem(error.message === 'not compiled yet' ? 'Compile the lesson first.' : error.message);
@@ -1296,7 +1310,7 @@ async function loadExportedAudio(ref, message) {
   if (selection !== state.selection) return;
   if (canonicalHash !== manifest.canonical.sha256 || lessonBytes.length !== manifest.canonical.sizeBytes) throw new Error('Lesson integrity check failed. Export the bundle again.');
   const lesson = decodeLessonStrict(lessonBytes);
-  mountPreview(lesson, { resolveAudioAsset: async id => {
+  await mountPreview(lesson, { resolveAudioAsset: async id => {
     const asset = manifest.assets.find(a => a.id === id); if (!asset) return null;
     const bytes = await bundleFile(`assets/${asset.sha256}`, ref);
     const hash = Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', bytes)), b => b.toString(16).padStart(2, '0')).join('');
@@ -1803,7 +1817,7 @@ async function imageRun(save) {
     imageSay(`${r.applied}: ${r.editableCount} editable shape(s), picture layer ${r.residualRaster ? 'yes' : 'no'}.${reply.ref ? ` Imported as ${reply.ref} (draft, not reviewed).` : ''}`);
     $('image-warnings').replaceChildren(...r.warnings.map((w) => { const li = document.createElement('li'); li.textContent = w; return li; }));
     if (reply.ref) { await refreshLessons(reply.ref); await openLesson(reply.ref); }
-    mountPreview(decodeLessonStrict(Uint8Array.from(atob(reply.ves), (c) => c.charCodeAt(0))));
+    await mountPreview(decodeLessonStrict(Uint8Array.from(atob(reply.ves), (c) => c.charCodeAt(0))));
     if (!reply.ref) $('win-name').textContent = 'Player - image preview (not imported)';
   } catch (error) { imageSay(error.message); }
 }

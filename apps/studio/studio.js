@@ -1,5 +1,5 @@
 import { decodeLessonStrict } from '@vession/codec';
-import { ensureSimulationModule, mountPlayer } from '@vession/player';
+import { ensureSimulationModule, mountPlayer, prepareLesson } from '@vession/player';
 // Authoring preview: previews any lesson, so it loads the solver module up front (ADR 0070 phase A). The student path loads it only on demand.
 await ensureSimulationModule();
 
@@ -107,7 +107,7 @@ async function compileNow(fresh = false) {
   state.source = parseSource();
   if (!result.ves) { say('Not valid yet; the preview shows the last valid version.'); return; }
   state.ves = Uint8Array.from(atob(result.ves), (c) => c.charCodeAt(0));
-  try { state.lesson = decodeLessonStrict(state.ves); } catch (error) { say(`Compiled but could not be decoded: ${error.message}`); return; }
+  try { state.lesson = decodeLessonStrict(state.ves); await prepareLesson(state.lesson); } catch (error) { say(`Compiled but could not be decoded: ${error.message}`); return; }
   mount(fresh ? 0 : state.tick);
   say(`Valid · ${state.ves.length} bytes`);
 }

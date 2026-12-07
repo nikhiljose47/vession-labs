@@ -1,13 +1,18 @@
 /** I04 — in-house bounded rigid-body adapter (owner decision 2026-12-06: no Rapier/WASM, no new dependency). A deterministic fixed-step FamilyAdapter
  *  behind the F04/F05 world contract: no clock, no RAF, no DOM; reached only through `@vession/runtime/world`, never the runtime barrel.
  *
- *  Declared validity (do not exceed): bodies are spheres or AXIS-ALIGNED boxes; dynamic bodies translate only (no contact torque, no rolling);
+ *  TWO PATHS. By default (below) dynamic bodies only translate. With `rotation: true` the six-degree-of-freedom path in rigid-rotation.ts runs
+ *  instead (ADR 0105); the default path's results are unchanged by it.
+ *
+ *  Declared validity of the default path (do not exceed): bodies are spheres or AXIS-ALIGNED boxes; dynamic bodies translate only (no contact torque, no rolling);
  *  box-box contact uses AABB overlap. A hinged or slid body is a 1-DOF constrained body and does not collide (its limits are its only contact).
  *  Holding (ADR 0101): a dynamic body given input `<id>.hold` = 1 with `<id>.px/py/pz` moves like a kinematic body for that step (it pushes, nothing pushes it);
  *  the first step without `hold` releases it and it keeps the velocity of its last held step. `hold` must be supplied on every held step.
  *  Integration is velocity Verlet (exact for constant acceleration); contacts are position correction plus sequential impulses with Coulomb friction; restitution of a pair is the larger of the two.
  *  No engineering load-rating or vehicle-safety claim. Units: SI (m, kg, s, rad); +y up. */
 import { IDENTITY, WORLD_CONVENTION, rotate } from './coordinator.js';
+import { rotationalRigidAdapter } from './rigid-rotation.js';
+import type { Quat, RigidShape } from './rigid-geometry.js';
 import { ADAPTER_INTERFACE_VERSION, MAX_COORD, type AdapterSnapshot, type FamilyDescriptor, type FrameOutput, type QualityRequest, type RigidAdapter, type Transform, type WorldState, AdapterUnavailable } from './contract.js';
 
 export const RIGID_SOLVER_VERSION = 2;
@@ -15,11 +20,13 @@ export const RIGID_LIMITS = { maxBodies: 64, maxConstraints: 16, maxEvents: 4096
 type V3 = [number, number, number];
 const ID_RE = /^[\w.@:-]{1,80}$/;
 
-export type RigidShape = { kind: 'box'; half: V3 } | { kind: 'sphere'; radius: number };
+export type { Quat, RigidShape };
 export type BodyMode = 'static' | 'kinematic' | 'dynamic';
 export interface RigidBodySpec {
   id: string; mode: BodyMode; shape: RigidShape; position: V3; velocity?: V3;
   /** kg; required and > 0 for dynamic bodies */ mass?: number; friction?: number; restitution?: number;
+  /** rotation path only: starting orientation as a unit quaternion [x, y, z, w] */ orientation?: Quat;
+  /** rotation path only: rad/s, world frame */ angularVelocity?: V3;
   /** collision layer index 0..31 (default 0) */ layer?: number; /** bit mask of layers this body collides with (default all) */ mask?: number;
 }
 /** 1-DOF rotation about `axis` through `pivot`. The body centre sits at `offset` (world frame, axis-aligned box at angle 0). */
@@ -28,12 +35,28 @@ export interface HingeSpec {
 }
 /** 1-DOF translation along `axis`; `anchor` is the body centre at s = 0. */
 export interface SliderSpec { id: string; shape: RigidShape; mass: number; anchor: V3; axis: V3; limits: [number, number]; offset?: number; limitRestitution?: number }
+/** Rotation path only. Joins body `b` to body `a` (omit `a` to join it to the world). `anchor` and `axis` are in the world frame at the start;
+ *  the hinge angle and slider offset are zero there. `limits` are radians (inside +-pi) or metres; `motor.maxForce` is N m or N. */
+export interface JointSpec {
+  id: string; kind: 'fixed' | 'hinge' | 'slider'; a?: string; b: string; anchor: V3; axis?: V3; limits?: [number, number];
+  motor?: { speed: number; maxForce: number }; /** let the two joined bodies collide with each other (default false) */ collide?: boolean;
+}
 export interface RigidConfig {
+  /** enables rotation: torque, inertia, rolling, oriented boxes and joints (ADR 0105) */ rotation?: boolean;
+  joints?: JointSpec[]; /** rotation path only: minimum substeps per step (default 2) and spin limit in rad/s (default 60) */ substeps?: number; maxSpin?: number;
   bodies: RigidBodySpec[]; hinges?: HingeSpec[]; sliders?: SliderSpec[]; gravity?: V3; fixedDt?: number; maxSpeed?: number; iterations?: number; restThreshold?: number;
 }
 export interface ContactEvent { step: number; type: 'contact-begin' | 'contact-end'; a: string; b: string; /** approach speed along the normal at first contact (begin only) */ speed: number }
-export interface PickProxy { id: string; kind: 'box' | 'sphere'; center: V3; half?: V3; radius?: number; mode: BodyMode | 'hinge' | 'slider' }
+export interface PickProxy { id: string; kind: 'box' | 'sphere'; center: V3; half?: V3; radius?: number; mode: BodyMode | 'hinge' | 'slider'; orientation?: Quat }
 export interface RigidStats { maxPenetration: number; steps: number; events: number }
+/** How far a joint is from its constraint: `position` is the hinge angle or slider offset, `error` metres, `angleError` radians. */
+export interface JointState { id: string; kind: JointSpec['kind']; position: number; error: number; angleError: number }
+export type RigidSolver = RigidAdapter & {
+  step(fixedDt: number, input: Readonly<Record<string, number>>): FrameOutput;
+  events(): ContactEvent[]; stats(): RigidStats; pickProxies(): PickProxy[]; pick(origin: V3, dir: V3): { id: string; distance: number } | null;
+  /** rotation path only */ motion?(id: string): { velocity: V3; angularVelocity: V3 };
+  /** rotation path only */ joints?(): JointState[];
+};
 
 const fin = (n: unknown): n is number => typeof n === 'number' && Number.isFinite(n);
 const fin3 = (v: readonly number[] | undefined): boolean => v !== undefined && v.length === 3 && v.every(fin) && v.every((x) => Math.abs(x) <= MAX_COORD);
@@ -86,6 +109,38 @@ export function validateRigidConfig(c: RigidConfig): string[] {
     if (!fin3(s.anchor)) e.push(`${s.id}: anchor must be finite`);
     if (s.offset !== undefined && (!fin(s.offset) || (s.limits && (s.offset < s.limits[0] || s.offset > s.limits[1])))) e.push(`${s.id}: initial offset must lie inside its limits`);
   }
+  e.push(...checkRotation(c, ids));
+  return e;
+}
+
+/** Rules for the rotation path; on the default path its fields are refused rather than silently ignored. */
+function checkRotation(c: RigidConfig, ids: Set<string>): string[] {
+  const e: string[] = []; const joints = c.joints ?? [];
+  if (c.rotation !== true) {
+    if (c.rotation !== undefined && c.rotation !== false) e.push('rotation must be true or false');
+    if (c.joints !== undefined || c.substeps !== undefined || c.maxSpin !== undefined || c.bodies.some((b) => b.orientation !== undefined || b.angularVelocity !== undefined)) e.push('joints, substeps, maxSpin, orientation and angularVelocity need rotation: true');
+    return e;
+  }
+  if (c.hinges?.length || c.sliders?.length) e.push('with rotation: true use joints, not hinges or sliders');
+  if (joints.length > RIGID_LIMITS.maxConstraints) return [`more than ${RIGID_LIMITS.maxConstraints} constraints`];
+  if (c.substeps !== undefined && !(Number.isInteger(c.substeps) && c.substeps >= 1 && c.substeps <= RIGID_LIMITS.maxSubsteps)) e.push(`substeps must be an integer in 1..${RIGID_LIMITS.maxSubsteps}`);
+  if (c.maxSpin !== undefined && !(fin(c.maxSpin) && c.maxSpin > 0 && c.maxSpin <= 200)) e.push('maxSpin must be in (0, 200]');
+  for (const b of c.bodies) {
+    if (b.orientation !== undefined && !(b.orientation.length === 4 && b.orientation.every(fin) && Math.abs(Math.hypot(...b.orientation) - 1) < 1e-6)) e.push(`${b.id}: orientation must be a unit quaternion`);
+    if (b.angularVelocity !== undefined && (!fin3(b.angularVelocity) || len(b.angularVelocity) > (c.maxSpin ?? 60))) e.push(`${b.id}: angularVelocity must be finite and within maxSpin`);
+  }
+  const bodies = new Map(c.bodies.map((b) => [b.id, b]));
+  for (const j of joints) {
+    if (!ID_RE.test(j.id) || ids.has(j.id)) e.push(`bad or duplicate joint id ${String(j.id).slice(0, 20)}`); ids.add(j.id);
+    if (j.kind !== 'fixed' && j.kind !== 'hinge' && j.kind !== 'slider') e.push(`${j.id}: unsupported joint (only fixed, hinge and slider)`);
+    if (bodies.get(j.b)?.mode !== 'dynamic') e.push(`${j.id}: b must be a dynamic body`);
+    if (j.a !== undefined && (!bodies.has(j.a) || j.a === j.b)) e.push(`${j.id}: a must be another body, or omitted for the world`);
+    if (!fin3(j.anchor)) e.push(`${j.id}: anchor must be finite`);
+    if (j.kind !== 'fixed' && (!fin3(j.axis) || len(j.axis as V3) < 1e-9)) e.push(`${j.id}: axis must be finite and non-zero`);
+    if (j.limits !== undefined && !(fin(j.limits[0]) && fin(j.limits[1]) && j.limits[0] <= 0 && j.limits[1] >= 0 && (j.kind !== 'hinge' || (j.limits[0] > -3.1 && j.limits[1] < 3.1)))) e.push(`${j.id}: limits must be finite, include 0 and, for a hinge, lie inside +-3.1 rad`);
+    if (j.motor !== undefined && !(fin(j.motor.speed) && fin(j.motor.maxForce) && j.motor.maxForce >= 0 && j.motor.maxForce <= 1e9)) e.push(`${j.id}: motor needs a finite speed and maxForce >= 0`);
+    if (j.kind === 'fixed' && (j.limits || j.motor)) e.push(`${j.id}: a fixed joint has no limits or motor`);
+  }
   return e;
 }
 
@@ -130,10 +185,12 @@ function contact(a: RigidShape, pa: V3, b: RigidShape, pb: V3): Contact | null {
   return { nx: n[0], ny: n[1], nz: n[2], depth: best };
 }
 
-export function rigidAdapter(config: RigidConfig): RigidAdapter & { events(): ContactEvent[]; stats(): RigidStats; pickProxies(): PickProxy[]; pick(origin: V3, dir: V3): { id: string; distance: number } | null } {
+export function rigidAdapter(config: RigidConfig): RigidSolver {
   const problems = validateRigidConfig(config); // budgets and validity first: nothing is allocated on failure
   if (problems.length) throw new Error(`rigid config rejected: ${problems.slice(0, 4).join('; ')}`);
-  const g: V3 = [...(config.gravity ?? WORLD_CONVENTION.gravity)] as V3; const dt = config.fixedDt ?? 1 / 60; const maxSpeed = config.maxSpeed ?? 50;
+  const g: V3 = [...(config.gravity ?? WORLD_CONVENTION.gravity)] as V3;
+  if (config.rotation) return rotationalRigidAdapter(config, g);
+  const dt = config.fixedDt ?? 1 / 60; const maxSpeed = config.maxSpeed ?? 50;
   const iters = config.iterations ?? 4; const restThr = config.restThreshold ?? 0.5;
   const bodies: Body[] = [...config.bodies].sort((a, b) => (a.id < b.id ? -1 : 1)).map((s) => ({
     spec: s, inv: s.mode === 'dynamic' ? 1 / (s.mass as number) : 0, p: [...s.position] as V3, v: [...(s.mode === 'static' ? [0, 0, 0] : (s.velocity ?? [0, 0, 0]))] as V3,
@@ -317,5 +374,5 @@ export function rigidAdapter(config: RigidConfig): RigidAdapter & { events(): Co
       return best;
     },
   };
-  return api as ReturnType<typeof rigidAdapter>;
+  return api as RigidSolver;
 }

@@ -323,6 +323,10 @@
 
         <h3>Timeline</h3>
         <ol class="timeline">
+          <li><details><summary><time datetime="2026-12-07">2026-12-07</time> 3D bodies can now tumble, roll and swing on joints (I04, experimental)</summary>
+            <p>The developer-side physics solver now turns objects: boxes topple and settle, balls roll, an off-centre hit spins a bar, and hinges, sliders and fixed joints connect parts, including a motor-driven crank and piston. Motion is recorded into the lesson when it is built.</p>
+            <p><strong>Limits.</strong> Boxes and spheres only; stable stacks up to 8 equal boxes; a lesson cannot yet run this rotation live. A visual approximation, not engineering analysis. Checked by unit tests and a headless browser with a software GPU; devices and a person judging the motion are NOT RUN. ADR 0105.</p>
+          </details></li>
           <li><details><summary><time datetime="2026-12-07">2026-12-07</time> A lesson file can carry its own coupled 3D world (I11, experimental)</summary>
             <p>Rigid bodies, arms that follow them and a cloth now run live from the lesson itself, with the same result after any rewind. Players without this support show the lesson's recorded motion and say so.</p>
             <p><strong>Limits.</strong> One-way influence only, at most 10 seconds per coupled scene, and the cloth is not shown without live support. Checked in a headless browser with a software GPU; devices and a person judging the motion are NOT RUN. ADR 0104.</p>

@@ -123,7 +123,7 @@ Full check on the consolidated tree: 1738 tests passed, 1 skipped, catalog 50/50
 | I01 | COMPLETE | verified | none |
 | I02 | COMPLETE | verified | none |
 | I03 | COMPLETE | bundler graph, cold headless network | none |
-| I04 | PARTIAL | 34/34 proof, vitest | translation-only box/sphere solver; drop, slider and door never watched in a browser |
+| I04 | PARTIAL | 34/34 proof, vitest, rotation demo watched headless | boxes and spheres; rotation is authoring-time only, not live from a lesson (ADR 0105); person and devices NOT RUN |
 | I05 | IMPLEMENTED | 45/45 proof, vitest, mechanism plays | vehicle never watched in a browser |
 | I06 | IMPLEMENTED | 36/36 proof, vitest | schematic figure; retarget not visually reviewed |
 | I07 | COMPLETE (bounded) | vitest, headless playback | human review |
@@ -164,3 +164,7 @@ Tour on this desktop, headless Edge and Chrome with a software GPU: mount 1.1-1.
 ## I11 native coupling (2026-12-07)
 
 Asset kind 8 `vession.coupling1`, capability `coupling1`, module `@vession/runtime/coupling`, player `loadCoupling` (ADR 0104; owner-approved wire change). Demo builder `lessons/catalog/build-coupled-world-demo.mjs`. Desktop headless: snapshot 16-53 KB, seek 0 to 55 in 7-82 ms. NOT RUN: devices, hardware GPU, human review, video export.
+
+## I04 rotation (2026-12-07, branch `i04-rotation`, experimental)
+
+`rigid.ts` with `rotation: true`: orientation, inertia, oriented box/sphere contact and fixed, hinge and slider joints (ADR 0105; no wire change). Demo `lessons/catalog/build-rigid-rotation-demo.mjs`, `?bundle=rigid-rotation`; browser captures `docs/amateur/examples/i04-rotation-browser.mjs`. NOT RUN: devices, hardware GPU, human review. Open: allowing the rotation keys in `coupling1` (lesson-format decision).

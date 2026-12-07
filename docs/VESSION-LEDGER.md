@@ -123,7 +123,7 @@ Full check on the consolidated tree: 1738 tests passed, 1 skipped, catalog 50/50
 | I01 | COMPLETE | verified | none |
 | I02 | COMPLETE | verified | none |
 | I03 | COMPLETE | bundler graph, cold headless network | none |
-| I04 | PARTIAL | 34/34 proof, vitest, rotation demo watched headless | boxes and spheres; rotation is authoring-time only, not live from a lesson (ADR 0105); person and devices NOT RUN |
+| I04 | IMPLEMENTED (experimental, bounded) | 34/34 proof, vitest, rotation demo in headless software WebGL (ADR 0105) | recorded playback only (live rotation deferred to Advanced AD03); limits below; devices and human review NOT RUN |
 | I05 | IMPLEMENTED | 45/45 proof, vitest, mechanism plays | vehicle never watched in a browser |
 | I06 | IMPLEMENTED | 36/36 proof, vitest | schematic figure; retarget not visually reviewed |
 | I07 | COMPLETE (bounded) | vitest, headless playback | human review |
@@ -143,7 +143,7 @@ Full check on the consolidated tree: 1738 tests passed, 1 skipped, catalog 50/50
 | G01 prerequisite | PASS | ADRs 0087-0102 |
 | G02 compatibility | PASS | goldens and capability refusal in the check |
 | G03 selective route | PASS | |
-| G04 rigid | PASS (bounded) | vehicle not watched |
+| G04 rigid | PASS (bounded) | rotation recorded, not live; vehicle not watched |
 | G05 articulated | PASS (bounded) | prepared two-turn solve, not a solver |
 | G06 deformable | PARTIAL | live particles now have a cached fallback; live cloth does not |
 | G07 coupled | PASS (headless) | native lesson-declared coupling and recorded alternative; ADR 0104 |
@@ -165,6 +165,18 @@ Tour on this desktop, headless Edge and Chrome with a software GPU: mount 1.1-1.
 
 Asset kind 8 `vession.coupling1`, capability `coupling1`, module `@vession/runtime/coupling`, player `loadCoupling` (ADR 0104; owner-approved wire change). Demo builder `lessons/catalog/build-coupled-world-demo.mjs`. Desktop headless: snapshot 16-53 KB, seek 0 to 55 in 7-82 ms. NOT RUN: devices, hardware GPU, human review, video export.
 
-## I04 rotation (2026-12-07, branch `i04-rotation`, experimental)
+## I04 rotation (2026-12-07, merged into main from `c9a3f23`, experimental)
 
-`rigid.ts` with `rotation: true`: orientation, inertia, oriented box/sphere contact and fixed, hinge and slider joints (ADR 0105; no wire change). Demo `lessons/catalog/build-rigid-rotation-demo.mjs`, `?bundle=rigid-rotation`; browser captures `docs/amateur/examples/i04-rotation-browser.mjs`. NOT RUN: devices, hardware GPU, human review. Open: allowing the rotation keys in `coupling1` (lesson-format decision).
+`rigid.ts` with `rotation: true`: orientation, inertia, oriented box/sphere contact and fixed, hinge and slider joints (ADR 0105; no wire change). Demo `lessons/catalog/build-rigid-rotation-demo.mjs`, `?bundle=rigid-rotation`; browser captures `docs/amateur/examples/i04-rotation-browser.mjs`. `npm run check` on that commit, before the merge (fast-forward, same tree): exit 0, 1796 passed, 1 skipped.
+
+Limits (one desktop, 60 Hz, 12 iterations; not device figures):
+- Stacking: 8 equal boxes stay put for 20 s; 10 drift and fall. No sleeping.
+- Mass ratio: up to 50:1 rests correctly; 200:1 fails.
+- Joints: worst hinge-chain gap 1.6 mm at 4 links, 3.1 mm at 8, 6.9 mm at 16. Limits are inelastic.
+- Performance: a 64-body pile costs 10.7 ms per step (snapshot 54 KB); too slow to run live on a phone.
+- Colliders: spheres and boxes only; no capsule, convex or mesh. No continuous collision detection (at most 8 substeps), no rolling resistance.
+- Determinism across JavaScript engines NOT RUN.
+
+Owner decision (2026-12-07): Intermediate keeps this solver and recorded playback; `coupling1` is not extended for live rotation. Live rotational dynamics and the evaluation of Rapier or another mature physics library belong to Advanced AD03.
+
+NOT RUN: devices, hardware GPU, human review.

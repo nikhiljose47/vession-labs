@@ -16,6 +16,9 @@ The adapter contract is the seam if that changes.
 No wire, opcode, schema, player, registry or capability change. A lesson's `coupling1` asset cannot switch rotation on: `coupling.ts`
 refuses the new keys, and allowing them is a separate lesson-format decision.
 
+**Owner decision, 2026-12-07.** Intermediate keeps this solver and recorded playback. Live rotation in `coupling1`, and the evaluation of Rapier
+or another mature library, are deferred to Advanced AD03.
+
 **How lessons show it.** Solved at build time and recorded into ordinary tracks (ADR 0096):
 `lessons/catalog/build-rigid-rotation-demo.mjs` (falling boxes, rolling ball, off-centre hit, hinged door, crank and piston).
 

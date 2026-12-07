@@ -1,0 +1,190 @@
+{
+ "schema": "vession.capture-rig-map/1",
+ "note": "AD08-owned. Role names are AD05's camelCase names; `aliases` lists the names the profile on main still uses, until AD05 is merged. Parents cover the body joints the capture drives (fingers other than the middle base are left out). maxDegrees is an authoring clamp on the rotation from rest, not an anatomical measurement.",
+ "profile": "knowledge/characters/humanoid-ubc65.rig.json",
+ "parents": {
+  "root": null,
+  "pelvis": "root",
+  "spine_01": "pelvis",
+  "spine_02": "spine_01",
+  "spine_03": "spine_02",
+  "neck_01": "spine_03",
+  "Head": "neck_01",
+  "clavicle_l": "spine_03",
+  "upperarm_l": "clavicle_l",
+  "lowerarm_l": "upperarm_l",
+  "hand_l": "lowerarm_l",
+  "middle_01_l": "hand_l",
+  "clavicle_r": "spine_03",
+  "upperarm_r": "clavicle_r",
+  "lowerarm_r": "upperarm_r",
+  "hand_r": "lowerarm_r",
+  "middle_01_r": "hand_r",
+  "thigh_l": "pelvis",
+  "calf_l": "thigh_l",
+  "foot_l": "calf_l",
+  "ball_l": "foot_l",
+  "thigh_r": "pelvis",
+  "calf_r": "thigh_r",
+  "foot_r": "calf_r",
+  "ball_r": "foot_r"
+ },
+ "bases": [
+  {
+   "role": "hips",
+   "side": [
+    "hipL",
+    "hipR"
+   ],
+   "restSide": [
+    "thighL",
+    "thighR"
+   ],
+   "maxDegrees": 100
+  },
+  {
+   "role": "chest",
+   "side": [
+    "shoulderL",
+    "shoulderR"
+   ],
+   "restSide": [
+    "upperArmL",
+    "upperArmR"
+   ],
+   "maxDegrees": 60
+  }
+ ],
+ "swings": [
+  {
+   "role": "neck",
+   "from": "midShoulder",
+   "to": "midEar",
+   "child": "head",
+   "maxDegrees": 50
+  },
+  {
+   "role": "upperArmL",
+   "from": "shoulderL",
+   "to": "elbowL",
+   "child": "forearmL",
+   "maxDegrees": 175
+  },
+  {
+   "role": "forearmL",
+   "from": "elbowL",
+   "to": "wristL",
+   "child": "handL",
+   "maxDegrees": 150
+  },
+  {
+   "role": "handL",
+   "from": "wristL",
+   "to": "indexL",
+   "child": "middle1L",
+   "maxDegrees": 70
+  },
+  {
+   "role": "upperArmR",
+   "from": "shoulderR",
+   "to": "elbowR",
+   "child": "forearmR",
+   "maxDegrees": 175
+  },
+  {
+   "role": "forearmR",
+   "from": "elbowR",
+   "to": "wristR",
+   "child": "handR",
+   "maxDegrees": 150
+  },
+  {
+   "role": "handR",
+   "from": "wristR",
+   "to": "indexR",
+   "child": "middle1R",
+   "maxDegrees": 70
+  },
+  {
+   "role": "thighL",
+   "from": "hipL",
+   "to": "kneeL",
+   "child": "shinL",
+   "maxDegrees": 130
+  },
+  {
+   "role": "shinL",
+   "from": "kneeL",
+   "to": "ankleL",
+   "child": "footL",
+   "maxDegrees": 150
+  },
+  {
+   "role": "footL",
+   "from": "ankleL",
+   "to": "toeL",
+   "child": "toeL",
+   "maxDegrees": 60
+  },
+  {
+   "role": "thighR",
+   "from": "hipR",
+   "to": "kneeR",
+   "child": "shinR",
+   "maxDegrees": 130
+  },
+  {
+   "role": "shinR",
+   "from": "kneeR",
+   "to": "ankleR",
+   "child": "footR",
+   "maxDegrees": 150
+  },
+  {
+   "role": "footR",
+   "from": "ankleR",
+   "to": "toeR",
+   "child": "toeR",
+   "maxDegrees": 60
+  }
+ ],
+ "landmarks": {
+  "earL": 7,
+  "earR": 8,
+  "shoulderL": 11,
+  "shoulderR": 12,
+  "elbowL": 13,
+  "elbowR": 14,
+  "wristL": 15,
+  "wristR": 16,
+  "indexL": 19,
+  "indexR": 20,
+  "hipL": 23,
+  "hipR": 24,
+  "kneeL": 25,
+  "kneeR": 26,
+  "ankleL": 27,
+  "ankleR": 28,
+  "toeL": 31,
+  "toeR": 32
+ },
+ "aliases": {
+  "hips": "pelvis",
+  "upperArmL": "upperArm_l",
+  "forearmL": "foreArm_l",
+  "handL": "hand_l",
+  "thighL": "thigh_l",
+  "shinL": "shin_l",
+  "footL": "foot_l",
+  "toeL": "toe_l",
+  "middle1L": "finger_middle_01_l",
+  "upperArmR": "upperArm_r",
+  "forearmR": "foreArm_r",
+  "handR": "hand_r",
+  "thighR": "thigh_r",
+  "shinR": "shin_r",
+  "footR": "foot_r",
+  "toeR": "toe_r",
+  "middle1R": "finger_middle_01_r"
+ }
+}

@@ -80,6 +80,8 @@ export interface GpuRendererOptions {
   onModelChange?: () => void;
   /** Receives one short sentence when a model or deforming mesh is refused. */
   onWarning?: (message: string) => void;
+  /** The browser took the graphics context away. The canvas stays blank from now on, so the host should draw something else. */
+  onContextLost?: () => void;
 }
 
 /** True when this document can make a WebGL2 context. Cheap and without side effects on the page. */
@@ -155,6 +157,8 @@ export class GpuSpatialRenderer {
   private readonly sections = new Map<number, Mesh>();
   private readonly highlights = new Map<number, MeshPhysicalMaterial>();
   private disposed = false;
+  private onContextLost: (() => void) | undefined;
+  private readonly contextLost = (): void => { if (!this.disposed) this.onContextLost?.(); };
   private readonly atmosphere: Atmosphere;
   private readonly clouds: ParticleClouds;
   private readonly studio: (typeof LIGHTING)[GpuLighting];
@@ -172,6 +176,7 @@ export class GpuSpatialRenderer {
 
   constructor(host: HTMLElement, options: GpuRendererOptions = {}) {
     this.deformation = options.deformation; this.media = options.media; this.onWarning = options.onWarning;
+    this.onContextLost = options.onContextLost;
     const doc = host.ownerDocument;
     const light = LIGHTING[options.lighting ?? 'studio'];
     this.studio = light;
@@ -182,6 +187,7 @@ export class GpuSpatialRenderer {
     this.canvas.className = 'vp-gpu-canvas';
     this.canvas.setAttribute('aria-hidden', 'true');
     this.canvas.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;display:block;pointer-events:none';
+    this.canvas.addEventListener('webglcontextlost', this.contextLost);
     this.renderer = new WebGLRenderer({ canvas: this.canvas, antialias: true, alpha: true, powerPreference: 'high-performance', preserveDrawingBuffer: false });
     this.renderer.outputColorSpace = SRGBColorSpace;
     this.renderer.toneMapping = ACESFilmicToneMapping;
@@ -695,6 +701,7 @@ export class GpuSpatialRenderer {
   dispose(): void {
     if (this.disposed) return;
     this.disposed = true;
+    this.canvas.removeEventListener('webglcontextlost', this.contextLost);
     for (const id of [...this.sections.keys()]) this.dropCap(id);
     for (const material of this.highlights.values()) material.dispose();
     for (const [id, placed] of [...this.objects]) this.release(id, placed);

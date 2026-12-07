@@ -37,6 +37,17 @@ for (const name of BUNDLES) {
     check('2D lesson fetches no 3D, physics, cloth or deformation module', heavy.length === 0, heavy.join(' '));
   }
 }
+// Context loss: the player must fall back to the vector picture, not leave the 3D area blank.
+await s.navigate('http://127.0.0.1:4173/?bundle=i15-2-rotation-3d');
+for (let i = 0; i < 30 && !(await ev('!!document.querySelector(".vp-gpu-canvas")')); i++) await sleep(1000);
+await sleep(4000); await seek(0.5);
+const surfaces = () => ev('document.querySelectorAll("#player svg path, #player svg polygon").length');
+const before = await surfaces();
+await s.evaluate('document.querySelector(".vp-gpu-canvas").getContext("webgl2").getExtension("WEBGL_lose_context").loseContext()');
+await sleep(2000);
+const lost = await ev('({canvas: !!document.querySelector(".vp-gpu-canvas"), errors: (window.__assetErrors ?? []).map((e) => e.message)})');
+const after = await surfaces();
+check('context loss falls back to the vector picture and says so', before >= 0 && after > before && !lost.canvas && lost.errors.some((m) => /context was lost/.test(m)), `vector shapes ${before} -> ${after}; ${lost.errors.join(' | ')}`);
 await s.close();
 writeFileSync('local/i16/report.json', JSON.stringify(report, null, 1) + '\n');
 console.log(`\n${results.filter(Boolean).length} pass / ${results.filter((r) => !r).length} fail`);

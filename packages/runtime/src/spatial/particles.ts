@@ -41,7 +41,8 @@ export function spatialParticlesAt(spatial: SpatialState, tick: number, options:
   for (const e of emitters) {
     for (let o = spatial.objects.get(e.targetId); o && !chain.has(o.id); o = spatial.objects.get(o.parent)) chain.set(o.id, o);
   }
-  const followed: SpatialState = { ...spatial, objects: chain, tracks: spatial.tracks.filter((t) => chain.has(t.targetId)), labels: [] };
+  // Posing needs parents before children (declaration order); the chain above was collected child first.
+  const followed: SpatialState = { ...spatial, objects: new Map([...chain].sort((a, b) => a[1].order - b[1].order)), tracks: spatial.tracks.filter((t) => chain.has(t.targetId)), labels: [] };
   const worldAt = (at: number): Map<number, Mat4> => {
     let world = poses.get(at);
     if (!world) { world = worldMatrices(sampleSpatial(followed, at)); poses.set(at, world); }

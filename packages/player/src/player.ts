@@ -75,7 +75,7 @@ export interface ClothModuleLike {
 export interface GpuModuleLike {
   gpuAvailable(doc: Document): boolean;
   GpuSpatialRenderer: new (host: HTMLElement, options: {
-    adaptive?: boolean; deformation?: DeformationSourceLike; media?: Pick<Particles.LiveParticleRegistry, 'owns' | 'groupsAt'>; resolveModel?: (assetIndex: number) => Promise<Uint8Array | null>; onModelChange?: () => void; onWarning?: (message: string) => void;
+    adaptive?: boolean; deformation?: DeformationSourceLike; media?: Pick<Particles.LiveParticleRegistry, 'owns' | 'groupsAt'>; resolveModel?: (assetIndex: number) => Promise<Uint8Array | null>; onModelChange?: () => void; onWarning?: (message: string) => void; onContextLost?: () => void;
   }) => GpuRendererLike;
 }
 
@@ -896,6 +896,11 @@ export class VessionPlayer {
             media: this.mediaSource,
             onModelChange: () => this.drawCurrent(),
             onWarning: (message) => this.dispatch('asseterror', { message }),
+            onContextLost: () => {
+              if (this.destroyed) return;
+              this.failGpu();
+              this.dispatch('asseterror', { message: 'The graphics context was lost: showing the simplified 3D picture.' });
+            },
           });
           this.gpuState = 'ready';
           this.spatialControls.setGpuState('available');
@@ -928,12 +933,18 @@ export class VessionPlayer {
       });
       this.stage.classList.add('vp-gpu');
     } catch {
-      this.gpuState = 'failed';
-      this.spatialControls.setGpuState('unavailable');
-      this.stage.classList.remove('vp-gpu');
-      this.disposeGpu();
-      this.drawCurrent(); // the vector surfaces were left out of this frame
+      this.failGpu();
     }
+  }
+
+  /** Give up GPU drawing for this player and redraw with the vector picture. */
+  private failGpu(): void {
+    this.gpuState = 'failed';
+    this.spatialControls.setGpuState('unavailable');
+    this.stage.classList.remove('vp-gpu');
+    this.disposeGpu();
+    this.setPreparing(false);
+    this.drawCurrent(); // the vector surfaces were left out of the last frame
   }
 
   /** Every model any scene places, read from the lesson itself, plus its sky pictures. */

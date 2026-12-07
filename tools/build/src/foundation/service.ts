@@ -10,6 +10,7 @@ import { AuthError, UserRegistry, type AuthProvider } from './auth.js';
 import { KINDS, type KnowledgeRecord, completeness, publicProjection, validateRecord , mapToRuntime } from './knowledge.js';
 import { MAX_IMPORT_ROWS, approvalStats, checkImportRows, computeMetrics, correctionList, workQueue, diffRecords, diffRights, kindGuidance, providersOk, validAssignment, FORM_TEMPLATES, MAX_REVIEW_MINUTES, reviewEffort, similarRecords, type Assignment, type EffortEntry } from './studio-ops.js';
 import { appendFileSync } from 'node:fs';
+import { BusyError, withDirLock } from './lock.js';
 import { checkCorrectionInput, requestDigest, retrieveForRequest, SYNTHETIC_TAG } from './retrieval.js';
 import { buildDatasetManifest } from './dataset.js';
 import { groundRequest, PURPOSES, RetrievalIndex, type Purpose } from './graph-retrieval.js';
@@ -96,6 +97,7 @@ export class IntelService {
     try { return this.dispatch(this.localActor(actorHeader), method, path, query, body); } catch (e) { return this.fail(e); }
   }
   private fail(e: unknown): Reply {
+    if (e instanceof BusyError) return bad(e.message, 503);
     if (e instanceof AuthError) return bad(`${e.code}: ${e.message}`, e.status);
     if (e instanceof StoreError) return bad(`${e.code}: ${e.message}`, e.code === 'forbidden' || e.code === 'self-review' || e.code === 'specialist' ? 403 : e.code === 'unauthenticated' ? 401 : e.code === 'stale' ? 409 : e.code === 'not-found' ? 404 : 400);
     if (e instanceof AssetError) return bad(`${e.code}: ${e.message}`, e.code === 'forbidden' || e.code === 'self-review' ? 403 : e.code === 'not-found' ? 404 : 400);
@@ -129,6 +131,10 @@ export class IntelService {
   }
 
   private dispatch(actor: Actor, method: string, path: string, query: URLSearchParams, body: unknown): Reply {
+    // Writes from the Studio and Console processes are serialised; reads never wait.
+    return method === 'GET' ? this.serve(actor, method, path, query, body) : withDirLock(this.dir, () => this.serve(actor, method, path, query, body));
+  }
+  private serve(actor: Actor, method: string, path: string, query: URLSearchParams, body: unknown): Reply {
     const b = (typeof body === 'object' && body !== null ? body : {}) as Record<string, unknown>;
     this.secure.refresh(); this.assets.refresh(); // Studio and Console are separate processes over one directory
     const p = this.principalFor(actor); const S = this.secure; const key = String(b.key ?? query.get('key') ?? '');

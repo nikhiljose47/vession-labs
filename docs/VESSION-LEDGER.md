@@ -118,44 +118,45 @@ Existing decisions remain in [docs/decisions](decisions/). The supplied agent ru
 
 Full check on the consolidated tree: 1738 tests passed, 1 skipped, catalog 50/50. The run stopped at the stale capability evidence; the file was regenerated and the two remaining steps passed (release gate 32/32). Two earlier attempts had 5 s timeouts on a loaded 7.7 GB machine.
 
-| ID | Owner | Status | Evidence / open |
+| ID | Implementation | Verification | Remaining |
 |---|---|---|---|
-| I01 | Core | PASS | main reconciled; Amateur merged at 0bdf467; owner decisions 2026-12-06 |
-| I02 | Core | PASS | ADR 0087; intent.test.ts, compile gate |
-| I03 | Core | PASS | route-trace + cold headless network: 2D requests nothing optional, basic 3D only gpu3d; 615 B of hooks stay in the static entry by design |
-| I04 | A | PARTIAL | 34/34 proof, world-solvers.test.ts, carry plays in browser; AABB/sphere, translation only; drop/slider/door not watched in a browser |
-| I05 | A | PARTIAL | 45/45 proof, vehicle-cube.test.ts, mechanism plays; vehicle never watched in a browser |
-| I06 | B | PARTIAL | 36/36 proof, vitest; schematic box-limbed figure; retarget/robot fixture not visually reviewed |
-| I07 | B | PASS (bounded) | cube hold/turn/regrip and valve; contact under 5 mm; full body now framed; no finger physics or balance |
-| I08 | B/core | PASS (bounded) | planner and execution through real adapters (action-exec.test.ts); ADR 0093, 0099 |
-| I09 | C | PARTIAL | live cloth and cached towel play; no automatic cached fallback; devices not run |
-| I10 | C | PARTIAL | recorded spray and cached wave drawn from .ves; live particles are not on main (patch waiting for an owner decision) |
-| I11 | All | PASS (recorded) | carry (A+B), valve (A+B), towel with rigid ball (A+B+C), spray; live coupling is a demo host only |
-| I12 | Core/asset | PARTIAL | region streaming plays and tears down; level of detail covered by unit test only; memory and frame cost per region not measured |
-| I13 | Data/core | PASS (local) | retrieval, graph, rights, revocation; synthetic data; no pgvector or private cloud |
-| I14 | vession-labs-10 | PARTIAL | templates, queue, corrections, lineage, reported review minutes, write lock; no real auth or contributor data, no image near-duplicates, no money cost |
-| I15 | KAI | PARTIAL | eight fixtures, 211.9 s tour, pipeline 9/9, one MP4 export; live provider NOT RUN, no pasted external reply validated, several fixtures under 30 s, human review NOT RUN |
-| I16 | KAI | PARTIAL | see gates; G11 NOT RUN |
-| I17 | Core | PASS | this table |
+| I01 | COMPLETE | verified | none |
+| I02 | COMPLETE | verified | none |
+| I03 | COMPLETE | bundler graph, cold headless network | none |
+| I04 | PARTIAL | 34/34 proof, vitest | translation-only box/sphere solver; drop, slider and door never watched in a browser |
+| I05 | IMPLEMENTED | 45/45 proof, vitest, mechanism plays | vehicle never watched in a browser |
+| I06 | IMPLEMENTED | 36/36 proof, vitest | schematic figure; retarget not visually reviewed |
+| I07 | COMPLETE (bounded) | vitest, headless playback | human review |
+| I08 | COMPLETE (bounded) | vitest, six lessons 18/18 | 11 draft action records await owner review |
+| I09 | PARTIAL | vitest, 27/27, 39/39, browser 11/11 | no automatic cached fallback for live cloth |
+| I10 | IMPLEMENTED | vitest, browser 11/11 | frame cost not measured |
+| I11 | IMPLEMENTED (recorded) | 20/20 proof, browser 6/6, I16 bundles | live coupling only in a demo host; combined-scene snapshot size and replay latency not recorded |
+| I12 | PARTIAL | vitest, `?bundle=regions` seeks | terrain, navigation, collision proxies, per-region lighting; memory and frame cost not measured |
+| I13 | COMPLETE (local) | vitest, proofs | synthetic data only |
+| I14 | PARTIAL | vitest, Studio browser 36/36 | no real login or contributors; nothing outside proofs registers a distributed package, so revocation lists none |
+| I15 | PARTIAL | eight fixtures, tour, pipeline 9/9 | live provider, pasted external reply, per-fixture network figures, several fixtures under 30 s, human review |
+| I16 | PARTIAL | check, I16 bundles 32/32, Angular 20 consumer 7/7, Node import of 12 entry points | devices, touch, screen reader, real SSR render |
+| I17 | COMPLETE | this table | none |
 
-| Gate | Status | Evidence / open |
+| Gate | Status | Note |
 |---|---|---|
-| G01 prerequisite | PASS | I01 reconciliation; ADRs 0087-0101 |
-| G02 compatibility | PASS | goldens and unsupported-capability rejection inside the 1738-test run; existing 2D and 3D bundles play and seek |
-| G03 selective route | PASS | bundler graph, cold headless network and module counters; provider calls 0 |
-| G04 rigid | PASS (bounded) | contact and constraint proofs, gear mechanism, cube state; vehicle not watched |
-| G05 articulated | PASS (bounded) | prepared two-turn solve (R U undone by U' R'), 54/54 stickers home; not a general solver |
-| G06 deformable | PARTIAL | live cloth and cached media with replay; particles recorded only; no automatic cached fallback |
-| G07 coupled | PASS (recorded) | real adapters recorded onto one timeline; repeat seeks identical |
-| G08 world | PARTIAL | region transitions and teardown observed; level-of-detail switch by unit test only |
-| G09 private intelligence | PASS (local) | i15-pipeline.mjs 9/9 and Studio browser 31/31; synthetic records, stand-in author, no AI model |
-| G10 clean host | PASS (headless) | Angular 20.3 consumer from fresh tarballs on fed4d35 package sources (unchanged since); SSR NOT RUN |
-| G11 devices | NOT RUN | no phone, touch, screen reader or measured device; desktop headless figures only |
-| G12 governance | PARTIAL | checks, ADRs, evidence and release log current; earlier finding of 4 low KaTeX advisories stands; no new vulnerability audit; 28 catalog licence/view warnings |
+| G01 prerequisite | PASS | ADRs 0087-0102 |
+| G02 compatibility | PASS | goldens and capability refusal in the check |
+| G03 selective route | PASS | |
+| G04 rigid | PASS (bounded) | vehicle not watched |
+| G05 articulated | PASS (bounded) | prepared two-turn solve, not a solver |
+| G06 deformable | PARTIAL | live particles now have a cached fallback; live cloth does not |
+| G07 coupled | PASS (recorded) | |
+| G08 world | PARTIAL | levels of detail seen in the headless region report; no memory or frame measurement |
+| G09 private intelligence | PASS (local) | synthetic records, no AI model |
+| G10 clean host | PASS (headless) | repacked after I10 |
+| G11 devices | NOT RUN | |
+| G12 governance | PARTIAL | no new vulnerability audit; 4 low KaTeX advisories from the earlier audit; 28 catalog warnings |
 
 Tour on this desktop, headless Edge and Chrome with a software GPU: mount 1.1-1.6 s cold, about 1.0 MB transferred, seek median 23-34 ms (worst 0.55 s), frame median 50 ms, JS heap 18-21 MB. Not device figures.
 
 ## Consolidation (2026-12-07, later)
 
-- I10 live particles (asset kind 7 `vession.particles1`, capability `particles1`, ADR 0102) and the I12 loading behaviour (ADR 0100 amendment) are integrated into main. Two conflicts, in `player.ts` and the release log, were resolved by keeping both sides. `VITEST_MAX_WORKERS=2 npm run check` exit 0 (1742 passed, 1 skipped; release gate 32/32). Headless software WebGL: I10 particles 11/11, I16 bundles 31/31, tour 5/5, `?bundle=regions` seeks with no asset errors. This supersedes the "live particles are not on main" notes in the I10 row below. NOT RUN: hardware GPU, devices, human review.
+- I10 live particles (asset kind 7 `vession.particles1`, capability `particles1`, ADR 0102) and the I12 loading behaviour (ADR 0100 amendment) are integrated into main. Two conflicts, in `player.ts` and the release log, were resolved by keeping both sides. `VITEST_MAX_WORKERS=2 npm run check` exit 0 (1742 passed, 1 skipped; release gate 32/32). Headless software WebGL: I10 particles 11/11, I16 bundles 31/31, tour 5/5, `?bundle=regions` seeks with no asset errors.  NOT RUN: hardware GPU, devices, human review.
 - I08 moves and walking (carry, place, push, pull, planar robot arm, straight-line walk, plan composition; ADR 0093) integrated into main after a core review of the additive `world/interact.ts` change. Added `tools/build/test/semantic-moves.test.ts` (10 tests). `npm run check` exit 0 (1752 passed, 1 skipped); the six action lessons 18/18 in headless software WebGL. No wire or capability change. NOT RUN: devices, human review.
+- Later on 2026-12-07: I14 review cost, dataset versions, near-image suggestions, bulk upload and simple view merged (`15f3bc5`, by session vession-labs-8c). Added the owed tests (`studio-insight`, `live-cloth`, `regions-loading`), Studio browser steps for the new screens, and fixes for graphics context loss and nested particle emitters. The tables above are the current status.

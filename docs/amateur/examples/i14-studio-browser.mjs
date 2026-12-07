@@ -135,6 +135,21 @@ check('retrieval rejects it for a differently sized rig', (await txt('rt-out')).
   check('a draft written by another process appears without restart', r.status === 200 && (await txt('recs')).includes('from-other-process@1'), JSON.stringify(r.body));
 }
 
+// Views added with review cost and dataset versions: who sees them, and that the buttons answer in words.
+const hidden = (sel) => js(`[...document.querySelectorAll(${JSON.stringify(sel)})].every((e) => e.closest('section').hidden)`);
+// A person typing in the roles box fires `change`; setting the value from here does not, so fire it.
+const viewAs = async (actor, roles) => { await as(actor, roles); await js(`document.getElementById('roles').dispatchEvent(new Event('change'))`); };
+await viewAs('alice', 'contributor');
+check('a contributor gets the simple view: no review or owner panels', (await hidden('#h-rv')) && (await hidden('#h-ow')));
+await viewAs('olive', 'owner');
+check('the owner sees the owner panel', !(await hidden('#h-ow')));
+await click('daygo');
+check('the daily view loads', (await txt('dayout')) !== 'Not loaded.' && !/forbidden|owner only/i.test(await txt('dayout')), await txt('dayout'));
+await set({ rdef: '600' }); await click('rsave'); await click('costgo');
+// Minutes reported before a rate existed stay unpriced, by design.
+check('review rates save and the cost report loads', /^Total: /.test(await txt('costout')), await txt('costout'));
+await click('dsver');
+check('dataset versions answer', (await txt('dsout')) !== 'Not loaded.', await txt('dsout'));
 await s.resize(390, 844); await sleep(600);
 const overflow = await js('document.documentElement.scrollWidth - window.innerWidth');
 check('no horizontal page overflow at 390 px', overflow <= 1, `${overflow} px`);

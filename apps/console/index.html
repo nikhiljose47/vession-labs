@@ -294,6 +294,16 @@
             <strong>What the converter did</strong>
             <ul id="notes-list"></ul>
           </div>
+          <details id="grounded">
+          <summary>New lesson from a request (copy-paste AI)</summary>
+          <div class="row"><label for="ground-text" class="inline">Request</label><input id="ground-text" type="text" maxlength="2000" style="flex:1" placeholder="Pythagorean theorem with an animated geometric proof"><label for="ground-mode" class="inline">Mode</label><select id="ground-mode"><option value="2d">2D</option><option value="3d">3D</option><option value="auto">Auto</option></select><label for="ground-actor" class="inline">Your name</label><input id="ground-actor" type="text" style="width:90px" value="owner"><button id="ground-build" type="button">Build prompt</button></div>
+          <p id="ground-status" class="muted">Nothing is sent anywhere. Copy the prompt into your AI tool yourself.</p>
+          <label for="ground-prompt">Prompt to copy</label><textarea id="ground-prompt" rows="5" readonly></textarea>
+          <label for="ground-reply">Paste the reply</label><textarea id="ground-reply" rows="5" spellcheck="false"></textarea>
+          <div class="row"><label class="inline"><input id="ground-mock" type="checkbox"> This reply is a mock</label><button id="ground-check" type="button" class="primary">Check reply</button></div>
+          <p id="ground-result" class="muted">A rejected reply is kept sanitised under local/ for 90 days with its correction.</p>
+          <label for="ground-repair">Repair request (after a rejection)</label><textarea id="ground-repair" rows="3" readonly></textarea>
+          </details>
           <details id="editor">
           <summary>Paste or edit the lesson JSON<button type="button" class="info-btn" data-info="paste" aria-label="Info: paste" title="Info">i</button></summary>
           <label for="source">Lesson source</label>
@@ -302,7 +312,7 @@
             <button id="save" type="button" class="primary">Save and use this</button>
           </div>
         </details>
-          <div class="row"><button id="open-player" type="button" disabled>Reopen player</button><label for="video-res" class="inline">Video size</label><select id="video-res"><option>1080p</option><option>720p</option><option>1440p</option><option>4k</option></select><label for="video-preset" class="inline">Preset</label><select id="video-preset"><option value="final">Final</option><option value="preview">Preview</option></select><label for="video-aspect" class="inline">Shape</label><select id="video-aspect"><option>16:9</option><option>9:16</option><option>1:1</option></select><label for="video-fps" class="inline">FPS</label><select id="video-fps"><option>30</option><option>24</option><option>60</option></select><label for="video-scenes" class="inline">Scenes</label><input id="video-scenes" type="text" placeholder="all" style="width:70px"><label class="inline"><input id="video-clean" type="checkbox" checked> Cinematic</label><button id="export-video" type="button" title="Local MP4 (needs FFmpeg). Compile the lesson first. Nothing is uploaded.">Export MP4</button><button id="cancel-video" type="button">Cancel export</button></div>
+          <div class="row"><button id="open-player" type="button" disabled>Reopen player</button><label for="video-res" class="inline">Video size</label><select id="video-res"><option>1080p</option><option>720p</option><option>1440p</option><option>4k</option></select><label for="video-preset" class="inline">Preset</label><select id="video-preset"><option value="final">Final</option><option value="preview">Preview</option></select><label for="video-aspect" class="inline">Shape</label><select id="video-aspect"><option>16:9</option><option>9:16</option><option>1:1</option></select><label for="video-fps" class="inline">FPS</label><select id="video-fps"><option>30</option><option>24</option><option>60</option></select><label for="video-scenes" class="inline">Scenes</label><input id="video-scenes" type="text" placeholder="all" style="width:70px"><label class="inline"><input id="video-clean" type="checkbox" checked> Cinematic</label><label for="video-purpose" class="inline">For</label><select id="video-purpose"><option value="preview">Private preview</option><option value="distribution">Distribution</option></select><label for="video-by" class="inline">By</label><input id="video-by" type="text" style="width:80px"><label for="video-records" class="inline">Records used</label><input id="video-records" type="text" placeholder="id@1" style="width:100px"><label class="inline"><input id="video-nointel" type="checkbox"> No private knowledge used</label><button id="export-video" type="button" title="Local MP4 (needs FFmpeg). Compile the lesson first. Nothing is uploaded.">Export MP4</button><button id="cancel-video" type="button">Cancel export</button></div>
           </section>
 </div>
         </div>

@@ -764,7 +764,8 @@ $('export-video').addEventListener('click', async () => {
   closePlayer();
   setSidebar(true);
   await runJob({ action: 'export-video', ref, resolution: $('video-res').value, preset: $('video-preset').value,
-    aspect: $('video-aspect').value, fps: $('video-fps').value, scenes: $('video-scenes').value, cinematic: $('video-clean').checked });
+    aspect: $('video-aspect').value, fps: $('video-fps').value, scenes: $('video-scenes').value, cinematic: $('video-clean').checked,
+    purpose: $('video-purpose').value, by: $('video-by').value, records: $('video-records').value, noIntelligence: $('video-nointel').checked });
 });
 $('cancel-video').addEventListener('click', async () => {
   try { await api('/api/cancel', {}); say('Cancelling the export…'); }
@@ -1045,6 +1046,38 @@ $('spatial-play').addEventListener('click', async () => {
   } catch (error) { $('spatial-status').textContent = error.message; }
 });
 $('doctor').addEventListener('click', () => runJob({ action: 'doctor' }));
+
+// AD16/AD18: request -> route -> scoped prompt -> pasted reply -> check -> edit/compile/play. No provider is contacted.
+let grounded = null;
+async function intel(path, body) {
+  const response = await fetch(`/api/intel${path}`, { method: 'POST', headers: { 'x-console-token': TOKEN, 'x-dev-actor': `${$('ground-actor').value.trim() || 'anonymous'}:owner`, 'content-type': 'application/json' }, body: JSON.stringify(body) });
+  const result = await response.json();
+  if (!response.ok) throw new Error(result.error || `request failed (${response.status})`);
+  return result;
+}
+$('ground-build').addEventListener('click', async () => {
+  const text = $('ground-text').value.trim();
+  if (!text) { qSay('ground-status', 'Describe the lesson first.', 'warn'); return; }
+  try {
+    const mode = $('ground-mode').value;
+    const r = await intel('/generate', { text, mode });
+    grounded = { text, mode, sha: r.promptSha256 };
+    $('ground-prompt').value = r.prompt;
+    const records = r.included.map((i) => `${i.recordId}@${i.revision}`).join(', ');
+    qSay('ground-status', `Profile ${r.profile}. Capabilities: ${r.allowed.join(', ')}. ${records ? `Knowledge: ${records}.` : 'NOT GROUNDED: no approved record is cleared for transfer.'} ${r.gaps.join(' ')}`, records ? 'ok' : 'warn');
+  } catch (error) { qSay('ground-status', error.message, 'bad'); }
+});
+$('ground-check').addEventListener('click', async () => {
+  if (!grounded) { qSay('ground-result', 'Build the prompt first.', 'warn'); return; }
+  try {
+    const r = await intel('/generate/import', { text: grounded.text, mode: grounded.mode, promptSha256: grounded.sha, response: $('ground-reply').value, mock: $('ground-mock').checked });
+    $('ground-repair').value = r.repairPrompt ?? '';
+    if (!r.ok) { qSay('ground-result', `Rejected${r.mock ? ' (MOCK reply)' : ''}: ${r.unsupported ?? r.diagnostics.join(' | ')}`, 'bad'); return; }
+    $('source').value = JSON.stringify(r.source, null, 2);
+    $('editor').open = true;
+    qSay('ground-result', `Compiled${r.mock ? ' (MOCK reply, not live generation)' : ''}: ${r.canonicalBytes} instruction bytes; ${r.capabilities.join(', ') || 'core'}. Edit if needed, press "Save and use this", then run it. Unreviewed.`, 'ok');
+  } catch (error) { qSay('ground-result', error.message, 'bad'); }
+});
 
 // Existing lessons load as soon as the dropdown selection changes.
 $('lessons').addEventListener('change', async () => {

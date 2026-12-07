@@ -273,3 +273,11 @@ Merged into `main`: AD01, AD05, AD06, AD08, AD11, AD12, AD13, AD14, AD15, AD17 (
 | AD14, AD15 | partial | real data, real contributors, Studio panel in a browser |
 
 All: physical devices, hardware GPU and human review NOT RUN.
+
+## Advanced AD16 and AD18 (2026-12-07, branch `ad16-ad18`, experimental)
+
+- Owner decisions: build on `route.ts` (AD02 stays open); reuse I08/I11 actions (no wait for AD07); Console is the authoring UI; correction pairs kept sanitised under `local/` for 90 days, no training; FFmpeg local only, never bundled.
+- Changed: `foundation/{generation,service,route,correction-pairs,video-rights}.ts`, `tools/video/export.mjs`, Console panel. `articulated3d` now allows `skin3d` and `env3d`. Demo: `node lessons/catalog/build-ad16-demo.mjs` (labelled mocks).
+- PENDING: grounded evidence (no record permits `external-provider`), real external AI reply, live provider, listening review, a successful distribution export with real rights, cancellation of a provider run from the UI, role/anchor checks against records.
+- Owed: tests for correction pairs, video rights and the repair prompt.
+

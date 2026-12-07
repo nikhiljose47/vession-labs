@@ -24,8 +24,8 @@ const ENTRIES = [
   ['2D', 'sc-beam', 'Drag the load on a beam (pointer interaction)', E, { source: 'lessons/reference/civil-beam-drag-load.json' }],
   ['Vehicles', 'sc-automotive', 'Automotive showcase: textured car on a road', R, { source: 'local/showcase/automotive-showcase.json', assets: 'local/showcase/assets' }],
   ['Vehicles', 'x-vehicle', 'Vehicle motion, explained', E],
-  ['Machinery', 'sc-workstation', 'Workstation: motor, belt, conveyor and press', R, { source: 'local/lessons/workstation-teaching-c02.json' }],
-  ['Machinery', 'sc-compressor', 'Air compressor with flow', E, { source: 'local/lessons/compressor-demo.json' }],
+  ['Machinery', 'sc-workstation', 'Workstation: motor, belt, conveyor and press', E, { source: 'local/lessons/workstation-teaching-c02.json' }],
+  ['Machinery', 'sc-compressor', 'Air compressor with flow', R, { source: 'local/lessons/compressor-demo.json' }],
   ['Machinery', 'x-mechanism', 'Gears and mechanisms', E],
   ['Full-body humans', 'sc-character', 'Skinned human: idle, walk, reach', R, { source: 'local/character-demo/character-demo.json', assets: 'local/character-demo/assets' }],
   ['Full-body humans', 'x-handling', 'Figure handling an object', E],
@@ -35,7 +35,7 @@ const ENTRIES = [
   ['Cloth', 'sc-cloth-live', 'Live cloth with grab and release buttons', E, { url: '/?lesson=cloth', file: 'local/cloth-live-demo.ves' }],
   ['Cloth', 'x-soft', 'Soft materials, recorded', E],
   ['Particles', 'live-particles', 'Live spray and smoke with controls', E],
-  ['Particles', 'valve-spray', 'Valve and spray, recorded', R],
+  ['Particles', 'valve-spray', 'Valve and spray, recorded', E],
   ['Live valve control', 'coupled-valve', 'Turn the valve; the arm lets go', E],
   ['Combined A+B+C', 'coupled-abc', 'Rig, rigid body, cloth and particles together', E],
   ['Environment streaming', 'i15-8-regions', 'Regions load and unload as the view moves', E],
@@ -78,6 +78,7 @@ async function build() {
 async function measure() {
   const { BrowserSession, findBrowser } = await import('../../tools/caretaker/dist/cdp.js');
   const base = `http://127.0.0.1:${process.env.VESSION_DEMO_PORT ?? 4173}`;
+  const { default: sharp } = await import('sharp');
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   const catalog = JSON.parse(readFileSync(`${OUT}/catalog.json`, 'utf8'));
   for (const row of catalog.rows.filter((r) => !r.error)) {
@@ -90,7 +91,9 @@ async function measure() {
       const mountMs = Date.now() - t0;
       await sleep(2500);
       await s.evaluate(`(async()=>{await window.__player.seek(${(row.seconds * 0.45).toFixed(1)});return '';})()`); await sleep(2500);
-      writeFileSync(`${OUT}/${row.bundle}.png`, await s.screenshot());
+      // the thumbnail is the board only, not the player controls
+      const box = JSON.parse(await s.evaluate('(()=>{const r=[...document.querySelectorAll("#player svg,#player canvas")].map((e)=>e.getBoundingClientRect()).sort((a,b)=>b.width*b.height-a.width*a.height)[0];return JSON.stringify({left:Math.round(r.x+scrollX),top:Math.round(r.y+scrollY),width:Math.round(r.width),height:Math.round(r.height)});})()'));
+      await sharp(await s.screenshot()).extract(box).toFile(`${OUT}/${row.bundle}.png`);
       const frames = JSON.parse(await s.evaluate(`(async()=>{const d=[];window.__player.play();let last=performance.now();const end=last+3000;await new Promise(done=>{const f=(n)=>{d.push(n-last);last=n;n<end?requestAnimationFrame(f):done();};requestAnimationFrame(f);});window.__player.pause();d.sort((a,b)=>a-b);return JSON.stringify({median:d[d.length>>1],p95:d[Math.floor(d.length*0.95)]});})()`));
       const gpu = await s.evaluate('(()=>{const g=document.createElement("canvas").getContext("webgl2");const x=g&&g.getExtension("WEBGL_debug_renderer_info");return x?g.getParameter(x.UNMASKED_RENDERER_WEBGL):"unknown";})()');
       const errors = [...(s.drainErrors?.() ?? []).filter((e) => !/favicon|status of 404/.test(e)), ...JSON.parse(await s.evaluate('JSON.stringify((window.__assetErrors??[]).map((e)=>e.message??String(e)))'))];

@@ -28,6 +28,10 @@
       "types": "./dist/coupling/index.d.ts",
       "import": "./dist/coupling/index.js"
     },
+    "./meshopt": {
+      "types": "./dist/spatial/meshopt.d.ts",
+      "import": "./dist/spatial/meshopt.js"
+    },
     "./cloth": {
       "types": "./dist/cloth/index.d.ts",
       "import": "./dist/cloth/index.js"

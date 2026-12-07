@@ -116,7 +116,7 @@ async function clip(landmarkFile, name, opts) {
   const profile = await json(map.profile);
   const joints = Object.keys(map.parents);
   const roleOf = Object.fromEntries(Object.entries(profile.roles).map(([role, joint]) => [joint, role]));
-  const jointOf = (role) => { const j = profile.roles[role] ?? profile.roles[map.aliases[role]]; if (!j || !(j in map.parents)) throw new Error(`role ${role} is not in the capture rig map`); return j; };
+  const jointOf = (role) => { const j = profile.roles[role]; if (!j || !(j in map.parents)) throw new Error(`role ${role} is not in the capture rig map`); return j; };
   const spec = {
     id: profile.rigId, revision: 1, effectors: [], representation: 'skinned',
     bones: joints.map((id) => ({ id, ...(map.parents[id] ? { parent: map.parents[id] } : {}), ...(roleOf[id] ? { role: roleOf[id] } : {}), pos: profile.restPose[id].t, rot: qnorm(profile.restPose[id].r) })),

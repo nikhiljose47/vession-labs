@@ -1,6 +1,6 @@
 {
  "schema": "vession.capture-rig-map/1",
- "note": "AD08-owned. Role names are AD05's camelCase names; `aliases` lists the names the profile on main still uses, until AD05 is merged. Parents cover the body joints the capture drives (fingers other than the middle base are left out). maxDegrees is an authoring clamp on the rotation from rest, not an anatomical measurement.",
+ "note": "AD08-owned. Role names are AD05's camelCase names. Parents cover the body joints the capture drives (fingers other than the middle base are left out). maxDegrees is an authoring clamp on the rotation from rest, not an anatomical measurement.",
  "profile": "knowledge/characters/humanoid-ubc65.rig.json",
  "parents": {
   "root": null,
@@ -167,24 +167,5 @@
   "ankleR": 28,
   "toeL": 31,
   "toeR": 32
- },
- "aliases": {
-  "hips": "pelvis",
-  "upperArmL": "upperArm_l",
-  "forearmL": "foreArm_l",
-  "handL": "hand_l",
-  "thighL": "thigh_l",
-  "shinL": "shin_l",
-  "footL": "foot_l",
-  "toeL": "toe_l",
-  "middle1L": "finger_middle_01_l",
-  "upperArmR": "upperArm_r",
-  "forearmR": "foreArm_r",
-  "handR": "hand_r",
-  "thighR": "thigh_r",
-  "shinR": "shin_r",
-  "footR": "foot_r",
-  "toeR": "toe_r",
-  "middle1R": "finger_middle_01_r"
  }
 }

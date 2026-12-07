@@ -56,7 +56,8 @@
     "cloth1",
     "regions1",
     "particles1",
-    "coupling1"
+    "coupling1",
+    "meshopt1"
   ],
   "mandatory": [
     "core2d",

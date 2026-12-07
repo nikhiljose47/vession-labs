@@ -686,8 +686,8 @@
      "name": "flexion",
      "axis": [
       0,
-      -1,
-      0
+      0,
+      -1
      ],
      "min": -90,
      "max": 90,
@@ -697,8 +697,8 @@
      "name": "ulnarDeviation",
      "axis": [
       0,
-      0,
-      -1
+      1,
+      0
      ],
      "min": -20,
      "max": 30,
@@ -717,8 +717,8 @@
      "name": "flexion",
      "axis": [
       0,
-      1,
-      0
+      0,
+      1
      ],
      "min": -90,
      "max": 90,
@@ -728,8 +728,8 @@
      "name": "ulnarDeviation",
      "axis": [
       0,
-      0,
-      1
+      -1,
+      0
      ],
      "min": -20,
      "max": 30,

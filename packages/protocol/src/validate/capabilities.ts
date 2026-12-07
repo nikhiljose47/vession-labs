@@ -35,6 +35,7 @@ export function deriveCapabilities(lesson: IrLesson): string[] {
     if (a.kind === AssetKind.MODEL) caps.add('model3d');
     if (a.kind === AssetKind.DEFORM) caps.add('deformcache1');
     if (a.kind === AssetKind.CLOTH) caps.add('cloth1');
+    if (a.kind === AssetKind.REGIONS) caps.add('regions1');
   }
   if (lesson.narration.some((n) => n.audioAssetId !== null)) caps.add('audio-recorded');
   /*

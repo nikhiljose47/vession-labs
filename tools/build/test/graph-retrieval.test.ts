@@ -2,7 +2,8 @@ import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { GRAPH_EVAL, IntelligenceStore, RetrievalIndex, SYNTHETIC_TAG, approveSyntheticInto, buildSeedStore, groundRequest, retrieveForRequest, runGraphEval, runGraphProof, seedRecords, syntheticInRealStore, type GraphRequest, type KnowledgeRecord } from '../src/foundation/index.js';
+import { GRAPH_EVAL, IntelligenceStore, RetrievalIndex, SYNTHETIC_TAG, approveSyntheticInto, buildSeedStore, groundRequest, retrieveForRequest, runGraphEval, runGraphProof, seedRecords, syntheticInRealStore, type GraphRequest, type KnowledgeRecord, classifyRig, rigSignatures, type RigCompatibility, type SceneRig } from '../src/foundation/index.js';
+import { humanoidRig } from '../src/character/rigs.js';
 
 const base: GraphRequest = { mode: 'auto', profile: 'mechanism3d', provider: 'manual-copy', purpose: 'local-generation', text: 'syn-vehicle' };
 const make = () => { const { store } = buildSeedStore(); return { store, q: (x: Parameters<IntelligenceStore['queryApproved']>[0]) => store.queryApproved(x) }; };
@@ -133,5 +134,61 @@ describe('I13 hard negatives, determinism, fallback, separation', () => {
     for (const r of seedRecords().records) { expect(r.tags).toContain(SYNTHETIC_TAG); expect(r.reviewerIds).toEqual([]); }
     expect(syntheticInRealStore(join(process.cwd(), 'local', 'intelligence'))).toEqual([]);
     const lines: string[] = []; expect(runGraphProof((l) => lines.push(l))).toBe(true); expect(lines.some((l) => l.startsWith('FAIL'))).toBe(false);
+  });
+});
+
+describe('I13 completion', () => {
+  it('explicit 2D overrides a 3D profile and returns no 3D-only record', () => {
+    const { q } = make();
+    const r = groundRequest(q, { ...base, mode: '2d', text: 'how a gate valve closes' });
+    expect(r.trace.profile).toBe('basic2d'); expect(keys(r)).toContain('syn-teach-valve@1');
+    expect(r.affordances).toEqual([]); expect(keys(r)).not.toContain('syn-valve@1'); expect(keys(r)).not.toContain('syn-turn-handwheel@2');
+  });
+  it('bounds seeds too, never reports an unpinned candidate, and matches plurals', () => {
+    const { q } = make();
+    const one = groundRequest(q, { ...base, text: 'close the valve', budget: { maxNodes: 1 } });
+    expect(one.items).toHaveLength(1); expect(one.affordances.every((a) => one.evidence.pinned.includes(a.action))).toBe(true);
+    expect(keys(groundRequest(q, { ...base, text: 'gate valves' }))).toContain('syn-valve@1');
+  });
+  it('returns interactions with constraints, flags a stale pin, and keeps correction labels out of playback', () => {
+    const { q } = make();
+    const r = groundRequest(q, { ...base, text: 'close the valve' });
+    const closure = r.interactions.find((i) => i.interaction === 'syn-valve-closure@1');
+    expect(closure?.participants).toEqual(['syn-valve@1']); expect(closure?.constraints.map((c) => c.key)).toEqual(['syn-rigid-contact@1']); expect(closure?.compatible).toBe(false);
+    expect(groundRequest(q, { ...base, text: 'close the valve', purpose: 'playback' }).corrections).toEqual([]);
+  });
+  it('production routes can exclude synthetic records entirely', () => {
+    const { q } = make();
+    expect(groundRequest(q, { ...base, text: 'close the valve' }, { excludeSynthetic: true }).items).toEqual([]);
+    expect(retrieveForRequest(q, { text: 'valve', mode: 'auto', profile: 'mechanism3d', use: 'reference', excludeSynthetic: true }).items).toEqual([]);
+  });
+});
+
+describe('I13 rig and scale compatibility', () => {
+  const sig = rigSignatures(humanoidRig());
+  const rig: RigCompatibility = { version: 1, rigFamily: 'humanoid-a', rigRevision: 1, jointRoles: ['handL', 'handR'], ...sig, coordinates: 'y-up-right', unit: 'm', referenceDimensions: { armLength: 0.6 }, minScale: 0.8, maxScale: 1.25, contactAnchors: ['gripL'] };
+  const scene = (o: Partial<SceneRig> = {}): SceneRig => ({ ...rig, ...o });
+  const cls = (s: SceneRig, m: RigCompatibility | undefined = rig) => classifyRig(m, s).class;
+  it('classifies direct, retarget and incompatible', () => {
+    expect(rigSignatures(humanoidRig({ scale: 1.2 }))).toEqual(sig);
+    expect(cls(scene({ referenceDimensions: { armLength: 0.605 } }))).toBe('DIRECT');
+    expect(cls(scene({ referenceDimensions: { armLength: 0.66 } }))).toBe('INCOMPATIBLE');
+    const withProfile: RigCompatibility = { ...rig, retargetProfiles: [{ profileId: 'a-to-b', targetFamily: 'humanoid-b', targetRevision: 1, targetHierarchy: sig.hierarchy, targetRestPose: sig.restPose, minScale: 0.9, maxScale: 1.2 }] };
+    expect(cls(scene({ rigFamily: 'humanoid-b', referenceDimensions: { armLength: 0.66 } }), withProfile)).toBe('RETARGET_REQUIRED');
+    expect(cls(scene({ rigFamily: 'humanoid-c' }), withProfile)).toBe('INCOMPATIBLE');
+    expect(cls(scene({ instanceScale: [1, 1.1, 1] }))).toBe('INCOMPATIBLE');
+    expect(cls(scene({ jointRoles: ['handL'] }))).toBe('INCOMPATIBLE');
+    expect(classifyRig(undefined, scene()).class).toBe('INCOMPATIBLE');
+  });
+  it('filters before ranking and never calls an unevaluated rig motion compatible', () => {
+    const { store, q } = make();
+    const req: GraphRequest = { ...base, profile: 'articulated3d', text: 'humanoid grasp the handwheel' };
+    expect(groundRequest(q, req).affordances.find((a) => a.action === 'syn-grasp-handwheel@1')).toMatchObject({ compatible: false, rigClass: 'not-evaluated' });
+    const filtered = groundRequest(q, { ...req, rig: scene() });
+    expect(keys(filtered)).not.toContain('syn-grasp-handwheel@1');
+    expect(filtered.compatibility).toContainEqual(expect.objectContaining({ key: 'syn-grasp-handwheel@1', class: 'INCOMPATIBLE' }));
+    const src = seedRecords().records.find((r) => r.recordId === 'syn-grasp-handwheel') as KnowledgeRecord;
+    approveSyntheticInto(store, [{ ...src, recordId: 'syn-grasp-rigged', compatibility: rig }]);
+    expect(groundRequest(q, { ...req, rig: scene() }).affordances.find((a) => a.action === 'syn-grasp-rigged@1')?.rigClass).toBe('DIRECT');
   });
 });

@@ -61,7 +61,26 @@ export class ModelLibrary {
   revision = 0;
 
   /** The load state of one asset: part of a placed object's identity, so only its own users are rebuilt. */
-  stateOf(asset: number): string { return this.entries.get(asset)?.state ?? 'none'; }
+  stateOf(asset: number): string {
+    const v = this.variants.get(asset); if (v === null) return 'absent';
+    const state = this.entries.get(v?.asset ?? asset)?.state ?? 'none'; return v ? `${v.asset}:${state}` : state;
+  }
+
+  /** I12 level of detail (ADR 0100): assets listed here are drawn with another asset's model, or as the box (null) while not resident. */
+  private variants: ReadonlyMap<number, { asset: number; triangles: number } | null> = new Map();
+  setVariants(map: ReadonlyMap<number, { asset: number; triangles: number } | null>): void { this.variants = map; }
+
+  /** Free one model's GPU resources; it is fetched again if something draws it later. */
+  evict(asset: number): void {
+    const entry = this.entries.get(asset); if (entry?.state !== 'ready') return;
+    this.entries.delete(asset);
+    entry.scene.traverse((child) => {
+      const mesh = child as Mesh; if (!mesh.isMesh) return;
+      mesh.geometry.dispose();
+      for (const m of materialsOf(mesh)) { for (const v of Object.values(m)) if ((v as { isTexture?: boolean } | null)?.isTexture) (v as { dispose(): void }).dispose(); m.dispose(); }
+    });
+    this.revision++;
+  }
 
   /** Fetch and parse ahead of time. Resolves when every request has loaded or been refused. */
   async preload(requests: readonly ModelRequest[]): Promise<void> {
@@ -80,9 +99,10 @@ export class ModelLibrary {
   constructor(private readonly options: Options) {}
 
   attach(root: Group, obj: SpatialObjectFrame, override: Material | null, cache: SpatialMeshCache): void {
-    const asset = obj.params[0]!, fitUm = obj.params[1]!, declared = obj.params[2]!;
-    const entry = this.entries.get(asset);
-    if (!entry) void this.load(asset, declared, obj.generatorVersion === 2, obj.generatorVersion === 3 ? obj.params[3]! : undefined);
+    const variant = this.variants.get(obj.params[0]!);
+    const asset = variant?.asset ?? obj.params[0]!, fitUm = obj.params[1]!, declared = variant?.triangles ?? obj.params[2]!;
+    const entry = variant === null ? undefined : this.entries.get(asset);
+    if (!entry && variant !== null) void this.load(asset, declared, obj.generatorVersion === 2, obj.generatorVersion === 3 ? obj.params[3]! : undefined);
     if (entry?.state === 'ready') {
       const copy = entry.skin ? cloneSkinned(entry.scene) : entry.scene.clone(true);
       const size = entry.box.getSize(new Vector3());

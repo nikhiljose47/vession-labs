@@ -6,8 +6,8 @@
 import { capabilityClosure, deriveCapabilities, type Capability, type IrLesson } from '@vession/protocol';
 
 /** Optional modules a host may register. Keys are fixed here, never read from lesson data. */
-export type OptionalModule = 'gpu3d' | 'rigid' | 'articulated' | 'deformation' | 'cloth';
-export const OPTIONAL_MODULES: readonly OptionalModule[] = ['gpu3d', 'rigid', 'articulated', 'deformation', 'cloth'];
+export type OptionalModule = 'gpu3d' | 'rigid' | 'articulated' | 'deformation' | 'cloth' | 'regions';
+export const OPTIONAL_MODULES: readonly OptionalModule[] = ['gpu3d', 'rigid', 'articulated', 'deformation', 'cloth', 'regions'];
 const WORLD_MODULES: readonly OptionalModule[] = ['rigid', 'articulated', 'deformation'];
 
 /** capability -> optional module it makes necessary. Everything else is covered by the always-present 2D runtime. */
@@ -19,6 +19,7 @@ export const MODULE_FOR_CAPABILITY: Readonly<Partial<Record<Capability, Optional
   skin3d: 'deformation',
   deformcache1: 'deformation',
   cloth1: 'cloth',
+  regions1: 'regions',
 };
 
 export interface RuntimePlan {
@@ -121,6 +122,11 @@ export class SelectiveHost {
   /** I09: the optional live-cloth module (`@vession/runtime/cloth`), loaded only when the lesson plan contains `cloth1`. Independent of the world modules and of cached deformation. */
   get loadCloth(): (() => Promise<never>) | undefined {
     return this.registered.cloth ? (() => this.load('cloth') as Promise<never>) : undefined;
+  }
+
+  /** I12: the optional region module (`@vession/runtime/regions`), loaded only when the lesson plan contains `regions1`. */
+  get loadRegions(): (() => Promise<never>) | undefined {
+    return this.registered.regions ? (() => this.load('regions') as Promise<never>) : undefined;
   }
 
   /** One world driver composed from only the planned, registered rigid/articulated/deformation modules. Ids must not collide. */

@@ -5,7 +5,7 @@
 // The human is an original schematic skinned figure (box limbs); no licensed model or motion. The cube is the existing cubeRecipe mechanism (SPIN of the top layer).
 import { mkdir, writeFile } from 'node:fs/promises';
 import { createHash } from 'node:crypto';
-import { compile, cubeRecipe, cubeTurnSchedule, applyMoves, applyMove, isSolved } from '../../packages/authoring/dist/index.js';
+import { compile, cubeRecipe, cubeTurnSchedule, applyMoves, solvedCube, isSolved } from '../../packages/authoring/dist/index.js';
 import { Rig, retarget, sampleClip, cubeTurnInteraction, valveTurnInteraction, bakeInteraction } from '../../packages/runtime/dist/world/index.js';
 import { humanoidRig, idleClip } from '../../tools/build/dist/character/rigs.js';
 import { rigToGlb } from '../../tools/build/dist/character/glb.js';
@@ -18,10 +18,11 @@ const TURNS = [{ tick: 40, duration: 20, deg: -90 }, { tick: 120, duration: 20, 
 const WTURNS = [{ tick: 40, duration: 20, deg: -60 }, { tick: 120, duration: 20, deg: -60 }];
 const CUBE_AT = [0, 1.2, 0.42], CUBE = 0.18, WHEEL_AT = [0, 1.25, 0.42], R = 0.13, END = 165;
 
-// the discrete state check: U then U is not solved, and equals U2
-const s0 = cubeRecipe({ id: 'cube', size: CUBE, at: CUBE_AT, variant: 'schematic', turn: { move: 'U', tick: TURNS[0].tick, duration: TURNS[0].duration } });
-const sched = cubeTurnSchedule(['U', 'U'], undefined, 20, 40);
-if (!sched.every((t, i) => t.tick === 40 + 20 * i) || isSolved(sched[1].after)) throw new Error('turn schedule is not what the interaction assumes');
+// the cube starts two quarter turns from solved (U U); the person's two turns of the same layer solve it. A short prepared scramble, not a solver.
+const SCRAMBLED = applyMoves(solvedCube(), ['U', 'U']);
+const s0 = cubeRecipe({ id: 'cube', size: CUBE, at: CUBE_AT, variant: 'schematic', state: SCRAMBLED, turn: { move: 'U', tick: TURNS[0].tick, duration: TURNS[0].duration } });
+const sched = cubeTurnSchedule(['U', 'U'], SCRAMBLED, 20, 40);
+if (!sched.every((t, i) => t.tick === 40 + 20 * i) || isSolved(SCRAMBLED) || !isSolved(sched[1].after)) throw new Error('turn schedule is not what the interaction assumes');
 
 const scenarios = {
   cube: { interaction: cubeTurnInteraction({ rig: 'human', centre: CUBE_AT, size: CUBE, turns: TURNS }), title: 'A person holds a cube and turns its top layer twice',

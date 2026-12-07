@@ -53,7 +53,8 @@
     "linkage3d",
     "skin3d",
     "deformcache1",
-    "cloth1"
+    "cloth1",
+    "regions1"
   ],
   "mandatory": [
     "core2d",

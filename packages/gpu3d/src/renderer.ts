@@ -677,6 +677,9 @@ export class GpuSpatialRenderer {
 
   /** Host-driven pose for a skinned model asset (I06/I07). The next `render` applies it after the clip pose; the renderer computes nothing. */
   setBonePose(asset: number, pose: BonePose | null): void { this.models.setBonePose(asset, pose); }
+  /** I12: region level of detail and release (ADR 0100). */
+  setModelVariants(map: ReadonlyMap<number, { asset: number; triangles: number } | null>): void { this.models.setVariants(map); }
+  evictModel(asset: number): void { this.models.evict(asset); }
 
   dispose(): void {
     if (this.disposed) return;

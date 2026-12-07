@@ -446,7 +446,7 @@ sorted array of indices), 3 numeric (`options` empty, `correct` is `[expectedMil
 judged locally; they are not an examination.
 
 **assets[]** — `{id, kind, sha256, sizeBytes, mime, width, height, durationTicks, alt}`. Kind 1 image,
-2 audio, 3 model, 4 cached deformation, 5 live cloth description (experimental, `cloth1`, `vession.cloth1` JSON of at most 64 KiB, ADR 0090; kinds 4 and 5 are named only by a Pure 3D `MODEL` version 4 object). `sha256` is 64 lowercase hex characters of the exact file. Unused dimensions are 0.
+2 audio, 3 model, 4 cached deformation, 5 live cloth description (experimental, `cloth1`, `vession.cloth1` JSON of at most 64 KiB, ADR 0090; kinds 4 and 5 are named only by a Pure 3D `MODEL` version 4 object), 6 region declaration (experimental, `regions1`, `vession.regions1` JSON of at most 64 KiB, one per lesson, ADR 0100: `{format, version: 1, regions: [{id, centre, radius, neighbours, assets: [{role, variants: [{asset, triangles}]}]}]}` where `asset` is the number of a kind 3 asset in source order, most detailed first). `sha256` is 64 lowercase hex characters of the exact file. Unused dimensions are 0.
 `alt` is required for anything meaningful. Image assets are PNG, JPEG, WebP or GIF (`image/png`, `image/jpeg`, `image/webp`, `image/gif`) and the player checks that the bytes match. **SVG is not accepted as an asset and is never rendered at runtime**: draw vector artwork as native `path` objects (§5a). A model asset (kind 3) is an edge-only descriptor, not a shaded mesh. **A lesson never contains a URL**: the delivery manifest maps
 assets to locations. Do not invent an asset you cannot hash; prefer drawing with vector primitives.
 

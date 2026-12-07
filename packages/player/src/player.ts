@@ -9,6 +9,7 @@ import type { AudioResolver, VoiceMode } from './narration.js';
 import { LazyNarration } from './lazy-narration.js';
 import { LazyThreeControls } from './lazy-three-controls.js';
 import { SpatialControls } from './spatial-controls.js';
+import type * as Regions from '@vession/runtime/regions';
 import { ensureSimulationModule, ledger, prepareLesson, sampleObject, type GlbModel } from '@vession/runtime';
 import { ObjectType, AssetKind, SpatialGenerator, type CborValue } from '@vession/protocol';
 import type { ClientState } from './client-api.js';
@@ -37,6 +38,8 @@ export interface GpuRendererLike {
   }): void;
   /** Optional (I06/I07): a host-computed pose for a skinned model asset; applied after the clip pose on the next render. */
   setBonePose?(asset: number, pose: BonePoseLike | null): void;
+  setModelVariants?(map: ReadonlyMap<number, { asset: number; triangles: number } | null>): void;
+  evictModel?(asset: number): void;
   /** Optional: load models and ready the GPU before they first appear. */
   prepare?(models: readonly { asset: number; triangles: number; textured: boolean; joints?: number }[]): Promise<void>;
   dispose(): void;
@@ -105,6 +108,10 @@ export interface PlayerOptions {
   loadDeform?: () => Promise<DeformModuleLike>;
   /** Optional live cloth (ADR 0090, capability `cloth1`). Lessons whose MODEL version 4 object names a cloth spec (asset kind 5) fetch it through `resolveModelAsset`; absent, they show the fitted box and an asset error. Cached deformation never activates it. */
   loadCloth?: () => Promise<ClothModuleLike>;
+  /** Optional region streaming (ADR 0100, capability `regions1`): only the current region's models and its neighbours' are fetched, at a level of detail
+   *  that fits `regionProfile`, through `resolveModelAsset` and verified against the lesson's SHA-256. Absent, every model of the lesson loads as usual. */
+  loadRegions?: () => Promise<typeof Regions>;
+  regionProfile?: Regions.RegionProfileId;
   /** Solver profile for live cloth, pinned for this player's lifetime so a replay is deterministic. Default `standard-mobile`. Unmeasured provisional budgets. */
   clothProfile?: 'low-mobile' | 'standard-mobile' | 'desktop';
   /** Overrides the operating system motion preference when specified. */
@@ -173,6 +180,13 @@ export class VessionPlayer {
   private readonly modelResolver: PlayerOptions['resolveModelAsset'];
   private readonly loadDeform: PlayerOptions['loadDeform'];
   private readonly loadCloth: PlayerOptions['loadCloth'];
+  private loadRegions: PlayerOptions['loadRegions'];
+  private regionProfile: Regions.RegionProfileId = 'standard-mobile';
+  private regions: { module: typeof Regions; declaration: Regions.RegionDeclaration; residency: Regions.RegionResidency<Uint8Array> } | null = null;
+  private regionState: 'idle' | 'loading' | 'ready' | 'failed' = 'idle';
+  private regionVariants: Map<number, { asset: number; triangles: number } | null> | null = null;
+  private readonly regionBytes = new Map<number, Uint8Array>();
+  private regionView: readonly [number, number, number] | null = null;
   private readonly clothProfile: NonNullable<PlayerOptions['clothProfile']>;
   private clothRegistry: LiveClothSourceLike | null = null;
   private readonly clothState = new Map<number, 'loading' | 'ready' | 'failed'>();
@@ -257,6 +271,7 @@ export class VessionPlayer {
     };
     this.controller = new PlaybackController(lesson);
     this.modelResolver = options.resolveModelAsset; this.loadDeform = options.loadDeform; this.loadCloth = options.loadCloth; this.clothProfile = options.clothProfile ?? 'standard-mobile';
+    this.loadRegions = options.loadRegions; this.regionProfile = options.regionProfile ?? 'standard-mobile';
     this.loadGpu = options.loadGpu;
     this.loadWorld = options.loadWorld;
     this.onWorld = options.onWorld;
@@ -588,7 +603,7 @@ export class VessionPlayer {
     this.spatialControls.clear();
     this.spatialMeshes.clear();
     ledger.setLive('spatial-mesh-cache', 0);
-    this.disposeGpu(); this.deformRegistry?.dispose(); this.deformRegistry = null; this.clothRegistry?.dispose(); this.clothRegistry = null;
+    this.disposeGpu(); this.deformRegistry?.dispose(); this.deformRegistry = null; this.clothRegistry?.dispose(); this.clothRegistry = null; this.regions?.residency.dispose(); this.regions = null; this.regionBytes.clear();
     this.world?.dispose();
     this.world = null;
     this.models.clear();
@@ -859,7 +874,7 @@ export class VessionPlayer {
           if (this.destroyed) return;
           if (!mod.gpuAvailable(this.host.ownerDocument)) throw new Error('WebGL 2 is not available');
           this.gpu = new mod.GpuSpatialRenderer(this.stage, {
-            ...(this.modelResolver ? { resolveModel: this.modelResolver } : {}),
+            ...(this.modelResolver ? { resolveModel: (id: number) => (this.regionBytes.has(id) ? Promise.resolve(this.regionBytes.get(id)!) : this.modelResolver!(id)) } : {}),
             deformation: this.deformSource,
             onModelChange: () => this.drawCurrent(),
             onWarning: (message) => this.dispatch('asseterror', { message }),
@@ -867,7 +882,7 @@ export class VessionPlayer {
           this.gpuState = 'ready';
           this.spatialControls.setGpuState('available');
           this.drawCurrent();
-          const ready = this.gpu.prepare?.(this.modelRequests()) ?? Promise.resolve();
+          const ready = this.gpu.prepare?.(this.streamsRegions() ? [] : this.modelRequests()) ?? Promise.resolve();
           return ready.then(() => { this.setPreparing(false); });
         }).catch(() => {
           this.setPreparing(false);
@@ -881,6 +896,10 @@ export class VessionPlayer {
     const viewport = plan.viewports.find((v) => v.region === Region.DIAGRAM);
     if (!viewport) return;
     try {
+      if (this.streamsRegions()) {
+        if (!this.regionVariants) return; // nothing may be fetched before the region declaration says what is resident
+        this.gpu.setModelVariants?.(this.regionVariants);
+      }
       this.gpu.canvas.style.display = '';
       this.gpu.render({
         spatial, tick: frame.state.tick, sceneKey: frame.sceneId, view: this.spatialControls.view,
@@ -988,6 +1007,7 @@ export class VessionPlayer {
     void this.loadSpatialModels(frame);
     void this.loadDeformations(frame);
     void this.loadClothObjects(frame);
+    void this.updateRegions(frame);
     this.narration.update(frame, this.controller.rate);
     const width = Math.max(1, this.stage.clientWidth);
     const height = Math.max(1, this.stage.clientHeight);
@@ -1486,6 +1506,59 @@ export class VessionPlayer {
     if (!this.clothRegistry || this.clothState.get(assetId) !== 'ready') return { ok: false, reason: 'the live cloth is not ready' };
     return this.clothRegistry.setInput(assetId, key, value);
   }
+  private streamsRegions(): boolean {
+    return this.loadRegions !== undefined && this.modelResolver !== undefined && this.regionState !== 'failed' && this.lesson.assets.some((a) => a.kind === AssetKind.REGIONS);
+  }
+
+  private async verifiedAsset(id: number): Promise<Uint8Array> {
+    const asset = this.lesson.assets.find((a) => a.id === id);
+    const bytes = asset ? await this.modelResolver!(id) : null;
+    if (!asset || !bytes || bytes.byteLength !== asset.sizeBytes) throw new Error('Asset byte size mismatch');
+    const hash = new Uint8Array(await this.window.crypto.subtle.digest('SHA-256', bytes.slice().buffer));
+    if (hash.some((value, index) => value !== asset.sha256[index])) throw new Error('Asset hash mismatch');
+    return bytes;
+  }
+
+  /** Follow the authored camera: load what the view needs, release what it left. Presentation only; the lesson's objects and state are unaffected. */
+  private async updateRegions(frame: PlaybackFrame): Promise<void> {
+    const spatial = frame.state.spatial;
+    if (!spatial || !this.streamsRegions() || this.regionState === 'loading') return;
+    try {
+      if (!this.regions) {
+        this.regionState = 'loading';
+        const record = this.lesson.assets.find((a) => a.kind === AssetKind.REGIONS)!;
+        const [module, bytes] = await Promise.all([this.loadRegions!(), this.verifiedAsset(record.id)]);
+        if (this.destroyed) return;
+        const declaration = module.parseRegionsAsset(bytes, new Map(this.lesson.assets.filter((a) => a.kind === AssetKind.MODEL).map((a) => [a.id, a] as const)));
+        const residency = new module.RegionResidency<Uint8Array>(declaration.regions, {
+          profile: this.regionProfile,
+          load: async (hash) => { const id = declaration.assetOf.get(hash)!; const value = await this.verifiedAsset(id); this.regionBytes.set(id, value); return value; },
+          release: (hash) => { const id = declaration.assetOf.get(hash)!; this.regionBytes.delete(id); this.gpu?.evictModel?.(id); },
+        });
+        this.regions = { module, declaration, residency };
+        this.regionState = 'ready';
+      }
+      const { sampleSpatial } = await import('@vession/runtime/spatial');
+      if (this.destroyed || !this.regions) return;
+      const target = sampleSpatial(spatial, frame.state.tick).camera.target;
+      const at = this.regionView;
+      if (at && Math.hypot(target[0] - at[0], target[1] - at[1], target[2] - at[2]) < 0.5) return;
+      this.regionView = [target[0], target[1], target[2]];
+      const { module, declaration, residency } = this.regions;
+      const report = await residency.update({ position: this.regionView });
+      if (this.destroyed || report.stale) return;
+      this.regionVariants = module.regionVariantMap(declaration, report.resident);
+      if (report.blocked.length) this.dispatch('asseterror', { message: `Region not available: ${report.blocked.join(', ')}` });
+      this.dispatch('regionchange', report);
+      this.drawCurrent();
+    } catch (error) {
+      if (this.destroyed) return;
+      this.regionState = 'failed'; // fall back to ordinary model loading
+      this.dispatch('asseterror', { message: error instanceof Error ? error.message : 'Region declaration unavailable' });
+      this.drawCurrent();
+    }
+  }
+
   /** The inputs a student may set on a live cloth and how the solver was pinned (empty for anything else). */
   clothInputs(assetId: number): { key: string; min: number; max: number }[] { return this.clothRegistry?.inputs(assetId) ?? []; }
   clothInfo(assetId: number): ReturnType<LiveClothSourceLike['info']> { return this.clothRegistry?.info(assetId) ?? null; }
@@ -1497,6 +1570,7 @@ export class VessionPlayer {
       // A textured model (version 2) is GPU only; the vector picture keeps its fitted box.
       if (object.generator !== SpatialGenerator.MODEL || object.generatorVersion !== 1) continue;
       const id = object.params[0]!;
+      if (this.streamsRegions()) continue; // streamed models are GPU only; the vector picture keeps the fitted box
       if (this.pendingModels.has(id) || this.spatialModels.has(id)) continue;
       this.pendingModels.add(id);
       try {

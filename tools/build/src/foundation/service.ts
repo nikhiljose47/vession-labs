@@ -10,9 +10,11 @@ import { AuthError, UserRegistry, type AuthProvider } from './auth.js';
 import { KINDS, type KnowledgeRecord, completeness, publicProjection, validateRecord , mapToRuntime } from './knowledge.js';
 import { MAX_IMPORT_ROWS, approvalStats, checkImportRows, computeMetrics, correctionList, workQueue, diffRecords, diffRights, kindGuidance, providersOk, validAssignment, type Assignment } from './studio-ops.js';
 import { appendFileSync } from 'node:fs';
-import { checkCorrectionInput, requestDigest, retrieveForRequest } from './retrieval.js';
+import { checkCorrectionInput, requestDigest, retrieveForRequest, SYNTHETIC_TAG } from './retrieval.js';
 import { buildDatasetManifest } from './dataset.js';
 import { groundRequest, PURPOSES, RetrievalIndex, type Purpose } from './graph-retrieval.js';
+import { refKey, type RelType } from './knowledge.js';
+import type { SceneRig } from './compatibility.js';
 import { PROFILE_IDS, profileById, routeRequest, type Mode } from './route.js';
 import { HttpProvider, MockProvider, TIERS, UsageLedger, buildScopedPrompt, loadPolicy, runGeneration, selectModel, validateModelResponse, verifyModelAvailability, type AiPolicy, type GenProvider, type GenTier } from './generation.js';
 import { APPLICATIONS, CONSEQUENCES, RUBRIC, type RiskDeclaration, type RubricItem } from './security.js';
@@ -33,6 +35,8 @@ export function parseActor(header: string | undefined): Actor {
   const r = roles.split(',').filter((x): x is Role => (ROLES as string[]).includes(x));
   return { id: (id ?? 'anonymous').replace(/[^a-z0-9._-]/gi, '').slice(0, 40) || 'anonymous', roles: r.length ? r : ['public'] };
 }
+
+const mayTrain = (a: Actor): boolean => a.roles.includes('owner') || a.roles.includes('evaluator');
 
 export class IntelService {
   readonly registry: UserRegistry;
@@ -221,8 +225,10 @@ export class IntelService {
     }
     if (method === 'GET' && path === '/export') { // approved + published, rights-checked, revocation-aware, capability-filtered, public projection only; for pasting into an external AI
       const caps = String(query.get('cap') ?? '').split(',').map((x) => x.trim()).filter(Boolean);
-      const { hits, trace } = S.retrieve(p, TENANT, { use: 'external-provider', provider: MANUAL, ...(caps.length ? { capabilities: caps } : {}), ...(query.get('kind') ? { kind: String(query.get('kind')) } : {}), text: String(query.get('q') ?? ''), limit: 200 });
-      return ok({ format: 'vession.intelligence.export/1', generatedAt: new Date().toISOString(), capabilities: caps, count: hits.length, records: hits.map((h) => publicProjection(h)), trace });
+      const { hits, trace: rawTrace } = S.retrieve(p, TENANT, { use: 'external-provider', provider: MANUAL, ...(caps.length ? { capabilities: caps } : {}), ...(query.get('kind') ? { kind: String(query.get('kind')) } : {}), text: String(query.get('q') ?? ''), limit: 200 });
+      const real = hits.filter((h) => !h.tags.includes(SYNTHETIC_TAG));
+      const trace = rawTrace as { ids: string[]; omitted: Record<string, number> };
+      return ok({ format: 'vession.intelligence.export/1', generatedAt: new Date().toISOString(), capabilities: caps, count: real.length, records: real.map((h) => publicProjection(h)), trace: { ...trace, ids: real.map((h) => refKey(h.recordId, h.revision)), omitted: actor.roles.includes('owner') ? trace.omitted : {} } });
     }
     if (method === 'GET' && path === '/starter') { const g = kindGuidance(String(query.get('kind') ?? '')); return g ? ok(g) : bad('unknown kind'); }
     if (method === 'GET' && path === '/compare') { // two revisions this identity may already see; private review fields are never shown
@@ -270,9 +276,10 @@ export class IntelService {
     }
     if (method === 'POST' && path === '/retrieve') { // private trace for authorised users plus the public-safe projection; no provider, asset or bank is touched
       const mode = (['2d', '3d', 'auto'].includes(String(b.mode)) ? b.mode : 'auto') as Mode;
-      const r = retrieveForRequest((q) => this.secure.retrieve(p, TENANT, q), { text: String(b.text ?? ''), mode, use: (USES as string[]).includes(String(b.use)) ? (b.use as Use) : 'reference', ...(b.provider ? { provider: String(b.provider) } : {}), limit: Number(b.limit) || 5 });
+      if (b.use === 'training' && !mayTrain(actor)) return bad('owner or evaluator only', 403);
+      const r = retrieveForRequest((q) => this.secure.retrieve(p, TENANT, q), { text: String(b.text ?? ''), mode, use: (USES as string[]).includes(String(b.use)) ? (b.use as Use) : 'reference', ...(b.provider ? { provider: String(b.provider) } : {}), limit: Number(b.limit) || 5, excludeSynthetic: true });
       this.logUse('retrieve', r.trace);
-      return ok({ decision: r.decision, reason: r.reason, items: r.items.map((i) => ({ key: `${i.record.recordId}@${i.record.revision}`, name: i.record.name, score: i.score, why: i.why, projected2d: i.projected2d, related: i.related })), corrections: r.corrections, trace: r.trace, publicTrace: r.publicTrace });
+      return ok({ decision: r.decision, reason: r.reason, items: r.items.map((i) => ({ key: `${i.record.recordId}@${i.record.revision}`, name: i.record.name, score: i.score, why: i.why, projected2d: i.projected2d, related: i.related })), corrections: r.corrections, trace: actor.roles.includes('owner') ? r.trace : { ...r.trace, omitted: {} }, publicTrace: { ...r.publicTrace, omittedByCategory: actor.roles.includes('owner') ? r.publicTrace.omittedByCategory : {} } });
     }
     if (method === 'GET' && path === '/dataset') { // I14: private training manifest; owner/evaluator only; writes nothing, trains nothing
       if (!actor.roles.includes('owner') && !actor.roles.includes('evaluator')) return bad('owner or evaluator only', 403);
@@ -283,9 +290,14 @@ export class IntelService {
       const mode = (['2d', '3d', 'auto'].includes(String(b.mode)) ? b.mode : 'auto') as Mode;
       const purpose = ((PURPOSES as readonly string[]).includes(String(b.purpose)) ? b.purpose : 'local-generation') as Purpose;
       const strs = (v: unknown): string[] | undefined => (Array.isArray(v) ? v.map(String).slice(0, 32) : undefined);
-      const r = groundRequest((q) => this.secure.retrieve(p, TENANT, q), { text: String(b.text ?? ''), mode, purpose, ...(b.provider ? { provider: String(b.provider) } : {}), ...(b.profile ? { profile: String(b.profile) } : {}), ...(strs(b.roles) ? { roles: strs(b.roles) as string[] } : {}), ...(strs(b.materials) ? { materials: strs(b.materials) as string[] } : {}), ...(strs(b.anchors) ? { anchors: strs(b.anchors) as string[] } : {}), limit: Number(b.limit) || 5 }, { index: this.groundIndex });
+      const budget = Object.fromEntries(Object.entries((b.budget ?? {}) as Record<string, unknown>).filter(([k, v]) => ['maxDepth', 'maxNodes', 'maxEdges', 'maxBytes'].includes(k) && Number.isFinite(v))) as Record<string, number>;
+      const actorPurposes = PURPOSES.filter((x) => x !== 'training' || mayTrain(actor));
+      // Shape-checked by classifyRig; a malformed rig makes every rig-dependent motion INCOMPATIBLE.
+      const rig = typeof b.rig === 'object' && b.rig !== null && JSON.stringify(b.rig).length <= 8000 ? (b.rig as SceneRig) : undefined;
+      const r = groundRequest((q) => this.secure.retrieve(p, TENANT, q), { actorPurposes, budget, ...(rig ? { rig } : {}), ...(b.language ? { language: String(b.language).slice(0, 16) } : {}), ...(b.kind ? { kind: String(b.kind).slice(0, 32) } : {}), ...(strs(b.relations) ? { relations: strs(b.relations) as RelType[] } : {}), text: String(b.text ?? ''), mode, purpose, ...(b.provider ? { provider: String(b.provider) } : {}), ...(b.profile ? { profile: String(b.profile) } : {}), ...(strs(b.roles) ? { roles: strs(b.roles) as string[] } : {}), ...(strs(b.materials) ? { materials: strs(b.materials) as string[] } : {}), ...(strs(b.anchors) ? { anchors: strs(b.anchors) as string[] } : {}), limit: Number(b.limit) || 5 }, { index: this.groundIndex, excludeSynthetic: true });
       this.logUse('ground', { requestId: r.evidence.resultDigest.slice(0, 16), decision: r.decision, selected: r.evidence.pinned });
-      return ok(r);
+      // Omitted/blocked totals reveal that forbidden records exist: owner only.
+      return ok(actor.roles.includes('owner') ? r : { ...r, trace: { ...r.trace, omitted: {} } });
     }
     if (method === 'POST' && (path === '/generate' || path === '/generate/import')) {
       const mode = (['2d', '3d', 'auto'].includes(String(b.mode)) ? b.mode : 'auto') as Mode;
@@ -311,14 +323,14 @@ export class IntelService {
 
   /** Copy-paste or provider prompt. Retrieval needs approved state, external-provider use AND the named provider in rights.providers (default deny). */
   private promptFor(p: Principal, b: Record<string, unknown>, mode: Mode, profile: ReturnType<typeof routeRequest>, provider = MANUAL) {
-    const rr = retrieveForRequest((q) => this.secure.retrieve(p, TENANT, q), { text: String(b.text ?? ''), mode, use: 'external-provider', provider, limit: 5 });
+    const rr = retrieveForRequest((q) => this.secure.retrieve(p, TENANT, q), { text: String(b.text ?? ''), mode, use: 'external-provider', provider, limit: 5, excludeSynthetic: true });
     const hits = rr.items.map((i) => i.record), trace = rr.trace;
     this.logUse('prompt', rr.trace);
     const built = buildScopedPrompt({ text: String(b.text ?? ''), mode }, profile, [...hits.map((h) => publicProjection(h)), ...rr.corrections.map((c) => ({ recordId: c.key, revision: 0, name: 'approved correction', body: { errorClass: c.errorClass, reason: c.reason, corrects: c.targets } }))]);
     const omitted = rr.trace.omitted;
     const fb = (profile as { fallback?: string }).fallback;
-    const gaps = [...(rr.decision !== 'ok' ? [`Retrieval: ${rr.decision} — ${rr.reason}.`] : []), ...(hits.length ? [] : ['No approved record is cleared for this transfer: it must be published, permit external-provider use AND list "' + provider + '" in its provider allowlist. The prompt carries no private knowledge.']), ...(omitted['provider-not-allowlisted'] ? [`${omitted['provider-not-allowlisted']} record(s) were left out because "${provider}" is not on their provider allowlist.`] : []), ...(omitted.capability ? [`${omitted.capability} approved record(s) need capabilities outside the ${profile.id} profile and were left out (unsupported here).`] : []), ...(fb ? [`Mode fallback: ${fb}`] : [])];
-    return { gaps, profile: profile.id, reason: profile.reason, fallback: fb ?? null, allowed: profile.allowed, knowledge: trace, included: built.included, promptSha256: built.promptSha256, promptVersion: built.version, prompt: built.prompt, built, providerCall: 'NONE — copy the prompt; no provider is configured or contacted' };
+    const gaps = [...(rr.decision !== 'ok' ? [`Retrieval: ${rr.decision} — ${rr.reason}.`] : []), ...(hits.length ? [] : ['No approved record is cleared for this transfer: it must be published, permit external-provider use AND list "' + provider + '" in its provider allowlist. The prompt carries no private knowledge.']), ...(omitted['provider-not-allowlisted'] && p.memberships.some((m) => m.roles.includes('owner')) ? [`${omitted['provider-not-allowlisted']} record(s) were left out because "${provider}" is not on their provider allowlist.`] : []), ...(omitted.capability ? [`${omitted.capability} approved record(s) need capabilities outside the ${profile.id} profile and were left out (unsupported here).`] : []), ...(fb ? [`Mode fallback: ${fb}`] : [])];
+    return { gaps, profile: profile.id, reason: profile.reason, fallback: fb ?? null, allowed: profile.allowed, knowledge: p.memberships.some((m) => m.roles.includes('owner')) ? trace : { ...trace, omitted: {} }, included: built.included, promptSha256: built.promptSha256, promptVersion: built.version, prompt: built.prompt, built, providerCall: 'NONE — copy the prompt; no provider is configured or contacted' };
   }
 
   private async route(actor: Actor, method: string, path: string, query: URLSearchParams, body: unknown): Promise<Reply> {

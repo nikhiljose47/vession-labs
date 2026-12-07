@@ -8,13 +8,14 @@ import type { Query, Use } from './store.js';
 
 export const ERROR_CLASSES = ['geometry', 'motion', 'rights', 'layout', 'scientific', 'unsupported', 'performance'] as const;
 export type ErrorClass = (typeof ERROR_CLASSES)[number];
-const TWO_D_MEDIA = ['svg-paths', 'schematic', 'raster-image'];
+export const TWO_D_MEDIA = ['svg-paths', 'schematic', 'raster-image'];
+export const SYNTHETIC_TAG = 'synthetic-demo';
 export const MAX_RESULTS = 10;
 export const MAX_RESULT_BYTES = 20_000;
 export const MAX_RELATED = 8;
 const MAX_PAGES = 10;
 
-export interface RetrieveRequest { text: string; mode: Mode; profile?: string; use: Use; provider?: string; language?: string; kind?: string; limit?: number; maxBytes?: number; maxRelated?: number }
+export interface RetrieveRequest { text: string; mode: Mode; profile?: string; use: Use; provider?: string; language?: string; kind?: string; limit?: number; maxBytes?: number; maxRelated?: number; /** Production routes set this: records tagged synthetic-demo are never real knowledge. */ excludeSynthetic?: boolean }
 export interface RetrievedItem { record: KnowledgeRecord; score: number; why: string[]; projected2d: boolean; related: boolean }
 export interface CorrectionNote { key: string; errorClass: string; reason: string; targets: string }
 export interface PrivateTrace {
@@ -51,7 +52,7 @@ export function score(r: KnowledgeRecord, words: string[]): { score: number; why
 }
 
 /** A shared semantic object keeps its eligible 2D facts for an explicit 2D request: only 2D-capable representations survive, 3D-only capabilities are dropped. */
-function project2d(r: KnowledgeRecord, allowed: readonly string[]): KnowledgeRecord | undefined {
+export function project2d(r: KnowledgeRecord, allowed: readonly string[]): KnowledgeRecord | undefined {
   if (!(r.representations ?? []).some((x) => TWO_D_MEDIA.includes(x.mediaClass))) return undefined;
   const p = structuredClone(r);
   p.capabilities = r.capabilities.filter((c) => allowed.includes(c));
@@ -80,7 +81,7 @@ export function retrieveForRequest(query: QueryFn, req: RetrieveRequest): Retrie
   const usable: { rec: KnowledgeRecord; projected: boolean }[] = [];
   const qWords = tokens(req.text);
   for (const r of pool) {
-    if (r.kind === 'correction') continue; // handled below, attached to what they correct
+    if (r.kind === 'correction' || (req.excludeSynthetic && r.tags.includes(SYNTHETIC_TAG))) continue; // corrections are handled below, attached to what they correct
     if (r.capabilities.every((c) => profile.allowed.includes(c))) { usable.push({ rec: r, projected: false }); continue; }
     const p = req.mode === '2d' ? project2d(r, profile.allowed) : undefined;
     if (p) usable.push({ rec: p, projected: true }); else { skip('capability'); if (score(r, qWords).score > 0) skip('capability-relevant'); }
@@ -119,7 +120,7 @@ export function retrieveForRequest(query: QueryFn, req: RetrieveRequest): Retrie
   }
   // 7. Approved corrections of selected records travel with them (read-only; the corrected record itself is never mutated).
   const picked = new Set(items.map((i) => i.record.recordId));
-  const corrections: CorrectionNote[] = pool.filter((c) => c.kind === 'correction').flatMap((c) => {
+  const corrections: CorrectionNote[] = pool.filter((c) => c.kind === 'correction' && !(req.excludeSynthetic && c.tags.includes(SYNTHETIC_TAG))).flatMap((c) => {
     const target = c.relations.find((r) => r.type === 'corrects' && picked.has(r.targetId));
     return target ? [{ key: refKey(c.recordId, c.revision), errorClass: String(c.body['errorClass'] ?? 'unspecified'), reason: String(c.body['reason'] ?? '').slice(0, 300), targets: target.targetId }] : [];
   }).sort((a, b) => a.key.localeCompare(b.key)).slice(0, 5);

@@ -1,4 +1,5 @@
 /** F02 — private authoring knowledge contract. Never part of the .ves wire; public output is an allowlisted projection. */
+import { validateCompatibility, type RigCompatibility } from './compatibility.js';
 import { createHash } from 'node:crypto';
 import { CAPABILITIES } from '@vession/protocol';
 
@@ -52,6 +53,8 @@ export interface KnowledgeRecord {
   /** Part/anchor roles, e.g. graspSurface, axle, support, collisionProxy. */
   parts: { partId: string; role: string }[];
   params: Param[];
+  /** Optional versioned rig/scale compatibility (compatibility.ts). Private; not projected. */
+  compatibility?: RigCompatibility;
   /** Domain content; only fields in PUBLIC_FIELDS survive projection. */
   body: Record<string, string | number | boolean | string[]>;
   /** Optional multi-representation association (2D paths, image, GLB share one set of semantic part IDs). Private; not projected. */
@@ -123,6 +126,7 @@ export function validateRecord(input: unknown): string[] {
       }
     }
   }
+  if (r.compatibility !== undefined) e.push(...validateCompatibility(r.compatibility));
   if (r.scope !== undefined && !SCOPES.includes(r.scope as Scope)) e.push('scope must be definition or instance');
   if (r.action !== undefined) {
     const a = r.action;

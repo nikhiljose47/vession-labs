@@ -23,3 +23,18 @@ Status: accepted, experimental. Date 2026-12-07. Development tooling only; nothi
 
 ## Limits / NOT RUN
 pgvector and any real embedding model (deferred by KAI); private-cloud adapter (the contract is `QueryFn`); large-scale evaluation; rig-scale/size compatibility (capability profile only); Studio panel and browser; full `npm run check` (deferred to integration). Tests: `tools/build/test/graph-retrieval.test.ts`. No model is trained and no proprietary-model claim is made.
+
+## Completion amendment (2026-12-07)
+- Explicit 2D mode overrides a requested profile; shared objects with a 2D representation are projected (reusing AM10), keep their stored revision digest and expose 2D assets only.
+- Seeds obey node and byte budgets; no affordance is reported without its pinned record; a pool at the 500 cap reports truncation.
+- New `interactions` output: participants, causal effect, constraining physics, and `compatible: false` when a pin is outside the grounding. Simple plural matching.
+- Leak fixes: the `unresolved-relation` diagnostic is removed (count is private); `/ground` returns omitted totals to owners only; playback carries no correction labels.
+- `/ground` accepts budget, language, kind and relations (additive); training needs owner or evaluator, as `/dataset` does.
+- `synthetic-demo` records are excluded from `/ground`, `/retrieve`, prompt building and the intelligence export.
+- Rig and scale compatibility (below).
+
+## Rig and scale compatibility (KAI decision, 2026-12-07)
+- New optional record field `compatibility` (version 1, `foundation/compatibility.ts`): rig family and exact revision, joint roles, hierarchy and rest-pose signatures, coordinate convention, unit, reference dimensions, scale range, contact anchors, retarget profiles. Private store only: no wire, capability or golden change; records without it keep their digest.
+- A request may carry the scene rig in the same shape. Rig-dependent actions and interactions are classified DIRECT (same signature, 1% dimensions), RETARGET_REQUIRED (a profile on the reviewed revision covers the target and scale) or INCOMPATIBLE (filtered before ranking; also non-uniform scale or missing metadata). Without a scene rig they are `not-evaluated` and never compatible.
+- Training retrieval on `/ground` and `/retrieve` needs owner or evaluator. `/retrieve`, `/export` and prompt building no longer give non-owners omitted counts.
+- Limits: no authoring form for the field; signatures come from `rigSignatures` and are not verified against an asset; `/retrieve` and prompt building do not take a scene rig; synthetic data only.

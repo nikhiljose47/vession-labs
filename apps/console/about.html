@@ -323,6 +323,22 @@
 
         <h3>Timeline</h3>
         <ol class="timeline">
+          <li><details><summary><time datetime="2026-12-07">2026-12-07</time> Eight integrated showcases (experimental)</summary>
+            <p>One script builds eight demonstrations as ordinary lessons, including a person who undoes the cube turns R U with U' R', one hand holding while the other turns.</p>
+            <p><strong>Limits.</strong> Box-limbed figure; finger overlap with the cube not checked. A prepared two-turn scramble, not a solver. The cloth demo plays only at ?lesson=cloth. Headless software WebGL only; not reviewed by a person, not tried on a device.</p>
+          </details></li>
+          <li><details><summary><time datetime="2026-12-07">2026-12-07</time> Region streaming for large scenes (experimental)</summary>
+            <p>A lesson can declare places and lower-detail copies of their models. The player then loads only the place the camera is in and its neighbours, and releases the rest.</p>
+            <p><strong>Limits.</strong> Three small demonstration places, checked in headless software WebGL only. Memory and frame time not measured; not tried on a phone. ADR 0100.</p>
+          </details></li>
+          <li><details><summary><time datetime="2026-12-07">2026-12-07</time> Combined demonstrations: valve and spray, held towel (experimental)</summary>
+            <p>A planned action is now carried out by the real hand, cube and vehicle solvers and checked from the result. Two recorded lessons show a person turning a valve that starts a spray, and holding a towel as a ball slides into it.</p>
+            <p><strong>Limits.</strong> Recordings, not live interaction. The spray is an illustration, not a fluid simulation. Not reviewed by a person. ADR 0098 and 0099.</p>
+          </details></li>
+          <li><details><summary><time datetime="2026-12-07">2026-12-07</time> Intelligence Studio: work queue, history and dataset manifest (experimental, local developer mode)</summary>
+            <p>My work queue, revision history and comparison, fuller correction capture and a corrections list, approval statistics, private dataset manifest download. Fixed: records submitted from the form could not be approved, and Start new revision did not open the new revision.</p>
+            <p><strong>Limits.</strong> No real sign-in; not checked on touch devices or screen readers. ADR 0092.</p>
+          </details></li>
           <li><details><summary><time datetime="2026-12-07">2026-12-07</time> Recorded rigid motion in lesson files, and a region loading module (experimental)</summary>
             <p>An authoring helper records motion from the rigid solver as ordinary movement and rotation tracks, so a compiled lesson replays it with no solver or host code. Separately, a bounded region loading module with level of detail was added, and the I10 particle module is now exported.</p>
             <p><strong>Limits.</strong> The recording cannot be interacted with and was not watched in a browser. The region and particle modules are not used by the player or any lesson. Device budgets are proposed, not measured. See ADR 0096 and 0097.</p>
@@ -334,6 +350,10 @@
           <li><details><summary><time datetime="2026-12-07">2026-12-07</time> Semantic action catalog and bounded planner (I08, experimental, private tooling)</summary>
             <p>A private action catalog of eight reusable templates (reach, grasp, release, turn handwheel, turn cube face with and without a human rig, drive vehicle, and a private-only cloth pin) and a deterministic planner that searches a bounded symbolic space, keeps only actions whose evidence records were cleared by retrieval and whose capabilities fit the profile, and compiles the result to the existing semantic-action contract. A valve turn and a cube face turn are planned as two different sequences that share the same reach, grasp and release actions; replaying the compiled actions reaches the goal. Missing preconditions, anchors, capabilities, rights, unsupported targets, private-only recipes, conflicting writes and budget overruns each return a structured diagnostic. Run it with <code>foundation action-proof</code>; the catalog can be exported.</p>
             <p><strong>Limits.</strong> Verified by a local proof and unit tests over synthetic records only. "Verified" here means symbolically replayed; no action has been executed by the runtime grasp, IK, rigid or cloth adapters, nothing was rendered, and no human reviewed the motion (I15). No new opcode; no runtime AI. See ADR 0093.</p>
+          </details></li>
+          <li><details><summary><time datetime="2026-12-07">2026-12-07</time> Graph retrieval completion (I13, experimental, local only)</summary>
+            <p>Explicit 2D requests now return only 2D-capable knowledge. Results are bounded from the first match, list physical interactions with their constraints, no longer reveal counts of blocked records to non-owners, and never use synthetic demo records on production routes.</p>
+            <p><strong>Limits.</strong> Tested on synthetic data only; no Studio screen; motions are classified against a supplied scene rig as direct, retarget required or incompatible, with no authoring form yet and synthetic data only. Training retrieval is limited to owners and evaluators. See ADR 0091.</p>
           </details></li>
           <li><details><summary><time datetime="2026-12-07">2026-12-07</time> Private dataset manifest and richer correction capture (I14, partial, experimental, local only)</summary>
             <p>New read-only <code>GET /dataset</code> (owner or evaluator) builds a private training manifest from records that are published, permit training, have not expired and have training consent where a consent record exists. It pins exact revisions with digests, labels and lineage, splits by object family and near-duplicate names so related records never straddle train and eval, and reports exclusions as counts only. Corrections can now also record a request category, compiler and runtime version, reproduction steps, an evaluation metric and whether the fix is factual or a preference.</p>

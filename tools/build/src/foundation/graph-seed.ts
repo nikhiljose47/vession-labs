@@ -10,10 +10,9 @@ import { join } from 'node:path';
 import { compile } from '@vession/authoring';
 import { KINDS, refKey, type KnowledgeRecord } from './knowledge.js';
 import { groundRequest, RetrievalIndex, type EmbeddingAdapter, type GraphRequest, type GroundResult } from './graph-retrieval.js';
-import { retrieveForRequest } from './retrieval.js';
+import { retrieveForRequest, SYNTHETIC_TAG } from './retrieval.js';
 import { IntelligenceStore, type Actor, type Rights } from './store.js';
 
-export const SYNTHETIC_TAG = 'synthetic-demo';
 const AUTHOR: Actor = { id: 'synthetic-author', roles: ['contributor'] }, REVIEWER: Actor = { id: 'synthetic-fixture', roles: ['reviewer'] }, PUBLISHER: Actor = { id: 'synthetic-publisher', roles: ['publisher'] };
 const RIGHTS: Rights = { creator: 'synthetic-fixture', license: 'synthetic-demo-only', permittedUses: ['reference', 'commercial-playback', 'external-provider'], evidence: 'SYNTHETIC DEMO: not real evidence', providers: ['manual-copy'] };
 const REF_ONLY: Rights = { ...RIGHTS, permittedUses: ['reference'], providers: [] };

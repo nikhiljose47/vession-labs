@@ -148,3 +148,40 @@ export class RegionResidency<T> {
     if (h.value !== undefined) this.options.release(hash, h.value);
   }
 }
+
+/** The lesson's `vession.regions1` declaration (ADR 0100). Variants name MODEL assets of the same lesson; the first variant of each role is the
+ *  asset that scene objects name, the rest are lower levels of detail. No URL, path or hash is read from it: hashes and sizes come from the lesson. */
+export interface RegionDeclaration { regions: RegionSpec[]; /** hash -> lesson asset id */ assetOf: Map<string, number>; roles: { region: string; variants: { asset: number; triangles: number }[] }[] }
+export function parseRegionsAsset(bytes: Uint8Array, models: ReadonlyMap<number, { sha256: Uint8Array; sizeBytes: number }>): RegionDeclaration {
+  if (bytes.length > 65_536) throw new RangeError('region declaration is too large');
+  const doc = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(bytes)) as { format?: unknown; version?: unknown; regions?: unknown };
+  if (doc.format !== 'vession.regions1' || doc.version !== 1 || !Array.isArray(doc.regions)) throw new RangeError('not a vession.regions1 version 1 declaration');
+  const out: RegionDeclaration = { regions: [], assetOf: new Map(), roles: [] };
+  const name = (v: unknown): string => { if (typeof v !== 'string' || !/^[A-Za-z0-9_.-]{1,40}$/.test(v)) throw new RangeError('bad region or role name'); return v; };
+  for (const r of doc.regions.slice(0, REGION_LIMITS.regions + 1) as { id: unknown; centre: unknown; radius: unknown; neighbours: unknown; assets: unknown }[]) {
+    const id = name(r.id);
+    if (!Array.isArray(r.centre) || r.centre.length !== 3 || typeof r.radius !== 'number' || !Array.isArray(r.neighbours) || !Array.isArray(r.assets)) throw new RangeError(`${id}: centre, radius, neighbours and assets are required`);
+    const assets = (r.assets as { role: unknown; variants: unknown }[]).map((a) => {
+      if (!Array.isArray(a.variants)) throw new RangeError(`${id}: variants are required`);
+      const picked = (a.variants as { asset: unknown; triangles: unknown }[]).map((v) => {
+        const record = typeof v.asset === 'number' ? models.get(v.asset) : undefined;
+        if (!record || !Number.isInteger(v.triangles) || (v.triangles as number) < 1) throw new RangeError(`${id}: a variant must name a model asset of this lesson and its triangle count`);
+        const hash = [...record.sha256].map((b) => b.toString(16).padStart(2, '0')).join('');
+        out.assetOf.set(hash, v.asset as number);
+        return { asset: v.asset as number, hash, bytes: record.sizeBytes, triangles: v.triangles as number };
+      });
+      out.roles.push({ region: id, variants: picked.map((p) => ({ asset: p.asset, triangles: p.triangles })) });
+      return { role: name(a.role), variants: picked.map((p) => ({ hash: p.hash, bytes: p.bytes, triangles: p.triangles })) };
+    });
+    out.regions.push({ id, centre: r.centre as unknown as [number, number, number], radius: r.radius, neighbours: (r.neighbours as unknown[]).map(name), assets });
+  }
+  return out;
+}
+
+/** What each object's model asset should be drawn with: a resident variant, or null (not resident: the fitted box, nothing fetched). */
+export function regionVariantMap(d: RegionDeclaration, resident: Readonly<Record<string, number>>): Map<number, { asset: number; triangles: number } | null> {
+  const map = new Map<number, { asset: number; triangles: number } | null>();
+  for (const role of d.roles) if (!map.has(role.variants[0]!.asset)) map.set(role.variants[0]!.asset, null);
+  for (const role of d.roles) { const level = resident[role.region]; if (level !== undefined) map.set(role.variants[0]!.asset, role.variants[Math.min(level, role.variants.length - 1)]!); }
+  return map;
+}

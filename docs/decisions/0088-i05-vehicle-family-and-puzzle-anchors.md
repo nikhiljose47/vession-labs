@@ -23,3 +23,9 @@ NOT RUN: browser/visual review, `npm run check`, device checks.
 
 ## Owed
 Vitest for vehicle3d, the cube helpers and the I04 solver; I04 ADR (solver validity: AABB boxes and spheres, translation-only dynamic bodies); registry/evidence unchanged.
+
+## Amendment 2026-12-07: private assembly recipes
+`tools/build/src/foundation/assembly-recipes.ts` registers gear pair, crank-slider, vehicle and cube with roles, parameter ranges, constraints, tiers, collision
+proxies, anchors and evidence; it expands through the existing helpers and emits draft knowledge records only. No wire, runtime or capability change.
+Tiers: gears and crank-slider have one drawing tier; the crank-slider has a proxy for its bed only. `tools/build/test/assembly-recipes.test.ts` (3 tests) covers
+the acceptance arithmetic. Still owed: wider vehicle3d and cube-helper tests, I04 solver tests and ADR. NOT RUN: browser/visual review, full `npm run check`.

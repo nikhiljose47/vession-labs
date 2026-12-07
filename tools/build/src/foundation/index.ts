@@ -17,6 +17,7 @@ export * from './generation.js';
 export * from './retrieval.js';
 export * from './retrieval-eval.js';
 export * from './studio-ops.js';
+export * from './compatibility.js';
 export * from './graph-retrieval.js';
 export * from './graph-seed.js';
 export * from './dataset.js';

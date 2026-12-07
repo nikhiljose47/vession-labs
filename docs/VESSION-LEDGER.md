@@ -294,6 +294,7 @@ Check: 1808 tests passed, 1 skipped, 1 over the 5 s default under load (`action-
 ## Advanced AD07 manipulation (2026-12-07, branch `ad07-manipulation`, experimental)
 
 `tools/build/src/character/manipulation.ts`, `tools/manipulation/build.mjs`, `cubeRecipe({ turns })`, planner `open-door` (ADR 0118). No new dependency. `node tools/manipulation/build.mjs <quaternius dir>`: all execution checks passed; a 720p capture was looked at by the agent. NOT RUN: devices, human review, other bodies, live dynamics.
+
 ## Advanced integration 2 (2026-12-07)
 
 Merged into `main` (pushed 95d6dd0): `ad09-ad10` eba793a, `ad16-ad18` 2674f78, `ad19-showcases` df2cb6e. Conflicts only in the release log and this ledger; both sides kept. `VITEST_MAX_WORKERS=2 npm run check` on 95d6dd0: exit 0, 1809 passed, 1 skipped. AD02, AD03, AD04 and AD07 have no branch yet.

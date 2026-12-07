@@ -7,7 +7,7 @@
  */
 import { spawn, spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { createReadStream, existsSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { createReadStream, existsSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, statfsSync, statSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { availableParallelism, tmpdir } from 'node:os';
 import { basename, dirname, extname, join, resolve, sep } from 'node:path';
@@ -17,6 +17,7 @@ import { parseArgs } from 'node:util';
 import { decodeLessonStrict } from '../../packages/codec/dist/index.js';
 import { Op } from '../../packages/protocol/dist/index.js';
 import { BrowserSession, findBrowser } from '../caretaker/dist/cdp.js';
+import { videoRights } from '../build/dist/foundation/video-rights.js';
 
 const ROOT = fileURLToPath(new URL('../..', import.meta.url));
 /** Short side in pixels; the board is always laid out with a 720 px short side and scaled up. */
@@ -30,6 +31,10 @@ const MAX_ASSET_BYTES = 20_000_000;
 const AUDIO_KIND = 2;
 const RATE = 48_000;
 const WINDOW = 48; // frames that may be captured ahead of the encoder
+const MAX_OUTPUT_BYTES = 4_000_000_000;
+const MIN_FREE_BYTES = 1_000_000_000;
+const MAX_RUN_MS = 4 * 60 * 60 * 1000;
+const LOCK = join(ROOT, 'local/video/.export.lock');
 
 const USAGE = `Usage: npm run video -- <lesson.ves> [options]
   --out <file.mp4>        default: local/video/<name>-<resolution>.mp4
@@ -60,6 +65,11 @@ const USAGE = `Usage: npm run video -- <lesson.ves> [options]
   --assets <dir>          hashed asset folder (default: assets/ beside the lesson)
   --overwrite             replace existing output files
   --stdin-cancel          stop cleanly when "cancel" arrives on stdin
+  --purpose <p>           preview (default, private) or distribution (rights-checked and recorded)
+  --by <name>             who is distributing (distribution only)
+  --no-intelligence       declare that no private knowledge was used (distribution only)
+  --records <id@rev,...>  declare the knowledge records used (distribution only)
+  --intel <dir>           intelligence store (default local/intelligence)
   --check                 report what would be exported and whether the tools are present
 FFmpeg: put ffmpeg on PATH, or set VESSION_FFMPEG. Browser: Chrome or Edge, or set VESSION_BROWSER.
 `;
@@ -380,7 +390,7 @@ async function start() {
 window.__ready = start().then(() => '', (e) => String(e?.message ?? e));
 `;
 
-async function serve(lessonBytes, assets, captions, layout, cinematic) {
+async function serve(lessonBytes, assets, captions, layout, cinematic, player) {
   let port = 0;
   const server = createServer((request, response) => {
     const send = (status, type, body) => { response.writeHead(status, { 'Content-Type': type, 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' }); response.end(body); };
@@ -395,6 +405,7 @@ async function serve(lessonBytes, assets, captions, layout, cinematic) {
       && !/^\/packages\/(protocol|codec|runtime|player|gpu3d)\/dist\/[A-Za-z0-9_./-]+\.m?js$/.test(pathname)) return send(404, 'text/plain', 'no');
     const path = resolve(ROOT, pathname.slice(1));
     if (!path.startsWith(resolve(ROOT) + sep) || !existsSync(path)) return send(404, 'text/plain', 'no');
+    player.set(pathname, statSync(path).size);
     response.writeHead(200, { 'Content-Type': 'text/javascript' });
     createReadStream(path).pipe(response);
   });
@@ -416,6 +427,20 @@ function pickEncoder(ffmpeg, wanted, crf, fast) {
     if (probe.status === 0) return { name, args: options[name] };
   }
   return null;
+}
+
+/** The encoded file must hold both streams for the whole timeline, or narration and picture have drifted apart. */
+function checkStreams(ffmpeg, file, seconds, frame) {
+  const length = (map) => {
+    const run = spawnSync(ffmpeg, ['-nostdin', '-v', 'error', '-i', file, '-map', map, '-c', 'copy', '-f', 'null', '-progress', 'pipe:1', '-'], { windowsHide: true, timeout: 300_000, encoding: 'utf8' });
+    const found = [...(run.stdout ?? '').matchAll(/^out_time_us=(\d+)$/gm)].pop();
+    return run.status === 0 && found ? Number(found[1]) / 1e6 : refuse('the encoded video could not be checked');
+  };
+  const video = length('0:v:0');
+  const sound = length('0:a:0');
+  // Copy timestamps stop at the last packet's start, and AAC adds priming: allow a quarter second.
+  if (Math.abs(video - seconds) > 0.25 + frame || Math.abs(sound - seconds) > 0.25) refuse(`audio and video lengths disagree (video ${video.toFixed(2)} s, audio ${sound.toFixed(2)} s, expected ${seconds.toFixed(2)} s)`);
+  process.stdout.write(`sync       video ${video.toFixed(2)} s, audio ${sound.toFixed(2)} s, timeline ${seconds.toFixed(2)} s (stream lengths only; listen to judge lip and cue sync)\n`);
 }
 
 /** Capture one output range and encode it. A work unit is one playback frame, or a whole pause (it has state). */
@@ -443,7 +468,7 @@ async function render(job, timeline, out, cues) {
     const audio = cues.filter((c) => c.assetId !== null && job.audioFiles.has(c.assetId));
     const wav = join(work, 'narration.wav');
     if (audio.length) mixAudio(ffmpeg, audio, job.audioFiles, seconds, wav);
-    server = await serve(job.lessonBytes, job.visual, job.captions, layout, job.cinematic);
+    server = await serve(job.lessonBytes, job.visual, job.captions, layout, job.cinematic, job.playerFiles);
     for (let w = 0; w < job.workers; w++) {
       const session = new BrowserSession(job.browser, { gpu: job.gpu });
       sessions.push(session);
@@ -477,6 +502,8 @@ async function render(job, timeline, out, cues) {
     const pause = () => new Promise((done) => setTimeout(done, 5));
     const stop = () => {
       if (job.cancelled()) refuse('cancelled');
+      if (Date.now() > job.deadline) refuse('the export ran past its time limit');
+      if (existsSync(partial) && statSync(partial).size > MAX_OUTPUT_BYTES) refuse('the video passed the output size limit');
       if (failed) throw failed;
       if (exited) refuse(`FFmpeg stopped early: ${log.trim().split(/\r?\n/).pop() ?? ''}`);
     };
@@ -541,6 +568,9 @@ async function render(job, timeline, out, cues) {
     const status = await closed;
     if (status !== 0) refuse(`FFmpeg failed (${status}): ${log.trim().split(/\r?\n/).pop() ?? ''}`);
     if (job.requireGpu && !gpuUsed) refuse('--renderer gpu was requested but no frame was drawn by the GPU adapter');
+    if (audio.length) checkStreams(ffmpeg, partial, seconds, 1 / fps);
+    // Recorded before the file takes its final name: a refused record leaves no distributable file behind.
+    job.rights.record(createHash('sha256').update(readFileSync(partial)).digest('hex'));
     renameSync(partial, out);
     for (const outcome of outcomes) process.stdout.write(`${outcome}\n`);
     if (gpuSize) {
@@ -573,6 +603,7 @@ async function main(argv) {
       think: text, reveal: text, demo: text, scenes: text, from: text, to: text, subtitles: text, assets: text, 'max-minutes': text,
       'no-questions': flag, 'no-demos': flag, 'split-scenes': flag, 'no-captions': flag, silent: flag, 'no-normalize': flag,
       overwrite: flag, cinematic: flag, 'stdin-cancel': flag, check: flag, help: flag, lighting: text, 'clip-board': flag,
+      purpose: text, by: text, 'no-intelligence': flag, records: text, intel: text,
     },
   });
   if (values.help || positionals.length !== 1) { process.stdout.write(USAGE); return values.help ? 0 : 2; }
@@ -656,6 +687,20 @@ async function main(argv) {
   if (!encoder) refuse('no usable FFmpeg H.264 encoder. Install FFmpeg (winget install Gyan.FFmpeg), set VESSION_FFMPEG, or try --encoder x264');
   if (!browser) refuse('Chrome or Edge was not found; set VESSION_BROWSER');
   process.stdout.write(`tools      encoder ${encoder.name}, renderer ${renderer}, ${workers} capture worker(s)\n`);
+  const purpose = values.purpose ?? 'preview';
+  if (!['preview', 'distribution'].includes(purpose)) refuse('--purpose must be preview or distribution');
+  let rights;
+  try {
+    rights = videoRights({
+      intelDir: resolve(values.intel ?? join(ROOT, 'local/intelligence')), purpose,
+      lesson: { lessonId: lesson.metadata.lessonId, revision: lesson.metadata.revision, locale: lesson.metadata.locale, sha256: createHash('sha256').update(lessonBytes).digest('hex') },
+      assetDigests: lesson.assets.map((a) => Buffer.from(a.sha256).toString('hex')),
+      by: values.by, noIntelligenceUsed: values['no-intelligence'], records: values.records?.split(',').map((k) => k.trim()).filter(Boolean),
+    });
+  } catch (error) { refuse(error.message); }
+  process.stdout.write(`rights     ${rights.summary}\n`);
+  const sizeOf = (kindIsAudio) => lesson.assets.filter((a) => (a.kind === AUDIO_KIND) === kindIsAudio).reduce((n, a) => n + a.sizeBytes, 0);
+  process.stdout.write(`bytes      instructions ${lessonBytes.length}, audio assets ${sizeOf(true)}, other assets ${sizeOf(false)}\n`);
   if (values.check) return 0;
 
   const base = resolve(values.out ?? join(ROOT, 'local/video', `${basename(input, extname(input))}-${resolution}.mp4`));
@@ -665,6 +710,8 @@ async function main(argv) {
     for (const path of paths.flatMap((p) => [p, ...subtitles.map((k) => p.replace(/\.mp4$/i, `.${k}`))])) if (existsSync(path)) refuse(`${path} already exists; pass --overwrite`);
   }
   mkdirSync(dirname(base), { recursive: true });
+  const disk = statfsSync(dirname(base));
+  if (disk.bavail * disk.bsize < MIN_FREE_BYTES) refuse('less than 1 GB is free on the output drive');
 
   let cancelled = false;
   const cancel = () => { cancelled = true; };
@@ -674,7 +721,17 @@ async function main(argv) {
     process.stdin.on('data', (chunk) => { if (String(chunk).includes('cancel')) cancel(); });
     process.stdin.unref?.();
   }
+  // One export at a time on this machine: capture browsers and the encoder already use it fully.
+  mkdirSync(dirname(LOCK), { recursive: true });
+  const alive = (pid) => { try { process.kill(pid, 0); return true; } catch { return false; } };
+  try { writeFileSync(LOCK, String(process.pid), { flag: 'wx' }); } catch {
+    if (alive(Number(readFileSync(LOCK, 'utf8')))) refuse('another video export is running');
+    writeFileSync(LOCK, String(process.pid));
+  }
+  process.once('exit', () => rmSync(LOCK, { force: true }));
+  const playerFiles = new Map();
   const job = {
+    rights, playerFiles, deadline: Date.now() + MAX_RUN_MS,
     fps, pixels, layout, scale: short / 720, ffmpeg, encoder, browser, workers, lessonBytes, visual, audioFiles, subtitles,
     captions: !values['no-captions'], normalize: !values['no-normalize'], overwrite: values.overwrite, fast: values.preset === 'preview',
     cinematic: values.cinematic, lighting: lightingOf(values.lighting), clipBoard: values['clip-board'] === true, gpu: renderer !== 'vector', requireGpu: renderer === 'gpu', cancelled: () => cancelled,
@@ -684,6 +741,7 @@ async function main(argv) {
     const cues = values.silent ? outputs[i].cues.map((c) => ({ ...c, assetId: null })) : outputs[i].cues;
     await render(job, outputs[i].timeline, paths[i], cues);
   }
+  process.stdout.write(`bytes      player ${[...playerFiles.values()].reduce((n, b) => n + b, 0)} (uncompressed scripts this lesson loaded); media made locally, no provider cost measured\n`);
   return 0;
 }
 

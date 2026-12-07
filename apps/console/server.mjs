@@ -393,6 +393,14 @@ function argvFor(action, body) {
     }
     const path = current ? bundle : compiledOutput(ref, 'ves');
     if (!path) return { error: 'Compile this version of the lesson first.' };
+    if (body.purpose === 'distribution') {
+      const by = String(body.by ?? '').trim();
+      const records = String(body.records ?? '').replace(/\s/g, '');
+      if (!/^[a-z0-9._-]{1,40}$/i.test(by)) return { error: 'Enter your name (letters, digits, dot, dash) to export for distribution.' };
+      if (records && !/^[a-z0-9._-]+@\d+(,[a-z0-9._-]+@\d+){0,63}$/i.test(records)) return { error: 'Records must look like id@1,other@2.' };
+      if (!records && body.noIntelligence !== true) return { error: 'List the knowledge records used, or tick that none were used.' };
+      extra.push('--purpose', 'distribution', '--by', by, ...(records ? ['--records', records] : ['--no-intelligence']));
+    }
     const stamp = new Date().toISOString().replace(/[-:]/g, '').slice(0, 15);
     return { args: [join(ROOT, 'tools/video/export.mjs'), path, '--resolution', resolution, ...extra, '--out', `local/video/${ref.id}-${resolution}-${stamp}.mp4`], label: `Export MP4 of ${ref.id}` };
   }

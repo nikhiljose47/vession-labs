@@ -17,6 +17,10 @@ Call `node tools/video/export.mjs <lesson.ves> --out <file.mp4> [options]` with 
 1 a refusal (reason on stderr), 2 an unexpected failure. `progress` lines go to stdout. With `--stdin-cancel`, writing
 `cancel` to stdin stops cleanly. Assets are read from `assets/` beside the lesson, or `--assets`.
 
+## Preview and distribution
+
+The default is a private preview. `--purpose distribution --by <name>` with `--no-intelligence` or `--records id@rev,...` checks rights through the I14 tracker and records the file's digest. Assets outside the asset store are not machine-checked.
+
 ## Behaviour and limits
 
 - Cached deformation, live cloth (desktop profile), live particles (GPU renderer only) and region streaming (desktop profile) are loaded when the lesson names them.

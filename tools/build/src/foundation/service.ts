@@ -24,7 +24,8 @@ import { refKey, type RelType } from './knowledge.js';
 import { compatibilityFromRig, type SceneRig } from './compatibility.js';
 import { humanoidRig, robotArmRig } from '../character/rigs.js';
 import { PROFILE_IDS, profileById, routeRequest, type Mode } from './route.js';
-import { HttpProvider, MockProvider, TIERS, UsageLedger, buildScopedPrompt, loadPolicy, runGeneration, selectModel, validateModelResponse, verifyModelAvailability, type AiPolicy, type GenProvider, type GenTier } from './generation.js';
+import { repairPrompt, HttpProvider, MockProvider, TIERS, UsageLedger, buildScopedPrompt, loadPolicy, runGeneration, selectModel, validateModelResponse, verifyModelAvailability, type AiPolicy, type GenProvider, type GenTier } from './generation.js';
+import { recordReply } from './correction-pairs.js';
 import { APPLICATIONS, CONSEQUENCES, RUBRIC, type RiskDeclaration, type RubricItem } from './security.js';
 import { SecureService, type Principal } from './secure.js';
 import { StoreError, type Actor, type AuditEvent, type Rights, type Role, type Use } from './store.js';
@@ -432,8 +433,12 @@ export class IntelService {
       if (path === '/generate/import') { // validate a pasted external reply through the real parser, route profile and compiler; nothing is stored or approved
         const v = validateModelResponse(String(b.response ?? ''), profile);
         const used = this.promptIncludes(String(b.promptSha256 ?? ''));
-        if (v.ok && used) appendFileSync(join(this.dir, 'generation-lineage.jsonl'), JSON.stringify({ requestId: randomUUID(), at: new Date().toISOString(), promptSha256: b.promptSha256, provider: MANUAL, records: used, ok: true, resultSha256: v.sha256 }) + '\n');
-        return ok({ profile: profile.id, ok: v.ok, unsupported: v.unsupported ?? null, diagnostics: v.diagnostics, capabilities: v.capabilities, outsideProfile: v.outsideProfile, sha256: v.sha256 ?? null, canonicalBytes: v.bytes?.length ?? 0, status: v.ok ? 'unreviewed: rights and quality gates still apply' : 'rejected; correct it manually and re-import' });
+        if (v.ok && used) appendFileSync(join(this.dir, 'generation-lineage.jsonl'), JSON.stringify({ requestId: randomUUID(), at: new Date().toISOString(), promptSha256: b.promptSha256, provider: b.mock === true ? 'mock' : MANUAL, records: used, ok: true, resultSha256: v.sha256 }) + '\n');
+        const mock = b.mock === true, hash = String(b.promptSha256 ?? '');
+        // Only replies to a prompt this service built are kept, so arbitrary pasted text is never stored.
+        const pair = used && !v.unsupported ? recordReply(this.dir, { promptSha256: hash, text: String(b.response ?? ''), ok: v.ok, diagnostics: v.diagnostics, mock }) : 'not-stored';
+        const repair = !v.ok && !v.unsupported && used ? repairPrompt(`(Repeat of prompt ${hash.slice(0, 12)}; send it together with the original prompt.)`, profile.id, v.diagnostics) : null;
+        return ok({ mock, correctionPair: pair, repairPrompt: repair, source: v.ok ? v.source : null, profile: profile.id, ok: v.ok, unsupported: v.unsupported ?? null, diagnostics: v.diagnostics, capabilities: v.capabilities, outsideProfile: v.outsideProfile, sha256: v.sha256 ?? null, canonicalBytes: v.bytes?.length ?? 0, status: v.ok ? 'unreviewed: rights and quality gates still apply' : 'rejected; correct it manually and re-import' });
       }
       const g = this.promptFor(p, b, mode, profile);
       const { built: _built, ...pub } = g; void _built;
@@ -588,7 +593,7 @@ export class IntelService {
     const g = this.promptFor(this.principalFor(actor), b, mode, profile, providerId);
     const limits = policy?.limits ?? { maxPromptBytes: 200_000, maxResponseBytes: 1_000_000, maxOutputTokens: 8000, timeoutMs: 30_000, maxRequestsPerHour: 100, maxConcurrent: 1, maxRepairs: 0 };
     const provider = mock ? new MockProvider([String(b.mockReply ?? '')], b.mockTruncated === true) : new HttpProvider(policy!, model!);
-    const out = await runGeneration({ prompt: g.built, profile: profileById(profile.id)!, provider, policy: { limits, retentionDays: policy?.retentionDays ?? 30 }, ...(mock ? {} : { model: model!, budget: policy!.budget, ledger: new UsageLedger(join(this.dir, 'ai-usage.jsonl')) }), authorized: true, lineageFile: join(this.dir, 'generation-lineage.jsonl') });
+    const out = await runGeneration({ prompt: g.built, profile: profileById(profile.id)!, provider, policy: { limits, retentionDays: policy?.retentionDays ?? 30 }, ...(mock ? {} : { model: model!, budget: policy!.budget, ledger: new UsageLedger(join(this.dir, 'ai-usage.jsonl')) }), authorized: true, lineageFile: join(this.dir, 'generation-lineage.jsonl'), onReply: (text, val) => { if (!val.unsupported) recordReply(this.dir, { promptSha256: g.built.promptSha256, text, ok: val.ok, diagnostics: val.diagnostics, mock: Boolean(mock) }); } });
     return { status: 200, body: { ok: out.ok, requestId: out.requestId, live: out.live, model: (provider as GenProvider).model ?? null, tier: mock ? null : tier, label: out.live ? 'live provider' : 'MOCK — contract test only, not live generation', included: g.included, attempts: out.attempts, diagnostics: out.validation.diagnostics, unsupported: out.validation.unsupported ?? null, capabilities: out.validation.capabilities, costInr: out.costInr, latencyMs: out.latencyMs, status: out.ok ? 'unreviewed' : 'failed', error: out.error ?? null } };
   }
 }

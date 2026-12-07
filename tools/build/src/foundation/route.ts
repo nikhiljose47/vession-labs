@@ -13,7 +13,7 @@ const PROFILES: Profile[] = [
   { id: 'basic2d', allowed: BASE2D, reason: 'minimal 2D profile' },
   { id: 'basic3d', allowed: BASIC3D, reason: '3D geometric/analytic profile' },
   { id: 'mechanism3d', allowed: MECH, reason: 'analytic 3D mechanism profile' },
-  { id: 'articulated3d', allowed: [...MECH, 'rig1', 'pose3d'], reason: 'rig-based profile' },
+  { id: 'articulated3d', allowed: [...MECH, 'rig1', 'pose3d', 'skin3d', 'env3d'], reason: 'rig-based profile' },
 ];
 
 export const profileById = (id: string): Profile | undefined => PROFILES.find((p) => p.id === id);
@@ -25,7 +25,7 @@ export function routeRequest(req: RouteRequest): Profile & { fallback?: string }
   const byId = (id: string): Profile => PROFILES.find((p) => p.id === id) as Profile;
   if (req.mode === '2d') return byId('basic2d');
   if (/\b(human|person|hand|swim|walk|character|rig)\b/.test(t)) return { ...byId('articulated3d'), fallback: 'fluid/deformable/human-manipulation needs are future capabilities; rig profile offers supported subset only' };
-  if (/\b(gear|crank|linkage|mechanism|assembly|piston)\b/.test(t)) return byId('mechanism3d');
+  if (/\b(gear|gearbox|gears|crank|linkage|mechanism|assembly|piston)\b/.test(t)) return byId('mechanism3d');
   if (req.mode === '3d' || /\b(planet|orbit|solid|3d|sphere|cube|rotat)/.test(t)) return byId('basic3d');
   return byId('basic2d');
 }

@@ -52,7 +52,7 @@ export function runActionProof(print: (s: string) => void): boolean {
   const bad = { ...a.actions[0]!, actionId: 'x.0' }, dup = { ...a.actions[0]!, actionId: 'reach.1' };
   check('conflicting writes (same channel, overlapping window) are rejected by the shared validator', replayCompiled([bad, dup], valve).failures.some((f) => /duplicate write/.test(f)));
   const ex = exportActionCatalog();
-  check('catalog export lists the supported subset (14 verified, 1 private-only) across valve, cube, block and vehicle families', ex.supportedSubset.length === 14 && ACTION_CATALOG.filter((t) => t.status === 'private-only').length === 1 && new Set(ACTION_CATALOG.flatMap((t) => t.objectFamilies)).size >= 3);
+  check('catalog export lists the supported subset (15 verified, 1 private-only) across valve, cube, block and vehicle families', ex.supportedSubset.length === 15 && ACTION_CATALOG.filter((t) => t.status === 'private-only').length === 1 && new Set(ACTION_CATALOG.flatMap((t) => t.objectFamilies)).size >= 3);
   print('NOT RUN  runtime execution in this proof (see executePlan); browser; human review of the motion; full npm run check');
   return ok;
 }

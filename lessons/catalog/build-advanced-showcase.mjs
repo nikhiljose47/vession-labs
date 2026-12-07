@@ -64,6 +64,7 @@ const esc = (v) => String(v).replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);
 const bytes = (n) => `${n.toLocaleString('en-US')} B`;
 const clock = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
 const proof = existsSync('local/advanced-proof/gpu/results.json') ? JSON.parse(readFileSync('local/advanced-proof/gpu/results.json', 'utf8')) : { renderer: 'not run', results: [] };
+const soft = existsSync('local/advanced-proof/software/results.json') ? JSON.parse(readFileSync('local/advanced-proof/software/results.json', 'utf8')) : { results: [] };
 const probe = (file) => { try { return Number(execFileSync('ffprobe', ['-v', 'error', '-show_entries', 'format=duration', '-of', 'default=nw=1:nk=1', file]).toString()); } catch { return 0; } };
 
 mkdirSync(OUT, { recursive: true });
@@ -78,6 +79,7 @@ const sections = demos.map((d) => {
   const mp4 = `${OUT}/${d.video}.mp4`;
   const video = existsSync(mp4) ? { bytes: statSync(mp4).size, seconds: probe(mp4) } : null;
   const row = proof.results.find((r) => r.bundle === d.bundle);
+  const slow = soft.results.find((r) => r.bundle === d.bundle);
   summary.push({ bundle: d.bundle, seconds, instructionBytes: lesson.length, assetBytes: assets, totalBytes: lesson.length + assets + manifest, video });
   return `<section id="${d.video}">
 <h2>${esc(d.title)}</h2>
@@ -89,7 +91,7 @@ ${d.prompt && existsSync(d.prompt) ? `<details><summary>Full generation prompt</
 <p><b>Shows:</b> ${esc(d.features)}</p>
 <p><b>Known problems and approximations:</b> ${esc(d.problems)}</p>
 <p><b>Size:</b> duration ${clock(seconds)} · instructions ${bytes(lesson.length)} · assets ${bytes(assets)} · total delivery ${bytes(lesson.length + assets + manifest)} (player code not included)</p>
-<p><b>Last automated run:</b> ${row && !row.error ? `ready in ${row.mountMs} ms, median seek ${row.seekMs.median} ms, ${row.framesPerSecond} animation frames/s, ${row.pageErrors.length} page errors` : 'not run'}</p>
+<p><b>Last automated run:</b> ${row && !row.error ? `ready in ${row.mountMs} ms, seek median ${row.seekMs.median} ms (worst ${row.seekMs.worst} ms), ${row.framesPerSecond} animation frames/s, JavaScript heap ${row.heapMB} MB, ${row.pageErrors.length} page errors` : 'not run'}${slow && !slow.error ? `; software WebGL: ${slow.framesPerSecond} animation frames/s` : ''}</p>
 <ul class="check"><li><label><input type="checkbox"> Picture matches the sequence above</label></li><li><label><input type="checkbox"> Mathematics and science are correct</label></li><li><label><input type="checkbox"> Text is readable and nothing important is hidden</label></li><li><label><input type="checkbox"> Pause, seek and restart behave</label></li><li><label><input type="checkbox"> Approximations are honestly labelled</label></li></ul>
 </section>`;
 });
@@ -101,6 +103,12 @@ writeFileSync(`${OUT}/index.html`, `<!doctype html><html lang="en"><head><meta c
 <p>Automated playback figures come from headless Chrome/Edge on one laptop (${esc(proof.renderer)}). They are not device measurements.</p>
 <ol>${demos.map((d) => `<li><a href="#${d.video}">${esc(d.title.slice(3))}</a></li>`).join('')}</ol>
 ${sections.join('\n')}
+<section><h2>Outstanding gates (none of these is done)</h2><ul>
+<li>External AI provider: no live call. Demonstration 7 uses synthetic records and a reply written by a coding agent.</li>
+<li>Physical devices: phones, tablets, touch, stylus and screen readers.</li>
+<li>Human review: viewing, mathematics, teaching quality and listening.</li>
+<li>Distribution export: only the refusals are verified; no successful rights-cleared export.</li>
+</ul></section>
 </body></html>
 `);
 writeFileSync(`${OUT}/summary.json`, `${JSON.stringify(summary, null, 2)}\n`);

@@ -58,7 +58,7 @@ const importMap = /<script type="importmap">([\s\S]*?)<\/script>/.exec(indexHtml
 const CSP = [
   "default-src 'none'", `script-src 'self' 'wasm-unsafe-eval' 'sha256-${createHash('sha256').update(importMap.replace(/\r\n?/g, '\n')).digest('base64')}'`,
   "style-src 'self' 'unsafe-inline'", "img-src 'self' data: blob:", "media-src 'self' blob:", "connect-src 'self' blob:", // blob: lets the 3D adapter read textures embedded in a verified model
-  "worker-src 'self' blob:", "base-uri 'none'", "form-action 'none'", "frame-ancestors 'none'",
+  "base-uri 'none'", "form-action 'none'", "frame-ancestors 'none'",
 ].join('; ');
 
 /** An asset the lesson declares by hash: an imported copy, or any `assets/` folder one level under local/. Hash-named files only. */
@@ -548,7 +548,7 @@ function aboutMeta() {
 function allowedStatic(pathname) {
   if (pathname === '/node_modules/katex/dist/katex.mjs') return pathname.slice(1);
   // Loaded only by lessons that declare physics (ADR 0120) or compressed models (ADR 0113).
-  if (['/node_modules/@dimforge/rapier3d-deterministic-compat/dist/rapier.mjs', '/node_modules/meshoptimizer/meshopt_decoder.module.js', '/node_modules/three/examples/jsm/loaders/KTX2Loader.js', '/node_modules/three/examples/jsm/utils/WorkerPool.js', '/node_modules/three/examples/jsm/math/ColorSpaces.js', '/node_modules/three/examples/jsm/libs/zstddec.module.js', '/node_modules/three/examples/jsm/libs/ktx-parse.module.js', '/node_modules/three/examples/jsm/libs/basis/basis_transcoder.js', '/node_modules/three/examples/jsm/libs/basis/basis_transcoder.wasm'].includes(pathname)) return pathname.slice(1);
+  if (['/node_modules/@dimforge/rapier3d-deterministic-compat/dist/rapier.mjs', '/node_modules/meshoptimizer/meshopt_decoder.module.js'].includes(pathname)) return pathname.slice(1);
   if (/^\/node_modules\/three\/(?:build\/three\.(?:module|core)|examples\/jsm\/(?:environments\/RoomEnvironment|loaders\/GLTFLoader|utils\/(?:BufferGeometryUtils|SkeletonUtils)))\.js$/.test(pathname)) return pathname.slice(1); // optional GPU adapter (ADR 0065)
   if (['/apps/console/console.js', '/apps/console/quality-ui.js', '/apps/console/brief-plan.js', '/apps/console/areas.js', '/apps/console/flow.js', '/apps/console/console.css', '/apps/console/about.js', '/apps/console/about.css', '/apps/console/dev/areas.js', '/apps/console/dev/brief-plan.js', '/apps/console/dev/console.css', '/apps/console/dev/console.js', '/apps/console/dev/quality-ui.js'].includes(pathname)) return pathname.slice(1);
   if (/^\/apps\/console\/assets\/(?:0[1-8]-[a-z]+|09-engine-pipeline|10-performance-snapshot|11-roadmap)\.svg$/.test(pathname)) return pathname.slice(1);

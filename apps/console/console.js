@@ -355,7 +355,7 @@ async function mountPreview(lesson, options = {}, bundle = null) {
     // Rapier and the model decoders are large: each is imported only for a lesson that declares its capability.
     ...(needs.has('physics1') ? { loadPhysics: runtimeModule('physics'), loadRapier: () => import('@dimforge/rapier3d-deterministic-compat') } : {}),
     ...(needs.has('meshopt1') ? { loadMeshopt: async () => (await import('meshoptimizer')).MeshoptDecoder } : {}),
-    ...(needs.has('ktx2tex1') ? { ktx2TranscoderPath: '/node_modules/three/examples/jsm/libs/basis/' } : {}),
+    // KTX2 textures stay off: their transcoder needs 'unsafe-eval'. Without a transcoder path the player refuses such a lesson and says why.
   };
   state.player = mountPlayer($('player'), lesson, { ...modules, resolveImageAsset, resolveModelAsset: resolveImageAsset, ...options, annotation: true, loadGpu: () => import('@vession/gpu3d'), fullscreenTarget: playerWindow });
   state.previewBundle = bundle;

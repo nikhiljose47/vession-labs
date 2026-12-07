@@ -307,15 +307,17 @@ AD20 on ea5ee73 packages: Angular 20 host 7/7; cold 2D and basic 3D module sets 
 
 All Advanced branches are in `main` (merge 67b8779). Then: live Rapier physics in native playback (`physics1`, asset kind 9, ADR 0120); Console decoders, live sliders and `/showcase/`; cotton cap tightened (ADR 0115, 1.102 to 1.106 against 1.10); workshop gained a live cart (234 s, 14 scenes); seven demonstrations with silent private preview videos (`node lessons/catalog/build-advanced-showcase.mjs`).
 
-Verified: headless Chrome/Edge on one laptop GPU, 7 demonstrations (about 60 animation frames/s, no page errors); workshop on software WebGL about 4 frames/s, so the earlier 1 frame/s is a software-rendering figure; clean Angular 20 consumer from packed tarballs, production build and server render, 14/14; region, cloth, particle and coupling browser proofs pass; focused tests (physics 4, cloth 7, schema 12), lint, boundary audit, catalog and registry checks.
+Verified: headless Chrome/Edge on one laptop GPU, 7 demonstrations (about 60 animation frames/s, no page errors); workshop on software WebGL 4 to 8 frames/s, so the earlier 1 frame/s is a software-rendering figure; clean Angular 20 consumer from packed tarballs, production build and server render, 14/14; region, cloth, particle and coupling browser proofs pass; focused tests (physics 4, cloth 7, schema 12), lint, boundary audit, catalog and registry checks.
 
-**NOT RUN: the consolidated `npm run check` on this tree.** It was started once and stopped by the harness for low memory during typecheck. Not pushed until it passes. Also NOT RUN: devices, touch, screen readers, human review, listening review, live AI provider, successful distribution export, `npm audit`.
+Final gate (2026-12-08): `VITEST_MAX_WORKERS=2 npm run check` exit 0 (1814 tests passed, 1 skipped, release gate 35/35, no timeout changed). Pushed to `origin/main`.
 
-Open: KTX2 textures are not drawn under the Console's security policy (Three.js transcoder needs `unsafe-eval`; owner decision). Grounded generation evidence uses synthetic records and an agent-written reply.
+**Outstanding gates:** external AI provider; physical devices, touch and screen readers; human and listening review; a successful distribution export. Also not run: `npm audit`.
+
+Owner decision (2026-12-08): KTX2 stays disabled in the Console and the security policy is not loosened; meshopt works. Verified in the browser. Grounded generation evidence uses synthetic records and an agent-written reply.
 
 | Task | Implementation | Verification | Remaining |
 |---|---|---|---|
-| AD01 | COMPLETE | PARTIAL | check on the final tree |
+| AD01 | COMPLETE | PASS | none |
 | AD02 | PARTIAL | PARTIAL (production route and refusal proofs pass) | one frozen contract record |
 | AD03 | COMPLETE | PARTIAL | devices, human review |
 | AD04 | PARTIAL | PARTIAL | vehicle anchors not yet used by AD07 or AD12 |
@@ -327,11 +329,11 @@ Open: KTX2 textures are not drawn under the Console's security policy (Three.js 
 | AD10 | COMPLETE | PARTIAL | sphere/kill/stop colliders not exercised |
 | AD11 | PARTIAL | PARTIAL | asset approval, device budgets |
 | AD12 | PARTIAL | PARTIAL | no agent avoidance, tests owed |
-| AD13 | PARTIAL | PARTIAL | KTX2 in the Console, memory and decode measurements |
+| AD13 | PARTIAL | PARTIAL | KTX2 disabled by owner decision; memory and decode measurements |
 | AD14 | PARTIAL | PARTIAL | no real approved data |
 | AD15 | PARTIAL | PARTIAL | real contributors |
 | AD16 | PARTIAL | PARTIAL | real records, live provider |
 | AD17 | COMPLETE (synthetic harness) | PARTIAL | real data |
 | AD18 | PARTIAL | PARTIAL (refusals pass) | successful distribution export, listening review |
 | AD19 | COMPLETE | PARTIAL | human review |
-| AD20 | PARTIAL | NOT RUN (final check) | check, push, devices |
+| AD20 | PARTIAL | PARTIAL (final check passed) | devices, human review, provider, distribution export |

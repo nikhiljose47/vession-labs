@@ -708,7 +708,7 @@
     "capability": "ktx2tex1",
     "tested": "Experimental. Header bounds test and one headless-Chrome software-WebGL view in the demo page. Hardware GPU, mobile, GPU memory and human visual review NOT RUN.",
     "what": "A model asset may carry Basis Universal KTX2 textures, transcoded by Three.js from a host-supplied path.",
-    "limits": "A host must supply ktx2TranscoderPath, loadGpu and resolveModelAsset, otherwise the lesson is refused. The transcoder needs a page security policy that allows unsafe-eval; the local Console does not, so it reports the model as not drawn after 20 s. GPU only. Download size can be larger than JPEG (ADR 0113)."
+    "limits": "A host must supply ktx2TranscoderPath, loadGpu and resolveModelAsset, otherwise the lesson is refused. The transcoder needs a page security policy that allows unsafe-eval; KTX2 is disabled in the local Console, which refuses such a lesson. GPU only. Download size can be larger than JPEG (ADR 0113)."
   },
   "spatialClothV2": {
     "status": "IMPLEMENTED",

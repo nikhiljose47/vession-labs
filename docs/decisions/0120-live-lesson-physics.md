@@ -13,12 +13,13 @@ ADR 0119 used Rapier only at build time; playback showed recorded tracks. AD03 a
   (`@dimforge/rapier3d-deterministic-compat` 0.21.0, Apache-2.0) is an optional peer dependency that the host imports and injects (`loadRapier`).
 - It runs in the player's existing coupled-world slot on the lesson clock: six fixed solver steps per tick, no second timer. Seeking replays from the start;
   a viewer input forks the future and keeps the past. Without the module the lesson's own recorded tracks play and an `asseterror` says so.
-- The local Console adds range sliders for declared inputs. Its Content-Security-Policy now allows `'wasm-unsafe-eval'` and `blob:` workers for the
-  WebAssembly solver and model decoders. `'unsafe-eval'` is **not** allowed.
+- The local Console adds range sliders for declared inputs. Its Content-Security-Policy now allows `'wasm-unsafe-eval'` for the
+  WebAssembly solver and meshopt decoder. `'unsafe-eval'` is **not** allowed.
 
 ## Related fix: compressed textures (amends ADR 0113)
 Three.js's Basis transcoder builds functions at run time, so under a policy without `'unsafe-eval'` its worker never answers. The GPU adapter now gives up
-after 20 s with a warning instead of waiting for ever. Whether any host page should allow `'unsafe-eval'` is an owner decision; meshopt works without it.
+after 20 s with a warning instead of waiting for ever. Owner decision 2026-12-08: KTX2 stays disabled in the Console (no transcoder path, so such a lesson is
+refused) and the policy is not loosened. Meshopt works without it.
 
 ## Limits
 Same machine and build give identical replays; nothing is claimed across browsers or devices. Parameters are illustrative, not engineering data. No

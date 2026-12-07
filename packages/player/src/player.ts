@@ -1066,8 +1066,7 @@ export class VessionPlayer {
         if (adapter.indices.length / 3 > o.params[2]!) throw new Error('more triangles than the lesson declared');
         cloth = { adapter, asset: o.params[0]!, allow: Object.fromEntries(spec.interactive.map((r) => [r.key, [r.min, r.max] as [number, number]])) };
       }
-      const emitterAssets = new Set(this.lesson.assets.filter((a) => a.kind === AssetKind.PARTICLES).map((a) => a.id));
-      slot.world = new module.LessonCoupling(declaration, { durationTicks, emitterAssets, ...(cloth ? { cloth } : {}) });
+      slot.world = new module.LessonCoupling(declaration, { durationTicks, ...(cloth ? { cloth } : {}) });
       this.draw(this.controller.frame(this.nowMs()));
     } catch (error) {
       if (!stale()) this.dispatch('asseterror', { assetId: id, message: `Coupled world not shown: ${error instanceof Error ? error.message : 'unavailable'}` });
@@ -1105,7 +1104,8 @@ export class VessionPlayer {
     void this.loadDeformations(frame);
     void this.loadClothObjects(frame);
     void this.loadParticleObjects(frame);
-    if (frame.state.spatial) this.particles?.setScene(frame.state.spatial, frame.sceneId, frame.state.tick);
+    const spatialNow = frame.state.spatial, coupledWorld = this.coupling?.world;
+    if (spatialNow) this.particles?.setScene(spatialNow, frame.sceneId, frame.state.tick, coupledWorld ? (t) => coupledWorld.posesAt(spatialNow, t) : null);
     void this.updateRegions(frame);
     this.narration.update(frame, this.controller.rate);
     const width = Math.max(1, this.stage.clientWidth);

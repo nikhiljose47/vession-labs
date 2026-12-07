@@ -13,6 +13,8 @@ import { evaluateEmitter, PARTICLE_LIMITS, type EmitterKey } from '../world/part
 import { readBoneModel, type BoneModel } from './bones.js';
 import type { LiveEmitter, ParticlesSpec } from './spec.js';
 
+/** Poses of objects another writer owns (the lesson's coupled world, ADR 0104), at any tick up to the one drawn. */
+export type PosedAt = (tick: number) => ReadonlyMap<number, Partial<Pick<SpatialObjectState, 'position' | 'rotationTenths'>>>;
 export type ParticleInputResult = { ok: true } | { ok: false; reason: string };
 interface Input { tick: number; value: number | null }
 
@@ -23,6 +25,7 @@ export class LiveParticleRegistry implements PointMediaSource {
   private readonly buffers = new Map<string, Float32Array>();
   private readonly spawns = new Int32Array(PARTICLE_LIMITS.capacity);
   private spatial: SpatialState | null = null;
+  private posed: PosedAt | null = null;
   private sceneKey: number | null = null;
   private tick = 0;
   private active = 0;
@@ -46,7 +49,8 @@ export class LiveParticleRegistry implements PointMediaSource {
   owns(asset: number): boolean { return this.specs.has(asset); }
 
   /** The committed state for the frame about to be drawn. */
-  setScene(spatial: SpatialState, sceneKey: number, tick: number): void {
+  setScene(spatial: SpatialState, sceneKey: number, tick: number, posed: PosedAt | null = null): void {
+    this.posed = posed;
     if (sceneKey !== this.sceneKey || tick < this.tick) this.inputsGiven.clear();
     this.spatial = spatial; this.sceneKey = sceneKey; this.tick = tick;
   }
@@ -90,7 +94,11 @@ export class LiveParticleRegistry implements PointMediaSource {
     const poses = new Map<number, { frame: SpatialFrame; world: Map<number, Mat4> }>();
     const poseAt = (at: number): { frame: SpatialFrame; world: Map<number, Mat4> } => {
       let p = poses.get(at);
-      if (!p) { const frame = sampleSpatial(subset, at); p = { frame, world: worldMatrices(frame) }; poses.set(at, p); }
+      if (!p) {
+        const moved = this.posed?.(at);
+        const then = moved?.size ? { ...subset, objects: new Map([...subset.objects].map(([id, o]) => [id, { ...o, ...moved.get(id) }])) } : subset;
+        const frame = sampleSpatial(then, at); p = { frame, world: worldMatrices(frame) }; poses.set(at, p);
+      }
       return p;
     };
 
@@ -170,6 +178,6 @@ export class LiveParticleRegistry implements PointMediaSource {
   }
 
   dispose(): void {
-    this.disposed = true; this.specs.clear(); this.models.clear(); this.buffers.clear(); this.inputsGiven.clear(); this.spatial = null; this.active = 0;
+    this.disposed = true; this.specs.clear(); this.models.clear(); this.buffers.clear(); this.inputsGiven.clear(); this.spatial = null; this.posed = null; this.active = 0;
   }
 }

@@ -2,7 +2,7 @@
 // checks the compiled bytes, and writes local/i15/report.json plus the scoped copy-paste prompt. No provider call, no engine change.
 //   npm run build && node lessons/catalog/build-i15-showcases.mjs   then:  npm run demo -> http://127.0.0.1:4173/?bundle=i15-4-cube-solve
 import { mkdir, readFile, writeFile, rm } from 'node:fs/promises';
-import { createHash } from 'node:crypto';
+import { createHash } from 'node:crypto'; import { mkdirSync, writeFileSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { gzipSync } from 'node:zlib';
 import { compile, cubeRecipe, solvedCube, applyMoves, isSolved, lightingPreset, MATERIALS_3D } from '../../packages/authoring/dist/index.js';
@@ -31,6 +31,7 @@ const lessonOf = (lessonId, title, objective, events, ticks, assets = []) => ({
 const compiled = (source) => {
   const out = compile(JSON.stringify(source));
   if (!out.bytes) throw new Error(`${source.metadata?.lessonId}: ${JSON.stringify(out.diagnostics.filter((d) => d.severity === 'error').slice(0, 4))}`);
+  mkdirSync('local/lessons', { recursive: true }); writeFileSync(`local/lessons/${source.metadata.lessonId}.json`, JSON.stringify(source)); // read by build-intermediate-tour.mjs
   return out.bytes;
 };
 
@@ -136,8 +137,11 @@ await bundle('i15-3-mechanism', compiled(JSON.parse(await readFile('local/lesson
   const clip = bakeInteraction(rig, interaction, base, { fromTick: 0, toTick: END, step: 1 });
   const glb = await rigToGlb(spec, { clip, clipName: interaction.id });
   const [mn, mx] = [glb.box.min, glb.box.max]; const fit = Math.max(...mx.map((v, i) => v - mn[i])); const centre = mn.map((v, i) => (v + mx[i]) / 2);
+  // Whole body (head to feet) while taking hold and once solved; close on the hands and cube for the two turns.
+  const WIDE = [[1.9, 1.5, 3.1], [0, 0.98, 0.2]], CLOSE = [[0.75, 1.62, 1.35], [0, 1.17, 0.3]];
+  const glide = (tick, duration, [eye, lookAt]) => ({ tick, op: 'SPATIAL_TRACK', id: null, track: 'CAMERA_MOVE', duration, params: [...um3(eye), ...um3(lookAt), 450] });
   const events = [
-    { tick: 0, op: 'SPATIAL_CAMERA', projection: 'PERSPECTIVE', eye: um3([0.75, 1.62, 1.35]), lookAt: um3([0, 1.17, 0.3]), lens: 450 },
+    { tick: 0, op: 'SPATIAL_CAMERA', projection: 'PERSPECTIVE', eye: um3(WIDE[0]), lookAt: um3(WIDE[1]), lens: 450 }, glide(30, 12, CLOSE), glide(164, 14, WIDE),
     ...lightingPreset('whiteStudio').events,
     ...solid('floor', 'BOX', [4, 0.02, 4], [0, -0.01, 0], { preset: 'MATTE', rgb: 0xcfd6df, finish: [0, 800, 1000] }),
     ...solid('stand', 'BOX', [0.04, AT[1] - h, 0.04], [AT[0], (AT[1] - h) / 2, AT[2]], MATERIALS_3D.rubber),

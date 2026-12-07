@@ -57,6 +57,7 @@ const source = { schemaVersion: 1, metadata: { lessonId: 'towel-portable', revis
   main: ['s'], scenes: [{ id: 's', title: 'Person, towel and ball', durationTicks: D, view: [1280, 720], events }], questions: [], simulations: [], narration: [],
   assets: files.map((f) => ({ id: f.id, kind: f.kind, sha256: sha(f.bytes), sizeBytes: f.bytes.length, mime: f.mime, width: 0, height: 0, durationTicks: f.durationTicks, alt: f.alt })) };
 const out = compile(JSON.stringify(source)); if (!out.bytes) throw new Error(JSON.stringify(out.diagnostics.slice(0, 3)));
+await mkdir('local/lessons', { recursive: true }); await writeFile(`local/lessons/${source.metadata.lessonId}.json`, JSON.stringify(source)); // read by build-intermediate-tour.mjs
 await mkdir(`${OUT}/assets`, { recursive: true });
 await writeFile(`${OUT}/lesson.ves`, out.bytes);
 for (const f of files) await writeFile(`${OUT}/assets/${sha(f.bytes)}`, f.bytes);

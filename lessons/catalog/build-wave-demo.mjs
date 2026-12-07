@@ -31,6 +31,7 @@ const source = { schemaVersion: 1, metadata: { lessonId: 'wave', revision: 1, ti
   assets: [{ id: 'wave', kind: 4, sha256: sha, sizeBytes: cache.length, mime: 'application/vnd.vession.deformcache1', width: 0, height: 0, durationTicks: SECONDS * 10, alt: 'water' }] };
 const out = compile(JSON.stringify(source));
 if (!out.bytes) throw new Error(JSON.stringify(out.diagnostics.filter((d) => d.severity === 'error').slice(0, 4)));
+await mkdir('local/lessons', { recursive: true }); await writeFile(`local/lessons/${source.metadata.lessonId}.json`, JSON.stringify(source)); // read by build-intermediate-tour.mjs
 await mkdir(`${OUT}/assets`, { recursive: true });
 await writeFile(`${OUT}/lesson.ves`, out.bytes);
 await writeFile(`${OUT}/assets/${sha}`, cache);

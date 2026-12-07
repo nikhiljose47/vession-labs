@@ -60,6 +60,7 @@ const source = { schemaVersion: 1, metadata: { lessonId: 'carry', revision: 1, t
   assets: [{ id: 'person', kind: 3, sha256: sha(glb.bytes), sizeBytes: glb.bytes.length, mime: 'model/gltf-binary', width: 0, height: 0, durationTicks: 0, alt: null }] };
 const out = compile(JSON.stringify(source));
 if (!out.bytes) throw new Error(JSON.stringify(out.diagnostics.filter((d) => d.severity === 'error').slice(0, 4)));
+await mkdir('local/lessons', { recursive: true }); await writeFile(`local/lessons/${source.metadata.lessonId}.json`, JSON.stringify(source)); // read by build-intermediate-tour.mjs
 await mkdir(`${OUT}/assets`, { recursive: true });
 await writeFile(`${OUT}/lesson.ves`, out.bytes);
 await writeFile(`${OUT}/assets/${sha(glb.bytes)}`, glb.bytes);

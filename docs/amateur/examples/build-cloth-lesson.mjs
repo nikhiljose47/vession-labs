@@ -48,6 +48,7 @@ const lesson = { schemaVersion: 1, metadata: { lessonId: 'cloth-live-demo', revi
   assets: [{ id: 'clothspec', kind: 5, sha256, sizeBytes: bytes.length, mime: 'application/vnd.vession.cloth1+json', width: 0, height: 0, durationTicks: D, alt: 'cloth.demo' }] };
 const out = compile(JSON.stringify(lesson)); if (!out.bytes) throw new Error(JSON.stringify(out.diagnostics.slice(0, 3)));
 await mkdir(new URL('../../../local/deform-assets/', import.meta.url), { recursive: true });
+await mkdir(new URL('../../../local/lessons/', import.meta.url), { recursive: true }); await writeFile(new URL('../../../local/lessons/cloth-live-demo.json', import.meta.url), JSON.stringify(lesson)); // read by build-intermediate-tour.mjs
 await writeFile(new URL('../../../local/cloth-live-demo.ves', import.meta.url), out.bytes);
 await writeFile(new URL(`../../../local/deform-assets/${sha256}`, import.meta.url), bytes);
 await writeFile(new URL('../../../local/cloth-live-demo.spec.json', import.meta.url), bytes);

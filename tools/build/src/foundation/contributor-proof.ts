@@ -27,7 +27,9 @@ export async function runContributorProof(print: (s: string) => void): Promise<b
   try {
     const svc = new IntelService(dir, { allowSynthetic: true });
     const asha = 'asha:contributor', ravi = 'ravi:reviewer', pia = 'pia:publisher', owner = 'olu:owner';
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any -- the proof reads loosely typed service replies
     const call = (actor: string, path: string, body?: unknown, query = ''): { status: number; body: Record<string, any> } => svc.handle(body === undefined ? 'GET' : 'POST', path, new URLSearchParams(query), body ?? {}, actor) as { status: number; body: Record<string, any> };
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any -- as above
     const must = (actor: string, path: string, body?: unknown, query = ''): Record<string, any> => { const r = call(actor, path, body, query); if (r.status !== 200) throw new Error(`${path} ${r.status} ${JSON.stringify(r.body).slice(0, 300)}`); return r.body; };
     const detail = (key: string) => must(owner, '/record', undefined, `key=${encodeURIComponent(key)}`);
     const move = (actor: string, key: string, to: string, extra: object = {}) => must(actor, '/transition', { key, to, reason: `proof: ${to}`, expectedVersion: detail(key).version, ...extra });

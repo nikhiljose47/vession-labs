@@ -5,6 +5,7 @@ export * from './coordinator.js';
 export * from './driver.js';
 export * from './intent.js';
 export * from './rigid.js';
+export * from './carry.js';
 export * from './rig.js';
 export * from './ik.js';
 export * from './grasp.js';

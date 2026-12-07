@@ -8,13 +8,14 @@ import { AssetAccess } from './asset-access.js';
 import { AssetError } from './assets.js';
 import { AuthError, UserRegistry, type AuthProvider } from './auth.js';
 import { KINDS, type KnowledgeRecord, completeness, publicProjection, validateRecord , mapToRuntime } from './knowledge.js';
-import { MAX_IMPORT_ROWS, approvalStats, checkImportRows, computeMetrics, correctionList, workQueue, diffRecords, diffRights, kindGuidance, providersOk, validAssignment, type Assignment } from './studio-ops.js';
+import { MAX_IMPORT_ROWS, approvalStats, checkImportRows, computeMetrics, correctionList, workQueue, diffRecords, diffRights, kindGuidance, providersOk, validAssignment, FORM_TEMPLATES, MAX_REVIEW_MINUTES, reviewEffort, similarRecords, type Assignment, type EffortEntry } from './studio-ops.js';
 import { appendFileSync } from 'node:fs';
 import { checkCorrectionInput, requestDigest, retrieveForRequest, SYNTHETIC_TAG } from './retrieval.js';
 import { buildDatasetManifest } from './dataset.js';
 import { groundRequest, PURPOSES, RetrievalIndex, type Purpose } from './graph-retrieval.js';
 import { refKey, type RelType } from './knowledge.js';
-import type { SceneRig } from './compatibility.js';
+import { compatibilityFromRig, type SceneRig } from './compatibility.js';
+import { humanoidRig, robotArmRig } from '../character/rigs.js';
 import { PROFILE_IDS, profileById, routeRequest, type Mode } from './route.js';
 import { HttpProvider, MockProvider, TIERS, UsageLedger, buildScopedPrompt, loadPolicy, runGeneration, selectModel, validateModelResponse, verifyModelAvailability, type AiPolicy, type GenProvider, type GenTier } from './generation.js';
 import { APPLICATIONS, CONSEQUENCES, RUBRIC, type RiskDeclaration, type RubricItem } from './security.js';
@@ -129,6 +130,7 @@ export class IntelService {
 
   private dispatch(actor: Actor, method: string, path: string, query: URLSearchParams, body: unknown): Reply {
     const b = (typeof body === 'object' && body !== null ? body : {}) as Record<string, unknown>;
+    this.secure.refresh(); this.assets.refresh(); // Studio and Console are separate processes over one directory
     const p = this.principalFor(actor); const S = this.secure; const key = String(b.key ?? query.get('key') ?? '');
     const ok = (x: unknown): Reply => ({ status: 200, body: x });
     if (method === 'GET' && path === '/status') {
@@ -140,7 +142,7 @@ export class IntelService {
     if (method === 'GET' && path === '/records') return ok({ records: S.list(p, TENANT).map((r) => ({ ...r, version: 0 })) });
     if (method === 'GET' && path === '/record') return ok(S.detail(p, TENANT, key));
     if (method === 'GET' && path === '/revisions') return ok({ revisions: S.revisions(p, TENANT, String(query.get('id') ?? '')) });
-    if (method === 'POST' && path === '/duplicates') return ok({ candidates: S.duplicates(p, TENANT, String(b.name ?? ''), Array.isArray(b.aliases) ? b.aliases.map(String) : [], String(b.recordId ?? '')) });
+    if (method === 'POST' && path === '/duplicates') return ok({ similar: similarRecords(S.list(p, TENANT).map((r) => S.detail(p, TENANT, r.key).record), { name: String(b.name ?? ''), aliases: Array.isArray(b.aliases) ? b.aliases.map(String) : [], recordId: String(b.recordId ?? '') }), candidates: S.duplicates(p, TENANT, String(b.name ?? ''), Array.isArray(b.aliases) ? b.aliases.map(String) : [], String(b.recordId ?? '')) });
     if (method === 'POST' && path === '/validate') return ok({ errors: validateRecord({ ...(b.record as object), authorId: actor.id, reviewState: 'draft', reviewerIds: [] }) });
     if (method === 'POST' && path === '/draft') return ok(S.createDraft(p, TENANT, b.record as KnowledgeRecord, String(b.submissionId ?? '')));
     if (method === 'POST' && path === '/update' && !providersOk((b.rights as { providers?: unknown } | undefined)?.providers)) return bad('rights.providers must list up to 10 provider ids');
@@ -174,7 +176,10 @@ export class IntelService {
     }
     if (method === 'POST' && path === '/review') {
       const r = (b.rubric ?? {}) as Partial<Record<RubricItem, boolean>>;
+      const minutes = b.minutes === undefined || b.minutes === '' ? undefined : Number(b.minutes);
+      if (minutes !== undefined && !(Number.isInteger(minutes) && minutes >= 1 && minutes <= MAX_REVIEW_MINUTES)) return bad(`minutes must be a whole number from 1 to ${MAX_REVIEW_MINUTES}`);
       S.review(p, TENANT, key, { verdict: b.verdict === 'reject' ? 'reject' : 'approve', rubric: r, evidenceKind: b.evidenceKind === 'observed' ? 'observed' : 'illustrative', note: String(b.note ?? ''), specialist: b.specialist === true });
+      if (minutes !== undefined) writeFileSync(join(this.dir, 'review-effort.json'), JSON.stringify([...this.effort(), { key, reviewer: actor.id, minutes, at: new Date().toISOString() }].slice(-10_000)));
       return ok({ recorded: true });
     }
     if (!actor.roles.some((r) => r !== 'public')) return bad('forbidden: this identity has no role in the workspace', 403);
@@ -202,7 +207,8 @@ export class IntelService {
       const rec = { recordId: id, revision: 1, schemaVersion: 1, kind, name: String(b.name || base).slice(0, 200), aliases: [], tags: [], domain: String(b.domain || 'general').slice(0, 60), language: 'en', provenanceRefs: [String(b.source || 'unknown').slice(0, 200)], reviewState: 'draft', authorId: actor.id, reviewerIds: [], createdAt: new Date().toISOString(), factStatus: 'unknown', capabilities: ['core2d'], relations: [], params: [], parts: [], body: {} } as KnowledgeRecord;
       const d = S.createDraft(p, TENANT, rec, `img-${m.digest.slice(0, 16)}-${id}`);
       const v = S.updateDraft(p, TENANT, d.key, { representations: [{ variantId: `ref-${m.digest.slice(0, 8)}`, mediaClass: m.mediaType === 'image/png' ? 'raster-image' : 'glb', assetDigest: m.digest, partMap: {} }] }, d.version, b.rights as Rights);
-      return ok({ key: d.key, version: v, digest: m.digest });
+      const similar = similarRecords(S.list(p, TENANT).map((r) => S.detail(p, TENANT, r.key).record), { name: rec.name, digests: [m.digest], recordId: id });
+      return ok({ key: d.key, version: v, digest: m.digest, similar });
     }
     if (method === 'POST' && path === '/duplicate') { // new draft from an existing record or template; representations keep the same asset digest (no bytes are copied)
       const t = S.detail(p, TENANT, key), src = t.record, tpl = b.asTemplate === true;
@@ -230,6 +236,11 @@ export class IntelService {
       const trace = rawTrace as { ids: string[]; omitted: Record<string, number> };
       return ok({ format: 'vession.intelligence.export/1', generatedAt: new Date().toISOString(), capabilities: caps, count: real.length, records: real.map((h) => publicProjection(h)), trace: { ...trace, ids: real.map((h) => refKey(h.recordId, h.revision)), omitted: actor.roles.includes('owner') ? trace.omitted : {} } });
     }
+    if (method === 'GET' && path === '/rig-preset') { // signatures and roles of a built-in rig; sizes and family are left for the contributor to state
+      const spec = query.get('id') === 'robot-arm' ? robotArmRig() : humanoidRig();
+      return ok({ compatibility: compatibilityFromRig(spec, { rigFamily: spec.id, referenceDimensions: {} }) });
+    }
+    if (method === 'GET' && path === '/templates') return ok({ templates: FORM_TEMPLATES });
     if (method === 'GET' && path === '/starter') { const g = kindGuidance(String(query.get('kind') ?? '')); return g ? ok(g) : bad('unknown kind'); }
     if (method === 'GET' && path === '/compare') { // two revisions this identity may already see; private review fields are never shown
       const a = S.detail(p, TENANT, String(query.get('a') ?? '')), c = S.detail(p, TENANT, String(query.get('b') ?? ''));
@@ -253,7 +264,7 @@ export class IntelService {
       if (path === '/stats' && !actor.roles.some((r) => r === 'owner' || r === 'reviewer' || r === 'publisher' || r === 'evaluator')) return bad('forbidden', 403);
       const items = S.list(p, TENANT).map((r) => S.detail(p, TENANT, r.key)).map((d) => ({ record: d.record, audit: d.audit as AuditEvent[] }));
       if (path === '/corrections') return ok(correctionList(items));
-      return ok(path === '/stats' ? approvalStats(items) : workQueue(items, actor.id, actor.roles));
+      return ok(path === '/stats' ? { ...approvalStats(items), effort: reviewEffort(items, this.effort()) } : workQueue(items, actor.id, actor.roles));
     }
     if (method === 'GET' && path === '/metrics') {
       if (!actor.roles.some((r) => r === 'owner' || r === 'reviewer' || r === 'publisher' || r === 'evaluator')) return bad('forbidden', 403);
@@ -339,6 +350,7 @@ export class IntelService {
     return this.dispatch(actor, method, path, query, body);
   }
 
+  private effort(): EffortEntry[] { try { return JSON.parse(readFileSync(join(this.dir, 'review-effort.json'), 'utf8')) as EffortEntry[]; } catch { return []; } }
   private assignments(): Assignment[] { try { return JSON.parse(readFileSync(join(this.dir, 'assignments.json'), 'utf8')) as Assignment[]; } catch { return []; } }
   private saveAssignments(a: Assignment[]): void { writeFileSync(join(this.dir, 'assignments.json'), JSON.stringify(a, null, 1)); }
   /** Private, id-only reuse log: which approved revisions were selected, when, by which route. No request text, no actor. */

@@ -8,7 +8,7 @@ import { createGeometryPreview } from './geometry-preview.js';
 import type { AudioResolver, VoiceMode } from './narration.js';
 import { LazyNarration } from './lazy-narration.js';
 import { LazyThreeControls } from './lazy-three-controls.js';
-import { SpatialControls } from './spatial-controls.js';
+import { LazySpatialControls } from './lazy-spatial-controls.js';
 import type * as Regions from '@vession/runtime/regions';
 import { ensureSimulationModule, ledger, prepareLesson, sampleObject, type GlbModel } from '@vession/runtime';
 import { ObjectType, AssetKind, SpatialGenerator, type CborValue } from '@vession/protocol';
@@ -156,7 +156,7 @@ export class VessionPlayer {
   private readonly readingText: HTMLElement;
   private readingSignature = '';
   private readonly three: LazyThreeControls;
-  private readonly spatialControls: SpatialControls;
+  private readonly spatialControls: LazySpatialControls;
   private readonly spatialMeshes: SpatialMeshCache = new Map();
   private readonly spatialModels = new Map<number, GlbModel>();
   /** Optional GPU adapter for Pure 3D (ADR 0065): loaded on first use, never for a lesson without it. */
@@ -279,7 +279,7 @@ export class VessionPlayer {
     this.three = new LazyThreeControls(host.ownerDocument, () => {
       this.draw(this.controller.frame(this.nowMs()));
     });
-    this.spatialControls = new SpatialControls(host.ownerDocument, () => this.drawCurrent());
+    this.spatialControls = new LazySpatialControls(host.ownerDocument, () => this.drawCurrent());
     if (options.quality) this.spatialControls.applyQuality(options.quality.fidelity, options.quality.useGpu);
     this.narration = new LazyNarration(host.ownerDocument, lesson, options.resolveAudioAsset, (message) => {
       narrationStatus.textContent = message;
@@ -600,7 +600,7 @@ export class VessionPlayer {
     this.destroyed = true;
     this.annotation?.destroy();
     this.three.destroy();
-    this.spatialControls.clear();
+    this.spatialControls.destroy();
     this.spatialMeshes.clear();
     ledger.setLive('spatial-mesh-cache', 0);
     this.disposeGpu(); this.deformRegistry?.dispose(); this.deformRegistry = null; this.clothRegistry?.dispose(); this.clothRegistry = null; this.regions?.residency.dispose(); this.regions = null; this.regionBytes.clear();

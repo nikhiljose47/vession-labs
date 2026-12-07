@@ -22,3 +22,13 @@ Two defects fixed: "Submit for review" never declared risk, so such records coul
 ## Limits / NOT RUN
 Local developer mode only: the identity is self-declared. All counts come from synthetic records; no real approved or reused numbers exist. Review cost is not measured. Image multi-view, rig and material templates, near-duplicate image suggestions, DVC/MLflow and the I15 compile-and-play leg are not done. Touch, screen reader, phones, human usability review and the full `npm run check` are NOT RUN.
 Evidence: `tools/build/test/dataset.test.ts`, `studio-views.test.ts`; `docs/amateur/examples/i14-studio-browser.mjs` (headless Chrome/Edge, temporary store, 22 of 22).
+
+## Amendment (2026-12-07)
+The manifest now excludes `synthetic-demo` records (category `synthetic`) and puts all motions of one rig family in one split family. AM10 retrieval accepts an optional scene rig and drops incompatible motions; `compatibilityFromRig` builds the metadata from a runtime rig (no UI or route uses either yet).
+
+## I14 completion (2026-12-07)
+- Templates now cover image, rig, material, components and anchors, physical properties, action, pose, interaction, environment and teaching; they fill in no facts.
+- Editor has a guided and an expert mode, up to eight named image views per record, kind-specific required fields, action anchor and contact roles, and a rig/scale compatibility form (`GET /rig-preset` supplies roles and signatures of the two built-in rigs; sizes are typed by the contributor). A retrieval check panel calls `/ground`.
+- Fixed: editing in the form dropped action metadata and unshown body fields. Fixed: Studio and Console processes each cached the store and could overwrite each other; every request now re-reads it. There is still no cross-process lock, so two writes within the same few milliseconds can lose one; a shared deployment needs a transactional store.
+- No wire, capability or golden change. Evidence: `i14-studio-browser.mjs` 31/31 (headless, temporary store, synthetic records), `tools/build` tests 164/164.
+- NOT RUN: real contributors or data, 10+ concurrent users, real authentication, touch, screen reader, usability review. Review cost is reported minutes only, not money.

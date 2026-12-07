@@ -73,6 +73,12 @@ export function classifyRig(motion: RigCompatibility | undefined, scene: SceneRi
   return profile ? { class: 'RETARGET_REQUIRED', reasons: [`needs approved retarget profile ${profile.profileId}`], profileId: profile.profileId } : no('rig signature or size differs and no approved retarget profile covers it');
 }
 
+/** Authoring helper: the rig-derived half of the metadata comes from the real rig, the contributor states only sizes, units, axes and the allowed range. */
+export function compatibilityFromRig(spec: RigSpec, o: { rigFamily: string; referenceDimensions: Record<string, number>; coordinates?: RigCompatibility['coordinates']; unit?: RigCompatibility['unit']; minScale?: number; maxScale?: number; jointRoles?: string[]; contactAnchors?: string[] }): RigCompatibility {
+  return { version: COMPATIBILITY_VERSION, rigFamily: o.rigFamily, rigRevision: spec.revision, jointRoles: o.jointRoles ?? spec.bones.flatMap((b) => (b.role ? [b.role] : [])), ...rigSignatures(spec),
+    coordinates: o.coordinates ?? 'y-up-right', unit: o.unit ?? 'm', referenceDimensions: { ...o.referenceDimensions }, minScale: o.minScale ?? 1, maxScale: o.maxScale ?? 1, contactAnchors: o.contactAnchors ?? spec.effectors.map((f) => f.id) };
+}
+
 /** Scale-independent signatures of a runtime rig: role hierarchy, and rest rotations plus bone directions (sizes are compared separately). */
 export function rigSignatures(spec: RigSpec): { hierarchy: string; restPose: string } {
   const roleOf = new Map(spec.bones.map((b) => [b.id, b.role ?? b.id] as const));

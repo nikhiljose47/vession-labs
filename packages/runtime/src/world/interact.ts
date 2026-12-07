@@ -16,6 +16,7 @@ export type FingerPreset = keyof typeof FINGER_PRESETS;
 /** Where an object's grasp anchor is: fixed, or carried round an axis (a turning cube layer, a hand wheel). Angle is piecewise linear in the tick (a SPIN track) and holds outside the keys. */
 export type AnchorMotion =
   | { kind: 'fixed'; pos: V3; rot: Q }
+  | { kind: 'path'; /** [tick, position], ticks strictly increasing; linear between keys, held outside them */ keys: [number, V3][]; rot: Q }
   | { kind: 'orbit'; centre: V3; /** unit axis */ axis: V3; /** rest offset from the centre */ offset: V3; restRot: Q; /** [tick, degrees], ticks strictly increasing */ keys: [number, number][]; /** false: the grip keeps its orientation while the point travels (a hand does not have to turn with the object) */ followRot?: boolean };
 export interface GraspRoleDef { role: 'hold-base' | 'turn-face' | 'rim' | 'custom'; finger: FingerPreset; /** hand bone, finger and thumb bones the preset drives */ bones: { fingers: string; thumb: string } }
 export interface InteractionSpec {
@@ -27,8 +28,13 @@ export const angleAt = (keys: readonly [number, number][], tick: number): number
   for (let i = 1; i < keys.length; i++) { const a = keys[i - 1] as [number, number], b = keys[i] as [number, number]; if (tick <= b[0]) return a[1] + (b[1] - a[1]) * (tick - a[0]) / (b[0] - a[0]); }
   return last[1];
 };
+export const pointAt = (keys: readonly [number, V3][], tick: number): V3 => {
+  const at = (i: 0 | 1 | 2): number => angleAt(keys.map((k): [number, number] => [k[0], k[1][i]]), tick);
+  return [at(0), at(1), at(2)];
+};
 export function anchorFrame(m: AnchorMotion, tick: number): AnchorFrame {
   if (m.kind === 'fixed') return { pos: m.pos, rot: m.rot };
+  if (m.kind === 'path') return { pos: pointAt(m.keys, tick), rot: m.rot };
   const r = qaxisAngle(m.axis, angleAt(m.keys, tick) * Math.PI / 180); return { pos: vadd(m.centre, qrot(r, m.offset)), rot: m.followRot === false ? m.restRot : qnorm(qmul(r, m.restRot)) };
 }
 export function validateInteraction(rig: Rig, s: InteractionSpec): string[] {
@@ -38,6 +44,7 @@ export function validateInteraction(rig: Rig, s: InteractionSpec): string[] {
   for (const [o, parts] of Object.entries(s.objects)) for (const [p, m] of Object.entries(parts)) {
     const fin = (v: readonly number[]): boolean => v.length === 3 && v.every(Number.isFinite);
     if (m.kind === 'fixed') { if (!fin(m.pos) || m.rot.length !== 4) e.push(`${o}.${p}: bad fixed anchor`); }
+    else if (m.kind === 'path') { if (m.keys.length < 1 || m.keys.length > 4096 || m.rot.length !== 4 || m.keys.some((k, i) => !Number.isFinite(k[0]) || !fin(k[1]) || (i > 0 && k[0] <= (m.keys[i - 1] as [number, V3])[0]))) e.push(`${o}.${p}: bad path anchor (finite points, strictly increasing key ticks)`); }
     else if (!fin(m.centre) || !fin(m.offset) || Math.abs(Math.hypot(...m.axis) - 1) > 1e-6 || m.keys.length < 1 || m.keys.some((k, i) => !Number.isFinite(k[0]) || !Number.isFinite(k[1]) || (i > 0 && k[0] <= (m.keys[i - 1] as [number, number])[0]))) e.push(`${o}.${p}: bad orbit anchor (unit axis, finite values, strictly increasing key ticks)`);
   }
   e.push(...validateGraspTasks(rig, s.tasks));

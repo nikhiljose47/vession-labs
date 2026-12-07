@@ -3,6 +3,7 @@
  *  Rights, review state, provider allowlist and capability profile are filtered BEFORE ranking. */
 import { createHash, randomUUID } from 'node:crypto';
 import { publicProjection, related, refKey, type KnowledgeRecord } from './knowledge.js';
+import { classifyRig, isRigDependent, type SceneRig } from './compatibility.js';
 import { profileById, routeRequest, type Mode } from './route.js';
 import type { Query, Use } from './store.js';
 
@@ -15,7 +16,7 @@ export const MAX_RESULT_BYTES = 20_000;
 export const MAX_RELATED = 8;
 const MAX_PAGES = 10;
 
-export interface RetrieveRequest { text: string; mode: Mode; profile?: string; use: Use; provider?: string; language?: string; kind?: string; limit?: number; maxBytes?: number; maxRelated?: number; /** Production routes set this: records tagged synthetic-demo are never real knowledge. */ excludeSynthetic?: boolean }
+export interface RetrieveRequest { text: string; mode: Mode; profile?: string; use: Use; provider?: string; language?: string; kind?: string; limit?: number; maxBytes?: number; maxRelated?: number; /** Production routes set this: records tagged synthetic-demo are never real knowledge. */ excludeSynthetic?: boolean; /** Scene rig: motions that are INCOMPATIBLE with it are dropped before ranking. */ rig?: SceneRig }
 export interface RetrievedItem { record: KnowledgeRecord; score: number; why: string[]; projected2d: boolean; related: boolean }
 export interface CorrectionNote { key: string; errorClass: string; reason: string; targets: string }
 export interface PrivateTrace {
@@ -82,6 +83,7 @@ export function retrieveForRequest(query: QueryFn, req: RetrieveRequest): Retrie
   const qWords = tokens(req.text);
   for (const r of pool) {
     if (r.kind === 'correction' || (req.excludeSynthetic && r.tags.includes(SYNTHETIC_TAG))) continue; // corrections are handled below, attached to what they correct
+    if (req.rig && isRigDependent(r) && classifyRig(r.compatibility, req.rig).class === 'INCOMPATIBLE') { skip('rig-incompatible'); continue; }
     if (r.capabilities.every((c) => profile.allowed.includes(c))) { usable.push({ rec: r, projected: false }); continue; }
     const p = req.mode === '2d' ? project2d(r, profile.allowed) : undefined;
     if (p) usable.push({ rec: p, projected: true }); else { skip('capability'); if (score(r, qWords).score > 0) skip('capability-relevant'); }

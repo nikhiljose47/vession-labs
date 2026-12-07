@@ -12,8 +12,8 @@ import { sampleSpatial, worldMatrices } from '../../packages/runtime/dist/spatia
 import { Rig, retarget, sampleClip, bakeInteraction, evaluateInteraction, qaxisAngle, INTERACTION_CONTRACT_VERSION } from '../../packages/runtime/dist/world/index.js';
 import { humanoidRig, idleClip } from '../../tools/build/dist/character/rigs.js';
 import { rigToGlb } from '../../tools/build/dist/character/glb.js';
-import { buildScopedPrompt } from '../../tools/build/dist/foundation/generation.js';
-import { routeRequest } from '../../tools/build/dist/foundation/route.js';
+import { MockProvider, buildScopedPrompt, runGeneration } from '../../tools/build/dist/foundation/generation.js';
+import { profileById, routeRequest } from '../../tools/build/dist/foundation/route.js';
 
 const sha = (b) => createHash('sha256').update(b).digest('hex');
 const um = (v) => Math.round(v * 1e6), um3 = (v) => v.map(um);
@@ -59,14 +59,15 @@ await mkdir('local/i15', { recursive: true }); await mkdir('local/lessons', { re
 await bundle('i15-1-theorem-2d', compiled(JSON.parse(await readFile('lessons/reference/math-circle-chords.json', 'utf8'))), [], { source: 'lessons/reference/math-circle-chords.json' });
 
 // 2. basic 3D rotation: one solid with a marked corner, one SPIN.
-await bundle('i15-2-rotation-3d', compiled(lessonOf('i15-rotation', 'A cuboid turning about its vertical axis', 'See depth as a solid turns', [
+const rotation = lessonOf('i15-rotation', 'A cuboid turning about its vertical axis', 'See depth as a solid turns', [
   { tick: 0, op: 'SPATIAL_CAMERA', projection: 'PERSPECTIVE', eye: um3([0.9, 0.7, 1.2]), lookAt: [0, 0, 0], lens: 450 }, ...lightingPreset('whiteStudio').events,
   ...solid('block', 'BOX', [0.5, 0.3, 0.35], [0, 0, 0], MATERIALS_3D.redPaint),
   ...solid('mark', 'BOX', [0.09, 0.09, 0.09], [0.25, 0.15, 0.175], MATERIALS_3D.rubber, 'block'),
   { tick: 0, op: 'SPATIAL_TRACK', id: 'block', track: 'SPIN', duration: 300, params: [0, 1000, 0, 2000] },
   { tick: 0, op: 'SPATIAL_LABEL', id: 'block', text: 'Follow the dark corner', duration: 150 },
   { tick: 150, op: 'SPATIAL_LABEL', id: 'block', text: 'It passes behind and returns', duration: 150 },
-], 300)), [], { criticalTicks: [0, 150, 299], postcondition: 'one full turn in 30 s' });
+], 300);
+await bundle('i15-2-rotation-3d', compiled(rotation), [], { criticalTicks: [0, 150, 299], postcondition: 'one full turn in 30 s' });
 
 // 3. connected mechanism: existing builder (cube turns and a 15:45 gear pair).
 run('lessons/catalog/build-mechanism-playback-demo.mjs');
@@ -173,7 +174,7 @@ run('lessons/catalog/build-human-ops-demo.mjs');
   await bundle('i15-5-valve', compiled(source), [await readFile(`local/human-ops/assets/${source.assets[0].sha256}`)], { source: 'build-human-ops-demo.mjs' });
 }
 
-// 6. live cloth with moving pins and a bar collider: existing builder. The shared demo page loads cloth only at ?lesson=cloth, not ?bundle=.
+// 6. live cloth with moving pins and a bar collider: existing builder. It plays at ?bundle=i15-6-cloth; the student buttons are only at ?lesson=cloth.
 run('docs/amateur/examples/build-cloth-lesson.mjs');
 await bundle('i15-6-cloth', new Uint8Array(await readFile('local/cloth-live-demo.ves')), [await readFile('local/cloth-live-demo.spec.json')], { limits: 'bounded visual cloth approximation' });
 
@@ -187,5 +188,10 @@ await bundle('i15-8-regions', ...await fromExport('regions'), { limits: 'three s
 const text = 'A 30 second Pure 3D lesson for class 9: a cuboid turning about its vertical axis, with two short captions.';
 const prompt = buildScopedPrompt({ text, mode: '3d' }, routeRequest({ text, mode: '3d' }), []);
 await writeFile('local/i15/kai-prompt.txt', prompt.prompt);
-await writeFile('local/i15/report.json', JSON.stringify({ fixtures: report, prompt: { sha256: prompt.promptSha256, profile: prompt.profile, bytes: prompt.bytes } }, null, 1) + '\n');
+// Integrated route with the labelled MOCK provider: it returns the authored rotation lesson, which must pass the same strict validator. Not generation.
+const route = routeRequest({ text, mode: '3d' });
+const mock = await runGeneration({ prompt, profile: profileById(route.id), provider: new MockProvider([JSON.stringify(rotation)]), authorized: true,
+  policy: { retentionDays: 1, limits: { maxPromptBytes: 200_000, maxResponseBytes: 1_000_000, maxOutputTokens: 8000, timeoutMs: 30_000, maxRequestsPerHour: 100, maxConcurrent: 1, maxRepairs: 0 } } });
+if (!mock.ok || mock.live) throw new Error(`mock provider route failed: ${mock.error ?? mock.validation.diagnostics.join('; ')}`);
+await writeFile('local/i15/report.json', JSON.stringify({ fixtures: report, prompt: { sha256: prompt.promptSha256, profile: prompt.profile, bytes: prompt.bytes }, mockProvider: { ok: mock.ok, live: mock.live, capabilities: mock.validation.capabilities, note: 'contract check only; no model was called' } }, null, 1) + '\n');
 console.log(JSON.stringify(report));

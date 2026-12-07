@@ -13,7 +13,41 @@ async function api(path, body) {
 const text = (el, s) => { el.textContent = s; };
 const csv = (s) => s.split(',').map((x) => x.trim()).filter(Boolean);
 const props = () => $('props').value.split(/\r?\n/).map((l) => l.trim()).filter(Boolean).map((l) => { const [name, value, unit = 'unitless'] = l.split(/\s+/); return { name, value: Number(value), unit }; });
-const body = () => { const b = {}; if ($('summary').value.trim()) b.summary = $('summary').value.slice(0, 1000); if ($('expl').value.trim()) b.explanation = $('expl').value.slice(0, 1000); return b; };
+/* ----- kind-specific fields, rig compatibility and contribution mode ----- */
+const EXTRA = { action: ['precondition', 'postcondition'], interaction: ['causalEffect'], teaching: ['objective'], physics: ['solverId', 'assumptions', 'validity'], correction: ['reason'], material: [], object: [], environment: [] };
+const EXTRA_LABEL = { precondition: 'What must be true before', postcondition: 'What is true after', causalEffect: 'What causes what', objective: 'Learning objective', solverId: 'Rule or solver name', assumptions: 'Assumptions', validity: 'When it is valid', reason: 'Reason' };
+let keptBody = {}, keptAction = {}; // fields the form does not show survive an edit
+function extraFields(values = {}) {
+  const box = $('extra'), old = {}; for (const el of box.querySelectorAll('textarea')) old[el.dataset.f] = el.value;
+  box.replaceChildren();
+  for (const f of EXTRA[$('kind').value] || []) {
+    const l = document.createElement('label'); l.htmlFor = 'x-' + f; l.textContent = EXTRA_LABEL[f];
+    const t = document.createElement('textarea'); t.id = 'x-' + f; t.dataset.f = f; t.rows = 2; t.value = String(values[f] ?? old[f] ?? ''); box.append(l, t);
+  }
+}
+const lines = (id) => $(id).value.split(/\r?\n/).map((l) => l.trim()).filter(Boolean).map((l) => l.split(/\s+/));
+const readRig = () => ({
+  version: 1, rigFamily: $('rg-family').value.trim(), rigRevision: Number($('rg-rev').value), jointRoles: csv($('rg-roles').value), contactAnchors: csv($('rg-anchors').value),
+  hierarchy: $('rg-hier').value.trim(), restPose: $('rg-rest').value.trim(), coordinates: $('rg-coord').value, unit: $('rg-unit').value,
+  referenceDimensions: Object.fromEntries(lines('rg-dims').map(([n, v]) => [n, Number(v)])), minScale: Number($('rg-min').value), maxScale: Number($('rg-max').value),
+  ...(lines('rg-profiles').length ? { retargetProfiles: lines('rg-profiles').map(([profileId, targetFamily, rev, targetHierarchy, targetRestPose, min, max]) => ({ profileId, targetFamily, targetRevision: Number(rev), targetHierarchy, targetRestPose, minScale: Number(min), maxScale: Number(max) })) } : {}),
+});
+function fillRig(c) {
+  $('rg-on').checked = !!c; $('rg').open = !!c; c = c || {};
+  $('rg-family').value = c.rigFamily || ''; $('rg-rev').value = c.rigRevision || 1; $('rg-roles').value = (c.jointRoles || []).join(', '); $('rg-anchors').value = (c.contactAnchors || []).join(', ');
+  $('rg-hier').value = c.hierarchy || ''; $('rg-rest').value = c.restPose || ''; $('rg-coord').value = c.coordinates || 'y-up-right'; $('rg-unit').value = c.unit || 'm';
+  $('rg-dims').value = Object.entries(c.referenceDimensions || {}).map(([n, v]) => n + ' ' + v).join('\n'); $('rg-min').value = c.minScale ?? 1; $('rg-max').value = c.maxScale ?? 1;
+  $('rg-profiles').value = (c.retargetProfiles || []).map((p) => [p.profileId, p.targetFamily, p.targetRevision, p.targetHierarchy, p.targetRestPose, p.minScale, p.maxScale].join(' ')).join('\n');
+}
+const EXPERT = ['kind', 'aliases', 'domain', 'caps', 'fact', 'rels', 'props', 'expl', 'privonly', 'providers'];
+function applyMode() {
+  const guided = $('edmode').value === 'guided';
+  for (const id of EXPERT) { const el = $(id); const label = el.closest('label') || document.querySelector(`label[for="${id}"]`); el.hidden = guided; if (label) label.hidden = guided; }
+  const motion = ['action', 'interaction'].includes($('kind').value);
+  for (const id of ['actor-role', 'target-role', 'anchor-roles', 'contact-roles']) { const hide = $('kind').value !== 'action'; $(id).hidden = guided && hide; document.querySelector(`label[for="${id}"]`).hidden = guided && hide; }
+  $('rg').hidden = guided && !motion;
+}
+const body = () => { const b = { ...keptBody }; delete b.summary; delete b.explanation; for (const el of $('extra').querySelectorAll('textarea')) { delete b[el.dataset.f]; if (el.value.trim()) b[el.dataset.f] = el.value.slice(0, 1000); } if ($('summary').value.trim()) b.summary = $('summary').value.slice(0, 1000); if ($('expl').value.trim()) b.explanation = $('expl').value.slice(0, 1000); return b; };
 function readRecord() {
   return {
     recordId: $('rid').value.trim(), revision: editing ? editing.revision : 1, schemaVersion: 1, kind: $('kind').value, name: $('name').value.trim(), aliases: csv($('aliases').value), tags: csv($('tags').value),
@@ -21,7 +55,8 @@ function readRecord() {
     factStatus: $('fact').value, capabilities: csv($('caps').value), relations: $('rels').value.split(/\r?\n/).map((l) => l.trim()).filter(Boolean).map((l) => { const [type, ref = ''] = l.split(/\s+/); const [targetId, rev] = ref.split('@'); return { type, targetId: targetId || '', targetRevision: Number(rev) || 0 }; }), params: props(),
     parts: csv($('parts').value).map((p) => { const [partId, role] = p.split(':'); return { partId: (partId || '').trim(), role: (role || 'part').trim() }; }),
     body: body(),
-    ...($('kind').value === 'action' && $('actor-role').value.trim() ? { action: { actorRole: $('actor-role').value.trim(), ...($('target-role').value.trim() ? { targetRole: $('target-role').value.trim() } : {}) } } : {}),
+    ...($('kind').value === 'action' && $('actor-role').value.trim() ? { action: { ...keptAction, actorRole: $('actor-role').value.trim(), targetRole: $('target-role').value.trim() || undefined, anchorRoles: csv($('anchor-roles').value), contactRoles: csv($('contact-roles').value) } } : {}),
+    ...($('rg-on').checked ? { compatibility: readRig() } : {}),
   };
 }
 const rights = () => ({ creator: $('source').value.trim(), license: $('license').value.trim(), evidence: $('license').value.trim(), ...($('privonly').checked ? { permittedUses: ['reference'], providers: [] } : { permittedUses: USES.filter((u) => $('use-' + u).checked), providers: csv($('providers').value) }) });
@@ -52,10 +87,13 @@ function fillForm(r, d) {
   $('source').value = r.provenanceRefs[0] || ''; $('license').value = d.rights ? d.rights.evidence : '';
   for (const u of USES) $('use-' + u).checked = d.rights ? d.rights.permittedUses.includes(u) : u === 'reference';
   $('providers').value = d.rights && d.rights.providers ? d.rights.providers.join(', ') : ''; $('privonly').checked = !!d.rights && d.rights.permittedUses.length === 1 && d.rights.permittedUses[0] === 'reference' && !(d.rights.providers || []).length;
+  $('anchor-roles').value = (r.action?.anchorRoles || []).join(', '); $('contact-roles').value = (r.action?.contactRoles || []).join(', ');
+  keptBody = { ...r.body }; keptAction = { ...(r.action || {}) }; extraFields(r.body); fillRig(r.compatibility); applyMode();
   editing = { key: `${r.recordId}@${r.revision}`, version: d.version, revision: r.revision }; text($('editing'), `Editing ${editing.key} (${r.reviewState})`);
 }
 function resetForm() {
-  for (const id of ['rid', 'name', 'aliases', 'tags', 'rels', 'summary', 'license', 'parts', 'props', 'expl', 'actor-role', 'target-role']) $(id).value = '';
+  for (const id of ['rid', 'name', 'aliases', 'tags', 'rels', 'summary', 'license', 'parts', 'props', 'expl', 'actor-role', 'target-role', 'anchor-roles', 'contact-roles', 'views']) $(id).value = '';
+  keptBody = {}; keptAction = {}; $('extra').replaceChildren(); extraFields(); fillRig();
   $('rid').disabled = false; $('eapp').value = ''; $('econs').value = ''; $('caps').value = 'core2d'; $('source').value = 'original work'; editing = null; text($('editing'), 'New record'); text($('dups'), '');
 }
 async function open(key) {
@@ -87,10 +125,12 @@ Audit:
     if (['draft', 'changes_requested'].includes(r.reviewState)) addBtn(gb, 'Declare risk (author)', async () => { await post('/risk', sel()).then(() => open(key)); });
     if (r.reviewState === 'in_review') {
       addBtn(gb, 'Assess risk', async () => { await post('/risk', { key, level: $('rlevel').value, note: reasonOr('') }).then(() => open(key)); });
-      const rec = (verdict) => async () => { const rubric = {}; for (const k of rubricItems) rubric[k] = $('rb-' + k).checked; await post('/review', { key, verdict, rubric, evidenceKind: $('revid').value, note: reasonOr(''), specialist: $('rspec').checked }).then(() => open(key)); };
+      const rec = (verdict) => async () => { const rubric = {}; for (const k of rubricItems) rubric[k] = $('rb-' + k).checked; await post('/review', { key, verdict, rubric, evidenceKind: $('revid').value, note: reasonOr(''), specialist: $('rspec').checked, minutes: $('rmin').value }).then(() => { $('rmin').value = ''; return open(key); }); };
       addBtn(gb, 'Record review: approve', rec('approve')); addBtn(gb, 'Record review: reject', rec('reject'));
     }
     let extra = `\nRisk: ${d.risk}   Reviews: ${d.reviews.map((x) => `${x.reviewer}: ${x.verdict} (${x.evidenceKind})`).join('; ') || 'none'}`;
+    if (r.compatibility) extra += `\nRig: ${r.compatibility.rigFamily} r${r.compatibility.rigRevision}, scale ${r.compatibility.minScale}-${r.compatibility.maxScale}, ${r.compatibility.jointRoles.length} joint role(s), ${(r.compatibility.retargetProfiles || []).length} retarget profile(s)`;
+    if (r.representations?.length) extra += `\nViews: ${r.representations.map((x) => x.variantId).join(', ')}`;
     for (const rep of r.representations || []) if (rep.assetDigest) {
       try {
         const m = await api('/asset?digest=' + rep.assetDigest); extra += `\nAsset ${m.digest.slice(0, 10)}…: ${m.state}`;
@@ -116,14 +156,14 @@ async function save(submit) {
     if (v.errors.length) { text(msg, v.errors.join('\n')); return; }
     const key = `${rec.recordId}@${rec.revision}`;
     let existing = null; try { existing = await api('/record?key=' + encodeURIComponent(key)); } catch { /* new record */ }
-    if (existing) await api('/update', { key, patch: { action: null, ...rec }, expectedVersion: existing.version, rights: rights() });
+    if (existing) await api('/update', { key, patch: { action: null, compatibility: null, ...rec }, expectedVersion: existing.version, rights: rights() });
     else { await api('/draft', { record: rec, submissionId: 'ui-' + key }); await api('/update', { key, patch: {}, expectedVersion: 1, rights: rights() }); }
-    const f = $('img').files[0];
-    if (f) {
+    const views = csv($('views').value);
+    for (const [i, f] of [...$('img').files].slice(0, 8).entries()) {
       const buf = new Uint8Array(await f.arrayBuffer()); let s = ''; for (const b of buf) s += String.fromCharCode(b);
       const a = await api('/asset', { base64: btoa(s), source: $('source').value, rights: rights(), semanticRef: key });
       const cur2 = await api('/record?key=' + encodeURIComponent(key)); const digest = a.digest || (a.manifest && a.manifest.digest);
-      if (digest) { const reps = (cur2.record.representations || []).filter((r) => r.assetDigest !== digest); reps.push({ variantId: 'ref-' + digest.slice(0, 8), mediaClass: 'raster-image', assetDigest: digest, partMap: {} }); await api('/update', { key, patch: { representations: reps.slice(-8) }, expectedVersion: cur2.version }); }
+      if (digest) { const reps = (cur2.record.representations || []).filter((r) => r.assetDigest !== digest); const view = (views[i] || '').toLowerCase().replace(/[^a-z0-9]+/g, '-').slice(0, 30); reps.push({ variantId: (view ? 'view-' + view + '-' : 'ref-') + digest.slice(0, 8), mediaClass: 'raster-image', assetDigest: digest, partMap: {} }); await api('/update', { key, patch: { representations: reps.slice(-8) }, expectedVersion: cur2.version }); }
     }
     if (risk.application && risk.consequence) await api('/risk', { key, ...risk });
     if (submit) { const cur = await api('/record?key=' + encodeURIComponent(key)); await api('/transition', { key, to: 'submitted', reason: 'submitted from studio', expectedVersion: cur.version }); }
@@ -229,7 +269,7 @@ async function statistics() {
   const tb = $('strows'); tb.replaceChildren();
   try {
     const s = await api('/stats'); const d = s.decisions;
-    text($('stsum'), `Decisions: ${d.approved} approved, ${d.changesRequested} changes requested, ${d.rejected} rejected. Approval rate: ${s.approvalRate === null ? 'n/a (no decisions)' : (100 * s.approvalRate).toFixed(1) + ' %'}. Submission to approval: ${s.reviewHours.samples ? `median ${s.reviewHours.median} h, longest ${s.reviewHours.max} h (${s.reviewHours.samples} samples)` : 'no samples'}. ${s.note}`);
+    text($('stsum'), `Decisions: ${d.approved} approved, ${d.changesRequested} changes requested, ${d.rejected} rejected. Approval rate: ${s.approvalRate === null ? 'n/a (no decisions)' : (100 * s.approvalRate).toFixed(1) + ' %'}. Submission to approval: ${s.reviewHours.samples ? `median ${s.reviewHours.median} h, longest ${s.reviewHours.max} h (${s.reviewHours.samples} samples)` : 'no samples'}. Submissions per approved revision: ${s.effort.rounds.average ?? 'n/a'}. Reported review minutes: ${s.effort.minutes.total} (${s.effort.minutes.reports} report(s)). ${s.note}`);
     for (const [who, c] of Object.entries(s.contributors).sort(([x], [y]) => x.localeCompare(y))) row(tb, [who, c.submitted, c.approved, c.changesRequested, c.rejected, c.published, c.revoked]);
   } catch (e) { text($('stsum'), e.message); }
 }
@@ -255,7 +295,7 @@ async function dataset() {
     let made = [], failed = [];
     for (const f of files) {
       try { const buf = new Uint8Array(await f.arrayBuffer()); let b = ''; for (const x of buf) b += String.fromCharCode(x);
-        const r = await api('/from-image', { base64: btoa(b), name: f.name.replace(/\.[^.]*$/, ''), kind: $('bkind').value, domain: $('domain').value.trim(), source: $('source').value.trim() || 'unknown', rights: rights() }); made.push(r.key);
+        const r = await api('/from-image', { base64: btoa(b), name: f.name.replace(/\.[^.]*$/, ''), kind: $('bkind').value, domain: $('domain').value.trim(), source: $('source').value.trim() || 'unknown', rights: rights() }); made.push(r.similar.length ? `${r.key} (check: ${r.similar.map((x) => `${x.why} ${x.key}`).join(', ')})` : r.key);
       } catch (e) { failed.push(`${f.name}: ${e.message}`); }
     }
     text($('bmsg'), `Created ${made.length} draft(s)${made.length ? ': ' + made.join(', ') : ''}.${failed.length ? ' Failed: ' + failed.join('; ') : ''}`);
@@ -266,7 +306,7 @@ async function dataset() {
   for (const x of st.applications) { $('rapp').append(opt(x)); $('eapp').append(opt(x)); } for (const x of st.consequences) { $('rcons').append(opt(x)); $('econs').append(opt(x)); }
   for (const k of st.rubric) { const l = document.createElement('label'); l.style.fontWeight = '400'; const c = document.createElement('input'); c.type = 'checkbox'; c.id = 'rb-' + k; c.style.width = 'auto'; l.append(c, ' ' + k); $('rubric').append(l); }
   $('newrec').onclick = resetForm;
-  const dupCheck = async () => { try { const r = await api('/duplicates', { name: $('name').value, aliases: csv($('aliases').value), recordId: $('rid').value.trim() }); text($('dups'), r.candidates.length ? 'Possible duplicates: ' + r.candidates.map((c) => `${c.key}${c.name ? ' "' + c.name + '"' : ''} [${c.state}]`).join('; ') + ' — open one and start a revision instead if it is the same thing.' : ''); } catch { /* advisory only */ } };
+  const dupCheck = async () => { try { const r = await api('/duplicates', { name: $('name').value, aliases: csv($('aliases').value), recordId: $('rid').value.trim() }); const found = [...r.candidates.map((c) => `${c.key}${c.name ? ' "' + c.name + '"' : ''} [${c.state}]`), ...r.similar.filter((x) => !r.candidates.some((c) => c.key === x.key)).map((x) => `${x.key} "${x.name}" (${x.why})`)]; text($('dups'), found.length ? 'Possible duplicates: ' + found.join('; ') + ' — open one and start a revision instead if it is the same thing.' : ''); } catch { /* advisory only */ } };
   $('name').onblur = dupCheck; $('aliases').onblur = dupCheck;
   $('corr').onclick = async () => { try { if (!current) throw new Error('open a record first'); const v = (id) => $(id).value.trim(); const r = await api('/correction', { targetKey: current.key, failure: v('cfail'), errorClass: $('cclass').value, reason: v('reason'), correctionKind: $('ckind').value, category: v('ccat'), reproduction: v('crepro'), metric: v('cmetric'), compilerVersion: v('ccomp'), runtimeVersion: v('crun'), correctedKey: v('cfixed'), invalidArtifactSha256: v('csha'), requestText: v('creq') }); for (const id of ['cfail', 'ccat', 'crepro', 'cmetric', 'ccomp', 'crun', 'cfixed', 'csha', 'creq']) $(id).value = ''; await dash(); await open(r.key); await corrections(); } catch (e) { text($('rvmsg'), e.message); } };
   $('saveroster').onclick = async () => { try { const r = await api('/users', { roster: JSON.parse($('roster').value || '{}') }); text($('usmsg'), 'Saved roster for ' + Object.keys(r.roster).join(', ')); } catch (e) { text($('usmsg'), e.message); } };
@@ -278,7 +318,30 @@ async function dataset() {
   const NL2 = String.fromCharCode(10);
   const fmt = (v) => (typeof v === 'string' ? v : JSON.stringify(v));
   $('kind').addEventListener('change', async () => { try { const g = await api('/starter?kind=' + encodeURIComponent($('kind').value)); text($('kguide'), 'This kind needs: ' + (g.required.join(', ') || 'nothing beyond a name') + '. Simple fields: ' + g.simple.join('; ') + '. Technical: ' + g.technical.join('; ') + '. ' + g.note); } catch (e) { text($('kguide'), e.message); } });
+  $('kind').addEventListener('change', () => { extraFields(); applyMode(); });
+  $('edmode').onchange = applyMode;
+  $('name').addEventListener('input', () => { if ($('edmode').value === 'guided' && !editing) $('rid').value = $('name').value.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 56); });
+  const preset = async () => (await api('/rig-preset?id=' + $('rg-preset').value)).compatibility;
+  $('rg-fill').onclick = async () => { try { const c = await preset(); fillRig({ ...c, rigFamily: $('rg-family').value || c.rigFamily }); text($('rg-msg'), 'Filled roles and signatures from the built-in rig. Add the sizes you measured.'); } catch (e) { text($('rg-msg'), e.message); } };
+  $('rg-target').onclick = async () => { try { const c = await preset(); $('rg-profiles').value += ($('rg-profiles').value ? '\n' : '') + ['to-' + c.rigFamily, c.rigFamily, c.rigRevision, c.hierarchy, c.restPose, 1, 1].join(' '); text($('rg-msg'), 'Edit the family name and scale range of the added line.'); } catch (e) { text($('rg-msg'), e.message); } };
+  $('rt-go').onclick = async () => {
+    try {
+      const r = await api('/ground', { text: $('rt-text').value, mode: $('rt-mode').value, purpose: $('rt-purpose').value, ...($('rt-profile').value ? { profile: $('rt-profile').value } : {}), ...($('rt-provider').value.trim() ? { provider: $('rt-provider').value.trim() } : {}), ...($('rt-rig').checked ? { rig: readRig() } : {}) });
+      text($('rt-out'), [`${r.decision}: ${r.reason}`, ...r.items.map((i) => `record ${i.key} (${i.role})`), ...r.affordances.map((a) => `action ${a.action} on ${a.target}: ${a.compatible ? 'compatible' : 'not compatible'}${a.rigClass ? ' [' + a.rigClass + ']' : ''} ${a.reasons.join('; ')}`), ...r.compatibility.map((c) => `rig ${c.key}: ${c.class} ${c.reasons.join('; ')}`), ...r.corrections.map((c) => `correction ${c.key} for ${c.targets}: ${c.reason}`)].join('\n'));
+    } catch (e) { text($('rt-out'), e.message); }
+  };
   $('kind').dispatchEvent(new window.Event('change'));
+  api('/templates').then((r) => {
+    for (const t of r.templates) { const o = document.createElement('option'); o.value = t.id; o.textContent = t.label; $('tpl').append(o); }
+    $('tpl').onchange = () => {
+      const t = r.templates.find((x) => x.id === $('tpl').value);
+      for (const [id, key] of [['summary', 'summary'], ['parts', 'parts'], ['props', 'props']]) $(id).placeholder = t ? t.hints[key] : '';
+      text($('tplguide'), t ? 'Checklist: ' + t.checklist.join('; ') + '. Source hint: ' + t.hints.source : '');
+      if (!t) return;
+      resetForm(); $('tpl').value = t.id; $('kind').value = t.kind; $('tags').value = t.tags.join(', '); $('caps').value = t.capabilities.join(', '); $('fact').value = 'unknown';
+      $('kind').dispatchEvent(new window.Event('change'));
+    };
+  }).catch((e) => text($('tplguide'), e.message));
   $('assign').onclick = async () => { try { const r = await api('/assign', { family: $('afam').value, assignee: $('aperson').value, note: $('anote').value }); text($('aout'), 'Assigned ' + r.assignment.family + ' to ' + r.assignment.assignee); await myWork(); } catch (e) { text($('aout'), e.message); } };
   $('alist').onclick = async () => { try { const r = await api('/assignments'); text($('aout'), r.assignments.map((a) => a.family + ' -> ' + a.assignee + ' [' + a.status + '] ' + JSON.stringify(a.progress)).join(NL2) || 'None.'); } catch (e) { text($('aout'), e.message); } };
   $('wkgo').onclick = myWork; $('cmgo').onclick = corrections; $('stgo').onclick = statistics; $('dsgo').onclick = dataset;

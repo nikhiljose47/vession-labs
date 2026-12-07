@@ -15,6 +15,7 @@ button{cursor:pointer;margin:4px 4px 0 0}
 .err{color:#b00020}.ok{color:#146c2e}pre{white-space:pre-wrap;word-break:break-word;background:#f0f4fb;padding:8px;border-radius:6px}
 table{border-collapse:collapse;width:100%}td,th{border-bottom:1px solid #e3eaf8;padding:4px;text-align:left;vertical-align:top;overflow-wrap:break-word}#dssum{overflow-wrap:anywhere}
 section{min-width:0;overflow-x:auto}h3{margin-bottom:4px}
+[hidden]{display:none!important}
 </style></head>
 <body data-token="__TOKEN__" data-header="__HEADER__">
 <header><h1 style="margin:0;font-size:1.2rem">Intelligence Studio</h1></header>
@@ -33,7 +34,10 @@ section{min-width:0;overflow-x:auto}h3{margin-bottom:4px}
 <h3>My assignments</h3><div id="wkas"></div>
 <div id="wkmsg" class="err" role="alert"></div></section>
 
-<section aria-labelledby="h-ed"><h2 id="h-ed">Guided record editor</h2>
+<section aria-labelledby="h-ed"><h2 id="h-ed">Record editor</h2>
+<label for="edmode">Contribution mode</label><select id="edmode"><option value="guided">guided: name, describe, point at parts, say where it came from</option><option value="expert">expert: every field</option></select>
+<label for="tpl">Start from a template (sets kind and tags, shows hints; fills in no facts)</label><select id="tpl"><option value="">none</option></select>
+<div id="tplguide" role="status"></div>
 <label for="kind">Bank / kind</label><select id="kind"></select>
 <div id="kguide" role="status"></div>
 <label for="rid">Record id (lowercase, a-z 0-9 . _ -)</label><input id="rid" placeholder="spur-gear-20t">
@@ -50,12 +54,30 @@ section{min-width:0;overflow-x:auto}h3{margin-bottom:4px}
 <label for="props">Physical properties (one per line: name value unit, e.g. mass 2 kg; units m cm mm kg g s ms rad deg N Pa m/s m/s2 unitless)</label><textarea id="props" rows="2"></textarea>
 <label for="expl">Explanation (how it works, in plain text)</label><textarea id="expl" rows="3"></textarea>
 <label for="actor-role">Action: acting part role (only for kind action)</label><input id="actor-role" placeholder="e.g. driver"><label for="target-role">Action: target part role</label><input id="target-role" placeholder="e.g. follower">
+<label for="anchor-roles">Action: anchor roles needed on the target (comma separated)</label><input id="anchor-roles" placeholder="handwheelAnchor">
+<label for="contact-roles">Action: contact roles on the actor (comma separated)</label><input id="contact-roles" placeholder="palm">
+<div id="extra"></div>
+<details id="rg"><summary>Rig and scale compatibility (for motions a body performs)</summary>
+<label style="font-weight:400"><input type="checkbox" id="rg-on" style="width:auto"> This record needs a specific rig</label>
+<label for="rg-preset">Built-in rig</label><select id="rg-preset"><option value="humanoid">humanoid</option><option value="robot-arm">robot arm</option></select>
+<button id="rg-fill" type="button">Fill from this rig</button><button id="rg-target" type="button">Add this rig as a retarget target</button>
+<label for="rg-family">Rig family</label><input id="rg-family"><label for="rg-rev">Rig revision</label><input id="rg-rev" type="number" min="1" value="1">
+<label for="rg-roles">Joint roles needed (comma separated; all must be present on the scene rig)</label><textarea id="rg-roles" rows="2"></textarea>
+<label for="rg-anchors">Contact anchors needed (comma separated)</label><input id="rg-anchors">
+<label for="rg-hier">Hierarchy signature</label><input id="rg-hier"><label for="rg-rest">Rest-pose signature</label><input id="rg-rest">
+<label for="rg-coord">Coordinates</label><select id="rg-coord"><option>y-up-right</option><option>z-up-right</option></select>
+<label for="rg-unit">Length unit</label><select id="rg-unit"><option>m</option><option>cm</option><option>mm</option></select>
+<label for="rg-dims">Reference sizes you measured (one per line: name value, e.g. armLength 0.6)</label><textarea id="rg-dims" rows="2"></textarea>
+<label for="rg-min">Smallest allowed scale</label><input id="rg-min" type="number" step="0.01" value="1"><label for="rg-max">Largest allowed scale</label><input id="rg-max" type="number" step="0.01" value="1">
+<label for="rg-profiles">Retarget profiles (one per line: id family revision hierarchy restPose minScale maxScale; reviewed with this record)</label><textarea id="rg-profiles" rows="2"></textarea>
+<div id="rg-msg" role="status"></div></details>
 <label for="source">Source and creator</label><input id="source" value="original work">
 <label for="license">License / permission evidence</label><input id="license" placeholder="e.g. authored by me for Vession">
 <fieldset><legend>Permitted uses</legend><div id="uses"></div></fieldset>
 <label><input type="checkbox" id="privonly" style="width:auto"> Private only: never leave Vession (reference use only, no provider)</label>
 <label for="providers">External AI providers allowed to receive this record (comma separated ids; empty = none, default deny)</label><input id="providers" placeholder="manual-copy">
-<label for="img">Reference image (PNG, optional)</label><input id="img" type="file" accept="image/png">
+<label for="img">Reference images of this one thing (PNG, optional, up to 8 views)</label><input id="img" type="file" accept="image/png" multiple>
+<label for="views">View names in the same order (comma separated, e.g. front, side, top)</label><input id="views">
 <label for="eapp">What it will be used for (required to submit)</label><select id="eapp"><option value="">choose…</option></select>
 <label for="econs">What happens if it is wrong (required to submit)</label><select id="econs"><option value="">choose…</option></select>
 <div id="editing" aria-live="polite">New record</div>
@@ -91,6 +113,7 @@ section{min-width:0;overflow-x:auto}h3{margin-bottom:4px}
 <fieldset><legend>Review rubric (reviewer ticks only what was actually checked)</legend><div id="rubric"></div></fieldset>
 <label for="revid">Evidence</label><select id="revid"><option value="illustrative">illustrative</option><option value="observed">observed</option></select>
 <label style="font-weight:400"><input id="rspec" type="checkbox" style="width:auto"> I am a domain specialist for this record</label>
+<label for="rmin">Minutes spent reviewing (optional)</label><input id="rmin" type="number" min="1" max="600" step="1">
 <div id="gatebtns"></div></fieldset>
 <h3>Revisions</h3><div id="revs"></div>
 <h3>Report a correction</h3>
@@ -149,6 +172,16 @@ section{min-width:0;overflow-x:auto}h3{margin-bottom:4px}
 <label for="areason">Reason</label><input id="areason">
 <div id="asset-actions"></div><pre id="asset-audit"></pre>
 <div id="asmsg" class="err" role="alert"></div></section>
+
+<section aria-labelledby="h-rt"><h2 id="h-rt">Retrieval check</h2>
+<p>What a request would receive now from approved, cleared records.</p>
+<label for="rt-text">Request</label><input id="rt-text">
+<label for="rt-mode">Mode</label><select id="rt-mode"><option>auto</option><option>2d</option><option>3d</option></select>
+<label for="rt-profile">Capability profile</label><select id="rt-profile"><option value="">from the request</option><option>basic2d</option><option>basic3d</option><option>mechanism3d</option><option>articulated3d</option></select>
+<label for="rt-purpose">Purpose</label><select id="rt-purpose"><option>local-generation</option><option>playback</option><option>external-transfer</option><option>training</option></select>
+<label for="rt-provider">Provider (external transfer only)</label><input id="rt-provider" placeholder="manual-copy">
+<label style="font-weight:400"><input type="checkbox" id="rt-rig" style="width:auto"> Use the rig fields in the editor as the scene rig</label>
+<button id="rt-go" type="button">Retrieve</button><pre id="rt-out">Not run.</pre></section>
 
 <section aria-labelledby="h-us"><h2 id="h-us">Contributors (owner only)</h2>
 <label for="roster">Roster JSON, e.g. {"nikhil":["owner"],"asha":["contributor"],"ravi":["reviewer","publisher"]}. Saving it limits claimed roles to this list (still no real login).</label>

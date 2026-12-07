@@ -6,6 +6,7 @@
 import { createHash } from 'node:crypto';
 import { refKey, revisionId, type KnowledgeRecord } from './knowledge.js';
 import { splitOf } from './retrieval-eval.js';
+import { SYNTHETIC_TAG } from './retrieval.js';
 import type { Rights } from './store.js';
 
 export const DATASET_FORMAT = 'vession.intelligence.dataset/1';
@@ -23,6 +24,7 @@ const jaccard = (a: Set<string>, b: Set<string>): number => { let i = 0; for (co
 export function eligibleForTraining(i: DatasetInput, nowIso: string): string | undefined {
   const r = i.record;
   if (r.reviewState !== 'published') return 'not-published';
+  if (r.tags.includes(SYNTHETIC_TAG)) return 'synthetic';
   if (r.kind === 'correction') return 'correction-not-training-data';
   if (!i.rights?.permittedUses.includes('training')) return 'rights-training';
   if (i.rights.expiresAt !== undefined && !(Date.parse(i.rights.expiresAt) > Date.parse(nowIso))) return 'rights-expired';
@@ -39,6 +41,9 @@ export function buildDatasetManifest(inputs: readonly DatasetInput[], nowIso: st
   const union = (a: string, b: string): void => { const ra = find(a), rb = find(b); if (ra !== rb) parent.set(ra < rb ? rb : ra, ra < rb ? ra : rb); };
   const ids = new Set(ok.map((i) => i.record.recordId));
   for (const i of ok) { find(i.record.recordId); for (const r of i.record.relations) if (ids.has(r.targetId) && r.type !== 'corrects') union(i.record.recordId, r.targetId); }
+  // motions authored on one rig family are one family: they must not straddle train and eval
+  const rigs = new Map<string, string>();
+  for (const i of ok) { const f = i.record.compatibility?.rigFamily; if (!f) continue; const first = rigs.get(f); if (first) union(first, i.record.recordId); else rigs.set(f, i.record.recordId); }
   const uniq = [...ids].sort(); const bags = new Map(uniq.map((id) => [id, bag((ok.find((i) => i.record.recordId === id) as DatasetInput).record)]));
   const nearPairs: [string, string][] = [];
   for (let a = 0; a < uniq.length; a++) for (let b = a + 1; b < uniq.length; b++) { const x = uniq[a] as string, y = uniq[b] as string; if (jaccard(bags.get(x) as Set<string>, bags.get(y) as Set<string>) >= nearDuplicate) { nearPairs.push([x, y]); union(x, y); } }

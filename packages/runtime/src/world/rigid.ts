@@ -3,12 +3,14 @@
  *
  *  Declared validity (do not exceed): bodies are spheres or AXIS-ALIGNED boxes; dynamic bodies translate only (no contact torque, no rolling);
  *  box-box contact uses AABB overlap. A hinged or slid body is a 1-DOF constrained body and does not collide (its limits are its only contact).
+ *  Holding (ADR 0101): a dynamic body given input `<id>.hold` = 1 with `<id>.px/py/pz` moves like a kinematic body for that step (it pushes, nothing pushes it);
+ *  the first step without `hold` releases it and it keeps the velocity of its last held step. `hold` must be supplied on every held step.
  *  Integration is velocity Verlet (exact for constant acceleration); contacts are position correction plus sequential impulses with Coulomb friction; restitution of a pair is the larger of the two.
  *  No engineering load-rating or vehicle-safety claim. Units: SI (m, kg, s, rad); +y up. */
 import { IDENTITY, WORLD_CONVENTION, rotate } from './coordinator.js';
 import { ADAPTER_INTERFACE_VERSION, MAX_COORD, type AdapterSnapshot, type FamilyDescriptor, type FrameOutput, type QualityRequest, type RigidAdapter, type Transform, type WorldState, AdapterUnavailable } from './contract.js';
 
-export const RIGID_SOLVER_VERSION = 1;
+export const RIGID_SOLVER_VERSION = 2;
 export const RIGID_LIMITS = { maxBodies: 64, maxConstraints: 16, maxEvents: 4096, maxSubsteps: 8, maxIterations: 16 } as const;
 type V3 = [number, number, number];
 const ID_RE = /^[\w.@:-]{1,80}$/;
@@ -99,7 +101,7 @@ function hingeInertia(h: HingeSpec): number {
 }
 const axisAngleQ = (a: V3, th: number): Transform => { const s = Math.sin(th / 2); return { px: 0, py: 0, pz: 0, qx: a[0] * s, qy: a[1] * s, qz: a[2] * s, qw: Math.cos(th / 2) }; };
 
-interface Body { spec: RigidBodySpec; inv: number; p: V3; v: V3; target: V3; layerBit: number; mask: number; fric: number; rest: number }
+interface Body { spec: RigidBodySpec; inv: number; p: V3; v: V3; target: V3; layerBit: number; mask: number; fric: number; rest: number; held: boolean }
 interface Hinge { spec: HingeSpec; axis: V3; I: number; th: number; w: number; rest: number }
 interface Slider { spec: SliderSpec; axis: V3; s: number; v: number; rest: number }
 interface Contact { nx: number; ny: number; nz: number; depth: number }
@@ -135,7 +137,7 @@ export function rigidAdapter(config: RigidConfig): RigidAdapter & { events(): Co
   const iters = config.iterations ?? 4; const restThr = config.restThreshold ?? 0.5;
   const bodies: Body[] = [...config.bodies].sort((a, b) => (a.id < b.id ? -1 : 1)).map((s) => ({
     spec: s, inv: s.mode === 'dynamic' ? 1 / (s.mass as number) : 0, p: [...s.position] as V3, v: [...(s.mode === 'static' ? [0, 0, 0] : (s.velocity ?? [0, 0, 0]))] as V3,
-    target: [...s.position] as V3, layerBit: 2 ** (s.layer ?? 0), mask: s.mask ?? 0xffffffff, fric: s.friction ?? 0.5, rest: s.restitution ?? 0,
+    target: [...s.position] as V3, layerBit: 2 ** (s.layer ?? 0), mask: s.mask ?? 0xffffffff, fric: s.friction ?? 0.5, rest: s.restitution ?? 0, held: false,
   }));
   const hinges: Hinge[] = [...(config.hinges ?? [])].sort((a, b) => (a.id < b.id ? -1 : 1)).map((s) => ({ spec: s, axis: unit(s.axis), I: hingeInertia(s), th: s.angle ?? 0, w: 0, rest: s.limitRestitution ?? 0 }));
   const sliders: Slider[] = [...(config.sliders ?? [])].sort((a, b) => (a.id < b.id ? -1 : 1)).map((s) => ({ spec: s, axis: unit(s.axis), s: s.offset ?? 0, v: 0, rest: s.limitRestitution ?? 0 }));
@@ -147,8 +149,10 @@ export function rigidAdapter(config: RigidConfig): RigidAdapter & { events(): Co
     const r = rotate(axisAngleQ(h.axis, th), h.spec.offset); const F: V3 = [g[0] * h.spec.mass, g[1] * h.spec.mass, g[2] * h.spec.mass];
     return (torque + dot(h.axis, crossV(r, F)) - (h.spec.damping ?? 0) * w) / h.I;
   };
+  const setHeld = (b: Body, held: boolean): void => { b.held = held; if (b.spec.mode === 'dynamic') b.inv = held ? 0 : 1 / (b.spec.mass as number); };
+  const driven = (b: Body): boolean => b.held || b.spec.mode === 'kinematic';
   const reset = (): void => {
-    for (const b of bodies) { b.p = [...b.spec.position] as V3; b.v = [...(b.spec.mode === 'static' ? [0, 0, 0] : (b.spec.velocity ?? [0, 0, 0]))] as V3; b.target = [...b.spec.position] as V3; }
+    for (const b of bodies) { b.p = [...b.spec.position] as V3; b.v = [...(b.spec.mode === 'static' ? [0, 0, 0] : (b.spec.velocity ?? [0, 0, 0]))] as V3; b.target = [...b.spec.position] as V3; setHeld(b, false); }
     for (const h of hinges) { h.th = h.spec.angle ?? 0; h.w = 0; } for (const s of sliders) { s.s = s.spec.offset ?? 0; s.v = 0; }
     contacts = new Set(); log = []; cursor = 0; stepNo = 0; maxPen = 0; kinV = new Map();
   };
@@ -166,11 +170,12 @@ export function rigidAdapter(config: RigidConfig): RigidAdapter & { events(): Co
 
   const sub = (h: number, input: Readonly<Record<string, number>>, last: boolean): void => {
     for (const b of dyn) {
+      if (b.held) continue;
       const m = b.spec.mass as number; const a: V3 = [g[0] + (input[`${b.spec.id}.fx`] ?? 0) / m, g[1] + (input[`${b.spec.id}.fy`] ?? 0) / m, g[2] + (input[`${b.spec.id}.fz`] ?? 0) / m];
       for (let i = 0; i < 3; i++) { b.p[i] = (b.p[i] as number) + (b.v[i] as number) * h + 0.5 * (a[i] as number) * h * h; b.v[i] = (b.v[i] as number) + (a[i] as number) * h; }
       clampSpeed(b.v);
     }
-    for (const b of bodies) if (b.spec.mode === 'kinematic') { const v = kinV.get(b.spec.id) as V3; for (let i = 0; i < 3; i++) b.p[i] = last ? (b.target[i] as number) : (b.p[i] as number) + (v[i] as number) * h; b.v = [...v] as V3; }
+    for (const b of bodies) if (driven(b)) { const v = kinV.get(b.spec.id) as V3; for (let i = 0; i < 3; i++) b.p[i] = last ? (b.target[i] as number) : (b.p[i] as number) + (v[i] as number) * h; b.v = [...v] as V3; }
     for (const s of sliders) {
       const a = (input[`${s.spec.id}.force`] ?? 0) / s.spec.mass + dot(g, s.axis);
       let p = s.s + s.v * h + 0.5 * a * h * h; let v = s.v + a * h; const [lo, hi] = s.spec.limits;
@@ -233,10 +238,18 @@ export function rigidAdapter(config: RigidConfig): RigidAdapter & { events(): Co
     if (!ready) throw new Error('not prepared');
     if (Math.abs(fixedDt - dt) > 1e-12) throw new Error(`step dt ${fixedDt} differs from the configured fixed step ${dt}`);
     for (const k of Object.values(input)) if (!fin(k)) throw new Error('non-finite input');
-    for (const b of bodies) if (b.spec.mode === 'kinematic') {
+    for (const b of dyn) {
+      const hold = input[`${b.spec.id}.hold`] === 1;
+      if (hold && !b.held) b.target = [...b.p] as V3;
+      if (!hold && b.held) kinV.delete(b.spec.id);
+      setHeld(b, hold);
+    }
+    for (const b of bodies) if (driven(b)) {
       const id = b.spec.id; b.target = [input[`${id}.px`] ?? b.target[0], input[`${id}.py`] ?? b.target[1], input[`${id}.pz`] ?? b.target[2]];
       if (!fin3(b.target)) throw new Error(`kinematic target for ${id} is out of range`);
-      kinV.set(id, [(b.target[0] - b.p[0]) / dt, (b.target[1] - b.p[1]) / dt, (b.target[2] - b.p[2]) / dt]);
+      const v: V3 = [(b.target[0] - b.p[0]) / dt, (b.target[1] - b.p[1]) / dt, (b.target[2] - b.p[2]) / dt];
+      if (b.held && len(v) > maxSpeed) throw new Error(`held target for ${id} moves faster than maxSpeed`);
+      kinV.set(id, v);
     }
     // automatic substeps (bounded): keep per-substep travel under half the smallest dynamic dimension, so fast bodies cannot tunnel
     let vmax = 0, dmin = Infinity;
@@ -262,7 +275,7 @@ export function rigidAdapter(config: RigidConfig): RigidAdapter & { events(): Co
     step,
     snapshot(): AdapterSnapshot {
       const state: AdapterSnapshot['state'] = { contacts: [...contacts].sort().join(';'), ev: cursor, maxPen };
-      for (const b of free) state[`d:${b.spec.id}`] = [...b.p, ...b.v, ...b.target];
+      for (const b of free) state[`d:${b.spec.id}`] = [...b.p, ...b.v, ...b.target, b.held ? 1 : 0];
       for (const h of hinges) state[`h:${h.spec.id}`] = [h.th, h.w]; for (const s of sliders) state[`s:${s.spec.id}`] = [s.s, s.v];
       return { adapterId: descriptor.adapterId, version: descriptor.version, tick: stepNo, state };
     },
@@ -270,10 +283,10 @@ export function rigidAdapter(config: RigidConfig): RigidAdapter & { events(): Co
       if (s.adapterId !== descriptor.adapterId || s.version !== descriptor.version) throw new Error('snapshot is for a different adapter/version');
       const st = s.state; const ev = st['ev']; if (typeof ev !== 'number' || !Number.isInteger(ev) || ev < 0 || ev > log.length) throw new Error('snapshot event cursor is outside the recorded log');
       const next = new Map<string, number[]>();
-      for (const b of free) { const v = num(st[`d:${b.spec.id}`]); if (v.length !== 9) throw new Error(`snapshot lacks ${b.spec.id}`); next.set(`d:${b.spec.id}`, v); }
+      for (const b of free) { const v = num(st[`d:${b.spec.id}`]); if (v.length !== 10) throw new Error(`snapshot lacks ${b.spec.id}`); next.set(`d:${b.spec.id}`, v); }
       for (const h of hinges) { const v = num(st[`h:${h.spec.id}`]); if (v.length !== 2) throw new Error(`snapshot lacks ${h.spec.id}`); next.set(`h:${h.spec.id}`, v); }
       for (const c of sliders) { const v = num(st[`s:${c.spec.id}`]); if (v.length !== 2) throw new Error(`snapshot lacks ${c.spec.id}`); next.set(`s:${c.spec.id}`, v); }
-      for (const b of free) { const v = next.get(`d:${b.spec.id}`) as number[]; b.p = [v[0], v[1], v[2]] as V3; b.v = [v[3], v[4], v[5]] as V3; b.target = [v[6], v[7], v[8]] as V3; }
+      for (const b of free) { const v = next.get(`d:${b.spec.id}`) as number[]; b.p = [v[0], v[1], v[2]] as V3; b.v = [v[3], v[4], v[5]] as V3; b.target = [v[6], v[7], v[8]] as V3; setHeld(b, v[9] === 1); }
       for (const h of hinges) { const v = next.get(`h:${h.spec.id}`) as number[]; h.th = v[0] as number; h.w = v[1] as number; }
       for (const c of sliders) { const v = next.get(`s:${c.spec.id}`) as number[]; c.s = v[0] as number; c.v = v[1] as number; }
       const cs = st['contacts']; contacts = new Set(typeof cs === 'string' && cs ? cs.split(';') : []); cursor = ev; stepNo = s.tick; maxPen = fin(st['maxPen']) ? (st['maxPen'] as number) : 0;

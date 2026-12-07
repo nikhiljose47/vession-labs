@@ -38,6 +38,11 @@ export class SecureService {
     this.#dir = existsSync(p) ? JSON.parse(readFileSync(p, 'utf8')) as Directory : { tenants: { core: { trainingOptIn: false }, vession: { trainingOptIn: false } }, users: {} };
     if (!existsSync(p)) this.#saveDir();
   }
+  /** Drop cached stores so the next call reads what another process (standalone Studio, embedded Console) has written. */
+  refresh(): void {
+    this.#vaults.clear();
+    const p = join(this.#root, 'directory.json'); if (existsSync(p)) this.#dir = JSON.parse(readFileSync(p, 'utf8')) as Directory;
+  }
   #saveDir(): void { const p = join(this.#root, 'directory.json'); writeFileSync(p + '.tmp', JSON.stringify(this.#dir)); renameSync(p + '.tmp', p); }
   #audit(who: string, action: string, tenant: string, ok: boolean, detail = ''): void { appendFileSync(join(this.#root, 'security-audit.jsonl'), JSON.stringify({ at: new Date().toISOString(), who, action, tenant: tenant.slice(0, 40), ok, detail: detail.slice(0, 200) }) + '\n'); }
 

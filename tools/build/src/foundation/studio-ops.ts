@@ -151,7 +151,7 @@ export function approvalStats(items: readonly AuditedRecord[]): ApprovalStats {
   const round = (n: number): number => Math.round(n * 100) / 100;
   return { decisions, approvalRate: total ? Math.round((decisions.approved / total) * 1000) / 1000 : null,
     reviewHours: { samples: hours.length, median: hours.length ? round(hours.length % 2 ? hours[mid]! : (hours[mid - 1]! + hours[mid]!) / 2) : null, max: hours.length ? round(hours[hours.length - 1]!) : null },
-    contributors, note: 'Computed from the audit trail of records this identity can see. Review cost is not measured.' };
+    contributors, note: 'Computed from the audit trail of records this identity can see. Review cost in money is not measured.' };
 }
 
 export interface QueueItem { key: string; name: string; state: string; detail: string }
@@ -164,5 +164,73 @@ export function workQueue(items: readonly AuditedRecord[], actorId: string, role
     drafts: mine.filter((i) => i.record.reviewState === 'draft').map((i) => item(i.record, completeness(i.record).join('; ') || 'complete, ready to submit')),
     toReview: roles.includes('reviewer') ? others.filter((i) => i.record.reviewState === 'submitted' || i.record.reviewState === 'in_review').map((i) => item(i.record, `by ${i.record.authorId}`)) : [],
     toPublish: roles.includes('publisher') ? others.filter((i) => i.record.reviewState === 'approved').map((i) => item(i.record, `by ${i.record.authorId}`)) : [],
+  };
+}
+
+/** I14 form templates. They set the kind, tags and capabilities and show example text as hints only: no fact, value or right is ever filled in. */
+export const FORM_TEMPLATES = [
+  { id: 'image', label: 'Reference image of an object', kind: 'object', tags: ['reference-image'], capabilities: ['core2d'],
+    hints: { summary: 'What the picture shows and from which side', parts: 'lid:graspSurface, base:support', props: 'width 0.3 m', source: 'Who made the picture, and where you got it' },
+    checklist: ['attach the PNG', 'name the view (front, side, top)', 'list only parts you can see', 'record the licence'] },
+  { id: 'rig', label: 'Rig or articulated body', kind: 'object', tags: ['rig'], capabilities: ['spatial3d'],
+    hints: { summary: 'What kind of body, and its rest pose', parts: 'hips:root, handL:graspSurface, handR:graspSurface', props: 'height 1.75 m', source: 'Original, or the licence of the model' },
+    checklist: ['list joint roles', 'give one reference dimension with a unit', 'state the forward and up axes in the summary', 'record the licence'] },
+  { id: 'material', label: 'Material', kind: 'material', tags: ['material'], capabilities: ['core2d'],
+    hints: { summary: 'What the material is and where it appears', parts: '', props: 'thickness 2 mm', source: 'Data sheet, measurement or original description' },
+    checklist: ['say whether values are measured, from a source, or illustrative', 'give units', 'leave unknown values out', 'record the licence'] },
+  { id: 'components', label: 'Components and anchors', kind: 'object', tags: ['components'], capabilities: ['assemblies'],
+    hints: { summary: 'What the assembly is and how the parts connect', parts: 'axle:axle, rim:graspSurface, base:support', props: 'diameter 0.2 m', source: 'Original, or the licence of the drawing' },
+    checklist: ['give every part an id and an anchor role', 'link reused components with hasComponent', 'give units', 'record the licence'] },
+  { id: 'properties', label: 'Physical properties', kind: 'object', tags: ['physical-properties'], capabilities: ['core2d'],
+    hints: { summary: 'What was measured and how', parts: 'body:support', props: 'mass 2 kg', source: 'Instrument, data sheet or citation' },
+    checklist: ['one value per line with a unit', 'say how it was measured', 'leave unknown values out', 'record the licence'] },
+  { id: 'action', label: 'Action', kind: 'action', tags: ['action'], capabilities: ['core2d'],
+    hints: { summary: 'What happens, step by step', parts: '', props: '', source: 'Original observation or citation' },
+    checklist: ['name who acts and on what', 'list anchor and contact roles', 'state precondition and postcondition', 'link the object with actsOn', 'declare rig compatibility if a body performs it'] },
+  { id: 'pose', label: 'Pose', kind: 'action', tags: ['pose'], capabilities: ['rig1', 'pose3d'],
+    hints: { summary: 'The body position and when it is used', parts: '', props: 'elbow-angle 90 deg', source: 'Original, or the licence of the capture' },
+    checklist: ['declare the rig under compatibility', 'give joint angles with units', 'no identifiable person without recorded consent', 'record the licence'] },
+  { id: 'interaction', label: 'Physical interaction', kind: 'interaction', tags: ['interaction'], capabilities: ['core2d'],
+    hints: { summary: 'Which objects touch and what follows', parts: '', props: '', source: 'Observation or citation' },
+    checklist: ['state the causal effect', 'link participants with actsOn', 'link the rule with constrainedBy', 'record the licence'] },
+  { id: 'environment', label: 'Environment', kind: 'environment', tags: ['environment'], capabilities: ['core2d'],
+    hints: { summary: 'What the place is and what is in it', parts: '', props: 'floor-width 4 m', source: 'Original, or the licence of the reference' },
+    checklist: ['describe the place', 'give sizes with units', 'record the licence'] },
+  { id: 'teaching', label: 'Teaching idea', kind: 'teaching', tags: ['teaching'], capabilities: ['core2d'],
+    hints: { summary: 'How the idea is explained', parts: '', props: '', source: 'Original, or the cited source' },
+    checklist: ['state the learning objective', 'link what it teaches', 'invent no syllabus or exam claims', 'record the licence'] },
+] as const;
+
+export interface SimilarRecord { key: string; name: string; why: 'same image' | 'similar name' }
+const tokens = (v: string): Set<string> => new Set(v.toLowerCase().split(/[^a-z0-9]+/).filter(Boolean));
+/** Suggestions for a reviewer, never a decision. Pass only records this identity may already see. Identical names are found by the store itself. */
+export function similarRecords(records: readonly KnowledgeRecord[], q: { name: string; aliases?: readonly string[]; digests?: readonly string[]; recordId?: string }): SimilarRecord[] {
+  const mine = [q.name, ...(q.aliases ?? [])].map(tokens).filter((t) => t.size);
+  const digests = new Set(q.digests ?? []);
+  const out = new Map<string, SimilarRecord>();
+  for (const r of records) {
+    if (r.recordId === q.recordId || out.has(r.recordId)) continue;
+    const sameImage = (r.representations ?? []).some((x) => x.assetDigest !== undefined && digests.has(x.assetDigest));
+    const similar = [r.name, ...r.aliases].map(tokens).some((other) => mine.some((own) => {
+      const shared = [...own].filter((t) => other.has(t)).length;
+      return shared >= 2 && shared / (own.size + other.size - shared) >= 0.5;
+    }));
+    if (sameImage || similar) out.set(r.recordId, { key: keyOf(r), name: r.name, why: sameImage ? 'same image' : 'similar name' });
+  }
+  return [...out.values()].slice(0, 20);
+}
+
+export interface EffortEntry { key: string; reviewer: string; minutes: number; at: string }
+export const MAX_REVIEW_MINUTES = 600;
+/** Effort: submissions needed per approved revision (audit trail) and the minutes reviewers chose to report. Unreported time is not estimated. */
+export function reviewEffort(items: readonly AuditedRecord[], entries: readonly EffortEntry[]): { rounds: { approvedRevisions: number; average: number | null }; minutes: { reports: number; total: number; byReviewer: Record<string, number> } } {
+  const rounds = items.filter((i) => i.audit.some((e) => e.to === 'approved' && e.from !== e.to)).map((i) => i.audit.filter((e) => e.to === 'submitted' && e.from !== e.to).length);
+  const visible = new Set(items.map((i) => keyOf(i.record)));
+  const seen = entries.filter((e) => visible.has(e.key));
+  const byReviewer: Record<string, number> = {};
+  for (const e of seen) byReviewer[e.reviewer] = (byReviewer[e.reviewer] ?? 0) + e.minutes;
+  return {
+    rounds: { approvedRevisions: rounds.length, average: rounds.length ? Math.round((rounds.reduce((a, b) => a + b, 0) / rounds.length) * 100) / 100 : null },
+    minutes: { reports: seen.length, total: seen.reduce((a, e) => a + e.minutes, 0), byReviewer },
   };
 }

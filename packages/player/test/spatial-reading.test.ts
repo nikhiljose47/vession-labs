@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { compileSemantic } from '@vession/authoring';
-import { afterEach, expect, it } from 'vitest';
+import { afterEach, expect, it, vi } from 'vitest';
 import { mountPlayer, type VessionPlayer } from '../src/player.js';
 
 let player: VessionPlayer | undefined;
@@ -21,7 +21,8 @@ it('exposes timed spatial labels in the reading panel and updates them on seek',
   document.body.append(host);
   player = mountPlayer(host, result.lesson!);
   const reading = (): string => host.querySelector('.vp-reading')?.textContent ?? '';
-  const yaw = host.querySelector<HTMLInputElement>('[aria-label="Spatial camera controls"] input')!;
+  // the camera panel is loaded on demand (I03), so wait for it
+  const yaw = await vi.waitFor(() => { const input = host.querySelector<HTMLInputElement>('[aria-label="Spatial camera controls"] input'); expect(input).not.toBeNull(); return input!; }, { timeout: 20000 });
   yaw.value = '30'; yaw.dispatchEvent(new Event('input'));
   expect(reading()).not.toContain('Twelve teeth');
   await player.seek(3);

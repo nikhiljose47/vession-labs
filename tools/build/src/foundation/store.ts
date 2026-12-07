@@ -106,6 +106,7 @@ export class IntelligenceStore implements KnowledgeRepository {
     const next = { ...s.record, ...patch, recordId: s.record.recordId, revision: s.record.revision, authorId: s.record.authorId, reviewState: s.record.reviewState };
     // The Console sends action: null when the roles are cleared or the kind is not 'action' (JSON cannot carry undefined); null means remove.
     if ('action' in patch && (patch.action as unknown) === null) delete next.action;
+    if ('compatibility' in patch && (patch.compatibility as unknown) === null) delete next.compatibility;
     const errs = validateRecord(next);
     if (errs.length) throw new StoreError('invalid', errs.join('; '));
     s.record = next; s.version++; if (rights) s.rights = rights;

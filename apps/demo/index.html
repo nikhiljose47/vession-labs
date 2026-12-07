@@ -127,7 +127,7 @@ tag    x ${w.tag.px.toFixed(3)} y ${w.tag.py.toFixed(3)} z ${w.tag.pz.toFixed(3)
               return b;
             };
           }
-          player = mountPlayer(host, lesson, { loadGpu, quality, ...(deformAssets ? { loadDeform, resolveModelAsset: deformAssets, ...(selective.loadCloth && plan.modules.includes('cloth') ? { loadCloth: selective.loadCloth, clothProfile: new URLSearchParams(location.search).get('clothProfile') || q.profile.id } : {}) } : {}), ...(loadWorld ? { loadWorld, onWorld } : {}), annotation: true, ...(resolveAudioAsset ? { resolveAudioAsset, resolveModelAsset: resolveAudioAsset, resolveImageAsset: resolveAudioAsset, loadDeform, ...(plan.modules.includes('regions') ? { loadRegions: selective.loadRegions, regionProfile: q.profile.id } : {}) } : {}) });
+          player = mountPlayer(host, lesson, { loadGpu, quality, ...(deformAssets ? { loadDeform, resolveModelAsset: deformAssets, ...(selective.loadCloth && plan.modules.includes('cloth') ? { loadCloth: selective.loadCloth, clothProfile: new URLSearchParams(location.search).get('clothProfile') || q.profile.id } : {}) } : {}), ...(loadWorld ? { loadWorld, onWorld } : {}), annotation: true, ...(resolveAudioAsset ? { resolveAudioAsset, resolveModelAsset: resolveAudioAsset, resolveImageAsset: resolveAudioAsset, loadDeform, ...(plan.modules.includes('cloth') ? { loadCloth: selective.loadCloth, clothProfile: q.profile.id } : {}), ...(plan.modules.includes('regions') ? { loadRegions: selective.loadRegions, regionProfile: q.profile.id } : {}) } : {}) });
         window.__regions = []; host.addEventListener('regionchange', (e) => window.__regions.push(e.detail));
         }
         selective.attach(host);

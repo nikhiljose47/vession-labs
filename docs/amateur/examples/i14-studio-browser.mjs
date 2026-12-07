@@ -52,7 +52,7 @@ check('author edits and resubmits', (await state(KEY)).includes('submitted'), aw
 
 await as('bob', 'reviewer'); await press('wk', KEY); await set({ reason: 'checked again' }); await press('actions', 'Start review');
 await set({ rlevel: 'STANDARD', reason: 'synthetic teaching record' }); await press('gatebtns', 'Assess risk');
-await rubric(true); await set({ reason: 'meets the rubric' }); await press('gatebtns', 'Record review: approve');
+await rubric(true); await set({ reason: 'meets the rubric', rmin: '7' }); await press('gatebtns', 'Record review: approve');
 await set({ reason: 'approved' }); await press('actions', 'Approve');
 check('independent reviewer approves', (await state(KEY)).includes('approved'), await txt('rvmsg'));
 
@@ -101,7 +101,40 @@ check('contributor sees the assignment', (await txt('wkas')).includes('valve -> 
 await as('olive', 'owner'); await set({ afam: 'x' }); await click('wkgo'); await press('wkas', 'Mark done');
 check('owner closes the assignment', (await txt('wkas')).includes('[done]'), await txt('wkas'));
 
+await as('olive', 'owner'); await click('stgo');
+check('statistics report the reviewer minutes', (await txt('stsum')).includes('Reported review minutes: 7 (1 report'), await txt('stsum'));
+await js(`(()=>{const t=document.getElementById('tpl');t.value='material';t.onchange();})()`); await sleep(500);
+check('material template sets kind and hints, and no value', (await js(`document.getElementById('kind').value+'|'+document.getElementById('props').placeholder+'|'+document.getElementById('props').value`)) === 'material|thickness 2 mm|', await txt('tplguide'));
+
 writeFileSync('local/i14/desktop.png', await s.screenshot(6000));
+/* ----- guided motion contribution with views and a rig, through to retrieval ----- */
+await as('alice', 'contributor');
+await js(`(()=>{const m=document.getElementById('edmode');m.value='guided';m.onchange();const t=document.getElementById('tpl');t.value='action';t.onchange();})()`); await sleep(800);
+check('guided mode hides expert fields and shows the action and rig fields', await js(`document.getElementById('caps').hidden && !!document.getElementById('x-precondition') && !document.getElementById('rg').hidden`));
+await js(`(()=>{const n=document.getElementById('name');n.value='Turn the test wheel';n.dispatchEvent(new Event('input'));})()`);
+check('guided mode makes the record id from the name', (await js(`document.getElementById('rid').value`)) === 'turn-the-test-wheel');
+await click('rg-fill'); await sleep(600);
+await set({ 'rg-on': true, 'rg-family': 'humanoid-a', 'rg-dims': 'armLength 0.6', 'actor-role': 'operator', 'anchor-roles': 'graspSurface', 'x-precondition': 'wheel reachable', 'x-postcondition': 'wheel turned', summary: 'Synthetic motion used only by this check.', rels: 'actsOn test-valve-wheel@1', license: 'authored for this check', 'use-commercial-playback': true, views: 'front, side', eapp: 'teaching-illustration', econs: 'illustrative-teaching' });
+await js(`(()=>{const png=(c)=>{const k=document.createElement('canvas');k.width=k.height=4;const g=k.getContext('2d');g.fillStyle=c;g.fillRect(0,0,4,4);return new File([Uint8Array.from(atob(k.toDataURL('image/png').split(',')[1]),(x)=>x.charCodeAt(0))],c+'.png',{type:'image/png'});};const d=new DataTransfer();d.items.add(png('red'));d.items.add(png('blue'));document.getElementById('img').files=d.files;})()`);
+await click('submit'); await sleep(3000);
+const M = 'turn-the-test-wheel@1';
+check('motion is submitted with two named views and its rig', /view-front-[^]*view-side-/.test(await txt('detail')) && (await txt('detail')).includes('Rig: humanoid-a r1') && (await state(M)).includes('submitted'), (await txt('edmsg')) + (await txt('detail')).slice(-300));
+await as('bob', 'reviewer'); await press('wk', M); await set({ reason: 'start' }); await press('actions', 'Start review');
+await set({ rlevel: 'STANDARD', reason: 'synthetic' }); await press('gatebtns', 'Assess risk'); await rubric(true); await set({ reason: 'meets the rubric' }); await press('gatebtns', 'Record review: approve'); await set({ reason: 'approved' }); await press('actions', 'Approve');
+await as('carol', 'publisher'); await press('wk', M); await set({ reason: 'publish' }); await press('actions', 'Publish'); await sleep(800);
+check('motion is approved and published by other people', (await state(M)).includes('published'), await txt('rvmsg'));
+await set({ 'rt-text': 'turn the test wheel', 'rt-rig': true }); await click('rt-go'); await sleep(900);
+check('retrieval returns it as DIRECT for the same rig', (await txt('rt-out')).includes(`rig ${M}: DIRECT`), await txt('rt-out'));
+await set({ 'rg-dims': 'armLength 0.9' }); await click('rt-go'); await sleep(900);
+check('retrieval rejects it for a differently sized rig', (await txt('rt-out')).includes(`rig ${M}: INCOMPATIBLE`) && !(await txt('rt-out')).includes(`record ${M}`), await txt('rt-out'));
+{ // a second process on the same folder (standalone Studio beside the Console)
+  const { IntelService } = await import('../../../tools/build/dist/foundation/service.js');
+  const other = new IntelService(join(root, 'local', 'intelligence'));
+  const r = other.handle('POST', '/draft', new URLSearchParams(), { record: { recordId: 'from-other-process', revision: 1, schemaVersion: 1, kind: 'object', name: 'Written elsewhere', aliases: [], tags: [], domain: 'physics', language: 'en', provenanceRefs: ['check'], reviewState: 'draft', authorId: 'dave', reviewerIds: [], createdAt: new Date().toISOString(), factStatus: 'unknown', capabilities: ['core2d'], relations: [], parts: [], params: [], body: {} }, submissionId: 'other-1' }, 'dave:contributor');
+  await as('olive', 'owner'); await sleep(800);
+  check('a draft written by another process appears without restart', r.status === 200 && (await txt('recs')).includes('from-other-process@1'), JSON.stringify(r.body));
+}
+
 await s.resize(390, 844); await sleep(600);
 const overflow = await js('document.documentElement.scrollWidth - window.innerWidth');
 check('no horizontal page overflow at 390 px', overflow <= 1, `${overflow} px`);

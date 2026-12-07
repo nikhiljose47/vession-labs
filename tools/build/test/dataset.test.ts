@@ -33,6 +33,14 @@ describe('I14 dataset manifest', () => {
   });
 });
 
+describe('I14 dataset separation', () => {
+  it('never exports synthetic records and keeps one rig family on one side of the split', () => {
+    const rig = (id: string, name: string): KnowledgeRecord => rec(id, { name, compatibility: { version: 1, rigFamily: 'humanoid-a', rigRevision: 1, jointRoles: ['handL'], hierarchy: 'h', restPose: 'p', coordinates: 'y-up-right', unit: 'm', referenceDimensions: { arm: 0.6 }, minScale: 1, maxScale: 1, contactAnchors: [] } });
+    const m = buildDatasetManifest([inp(rig('wave', 'Wave greeting')), inp(rig('lift', 'Lift crate')), inp(rec('fake', { tags: ['synthetic-demo'] }))], NOW);
+    expect(m.excluded.synthetic).toBe(1); expect(new Set(m.entries.map((e) => e.family)).size).toBe(1);
+  });
+});
+
 describe('I14 correction capture', () => {
   const base = { errorClass: 'motion', failure: 'wheel turned the wrong way', reason: 'clockwise closes' };
   it('accepts bounded optional fields and refuses code or URLs', () => {

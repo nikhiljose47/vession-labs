@@ -14,6 +14,8 @@ export interface CloudBindings { priv: (tenant: string) => S3Adapter; playback?:
 export class AssetAccess {
   readonly audit: AssetAuditEvent[] = [];
   private stores = new Map<string, BlobStore>();
+  /** Re-read manifests written by another process. */
+  refresh(): void { this.stores.clear(); }
   constructor(root: string, private readonly cloud?: CloudBindings, private readonly now: () => string = () => new Date().toISOString(), private readonly dirFor: (tenant: string) => string = (t) => join(root, 'tenants', t)) {}
 
   /** One store per tenant: same bytes in two tenants are two independent objects, so dedup never reveals another tenant's content. */

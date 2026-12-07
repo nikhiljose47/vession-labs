@@ -205,6 +205,24 @@ section{min-width:0;overflow-x:auto}h3{margin-bottom:4px}
 <div id="asset-actions"></div><pre id="asset-audit"></pre>
 <div id="asmsg" class="err" role="alert"></div></section>
 
+<section aria-labelledby="h-ct"><h2 id="h-ct">Add files and get draft suggestions</h2>
+<p>Uses the source, licence and permitted uses entered in the record editor. Everything stays a draft until another person reviews it.</p>
+<label for="ct-name">Name (only for several views of one object)</label><input id="ct-name">
+<label for="ct-files">PNG or GLB files (up to 20; as views of one object, up to 6)</label><input id="ct-files" type="file" multiple accept=".png,.glb">
+<label for="ct-views">View names in file order (front, back, left, right, top, bottom, iso, detail); empty = separate records</label><input id="ct-views">
+<button id="ct-add" type="button">Submit files</button>
+<label for="ct-key">Draft to suggest for (id@revision)</label><input id="ct-key">
+<label for="ct-method">Extractor</label><select id="ct-method"><option value="metadata">file metadata and notes (local)</option><option value="pose">pose landmarks file from tools/capture (local)</option><option value="external">external AI by copy and paste (needs transfer rights)</option></select>
+<label for="ct-notes">Notes (lines such as "part: lid, base" or "material: brass")</label><textarea id="ct-notes" rows="2"></textarea>
+<label for="ct-land">Landmarks JSON (pose only)</label><input id="ct-land" type="file" accept=".json">
+<label for="ct-provider">Provider id (external only)</label><input id="ct-provider" placeholder="manual-copy">
+<label for="ct-reply">Pasted AI reply (external only; empty = show the prompt)</label><textarea id="ct-reply" rows="2"></textarea>
+<button id="ct-run" type="button">Suggest</button><div id="ct-list"></div><button id="ct-apply" type="button" disabled>Apply ticked to the draft</button>
+<pre id="ct-out" aria-live="polite">Nothing submitted.</pre>
+<h3>Assign a review (owner)</h3><label for="rv-key">Record (id@revision)</label><input id="rv-key"><label for="rv-who">Reviewer id</label><input id="rv-who">
+<label for="rv-prio">Priority</label><select id="rv-prio"><option>normal</option><option>high</option><option>low</option></select>
+<button id="rv-go" type="button">Assign</button></section>
+
 <section data-adv aria-labelledby="h-rt"><h2 id="h-rt">Retrieval check</h2>
 <p>What a request would receive now from approved, cleared records.</p>
 <label for="rt-text">Request</label><input id="rt-text">
@@ -213,6 +231,7 @@ section{min-width:0;overflow-x:auto}h3{margin-bottom:4px}
 <label for="rt-purpose">Purpose</label><select id="rt-purpose"><option>local-generation</option><option>playback</option><option>external-transfer</option><option>training</option></select>
 <label for="rt-provider">Provider (external transfer only)</label><input id="rt-provider" placeholder="manual-copy">
 <label style="font-weight:400"><input type="checkbox" id="rt-rig" style="width:auto"> Use the rig fields in the editor as the scene rig</label>
+<label style="font-weight:400"><input type="checkbox" id="rt-sem" style="width:auto"> Also compare by meaning (local model; off by default)</label>
 <button id="rt-go" type="button">Retrieve</button><pre id="rt-out">Not run.</pre></section>
 
 <section data-adv aria-labelledby="h-us"><h2 id="h-us">Contributors (owner only)</h2>

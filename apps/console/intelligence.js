@@ -429,10 +429,43 @@ async function dataset() {
   $('rg-target').onclick = async () => { try { const c = await preset(); $('rg-profiles').value += ($('rg-profiles').value ? '\n' : '') + ['to-' + c.rigFamily, c.rigFamily, c.rigRevision, c.hierarchy, c.restPose, 1, 1].join(' '); text($('rg-msg'), 'Edit the family name and scale range of the added line.'); } catch (e) { text($('rg-msg'), e.message); } };
   $('rt-go').onclick = async () => {
     try {
-      const r = await api('/ground', { text: $('rt-text').value, mode: $('rt-mode').value, purpose: $('rt-purpose').value, ...($('rt-profile').value ? { profile: $('rt-profile').value } : {}), ...($('rt-provider').value.trim() ? { provider: $('rt-provider').value.trim() } : {}), ...($('rt-rig').checked ? { rig: readRig() } : {}) });
-      text($('rt-out'), [`${r.decision}: ${r.reason}`, ...r.items.map((i) => `record ${i.key} (${i.role})`), ...r.affordances.map((a) => `action ${a.action} on ${a.target}: ${a.compatible ? 'compatible' : 'not compatible'}${a.rigClass ? ' [' + a.rigClass + ']' : ''} ${a.reasons.join('; ')}`), ...r.compatibility.map((c) => `rig ${c.key}: ${c.class} ${c.reasons.join('; ')}`), ...r.corrections.map((c) => `correction ${c.key} for ${c.targets}: ${c.reason}`)].join('\n'));
+      const r = await api('/ground', { text: $('rt-text').value, mode: $('rt-mode').value, purpose: $('rt-purpose').value, ...($('rt-profile').value ? { profile: $('rt-profile').value } : {}), ...($('rt-provider').value.trim() ? { provider: $('rt-provider').value.trim() } : {}), ...($('rt-rig').checked ? { rig: readRig() } : {}), ...($('rt-sem').checked ? { semantic: true } : {}) });
+      text($('rt-out'), [`${r.decision}: ${r.reason}`, ...($('rt-sem').checked ? ['by meaning: ' + r.trace.embedding.reason] : []), ...r.items.map((i) => `record ${i.key} (${i.role})`), ...r.affordances.map((a) => `action ${a.action} on ${a.target}: ${a.compatible ? 'compatible' : 'not compatible'}${a.rigClass ? ' [' + a.rigClass + ']' : ''} ${a.reasons.join('; ')}`), ...r.compatibility.map((c) => `rig ${c.key}: ${c.class} ${c.reasons.join('; ')}`), ...r.corrections.map((c) => `correction ${c.key} for ${c.targets}: ${c.reason}`)].join('\n'));
     } catch (e) { text($('rt-out'), e.message); }
   };
+  let extraction = null;
+  $('ct-add').onclick = () => say('ct-out', async () => {
+    const files = [...$('ct-files').files], views = csv($('ct-views').value), shared = { source: $('source').value.trim(), rights: rights() };
+    if (!files.length) throw new Error('choose at least one file');
+    const data = await Promise.all(files.map(b64));
+    const r = views.length
+      ? { accepted: [await api('/from-views', { ...shared, name: $('ct-name').value.trim(), views: data.map((base64, i) => ({ view: views[i] || '', base64 })) })], quarantined: [] }
+      : await api('/batch-assets', { ...shared, items: data.map((base64, i) => ({ name: files[i].name, base64 })) });
+    if (r.accepted[0]) $('ct-key').value = r.accepted[0].key;
+    await dash();
+    return [...r.accepted.map((a) => `draft ${a.key}${a.similar.length ? ' (possible duplicates: ' + a.similar.map((s) => s.key).join(', ') + ')' : ''}`), ...r.quarantined.map((q) => `rejected ${q.name}: ${q.reason}`)].join('\n');
+  });
+  $('ct-run').onclick = () => say('ct-out', async () => {
+    extraction = null; $('ct-list').replaceChildren(); $('ct-apply').disabled = true;
+    const method = $('ct-method').value, land = $('ct-land').files[0], reply = $('ct-reply').value.trim();
+    const r = await api('/extract', { key: $('ct-key').value.trim(), method, notes: $('ct-notes').value, ...(method === 'pose' && land ? { landmarks: JSON.parse(await land.text()) } : {}), ...(method === 'external' ? { provider: $('ct-provider').value.trim(), ...(reply ? { reply } : {}) } : {}) });
+    if (r.prompt) return r.sent + '\n\n' + r.prompt;
+    extraction = r;
+    for (const s of r.suggestions) {
+      const label = document.createElement('label'); label.style.fontWeight = '400';
+      const box = document.createElement('input'); box.type = 'checkbox'; box.value = s.id; box.style.width = 'auto';
+      label.append(box, ` ${s.field}: ${s.value}${s.role ? ' [' + s.role + ']' : ''}${s.confidence === undefined ? '' : ' (' + s.confidence + ')'} - ${s.evidence}`);
+      $('ct-list').append(label);
+    }
+    $('ct-apply').disabled = !r.suggestions.length;
+    return `${r.suggestions.length} suggestion(s) from ${r.extractor}. Nothing has changed yet.`;
+  });
+  $('ct-apply').onclick = () => say('ct-out', async () => {
+    const r = await api('/extract/apply', { key: extraction.key, extractionId: extraction.id, accept: [...$('ct-list').querySelectorAll('input:checked')].map((x) => x.value) });
+    $('ct-list').replaceChildren(); $('ct-apply').disabled = true; await dash();
+    return `Applied ${r.applied} to the draft.${r.actionDrafts.length ? ' New draft actions: ' + r.actionDrafts.join(', ') : ''}`;
+  });
+  $('rv-go').onclick = () => say('ct-out', async () => { const r = await api('/assign-review', { key: $('rv-key').value.trim(), reviewer: $('rv-who').value.trim(), priority: $('rv-prio').value }); return `Review of ${r.assignment.key} assigned to ${r.assignment.reviewer} (${r.assignment.priority}).`; });
   $('kind').dispatchEvent(new window.Event('change'));
   api('/templates').then((r) => {
     for (const t of r.templates) { const o = document.createElement('option'); o.value = t.id; o.textContent = t.label; $('tpl').append(o); }

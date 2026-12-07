@@ -15,7 +15,7 @@ import type * as Cloth from '@vession/runtime/cloth';
 import type * as Coupling from '@vession/runtime/coupling';
 import type { MeshoptDecoderLike } from '@vession/runtime/meshopt';
 import { ensureSimulationModule, ledger, prepareLesson, sampleObject, type GlbModel } from '@vession/runtime';
-import { ObjectType, AssetKind, SpatialGenerator, MESHOPT_MIMES, VessionError, type CborValue } from '@vession/protocol';
+import { ObjectType, AssetKind, CLOTH2_MIME, PARTICLES2_MIME, SpatialGenerator, MESHOPT_MIMES, VessionError, type CborValue } from '@vession/protocol';
 import type { ClientState } from './client-api.js';
 
 let nextPlayerId = 0;
@@ -61,11 +61,15 @@ export interface DeformModuleLike {
   DeformationRegistry: new () => DeformationSourceLike & { bind(asset: number, cache: DeformCacheLike, startTick?: number): void; dispose(): void };
 }
 /** ADR 0090: structural shapes for the optional live-cloth module (`@vession/runtime/cloth`). Independent of the cached-deformation module. */
-export interface ClothSpecLike { meshId: string; durationTicks: number; digest: string; coupling?: 'scripted' | 'world' }
+export interface ClothSpecLike { meshId: string; durationTicks: number; digest: string; coupling?: 'scripted' | 'world'; version?: number; rig?: number; fallback?: string }
 export type ClothInputResult = { ok: true } | { ok: false; reason: string };
 export interface LiveClothSourceLike extends DeformationSourceLike {
   readonly triangles: number;
   bind(asset: number, spec: ClothSpecLike, startTick?: number): void;
+  readonly profile?: { maxActive: number };
+  /** AD09: only a cloth that follows rig bones needs these. */
+  setScene?(spatial: NonNullable<PlaybackFrame['state']['spatial']>, sceneKey: number): void;
+  bindModel?(asset: number, bytes: Uint8Array): void;
   setInput(asset: number, key: string, value: number | null): ClothInputResult;
   inputs(asset: number): { key: string; min: number; max: number }[];
   info(asset: number): { profile: string; resolution: number; substeps: number; iterations: number; step: number; overrides: string[] } | null;
@@ -1142,6 +1146,7 @@ export class VessionPlayer {
     void this.loadClothObjects(frame);
     void this.loadParticleObjects(frame);
     const spatialNow = frame.state.spatial, coupledWorld = this.coupling?.world;
+    if (spatialNow) this.clothRegistry?.setScene?.(spatialNow, frame.sceneId);
     if (spatialNow) this.particles?.setScene(spatialNow, frame.sceneId, frame.state.tick, coupledWorld ? (t) => coupledWorld.posesAt(spatialNow, t) : null);
     void this.updateRegions(frame);
     this.narration.update(frame, this.controller.rate);
@@ -1612,6 +1617,7 @@ export class VessionPlayer {
         const spec = mod.parseClothSpec(bytes);
         if (spec.meshId !== (asset.altStringId === null ? '' : this.lesson.strings[asset.altStringId])) return fail('mesh id differs from the lesson');
         if (spec.durationTicks !== asset.durationTicks) return fail('length differs from the lesson');
+        if ((spec.version === 2) !== (this.lesson.strings[asset.mimeStringId] === CLOTH2_MIME)) return fail('the cloth version differs from what the lesson declares');
         if (spec.coupling === 'world' && this.lesson.assets.some((a) => a.kind === AssetKind.COUPLING)) {
           // ADR 0104: the lesson declares the world itself; the coupling module builds the solver for this cloth
           this.coupledCloth.add(id); this.clothState.set(id, 'ready'); return;
@@ -1624,6 +1630,15 @@ export class VessionPlayer {
         this.clothRegistry ??= new mod.LiveClothRegistry(this.clothProfile);
         try {
           if (this.clothRegistry.triangles > object.params[2]!) throw new Error('more triangles than the lesson declared');
+          // when the lesson has more cloth than this profile runs live, one that carries a recording yields, whatever order they load in
+          if (spec.fallback !== undefined && this.lesson.assets.filter((a) => a.kind === AssetKind.CLOTH).length > (this.clothRegistry.profile?.maxActive ?? Infinity)) throw new Error('no live cloth slot for this one');
+          if (spec.rig !== undefined) {
+            const rig = [...frame.state.spatial!.objects.values()].sort((a, b) => a.order - b.order)[spec.rig];
+            if (!rig || rig.generator !== SpatialGenerator.MODEL || rig.generatorVersion !== 3) throw new Error('the cloth names no skinned model to follow');
+            const model = await this.verifiedAsset(rig.params[0]!);
+            if (this.destroyed) return;
+            this.clothRegistry.bindModel!(rig.params[0]!, model);
+          }
           this.clothRegistry.bind(id, spec, 0);
         } catch (error) { if (await this.showClothRecording(id, bytes, asset, object.params[2]!)) return; throw error; } // this profile cannot run it live
         this.clothState.set(id, 'ready');
@@ -1670,6 +1685,8 @@ export class VessionPlayer {
         if (this.destroyed) return;
         if (!module) { if (await this.showParticleRecording(id, bytes, object.params[2]!)) return; return fail('this host does not support live particles'); }
         const spec = module.parseParticlesSpec(bytes);
+        const record = this.lesson.assets.find((a) => a.id === id)!;
+        if ((spec.version === 2) !== (this.lesson.strings[record.mimeStringId] === PARTICLES2_MIME)) return fail('the particle version differs from what the lesson declares');
         const registry = (this.particles ??= new module.LiveParticleRegistry());
         if (spec.emitters.some((e) => e.bone !== null)) {
           const parent = frame.state.spatial!.objects.get(object.parent);

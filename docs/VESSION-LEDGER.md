@@ -262,8 +262,8 @@ Merged into `main`: AD01, AD05, AD06, AD08, AD11, AD12, AD13, AD14, AD15, AD17 (
 | AD03 | not started | live rigid dynamics and the Rapier decision (I04 gives recorded rotation only) |
 | AD04 | not started | reusable vehicle and machinery behaviour |
 | AD07 | not started | AD-level manipulation on the AD05 characters (I06–I08, I11 are the base) |
-| AD09 | not started | cloth and elastic improvements beyond I09 |
-| AD10 | not started | water, fire and cached continuous media beyond I10 |
+| AD09 | implemented, experimental (branch ad09-ad10, ADR 0115) | unit tests, devices, human review |
+| AD10 | implemented, experimental (branch ad09-ad10, ADR 0115) | unit tests, devices, human review |
 | AD16 | not started | grounded generation end to end; live provider deferred |
 | AD18 | not started | authoring-to-export path |
 | AD19, AD20 | not started | combined scenes, packaging and release gates |

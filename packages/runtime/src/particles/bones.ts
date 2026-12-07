@@ -96,4 +96,15 @@ export function readBoneModel(bytes: Uint8Array): BoneModel {
   };
 }
 
+/**
+ * A point given in a joint's frame (metres), returned in the skinned object's local frame. It turns with the joint and stays in metres whatever the
+ * model's units are. `size` is the object's declared largest side, as the renderer fits it.
+ */
+export function jointPoint(model: BoneModel, joint: Mat4, size: number, p: Vec3): Vec3 {
+  const factor = size / model.largest, origin = transformPoint(joint, [0, 0, 0]);
+  const turned = transformPoint(joint, p), length = Math.hypot(...p);
+  const delta = [turned[0] - origin[0], turned[1] - origin[1], turned[2] - origin[2]] as Vec3, scaled = Math.hypot(...delta) || 1;
+  return [0, 1, 2].map((c) => (origin[c]! - model.centre[c]!) * factor + (delta[c]! / scaled) * length) as Vec3;
+}
+
 export { transformPoint };

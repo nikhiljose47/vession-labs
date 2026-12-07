@@ -114,6 +114,10 @@ export const MESHOPT_KTX2_MIME = 'model/gltf-binary+meshopt+ktx2';
 export const MESHOPT_MIMES: readonly string[] = [MESHOPT_MIME, MESHOPT_KTX2_MIME];
 export const KTX2_MIMES: readonly string[] = [KTX2_MIME, MESHOPT_KTX2_MIME];
 
+/** ADR 0115: the MIME of a version 2 cloth or particle declaration; it makes the lesson require `cloth2` or `particles2`. */
+export const CLOTH2_MIME = 'application/vnd.vession.cloth2+json';
+export const PARTICLES2_MIME = 'application/vnd.vession.particles2+json';
+
 export const AssetKind = { IMAGE: 1, AUDIO: 2, MODEL: 3, DEFORM: 4, CLOTH: 5, /** I12 (ADR 0100, capability `regions1`): a `vession.regions1` JSON declaration of environment regions and their model levels of detail. */ REGIONS: 6, /** I10 (ADR 0102, capability `particles1`): a `vession.particles1` JSON declaration of live emitters, placed by a MODEL version 4 anchor object. */ PARTICLES: 7, /** I11 (ADR 0104, capability `coupling1`): a `vession.coupling1` JSON declaration of a live coupled world, placed by a MODEL version 4 anchor object. */ COUPLING: 8 } as const;
 export const SimTemplate = { CIRCLE_CHORD: 1, GRAPH: 2, NUMBER_CLASSIFICATION: 3, TRIANGLE_ANGLE: 4, PRIMITIVE_3D: 5, PROJECTILE: 6, BRAKING: 7, SPRING_HARMONIC: 8, PENDULUM_SMALL_ANGLE: 9, BOUNCING_BALL: 10, BEAM_STATICS: 18, CIRCUIT_DC: 15 } as const;
 

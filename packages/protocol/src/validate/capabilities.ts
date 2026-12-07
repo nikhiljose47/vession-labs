@@ -1,7 +1,7 @@
 import { MANDATORY_CAPABILITIES } from '../capabilities.js';
 import type { CborValue } from '../cbor.js';
 import type { IrLesson } from '../ir.js';
-import { AnimProperty, AssetKind, InteractionFlag, InteractionMode, KTX2_MIMES, MESHOPT_MIMES, ObjectType, SimTemplate } from '../objects.js';
+import { AnimProperty, AssetKind, CLOTH2_MIME, InteractionFlag, InteractionMode, KTX2_MIMES, PARTICLES2_MIME, MESHOPT_MIMES, ObjectType, SimTemplate } from '../objects.js';
 import { Op } from '../opcodes.js';
 import { SpatialGenerator, SpatialTrackOp } from '../spatial.js';
 import { isArr } from './context.js';
@@ -40,6 +40,8 @@ export function deriveCapabilities(lesson: IrLesson): string[] {
     }
     if (a.kind === AssetKind.DEFORM) caps.add('deformcache1');
     if (a.kind === AssetKind.CLOTH) caps.add('cloth1');
+    if (a.kind === AssetKind.CLOTH && lesson.strings?.[a.mimeStringId] === CLOTH2_MIME) caps.add('cloth2');
+    if (a.kind === AssetKind.PARTICLES && lesson.strings?.[a.mimeStringId] === PARTICLES2_MIME) caps.add('particles2');
     if (a.kind === AssetKind.REGIONS) caps.add('regions1');
     if (a.kind === AssetKind.PARTICLES) caps.add('particles1');
     if (a.kind === AssetKind.COUPLING) caps.add('coupling1');

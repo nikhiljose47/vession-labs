@@ -12,7 +12,7 @@ import { ADAPTER_INTERFACE_VERSION, type EngineAdapter, type WorldState } from '
 import { encodeDeformCache, VDC_COORDINATES, VDC_LIMITS, type DeformHeader } from '../deform/format.js';
 
 export const PARTICLE_VERSION = 1;
-export const PARTICLE_LIMITS = { emitters: 12, capacity: 1200, rate: 600, lifetime: 10, speed: 50, accel: 100, coord: 1000, keys: 256, seconds: 600, lessonHz: 10 } as const;
+export const PARTICLE_LIMITS = { emitters: 12, capacity: 1200, rate: 600, lifetime: 10, speed: 50, accel: 100, coord: 1000, keys: 256, seconds: 600, lessonHz: 10, drag: 10, swirl: 20, colliders: 8, /** longest life when a vortex or collider makes the path stepped */ steppedLifetime: 3 } as const;
 type V3 = [number, number, number];
 export interface EmitterSpec {
   id: string; seed: number; /** spawns per second at opening 1 */ rate: number; lifetime: number; capacity: number;
@@ -21,6 +21,80 @@ export interface EmitterSpec {
   /** Which particles to keep when more than `capacity` are alive. */ overflow: 'drop-oldest' | 'drop-new';
   /** true = the visible count carries meaning, so a capacity that could clip is refused instead of silently thinning. */ semanticDensity?: boolean;
   /** Words shown with the effect, e.g. "Illustration of spray, not a flow simulation". */ label: string;
+  /** Seeded per-particle ranges: `lifetimeMin..lifetime` and `speedMin..speed`. */ lifetimeMin?: number; speedMin?: number;
+  /** Uniform air velocity (m/s). With drag, particles relax towards it; without, it is added to their motion. */ wind?: V3;
+  /** 1/s */ drag?: number;
+  /** A swirl about a line in the world, fading to nothing at `radius`. */ vortex?: { center: V3; axis: V3; strength: number; radius: number };
+  /** Static proxies in the world. */ colliders?: ParticleCollider[];
+}
+export type ParticleCollider = { response: 'kill' | 'stop' | 'bounce'; restitution?: number } & ({ kind: 'sphere'; center: V3; radius: number } | { kind: 'box'; min: V3; max: V3 });
+
+function fieldProblems(s: EmitterSpec): string[] {
+  const e: string[] = [], L = PARTICLE_LIMITS;
+  const range = (n: unknown, lo: number, hi: number): boolean => finite(n) && n >= lo && n <= hi;
+  if (s.lifetimeMin !== undefined && !range(s.lifetimeMin, 0.05, s.lifetime)) e.push('lifetimeMin must be 0.05..lifetime');
+  if (s.speedMin !== undefined && !range(s.speedMin, 0, s.speed)) e.push('speedMin must be 0..speed');
+  if (s.wind !== undefined && !v3(s.wind, L.speed)) e.push('wind out of range');
+  if (s.drag !== undefined && !range(s.drag, 0, L.drag)) e.push(`drag must be 0..${L.drag}`);
+  if (s.vortex !== undefined) { const w = s.vortex; if (!w || !v3(w.center, L.coord) || !v3(w.axis, 1000) || Math.hypot(...w.axis) < 1e-6 || !range(w.strength, -L.swirl, L.swirl) || !range(w.radius, 0.01, 100)) e.push('bad vortex'); }
+  if (s.colliders !== undefined) {
+    if (!Array.isArray(s.colliders) || s.colliders.length > L.colliders) return [...e, `at most ${L.colliders} colliders`];
+    for (const c of s.colliders) {
+      const shape = c?.kind === 'sphere' ? v3(c.center, L.coord) && range(c.radius, 0.001, 100) : c?.kind === 'box' && v3(c.min, L.coord) && v3(c.max, L.coord) && c.min.every((v, i) => v < c.max[i]!);
+      if (!shape || !['kill', 'stop', 'bounce'].includes(c.response) || (c.restitution !== undefined && !range(c.restitution, 0, 1))) e.push('bad collider');
+    }
+  }
+  if ((s.vortex || s.colliders?.length) && s.lifetime > L.steppedLifetime) e.push(`a vortex or collider allows a lifetime of at most ${L.steppedLifetime} s`);
+  return e;
+}
+
+/** Position after `age` seconds under constant acceleration, optional wind and linear drag (closed form). */
+function glide(p: V3, v: V3, s: EmitterSpec, age: number): V3 {
+  const k = s.drag ?? 0;
+  return [0, 1, 2].map((i) => {
+    const a = s.accel[i]!, w = s.wind?.[i] ?? 0;
+    if (k < 1e-6) return p[i]! + (v[i]! + w) * age + 0.5 * a * age * age;
+    const end = w + a / k;
+    return p[i]! + end * age + ((v[i]! - end) * (1 - Math.exp(-k * age))) / k;
+  }) as V3;
+}
+
+/** Stepped path (1/60 s) for a vortex or colliders: still a pure function of the spawn and the age. null = killed. */
+function march(p0: V3, v0: V3, s: EmitterSpec, age: number): V3 | null {
+  let p: V3 = [...p0]; const v: V3 = [...v0]; const k = s.drag ?? 0; const n = s.vortex ? Math.hypot(...s.vortex.axis) : 1;
+  for (let t = 0; t < age - 1e-9; t += 1 / 60) {
+    const h = Math.min(1 / 60, age - t);
+    for (let i = 0; i < 3; i++) v[i] = v[i]! + (s.accel[i]! - (k ? k * (v[i]! - (s.wind?.[i] ?? 0)) : 0)) * h;
+    const u: V3 = [v[0], v[1], v[2]];
+    if (!k && s.wind) for (let i = 0; i < 3; i++) u[i] = u[i]! + s.wind[i]!;
+    if (s.vortex) {
+      const w = s.vortex, ax: V3 = [w.axis[0] / n, w.axis[1] / n, w.axis[2] / n], d: V3 = [p[0] - w.center[0], p[1] - w.center[1], p[2] - w.center[2]];
+      const along = d[0] * ax[0] + d[1] * ax[1] + d[2] * ax[2], r: V3 = [d[0] - ax[0] * along, d[1] - ax[1] * along, d[2] - ax[2] * along];
+      const f = w.strength * Math.max(0, 1 - Math.hypot(...r) / w.radius);
+      u[0] += f * (ax[1] * r[2] - ax[2] * r[1]); u[1] += f * (ax[2] * r[0] - ax[0] * r[2]); u[2] += f * (ax[0] * r[1] - ax[1] * r[0]);
+    }
+    const next: V3 = [p[0] + u[0] * h, p[1] + u[1] * h, p[2] + u[2] * h];
+    if (s.floor && next[1] <= s.floor.y) return s.floor.policy === 'kill' ? null : [next[0], s.floor.y, next[2]];
+    let bounced = false;
+    for (const c of s.colliders ?? []) {
+      let normal: V3 | null = null;
+      if (c.kind === 'sphere') { const d: V3 = [next[0] - c.center[0], next[1] - c.center[1], next[2] - c.center[2]], l = Math.hypot(...d); if (l < c.radius) normal = l > 1e-9 ? [d[0] / l, d[1] / l, d[2] / l] : [0, 1, 0]; }
+      else if (next.every((x, i) => x > c.min[i]! && x < c.max[i]!)) {
+        // the face the particle came through: the one it was furthest outside of
+        let axis = 1, sign = 1, best = -Infinity;
+        for (let i = 0; i < 3; i++) for (const side of [-1, 1]) { const out = side < 0 ? c.min[i]! - p[i]! : p[i]! - c.max[i]!; if (out > best) { best = out; axis = i; sign = side; } }
+        normal = [0, 0, 0]; normal[axis] = sign;
+      }
+      if (!normal) continue;
+      if (c.response === 'kill') return null;
+      if (c.response === 'stop') return p;
+      const along = v[0] * normal[0] + v[1] * normal[1] + v[2] * normal[2];
+      if (along < 0) { const j = (1 + (c.restitution ?? 0.4)) * along; for (let i = 0; i < 3; i++) v[i] = v[i]! - j * normal[i]!; }
+      bounced = true; break;
+    }
+    if (!bounced) p = next;
+  }
+  return p;
 }
 /** Committed emitter frame samples (a recorded track, not code): linear interpolation, clamped at the ends. */
 export interface EmitterKey { t: number; position: V3; direction: V3; opening: number }
@@ -49,7 +123,7 @@ export function emitterProblems(s: EmitterSpec, track: readonly EmitterKey[]): s
     if (!finite(k.t) || k.t < 0 || k.t > L.seconds || k.t <= prev) e.push('track times must be increasing and bounded'); prev = k.t;
     if (!v3(k.position, L.coord) || !v3(k.direction, 1e3) || Math.hypot(...k.direction) < 1e-6 || !finite(k.opening) || k.opening < 0 || k.opening > 1) e.push('bad track key');
   }
-  return [...new Set(e)];
+  return [...new Set([...e, ...fieldProblems(s)])];
 }
 
 function sampleTrack(track: readonly EmitterKey[], t: number): EmitterKey {
@@ -91,13 +165,21 @@ export function evaluateEmitter(s: EmitterSpec, track: readonly EmitterKey[], ti
   const live: number[] = [], spawned = [] as number[];
   const step = s.overflow === 'drop-oldest' ? -1 : 1;
   for (let k = step < 0 ? last : first; k >= first && k <= last && live.length < s.capacity * 4; k += step) {
-    const born = k / s.rate, age = timeSec - born; if (age < -1e-9 || age >= s.lifetime) continue;
+    const born = k / s.rate, age = timeSec - born, life = s.lifetimeMin === undefined ? s.lifetime : s.lifetimeMin + (s.lifetime - s.lifetimeMin) * rand(s.seed, k, 3);
+    if (age < -1e-9 || age >= life) continue;
     const src = sampleTrack(track, born); if (!(rand(s.seed, k, 0) < src.opening)) continue;
     const dir = coneDirection(src.direction, s.spread, rand(s.seed, k, 1), rand(s.seed, k, 2));
-    const vx = dir[0] * s.speed, vy = dir[1] * s.speed, vz = dir[2] * s.speed; let tt = Math.max(0, age);
-    if (s.floor) { const hit = floorHit(src.position[1], vy, s.accel[1], s.floor.y, tt); if (hit !== undefined) { if (s.floor.policy === 'kill') continue; tt = hit; } }
-    const half = 0.5 * tt * tt;
-    live.push(src.position[0] + vx * tt + s.accel[0] * half, src.position[1] + vy * tt + s.accel[1] * half, src.position[2] + vz * tt + s.accel[2] * half, Math.max(0, age) / s.lifetime);
+    const speed = s.speedMin === undefined ? s.speed : s.speedMin + (s.speed - s.speedMin) * rand(s.seed, k, 4);
+    const vel: V3 = [dir[0] * speed, dir[1] * speed, dir[2] * speed]; let tt = Math.max(0, age);
+    let at: V3 | null;
+    if (s.vortex || s.colliders?.length) at = march(src.position, vel, s, tt);
+    else if (s.wind || s.drag) { at = glide(src.position, vel, s, tt); if (s.floor && at[1] <= s.floor.y) at = march(src.position, vel, s, tt); }
+    else {
+      if (s.floor) { const hit = floorHit(src.position[1], vel[1], s.accel[1], s.floor.y, tt); if (hit !== undefined) { if (s.floor.policy === 'kill') continue; tt = hit; } }
+      at = glide(src.position, vel, s, tt);
+    }
+    if (!at) continue;
+    live.push(at[0], at[1], at[2], Math.max(0, age) / life);
     spawned.push(k);
     if (live.length >= s.capacity * 4) break;
   }

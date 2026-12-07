@@ -8,12 +8,13 @@ export type Opening =
   /** `objects` are the 0-based declaration positions of this scene's spatial objects; their turn from the scene start is summed (at most 180 degrees each). */
   | { valve: { objects: number[]; fullAngleDeg: number } };
 export interface LiveEmitter extends Effect { start: number; stop: number; offset: V3; direction: V3; bone: string | null; opening: Opening; interactive: boolean }
-export interface ParticlesSpec { emitters: LiveEmitter[]; /** SHA-256 (hex) of a `deformcache1` recording shown only when live playback is unavailable. */ fallback: string | null }
+export interface ParticlesSpec { /** 2 = `vession.particles2` (ADR 0115, capability `particles2`) */ version: 1 | 2; emitters: LiveEmitter[]; /** SHA-256 (hex) of a `deformcache1` recording shown only when live playback is unavailable. */ fallback: string | null }
 
 const EFFECTS: readonly string[] = ['smoke', 'spray', 'dust', 'airflow'];
 const KEYS = new Set(['id', 'effect', 'seed', 'start', 'stop', 'offset', 'direction', 'bone', 'opening', 'interactive', 'size', 'opacity', 'rgb',
   'rate', 'lifetime', 'capacity', 'speed', 'spread', 'accel', 'floor', 'overflow', 'semanticDensity']);
-const OVERRIDES = ['rate', 'lifetime', 'capacity', 'speed', 'spread', 'accel', 'floor', 'overflow', 'semanticDensity'] as const;
+const V2_KEYS = ['lifetimeMin', 'speedMin', 'wind', 'drag', 'vortex', 'colliders'] as const;
+const OVERRIDES = ['rate', 'lifetime', 'capacity', 'speed', 'spread', 'accel', 'floor', 'overflow', 'semanticDensity', ...V2_KEYS] as const;
 
 const bad = (why: string): never => { throw new Error(`particles spec: ${why}`); };
 const obj = (v: unknown, what: string): Record<string, unknown> => (v && typeof v === 'object' && !Array.isArray(v) ? v as Record<string, unknown> : bad(`${what} must be an object`));
@@ -40,19 +41,23 @@ export function parseParticlesSpec(bytes: Uint8Array): ParticlesSpec {
   let raw: unknown;
   try { raw = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(bytes)); } catch { bad('not valid JSON'); }
   const root = obj(raw, 'root');
-  if (root['format'] !== 'vession.particles1' || Object.keys(root).some((k) => !['format', 'emitters', 'fallback'].includes(k))) bad('not a vession.particles1 declaration');
+  const version = root['format'] === 'vession.particles2' ? 2 : 1;
+  if ((root['format'] !== 'vession.particles1' && version !== 2) || Object.keys(root).some((k) => !['format', 'emitters', 'fallback'].includes(k))) bad('not a vession.particles1 declaration');
   const list = root['emitters'];
   if (!Array.isArray(list) || list.length < 1 || list.length > PARTICLE_LIMITS.emitters) bad(`1..${PARTICLE_LIMITS.emitters} emitters`);
   const emitters = (list as unknown[]).map((entry): LiveEmitter => {
     const e = obj(entry, 'emitter');
-    const unknown = Object.keys(e).find((k) => !KEYS.has(k));
+    const unknown = Object.keys(e).find((k) => !KEYS.has(k) && !(version === 2 && (V2_KEYS as readonly string[]).includes(k)));
     if (unknown) bad(`unknown field ${unknown.slice(0, 40)}`);
-    if (typeof e['id'] !== 'string' || !EFFECTS.includes(e['effect'] as string)) bad('each emitter needs an id and a known effect');
+    if (typeof e['id'] !== 'string' || !(EFFECTS.includes(e['effect'] as string) || (version === 2 && e['effect'] === 'flame'))) bad('each emitter needs an id and a known effect');
     const over = Object.fromEntries(OVERRIDES.filter((k) => e[k] !== undefined).map((k) => [k, e[k]])) as Partial<EmitterSpec>;
     const made = effect(e['effect'] as EffectKind, e['id'] as string, e['seed'] as number, over);
-    if (e['size'] !== undefined) { made.look.size = pair(e['size'], 0.001, 10, 'size'); made.spec.size = made.look.size[0]; }
-    if (e['opacity'] !== undefined) { made.look.opacity = pair(e['opacity'], 0, 1, 'opacity'); made.spec.opacity = made.look.opacity[0]; }
-    if (e['rgb'] !== undefined) made.look.rgb = num(e['rgb'], 0, 0xffffff, 'rgb');
+    // a shorter life or slower speed override must not leave the preset's minimum above it
+    if (made.spec.lifetimeMin !== undefined && e['lifetimeMin'] === undefined) made.spec.lifetimeMin = Math.min(made.spec.lifetimeMin, made.spec.lifetime);
+    if (made.spec.speedMin !== undefined && e['speedMin'] === undefined) made.spec.speedMin = Math.min(made.spec.speedMin, made.spec.speed);
+    if (e['size'] !== undefined) { delete made.look.sizeMid; made.look.size = pair(e['size'], 0.001, 10, 'size'); made.spec.size = made.look.size[0]; }
+    if (e['opacity'] !== undefined) { delete made.look.opacityMid; made.look.opacity = pair(e['opacity'], 0, 1, 'opacity'); made.spec.opacity = made.look.opacity[0]; }
+    if (e['rgb'] !== undefined) { made.look.rgb = num(e['rgb'], 0, 0xffffff, 'rgb'); delete made.look.colours; }
     const problems = emitterProblems(made.spec, [{ t: 0, position: [0, 0, 0], direction: [0, 1, 0], opening: 1 }]);
     if (problems.length) bad(`${made.spec.id}: ${problems.join('; ')}`);
     const direction = vec(e['direction'] ?? [0, 1, 0], 1000, 'direction');
@@ -70,5 +75,5 @@ export function parseParticlesSpec(bytes: Uint8Array): ParticlesSpec {
   if (fallback !== undefined && !(typeof fallback === 'string' && /^[0-9a-f]{64}$/.test(fallback))) bad('fallback must be a SHA-256 hex digest');
   // a recording cannot answer a student, so it can never stand in for an interactive emitter
   if (fallback !== undefined && emitters.some((e) => e.interactive)) bad('an interactive emitter cannot have a recorded fallback');
-  return { emitters, fallback: (fallback as string | undefined) ?? null };
+  return { version, emitters, fallback: (fallback as string | undefined) ?? null };
 }

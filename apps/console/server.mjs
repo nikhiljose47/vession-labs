@@ -56,9 +56,9 @@ const devHtml = readFileSync(join(ROOT, 'apps/console/dev/index.html'), 'utf8');
 const aboutHtml = readFileSync(join(ROOT, 'apps/console/about.html'), 'utf8');
 const importMap = /<script type="importmap">([\s\S]*?)<\/script>/.exec(indexHtml)?.[1] ?? '';
 const CSP = [
-  "default-src 'none'", `script-src 'self' 'sha256-${createHash('sha256').update(importMap.replace(/\r\n?/g, '\n')).digest('base64')}'`,
+  "default-src 'none'", `script-src 'self' 'wasm-unsafe-eval' 'sha256-${createHash('sha256').update(importMap.replace(/\r\n?/g, '\n')).digest('base64')}'`,
   "style-src 'self' 'unsafe-inline'", "img-src 'self' data: blob:", "media-src 'self' blob:", "connect-src 'self' blob:", // blob: lets the 3D adapter read textures embedded in a verified model
-  "base-uri 'none'", "form-action 'none'", "frame-ancestors 'none'",
+  "worker-src 'self' blob:", "base-uri 'none'", "form-action 'none'", "frame-ancestors 'none'",
 ].join('; ');
 
 /** An asset the lesson declares by hash: an imported copy, or any `assets/` folder one level under local/. Hash-named files only. */
@@ -547,6 +547,8 @@ function aboutMeta() {
 
 function allowedStatic(pathname) {
   if (pathname === '/node_modules/katex/dist/katex.mjs') return pathname.slice(1);
+  // Loaded only by lessons that declare physics (ADR 0120) or compressed models (ADR 0113).
+  if (['/node_modules/@dimforge/rapier3d-deterministic-compat/dist/rapier.mjs', '/node_modules/meshoptimizer/meshopt_decoder.module.js', '/node_modules/three/examples/jsm/loaders/KTX2Loader.js', '/node_modules/three/examples/jsm/utils/WorkerPool.js', '/node_modules/three/examples/jsm/math/ColorSpaces.js', '/node_modules/three/examples/jsm/libs/zstddec.module.js', '/node_modules/three/examples/jsm/libs/ktx-parse.module.js', '/node_modules/three/examples/jsm/libs/basis/basis_transcoder.js', '/node_modules/three/examples/jsm/libs/basis/basis_transcoder.wasm'].includes(pathname)) return pathname.slice(1);
   if (/^\/node_modules\/three\/(?:build\/three\.(?:module|core)|examples\/jsm\/(?:environments\/RoomEnvironment|loaders\/GLTFLoader|utils\/(?:BufferGeometryUtils|SkeletonUtils)))\.js$/.test(pathname)) return pathname.slice(1); // optional GPU adapter (ADR 0065)
   if (['/apps/console/console.js', '/apps/console/quality-ui.js', '/apps/console/brief-plan.js', '/apps/console/areas.js', '/apps/console/flow.js', '/apps/console/console.css', '/apps/console/about.js', '/apps/console/about.css', '/apps/console/dev/areas.js', '/apps/console/dev/brief-plan.js', '/apps/console/dev/console.css', '/apps/console/dev/console.js', '/apps/console/dev/quality-ui.js'].includes(pathname)) return pathname.slice(1);
   if (/^\/apps\/console\/assets\/(?:0[1-8]-[a-z]+|09-engine-pipeline|10-performance-snapshot|11-roadmap)\.svg$/.test(pathname)) return pathname.slice(1);
@@ -557,6 +559,22 @@ function allowedStatic(pathname) {
   if (/^\/apps\/console\/assets\/shots\/[a-z-]+\.(png|jpg)$/.test(pathname)) return pathname.slice(1);
   const match = /^\/packages\/(protocol|codec|runtime|player|gpu3d)\/dist\/[A-Za-z0-9_./-]+\.m?js$/.exec(pathname);
   return match ? pathname.slice(1) : null;
+}
+
+/** The locally generated review page and its videos (git-ignored). Fixed folder, bare file names only, byte ranges so a video can seek. */
+function serveShowcase(req, res, pathname) {
+  if (pathname === '/showcase') { res.writeHead(302, { Location: '/showcase/' }); return res.end(); }
+  const name = pathname.slice('/showcase/'.length) || 'index.html';
+  const actual = /^[a-z0-9-]{1,64}\.(?:html|mp4|png)$/.test(name) ? inside(`local/advanced-showcase/${name}`) : null;
+  if (!actual || !statSync(actual).isFile()) return fail(res, 404, 'Not built yet: run node lessons/catalog/build-advanced-showcase.mjs');
+  const size = statSync(actual).size;
+  const type = name.endsWith('.mp4') ? 'video/mp4' : MIME[extname(actual)];
+  const headers = { 'Content-Type': type, 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff', 'Content-Security-Policy': CSP, 'Accept-Ranges': 'bytes' };
+  const range = /^bytes=(\d{1,12})-(\d{0,12})$/.exec(String(req.headers.range ?? ''));
+  const start = range ? Number(range[1]) : 0, end = range && range[2] ? Math.min(Number(range[2]), size - 1) : size - 1;
+  if (start >= size || end < start) { res.writeHead(416, { 'Content-Range': `bytes */${size}` }); return res.end(); }
+  res.writeHead(range ? 206 : 200, { ...headers, 'Content-Length': end - start + 1, ...(range ? { 'Content-Range': `bytes ${start}-${end}/${size}` } : {}) });
+  return createReadStream(actual, { start, end }).pipe(res);
 }
 
 const server = createServer(async (req, res) => {
@@ -574,6 +592,7 @@ const server = createServer(async (req, res) => {
     if (req.method === 'GET' && pathname === '/dev') { // full-tools layout; a view switch, not access control
       return send(res, 200, devHtml.replace('__CONSOLE_TOKEN__', TOKEN), MIME['.html']);
     }
+    if (req.method === 'GET' && (pathname === '/showcase' || pathname.startsWith('/showcase/'))) return serveShowcase(req, res, pathname);
     if (await handleIntel(req, res, url, { root: ROOT, token: TOKEN, tokenHeader: 'x-console-token', send, fail, readBody, authorised })) return;
     if (req.method === 'GET' && pathname === '/about') {
       return send(res, 200, aboutHtml.replace('__CONSOLE_TOKEN__', TOKEN), MIME['.html']);
@@ -672,6 +691,10 @@ const server = createServer(async (req, res) => {
         const ref = parseRef(q('ref'));
         const path = ref && join(ROOT, ref.rel);
         return path && existsSync(path) ? send(res, 200, { text: readFileSync(path, 'utf8') }) : fail(res, 404, 'unknown lesson');
+      }
+      if (pathname === '/api/bundle') {
+        const path = /^[A-Za-z0-9._-]{1,64}$/.test(q('name')) && !q('name').startsWith('.') ? inside(`local/audio/export/${q('name')}/lesson.ves`) : null;
+        return path ? send(res, 200, readFileSync(path), 'application/octet-stream') : fail(res, 404, 'unknown bundle: build the demonstrations first');
       }
       if (pathname === '/api/image-asset') {
         const path = /^[0-9a-f]{64}$/.test(q('sha')) ? findAsset(q('sha')) : null;

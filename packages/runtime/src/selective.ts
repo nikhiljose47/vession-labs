@@ -6,8 +6,8 @@
 import { capabilityClosure, deriveCapabilities, type Capability, type IrLesson } from '@vession/protocol';
 
 /** Optional modules a host may register. Keys are fixed here, never read from lesson data. */
-export type OptionalModule = 'gpu3d' | 'rigid' | 'articulated' | 'deformation' | 'cloth' | 'regions' | 'particles' | 'coupling' | 'meshopt';
-export const OPTIONAL_MODULES: readonly OptionalModule[] = ['gpu3d', 'rigid', 'articulated', 'deformation', 'cloth', 'regions', 'particles', 'coupling', 'meshopt'];
+export type OptionalModule = 'gpu3d' | 'rigid' | 'articulated' | 'deformation' | 'cloth' | 'regions' | 'particles' | 'coupling' | 'meshopt' | 'physics';
+export const OPTIONAL_MODULES: readonly OptionalModule[] = ['gpu3d', 'rigid', 'articulated', 'deformation', 'cloth', 'regions', 'particles', 'coupling', 'meshopt', 'physics'];
 const WORLD_MODULES: readonly OptionalModule[] = ['rigid', 'articulated', 'deformation'];
 
 /** capability -> optional module it makes necessary. Everything else is covered by the always-present 2D runtime. */
@@ -23,6 +23,7 @@ export const MODULE_FOR_CAPABILITY: Readonly<Partial<Record<Capability, Optional
   particles1: 'particles',
   coupling1: 'coupling',
   meshopt1: 'meshopt',
+  physics1: 'physics',
 };
 
 export interface RuntimePlan {
@@ -140,6 +141,11 @@ export class SelectiveHost {
   /** I11: the optional lesson-coupling module (`@vession/runtime/coupling`), loaded only when the lesson plan contains `coupling1`. */
   get loadCoupling(): (() => Promise<never>) | undefined {
     return this.registered.coupling ? (() => this.load('coupling') as Promise<never>) : undefined;
+  }
+
+  /** ADR 0120: the optional live-physics module (`@vession/runtime/physics`), loaded only when the lesson plan contains `physics1`. */
+  get loadPhysics(): (() => Promise<never>) | undefined {
+    return this.registered.physics ? (() => this.load('physics') as Promise<never>) : undefined;
   }
 
   /** AD13: the meshopt decoder, loaded only when the lesson plan contains `meshopt1`. */

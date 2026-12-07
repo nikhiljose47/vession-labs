@@ -46,10 +46,10 @@ export function checkAssets(ctx: Ctx): void {
     const p = `/assets/${i}`;
     if (!isU32(a.id) || ids.has(a.id)) ctx.err('SCHEMA_INVALID', `${p}/id`, 'asset id must be unique u32');
     ids.add(a.id);
-    if (!Object.values(AssetKind).includes(a.kind as 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8)) ctx.err('SCHEMA_INVALID', `${p}/kind`, 'asset kind must be 1..8');
+    if (!Object.values(AssetKind).includes(a.kind as 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9)) ctx.err('SCHEMA_INVALID', `${p}/kind`, 'asset kind must be 1..9');
     if (!(a.sha256 instanceof Uint8Array) || a.sha256.length !== 32) ctx.err('SCHEMA_INVALID', `${p}/sha256`, 'sha256 must be 32 bytes');
 
-    const cap = a.kind === AssetKind.IMAGE ? LIMITS.maxImageBytes : a.kind === AssetKind.AUDIO ? LIMITS.maxAudioBytes : a.kind === AssetKind.DEFORM ? LIMITS.maxDeformBytes : a.kind === AssetKind.CLOTH ? LIMITS.maxClothBytes : a.kind === AssetKind.COUPLING ? LIMITS.maxCouplingBytes : a.kind === AssetKind.REGIONS ? LIMITS.maxRegionsBytes : a.kind === AssetKind.PARTICLES ? LIMITS.maxParticlesBytes : LIMITS.maxModelBytes;
+    const cap = a.kind === AssetKind.IMAGE ? LIMITS.maxImageBytes : a.kind === AssetKind.AUDIO ? LIMITS.maxAudioBytes : a.kind === AssetKind.DEFORM ? LIMITS.maxDeformBytes : a.kind === AssetKind.CLOTH ? LIMITS.maxClothBytes : a.kind === AssetKind.COUPLING ? LIMITS.maxCouplingBytes : a.kind === AssetKind.PHYSICS ? LIMITS.maxPhysicsBytes : a.kind === AssetKind.REGIONS ? LIMITS.maxRegionsBytes : a.kind === AssetKind.PARTICLES ? LIMITS.maxParticlesBytes : LIMITS.maxModelBytes;
     if (!isInt(a.sizeBytes) || a.sizeBytes <= 0) ctx.err('SCHEMA_INVALID', `${p}/sizeBytes`, 'size must be positive');
     else if (a.sizeBytes > cap) ctx.err('LIMIT_EXCEEDED', `${p}/sizeBytes`, 'asset exceeds per-kind size limit');
     else total += a.sizeBytes;
@@ -83,6 +83,11 @@ export function checkAssets(ctx: Ctx): void {
       if (!isInt(a.durationTicks) || a.durationTicks <= 0 || a.durationTicks > 100) ctx.err('SCHEMA_INVALID', `${p}/durationTicks`, 'a coupled world runs 1..100 ticks');
       zero('width'); zero('height');
       if (assets.findIndex((x) => x.kind === AssetKind.COUPLING) !== i) ctx.err('SCHEMA_INVALID', p, 'a lesson holds at most one coupling declaration');
+    } else if (a.kind === AssetKind.PHYSICS) {
+      // ADR 0120: at most four physics worlds per lesson; durationTicks is how long one runs (1..600 ticks = 60 s, the replay bound).
+      if (!isInt(a.durationTicks) || a.durationTicks <= 0 || a.durationTicks > 600) ctx.err('SCHEMA_INVALID', `${p}/durationTicks`, 'a physics world runs 1..600 ticks');
+      zero('width'); zero('height');
+      if (assets.slice(0, i).filter((x) => x.kind === AssetKind.PHYSICS).length >= 4) ctx.err('LIMIT_EXCEEDED', p, 'a lesson holds at most four physics declarations');
     } else if (a.kind === AssetKind.CLOTH) {
       // ADR 0090: alt names the mesh id the spec must carry; durationTicks is how long its scripted tracks run (1..100 ticks = 10 s).
       if (a.altStringId === null) ctx.err('SCHEMA_INVALID', `${p}/altStringId`, 'a cloth spec requires its mesh id as alt');

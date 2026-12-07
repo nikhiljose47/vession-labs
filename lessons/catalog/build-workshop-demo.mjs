@@ -12,7 +12,7 @@ import { NodeIO } from '@gltf-transform/core';
 import { ALL_EXTENSIONS } from '@gltf-transform/extensions';
 import { prune } from '@gltf-transform/functions';
 import { CLOTH2_MIME, PARTICLES2_MIME } from '../../packages/protocol/dist/index.js';
-import { MATERIALS_3D, applyMoves, compile, cubeRecipe, isSolved, solvedCube } from '../../packages/authoring/dist/index.js';
+import { MATERIALS_3D, applyMoves, bakeTracks, compile, cubeRecipe, isSolved, solvedCube } from '../../packages/authoring/dist/index.js';
 import { decodeLessonStrict } from '../../packages/codec/dist/index.js';
 import { planRuntime } from '../../packages/runtime/dist/index.js';
 import { inspectGlb } from '../../packages/runtime/dist/spatial/index.js';
@@ -20,6 +20,7 @@ import { anchorFrame, blendPoses, createCouplingWorld, evaluateGrasp, qfromTo, q
 import { parseParticlesSpec } from '../../packages/runtime/dist/particles/index.js';
 import { parseCouplingAsset } from '../../packages/runtime/dist/coupling/index.js';
 import * as C from '../../packages/runtime/dist/cloth/index.js';
+import { LessonPhysics, initRapier, parsePhysicsAsset } from '../../packages/runtime/dist/physics/index.js';
 import { bodyTracks, buildTimeline, plantedPoses, strideSpeed } from '../../tools/build/dist/character/locomotion.js';
 import { gridNavigator } from '../../tools/build/dist/navigation/index.js';
 import { instantiate } from '../../tools/environments/templates.mjs';
@@ -33,6 +34,7 @@ const NAME = 'x-workshop', OUT = `local/audio/export/${NAME}`;
 const um = (v) => Math.round(v * 1e6), um3 = (v) => v.map(um), deg = (r) => Math.round((r * 1800) / Math.PI);
 const sha = (b) => createHash('sha256').update(b).digest('hex');
 const readJson = (p) => JSON.parse(readFileSync(p, 'utf8'));
+const rapier = await initRapier(await import('@dimforge/rapier3d-deterministic-compat'));
 const io = new NodeIO().registerExtensions(ALL_EXTENSIONS);
 rmSync(OUT, { recursive: true, force: true }); mkdirSync(`${OUT}/assets`, { recursive: true }); mkdirSync('local/lessons', { recursive: true });
 
@@ -396,7 +398,6 @@ const valveCam = [[-1.75, 1.95, 2.5], [-2.2, 1.05, 0.1]];
   const watch = { at: [0.5, 2.45], yaw: 2.4 };
   const sets = [
     ['roll', 'A ball meets the curtain', [[0, [3.3, 2.0, 3.6], [1.2, 0.9, 1.7]], [100, [3.0, 1.8, 3.3], [1.3, 0.9, 1.7]]], 'A ball rolls down into the hanging cloth: the cloth gives way (live, one-way: it does not stop the ball)'],
-    ['side', 'The same contact from another angle', [[0, [2.7, 1.7, 4.1], [1.2, 0.95, 1.6]], [100, [0.7, 2.2, 4.1], [1.2, 0.95, 1.7]]], 'Again from another angle. The fan streaks show air; they do not push the cloth'],
   ];
   let couplingNo = 0, clothNo = 0, motion = null;
   for (const [id, title, camera, words] of sets) {
@@ -479,6 +480,52 @@ const valveCam = [[-1.75, 1.95, 2.5], [-2.2, 1.05, 0.1]];
     const grip = tipAt(atDrop), keys = [[50, HOME], [75, above(grip)], [90, grip], [100, grip], [115, above(grip)], [145, above(tipAt(shelfSpot))], [160, tipAt(shelfSpot)], [168, tipAt(shelfSpot)], [188, HOME]];
     s.events.push(...armTracks(keys, 100, 160).map((e) => (e.track === 'MOVE' ? { ...e, params: [e.params[0], e.params[1] - um(0.08), e.params[2]] } : e)));
     s.act(145);
+  }));
+}
+
+// a small delivery cart behind the work table: live rigid-body physics in the player (physics1), with a recorded fallback
+{
+  const T = 130, LANE = -0.85;
+  const spec = { id: 'car', mass: 60, wheelbase: 0.6, trackWidth: 0.4, wheelRadius: 0.1, wheelWidth: 0.06, comHeight: 0.16, springRate: 6000, compressionDamping: 420, reboundDamping: 500, restLength: 0.09, travel: 0.04, friction: 0.9, engineForce: 60, brakeForce: 130, maxSteerDeg: 30, speedLimit: 0.7, start: { x: -1.2, z: LANE } };
+  const floor = { id: 'floor', mode: 'static', friction: 0.8, shape: { kind: 'box', half: [4, 0.1, 3] }, position: [0, -0.1, 0] };
+  const crates = [0, 1, 2].map((i) => ({ id: `parcel${i}`, mode: 'dynamic', mass: 0.8, friction: 0.5, shape: { kind: 'box', half: [0.11, 0.11, 0.11] }, position: [1.15, 0.11 + 0.222 * i, LANE] }));
+  // the vehicle recipe draws only car-sized vehicles, so the cart is plain primitives: root at the ground point, a hub and a spinning group per wheel
+  const wheels = { fl: [0.3, -0.2], fr: [0.3, 0.2], rl: [-0.3, -0.2], rr: [-0.3, 0.2] };
+  const names = { car: 'cart' };
+  const body = [group('cart', [spec.start.x, 0, LANE]), ...box('cartdeck', [0.8, 0.07, 0.32], [0, 0.19, 0], BLUE, 'cart'), ...box('cartload', [0.28, 0.14, 0.24], [-0.15, 0.3, 0], RED, 'cart'), ...box('cartnose', [0.06, 0.1, 0.32], [0.42, 0.2, 0], STEEL, 'cart')];
+  for (const [w, [x, z]] of Object.entries(wheels)) {
+    names[`car.hub_${w}`] = `hub${w}`; names[`car.spin_${w}`] = `roll${w}`;
+    body.push(group(`hub${w}`, [x, spec.wheelRadius, z], 'cart'), group(`roll${w}`, [0, 0, 0], `hub${w}`),
+      obj(`tyre${w}`, 'CYLINDER', [um(spec.wheelRadius), um(spec.wheelWidth), 20], [0, 0, 0], `roll${w}`, [900, 0, 0]), mat(`tyre${w}`, RUBBER),
+      ...box(`spoke${w}`, [0.15, 0.025, spec.wheelWidth + 0.01], [0, 0, 0], STEEL, `roll${w}`));
+  }
+  for (const c of crates) names[c.id] = c.id;
+  const drawn = [...body, ...crates.flatMap((c) => box(c.id, c.shape.half.map((h) => 2 * h), c.position, YELLOW))];
+  const ahead = [...fixtures(-OPEN * 10), ...robot()].filter((e) => e.op === 'SPATIAL_OBJECT').length;
+  const order = drawn.filter((e) => e.op === 'SPATIAL_OBJECT').map((e) => e.id);
+  const inputs = [{ key: 'car.throttle', min: -1, max: 1 }, { key: 'car.brake', min: 0, max: 1 }, { key: 'car.steer', min: -1, max: 1 }];
+  const events = [{ tick: 5, set: { 'car.throttle': 0.8 } }, { tick: 40, set: { 'car.throttle': 0, 'car.brake': 0.7 } }];
+  const bytes = Buffer.from(JSON.stringify({ format: 'vession.physics1', version: 1, bodies: [floor, ...crates], vehicles: [spec], events, inputs,
+    bind: Object.entries(names).map(([id, object]) => ({ object: BEFORE + ahead + order.indexOf(object), id })) }));
+  const live = new LessonPhysics(parsePhysicsAsset(bytes), rapier, { durationTicks: T });
+  const frames = Array.from({ length: T + 1 }, (_, t) => live.worldAt(t));
+  live.dispose();
+  const baked = bakeTracks({ frames, objects: names, positionTolerance: 0.01, angleTolerance: 4 });
+  const number = addFile('cartworld', 9, bytes, 'application/vnd.vession.physics1+json', 'live physics world', T);
+  const posed = drawn.map((e) => {
+    const at = e.op === 'SPATIAL_OBJECT' && baked.initial[e.id];
+    return at ? { ...e, transform: [...um3(at.position), ...at.rotationDeg.map((d) => Math.round(d * 10)), 1000, 1000, 1000] } : e;
+  });
+  const objects = [...posed, obj('cartworld', 'MODEL', [number, um(0.01), 1], [0, -1, 0], null, [0, 0, 0], 4), mat('cartworld', STEEL)];
+  const pushed = Math.hypot(frames[T].parcel2.px - frames[0].parcel2.px, frames[T].parcel2.pz - frames[0].parcel2.pz);
+  const settled = Math.abs(frames[T].car.px - frames[T - 10].car.px);
+  if (pushed < 0.1 || settled > 0.05) throw new Error(`cart: top parcel moved ${pushed.toFixed(2)} m, cart still moving ${settled.toFixed(2)} m`);
+  console.log(`cart: stops at x ${frames[T].car.px.toFixed(2)} m, top parcel moved ${pushed.toFixed(2)} m`);
+  scene('cart', 'A delivery cart meets the parcels', run({ character: false, wheel: -OPEN * 10, objects, camera: [[0, [0.3, 3.1, 1.9], [-0.1, 0.2, LANE]], [T, [2.1, 2.3, 1.3], [0.9, 0.2, LANE]]] }, (s) => {
+    s.say('A delivery cart drives itself on live physics. You can take over: throttle, brake, steering');
+    s.say('It strikes the parcels; the contact decides how they fall (illustrative masses)', 60);
+    s.events.push(...baked.events, spin('flywheel', 0, 0, [0, 0, 1], -20), spin('fan', 0, 0, [1, 0, 0], 60));
+    s.act(T);
   }));
 }
 

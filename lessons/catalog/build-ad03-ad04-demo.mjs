@@ -1,7 +1,10 @@
-// AD03/AD04 demonstration (experimental, ADR 0119): Rapier runs here, at build time; the .ves holds ordinary tracks. Machines are analytic.
+// AD03/AD04 demonstration (experimental, ADR 0119, 0120). The two 'live' scenes run Rapier in the player from a `physics1` declaration, with the
+// same motion baked as a recorded fallback; the other scenes are recorded here at build time. Machines are analytic.
 //   npm run build && node lessons/catalog/build-ad03-ad04-demo.mjs && npm run demo   ->  http://127.0.0.1:4173/?bundle=ad03-ad04
 // Exits non-zero if a physical, seek or playback check leaves its stated tolerance. Vehicle values are illustrative (KAI, 2026-12-07), not manufacturer data.
-import { mkdir, writeFile } from 'node:fs/promises';
+import { createHash } from 'node:crypto';
+import { mkdir, rm, writeFile } from 'node:fs/promises';
+import { LessonPhysics, initRapier, parsePhysicsAsset } from '../../packages/runtime/dist/physics/index.js';
 import { MATERIALS_3D as M, bakeTracks, compile, conveyorDiverter, crankSliderMachine, lightingPreset, vehicleRecipe, viewCamera } from '../../packages/authoring/dist/index.js';
 import { decodeLessonStrict } from '../../packages/codec/dist/index.js';
 import { stateAtTick } from '../../packages/runtime/dist/index.js';
@@ -269,9 +272,91 @@ report['car.anchors'] = Object.keys(vehicleAnchors({ ...CAR, start: { x: 0, z: 0
   scenes.push({ id: 'conveyor', title: 'A conveyor sorts items with a swinging diverter', ticks: belt.durationTicks, events: lit('ISOMETRIC', [0, 0.7, 0.2], 1.7, belt.events), track: [] });
 }
 
+/* ------------------------------------------------------------------ AD03 live physics (ADR 0120) */
+const rapier = await initRapier(await import('@dimforge/rapier3d-deterministic-compat'));
+const physicsAssets = [];
+/** One live scene: the declaration the player simulates, and the same motion baked into ordinary tracks for a host without physics. */
+function liveScene({ id, title, ticks, view, config, events, inputs, drawn, names, tolerance, round = [], fork = { tick: Math.floor(ticks / 2), key: inputs[0].key, value: inputs[0].max } }) {
+  const order = drawn.filter((e) => e.op === 'SPATIAL_OBJECT').map((e) => e.id);
+  const number = physicsAssets.length + 1;
+  const anchor = [{ tick: 0, op: 'SPATIAL_OBJECT', id: `${id}-world`, generator: 'MODEL', version: 4, params: [number, 10000, 1], parent: null, transform: [0, -um(1), 0, 0, 0, 0, 1000, 1000, 1000] },
+    { tick: 0, op: 'SPATIAL_MATERIAL', id: `${id}-world`, preset: M.steel.preset, rgb: M.steel.rgb, finish: [...M.steel.finish] }];
+  const bind = Object.entries(names).map(([worldId, objectId]) => ({ object: order.indexOf(objectId), id: worldId, rotate: !round.includes(worldId) }));
+  const bytes = Buffer.from(JSON.stringify({ format: 'vession.physics1', version: 1, ...config, events, inputs, bind }));
+  const parsed = parsePhysicsAsset(bytes);
+  const world = new LessonPhysics(parsed, rapier, { durationTicks: ticks });
+  const frames = Array.from({ length: ticks + 1 }, (_, t) => world.worldAt(t));
+  // Seek: back to the start and forward again, then a viewer input forks the future and leaves the past alone.
+  const middle = fork.tick;
+  check(`${id}.liveSeek`, JSON.stringify(world.worldAt(0)) === JSON.stringify(frames[0]) && JSON.stringify(world.worldAt(ticks)) === JSON.stringify(frames[ticks]), 'identical');
+  world.apply({ objects: new Map(), tracks: [] }, middle);
+  const accepted = world.input(fork.key, fork.value);
+  check(`${id}.liveInput`, accepted.ok && JSON.stringify(world.worldAt(middle)) === JSON.stringify(frames[middle]) && JSON.stringify(world.worldAt(ticks)) !== JSON.stringify(frames[ticks]), 'future forks, past kept');
+  world.dispose();
+  const unturned = (f) => ({ ...f, ...Object.fromEntries(round.map((k) => [k, { ...f[k], qx: 0, qy: 0, qz: 0, qw: 1 }])) });
+  const baked = bakeTracks({ frames: frames.map(unturned), objects: names, ...tolerance });
+  const posed = drawn.map((e) => {
+    const at = e.op === 'SPATIAL_OBJECT' && baked.initial[e.id];
+    return at ? { ...e, transform: [...at.position.map(um), ...at.rotationDeg.map((d) => Math.round(d * 10)), 1000, 1000, 1000] } : e;
+  });
+  physicsAssets.push({ id: `physics-${id}`, bytes, ticks });
+  report[`${id}.declarationBytes`] = bytes.length;
+  scenes.push({ id, title, ticks, events: lit(view[0], view[1], view[2], [...posed, ...anchor, ...baked.events]), track: [] });
+  return frames;
+}
+
+// Live drive: accelerate, steer around a marker, push three light crates, brake. The viewer may take over throttle, brake and steering.
+{
+  const crates = [0, 1, 2].map((i) => ({ id: `crate-${i}`, mode: 'dynamic', mass: 25, friction: 0.6, shape: { kind: 'box', half: [0.3, 0.3, 0.3] }, position: [7, 0.3 + 0.61 * i, 0] }));
+  const car = { ...CAR, speedLimit: 4.5, start: { x: -9, z: 0 } };
+  const recipe = vehicleRecipe({ wheelbase: CAR.wheelbase, trackWidth: CAR.trackWidth, wheelRadius: CAR.wheelRadius }, { start: [0, 0], segments: [{ fromTick: 0, toTick: 1, accel: 0, steerDeg: 0 }] }, { id: 'live', detail: 'high' });
+  const names = { car: recipe.root, ...Object.fromEntries(crates.map((c) => [c.id, c.id])) };
+  for (const w of WHEELS) { names[`car.hub_${w}`] = `live_wheel_${w}`; names[`car.spin_${w}`] = recipe.wheels[w].spin; }
+  const frames = liveScene({
+    id: 'drive-live', title: 'Live physics: drive, steer and push the crates', ticks: 130, view: ['ISOMETRIC', [1, 0.5, 0], 8],
+    config: { bodies: [ground, ...crates], vehicles: [car] },
+    events: [{ tick: 0, set: { 'car.throttle': 0.7 } }, { tick: 20, set: { 'car.steer': 0.18 } }, { tick: 30, set: { 'car.steer': -0.18 } }, { tick: 40, set: { 'car.steer': 0 } },
+      { tick: 48, set: { 'car.throttle': 0, 'car.brake': 0.8 } }],
+    inputs: [{ key: 'car.throttle', min: -1, max: 1 }, { key: 'car.brake', min: 0, max: 1 }, { key: 'car.steer', min: -1, max: 1 }],
+    drawn: [...box('track-floor', [12, 0.02, 5], [1, -0.025, 0], M.rubber), ...recipe.events.filter((e) => e.op !== 'SPATIAL_TRACK'), ...crates.flatMap((c) => box(c.id, c.shape.half, c.position, M.redPaint))],
+    names, tolerance: { positionTolerance: 0.03, angleTolerance: 6 }, fork: { tick: 10, key: 'car.steer', value: 1 },
+  });
+  const moved = Math.hypot(...['px', 'py', 'pz'].map((k) => frames.at(-1)['crate-2'][k] - frames[0]['crate-2'][k]));
+  check('drive-live.topCrateMovedM', moved > 0.3, +moved.toFixed(2));
+  check('drive-live.stopped', Math.hypot(frames.at(-1).car.px - frames.at(-11).car.px, frames.at(-1).car.pz - frames.at(-11).car.pz) < 0.05, +frames.at(-1).car.px.toFixed(2));
+}
+// Live contacts: balls and a box roll down a ramp while a motor sweeps a hinged paddle.
+{
+  const tilt = -0.28, q = [0, 0, Math.sin(tilt / 2), Math.cos(tilt / 2)];
+  const bodies = [
+    { id: 'bed', mode: 'static', shape: { kind: 'box', half: [2.4, 0.05, 1] }, position: [0, -0.05, 0] },
+    ...[[2.45, 0, 0.05, 1.05], [-2.45, 0, 0.05, 1.05], [0, 1.05, 2.5, 0.05], [0, -1.05, 2.5, 0.05]].map(([x, z, hx, hz], i) => ({ id: `wall-${i}`, mode: 'static', shape: { kind: 'box', half: [hx, 0.12, hz] }, position: [x, 0.1, z] })),
+    { id: 'ramp', mode: 'static', shape: { kind: 'box', half: [0.9, 0.03, 0.6] }, position: [-1.2, 0.5, 0], orientation: q },
+    { id: 'post', mode: 'static', shape: { kind: 'box', half: [0.05, 0.3, 0.05] }, position: [0.9, 0.3, 0] },
+    { id: 'paddle', mode: 'dynamic', mass: 4, shape: { kind: 'box', half: [0.5, 0.08, 0.05] }, position: [0.9, 0.18, 0] },
+    ...[0, 1, 2].map((i) => ({ id: `ball-${i}`, mode: 'dynamic', mass: 0.5, restitution: 0.4, shape: { kind: 'sphere', radius: 0.12 }, position: [-1.9 + 0.3 * i, 1.2 + 0.1 * i, -0.2 + 0.2 * i] })),
+    { id: 'block', mode: 'dynamic', mass: 0.8, friction: 0.2, shape: { kind: 'box', half: [0.12, 0.12, 0.12] }, position: [-1.4, 1.5, 0.3] },
+  ];
+  const moving = bodies.filter((b) => b.mode === 'dynamic');
+  liveScene({
+    id: 'contacts-live', title: 'Live physics: contacts and a motor-driven hinge', ticks: 90, view: ['ISOMETRIC', [0, 0.35, 0], 2.2],
+    config: { bodies, joints: [{ id: 'spindle', kind: 'hinge', a: 'post', b: 'paddle', anchorA: [0, -0.12, 0], anchorB: [0, 0, 0], axis: [0, 1, 0] }] },
+    events: [{ tick: 0, set: { 'spindle.speed': 2.5 } }],
+    inputs: [{ key: 'spindle.speed', min: -6, max: 6 }],
+    drawn: bodies.flatMap((b) => b.shape.kind === 'sphere' ? object(b.id, 'SPHERE', [um(b.shape.radius), 24], b.position, M.redPaint)
+      : box(b.id, b.shape.half, b.position, b.mode === 'static' ? M.steel : M.bluePaint, null, [0, 0, b.orientation ? (tilt * 180) / Math.PI : 0])),
+    names: Object.fromEntries(moving.map((b) => [b.id, b.id])), tolerance: { positionTolerance: 0.01, angleTolerance: 3 },
+    round: moving.filter((b) => b.shape.kind === 'sphere').map((b) => b.id),
+  });
+}
+
 /* ------------------------------------------------------------------ compile and check the bytes */
+// The live scenes first: they are what this demonstration is for.
+scenes.unshift(...scenes.splice(-2));
+const digest = (b) => createHash('sha256').update(b).digest('hex');
 const lesson = {
   schemaVersion: 1,
+  assets: physicsAssets.map((a) => ({ id: a.id, kind: 9, sha256: digest(a.bytes), sizeBytes: a.bytes.length, mime: 'application/vnd.vession.physics1+json', width: 0, height: 0, durationTicks: a.ticks, alt: 'live physics world' })),
   metadata: { lessonId: 'ad03-ad04', revision: 1, title: 'Bodies, a car and two machines', locale: 'en-IN', classLevel: 9, subject: 'Pure 3D lesson', chapter: 'Motion', division: 'A',
     objectives: ['See contact, joints, a car and two machines move'], sourceRefs: ['Original scenes; recorded bounded simulation with illustrative parameters, not engineering data.'], layout: 0 },
   main: scenes.map((s) => s.id), scenes: scenes.map((s) => ({ id: s.id, title: s.title, durationTicks: s.ticks, view: [1280, 720], events: s.events })), questions: [], simulations: [], narration: [],
@@ -293,9 +378,11 @@ scenes.forEach((s, n) => {
 });
 
 const dir = new URL('../../local/audio/export/ad03-ad04/', import.meta.url);
+await rm(dir, { recursive: true, force: true });
 await mkdir(new URL('assets/', dir), { recursive: true });
+for (const a of physicsAssets) await writeFile(new URL(`assets/${digest(a.bytes)}`, dir), a.bytes);
 await writeFile(new URL('lesson.ves', dir), out.bytes);
-await writeFile(new URL('manifest.json', dir), JSON.stringify({ assets: [] }));
+await writeFile(new URL('manifest.json', dir), JSON.stringify({ assets: physicsAssets.map((a, i) => ({ id: i + 1, sha256: digest(a.bytes), sizeBytes: a.bytes.length })) }));
 console.table(report);
 console.log(`wrote local/audio/export/ad03-ad04/lesson.ves ${out.bytes.length} B, ${scenes.length} scenes`);
 if (failures.length) { console.error(`FAILED: ${failures.join(', ')}`); process.exit(1); }

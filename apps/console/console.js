@@ -175,7 +175,7 @@ async function api(path, body) {
     throw new Error(message);
   }
   const [route] = path.split('?', 1);
-  return route === '/api/shot' || route === '/api/output' || route.startsWith('/api/image-asset') ? response.blob() : response.json();
+  return route === '/api/shot' || route === '/api/output' || route.startsWith('/api/image-asset') || route.startsWith('/api/bundle') ? response.blob() : response.json();
 }
 
 function dlgSay(text, kind = '') {
@@ -292,6 +292,33 @@ function groupPlayerControls() {
   // Footer: the controls live in the dialog footer, not over the board. Moved, so listeners survive.
   $('win-foot').replaceChildren(controls);
 }
+/** Sliders for the values a live world on screen lets the viewer set (ADR 0104, 0120). Native range inputs, so the keyboard works. */
+function liveControls() {
+  const host = $('player'), box = document.createElement('div');
+  box.className = 'pc-group pc-live';
+  box.setAttribute('role', 'group');
+  box.setAttribute('aria-label', 'Live controls');
+  $('win-foot').append(box);
+  const player = state.player;
+  const refresh = () => {
+    if (state.player !== player) return;
+    box.replaceChildren(...player.coupledInputs().map(({ key, min, max }) => {
+      const label = document.createElement('label'), slider = document.createElement('input'), value = document.createElement('output');
+      slider.type = 'range'; slider.min = String(min); slider.max = String(max); slider.step = String((max - min) / 20);
+      slider.value = String(Math.max(min, Math.min(max, 0)));
+      value.textContent = slider.value;
+      slider.addEventListener('input', () => {
+        const result = player.setCoupledInput(key, Number(slider.value));
+        value.textContent = result.ok ? slider.value : result.reason;
+      });
+      label.append(key, slider, value);
+      return label;
+    }));
+  };
+  host.addEventListener('coupledready', refresh);
+  host.addEventListener('scenechange', () => box.replaceChildren());
+}
+
 function clearPreview() {
   state.player?.destroy();
   state.player = null;
@@ -320,14 +347,20 @@ async function mountPreview(lesson, options = {}, bundle = null) {
   const needs = new Set(lesson.metadata?.requiredCapabilities ?? []);
   const modules = {
     ...(needs.has('deformcache1') ? { loadDeform: runtimeModule('deform') } : {}),
-    ...(needs.has('cloth1') ? { loadCloth: runtimeModule('cloth') } : {}),
+    // A desktop window gets the desktop budgets; the narrow default would refuse a second live cloth.
+    ...(needs.has('cloth1') ? { loadCloth: runtimeModule('cloth'), ...(window.innerWidth >= 1024 ? { clothProfile: 'desktop' } : {}) } : {}),
     ...(needs.has('particles1') ? { loadParticles: runtimeModule('particles') } : {}),
     ...(needs.has('coupling1') ? { loadCoupling: runtimeModule('coupling') } : {}),
     ...(needs.has('regions1') ? { loadRegions: runtimeModule('regions') } : {}),
+    // Rapier and the model decoders are large: each is imported only for a lesson that declares its capability.
+    ...(needs.has('physics1') ? { loadPhysics: runtimeModule('physics'), loadRapier: () => import('@dimforge/rapier3d-deterministic-compat') } : {}),
+    ...(needs.has('meshopt1') ? { loadMeshopt: async () => (await import('meshoptimizer')).MeshoptDecoder } : {}),
+    ...(needs.has('ktx2tex1') ? { ktx2TranscoderPath: '/node_modules/three/examples/jsm/libs/basis/' } : {}),
   };
   state.player = mountPlayer($('player'), lesson, { ...modules, resolveImageAsset, resolveModelAsset: resolveImageAsset, ...options, annotation: true, loadGpu: () => import('@vession/gpu3d'), fullscreenTarget: playerWindow });
   state.previewBundle = bundle;
   groupPlayerControls();
+  if (needs.has('physics1') || needs.has('coupling1')) liveControls();
   $('preview-empty').hidden = true;
   $('open-player').disabled = false;
   openPlayer();
@@ -1137,9 +1170,21 @@ for (const [id, kind, extension] of [['dl-ves', 'ves', 'ves'], ['dl-manifest', '
 $('shot-pick').addEventListener('change', () => { showShot().catch((error) => problem(error.message)); });
 window.addEventListener('pagehide', () => state.player?.destroy(), { once: true });
 
-// Entry points used by the About page: "/?demo=1" runs the motion demo, legacy brief links open Create.
-// Only these fixed values are read from the URL; no path or lesson name is ever taken from it.
+// Entry points: "/?demo=1" runs the motion demo (About page); "/?bundle=name" plays a locally exported bundle (the showcase page).
+// A bundle name is a bare folder name under local/audio/export, checked again by the server; no path is ever taken from the URL.
+async function playBundle(name) {
+  const lesson = decodeLessonStrict(new Uint8Array(await (await api(`/api/bundle?name=${encodeURIComponent(name)}`)).arrayBuffer()));
+  const resolveAudioAsset = async (id) => {
+    const asset = lesson.assets.find((a) => a.id === id);
+    if (!asset) return null;
+    const sha = Array.from(asset.sha256, (b) => b.toString(16).padStart(2, '0')).join('');
+    return new Uint8Array(await (await api(`/api/image-asset?sha=${sha}`)).arrayBuffer());
+  };
+  await mountPreview(lesson, lesson.assets.some((a) => a.kind === 2) ? { resolveAudioAsset } : {});
+}
 async function followEntryLink() {
+  const bundle = new URLSearchParams(location.search).get('bundle');
+  if (bundle && /^[A-Za-z0-9._-]{1,64}$/.test(bundle)) { await playBundle(bundle); return; }
   if (new URLSearchParams(location.search).get('demo') !== '1') return;
   history.replaceState(null, '', location.pathname + location.hash);
   const refs = [...$('lessons').options].map((option) => option.value);

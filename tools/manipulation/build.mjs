@@ -3,7 +3,7 @@
 //   npm run demo  (or open local/manipulation/lesson.ves with local/manipulation/assets in the Console)
 // Records used for planning are SYNTHETIC and approved only inside a temporary store; new action records are written as private DRAFTS.
 import { createHash } from 'node:crypto';
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { NodeIO } from '@gltf-transform/core';
 import { ALL_EXTENSIONS } from '@gltf-transform/extensions';
@@ -215,6 +215,22 @@ const out = compile(JSON.stringify(source));
 if (!out.bytes) throw new Error(out.diagnostics.filter((d) => d.severity === 'error').slice(0, 5).map((d) => `${d.path ?? ''} ${d.message}`).join('\n'));
 writeFileSync(`${OUT}/demo.json`, JSON.stringify(source));
 writeFileSync(`${OUT}/lesson.ves`, out.bytes);
+
+// ---------- the two showcase bundles: the same checked scenes, played separately ----------
+const files = new Map([[sha(glb), glb], [robot.asset.sha256, robot.asset.bytes]]);
+function bundle(name, title, ids, assets, plan) {
+  const part = { ...source, metadata: { ...source.metadata, lessonId: name, title }, main: ids, scenes: scenes.filter((x) => ids.includes(x.id)), assets, actionPlan: plan };
+  const built = compile(JSON.stringify(part));
+  if (!built.bytes) throw new Error(built.diagnostics.filter((d) => d.severity === 'error').slice(0, 5).map((d) => `${d.path ?? ''} ${d.message}`).join('; '));
+  const dir = `local/audio/export/${name}`;
+  rmSync(dir, { recursive: true, force: true }); mkdirSync(`${dir}/assets`, { recursive: true });
+  writeFileSync(`${dir}/lesson.ves`, built.bytes);
+  for (const a of assets) writeFileSync(`${dir}/assets/${a.sha256}`, files.get(a.sha256));
+  writeFileSync(`${dir}/manifest.json`, JSON.stringify({ assets: assets.map((a, i) => ({ id: i + 1, sha256: a.sha256, sizeBytes: a.sizeBytes })) }));
+  console.log(name, built.bytes.length, 'B');
+}
+bundle('ad07-cube', 'A person solves a scrambled cube', ['cube'], [source.assets[0]], { ...actionPlan, maxTick: cubeTicks, actions: cubeActions });
+bundle('ad07-handling', 'A person and a robot handle objects', ['room', 'robot'], source.assets, { ...actionPlan, maxTick: roomTicks, actions: roomActions });
 
 // ---------- private DRAFT records for the reusable actions (never approved here) ----------
 mkdirSync('local/intelligence', { recursive: true });

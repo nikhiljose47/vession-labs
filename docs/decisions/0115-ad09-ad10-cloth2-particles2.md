@@ -14,8 +14,8 @@ Status: decisions by KAI 2026-12-07; implemented, experimental. Extends ADR 0090
 - **Baked media:** the existing VDC1 cache, produced here by Blender's Ocean modifier. No new asset type. No WebGPU; the 1200 particle budget is unchanged.
 
 ## Limits
-Material, flame and water values are visual tuning, not measurements or simulation. The cap can be exceeded briefly while pins travel to their first pose (about
-1.18 seen on cotton), and more if a collider overlaps a held pin. Capsules keep their authored orientation. Colliders are static. A bone-following cloth object
+Material, flame and water values are visual tuning, not measurements or simulation. With a cap, held pins share one travel fraction and the safeguard repeats up to 30 extra rounds (amended 2026-12-07): the
+bone-following cotton towel measures 1.102 to 1.106 against a 1.10 cap (was 1.15 to 1.18). A collider overlapping a held pin can still exceed it. Capsules keep their authored orientation. Colliders are static. A bone-following cloth object
 must not be turned or scaled. Cloth still runs at most 10 s and has no self-collision. No new tests.
 
 ## Evidence

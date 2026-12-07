@@ -60,7 +60,8 @@
     "meshopt1",
     "ktx2tex1",
     "cloth2",
-    "particles2"
+    "particles2",
+    "physics1"
   ],
   "mandatory": [
     "core2d",

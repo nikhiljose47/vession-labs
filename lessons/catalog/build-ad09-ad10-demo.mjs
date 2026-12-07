@@ -12,7 +12,7 @@ import { jointPoint, readBoneModel } from '../../packages/runtime/dist/particles
 import { bakeClothCache, clothConfigFor, parseClothSpec, CLOTH_PROFILES, LiveClothRegistry } from '../../packages/runtime/dist/cloth/index.js';
 import { clothPenetrationTolerance } from '../../packages/runtime/dist/world/index.js';
 import { decodeLessonStrict } from '../../packages/codec/dist/index.js';
-import { planRuntime } from '../../packages/runtime/dist/index.js';
+import { planRuntime, stateAtTick } from '../../packages/runtime/dist/index.js';
 import { CLOTH2_MIME, PARTICLES2_MIME } from '../../packages/protocol/dist/index.js';
 import { rigToGlb } from '../../tools/build/dist/character/glb.js';
 import { clearedFor } from '../../tools/build/dist/foundation/action-proof.js';
@@ -74,12 +74,15 @@ const blender = process.env.BLENDER ?? 'C:/Program Files/Blender Foundation/Blen
 execFileSync(blender, ['-b', '-P', 'lessons/catalog/bake-ocean-blender.py', '--', 'local/ad09-ad10/ocean.bin'], { stdio: 'pipe' });
 const raw = await readFile('local/ad09-ad10/ocean.bin');
 const bytes = raw.buffer.slice(raw.byteOffset, raw.byteOffset + raw.byteLength);
-const [vertexCount, indexCount, frameCount] = new Uint32Array(bytes, 0, 3);
+const [vertexCount, indexCount, bakedFrames] = new Uint32Array(bytes, 0, 3);
 const indices = new Uint16Array(bytes, 12, indexCount);
-const positions = new Float32Array(bytes, 12 + ((indexCount * 2 + 3) & ~3), frameCount * vertexCount * 3);
+const baked = new Float32Array(bytes, 12 + ((indexCount * 2 + 3) & ~3), bakedFrames * vertexCount * 3);
+// the bake is shorter than the scene: play it forward and back (no jump) until the scene ends (10 samples per second, one per tick)
+const frameCount = 101, stride = vertexCount * 3, positions = new Float32Array(frameCount * stride);
+for (let f = 0; f < frameCount; f++) { const k = f % (2 * (bakedFrames - 1)), from = k < bakedFrames ? k : 2 * (bakedFrames - 1) - k; positions.set(baked.subarray(from * stride, (from + 1) * stride), f * stride); }
 const lo = [Infinity, Infinity, Infinity], hi = [-Infinity, -Infinity, -Infinity];
 for (let i = 0; i < positions.length; i++) { lo[i % 3] = Math.min(lo[i % 3], positions[i]); hi[i % 3] = Math.max(hi[i % 3], positions[i]); }
-const OCEAN_TICKS = (frameCount - 1);
+const OCEAN_TICKS = frameCount - 1;
 const ocean = encodeDeformCache({ version: 1, meshId: 'ocean', assetRevision: 'ad10-ocean-1', vertexCount, indexCount, frameCount, sampleRateHz: 10, units: 'm', coordinateSystem: 'object-local-y-up-right-handed', interpolation: 'linear',
   bounds: [...lo.map((v) => v - 1e-3), ...hi.map((v) => v + 1e-3)], params: {}, appearance: { material: 'water-illustration' }, physical: { approximate: true, note: 'baked ocean-spectrum surface; not a fluid simulation' }, recipe: 'blender-ocean-modifier seed 7 40x40' }, indices, positions);
 
@@ -115,7 +118,7 @@ const files = [
   { id: 'flame', kind: 7, mime: PARTICLES2_MIME, bytes: particles([{ id: 'flame', effect: 'flame', seed: 17, interactive: true }]) },
 ];
 stage.push(v4('towelmesh', 2, [0, 0, 0], triangles), mat('towelmesh', MATERIALS_3D.redPaint), v4('sheetmesh', 3, [0, 0, 0], triangles), mat('sheetmesh', MATERIALS_3D.redPaint),
-  v4('oceanmesh', 5, [-0.9, 0.16, 0.95], indexCount / 3), mat('oceanmesh', MATERIALS_3D.steel),
+  v4('oceanmesh', 5, [-0.9, 0.16, 0.95], indexCount / 3), mat('oceanmesh', { preset: 'PAINT', rgb: 0x2f7fd0, finish: [200, 200, 1000] }),
   v4('nozzle', 6, NOZZLE, 4), v4('vent', 7, CHIMNEY, 4), v4('flamebase', 8, BURNER, 4));
 
 const spin = (id, tick) => ({ tick, op: 'SPATIAL_TRACK', id, track: 'SPIN', duration: Math.round(PACING.duration / SPEED), params: [0, 0, 1000, Math.round((-total / 2 / (Math.round(PACING.duration / SPEED) * 0.1) / 6) * 1000)] });
@@ -123,7 +126,7 @@ const label = (id, text) => ({ tick: 0, op: 'SPATIAL_LABEL', id, text, duration:
 const events = [viewCamera('CLOSE_UP', [0, 0.85, 0.4], 2.1), ...lightingPreset('whiteStudio').events, ...stage,
   { tick: 0, op: 'SPATIAL_TRACK', id: 'person', track: 'CLIP', duration: END, params: [0, Math.round(1000 * SPEED), 0, 0] },
   spin('wheel', Math.round(PACING.turnTicks[0] / SPEED)), spin('wheel2', Math.round(PACING.turnTicks[1] / SPEED)),
-  label('pipe', 'Valve opens the spray (illustration)'), label('burner', 'Flame (illustration)'), label('floor', 'Cloth, rubber sheet and baked water: approximations')].sort((x, y) => x.tick - y.tick);
+  label('pipe', 'Valve opens the spray (illustration)'), label('burner', 'Flame (illustration)'), label('oceanmesh', 'Baked water. Cloth and rubber too: approximations')].sort((x, y) => x.tick - y.tick);
 
 const source = { schemaVersion: 1, metadata: { lessonId: NAME, revision: 1, title: 'Cloth, rubber and effects', locale: 'en-IN', classLevel: 9, subject: 'Pure 3D lesson', chapter: 'Materials and media', division: 'A', objectives: ['See how fabric, a rubber sheet and visual effects respond to moving parts (an illustration)'], sourceRefs: ['Original schematic scene; illustrative cloth and effects, not a measurement or fluid simulation.'], layout: 0 },
   main: ['s'], scenes: [{ id: 's', title: 'Cloth and effects', durationTicks: END, view: [1280, 720], events }], questions: [], simulations: [], narration: [],
@@ -139,6 +142,19 @@ const plan = planRuntime(decodeLessonStrict(out.bytes));
 console.log(NAME, JSON.stringify({ lessonBytes: out.bytes.length, assetBytes: files.map((f) => f.bytes.length), modules: plan.modules, capabilities: plan.capabilities }));
 
 // ---- measured error: worst stretch and penetration over the whole timeline, every profile ----
+// The towel follows the forearm bones, so it is measured against the compiled scene. Its cap is the cotton 1.10.
+const decoded = decodeLessonStrict(out.bytes);
+for (const profile of Object.keys(CLOTH_PROFILES)) {
+  const reg = new LiveClothRegistry(profile); reg.bind(2, parseClothSpec(towelBytes)); reg.bindModel(1, glb.bytes);
+  const over = []; let worst = 0, pen = 0;
+  for (let t = 0; t <= END; t++) {
+    reg.setScene(stateAtTick(decoded, decoded.scenes[0].id, Math.min(t, END - 1)).spatial, decoded.scenes[0].id);
+    reg.sample(2, t);
+    const e = 1 + reg.stats(2).maxElongation; worst = Math.max(worst, e); pen = Math.max(pen, reg.stats(2).maxPenetration); if (e > 1.1005) over.push(t);
+  }
+  console.log(profile, 'towel', JSON.stringify({ maxEdgeRatio: +worst.toFixed(3), cap: 1.1, maxPenetrationM: +pen.toFixed(4), ticksOverCap: over.length, first: over[0], last: over.at(-1) }));
+  reg.dispose();
+}
 for (const profile of Object.keys(CLOTH_PROFILES)) {
   for (const [asset, spec] of [[3, parseClothSpec(sheetBytes)]]) {
     const reg = new LiveClothRegistry(profile); reg.bind(asset, spec);

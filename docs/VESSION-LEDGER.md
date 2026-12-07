@@ -302,3 +302,36 @@ Merged into `main` (pushed 95d6dd0): `ad09-ad10` eba793a, `ad16-ad18` 2674f78, `
 `x-workshop` then gained a forearm towel that follows the arm bones (`cloth2`), and version 2 particles (spray bounces in its tray; smoke has an authored wind and swirl, not driven by the fan): 231 s, 14 scenes, `.ves` 142,711 B.
 
 AD20 on ea5ee73 packages: Angular 20 host 7/7; cold 2D and basic 3D module sets unchanged. The video export of `x-workshop` first failed at the coupled scene because the export page loaded no coupling module; `tools/video/export.mjs` now loads it and waits for it. Private preview then written: 720p, 24 fps, 231.00 s, silent, 43,005,924 bytes, captured in 208.6 s. Eight spot frames viewed; the towel is nearly edge-on in some of them. Full human review, distribution export, devices, SSR render, `npm audit` NOT RUN. After 95d6dd0 only lint was re-run, not the full check.
+
+## Advanced final integration (2026-12-07, experimental)
+
+All Advanced branches are in `main` (merge 67b8779). Then: live Rapier physics in native playback (`physics1`, asset kind 9, ADR 0120); Console decoders, live sliders and `/showcase/`; cotton cap tightened (ADR 0115, 1.102 to 1.106 against 1.10); workshop gained a live cart (234 s, 14 scenes); seven demonstrations with silent private preview videos (`node lessons/catalog/build-advanced-showcase.mjs`).
+
+Verified: headless Chrome/Edge on one laptop GPU, 7 demonstrations (about 60 animation frames/s, no page errors); workshop on software WebGL about 4 frames/s, so the earlier 1 frame/s is a software-rendering figure; clean Angular 20 consumer from packed tarballs, production build and server render, 14/14; region, cloth, particle and coupling browser proofs pass; focused tests (physics 4, cloth 7, schema 12), lint, boundary audit, catalog and registry checks.
+
+**NOT RUN: the consolidated `npm run check` on this tree.** It was started once and stopped by the harness for low memory during typecheck. Not pushed until it passes. Also NOT RUN: devices, touch, screen readers, human review, listening review, live AI provider, successful distribution export, `npm audit`.
+
+Open: KTX2 textures are not drawn under the Console's security policy (Three.js transcoder needs `unsafe-eval`; owner decision). Grounded generation evidence uses synthetic records and an agent-written reply.
+
+| Task | Implementation | Verification | Remaining |
+|---|---|---|---|
+| AD01 | COMPLETE | PARTIAL | check on the final tree |
+| AD02 | PARTIAL | PARTIAL (production route and refusal proofs pass) | one frozen contract record |
+| AD03 | COMPLETE | PARTIAL | devices, human review |
+| AD04 | PARTIAL | PARTIAL | vehicle anchors not yet used by AD07 or AD12 |
+| AD05 | COMPLETE | PARTIAL | tests owed, mobile variants, human review |
+| AD06 | PARTIAL | PARTIAL | flat ground, no climbing, tests owed |
+| AD07 | COMPLETE | PARTIAL | devices, human review |
+| AD08 | PARTIAL | PARTIAL | reviewed capture workflow, hands |
+| AD09 | PARTIAL | PARTIAL | cap exceeded by under 1%, devices |
+| AD10 | COMPLETE | PARTIAL | sphere/kill/stop colliders not exercised |
+| AD11 | PARTIAL | PARTIAL | asset approval, device budgets |
+| AD12 | PARTIAL | PARTIAL | no agent avoidance, tests owed |
+| AD13 | PARTIAL | PARTIAL | KTX2 in the Console, memory and decode measurements |
+| AD14 | PARTIAL | PARTIAL | no real approved data |
+| AD15 | PARTIAL | PARTIAL | real contributors |
+| AD16 | PARTIAL | PARTIAL | real records, live provider |
+| AD17 | COMPLETE (synthetic harness) | PARTIAL | real data |
+| AD18 | PARTIAL | PARTIAL (refusals pass) | successful distribution export, listening review |
+| AD19 | COMPLETE | PARTIAL | human review |
+| AD20 | PARTIAL | NOT RUN (final check) | check, push, devices |

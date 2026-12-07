@@ -21,6 +21,11 @@ export interface BonePose { bones: Record<string, [number, number, number, numbe
 /** A model a lesson will show, so it can be fetched and parsed before its first appearance. */
 export interface ModelRequest { asset: number; triangles: number; textured: boolean; /** Declared joint count of a skinned model (`MODEL` version 3). */ joints?: number }
 
+const KTX2_DEADLINE_MS = 20_000;
+const withDeadline = <T>(work: Promise<T>, ms: number, message: string): Promise<T> => new Promise((resolve, reject) => {
+  const timer = setTimeout(() => reject(new Error(message)), ms);
+  work.then(resolve, reject).finally(() => clearTimeout(timer));
+});
 const trianglesOf = (g: BufferGeometry): number => (g.index ? g.index.count : (g.getAttribute('position')?.count ?? 0)) / 3;
 const materialsOf = (mesh: Mesh): Material[] => (Array.isArray(mesh.material) ? mesh.material : [mesh.material]);
 const hasTexture = (m: Material): boolean => Object.values(m).some((v) => typeof v === 'object' && v !== null && (v as { isTexture?: boolean }).isTexture === true);
@@ -164,7 +169,8 @@ export class ModelLibrary {
         const buffer = bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer;
         const loader = new GLTFLoader();
         if (ktx2) loader.setKTX2Loader(await this.transcoder());
-        const gltf = await loader.parseAsync(buffer, '');
+        // A transcoder that cannot start never answers (a Content-Security-Policy without 'unsafe-eval' blocks Three.js's Basis build), so the wait is bounded.
+        const gltf = await (ktx2 ? withDeadline(loader.parseAsync(buffer, ''), KTX2_DEADLINE_MS, 'the compressed texture decoder did not answer (is it blocked by the page security policy?)') : loader.parseAsync(buffer, ''));
         // GLTFLoader keeps going when a texture fails; a model that would lose its surface is refused instead.
         if (ktx2) for (let i = 0; i < (gltf.parser.json.textures?.length ?? 0); i++) if (!(await gltf.parser.getDependency('texture', i))) throw new Error('a compressed texture could not be decoded');
         let triangles = 0;

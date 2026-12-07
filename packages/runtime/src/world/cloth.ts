@@ -39,7 +39,7 @@ export const CLOTH_V2_MATERIALS: readonly string[] = ['elastic-fabric', 'rubber'
 export const CLOTH_STRETCH_CAPS: Readonly<Record<string, number>> = { cotton: 1.1, silk: 1.12, canvas: 1.05, 'elastic-fabric': 1.5, rubber: 1.8 };
 /** Penetration target in metres: 5 mm at metre scale, proportionally less for a sheet smaller than 1 m. */
 export const clothPenetrationTolerance = (width: number, depth: number): number => 0.005 * Math.min(1, Math.max(width, depth));
-const CAP_PASSES = 8;
+const CAP_PASSES = 8, CAP_EXTRA_ROUNDS = 30;
 export interface ClothPinSpec {
   /** canonical short id; the world id is `${meshId}:${id}` */ id: string;
   /** rest-state location on the grid, 0..1 along width (u) and depth (v); snaps to the nearest node, so every quality variant keeps the same anchor */ u: number; v: number;
@@ -263,14 +263,19 @@ export function clothAdapter(config: ClothConfig): ClothAdapter {
           }
         }
       };
+      // Cap and collisions disagree where a collider lifts a held row. They take turns, only while an edge is still over the cap, and the last
+      // word is the collision projection.
+      const over = (): boolean => { for (let c = 0; c < nStretch; c++) { const a = A[c]! * 3, b = B[c]! * 3; if (Math.hypot(x[a]! - x[b]!, x[a + 1]! - x[b + 1]!, x[a + 2]! - x[b + 2]!) > L[c]! * (cap + 0.002)) return true; } return false; };
+      for (let round = 0; round === 0 || (round <= CAP_EXTRA_ROUNDS && over()); round++) {
       tether();
-      for (let pass = 0; pass < CAP_PASSES; pass++) for (let k = 0; k < nStretch; k++) {
+      for (let pass = 0; pass < (round ? 2 : CAP_PASSES); pass++) for (let k = 0; k < nStretch; k++) {
         const c = pass % 2 ? nStretch - 1 - k : k; const a = A[c]!, b = B[c]!; const ox = x[a * 3]! - x[b * 3]!, oy = x[a * 3 + 1]! - x[b * 3 + 1]!, oz = x[a * 3 + 2]! - x[b * 3 + 2]!; const d = Math.hypot(ox, oy, oz); const max = L[c]! * cap; if (d <= max) continue;
         const wa = held(a) ? 0 : invM[a]!, wb = held(b) ? 0 : invM[b]!; const w = wa + wb; if (w === 0) continue;
         const s = (max - d) / d / w;
         x[a * 3]! += wa * s * ox; x[a * 3 + 1]! += wa * s * oy; x[a * 3 + 2]! += wa * s * oz; x[b * 3]! -= wb * s * ox; x[b * 3 + 1]! -= wb * s * oy; x[b * 3 + 2]! -= wb * s * oz;
       }
       for (let ci = 0; ci < cols.length; ci++) for (let n = 0; n < N; n++) { if (held(n)) continue; collide(cols[ci]!, n, cd[ci]!, false); }
+      }
     }
     let ms = 0; for (let o = 0; o < N * 3; o += 3) { v[o] = (x[o]! - prev[o]!) / h; v[o + 1] = (x[o + 1]! - prev[o + 1]!) / h; v[o + 2] = (x[o + 2]! - prev[o + 2]!) / h; ms = Math.max(ms, Math.hypot(v[o]!, v[o + 1]!, v[o + 2]!)); }
     lastMaxSpeed = ms;
@@ -304,7 +309,10 @@ export function clothAdapter(config: ClothConfig): ClothAdapter {
     }
     // a pin travels toward its commanded target at no more than maxPinSpeed; `target` is where it is commanded to be now
     tgtCol.forEach((t, i) => { const a = cols[i]!.c; const d = Math.hypot(t[0] - a[0], t[1] - a[1], t[2] - a[2]); if (d > pinStep) { const k = pinStep / d; t[0] = a[0] + (t[0] - a[0]) * k; t[1] = a[1] + (t[1] - a[1]) * k; t[2] = a[2] + (t[2] - a[2]) * k; } });
-    tgtPin.forEach((t, i) => { const a = pins[i]!.target; const d = Math.hypot(t[0] - a[0], t[1] - a[1], t[2] - a[2]); if (d > pinStep) { const k = pinStep / d; t[0] = a[0] + (t[0] - a[0]) * k; t[1] = a[1] + (t[1] - a[1]) * k; t[2] = a[2] + (t[2] - a[2]) * k; } });
+    // With a length cap the held pins share one travel fraction: pins arriving separately would be further apart on the way than the cloth between
+    // them may stretch. Linear motion with one fraction never exceeds the larger of the start and end separations.
+    const farthest = cap ? Math.max(0, ...tgtPin.map((t, i) => (pins[i]!.on ? Math.hypot(t[0] - pins[i]!.target[0], t[1] - pins[i]!.target[1], t[2] - pins[i]!.target[2]) : 0))) : 0;
+    tgtPin.forEach((t, i) => { const a = pins[i]!.target; const d = cap && pins[i]!.on ? farthest : Math.hypot(t[0] - a[0], t[1] - a[1], t[2] - a[2]); if (d > pinStep) { const k = pinStep / d;t[0] = a[0] + (t[0] - a[0]) * k; t[1] = a[1] + (t[1] - a[1]) * k; t[2] = a[2] + (t[2] - a[2]) * k; } });
     for (let i = 0; i < cols.length; i++) cols[i]!.c0 = [...cols[i]!.c] as V3;
     stepNo++;
     for (let s = 0; s < sub; s++) substep(s, tgtPin, tgtCol);

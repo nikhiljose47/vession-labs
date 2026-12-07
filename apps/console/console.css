@@ -63,6 +63,9 @@ dialog.win::backdrop{background:rgba(15,25,45,.35)}
 /* Controls live in the dialog footer; icon-only buttons, labels in tooltips */
 .win-foot{flex-shrink:0;border-top:1px solid var(--border);background:var(--bg)}
 .win-foot:empty{display:none}
+.win-foot .pc-live{flex-wrap:wrap;gap:6px 14px;padding:0 10px 6px;font-size:var(--fs-sm)}
+.win-foot .pc-live:empty{display:none}
+.win-foot .pc-live label{margin:0;display:flex;align-items:center;gap:4px}
 .win-foot .vp-controls{margin:0;padding:6px 10px;display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center}
 .win-foot .pc-group{display:flex;align-items:center;gap:3px}
 .win-foot .pc-group:first-child{flex:1 1 100%}

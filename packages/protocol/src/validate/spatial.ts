@@ -110,7 +110,7 @@ export class SpatialSceneChecker {
       if (!problem && spec.id === SpatialGenerator.MODEL) {
         const asset = this.ctx.asset((params as number[])[0]);
         const wanted = version === 4 ? AssetKind.DEFORM : AssetKind.MODEL;
-        if (!asset || (asset.kind !== wanted && !(version === 4 && (asset.kind === AssetKind.CLOTH || asset.kind === AssetKind.PARTICLES || asset.kind === AssetKind.COUPLING)))) { this.err('REFERENCE_INVALID', at(3), version === 4 ? 'MODEL version 4 needs a deformation cache asset (kind 4) a cloth spec asset (kind 5) or a particle declaration (kind 7) from the lesson asset table' : 'MODEL needs a model asset (kind 3) from the lesson asset table'); paramsOk = false; }
+        if (!asset || (asset.kind !== wanted && !(version === 4 && (asset.kind === AssetKind.CLOTH || asset.kind === AssetKind.PARTICLES || asset.kind === AssetKind.COUPLING || asset.kind === AssetKind.PHYSICS)))) { this.err('REFERENCE_INVALID', at(3), version === 4 ? 'MODEL version 4 needs a deformation cache asset (kind 4) a cloth spec asset (kind 5) or a particle, coupling or physics declaration (kinds 7 to 9) from the lesson asset table' : 'MODEL needs a model asset (kind 3) from the lesson asset table'); paramsOk = false; }
       }
     }
 

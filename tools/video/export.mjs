@@ -218,7 +218,7 @@ html,body{margin:0;padding:0;width:${width}px;height:${height}px;overflow:hidden
 *{transition:none!important;animation:none!important;caret-color:transparent}
 ${cinematic ? '[data-vp-interactive],#player :focus,#player :focus-visible{outline:none!important}#player .vp-spatial-ring{display:none!important}#player [data-vp-picked]:not(.vp-demo-pick){stroke:none!important}' : ''}
 </style>
-<script type="importmap">{"imports":{"katex":"/node_modules/katex/dist/katex.mjs","three":"/node_modules/three/build/three.module.js","three/addons/":"/node_modules/three/examples/jsm/","@vession/codec":"/packages/codec/dist/index.js","@vession/player":"/packages/player/dist/index.js","@vession/runtime":"/packages/runtime/dist/index.js","@vession/runtime/spatial":"/packages/runtime/dist/spatial/index.js","@vession/runtime/deform":"/packages/runtime/dist/deform/index.js","@vession/runtime/cloth":"/packages/runtime/dist/cloth/index.js","@vession/runtime/particles":"/packages/runtime/dist/particles/index.js","@vession/runtime/regions":"/packages/runtime/dist/world/regions.js","@vession/runtime/world":"/packages/runtime/dist/world/index.js","@vession/runtime/coupling":"/packages/runtime/dist/coupling/index.js","@vession/protocol":"/packages/protocol/dist/index.js","@vession/gpu3d":"/packages/gpu3d/dist/index.js"}}</script>
+<script type="importmap">{"imports":{"katex":"/node_modules/katex/dist/katex.mjs","three":"/node_modules/three/build/three.module.js","three/addons/":"/node_modules/three/examples/jsm/","@vession/codec":"/packages/codec/dist/index.js","@vession/player":"/packages/player/dist/index.js","@vession/runtime":"/packages/runtime/dist/index.js","@vession/runtime/spatial":"/packages/runtime/dist/spatial/index.js","@vession/runtime/deform":"/packages/runtime/dist/deform/index.js","@vession/runtime/cloth":"/packages/runtime/dist/cloth/index.js","@vession/runtime/particles":"/packages/runtime/dist/particles/index.js","@vession/runtime/regions":"/packages/runtime/dist/world/regions.js","@vession/runtime/world":"/packages/runtime/dist/world/index.js","@vession/runtime/coupling":"/packages/runtime/dist/coupling/index.js","@vession/runtime/physics":"/packages/runtime/dist/physics/index.js","@dimforge/rapier3d-deterministic-compat":"/node_modules/@dimforge/rapier3d-deterministic-compat/dist/rapier.mjs","@vession/protocol":"/packages/protocol/dist/index.js","@vession/runtime/meshopt":"/packages/runtime/dist/spatial/meshopt.js","meshoptimizer":"/node_modules/meshoptimizer/meshopt_decoder.module.js","@vession/gpu3d":"/packages/gpu3d/dist/index.js"}}</script>
 <div id="player"></div><div id="card" hidden></div><div id="pointer" hidden></div><script type="module" src="/page.js"></script>`;
 }
 
@@ -254,7 +254,7 @@ async function start() {
   };
   const player = mountPlayer(host, lesson, { reducedMotion: false, resolveImageAsset: asset, resolveModelAsset: asset, ...(gpu ? { loadGpu } : {}),
     // Optional runtime modules: the player imports one only when this lesson names that kind of asset.
-    loadDeform: () => import('@vession/runtime/deform'), loadCloth: () => import('@vession/runtime/cloth'), clothProfile: 'desktop', loadParticles: () => import('@vession/runtime/particles'), loadCoupling: () => import('@vession/runtime/coupling'), loadRegions: () => import('@vession/runtime/regions'), regionProfile: 'desktop', ...(query.get('clip') === '1' ? { clipSpatialToBoard: true } : {}) });
+    loadDeform: () => import('@vession/runtime/deform'), loadCloth: () => import('@vession/runtime/cloth'), clothProfile: 'desktop', loadParticles: () => import('@vession/runtime/particles'), loadCoupling: () => import('@vession/runtime/coupling'), loadPhysics: () => import('@vession/runtime/physics'), loadRapier: () => import('@dimforge/rapier3d-deterministic-compat'), loadMeshopt: async () => (await import('meshoptimizer')).MeshoptDecoder, ktx2TranscoderPath: '/node_modules/three/examples/jsm/libs/basis/', loadRegions: () => import('@vession/runtime/regions'), regionProfile: 'desktop', ...(query.get('clip') === '1' ? { clipSpatialToBoard: true } : {}) });
   let completed = null;
   host.addEventListener('interaction', (e) => { if (e.detail.how === 'completed') completed = e.detail.interactionId; });
   await document.fonts.ready;
@@ -402,12 +402,13 @@ async function serve(lessonBytes, assets, captions, layout, cinematic, player) {
     if (pathname === '/lesson.ves') return send(200, 'application/octet-stream', lessonBytes);
     const asset = /^\/asset\/(\d+)$/.exec(pathname);
     if (asset) { const bytes = assets.get(Number(asset[1])); return bytes ? send(200, 'application/octet-stream', bytes) : send(404, 'text/plain', 'no'); }
-    if (pathname !== '/node_modules/katex/dist/katex.mjs' && !/^\/node_modules\/three\/(build|examples\/jsm)\/[A-Za-z0-9_./-]+\.js$/.test(pathname)
+    if (pathname !== '/node_modules/katex/dist/katex.mjs' && pathname !== '/node_modules/@dimforge/rapier3d-deterministic-compat/dist/rapier.mjs' && pathname !== '/node_modules/meshoptimizer/meshopt_decoder.module.js'
+      && pathname !== '/node_modules/three/examples/jsm/libs/basis/basis_transcoder.wasm' &&!/^\/node_modules\/three\/(build|examples\/jsm)\/[A-Za-z0-9_./-]+\.js$/.test(pathname)
       && !/^\/packages\/(protocol|codec|runtime|player|gpu3d)\/dist\/[A-Za-z0-9_./-]+\.m?js$/.test(pathname)) return send(404, 'text/plain', 'no');
     const path = resolve(ROOT, pathname.slice(1));
     if (!path.startsWith(resolve(ROOT) + sep) || !existsSync(path)) return send(404, 'text/plain', 'no');
     player.set(pathname, statSync(path).size);
-    response.writeHead(200, { 'Content-Type': 'text/javascript' });
+    response.writeHead(200, { 'Content-Type': pathname.endsWith('.wasm') ? 'application/wasm' : 'text/javascript' });
     createReadStream(path).pipe(response);
   });
   await new Promise((done, fail) => { server.once('error', fail); server.listen(0, '127.0.0.1', done); });

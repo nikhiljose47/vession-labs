@@ -13,6 +13,7 @@ import type * as Regions from '@vession/runtime/regions';
 import type * as Particles from '@vession/runtime/particles';
 import type * as Cloth from '@vession/runtime/cloth';
 import type * as Coupling from '@vession/runtime/coupling';
+import type * as Physics from '@vession/runtime/physics';
 import type { MeshoptDecoderLike } from '@vession/runtime/meshopt';
 import { ensureSimulationModule, ledger, prepareLesson, sampleObject, type GlbModel } from '@vession/runtime';
 import { ObjectType, AssetKind, CLOTH2_MIME, PARTICLES2_MIME, SpatialGenerator, MESHOPT_MIMES, VessionError, type CborValue } from '@vession/protocol';
@@ -123,6 +124,10 @@ export interface PlayerOptions {
   /** Optional lesson-declared coupling (ADR 0104, capability `coupling1`): rigid bodies, arms and a world-coupled cloth, from a verified asset of kind 8
    *  placed by a MODEL version 4 anchor. Absent, the lesson's own authored motion plays and an `asseterror` says the coupled world is not running. */
   loadCoupling?: () => Promise<typeof Coupling>;
+  /** Optional live rigid and vehicle physics (ADR 0120, capability `physics1`): the runtime module and the host's Rapier. Neither is loaded for a
+   *  lesson without a physics asset; without both, the lesson's recorded tracks play. Needs `resolveModelAsset`. */
+  loadPhysics?: () => Promise<typeof Physics>;
+  loadRapier?: () => Promise<unknown>;
   /** Optional region streaming (ADR 0100, capability `regions1`): only the current region's models and its neighbours' are fetched, at a level of detail
    *  that fits `regionProfile`, through `resolveModelAsset` and verified against the lesson's SHA-256. Absent, every model of the lesson loads as usual. */
   loadRegions?: () => Promise<typeof Regions>;
@@ -204,8 +209,10 @@ export class VessionPlayer {
   private readonly loadParticles: PlayerOptions['loadParticles'];
   private particles: Particles.LiveParticleRegistry | null = null;
   private readonly loadCoupling: PlayerOptions['loadCoupling'];
+  private loadPhysics: PlayerOptions['loadPhysics'];
+  private loadRapier: PlayerOptions['loadRapier'];
   /** The one coupled world of the scene on screen; released when the scene changes. */
-  private coupling: { sceneId: PlaybackFrame['sceneId']; world: Coupling.LessonCoupling | null; reported: boolean; /** releases already announced, so replaying them is silent */ announced: Set<string> } | null = null;
+  private coupling: { sceneId: PlaybackFrame['sceneId']; world: Coupling.LessonCoupling | Physics.LessonPhysics | null; reported: boolean; /** releases already announced, so replaying them is silent */ announced: Set<string> } | null = null;
   private readonly particleState = new Map<number, 'loading' | 'ready' | 'failed'>();
   private readonly mediaSource: Pick<Particles.LiveParticleRegistry, 'owns' | 'groupsAt'> = {
     owns: (a) => this.particles?.owns(a) ?? false,
@@ -307,7 +314,7 @@ export class VessionPlayer {
       cancelFrame: (handle) => win.cancelAnimationFrame(handle),
     };
     this.controller = new PlaybackController(lesson);
-    this.modelResolver = options.resolveModelAsset; this.loadDeform = options.loadDeform; this.loadCloth = options.loadCloth; this.loadParticles = options.loadParticles; this.loadCoupling = options.loadCoupling; this.clothProfile = options.clothProfile ?? 'standard-mobile';
+    this.modelResolver = options.resolveModelAsset; this.loadDeform = options.loadDeform; this.loadCloth = options.loadCloth; this.loadParticles = options.loadParticles; this.loadCoupling = options.loadCoupling; this.loadPhysics = options.loadPhysics; this.loadRapier = options.loadRapier; this.clothProfile = options.clothProfile ?? 'standard-mobile';
     this.loadRegions = options.loadRegions;
     this.loadMeshopt = options.loadMeshopt;
     if (lesson.metadata.requiredCapabilities.includes('ktx2tex1')) {
@@ -1043,15 +1050,20 @@ export class VessionPlayer {
 
   /** ADR 0104: the frame with coupled objects posed by the lesson's own world. A lesson without a coupling asset takes the first return. */
   private coupled(frame: PlaybackFrame): PlaybackFrame {
-    if (this.destroyed || !this.lesson.assets.some((a) => a.kind === AssetKind.COUPLING)) return frame;
+    const live = (a: { kind: number }): boolean => a.kind === AssetKind.COUPLING || a.kind === AssetKind.PHYSICS;
+    if (this.destroyed || !this.lesson.assets.some(live)) return frame;
     if (this.coupling && this.coupling.sceneId !== frame.sceneId) { this.coupling.world?.dispose(); this.coupling = null; }
     const spatial = frame.state.spatial;
     if (!spatial) return frame;
     if (!this.coupling) {
       for (const o of spatial.objects.values()) {
         if (o.generator !== SpatialGenerator.MODEL || o.generatorVersion !== 4) continue;
-        const asset = this.lesson.assets.find((a) => a.id === o.params[0] && a.kind === AssetKind.COUPLING);
-        if (asset) { this.coupling = { sceneId: frame.sceneId, world: null, reported: false, announced: new Set() }; void this.loadCoupledWorld(this.coupling, asset.id, asset.durationTicks, spatial); break; }
+        const asset = this.lesson.assets.find((a) => a.id === o.params[0] && live(a));
+        if (asset) {
+          this.coupling = { sceneId: frame.sceneId, world: null, reported: false, announced: new Set() };
+          void (asset.kind === AssetKind.PHYSICS ? this.loadPhysicsWorld(this.coupling, asset.id, asset.durationTicks) : this.loadCoupledWorld(this.coupling, asset.id, asset.durationTicks, spatial));
+          break;
+        }
       }
       return frame;
     }
@@ -1098,8 +1110,27 @@ export class VessionPlayer {
       }
       slot.world = new module.LessonCoupling(declaration, { durationTicks, ...(cloth ? { cloth } : {}) });
       this.draw(this.controller.frame(this.nowMs()));
+      this.dispatch('coupledready', { sceneId: slot.sceneId });
     } catch (error) {
       if (!stale()) this.dispatch('asseterror', { assetId: id, message: `Coupled world not shown: ${error instanceof Error ? error.message : 'unavailable'}` });
+    }
+  }
+
+  /** ADR 0120: the same slot, driven by the host's Rapier on this scene's ticks. */
+  private async loadPhysicsWorld(slot: NonNullable<VessionPlayer['coupling']>, id: number, durationTicks: number): Promise<void> {
+    const stale = (): boolean => this.destroyed || this.coupling !== slot;
+    try {
+      await Promise.resolve(); // never report from inside the host's own mount call, before it can listen
+      if (!this.loadPhysics || !this.loadRapier || !this.modelResolver) throw new Error('this host does not support live physics');
+      const [module, rapier, bytes] = await Promise.all([this.loadPhysics(), this.loadRapier(), this.verifiedAsset(id)]);
+      if (stale()) return;
+      const world = await module.createLessonPhysics(module.parsePhysicsAsset(bytes!), rapier, { durationTicks });
+      if (stale()) { world.dispose(); return; }
+      slot.world = world;
+      this.draw(this.controller.frame(this.nowMs()));
+      this.dispatch('coupledready', { sceneId: slot.sceneId });
+    } catch (error) {
+      if (!stale()) this.dispatch('asseterror', { assetId: id, message: `Physics not running, showing the recording: ${error instanceof Error ? error.message : 'unavailable'}` });
     }
   }
 
@@ -1566,7 +1597,7 @@ export class VessionPlayer {
     for (const object of frame.state.spatial?.objects.values() ?? []) {
       if (object.generator !== SpatialGenerator.MODEL || object.generatorVersion !== 4) continue;
       const id = object.params[0]!;
-      if (this.lesson.assets.some((item) => item.id === id && (item.kind === AssetKind.CLOTH || item.kind === AssetKind.PARTICLES || item.kind === AssetKind.COUPLING))) continue; // live cloth and particles have their own modules and paths (ADR 0090, 0102)
+      if (this.lesson.assets.some((item) => item.id === id && (item.kind === AssetKind.CLOTH || item.kind === AssetKind.PARTICLES || item.kind === AssetKind.COUPLING || item.kind === AssetKind.PHYSICS))) continue; // live cloth and particles have their own modules and paths (ADR 0090, 0102)
       if (this.deformState.has(id)) continue;
       this.deformState.set(id, 'loading');
       const fail = (message: string): void => { this.deformState.set(id, 'failed'); if (!this.destroyed) this.dispatch('asseterror', { assetId: id, message: `Cached deformation not shown: ${message}` }); };

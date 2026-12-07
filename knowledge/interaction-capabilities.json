@@ -689,6 +689,13 @@
     "what": "Asset kind 8 (vession.coupling1): the lesson declares rigid bodies, arms that follow them and an optional world-coupled cloth; the player runs them on the lesson clock with exact replay. The cloth's listed student inputs work through the host API setClothInput. A lesson may list bounded hinge-angle or kinematic-position inputs for setCoupledInput, and let an arm release an unreachable target (couplingrelease event, no re-grip).",
     "limits": "One-way only (rigid, then arms, then cloth); no reaction forces or finger physics. At most one coupled world per lesson, 10 s per coupled scene, one cloth, four arms. A host must opt in with loadCoupling; otherwise only the lesson's recorded tracks play and the cloth is not shown. A driven hinge turns at most 2 rad/s; no torque control. A released arm returns to the rig's rest pose; the object it held is unaffected. No INTERACT mode and no built-in control, so a host must provide the keyboard route."
   },
+  "spatialLivePhysics": {
+    "status": "IMPLEMENTED",
+    "capability": "physics1",
+    "tested": "Experimental. packages/runtime/test/lesson-physics.test.ts and headless-Chrome runs of the real Console on one laptop GPU (tools/quality/ad-showcase-proof.mjs). Mobile devices, touch, screen readers and human review NOT RUN.",
+    "what": "Asset kind 9 (vession.physics1): rigid bodies, joints, motors and up to two ray-cast vehicles solved live by Rapier on the lesson clock, with a declared list of host inputs (setCoupledInput) such as throttle, brake, steer or a motor speed.",
+    "limits": "A host must supply loadPhysics and loadRapier, otherwise the lesson's recorded tracks play and an asseterror says so. At most 48 bodies, 32 joints, 2 vehicles, 60 s per scene, 4 declarations per lesson. No INTERACT mode; the Console adds range sliders, other hosts must provide the keyboard route. Illustrative parameters, not engineering data (ADR 0120)."
+  },
   "spatialMeshoptModels": {
     "status": "IMPLEMENTED",
     "capability": "meshopt1",
@@ -701,14 +708,14 @@
     "capability": "ktx2tex1",
     "tested": "Experimental. Header bounds test and one headless-Chrome software-WebGL view in the demo page. Hardware GPU, mobile, GPU memory and human visual review NOT RUN.",
     "what": "A model asset may carry Basis Universal KTX2 textures, transcoded by Three.js from a host-supplied path.",
-    "limits": "A host must supply ktx2TranscoderPath, loadGpu and resolveModelAsset, otherwise the lesson is refused. GPU only. Download size can be larger than JPEG (ADR 0113)."
+    "limits": "A host must supply ktx2TranscoderPath, loadGpu and resolveModelAsset, otherwise the lesson is refused. The transcoder needs a page security policy that allows unsafe-eval; the local Console does not, so it reports the model as not drawn after 20 s. GPU only. Download size can be larger than JPEG (ADR 0113)."
   },
   "spatialClothV2": {
     "status": "IMPLEMENTED",
     "capability": "cloth2",
     "tested": "Experimental. One headless-Chrome software-WebGL run of lessons/catalog/build-ad09-ad10-demo.mjs. No unit tests. Hardware GPU, mobile speed, screen readers and human review NOT RUN.",
     "what": "A version 2 cloth declaration: elastic-fabric and rubber presets, a hard stretch cap, and pins or sphere/capsule colliders that follow rig bones.",
-    "limits": "Visual tuning, not material data. The cap can be briefly exceeded while pins move to their first pose. At most 10 s; no self-collision or tearing (ADR 0115)."
+    "limits": "Visual tuning, not material data. The cap can be exceeded by under 1% on some ticks. At most 10 s; no self-collision or tearing (ADR 0115)."
   },
   "spatialLiveParticlesV2": {
     "status": "IMPLEMENTED",

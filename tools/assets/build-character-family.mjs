@@ -12,7 +12,7 @@ import { prune, simplify, weld } from '@gltf-transform/functions';
 import { MeshoptSimplifier } from 'meshoptimizer';
 import sharp from 'sharp';
 import { inspectGlb } from '../../packages/runtime/dist/spatial/index.js';
-import { Rig, qconj, qfromTo, qmul, qnorm, qrot, qslerp, validateRig } from '../../packages/runtime/dist/world/index.js';
+import { Rig, qaxisAngle, qconj, qfromTo, qmul, qnorm, qrot, qslerp, validateRig } from '../../packages/runtime/dist/world/index.js';
 import { checkRigProfile } from '../../tools/build/dist/character/index.js';
 import { humanoidRig } from '../../tools/build/dist/character/rigs.js';
 import { classifyRig, compatibilityFromRig } from '../../tools/build/dist/foundation/compatibility.js';
@@ -184,9 +184,25 @@ function measure(doc, roles) {
   });
   return { anchors, proxies, world };
 }
+/** Pinky-to-index direction of a rig with finger joints. */
+function radialOf(rig, world, side) {
+  const a = rig.boneOfRole(`index1${side}`), b = rig.boneOfRole(`pinky1${side}`);
+  if (!a || !b) throw new Error(`${rig.id}: no finger joints and no thumb-side hint for hand ${side}`);
+  return unit(sub(world.get(a).p, world.get(b).p));
+}
 /** Per-rig axis mapping: neutral anatomical axes carried into each bone's local frame, with the rest pose's own angle as offset. */
-function jointLimits(rigId, rig, world) {
+function jointLimits(rigId, rig, world, radialHint) {
   const out = {}, over = limits.overrides[rigId] ?? {};
+  const at = (role) => (rig.boneOfRole(role) ? world.get(rig.boneOfRole(role)).p : null);
+  // The convention says palms forward, but these rigs rest palms down: take the hand's real frame from its thumb side (radial).
+  const handFrame = (side) => {
+    const along = unit(sub(at(`middle1${side}`) ?? at(`fingers${side}`) ?? at(`hand${side}`), at(`middle1${side}`) ?? at(`fingers${side}`) ? at(`hand${side}`) : at(`forearm${side}`)));
+    const radial = radialHint?.[side] ?? radialOf(rig, world, side);
+    const flat = unit(sub(radial, mul(along, dot(radial, along))));
+    const first = qfromTo([0, -1, 0], along), from = qrot(first, [side === 'R' ? -1 : 1, 0, 0]);
+    const cross = [from[1] * flat[2] - from[2] * flat[1], from[2] * flat[0] - from[0] * flat[2], from[0] * flat[1] - from[1] * flat[0]];
+    return qnorm(qmul(qaxisAngle(along, Math.atan2(dot(cross, along), dot(from, flat))), first));
+  };
   const dirOf = (role) => { // direction of a segment: toward its first role-mapped child
     const id = rig.boneOfRole(role), child = rig.spec.bones.find((b) => b.parent === id);
     return child ? unit(sub(world.get(child.id).p, world.get(id).p)) : null;
@@ -198,7 +214,7 @@ function jointLimits(rigId, rig, world) {
     const parentDir = unit(sub(world.get(id).p, world.get(rig.bone(id).parent ?? id).p));
     const dir = dirOf(role) ?? parentDir;
     // Arms rest out to the side: carry the arm-down axes into this rig's rest direction. Torso and feet rest at neutral.
-    const carry = /upperArm|forearm|hand|thumb|index|middle|ring|pinky|thigh|shin/.test(base) ? qfromTo(neutral, def.chain ? parentDir : dir) : [0, 0, 0, 1];
+    const carry = /hand|thumb|index|middle|ring|pinky/.test(base) ? handFrame(side) : /upperArm|forearm|thigh|shin/.test(base) ? qfromTo(neutral, def.chain ? parentDir : dir) : [0, 0, 0, 1];
     const dofs = def.dof.map(([name, axis, lo, hi], i) => {
       const [min, max] = over[joint]?.[name] ?? [lo, hi];
       let offset = 0;
@@ -223,7 +239,7 @@ const ROBOT_DIMENSIONS = (world, roles) => {
   return { upperArm: d('upperArmL', 'forearmL'), forearm: d('forearmL', 'handL'), thigh: d('thighL', 'shinL'), shin: d('shinL', 'footL') };
 };
 const records = [];
-async function emit({ assetId, rigId, doc, roles, quality, dir, rights, provenance, derivedFrom, retargeted, extra }) {
+async function emit({ assetId, rigId, doc, roles, quality, dir, rights, provenance, derivedFrom, retargeted, extra, radial }) {
   const bytes = Buffer.from(await io.writeBinary(doc));
   const out = `local/assets-prepared/${dir}`; mkdirSync(out, { recursive: true });
   const report = inspectGlb(new Uint8Array(bytes), { skinned: true });
@@ -242,7 +258,7 @@ async function emit({ assetId, rigId, doc, roles, quality, dir, rights, provenan
   const roleGroups = fingers ? Object.fromEntries(SIDES.flatMap(([S]) => [[`thumb${S}`, [1, 2, 3].map((n) => `thumb${n}${S}`)], [`fingers${S}`, ['index', 'middle', 'ring', 'pinky'].flatMap((f) => [1, 2, 3].map((n) => `${f}${n}${S}`))]])) : undefined;
   const profile = { schema: 'vession.rig-profile/1', rigId, roleSet: 'humanoid', assetId, assetRevision: 1, units: 'metres', axes: { up: '+y', forward: '+z' }, rootMotion: 'in-place: root joint translation is dropped at load',
     requiredRoles: maleProfile.requiredRoles, roles, ...(roleGroups ? { roleGroups } : {}), anchors, collisionProxies: proxies,
-    jointLimitProfile: { profileId: limits.profileId, revision: limits.revision, status: limits.anatomicalAccuracy }, jointLimits: jointLimits(rigId, rig, world),
+    jointLimitProfile: { profileId: limits.profileId, revision: limits.revision, status: limits.anatomicalAccuracy }, jointLimits: jointLimits(rigId, rig, world, radial),
     restPose: Object.fromEntries(s.joints.map((j) => [j.getName(), { t: r6(j.getTranslation()), r: r6(j.getRotation()) }])) };
   const bad = checkRigProfile(profile, report.skin);
   if (bad.length) throw new Error(`${rigId}: ${bad.map((b) => b.message).join('; ')}`);
@@ -294,17 +310,19 @@ const rights = (approvedBy) => ({ ...male.rights, approvedBy });
 const female = await emit({ assetId: 'character-ubc-female', rigId: 'humanoid-ubc65f', doc: femaleDoc, roles: maleRoles, quality: 'desktop', dir: 'character-ubc-female', rights: rights('KAI decision 2026-12-07 (AD05)'), provenance: femaleProvenance, retargeted: { from: 'humanoid-ubc65', review: 'unreviewed' } });
 
 // ---------- mobile variants ----------
+const handRadial = Object.fromEntries(records.map((r) => [r.asset.assetId, { L: radialOf(r.rig, r.world, 'L'), R: radialOf(r.rig, r.world, 'R') }]));
 const mobileRoles = Object.fromEntries(Object.entries(maleRoles).filter(([, j]) => !FINGER.test(j)));
 for (const [base, bytes, assetId, rigId] of [[male, maleBytes, 'character-ubc-male-mobile', 'humanoid-ubc23m'], [female, readFileSync(female.file), 'character-ubc-female-mobile', 'humanoid-ubc23f']]) {
   const doc = await io.readBinary(new Uint8Array(bytes));
   dropJoints(doc, (n) => FINGER.test(n) || /_leaf/.test(n));
   trimAttributes(doc);
   await reduce(doc, 7000);
-  await emit({ assetId, rigId, doc, roles: mobileRoles, quality: 'mobile', dir: assetId, rights: rights('KAI decision 2026-12-07 (AD05)'), provenance: base.provenance,
+  await emit({ assetId, rigId, doc, roles: mobileRoles, quality: 'mobile', dir: assetId, rights: rights('KAI decision 2026-12-07 (AD05)'), provenance: base.provenance, radial: handRadial[base.assetId],
     derivedFrom: { assetId: base.assetId, revision: base.revision, sha256: base.sha256, steps: 'finger and leaf joints removed, weights merged into the hand; mesh simplified' } });
 }
 
 // ---------- original robot ----------
+const ROBOT_RADIAL = { L: [0, 0, 1], R: [0, 0, 1] }; // thumbs forward, palms down
 {
   const spec = humanoidRig({ id: 'robot' }), robot = Rig.from(spec), rw = worldOf(robot);
   const doc = new Document(), buf = doc.createBuffer(), scene = doc.createScene('robot');
@@ -342,7 +360,7 @@ for (const [base, bytes, assetId, rigId] of [[male, maleBytes, 'character-ubc-ma
   scene.addChild(doc.createNode('body').setMesh(mesh).setSkin(skin));
 
   // Shared roles: the same library motion drives the robot through camelCase roles, clamped to the robot's own mechanical limits.
-  const sw = worldOf(libRig), limited = jointLimits('robot-mk1', robot, rw);
+  const sw = worldOf(libRig), limited = jointLimits('robot-mk1', robot, rw, ROBOT_RADIAL);
   const limitedRig = Rig.from({ ...spec, bones: spec.bones.map((b) => (b.role && limited[b.role] ? { ...b, limit: limited[b.role].runtime } : b)) });
   const sourceRole = (role) => (role.startsWith('fingers') ? `middle1${role.at(-1)}` : /^thumb[LR]$/.test(role) ? `thumb1${role.at(-1)}` : role);
   const child = { upperArmL: 'forearmL', forearmL: 'handL', handL: 'middle1L', thighL: 'shinL', shinL: 'footL', upperArmR: 'forearmR', forearmR: 'handR', handR: 'middle1R', thighR: 'shinR', shinR: 'footR' };
@@ -383,7 +401,7 @@ for (const [base, bytes, assetId, rigId] of [[male, maleBytes, 'character-ubc-ma
   await emit({ assetId: 'character-vession-robot', rigId: 'robot-mk1', doc, roles, quality: 'desktop', dir: 'character-vession-robot',
     rights: { sourceLicence: 'original (generated by this script)', commercialUse: 'owned by the project', trainingUse: 'not assessed', consent: 'not applicable', approvedForUse: true, approvedBy: 'KAI decision 2026-12-07 (AD05)' },
     provenance: { sources: [male.provenance.sources[1]], conversion: 'Mesh and skeleton generated here from humanoidRig(); motion retargeted from the CC0 library through shared roles and clamped to the robot limits.' },
-    retargeted: { from: 'humanoid-ubc65', review: 'unreviewed' }, extra: { fingers: false, quality: 'both' } });
+    retargeted: { from: 'humanoid-ubc65', review: 'unreviewed' }, extra: { fingers: false, quality: 'both' }, radial: ROBOT_RADIAL });
 }
 
 // ---------- compatibility and manifest ----------

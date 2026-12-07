@@ -1,7 +1,7 @@
 // AD19 combined demonstration (experimental, unreviewed): "A person operating an automated industrial workshop", about four minutes on one lesson clock.
 //   npm run build && node lessons/catalog/build-workshop-demo.mjs <quaternius dir> [--environment local/environments/standard] [--character FILE.glb]
 //   then: npm run demo -> http://127.0.0.1:4173/?bundle=x-workshop
-// LIVE at playback: particles (spray, airflow, smoke) and the rigid-ball -> cloth coupling. RECORDED: walking, hand poses (solved here with the runtime
+// LIVE at playback: particles (spray, airflow, smoke), the rigid-ball -> cloth coupling and a towel following the arm bones. RECORDED: walking, hand poses (solved here with the runtime
 // two-bone IK and baked into skinned clips), cube turns, machinery and the robot arm (authored kinematics). NOT SUPPORTED: finger contact physics,
 // balance, airflow pushing cloth, a cube solver (the solve is the verified inverse of a three-turn scramble). Spray and air are illustrations.
 import { createHash } from 'node:crypto';
@@ -11,11 +11,12 @@ import { gzipSync } from 'node:zlib';
 import { NodeIO } from '@gltf-transform/core';
 import { ALL_EXTENSIONS } from '@gltf-transform/extensions';
 import { prune } from '@gltf-transform/functions';
+import { CLOTH2_MIME, PARTICLES2_MIME } from '../../packages/protocol/dist/index.js';
 import { MATERIALS_3D, applyMoves, compile, cubeRecipe, isSolved, solvedCube } from '../../packages/authoring/dist/index.js';
 import { decodeLessonStrict } from '../../packages/codec/dist/index.js';
 import { planRuntime } from '../../packages/runtime/dist/index.js';
 import { inspectGlb } from '../../packages/runtime/dist/spatial/index.js';
-import { anchorFrame, blendPoses, createCouplingWorld, evaluateGrasp, qfromTo, qslerp, smoothstep } from '../../packages/runtime/dist/world/index.js';
+import { anchorFrame, blendPoses, createCouplingWorld, evaluateGrasp, qfromTo, qslerp, smoothstep, qrot } from '../../packages/runtime/dist/world/index.js';
 import { parseParticlesSpec } from '../../packages/runtime/dist/particles/index.js';
 import { parseCouplingAsset } from '../../packages/runtime/dist/coupling/index.js';
 import * as C from '../../packages/runtime/dist/cloth/index.js';
@@ -191,13 +192,13 @@ const armTracks = (keys, holdFrom = Infinity, holdTo = -Infinity) => {
 };
 
 // ---------- particles and the coupled cloth ----------
-const particles = (id, emitters) => { const bytes = Buffer.from(JSON.stringify({ format: 'vession.particles1', emitters })); parseParticlesSpec(bytes); return addFile(id, 7, bytes, 'application/vnd.vession.particles1+json'); };
+const particles = (id, emitters) => { const bytes = Buffer.from(JSON.stringify({ format: 'vession.particles2', emitters })); parseParticlesSpec(bytes); return addFile(id, 7, bytes, PARTICLES2_MIME); };
 const declaredIds = fixtures().filter((e) => e.op === 'SPATIAL_OBJECT').map((e) => e.id);
 const valveObjects = (events) => { const ids = events.filter((e) => e.op === 'SPATIAL_OBJECT').map((e) => e.id); return [BEFORE + ids.indexOf('wheel'), BEFORE + ids.indexOf('wheel2')]; };
 if (!declaredIds.includes('wheel')) throw new Error('no wheel');
-const SPRAY = { effect: 'spray', direction: [1, -0.2, 0], floor: { y: 0.06, policy: 'stick' }, capacity: 220, rgb: 0x2f7fd0 };
+const SPRAY = { effect: 'spray', direction: [1, -0.2, 0], drag: 0.3, floor: { y: 0.02, policy: 'stick' }, colliders: [{ kind: 'box', min: [-2.425, 0, -0.175], max: [-1.975, 0.06, 0.275], response: 'bounce', restitution: 0.3 }], capacity: 220, rgb: 0x2f7fd0 };
 const air = particles('air', [{ id: 'air', effect: 'airflow', seed: 9, direction: [1, 0, 0], speed: 0.7, capacity: 150, opening: { keys: [[0, 0.8]] }, interactive: true }]);
-const smoke = particles('smoke', [{ id: 'smoke', effect: 'smoke', seed: 3, capacity: 150, rate: 18, rgb: 0x607d8b, size: [0.06, 0.2], opacity: [0.7, 0] }]);
+const smoke = particles('smoke', [{ id: 'smoke', effect: 'smoke', seed: 3, capacity: 150, rate: 18, rgb: 0x607d8b, size: [0.06, 0.2], opacity: [0.7, 0], drag: 0.8, wind: [0.3, 0, 0.1], vortex: { center: [-2.55, 1.45, -0.55], axis: [0, 1, 0], strength: 3, radius: 0.5 } }]);
 const sprayOpen = particles('sprayopen', [{ id: 'sprayopen', seed: 12, ...SPRAY, opening: { keys: [[0, 1]] } }]);
 
 const O = [1.3, 0, 1.2], D = 100;
@@ -418,7 +419,32 @@ const valveCam = [[-1.75, 1.95, 2.5], [-2.2, 1.05, 0.1]];
   scene('running', 'Everything running', run({ start: watch, objects: common(), wheel: open, camera: [[0, ...wide], [90, [-0.2, 2.2, 3.4], [-1.8, 1.0, -0.2]], [160, [1.6, 2.4, 4.2], [-0.4, 0.9, 0.2]]] }, (s) => {
     s.say('Water, flywheel and fan run together on one lesson clock'); machines(s); s.say('Next: move a part to the robot bench', 90);
     s.walk(BLOCK_AT);
-    if (s.ticks < 160) s.act(160 - s.ticks);
+    if (s.ticks < 140) s.act(140 - s.ticks);
+  }));
+}
+
+// a towel over the left forearm follows the character's bones while the arm moves (cloth2)
+{
+  const at0 = BLOCK_AT;
+  const arm0 = (k) => lerp([-0.36, 1.18, 0.26], [-0.24, 1.38, 0.3], 0.5 - 0.5 * Math.cos((Math.min(k, 100) / 100) * Math.PI * 4));
+  const hands = { R: { from: -1, grip: 0.4, dir: [0.8, 0, 0.6], pos: arm0 } };
+  const ELBOW = [0, 0.05, -0.05], WRIST = [0, 0.23, -0.05];
+  const posed = rig.world(withHands(idle, 0, hands, 'towel')), bone = posed.get('lowerarm_r');
+  const pin = (offset) => world(at0, qrot([bone.qx, bone.qy, bone.qz, bone.qw], offset).map((v, i) => v + [bone.px, bone.py, bone.pz][i]));
+  const common = [...solvedOnStand(), emitterAnchor('jet', sprayOpen, [-2.29, 1.0, 0.12]), emitterAnchor('puff', smoke, [-2.55, 1.45, -0.55])];
+  const declared = [...fixtures(-OPEN * 10), ...robot(), ...common].filter((e) => e.op === 'SPATIAL_OBJECT').length;
+  const personIndex = BEFORE + declared + 2; // after the towel and the body group
+  const towel = { format: 'vession.cloth1', version: 2, meshId: 'towel', width: 0.18, depth: 0.34, origin: pin(ELBOW), material: 'cotton', thickness: 0.012, rig: personIndex,
+    pins: [{ id: 'elbow', u: 0, v: 0, bone: 'lowerarm_r', boneOffset: ELBOW }, { id: 'wrist', u: 1, v: 0, bone: 'lowerarm_r', boneOffset: WRIST }],
+    colliders: [{ id: 'chest', kind: 'sphere', center: world(at0, [0, 1.3, -0.05]), radius: 0.13, bone: 'spine_03' }, { id: 'hips', kind: 'sphere', center: world(at0, [0, 0.98, -0.05]), radius: 0.13, bone: 'pelvis' }],
+    durationTicks: 100, tracks: [], interactive: [] };
+  const towelBytes = Buffer.from(JSON.stringify(towel)); C.parseClothSpec(towelBytes);
+  const towelNo = addFile('towel', 5, towelBytes, CLOTH2_MIME, 'towel', 100);
+  const objects = [...common, obj('towelmesh', 'MODEL', [towelNo, um(0.34), 800], [0, 0, 0], null, [0, 0, 0], 4), mat('towelmesh', RED)];
+  scene('towel', 'A towel follows the arm', run({ start: at0, wheel: -OPEN * 10, objects, camera: [[0, [-1.7, 1.6, 1.7], [-0.62, 1.12, 0.4]], [100, [-0.7, 1.65, 2.0], [-0.6, 1.12, 0.4]]] }, (s) => {
+    s.say('A towel hangs from the forearm and follows the arm bones (live cloth)');
+    s.events.push(spin('flywheel', 0, 0, [0, 0, 1], -20), spin('fan', 0, 0, [1, 0, 0], 60));
+    s.act(100, hands, 'towel');
   }));
 }
 
@@ -468,7 +494,7 @@ const valveCam = [[-1.75, 1.95, 2.5], [-2.2, 1.05, 0.1]];
     const begin = s.ticks, t0 = 40;
     // the spray keys are built here, from the real tick the walk ends on
     const keys = [[0, 1], [begin + t0, 1], [begin + t0 + 25, 0.5], [begin + t0 + 55, 0.5], [begin + t0 + 80, 0]];
-    const bytes = Buffer.from(JSON.stringify({ format: 'vession.particles1', emitters: [{ id: 'sprayclose', seed: 13, ...SPRAY, opening: { keys } }] }));
+    const bytes = Buffer.from(JSON.stringify({ format: 'vession.particles2', emitters: [{ id: 'sprayclose', seed: 13, ...SPRAY, opening: { keys } }] }));
     parseParticlesSpec(bytes);
     writeFileSync(`${OUT}/assets/${sha(bytes)}`, bytes);
     Object.assign(lessonAssets[closeSpray - 1], { sha256: sha(bytes), sizeBytes: bytes.length });

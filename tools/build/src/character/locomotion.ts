@@ -49,7 +49,7 @@ export function strideSpeed(rig: Rig, legs: readonly Leg[], clip: MotionClip): n
 }
 
 /** The unplanted pose: the segment's clip, cross-faded from the previous one over a finite window. */
-export function sequencePose(timeline: Timeline, clips: ReadonlyMap<string, MotionClip>, seconds: number): { pose: Pose; segment: Segment } {
+export function sequencePose(timeline: Timeline, clips: ReadonlyMap<string, MotionClip>, seconds: number, blend: number = LOCOMOTION_LIMITS.blend): { pose: Pose; segment: Segment } {
   let i = timeline.segments.findIndex((s) => seconds < s.to);
   if (i < 0) i = timeline.segments.length - 1;
   const sample = (s: Segment): Pose => {
@@ -59,7 +59,7 @@ export function sequencePose(timeline: Timeline, clips: ReadonlyMap<string, Moti
     return clip.at(clip.loop ? t % clip.seconds : Math.min(t, clip.seconds));
   };
   const segment = timeline.segments[i]!, previous = timeline.segments[i - 1];
-  const into = seconds - segment.from, window = Math.min(LOCOMOTION_LIMITS.blend, (segment.to - segment.from) / 2);
+  const into = seconds - segment.from, window = Math.min(previous && previous.clip !== segment.clip ? blend : LOCOMOTION_LIMITS.blend, (segment.to - segment.from) / 2);
   if (!previous || into >= window) return { pose: sample(segment), segment };
   return { pose: blendPoses(sample(previous), sample(segment), smoothstep(into / window)), segment };
 }
@@ -82,19 +82,23 @@ function turnFoot(segment: Segment & { kind: 'turn' }, side: number, seconds: nu
  * Sample a timeline at `hz` with stance feet locked to the ground. The lock is dropped (never stretched) when it would need more than
  * `maxCorrection`. Planting is stateful along time, so it is computed from 0 once; a seek reads the baked clip, never this state.
  */
-export function plantedPoses(rig: Rig, legs: readonly Leg[], timeline: Timeline, clips: ReadonlyMap<string, MotionClip>, hz = 30): { times: number[]; poses: Pose[]; contact: ContactStats } {
+export interface PlantOptions { /** PA03: a foot whose lock must move takes a lifted corrective step instead of sliding on the ground (default true; false = pre-PA03) */ restep?: boolean; /** PA03: cross-fade seconds between different clips (start, stop); default RESTEP.blend, pre-PA03 0.25 */ blend?: number }
+/** Corrective step: duration in seconds and the lift for a given ground offset. */
+export const RESTEP = { blend: 0.5, seconds: 0.3, lift: (offset: number): number => Math.min(0.07, 0.02 + 0.3 * offset), minOffset: 0.004 } as const;
+export function plantedPoses(rig: Rig, legs: readonly Leg[], timeline: Timeline, clips: ReadonlyMap<string, MotionClip>, hz = 30, options: PlantOptions = {}): { times: number[]; poses: Pose[]; contact: ContactStats } {
+  const restep = options.restep ?? true;
   if (!(timeline.seconds > 0 && timeline.seconds <= LOCOMOTION_LIMITS.seconds)) throw new RangeError(`a sequence must last 0..${LOCOMOTION_LIMITS.seconds} s`);
   const rest = rig.world(), ankles = legs.map((l) => tP(rest.get(l.foot)!));
   const count = Math.ceil(timeline.seconds * hz - 1e-3), times: number[] = [], poses: Pose[] = [];
   // per foot: the ground offset from where the clip wants the foot to where it is (continuous across segments), and the lock
-  const feet = legs.map(() => ({ off: [0, 0] as [number, number], lock: undefined as [number, number] | undefined, blocked: false, entry: undefined as [number, number] | undefined }));
+  const feet = legs.map(() => ({ off: [0, 0] as [number, number], lock: undefined as [number, number] | undefined, blocked: false, entry: undefined as [number, number] | undefined, step: undefined as { from: [number, number]; u: number } | undefined }));
   const stats: ContactStats = { samples: 0, maxSlip: 0, maxCorrection: 0, released: 0, maxReachError: 0 };
   const previous: (V3 | undefined)[] = legs.map(() => undefined);
   const ceilings = new Map<string, number>();
   const ceiling = (k: number, id: string): number => { const key = `${id}/${k}`; if (!ceilings.has(key)) ceilings.set(key, stanceCeiling(rig, legs[k]!, clips.get(id)!)); return ceilings.get(key)!; };
   for (let n = 0; n <= count; n++) {
     const seconds = Math.min(timeline.seconds, n / hz), body = bodyAt(timeline.body, seconds);
-    const { pose: free, segment } = sequencePose(timeline, clips, seconds);
+    const { pose: free, segment } = sequencePose(timeline, clips, seconds, options.blend ?? (restep ? RESTEP.blend : LOCOMOTION_LIMITS.blend));
     const worlds = rig.world(free);
     let pose = free;
     legs.forEach((leg, k) => {
@@ -107,7 +111,7 @@ export function plantedPoses(rig: Rig, legs: readonly Leg[], timeline: Timeline,
         foot.entry ??= [world[0] + foot.off[0] - w[0], world[2] + foot.off[1] - w[2]];
         const rest = 1 - smoothstep((seconds - segment.from) / 0.2);
         const at: V3 = [w[0] + foot.entry[0] * rest, w[1], w[2] + foot.entry[1] * rest];
-        foot.off = [at[0] - world[0], at[2] - world[2]]; foot.lock = undefined; foot.blocked = false;
+        foot.off = [at[0] - world[0], at[2] - world[2]]; foot.lock = undefined; foot.blocked = false; foot.step = undefined;
         target = toModel(body, at); spin = f.yaw - body.yaw; locked = f.lift === 0 && rest === 0;
       } else {
         foot.entry = undefined;
@@ -119,11 +123,22 @@ export function plantedPoses(rig: Rig, legs: readonly Leg[], timeline: Timeline,
           if (need > LOCOMOTION_LIMITS.maxCorrection) { foot.lock = undefined; foot.blocked = true; stats.released++; }
           else { stats.maxCorrection = Math.max(stats.maxCorrection, need); foot.off = [foot.lock[0] - world[0], foot.lock[1] - world[2]]; locked = true; }
         }
-        if (!foot.lock) {
+        let lift = 0;
+        if (!foot.lock && restep && (contact || foot.step)) {
+          // the foot has to move while the clip keeps it down: lift it through a short step, never drag it along the ground
+          if (!foot.step && Math.hypot(...foot.off) > RESTEP.minOffset) foot.step = { from: [...foot.off], u: 0 };
+          if (foot.step) {
+            foot.step.u = Math.min(1, foot.step.u + 1 / (RESTEP.seconds * hz));
+            const keep = 1 - smoothstep(foot.step.u);
+            foot.off = [foot.step.from[0] * keep, foot.step.from[1] * keep];
+            lift = RESTEP.lift(Math.hypot(...foot.step.from)) * Math.sin(Math.PI * foot.step.u);
+            if (foot.step.u >= 1) { foot.step = undefined; foot.off = [0, 0]; foot.blocked = false; }
+          }
+        } else if (!foot.lock) {
           const size = Math.hypot(...foot.off), keep = size > 0 ? Math.max(0, size - LOCOMOTION_LIMITS.maxCorrection / (0.15 * hz)) / size : 0;
           foot.off = [foot.off[0] * keep, foot.off[1] * keep];
         }
-        if (foot.lock || Math.hypot(...foot.off) > 1e-6) target = toModel(body, [world[0] + foot.off[0], Math.max(restY, world[1]), world[2] + foot.off[1]]);
+        if (foot.lock || lift > 0 || Math.hypot(...foot.off) > 1e-6) target = toModel(body, [world[0] + foot.off[0], Math.max(restY, world[1]) + lift, world[2] + foot.off[1]]);
       }
       if (!target) { previous[k] = undefined; return; }
       const footQ: Q = qmul(qaxisAngle([0, 1, 0], spin), tQ(worlds.get(leg.foot)!));
@@ -145,7 +160,7 @@ export type Step =
   | { do: 'wait'; seconds: number }
   | { do: 'play'; clip: string; seconds: number }
   | { do: 'turn'; /** radians, positive turns left */ angle: number }
-  | { do: 'walk'; points: [number, number][]; speed: number; /** gait clip and its stride speed */ clip: string; stride: number };
+  | { do: 'walk'; points: [number, number][]; speed: number; /** gait clip and its stride speed */ clip: string; stride: number; /** seconds to reach speed and to stop (default 0.4); PA03 uses 0.8 so start and stop do not kink the body velocity */ ramp?: number };
 
 const shortest = (a: number): number => Math.atan2(Math.sin(a), Math.cos(a));
 export const turnSeconds = (angle: number): number => Math.max(0.6, Math.abs(angle) / LOCOMOTION_LIMITS.turnRate);
@@ -182,7 +197,7 @@ export function buildTimeline(start: { at: [number, number]; yaw: number }, step
       for (const run of runs) {
         const turn = shortest(run[0]!.heading - yaw);
         if (Math.abs(turn) > 0.02) buildTurn(turn);
-        const total = run.reduce((n, l) => n + l.length, 0), ramp = Math.min(0.4, total / step.speed);
+        const total = run.reduce((n, l) => n + l.length, 0), ramp = Math.min(step.ramp ?? 0.4, total / step.speed);
         const seconds = total / step.speed + ramp, base = distance, heading = yaw;
         const travelled = (e: number): number => {
           const peak = total / (seconds - ramp);

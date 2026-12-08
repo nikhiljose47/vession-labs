@@ -163,9 +163,10 @@ export function plantedPoses(rig: Rig, legs: readonly Leg[], timeline: Timeline,
 /* ----- timelines ----- */
 export type Step =
   | { do: 'wait'; seconds: number }
-  | { do: 'play'; clip: string; seconds: number }
+  | { do: 'play'; clip: string; seconds: number; /** PA03: keep stance feet planted while the clip plays (sitting down, standing up); default false */ plant?: boolean }
   | { do: 'turn'; /** radians, positive turns left */ angle: number }
-  | { do: 'walk'; points: [number, number][]; speed: number; /** gait clip and its stride speed */ clip: string; stride: number; /** seconds to reach speed and to stop (default 0.4); PA03 uses 0.8 so start and stop do not kink the body velocity */ ramp?: number };
+  | { do: 'walk'; points: [number, number][]; speed: number; /** gait clip and its stride speed */ clip: string; stride: number; /** seconds to reach speed and to stop (default 0.4); PA03 uses 0.8 so start and stop do not kink the body velocity */ ramp?: number;
+      /** PA03: speed (m/s) carried in from the previous walk step and out to the next one, so gaits chain without stopping (default 0, 0) */ enter?: number; exit?: number };
 
 const shortest = (a: number): number => Math.atan2(Math.sin(a), Math.cos(a));
 export const turnSeconds = (angle: number): number => Math.max(0.6, Math.abs(angle) / LOCOMOTION_LIMITS.turnRate);
@@ -189,7 +190,7 @@ export function buildTimeline(start: { at: [number, number]; yaw: number }, step
   for (const step of steps) {
     if (step.do === 'wait' || step.do === 'play') {
       const here = stay();
-      add(step.seconds, (from, to) => ({ kind: 'clip', clip: step.do === 'play' ? step.clip : idle, from, to, plant: step.do === 'wait' }), () => here);
+      add(step.seconds, (from, to) => ({ kind: 'clip', clip: step.do === 'play' ? step.clip : idle, from, to, plant: step.do === 'wait' || (step.do === 'play' && step.plant === true) }), () => here);
     } else if (step.do === 'turn') {
       const here = stay(), seconds = Math.ceil(turnSeconds(step.angle) * LESSON_HZ) / LESSON_HZ;
       add(seconds, (from, to) => ({ kind: 'turn', clip: idle, from, to, yawFrom: here.yaw, yawTo: here.yaw + step.angle }), (e) => ({ ...here, yaw: here.yaw + step.angle * turned(e, seconds) }));
@@ -205,8 +206,17 @@ export function buildTimeline(start: { at: [number, number]; yaw: number }, step
         const turn = shortest(run[0]!.heading - yaw);
         if (Math.abs(turn) > 0.02) buildTurn(turn);
         const total = run.reduce((n, l) => n + l.length, 0), ramp = Math.min(step.ramp ?? 0.4, total / step.speed);
-        const seconds = total / step.speed + ramp, base = distance, heading = yaw;
+        const v0 = step.enter ?? 0, v1 = step.exit ?? 0, chained = v0 > 0 || v1 > 0;
+        // chained: accelerate v0 -> speed over `ramp`, cruise, then speed -> v1 over `ramp` (a trapezoid with non-zero ends)
+        const inD = ((v0 + step.speed) / 2) * ramp, outD = ((step.speed + v1) / 2) * ramp;
+        if (chained && inD + outD > total) throw new RangeError(`a chained walk of ${total.toFixed(2)} m is too short for its ${ramp} s ramps`);
+        const seconds = chained ? 2 * ramp + (total - inD - outD) / step.speed : total / step.speed + ramp, base = distance, heading = yaw;
         const travelled = (e: number): number => {
+          if (chained) {
+            if (e < ramp) return v0 * e + ((step.speed - v0) * e * e) / (2 * ramp);
+            if (e > seconds - ramp) { const r = Math.max(0, seconds - e); return total - (v1 * r + ((step.speed - v1) * r * r) / (2 * ramp)); }
+            return inD + step.speed * (e - ramp);
+          }
           const peak = total / (seconds - ramp);
           if (e < ramp) return (peak * e * e) / (2 * ramp);
           if (e > seconds - ramp) return total - (peak * Math.max(0, seconds - e) ** 2) / (2 * ramp);

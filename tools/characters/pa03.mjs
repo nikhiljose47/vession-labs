@@ -10,7 +10,8 @@ import { ALL_EXTENSIONS } from '@gltf-transform/extensions';
 import { prune } from '@gltf-transform/functions';
 import { MATERIALS_3D, bakeTracks, compile, lightingPreset } from '../../packages/authoring/dist/index.js';
 import { inspectGlb } from '../../packages/runtime/dist/spatial/index.js';
-import { qaxisAngle, qrot, smoothstep, vadd, vlen, vsub } from '../../packages/runtime/dist/world/index.js';
+import { qaxisAngle, qrot, smoothstep, tP as tPw, vadd, vlen, vsub } from '../../packages/runtime/dist/world/index.js';
+const rotYw = (a, v) => qrot(qaxisAngle([0, 1, 0], a), v);
 import { bodyAt, bodyTracks, buildTimeline, strideSpeed } from '../build/dist/character/locomotion.js';
 import { GRIP_TOLERANCE, boxAt, carryHolds, doorAngle, doorHeading, doorHold, doorPath, fingerRefusal, handBody, perform, valveAngle, valveHolds, walkSteps } from '../build/dist/character/manipulation.js';
 import { validateActionPlan } from '../../packages/protocol/dist/index.js';
@@ -220,6 +221,47 @@ if (want('actions')) {
       ...performer('p', no, baked, 1, sc.line, sc.ticks), caption('p', 0, sc.grab, 'Walk to the door'), caption('p', sc.grab, sc.swung + 10, 'Take the handle and walk it open'), caption('p', sc.carry.reach, sc.carry.lower, 'Pick up and carry the box'), caption('p', sc.carry.lower, sc.ticks, 'Place it, let go at rest')] });
   });
   bundle(`pa03-actions${TAG}`, 'The same actions on a person and a robot', scenes, [glbAsset('person', bakedH), glbAsset('robot', bakedR)], files);
+}
+
+// ================= slice 5: walk -> jog -> walk -> stop without stopping between gaits, an eased turn, then sit down and stand up =================
+if (want('locomotion')) {
+  const b = await loadBody('character-ubc-male-dressed', { idle: ['Idle_Loop', true], walk: ['Walk_Loop', true], jog: ['Jog_Fwd_Loop', true], 'sit-enter': ['Sitting_Enter', false], 'sit-idle': ['Sitting_Idle_Loop', true], 'sit-exit': ['Sitting_Exit', false] });
+  const jogStride = strideSpeed(b.body.rig, b.legs, b.clips.get('jog')), W = Math.min(b.stride, 0.95), J = Math.min(jogStride, 2.4);
+  const g = (clip, points, speed, stride, enter, exit) => ({ do: 'walk', points, speed, clip, stride, ramp: BASELINE ? 0.4 : 0.8, ...(BASELINE ? {} : { enter, exit }) });
+  const sit = (clip) => ({ do: 'play', clip, seconds: b.clips.get(clip).seconds, ...(BASELINE ? {} : { plant: true }) });
+  const steps = [{ do: 'wait', seconds: 0.6 }, g('walk', [[0, -4], [0, -2]], W, b.stride, 0, W), g('jog', [[0, -2], [0, 2.5]], J, jogStride, W, W), g('walk', [[0, 2.5], [0, 4]], W, b.stride, W, 0),
+    { do: 'wait', seconds: 0.5 }, { do: 'turn', angle: Math.PI }, { do: 'wait', seconds: 0.4 }, sit('sit-enter'), { do: 'play', clip: 'sit-idle', seconds: 2, ...(BASELINE ? {} : { plant: true }) }, sit('sit-exit'), { do: 'wait', seconds: 1 }];
+  const line = buildTimeline({ at: [0, -4], yaw: 0 }, steps, 'idle', { ease: !BASELINE }), ticks = line.body.length - 1;
+  const run = perform(b.body, b.legs, b.clips, line, [], HZ, OPT);
+  const m = measure(b, 'walk-jog-turn-sit', line, run);
+  // per gait: hips jerk outside the jog (a running bounce near 1 g is about 11 mm at 30 Hz and is not a jump), and stance drift everywhere
+  const jogSeg = line.segments.find((x) => x.clip === 'jog'), sitSeg = line.segments.find((x) => x.clip === 'sit-idle');
+  const part = (keep) => { const idx = run.times.map((t, i) => [t, i]).filter(([t]) => keep(t)).map(([, i]) => i); return motionMetrics(b.body.rig, b.legs, b.hips, idx.map((i) => run.times[i]), idx.map((i) => run.poses[i]), (t) => bodyAt(line.body, t)); };
+  const enterSeg = line.segments.find((x) => x.clip === 'sit-enter');
+  const parts = [part((t) => t < jogSeg.from - 0.3), part((t) => t > jogSeg.to + 0.6 && t < enterSeg.from)], mOut = parts.reduce((x, y) => (y.rootJerkMm > x.rootJerkMm ? y : x));
+  // sitting: the source clips themselves accelerate the hips (standing up); the solver may add at most 1 mm to that
+  const sourceJerk = Math.max(...['sit-enter', 'sit-idle', 'sit-exit'].map((id) => { const c = b.clips.get(id), P = []; for (let t = 0; t <= c.seconds; t += 1 / HZ) P.push(tPw(b.body.rig.world(c.at(t)).get(b.hips))); let w = 0; for (let i = 1; i < P.length - 1; i++) w = Math.max(w, vlen(vsub(vadd(P[i + 1], P[i - 1]), vadd(P[i], P[i])))); return w * 1000; }));
+  const sitJerk = part((t) => t >= enterSeg.from).rootJerkMm;
+  const js = line.segments.find((x) => mOut.rootJerkAt < x.to); console.log(`   jerk outside jog at ${mOut.rootJerkAt} s in ${js.kind}:${js.clip}@${js.from.toFixed(1)}`);
+  const mid = Math.floor(run.times.findIndex((t) => t >= (sitSeg.from + sitSeg.to) / 2)), w = b.body.rig.world(run.poses[mid]), at = bodyAt(line.body, run.times[mid]);
+  const hipsW = vadd([at.x, 0, at.z], rotYw(at.yaw, tPw(w.get(b.hips)))), thighY = Math.min(...['thighL', 'thighR'].map((r) => tPw(w.get(b.profile.roles[r]))[1]));
+  const seatTop = thighY - 0.09, seat = [hipsW[0], seatTop, hipsW[2]];
+  // seat check: the hips sit above the seat top over the whole sitting hold, never inside it
+  const sitting = run.times.map((t, i) => [t, i]).filter(([t]) => t >= sitSeg.from && t < sitSeg.to);
+  const lowest = Math.min(...sitting.map(([t, i]) => { const k = bodyAt(line.body, t); return vadd([k.x, 0, k.z], rotYw(k.yaw, tPw(b.body.rig.world(run.poses[i]).get(b.hips))))[1] - seatTop; }));
+  report.measured['locomotion'] = { jogStrideMps: +jogStride.toFixed(2), jogSpeedMps: J, walkSpeedMps: +W.toFixed(2), jerkInGaitsMm: +mOut.rootJerkMm.toFixed(1), jerkInJogMm: m.rootJerkMm, jerkSittingMm: +sitJerk.toFixed(1), sitSourceClipJerkMm: +sourceJerk.toFixed(1), hipsAboveSeatMm: +(lowest * 1000).toFixed(1), seconds: line.seconds };
+  const lm = report.measured.locomotion;
+  check('walk-jog-walk-stop-turn-sit: stance drift ≤ 10 mm over the whole sequence', m.stanceDriftMm <= 10, `${m.stanceDriftMm} mm in ${m.driftIn}`);
+  check('walk, stop and turn: no root jump (≤ 5 mm, jog excluded)', lm.jerkInGaitsMm <= 5, `${lm.jerkInGaitsMm} mm (jog bounce ${lm.jerkInJogMm} mm, a ~1 g running bounce is ~11 mm at 30 Hz)`);
+  check('sit down and stand up: the solver adds ≤ 1 mm of hips jerk to the source clips', lm.jerkSittingMm <= lm.sitSourceClipJerkMm + 1, `${lm.jerkSittingMm} mm against ${lm.sitSourceClipJerkMm} mm in the source clips`);
+  check('sit: hips stay above the seat top while seated', lowest >= 0, `${lm.hipsAboveSeatMm} mm above`);
+  b.runs.push(['locomotion', run]);
+  const baked = await bakeBody(b), files = new Map([[baked.hash, baked.glb]]);
+  const chairEvents = [...solid('seat', [0.46, 0.05, 0.42], [seat[0], seatTop - 0.025, seat[2] + 0.05], MATERIALS_3D.rubber), ...solid('seat-leg', [0.36, seatTop - 0.05, 0.32], [seat[0], (seatTop - 0.05) / 2, seat[2] + 0.05], MATERIALS_3D.steel), ...solid('chair-back', [0.46, 0.5, 0.05], [seat[0], seatTop + 0.25, seat[2] + 0.27], MATERIALS_3D.rubber)];
+  const tick = (x) => Math.round(x * 10);
+  const scene = (id, title, cam) => ({ id, title, durationTicks: ticks, events: [cam, ...lightingPreset('whiteStudio').events, ...solid('floor', [6, 0.02, 12], [0, -0.01, 0], MATERIALS_3D.steel), ...chairEvents, ...performer('p', 1, baked, 0, line, ticks),
+    caption('p', 0, tick(jogSeg.from), 'Walk'), caption('p', tick(jogSeg.from), tick(jogSeg.to), 'Jog (no stop between gaits)'), caption('p', tick(jogSeg.to), tick(sitSeg.from) - 20, 'Walk, stop, turn'), caption('p', tick(sitSeg.from) - 20, ticks, 'Sit down, stand up')] });
+  bundle(`pa03-locomotion${TAG}`, 'Walk, jog, stop, turn and sit', [scene('side', 'Gaits and sitting, side view', camera([6.5, 1.3, 0], [0, 0.8, 0.5], 330)), scene('feet', 'Gaits and sitting, follow view', camera([2.2, 0.9, 5.4], [0, 0.5, 3.4], 380))], [glbAsset('person', baked)], files);
 }
 
 // ================= slice 4: a person hands a box to the robot, which places it on a bench =================

@@ -2,7 +2,7 @@
 // Never the owner's local/intelligence; nothing is submitted, reviewed or approved here (promotion waits for an independent reviewer).
 //   node tools/characters/pa03.mjs <dir> && node tools/characters/pa03.mjs <dir> --baseline   (measurements)
 //   node tools/characters/pa03-corrections.mjs [STORE]      default STORE: local/pro01-dev/intelligence
-import { existsSync, mkdirSync, readFileSync } from 'node:fs';
+import { mkdirSync, readFileSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { IntelService } from '../build/dist/foundation/service.js';
 

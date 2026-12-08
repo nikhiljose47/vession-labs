@@ -323,6 +323,10 @@
 
         <h3>Timeline</h3>
         <ol class="timeline">
+          <li><details><summary><time datetime="2026-12-09">2026-12-09</time> Pro 0.1-dev: a correction changes a lesson (experimental)</summary>
+            <p>A first Professional slice runs end to end on one laptop. A 22-second valve lesson (a person walks to the valve and turns it, and the spray opens with the wheel) is built from the workshop scenes. A teaching record about the valve is submitted, reviewed and published. A correction to it becomes a new revision. Retrieval then returns the corrected revision, and the rebuilt lesson sprays differently: two thirds of full flow after the first turn instead of half. A new generation route, <code>world3d</code>, lets grounded requests use the existing particles, cloth, coupling and physics. A measurement script records load, seek and frame times at 1280&times;720 (<code>tools/quality/pro-baseline.mjs</code>).</p>
+            <p>Limits: the reviewer and publisher are scripted, labelled synthetic identities, and the record is synthetic. A real independent review is blocked until a second person is available. No AI provider was called. The slice uses its own store and does not touch the owner's intelligence store. Measured only on an RTX 2050 laptop; other devices and review by a person were not run. ADR 0121.</p>
+          </details></li>
           <li><details><summary><time datetime="2026-12-08">2026-12-08</time> Clothed default characters (AD05, experimental)</summary>
             <p>The default human in the character demonstrations now wears clothes (shirt, belt, trousers and boots) and has hair, eyebrows and eyes; a clothed female variant plays the same retargeted motion. Both are built from free CC0 Quaternius packs by the existing character pipeline, under the same skeleton, triangle budget and rig checks, with sources and digests recorded.</p>
             <p>Limits: desktop only (no clothed mobile variant); locomotion, hand-object and workshop demonstrations still use the unclothed male. Checked in headless rendering on one laptop; devices and review by a person not run.</p>

@@ -339,3 +339,12 @@ Owner decision (2026-12-08): KTX2 stays disabled in the Console and the security
 | AD18 | PARTIAL | PARTIAL (refusals pass) | successful distribution export, listening review |
 | AD19 | COMPLETE | PARTIAL | human review |
 | AD20 | PARTIAL | PARTIAL (final check passed) | devices, human review, provider, distribution export |
+
+## Pro 0.1 P0 and Pro 0.1-dev (2026-12-09, branch `pro-0.1`, experimental)
+
+From `7659317`. Full check before any change: exit 1, 1812 passed, 2 failed on the 5 s timeout under load (`spatial-selection`, `dataset`; both pass alone, timeout unchanged). Contracts, ownership, measurements, gaps and the parallel handoff: `docs/pro/pro01-contracts.md`.
+
+- `world3d` generation route (ADR 0121); `build-workshop-demo.mjs --only/--name/--grounding`; manifest follows the compiled asset table.
+- Pro 0.1-dev: `node tools/pro/pro01-dev.mjs <quaternius dir>`, 14 checks PASS. The valve lesson is 22.3 s. A correction moves the approved record from revision 1 to revision 2, and the rebuilt lesson's spray reaches 0.667 of full flow after the first turn instead of 0.5. Reviewer and publisher are SYNTHETIC; real independent approval BLOCKED; no provider called; own store `local/pro01-dev/intelligence`.
+- Measurement: `tools/quality/pro-baseline.mjs` on the RTX 2050, canvas 1287×719. Every bundle measured has frame p95 ≤ 33.4 ms; worst seek 2.3 s (workshop). The demo page and server now load live physics.
+- NOT RUN: other devices, a real reviewer, a provider, human review, GPU memory and draw-call counts.

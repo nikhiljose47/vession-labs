@@ -14,6 +14,9 @@ const PROFILES: Profile[] = [
   { id: 'basic3d', allowed: BASIC3D, reason: '3D geometric/analytic profile' },
   { id: 'mechanism3d', allowed: MECH, reason: 'analytic 3D mechanism profile' },
   { id: 'articulated3d', allowed: [...MECH, 'rig1', 'pose3d', 'skin3d', 'env3d'], reason: 'rig-based profile' },
+  // Pro 0.1 (PA01 item 3): the controlled-world profile. Existing implemented capabilities only (no new wire capability): live/recorded particles, cloth,
+  // one-way coupling and lesson physics on top of the rig profile. Chosen only when the request names an effect, fabric, vehicle or physical behaviour.
+  { id: 'world3d', allowed: [...MECH, 'rig1', 'pose3d', 'skin3d', 'env3d', 'particles1', 'particles2', 'cloth1', 'cloth2', 'coupling1', 'physics1'], reason: 'controlled-world profile (rig, effects, cloth, coupling, physics)' },
 ];
 
 export const profileById = (id: string): Profile | undefined => PROFILES.find((p) => p.id === id);
@@ -24,6 +27,7 @@ export function routeRequest(req: RouteRequest): Profile & { fallback?: string }
   const t = req.text.toLowerCase();
   const byId = (id: string): Profile => PROFILES.find((p) => p.id === id) as Profile;
   if (req.mode === '2d') return byId('basic2d');
+  if (/\b(spray|smoke|flame|fire|dust|cloth|fabric|towel|vehicle|car|cart|truck|physics|collide|collision|crash)\b/.test(t)) return byId('world3d');
   if (/\b(human|person|hand|swim|walk|character|rig)\b/.test(t)) return { ...byId('articulated3d'), fallback: 'fluid/deformable/human-manipulation needs are future capabilities; rig profile offers supported subset only' };
   if (/\b(gear|gearbox|gears|crank|linkage|mechanism|assembly|piston)\b/.test(t)) return byId('mechanism3d');
   if (req.mode === '3d' || /\b(planet|orbit|solid|3d|sphere|cube|rotat)/.test(t)) return byId('basic3d');

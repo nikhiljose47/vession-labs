@@ -30,7 +30,17 @@ const arg = (name, fallback) => { const i = process.argv.indexOf(name); return i
 const src = process.argv[2];
 if (!src || src.startsWith('--')) throw new Error('usage: node lessons/catalog/build-workshop-demo.mjs <quaternius dir> [--environment DIR] [--character FILE]');
 const envDir = arg('--environment', 'local/environments/standard');
-const NAME = 'x-workshop', OUT = `local/audio/export/${NAME}`;
+// Pro 0.1-dev: `--only valve --name pro01-dev-valve` compiles a subset of the scenes; `--grounding FILE` supplies parameters from an approved,
+// retrieved knowledge record (public-safe projection written by tools/pro/pro01-dev.mjs). Without them the full x-workshop is built as before.
+const ONLY = arg('--only', '') ? arg('--only', '').split(',') : null;
+const NAME = arg('--name', 'x-workshop'), OUT = `local/audio/export/${NAME}`;
+const GROUNDING = arg('--grounding', '') ? JSON.parse(readFileSync(arg('--grounding', ''), 'utf8')) : null;
+const grounded = (name, fallback, lo, hi) => {
+  const p = GROUNDING?.params?.find((x) => x.name === name);
+  if (!p) return fallback;
+  if (!(typeof p.value === 'number' && p.value >= lo && p.value <= hi)) throw new Error(`grounding parameter ${name} must be a number in ${lo}..${hi}`);
+  return p.value;
+};
 const um = (v) => Math.round(v * 1e6), um3 = (v) => v.map(um), deg = (r) => Math.round((r * 1800) / Math.PI);
 const sha = (b) => createHash('sha256').update(b).digest('hex');
 const readJson = (p) => JSON.parse(readFileSync(p, 'utf8'));
@@ -133,7 +143,7 @@ const BLUE = { preset: 'PAINT', rgb: 0x1f6fb2, finish: [400, 100, 1000] }, YELLO
 // Stations (where the person stands, and which way they face). Local frame: +x is the person's left, +z is forward.
 const CUBE_AT = { at: [0, 0.2], yaw: 0 }, BLOCK_AT = { at: [-0.4, 0.2], yaw: 0 }, VALVE_AT = { at: [-2.0, 0.4], yaw: -Math.PI / 2 }, ROBOT_AT = { at: [1.9, 0.6], yaw: Math.PI / 2 };
 const world = (station, p) => { const c = Math.cos(station.yaw), s = Math.sin(station.yaw); return [station.at[0] + p[0] * c + p[2] * s, p[1], station.at[1] - p[0] * s + p[2] * c]; };
-const WHEEL = [0, 1.22, 0.42], R = 0.14, OPEN = 120;
+const WHEEL = [0, 1.22, 0.42], R = 0.14, OPEN = grounded('full-open-angle', 120, 30, 720); // degrees of wheel turn at full spray
 const CUBE_REST = [0, 1.12, 0.34], CUBE_HELD = [0, 1.19, 0.3], BLOCK_REST = [-0.4, 1.09, 0.5], DROP = [0, 1.02, 0.32];
 const OBSTACLES = [
   { id: 'cube-table', centre: [0, 0.45, 0.88], size: [1.4, 0.9, 0.8] }, { id: 'robot-bench', centre: [2.6, 0.5, 0.45], size: [0.7, 1, 1.1] },
@@ -554,6 +564,16 @@ const valveCam = [[-1.75, 1.95, 2.5], [-2.2, 1.05, 0.1]];
   }));
 }
 
+// ---------- optional subset: keep the named scenes and only their clips ----------
+if (ONLY) {
+  const missing = ONLY.filter((id) => !scenes.some((s) => s.id === id));
+  if (missing.length) throw new Error(`unknown scene(s): ${missing.join(', ')}`);
+  const keptClips = clipData.filter(([id]) => ONLY.includes(id)), renumber = new Map(keptClips.map(([id]) => [clipData.findIndex(([c]) => c === id), keptClips.findIndex(([c]) => c === id)]));
+  scenes.splice(0, scenes.length, ...scenes.filter((s) => ONLY.includes(s.id)));
+  for (const s of scenes) for (const e of s.events) if (e.op === 'SPATIAL_TRACK' && e.track === 'CLIP') e.params = [renumber.get(e.params[0]), ...e.params.slice(1)];
+  clipData.splice(0, clipData.length, ...keptClips);
+}
+
 // ---------- the character asset: one clip per scene ----------
 dropClips(doc);
 for (const [name, data] of clipData) addClip(doc, name, data);
@@ -583,7 +603,12 @@ writeFileSync(`local/lessons/${NAME}.json`, JSON.stringify(source));
 const out = compile(JSON.stringify(source));
 if (!out.bytes) throw new Error(JSON.stringify(out.diagnostics.filter((d) => d.severity === 'error').slice(0, 6), null, 1));
 writeFileSync(`${OUT}/lesson.ves`, out.bytes);
-writeFileSync(`${OUT}/manifest.json`, JSON.stringify({ assets: lessonAssets.map((a, i) => ({ id: i + 1, sha256: a.sha256, sizeBytes: a.sizeBytes })) }));
 const decoded = decodeLessonStrict(out.bytes);
+// The compiler leaves unreferenced assets out, so the manifest follows the compiled asset table, and unreferenced files are removed from the bundle.
+const hex = (b) => Buffer.from(b).toString('hex');
+writeFileSync(`${OUT}/manifest.json`, JSON.stringify({ assets: decoded.assets.map((a) => ({ id: a.id, sha256: hex(a.sha256), sizeBytes: a.sizeBytes })) }));
+const kept = new Set(decoded.assets.map((a) => hex(a.sha256)));
+for (const a of lessonAssets) if (!kept.has(a.sha256)) rmSync(`${OUT}/assets/${a.sha256}`, { force: true });
+const assetBytes = decoded.assets.reduce((n, a) => n + a.sizeBytes, 0);
 console.log(JSON.stringify({ seconds: decoded.scenes.reduce((n, s) => n + s.durationTicks, 0) / 10, scenes: scenes.map((s) => `${s.id}:${s.durationTicks / 10}`).join(' '), vesBytes: out.bytes.length, vesGzipBytes: gzipSync(out.bytes).length,
-  assetBytes: lessonAssets.reduce((n, a) => n + a.sizeBytes, 0), characterBytes: bytes.length, modules: planRuntime(decoded).modules, worstHeldGripErrorM: +worstGrip.toFixed(3), gripErrorByAction: gripNotes }));
+  assetBytes, assets: decoded.assets.length, openAngleDeg: OPEN, grounding: GROUNDING ? GROUNDING.source : null, characterBytes: bytes.length, modules: planRuntime(decoded).modules, worstHeldGripErrorM: +worstGrip.toFixed(3), gripErrorByAction: gripNotes }));

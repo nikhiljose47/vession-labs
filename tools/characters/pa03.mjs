@@ -10,7 +10,7 @@ import { ALL_EXTENSIONS } from '@gltf-transform/extensions';
 import { prune } from '@gltf-transform/functions';
 import { MATERIALS_3D, bakeTracks, compile, lightingPreset } from '../../packages/authoring/dist/index.js';
 import { inspectGlb } from '../../packages/runtime/dist/spatial/index.js';
-import { qaxisAngle } from '../../packages/runtime/dist/world/index.js';
+import { qaxisAngle, qrot, smoothstep, vadd, vlen, vsub } from '../../packages/runtime/dist/world/index.js';
 import { bodyAt, bodyTracks, buildTimeline, strideSpeed } from '../build/dist/character/locomotion.js';
 import { GRIP_TOLERANCE, boxAt, carryHolds, doorAngle, doorHeading, doorHold, doorPath, fingerRefusal, handBody, perform, valveAngle, valveHolds, walkSteps } from '../build/dist/character/manipulation.js';
 import { validateActionPlan } from '../../packages/protocol/dist/index.js';
@@ -220,6 +220,95 @@ if (want('actions')) {
       ...performer('p', no, baked, 1, sc.line, sc.ticks), caption('p', 0, sc.grab, 'Walk to the door'), caption('p', sc.grab, sc.swung + 10, 'Take the handle and walk it open'), caption('p', sc.carry.reach, sc.carry.lower, 'Pick up and carry the box'), caption('p', sc.carry.lower, sc.ticks, 'Place it, let go at rest')] });
   });
   bundle(`pa03-actions${TAG}`, 'The same actions on a person and a robot', scenes, [glbAsset('person', bakedH), glbAsset('robot', bakedR)], files);
+}
+
+// ================= slice 4: a person hands a box to the robot, which places it on a bench =================
+// One box pose per tick with exactly one owner: table A -> person (carry) -> static at the handover point (person owns it) -> robot from the
+// transfer tick T (it already holds it) -> bench. Hands follow the box, never the reverse; the bodies' own tracks are the only position writers.
+if (want('handover')) {
+  const robot = await loadBody('character-vession-robot', { idle: ['Idle_Loop', true], walk: ['Walk_Loop', true] });
+  human.runs.length = 0;
+  const OUT = 0.02, half = [0.14, 0.09, 0.13], HELD = [0, 1.02, 0.33], REST_A = 0.85, BENCH_Y = 0.92, HAND_Z = -0.05;
+  const rotY = (a, v) => qrot(qaxisAngle([0, 1, 0], a), v);
+  // the person: pick from table A, turn to face the robot, walk 1.2 m, stand while handing over, then step back
+  const hStart = { at: [0, 0], yaw: 0 }, hSteps = [{ do: 'wait', seconds: 3.4 }, { do: 'turn', angle: Math.PI / 2 }, walkSteps([[0, 0], [1.2, 0]], 0.7, human.stride, RAMP), { do: 'wait', seconds: 7.5 }];
+  const hLine = buildTimeline(hStart, hSteps, 'idle', { ease: !BASELINE }), ticks = hLine.body.length - 1;
+  const hReach = 5, hLift = 21, H0 = Math.round(buildTimeline(hStart, hSteps.slice(0, 3), 'idle', { ease: !BASELINE }).seconds * 10) + 2, T = H0 + 14, R1 = T + 12;
+  const rPos = [1.95, 0], rYaw0 = -Math.PI / 2;
+  const rSteps = [{ do: 'wait', seconds: (R1 + 2) / 10 }, { do: 'turn', angle: Math.PI / 2 }, { do: 'wait', seconds: Math.max(0.5, ticks / 10 - (R1 + 2) / 10 - 1.0) }];
+  const rLine = buildTimeline({ at: rPos, yaw: rYaw0 }, rSteps, 'idle', { ease: !BASELINE });
+  const rLower = Math.round(buildTimeline({ at: rPos, yaw: rYaw0 }, rSteps.slice(0, 2), 'idle', { ease: !BASELINE }).seconds * 10) + 2, rRelease = rLower + 14;
+  if (rLine.body.length - 1 < rRelease + 12) throw new Error('the robot timeline is shorter than its place and release');
+  const hBody = (t) => bodyAt(hLine.body, Math.min(t, ticks) / 10), rBody = (t) => bodyAt(rLine.body, Math.min(t, rLine.body.length - 1) / 10);
+  const local = (b, p) => vadd([b.x, 0, b.z], rotY(b.yaw, p)), toLocalP = (b, w) => rotY(-b.yaw, vsub(w, [b.x, 0, b.z]));
+  const restA = [HELD[0], REST_A, HELD[2]], handover = local(hBody(H0), HELD), rHeld = toLocalP(rBody(T), handover);
+  const benchRest = (() => { const p = local(rBody(rLower + 12), rHeld); return [p[0], BENCH_Y, p[2]]; })();
+  const mix = (a, b, u) => a.map((v, i) => v + (b[i] - v) * u);
+  /** The box: position and yaw, from its single owner at this tick. Box yaw is the person's frame; the robot faces it, so its frame differs by pi. */
+  const box = (t) => {
+    if (t <= hLift) return { pos: local(hBody(0), restA), yaw: 0, owner: 'table-a' };
+    if (t < H0) { const carried = local(hBody(t), HELD); return { pos: t < hLift + 12 ? mix(local(hBody(0), restA), carried, smoothstep((t - hLift) / 12)) : carried, yaw: hBody(t).yaw, owner: 'person1' }; }
+    if (t < T) return { pos: handover, yaw: hBody(H0).yaw, owner: 'person1' };
+    const rb = rBody(t), yaw = rb.yaw + Math.PI;
+    if (t < rLower) return { pos: local(rb, rHeld), yaw, owner: 'robot1' };
+    if (t < rLower + 12) return { pos: mix(local(rb, rHeld), benchRest, smoothstep((t - rLower) / 12)), yaw, owner: 'robot1' };
+    return { pos: benchRest, yaw: rBody(rLower + 12).yaw + Math.PI, owner: t < rRelease ? 'robot1' : 'bench' };
+  };
+  /** Two hands of one actor on the box sides, nearer that actor: `inBox` is the actor's yaw in the box frame (0 person, pi robot). */
+  const handHolds = (inBox, ticks6) => ['L', 'R'].map((side) => { const sgn = side === 'L' ? 1 : -1, off = [sgn * (half[0] + OUT), 0, HAND_Z]; return {
+    side, preset: 'flat', ticks: ticks6,
+    at: (t) => { const b = box(t); return vadd(b.pos, rotY(b.yaw + inBox, off)); },
+    palm: (t) => rotY(box(t).yaw + inBox, [-sgn, 0, 0]), reach: (t) => { const d = rotY(box(t).yaw + inBox, [-sgn * 0.1, -0.15, 1]); return d.map((v) => v / vlen(d)); } }; });
+  const hHolds = handHolds(0, [hReach, hLift - 8, hLift - 5, hLift, T + 1, T + 11]);
+  const rHolds = handHolds(Math.PI, [H0 - 6, H0 + 2, T - 6, T, rRelease, rRelease + 10]);
+  const hRun = perform(human.body, human.legs, human.clips, hLine, hHolds, HZ, OPT), rRun = perform(robot.body, robot.legs, robot.clips, rLine, rHolds, HZ, OPT);
+  const hm = measure(human, 'handover', hLine, hRun), rm = measure(robot, 'handover', rLine, rRun);
+  handCheck('person', 'handover', hm, hRun); handCheck('robot', 'handover', rm, rRun);
+  // continuity and ownership
+  let jump = 0, minGap = Infinity, handGap = Infinity, inBox = 0, transferJump = 0;
+  const owners = new Set();
+  for (let t = 1; t <= ticks; t++) {
+    const a = box(t - 1), b = box(t), step = vlen(vsub(b.pos, a.pos));
+    if (t >= H0 && t <= R1) jump = Math.max(jump, step);
+    if (t === T) transferJump = step;
+    owners.add(b.owner);
+    const hb = hBody(t), rb = rBody(t); minGap = Math.min(minGap, Math.hypot(hb.x - rb.x, hb.z - rb.z));
+  }
+  hRun.times.forEach((s, i) => {
+    const t = s * 10; if (t < T - 6 || t > T + 1) return;
+    const hw = human.body.rig.world(hRun.poses[i]), rw = robot.body.rig.world(rRun.poses[Math.min(i, rRun.poses.length - 1)]), hb = hBody(t), rb = rBody(t), bx = box(t);
+    const hp = ['L', 'R'].map((x) => local(hb, human.body.rig.effectorPos(`grip${x}`, hw))), rp = ['L', 'R'].map((x) => local(rb, robot.body.rig.effectorPos(`grip${x}`, rw)));
+    for (const p of hp) for (const q of rp) handGap = Math.min(handGap, vlen(vsub(p, q)));
+    for (const p of [...hp, ...rp]) inBox = Math.max(inBox, boxDepth(p, bx.pos, half, bx.yaw));
+  });
+  report.measured.handover = { transferTick: T, handoverDiscontinuityMm: +(transferJump * 1000).toFixed(2), worstBoxStepInHandoverMm: +(jump * 1000).toFixed(2), minBodyGapM: +minGap.toFixed(3), minHandGapMm: +(handGap * 1000).toFixed(1), handInBoxMm: +(inBox * 1000).toFixed(1), placeErrorMm: +(vlen(vsub(box(ticks).pos, benchRest)) * 1000).toFixed(2), owners: [...owners] };
+  const hv = report.measured.handover;
+  check('handover: box continuous at the transfer tick (≤ 5 mm) and static while both hold it', hv.handoverDiscontinuityMm <= 5 && hv.worstBoxStepInHandoverMm <= 5, `jump ${hv.handoverDiscontinuityMm} mm at tick ${T}, worst step ${hv.worstBoxStepInHandoverMm} mm`);
+  check('handover: ownership table-a -> person1 -> robot1 -> bench, one owner per tick', hv.owners.join('>') === 'table-a>person1>robot1>bench', hv.owners.join(' > '));
+  check('handover: bodies never closer than 0.6 m, hands never overlap, no palm inside the box', hv.minBodyGapM >= 0.6 && hv.minHandGapMm >= 30 && hv.handInBoxMm <= 0.5, `bodies ${hv.minBodyGapM} m, hands ${hv.minHandGapMm} mm, in box ${hv.handInBoxMm} mm`);
+  check('handover: box placed on the bench within 5 mm', hv.placeErrorMm <= 5, `${hv.placeErrorMm} mm`);
+  // the plan: the person carries and lets go only after the robot has its grip; the robot places. Validated as ONE plan.
+  const person = actorEntity('person1', human), robo = actorEntity('robot1', robot);
+  const twoReq = (actor, goal, initial) => ({ scene: { entities: [person, robo, ...OBJECTS], initial }, goal, allowedCapabilities: allowed, cleared });
+  const segment = (actor, goal, initial, expected, bounds, tag) => {
+    // each actor's segment is planned for that actor alone (with both, the planner rightly prefers the robot carrying it all); the union is validated below
+    const r = planActions({ ...twoReq(actor, goal, initial), scene: { entities: [actor, ...OBJECTS], initial } }), got = r.steps.map((x) => x.template).join('>');
+    check(`handover: ${actor.id} plans ${expected}`, r.ok && got === expected, got || r.diagnostics.map((d) => d.detail).join('; '));
+    return r.ok ? r.actions.map((a, i) => ({ ...a, actionId: `${a.actionId}.${tag}`, window: [bounds[i], bounds[i + 1]], phases: [{ id: a.phases[0].id, startTick: bounds[i], endTick: bounds[i + 1] }] })) : [];
+  };
+  const pActs = segment(person, ['carried:box1', 'free-hands:person1'], ['free-hands:person1', 'free-hands:robot1'], 'reach>grasp>carry>release', [hReach, hLift - 5, hLift, T, T + 11], 'p');
+  const rActs = segment(robo, ['placed:box1', 'free-hands:robot1'], ['free-hands:robot1', 'carried:box1'], 'reach>grasp>place>release', [H0 - 6, T - 6, T, rRelease, rRelease + 10], 'r');
+  const issues = validateActionPlan([...pActs, ...rActs], planContext(twoReq(person, [], [])));
+  check('handover: the two actors\' combined plan has no conflicting writes', pActs.length && rActs.length && issues.length === 0, issues[0] ?? `${pActs.length + rActs.length} actions`);
+  human.runs.push(['handover', hRun]); robot.runs.push(['handover', rRun]);
+  const bH = await bakeBody(human), bR = await bakeBody(robot), files = new Map([[bH.hash, bH.glb], [bR.hash, bR.glb]]);
+  const tableA = local(hBody(0), restA);
+  const events = [camera([0.9, 2.2, 3.6], [1.0, 0.9, 0.2], 420), ...lightingPreset('whiteStudio').events, ...floor(), ...table('table-a', tableA, REST_A - half[1]),
+    ...solid('bench', [0.55, BENCH_Y - half[1], 0.45], [benchRest[0], (BENCH_Y - half[1]) / 2, benchRest[2]], MATERIALS_3D.rubber),
+    ...solid('box', half.map((v) => v * 2), tableA, MATERIALS_3D.redPaint), ...boxTrack('box', ticks, box),
+    ...performer('h', 1, bH, 0, hLine, ticks), ...performer('r', 2, bR, 0, rLine, ticks).map((e) => (e.track === 'CLIP' ? { ...e, duration: ticks } : e)),
+    caption('h', 0, hLift + 10, 'Pick up the box'), caption('h', hLift + 10, H0, 'Carry it to the robot'), caption('h', H0, T + 10, `Hand over: the robot holds it before the person lets go (tick ${T})`), caption('r', T + 10, ticks, 'The robot turns and places it on the bench')];
+  bundle(`pa03-handover${TAG}`, 'A person hands a box to a robot', [{ id: 'handover', title: 'A person hands a box to a robot', durationTicks: ticks, events }], [glbAsset('person', bH), glbAsset('robot', bR)], files);
 }
 
 writeFileSync(`local/pa03-report${TAG}.json`, JSON.stringify(report, null, 1));

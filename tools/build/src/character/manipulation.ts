@@ -89,7 +89,7 @@ function facePalm(body: HandBody, pose: Pose, side: Side, want: V3, weight: numb
 
 export interface SolveOptions extends PlantOptions { /** PA03: bounded forward bend of the spine when a hold is beyond arm reach (default true; false = pre-PA03) */ lean?: boolean }
 /** Bounded support: the spine and chest flex forward, each within its own profile flexion limit, until every hold is within this fraction of arm length. */
-export const LEAN = { reachFraction: 0.94, limitFraction: 0.9, iterations: 14, /** hip flexion has no profile limit yet: provisional, unreviewed */ hipDegrees: 60 } as const;
+export const LEAN = { reachFraction: 0.94, /** radians tried around the geometric bend when the limited arm IK still misses */ retries: [0.06, -0.06, 0.12, -0.12, 0.2], limitFraction: 0.9, iterations: 14, /** hip flexion has no profile limit yet: provisional, unreviewed */ hipDegrees: 60 } as const;
 const envelope = (h: Pick<Hold, 'ticks'>, tick: number): number => { const [start, align, , , release, end] = h.ticks; return tick < align ? smoothstep((tick - start) / (align - start)) : tick < release ? 1 : 1 - smoothstep((tick - release) / (end - release)); };
 /** Rotate a bone's world orientation by `r` (model frame) by changing its own delta only. */
 function turnBone(rig: Rig, pose: Pose, bone: string, r: Q): Pose {
@@ -109,7 +109,7 @@ export function squareTorso(body: Pick<HandBody, 'rig' | 'profile'>, pose: Pose,
 }
 /** The least forward bend (bisection, bounded by flexion limits) that brings every active hold within reach; ramps with each hold's envelope. */
 export type LeanHold = Pick<Hold, 'side' | 'ticks' | 'at'> & Partial<Pick<Hold, 'reach'>>;
-export function leanToReach(body: Pick<HandBody, 'rig' | 'profile'>, base: Pose, frame: BodyKey, active: readonly LeanHold[], tick: number): { pose: Pose; radians: number; enough: boolean } {
+export function leanToReach(body: Pick<HandBody, 'rig' | 'profile'>, base: Pose, frame: BodyKey, active: readonly LeanHold[], tick: number, extra = 0): { pose: Pose; radians: number; enough: boolean } {
   const bones = ['spine', 'chest'].map((r) => [body.profile.roles[r], body.profile.jointLimits[r]?.dofs.find((x) => x.name === 'flexion')] as const).filter((b): b is readonly [string, NonNullable<typeof b[1]>] => Boolean(b[0] && b[1]));
   const hips = body.profile.roles.hips, thighs = (['L', 'R'] as const).map((s) => body.profile.roles[`thigh${s}`]).filter((t): t is string => Boolean(t));
   if (hips && thighs.length === 2) bones.unshift([hips, { name: 'flexion', axis: [1, 0, 0], min: 0, max: LEAN.hipDegrees, restOffset: 0 }] as never);
@@ -133,11 +133,11 @@ export function leanToReach(body: Pick<HandBody, 'rig' | 'profile'>, base: Pose,
   const hipAxis = ((): V3 => { if (!hips || thighs.length !== 2) return [1, 0, 0]; const w = body.rig.world(base), a = unit(vsub(tP(w.get(thighs[0]!)!), tP(w.get(thighs[1]!)!))); return a[0] < 0 ? vscale(a, -1) : a; })();
   const bend = (theta: number): Pose => bones.reduce((p, [bone, d]) => { const a = theta * cap(d) / max; return bone === hips ? pitchHips(p, qaxisAngle(hipAxis, a)) : turnBone(body.rig, p, bone, qaxisAngle([1, 0, 0], a)); }, base);
   const reaches = (pose: Pose): boolean => { const w = body.rig.world(pose); return active.every((h) => vlen(vsub(wrist(h), tP(w.get(body.profile.roles[`upperArm${h.side}`] as string)!))) <= LEAN.reachFraction * span(h)); };
-  if (reaches(base)) return { pose: base, radians: 0, enough: true };
+  if (reaches(base) && extra <= 0) return { pose: base, radians: 0, enough: true };
   let lo = 0, hi = max;
   const enough = reaches(bend(max));
   if (enough) for (let i = 0; i < LEAN.iterations; i++) { const mid = (lo + hi) / 2; if (reaches(bend(mid))) hi = mid; else lo = mid; }
-  const theta = hi * Math.max(...active.map((h) => envelope(h, tick)));
+  const theta = Math.min(max, Math.max(0, (reaches(base) ? 0 : hi) + extra)) * Math.max(...active.map((h) => envelope(h, tick)));
   return { pose: bend(theta), radians: theta, enough };
 }
 
@@ -145,7 +145,8 @@ export function leanToReach(body: Pick<HandBody, 'rig' | 'profile'>, base: Pose,
 export function solveHolds(body: HandBody, base: Pose, frame: BodyKey, holds: readonly Hold[], tick: number, stats: HandStats, options: SolveOptions = {}): Pose {
   const active = holds.filter((h) => tick >= h.ticks[0] && tick < h.ticks[5]);
   if (!active.length) return base;
-  if (options.lean ?? true) { base = squareTorso(body, base, Math.max(...active.map((h) => envelope(h, tick)))); const l = leanToReach(body, base, frame, active, tick); base = l.pose; stats.worstLean = Math.max(stats.worstLean ?? 0, l.radians); }
+  const lean = options.lean ?? true, squared = lean ? squareTorso(body, base, Math.max(...active.map((h) => envelope(h, tick)))) : base;
+  if (lean) { const l = leanToReach(body, squared, frame, active, tick); base = l.pose; stats.worstLean = Math.max(stats.worstLean ?? 0, l.radians); }
   if (new Set(active.map((h) => h.side)).size !== active.length) throw new Error(`two holds drive one hand at tick ${tick.toFixed(1)}`);
   const objects: InteractionSpec['objects'] = {}, tasks: GraspTask[] = [], roles: InteractionSpec['roles'] = {};
   for (const h of active) {
@@ -158,7 +159,14 @@ export function solveHolds(body: HandBody, base: Pose, frame: BodyKey, holds: re
     const fingersBone = body.profile.roles[`fingers${h.side}`], thumbBone = body.profile.roles[`thumb${h.side}`];
     roles[id] = fingersBone && thumbBone ? { role: 'custom', finger: h.preset, bones: { fingers: fingersBone, thumb: thumbBone } } : { role: 'custom' };
   }
-  const result = evaluateInteraction(body.rig, { version: INTERACTION_CONTRACT_VERSION, id: 'holds', rig: body.rig.id, objects, tasks, roles, outcome: 'hands follow their objects' }, () => base, tick);
+  const spec = { version: INTERACTION_CONTRACT_VERSION, id: 'holds', rig: body.rig.id, objects, tasks, roles, outcome: 'hands follow their objects' } as InteractionSpec;
+  let result = evaluateInteraction(body.rig, spec, () => base, tick);
+  // the bend is chosen geometrically; the arm IK also honours the profile joint limits. If it still misses, try nearby bends (bounded), never a stretch.
+  const missed = (r: typeof result): boolean => r.reports.some((x) => x.phase === 'failed' || x.phase === 'released-unreachable');
+  if (lean && missed(result)) for (const extra of LEAN.retries) {
+    const l = leanToReach(body, squared, frame, active, tick, extra), again = evaluateInteraction(body.rig, spec, () => l.pose, tick);
+    if (!missed(again)) { result = again; base = l.pose; stats.worstLean = Math.max(stats.worstLean ?? 0, l.radians); break; }
+  }
   let pose = result.pose;
   for (const rep of result.reports) {
     const h = active.find((x) => `hold${x.side}` === rep.task)!, [start, align, contact, attach, release, end] = h.ticks;

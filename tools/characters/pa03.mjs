@@ -12,7 +12,11 @@ import { MATERIALS_3D, bakeTracks, compile, lightingPreset } from '../../package
 import { inspectGlb } from '../../packages/runtime/dist/spatial/index.js';
 import { qaxisAngle } from '../../packages/runtime/dist/world/index.js';
 import { bodyAt, bodyTracks, buildTimeline, strideSpeed } from '../build/dist/character/locomotion.js';
-import { GRIP_TOLERANCE, boxAt, carryHolds, handBody, perform } from '../build/dist/character/manipulation.js';
+import { GRIP_TOLERANCE, boxAt, carryHolds, doorAngle, doorHeading, doorHold, doorPath, fingerRefusal, handBody, perform, valveAngle, valveHolds, walkSteps } from '../build/dist/character/manipulation.js';
+import { validateActionPlan } from '../../packages/protocol/dist/index.js';
+import { planActions, planContext, replayCompiled } from '../build/dist/foundation/action-planner.js';
+import { clearedFor } from '../build/dist/foundation/action-proof.js';
+import { profileById } from '../build/dist/foundation/route.js';
 import { boxDepth, motionMetrics, round1 } from '../build/dist/character/fidelity.js';
 import { addClip, channelData, clipLibrary, dropClips, hipsOf, legsOf, rigOf, skeleton } from '../locomotion/lib.mjs';
 
@@ -87,8 +91,11 @@ mkdirSync('local/lessons', { recursive: true });
 
 const measure = (b, label, timeline, run, extra = {}) => {
   const m = round1(motionMetrics(b.body.rig, b.legs, b.hips, run.times, run.poses, (s) => bodyAt(timeline.body, s), run.base));
-  const out = { ...m, gripWorstMm: +(run.hands.worstGrip * 1000).toFixed(1), gripSamples: run.hands.heldSamples, leanDeg: +((run.hands.worstLean ?? 0) * 180 / Math.PI).toFixed(1), unreachable: run.hands.failures.length, armLimitViolations: run.hands.limitViolations, plantedSlipMm: +(run.feet.maxSlip * 1000).toFixed(1), locksReleased: run.feet.released, ...extra };
+  const seg = timeline.segments.find((x) => m.stanceDriftAt < x.to) ?? timeline.segments.at(-1), driftIn = `${seg.kind}:${seg.clip}@${seg.from.toFixed(1)}-${seg.to.toFixed(1)}`;
+  const jseg = timeline.segments.find((x) => m.rootJerkAt < x.to) ?? timeline.segments.at(-1), jerkIn = `${jseg.kind}:${jseg.clip}@${jseg.from.toFixed(1)}-${jseg.to.toFixed(1)}`;
+  const out = { ...m, driftIn, jerkIn, gripWorstMm: +(run.hands.worstGrip * 1000).toFixed(1), gripSamples: run.hands.heldSamples, leanDeg: +((run.hands.worstLean ?? 0) * 180 / Math.PI).toFixed(1), unreachable: run.hands.failures.length, armLimitViolations: run.hands.limitViolations, plantedSlipMm: +(run.feet.maxSlip * 1000).toFixed(1), locksReleased: run.feet.released, ...extra };
   report.measured[`${b.asset.assetId}/${label}`] = out;
+  if (process.env.PA03_DUMP === label) run.times.forEach((t, i) => { if (Math.abs(t - m.stanceDriftAt) < 0.35) { const w = b.body.rig.world(run.poses[i]), k = bodyAt(timeline.body, t); console.log(t.toFixed(3), k.x.toFixed(3), k.z.toFixed(3), k.yaw.toFixed(3), b.legs.map((l) => { const p = w.get(l.foot); const c = Math.cos(k.yaw), sn = Math.sin(k.yaw); return [(k.x + c * p.px + sn * p.pz).toFixed(3), p.py.toFixed(3), (k.z - sn * p.px + c * p.pz).toFixed(3)].join(','); }).join(' | ')); } });
   return out;
 };
 
@@ -124,6 +131,95 @@ if (want('motion')) {
     reachScene('reach-side', 'Reach and release, side view', camera([2.4, 1.3, 0.3], [0, 0.95, 0.3], 420)),
     reachScene('reach-close', 'Reach and release, close-up', camera([0.9, 1.35, 1.25], [0, 0.95, 0.36], 440)),
   ], [glbAsset('person', baked)], files);
+}
+
+// ================= slice 3: the same valve, door and carry on the human and the robot, planned with the same templates =================
+const cleared = clearedFor('articulated3d'), allowed = profileById('articulated3d').allowed;
+const entity = (id, family, anchors, owners = { pose: 'authored-kinematics', hierarchy: 'attachment' }) => ({ id, family, anchors, owners });
+const SKELETAL = { skeleton: 'skeletal', pose: 'skeletal', hierarchy: 'attachment' };
+/** The actor entity says what its body can do: a full-body robot has an articulated hand (handAnchor) but no fingers (palmOnly). */
+const actorEntity = (id, b) => entity(id, b.asset.rigId.startsWith('robot') ? 'robot' : 'humanoid', ['graspSurface', 'handAnchor', ...(b.body.fingers ? [] : ['palmOnly'])], SKELETAL);
+const OBJECTS = [entity('valve1', 'valve', ['handwheelAnchor']), entity('door1', 'door', ['handleAnchor']), entity('box1', 'block', ['sideFace'], { pose: 'rigid', hierarchy: 'attachment' }), entity('cube1', 'cube', ['faceAnchor']), entity('doorway', 'navTarget', ['navGoal'], {})];
+const request = (actor, goal) => ({ scene: { entities: [actor, ...OBJECTS], initial: [`free-hands:${actor.id}`, 'layer-aligned:cube1'] }, goal, allowedCapabilities: allowed, cleared });
+/** Plan a goal, give the steps their executed windows and re-check the result against the planner's own replay and the shared validator. */
+function planned(actor, goal, expected, bounds, tag, params = {}) {
+  const r = planActions(request(actor, goal)), got = r.steps.map((x) => x.template).join('>');
+  check(`${actor.id}: plan for ${goal[0]} is ${expected}`, r.ok && got === expected, got || r.diagnostics.map((d) => d.detail).join('; '));
+  if (!r.ok) return [];
+  const actions = r.actions.map((a, i) => ({ ...a, actionId: `${a.actionId}.${tag}`, window: [bounds[i], bounds[i + 1]], phases: [{ id: a.phases[0].id, startTick: bounds[i], endTick: bounds[i + 1] }], params: a.params.map((p) => (params[p.name] === undefined ? p : { ...p, value: params[p.name] })) }));
+  const replay = replayCompiled(actions, request(actor, goal), { composed: true });
+  check(`${actor.id}: ${expected} replays and meets its postconditions`, replay.ok, replay.failures.join('; ') || 'ok');
+  return actions;
+}
+const handCheck = (who, label, m, run) => { if (run?.hands.failures.length) console.log('   first unreachable:', run.hands.failures[0]); check(`${who} ${label}: grip ≤ 5 mm over every held sample, nothing unreachable`, m.unreachable === 0 && m.gripSamples > 0 && m.gripWorstMm <= 5, `${m.gripWorstMm} mm over ${m.gripSamples} samples, ${m.unreachable} unreachable, lean ${m.leanDeg} deg, stance drift ${m.stanceDriftMm} mm`); };
+
+if (want('actions')) {
+  const robot = await loadBody('character-vession-robot', { idle: ['Idle_Loop', true], walk: ['Walk_Loop', true] });
+  const cast = [['human', human, 'person1'], ['robot', robot, 'robot1']];
+  for (const [, b] of cast) b.runs.length = 0;
+  const VALVE = { centre: [0, 1.05, 0.34], radius: 0.16, normal: [0, 0, -1], grips: { L: 80, R: -40 }, turns: [{ tick: 16, duration: 12, degrees: -60 }, { tick: 50, duration: 12, degrees: -60 }, { tick: 84, duration: 12, degrees: -60 }] };
+  const valveTicks = 118, DOOR = { hinge: [0.45, 2], handle: [-0.35, 1.0, 1.96], stand: [-0.28, 1.6], degrees: 80 };
+  const BOX = { half: [0.13, 0.08, 0.1], held: [0, 1.02, 0.33], restY: 0.85 }, PICK = [-0.5, 3.4], PLACE = [-1.45, 2.9];
+  const scenes = [], plans = [];
+  for (const [who, b, id] of cast) {
+    const actor = actorEntity(id, b);
+    // refusal is decided by the same planner the actions use, from what the body declares
+    const cube = planActions(request(actor, ['turned-face:cube1']));
+    const fingered = !fingerRefusal(b.body, 'turn-cube-face');
+    check(`${id}: cube face turn is ${fingered ? 'planned' : 'refused (finger semantics)'}`, fingered ? cube.ok : !cube.ok && cube.diagnostics.some((d) => /finger semantics/.test(d.detail)), cube.ok ? cube.steps.map((x) => x.template).join('>') : cube.diagnostics.map((d) => d.detail).find((d) => /finger/.test(d)) ?? cube.provenance.failureClass);
+    // valve: two 80-degree turns with a regrip in between
+    const vLine = buildTimeline({ at: [0, 0], yaw: 0 }, [{ do: 'wait', seconds: valveTicks / 10 }]);
+    const vRun = perform(b.body, b.legs, b.clips, vLine, valveHolds(VALVE), HZ, OPT);
+    handCheck(who, 'valve', measure(b, 'valve', vLine, vRun), vRun); b.runs.push(['valve', vRun]);
+    plans.push(...VALVE.turns.flatMap((t, i) => planned(actor, ['turned:valve1', `free-hands:${id}`], 'reach>grasp>turn-handwheel>release', [t.tick - 12, t.tick - 4, t.tick, t.tick + t.duration, t.tick + t.duration + 8], `${id}.v${i}`, { angle: Math.abs(t.degrees) })));
+    // door, then carry the box and place it
+    const start = { at: [DOOR.stand[0], 0.5], yaw: 0 }, steps = [];
+    const mark = () => Math.round(buildTimeline(start, steps, 'idle', { ease: !BASELINE }).seconds * 10);
+    const face = (yaw) => { const now = buildTimeline(start, steps, 'idle', { ease: !BASELINE }).body.at(-1).yaw, d = Math.atan2(Math.sin(yaw - now), Math.cos(yaw - now)); if (Math.abs(d) > 0.02) steps.push({ do: 'turn', angle: d }); };
+    const walk = (to) => { const from = buildTimeline(start, steps, 'idle', { ease: !BASELINE }).body.at(-1); steps.push(walkSteps([[from.x, from.z], to], 0.7, b.stride, RAMP)); };
+    steps.push({ do: 'wait', seconds: 0.5 }); walk(DOOR.stand); const atDoor = mark(); face(doorHeading(DOOR)); const grab = mark();
+    steps.push({ do: 'wait', seconds: 1.8 }); steps.push(walkSteps(doorPath(DOOR), 0.4, b.stride, RAMP)); const swung = mark();
+    steps.push({ do: 'wait', seconds: 1.4 }); walk(PICK); face(0); const reach = mark();
+    steps.push({ do: 'wait', seconds: 3 }); walk(PLACE); face(-Math.PI / 2); const lower = mark() + 2;
+    steps.push({ do: 'wait', seconds: 3.4 });
+    const line = buildTimeline(start, steps, 'idle', { ease: !BASELINE }), ticks = line.body.length - 1, carry = { reach, lift: reach + 16, lower, release: lower + 14 };
+    console.log(`   ${who} room ticks: grab ${grab}, swung ${swung}, carry ${JSON.stringify(carry)}, end ${ticks}`);
+    const rRun = perform(b.body, b.legs, b.clips, line, [doorHold(DOOR, line, grab, swung), ...carryHolds(BOX, carry, line)], HZ, OPT);
+    const placed = boxAt(BOX, carry, line, ticks), released = boxAt(BOX, carry, line, carry.release - 1);
+    const rm = measure(b, 'door-and-box', line, rRun, { placeDriftMm: +(Math.hypot(...placed.pos.map((v, i) => v - released.pos[i])) * 1000).toFixed(2), doorDeg: +(doorAngle(DOOR, bodyAt(line.body, swung / 10)) * 180 / Math.PI).toFixed(1) });
+    handCheck(who, 'door and box', rm, rRun);
+    check(`${who}: box released at rest (placement error ≤ 5 mm) and door open`, rm.placeDriftMm <= 5 && placed.pos[1] === BOX.restY && rm.doorDeg > DOOR.degrees - 3, `${rm.placeDriftMm} mm, door ${rm.doorDeg} deg`);
+    b.runs.push(['room', rRun]);
+    plans.push(...planned(actor, ['open:door1', `free-hands:${id}`], 'reach>grasp>open-door>release', [grab, grab + 11, grab + 16, swung, swung + 12], `${id}.door`, { angle: DOOR.degrees }));
+    plans.push(...planned(actor, ['placed:box1', `free-hands:${id}`], 'reach>grasp>carry>place>release', [carry.reach, carry.lift - 5, carry.lift, carry.lower, carry.release, carry.release + 10], `${id}.box`));
+    b.scene = { vLine, line, ticks, grab, swung, carry, atDoor };
+  }
+  // each body acts in its own scene, so each body's plan is validated on its own
+  for (const [who, b, id] of cast) for (const [part, re] of [['valve', /[.]v[0-9]+$/], ['room', /[.](door|box)$/]]) { const mine = plans.filter((x) => x.actionId.includes(`.${id}.`) && re.test(x.actionId)), issues = validateActionPlan(mine, planContext(request(actorEntity(id, b), []))); check(`${who} ${part}: the scene's action plan passes the shared validator`, mine.length > 0 && issues.length === 0, issues[0] ?? `${mine.length} actions`); }
+  const bakedH = await bakeBody(human), bakedR = await bakeBody(robot), files = new Map([[bakedH.hash, bakedH.glb], [bakedR.hash, bakedR.glb]]);
+  const wheel = (prefix, ticks) => {
+    const n = 12, events = [object(`${prefix}valve`, 'GROUP', [], null, VALVE.centre), object(`${prefix}wheel`, 'GROUP', [], `${prefix}valve`, [0, 0, 0])];
+    for (let k = 0; k < n; k++) events.push(...solid(`${prefix}rim${k}`, [0.03, 0.03, 0.03], [VALVE.radius * Math.cos(k * 2 * Math.PI / n), VALVE.radius * Math.sin(k * 2 * Math.PI / n), 0], MATERIALS_3D.redPaint, `${prefix}wheel`));
+    events.push(...solid(`${prefix}spx`, [2 * VALVE.radius, 0.014, 0.014], [0, 0, 0], MATERIALS_3D.steel, `${prefix}wheel`), ...solid(`${prefix}spy`, [0.014, 2 * VALVE.radius, 0.014], [0, 0, 0], MATERIALS_3D.steel, `${prefix}wheel`), ...solid(`${prefix}stem`, [0.06, VALVE.centre[1], 0.06], [VALVE.centre[0], VALVE.centre[1] / 2, VALVE.centre[2] + 0.06], MATERIALS_3D.steel));
+    // the wheel turns about the face normal (-z): ROTATE z in tenths of a degree, one key per tick while it moves
+    for (let t = 1; t <= ticks; t++) { const a = valveAngle(VALVE, t), p = valveAngle(VALVE, t - 1); if (Math.abs(a - p) > 1e-6) events.push({ tick: t - 1, op: 'SPATIAL_TRACK', id: `${prefix}wheel`, track: 'ROTATE', duration: 1, params: [0, 0, Math.round(-a * 1800 / Math.PI)] }); }
+    return events;
+  };
+  const doorEvents = (prefix, sc) => {
+    const frames = Array.from({ length: sc.ticks + 1 }, (_, t) => (t < sc.grab + 16 ? 0 : doorAngle(DOOR, bodyAt(sc.line.body, Math.min(t, sc.swung) / 10))));
+    return [object(`${prefix}door`, 'GROUP', [], null, [DOOR.hinge[0], 0, DOOR.hinge[1]]), ...solid(`${prefix}panel`, [0.9, 2, 0.04], [-0.45, 1.02, 0], MATERIALS_3D.steel, `${prefix}door`), ...solid(`${prefix}handle`, [0.12, 0.03, 0.03], [DOOR.handle[0] - DOOR.hinge[0], DOOR.handle[1], -0.035], MATERIALS_3D.rubber, `${prefix}door`),
+      ...solid(`${prefix}post-a`, [0.08, 2.1, 0.1], [-0.51, 1.05, 2], MATERIALS_3D.rubber), ...solid(`${prefix}post-b`, [0.08, 2.1, 0.1], [0.51, 1.05, 2], MATERIALS_3D.rubber),
+      ...frames.flatMap((a, t) => (t && Math.abs(a - frames[t - 1]) > 1e-6 ? [{ tick: t - 1, op: 'SPATIAL_TRACK', id: `${prefix}door`, track: 'ROTATE', duration: 1, params: [0, Math.round(a * 1800 / Math.PI), 0] }] : []))];
+  };
+  cast.forEach(([who, b], i) => {
+    const sc = b.scene, baked = i === 0 ? bakedH : bakedR, no = i + 1, first = boxAt(BOX, sc.carry, sc.line, 0).pos, rest = boxAt(BOX, sc.carry, sc.line, sc.ticks).pos;
+    scenes.push({ id: `${who}-valve`, title: `${who}: turn a handwheel twice, regripping between turns`, durationTicks: valveTicks, events: [camera([1.7, 1.5, 1.4], [0, 1.0, 0.25], 400), ...lightingPreset('whiteStudio').events, ...floor(), ...wheel('', valveTicks), ...performer('p', no, baked, 0, sc.vLine, valveTicks),
+      caption('p', 0, valveTicks, `${who === 'robot' ? 'Robot (palm-only hands)' : 'Person'}: grip, turn 60 degrees, let go, regrip; three turns`)] });
+    scenes.push({ id: `${who}-room`, title: `${who}: open a door, then carry and place a box`, durationTicks: sc.ticks, events: [camera([-3.7, 2.7, 1.1], [0.1, 0.85, 2.6], 480), ...lightingPreset('whiteStudio').events, ...floor(), ...doorEvents('', sc),
+      ...table('table-a', first, BOX.restY - BOX.half[1]), ...table('table-b', rest, BOX.restY - BOX.half[1]), ...solid('box', BOX.half.map((v) => v * 2), first, MATERIALS_3D.redPaint), ...boxTrack('box', sc.ticks, (t) => boxAt(BOX, sc.carry, sc.line, t)),
+      ...performer('p', no, baked, 1, sc.line, sc.ticks), caption('p', 0, sc.grab, 'Walk to the door'), caption('p', sc.grab, sc.swung + 10, 'Take the handle and walk it open'), caption('p', sc.carry.reach, sc.carry.lower, 'Pick up and carry the box'), caption('p', sc.carry.lower, sc.ticks, 'Place it, let go at rest')] });
+  });
+  bundle(`pa03-actions${TAG}`, 'The same actions on a person and a robot', scenes, [glbAsset('person', bakedH), glbAsset('robot', bakedR)], files);
 }
 
 writeFileSync(`local/pa03-report${TAG}.json`, JSON.stringify(report, null, 1));

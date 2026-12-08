@@ -272,7 +272,7 @@ function scene(id, title, build) {
       const steps = [{ do: 'walk', points, speed: Math.min(stride, 0.95), clip: 'walk', stride, ...(VARIANT === 'unclothed' ? {} : { ramp: 0.8 }) }];
       const probe = buildTimeline({ at: here.at, yaw: here.yaw }, steps), end = probe.body[probe.body.length - 1];
       const turn = Math.atan2(Math.sin(station.yaw - end.yaw), Math.cos(station.yaw - end.yaw));
-      const timeline = buildTimeline({ at: here.at, yaw: here.yaw }, [...steps, ...(Math.abs(turn) > 0.05 ? [{ do: 'turn', angle: turn }] : []), { do: 'wait', seconds: 0.4 }]);
+      const timeline = buildTimeline({ at: here.at, yaw: here.yaw }, [...steps, ...(Math.abs(turn) > 0.05 ? [{ do: 'turn', angle: turn }] : []), { do: 'wait', seconds: 0.4 }], 'idle', { ease: VARIANT !== 'unclothed' });
       const planted = plantedPoses(rig, legs, timeline, clips, 15, { restep: VARIANT !== 'unclothed' });
       const n = Math.round(timeline.seconds * 10);
       planted.times.forEach((s, i) => { if (s < n / 10 - 0.02) { const p = blend(planted.poses[i], s * 10); push(ticks + s * 10, hands ? withHands(p, s * 10, hands, label) : p); } });

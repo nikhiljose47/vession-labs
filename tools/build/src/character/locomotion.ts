@@ -67,7 +67,7 @@ export function sequencePose(timeline: Timeline, clips: ReadonlyMap<string, Moti
 export interface ContactStats { samples: number; /** worst ground slip of a locked foot, metres */ maxSlip: number; /** worst correction the lock asked for */ maxCorrection: number; /** locks dropped because the correction left the bound */ released: number; /** worst distance between the solved ankle and its target (leg out of reach) */ maxReachError: number }
 
 /** Where each foot is during a turn: the feet step alternately to the new heading while the body rotates. */
-function turnFoot(segment: Segment & { kind: 'turn' }, side: number, seconds: number): { yaw: number; lift: number } {
+function turnFoot(segment: Segment & { kind: 'turn' }, side: number, seconds: number): { yaw: number; lift: number; /** own steps completed, plus progress through the current one */ own: number } {
   const delta = segment.yawTo - segment.yawFrom, steps = Math.max(2, 2 * Math.ceil(Math.abs(delta) / (Math.PI / 3)));
   const u = Math.min(steps - 1e-9, Math.max(0, ((seconds - segment.from) / (segment.to - segment.from)) * steps)), j = Math.floor(u), s = u - j;
   const first = delta >= 0 ? 0 : 1; // the foot on the side of the turn leads
@@ -75,7 +75,8 @@ function turnFoot(segment: Segment & { kind: 'turn' }, side: number, seconds: nu
   const lead = side === first ? 0 : 1;
   const mine = j % 2 === lead, last = mine ? j - 2 : j - 1;
   const from = after(last), to = mine ? after(j) : from;
-  return { yaw: segment.yawFrom + delta * (from + (to - from) * smoothstep(s)), lift: mine && to !== from ? 0.06 * Math.sin(Math.PI * s) : 0 };
+  const own = Math.max(0, Math.ceil((j - lead) / 2)) + (mine ? s : 0);
+  return { yaw: segment.yawFrom + delta * (from + (to - from) * smoothstep(s)), lift: mine && to !== from ? 0.06 * Math.sin(Math.PI * s) : 0, own };
 }
 
 /**
@@ -109,13 +110,15 @@ export function plantedPoses(rig: Rig, legs: readonly Leg[], timeline: Timeline,
         const f = turnFoot(segment, k, seconds);
         const w = toWorld({ ...body, yaw: f.yaw }, [ankles[k]![0], restY + f.lift, ankles[k]![2]]);
         foot.entry ??= [world[0] + foot.off[0] - w[0], world[2] + foot.off[1] - w[2]];
-        const rest = 1 - smoothstep((seconds - segment.from) / 0.2);
+        // PA03: the foot moves onto its turn position during its own first lifted step, never by sliding (pre-PA03: a 0.2 s slide on the ground)
+        const rest = restep ? 1 - smoothstep(Math.min(1, f.own)) : 1 - smoothstep((seconds - segment.from) / 0.2);
         const at: V3 = [w[0] + foot.entry[0] * rest, w[1], w[2] + foot.entry[1] * rest];
         foot.off = [at[0] - world[0], at[2] - world[2]]; foot.lock = undefined; foot.blocked = false; foot.step = undefined;
         target = toModel(body, at); spin = f.yaw - body.yaw; locked = f.lift === 0 && rest === 0;
       } else {
         foot.entry = undefined;
-        const contact = segment.plant && clipFoot[1] < ceiling(k, segment.clip);
+        // PA03: a foot the clip has already brought down to standing height is in contact too (otherwise it skates at floor level until the clip's own band)
+        const contact = segment.plant && (clipFoot[1] < ceiling(k, segment.clip) || (restep && clipFoot[1] <= restY + 0.005));
         if (!contact) { foot.lock = undefined; foot.blocked = false; }
         else if (!foot.lock && !foot.blocked) foot.lock = [world[0] + foot.off[0], world[2] + foot.off[1]];
         if (foot.lock) {
@@ -129,10 +132,12 @@ export function plantedPoses(rig: Rig, legs: readonly Leg[], timeline: Timeline,
           if (!foot.step && Math.hypot(...foot.off) > RESTEP.minOffset) foot.step = { from: [...foot.off], u: 0 };
           if (foot.step) {
             foot.step.u = Math.min(1, foot.step.u + 1 / (RESTEP.seconds * hz));
-            const keep = 1 - smoothstep(foot.step.u);
+            const keep = 1 - smoothstep(Math.min(1, Math.max(0, (foot.step.u - 0.2) / 0.6))); // lift first, travel in the middle, set down last
             foot.off = [foot.step.from[0] * keep, foot.step.from[1] * keep];
             lift = RESTEP.lift(Math.hypot(...foot.step.from)) * Math.sin(Math.PI * foot.step.u);
-            if (foot.step.u >= 1) { foot.step = undefined; foot.off = [0, 0]; foot.blocked = false; }
+            // set down: once the travel is done and the clip has the foot down, plant it where it landed (it never follows a moving clip foot on the floor)
+            if (foot.step.u >= 0.8 && contact) { foot.step = undefined; foot.blocked = false; foot.lock = [world[0] + foot.off[0], world[2] + foot.off[1]]; lift = 0; locked = true; }
+            else if (foot.step.u >= 1) { foot.step = undefined; foot.off = [0, 0]; foot.blocked = false; }
           }
         } else if (!foot.lock) {
           const size = Math.hypot(...foot.off), keep = size > 0 ? Math.max(0, size - LOCOMOTION_LIMITS.maxCorrection / (0.15 * hz)) / size : 0;
@@ -166,7 +171,9 @@ const shortest = (a: number): number => Math.atan2(Math.sin(a), Math.cos(a));
 export const turnSeconds = (angle: number): number => Math.max(0.6, Math.abs(angle) / LOCOMOTION_LIMITS.turnRate);
 
 /** Turn an ordered step list into segments and one body key per lesson tick. Every step starts on a tick, so tracks never overlap. */
-export function buildTimeline(start: { at: [number, number]; yaw: number }, steps: readonly Step[], idle = 'idle'): Timeline {
+/** `ease` (PA03): turns in place start and stop smoothly instead of at full angular speed, which kinked the hips path (pre-PA03: linear). */
+export function buildTimeline(start: { at: [number, number]; yaw: number }, steps: readonly Step[], idle = 'idle', options: { ease?: boolean } = {}): Timeline {
+  const turned = (e: number, seconds: number): number => (options.ease ? smoothstep(Math.min(1, e / seconds)) : Math.min(1, e / seconds));
   const segments: Segment[] = [], pieces: { from: number; to: number; at(u: number): BodyKey }[] = [];
   let t = 0, x = start.at[0], z = start.at[1], yaw = start.yaw, distance = 0;
   const add = (seconds: number, segment: (from: number, to: number) => Segment, at: (elapsed: number) => BodyKey): void => {
@@ -185,7 +192,7 @@ export function buildTimeline(start: { at: [number, number]; yaw: number }, step
       add(step.seconds, (from, to) => ({ kind: 'clip', clip: step.do === 'play' ? step.clip : idle, from, to, plant: step.do === 'wait' }), () => here);
     } else if (step.do === 'turn') {
       const here = stay(), seconds = Math.ceil(turnSeconds(step.angle) * LESSON_HZ) / LESSON_HZ;
-      add(seconds, (from, to) => ({ kind: 'turn', clip: idle, from, to, yawFrom: here.yaw, yawTo: here.yaw + step.angle }), (e) => ({ ...here, yaw: here.yaw + step.angle * Math.min(1, e / seconds) }));
+      add(seconds, (from, to) => ({ kind: 'turn', clip: idle, from, to, yawFrom: here.yaw, yawTo: here.yaw + step.angle }), (e) => ({ ...here, yaw: here.yaw + step.angle * turned(e, seconds) }));
     } else {
       const legs = step.points.slice(1).map((p, i) => { const a = step.points[i]!; return { a, p, length: Math.hypot(p[0] - a[0], p[1] - a[1]), heading: Math.atan2(p[0] - a[0], p[1] - a[1]) }; }).filter((l) => l.length > 1e-6);
       // gentle corners are walked through; sharp ones stop and turn in place
@@ -221,7 +228,7 @@ export function buildTimeline(start: { at: [number, number]; yaw: number }, step
   }
   function buildTurn(angle: number): void {
     const here = stay(), seconds = Math.ceil(turnSeconds(angle) * LESSON_HZ) / LESSON_HZ;
-    add(seconds, (from, to) => ({ kind: 'turn', clip: idle, from, to, yawFrom: here.yaw, yawTo: here.yaw + angle }), (e) => ({ ...here, yaw: here.yaw + angle * Math.min(1, e / seconds) }));
+    add(seconds, (from, to) => ({ kind: 'turn', clip: idle, from, to, yawFrom: here.yaw, yawTo: here.yaw + angle }), (e) => ({ ...here, yaw: here.yaw + angle * turned(e, seconds) }));
   }
   const ticks = Math.round(t * LESSON_HZ);
   const body = Array.from({ length: ticks + 1 }, (_, k) => {

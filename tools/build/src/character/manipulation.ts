@@ -3,7 +3,7 @@
  *  the existing grasp + two-bone IK on top of the planted walking pose; fingers and palm roll are posed from the rig's own joint limits. The object
  *  motion is the single owner of each object: hands follow it, never the other way round. Everything is baked; playback needs no solver.
  *  Finger presets, grip contact and anatomy are provisional and unreviewed: only the palm grip POINT is checked, never fingertips or mesh contact. */
-import { INTERACTION_CONTRACT_VERSION, LESSON_HZ, Rig, clampDelta, evaluateInteraction, qaxisAngle, qconj, qfromTo, qmul, qnorm, qrot, smoothstep, tP, tQ, vadd, vcross, vdot, vlen, vscale, vsub, type GraspTask, type InteractionSpec, type JointLimit, type Pose, type Q, type V3 } from '@vession/runtime/world';
+import { INTERACTION_CONTRACT_VERSION, LESSON_HZ, Rig, clampDelta, evaluateInteraction, qaxisAngle, qconj, qfromTo, qmul, qnorm, qrot, qslerp, smoothstep, tP, tQ, vadd, vcross, vdot, vlen, vscale, vsub, type GraspTask, type InteractionSpec, type JointLimit, type Pose, type Q, type V3 } from '@vession/runtime/world';
 import { bodyAt, plantedPoses, type PlantOptions, type BodyKey, type ContactStats, type Leg, type MotionClip, type Step, type Timeline } from './locomotion.js';
 
 export type Side = 'L' | 'R';
@@ -89,12 +89,23 @@ function facePalm(body: HandBody, pose: Pose, side: Side, want: V3, weight: numb
 
 export interface SolveOptions extends PlantOptions { /** PA03: bounded forward bend of the spine when a hold is beyond arm reach (default true; false = pre-PA03) */ lean?: boolean }
 /** Bounded support: the spine and chest flex forward, each within its own profile flexion limit, until every hold is within this fraction of arm length. */
-export const LEAN = { reachFraction: 0.96, limitFraction: 0.9, iterations: 14, /** hip flexion has no profile limit yet: provisional, unreviewed */ hipDegrees: 40 } as const;
+export const LEAN = { reachFraction: 0.94, limitFraction: 0.9, iterations: 14, /** hip flexion has no profile limit yet: provisional, unreviewed */ hipDegrees: 60 } as const;
 const envelope = (h: Pick<Hold, 'ticks'>, tick: number): number => { const [start, align, , , release, end] = h.ticks; return tick < align ? smoothstep((tick - start) / (align - start)) : tick < release ? 1 : 1 - smoothstep((tick - release) / (end - release)); };
 /** Rotate a bone's world orientation by `r` (model frame) by changing its own delta only. */
 function turnBone(rig: Rig, pose: Pose, bone: string, r: Q): Pose {
   const d = pose.rot[bone] ?? [0, 0, 0, 1], p = qmul(tQ(rig.world(pose).get(bone)!), qconj(d));
   return { ...pose, rot: { ...pose.rot, [bone]: qnorm(qmul(qmul(qconj(p), qmul(r, p)), d)) } };
+}
+/** Square the shoulders while the hands work: an idle clip may stand with the torso turned, which costs one arm reach (the AD19 workshop did this by hand). */
+export function squareTorso(body: Pick<HandBody, 'rig' | 'profile'>, pose: Pose, weight: number): Pose {
+  if (!(weight > 0)) return pose;
+  const rot = { ...pose.rot };
+  for (const role of ['spine', 'chest', 'clavicleL', 'clavicleR']) { const b = body.profile.roles[role]; if (b && rot[b]) rot[b] = qslerp(rot[b]!, [0, 0, 0, 1], weight); } // never the hips: they carry the planted legs
+  // the clip may also yaw the pelvis: turn the spine back so the shoulder line faces forward (the pelvis and legs stay as planted)
+  const spine = body.profile.roles.spine, l = body.profile.roles.upperArmL, r = body.profile.roles.upperArmR;
+  if (!spine || !l || !r) return { ...pose, rot };
+  const w = body.rig.world({ ...pose, rot }), d = vsub(tP(w.get(l)!), tP(w.get(r)!)), yaw = Math.atan2(-d[2], d[0]);
+  return turnBone(body.rig, { ...pose, rot }, spine, qaxisAngle([0, 1, 0], -yaw * weight));
 }
 /** The least forward bend (bisection, bounded by flexion limits) that brings every active hold within reach; ramps with each hold's envelope. */
 export type LeanHold = Pick<Hold, 'side' | 'ticks' | 'at'> & Partial<Pick<Hold, 'reach'>>;
@@ -134,7 +145,7 @@ export function leanToReach(body: Pick<HandBody, 'rig' | 'profile'>, base: Pose,
 export function solveHolds(body: HandBody, base: Pose, frame: BodyKey, holds: readonly Hold[], tick: number, stats: HandStats, options: SolveOptions = {}): Pose {
   const active = holds.filter((h) => tick >= h.ticks[0] && tick < h.ticks[5]);
   if (!active.length) return base;
-  if (options.lean ?? true) { const l = leanToReach(body, base, frame, active, tick); base = l.pose; stats.worstLean = Math.max(stats.worstLean ?? 0, l.radians); }
+  if (options.lean ?? true) { base = squareTorso(body, base, Math.max(...active.map((h) => envelope(h, tick)))); const l = leanToReach(body, base, frame, active, tick); base = l.pose; stats.worstLean = Math.max(stats.worstLean ?? 0, l.radians); }
   if (new Set(active.map((h) => h.side)).size !== active.length) throw new Error(`two holds drive one hand at tick ${tick.toFixed(1)}`);
   const objects: InteractionSpec['objects'] = {}, tasks: GraspTask[] = [], roles: InteractionSpec['roles'] = {};
   for (const h of active) {
@@ -143,7 +154,9 @@ export function solveHolds(body: HandBody, base: Pose, frame: BodyKey, holds: re
     objects[id] = { grip: { kind: 'fixed', pos: toLocal(frame, h.at(tick)), rot: [0, 0, 0, 1] } };
     tasks.push({ id, effector: `grip${h.side}`, arm: { upper: body.profile.roles[`upperArm${h.side}`] as string, lower: body.profile.roles[`forearm${h.side}`] as string, hand }, object: id, part: 'grip', role: 'primary',
       times: { start, align, contact, attach, release, end }, standoff: vscale(palm, -0.06), gripQ: qfromTo(offDir, unit(toLocalDir(frame, h.reach(tick)))), tolerance: GRIP_TOLERANCE, onUnreachable: 'fail', flex: [0, 2.5], pole: [h.side === 'L' ? 0.6 : -0.6, -1, -0.4] });
-    roles[id] = { role: 'custom' };
+    // a lumped mitten hand (the robot: one fingers bone and one thumb) curls by the interaction's own preset; per-finger hands are posed below
+    const fingersBone = body.profile.roles[`fingers${h.side}`], thumbBone = body.profile.roles[`thumb${h.side}`];
+    roles[id] = fingersBone && thumbBone ? { role: 'custom', finger: h.preset, bones: { fingers: fingersBone, thumb: thumbBone } } : { role: 'custom' };
   }
   const result = evaluateInteraction(body.rig, { version: INTERACTION_CONTRACT_VERSION, id: 'holds', rig: body.rig.id, objects, tasks, roles, outcome: 'hands follow their objects' }, () => base, tick);
   let pose = result.pose;
@@ -257,3 +270,25 @@ export function carryHolds(b: CarryBox, t: CarryTicks, timeline: Timeline): Hold
 
 /** Walking steps with turns made explicit, so an action can be placed between them. */
 export const walkSteps = (points: [number, number][], speed: number, stride: number, ramp?: number): Step => ({ do: 'walk', points, speed, clip: 'walk', stride, ...(ramp ? { ramp } : {}) });
+
+/* ----- action: turn a handwheel with both hands, releasing and regripping between turns (PA03) ----- */
+export interface ValveSpec { centre: V3; radius: number; /** unit normal of the wheel face, pointing at the operator */ normal: V3; /** degrees from the top of the rim where each hand grips */ grips: { L: number; R: number }; turns: readonly { tick: number; duration: number; /** signed degrees about `normal` */ degrees: number }[] }
+/** Wheel angle in radians at a tick: the sum of completed turns plus the running one (smoothstep). */
+export function valveAngle(v: ValveSpec, tick: number): number {
+  return v.turns.reduce((a, t) => a + (t.degrees * Math.PI / 180) * smoothstep(Math.min(1, Math.max(0, (tick - t.tick) / t.duration))), 0);
+}
+/** One hold per hand per turn: approach, grip the rim, turn with the wheel, release, and come back to the same rim position for the next turn (a regrip). */
+export function valveHolds(v: ValveSpec): Hold[] {
+  const n = unit(v.normal), right = unit(vcross([0, 1, 0], n)), up = vcross(n, right);
+  const rim = (side: Side, tick: number, turn: number): V3 => {
+    const phi = v.grips[side] * Math.PI / 180, r0 = vadd(vscale(up, Math.cos(phi) * v.radius), vscale(right, -Math.sin(phi) * v.radius));
+    const held = valveAngle(v, Math.min(tick, v.turns[turn]!.tick + v.turns[turn]!.duration)) - valveAngle(v, v.turns[turn]!.tick);
+    const base = valveAngle(v, v.turns[turn]!.tick);
+    return vadd(vadd(v.centre, qrot(qaxisAngle(n, base + held), qrot(qaxisAngle(n, -base), r0))), vscale(n, 0.02));
+  };
+  return v.turns.flatMap((t, turn) => (['L', 'R'] as const).map((side): Hold => ({
+    side, ticks: [t.tick - 12, t.tick - 7, t.tick - 4, t.tick, t.tick + t.duration + 1, t.tick + t.duration + 8], preset: 'rim',
+    at: (tick) => rim(side, tick, turn), palm: () => vscale(n, -1),
+    reach: (tick) => unit(vsub(vscale(vsub(v.centre, rim(side, tick, turn)), 1 / v.radius), vscale(n, 0.4))),
+  })));
+}

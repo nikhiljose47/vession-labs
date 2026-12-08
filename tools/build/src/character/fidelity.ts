@@ -6,7 +6,7 @@ import type { BodyKey, Leg } from './locomotion.js';
 export interface MotionMetrics {
   samples: number;
   /** stance = ankle within `band` of its standing height; drift = worst horizontal travel from where that stance began */
-  stanceIntervals: number; stanceDriftMm: number; stanceDriftAt: number;
+  stanceIntervals: number; stanceDriftMm: number; stanceDriftAt: number; /** when the worst stance began, and which leg (index in `legs`) */ stanceDriftFrom: number; stanceDriftLeg: number;
   /** hips: worst second difference between consecutive samples (a jump shows as a spike), and the worst single-sample step */
   rootJerkMm: number; rootJerkAt: number; rootStepMm: number;
   /** worst depth of an ankle below its standing height */
@@ -19,17 +19,17 @@ const world = (b: BodyKey, m: V3): V3 => vadd([b.x, 0, b.z], qrot(qaxisAngle([0,
 
 export function motionMetrics(rig: Rig, legs: readonly Leg[], hips: string, times: readonly number[], poses: readonly Pose[], bodyAt: (seconds: number) => BodyKey, basePoses?: readonly Pose[], band = 0.01): MotionMetrics {
   const rest = rig.world(), restY = legs.map((l) => tP(rest.get(l.foot)!)[1]);
-  const m: MotionMetrics = { samples: poses.length, stanceIntervals: 0, stanceDriftMm: 0, stanceDriftAt: 0, rootJerkMm: 0, rootJerkAt: 0, rootStepMm: 0, footPenetrationMm: 0, limitViolations: 0, worstLimitExcess: 0, clipLimitViolations: 0 };
-  const start: (V3 | undefined)[] = legs.map(() => undefined), root: V3[] = [];
+  const m: MotionMetrics = { samples: poses.length, stanceIntervals: 0, stanceDriftMm: 0, stanceDriftAt: 0, stanceDriftFrom: 0, stanceDriftLeg: 0, rootJerkMm: 0, rootJerkAt: 0, rootStepMm: 0, footPenetrationMm: 0, limitViolations: 0, worstLimitExcess: 0, clipLimitViolations: 0 };
+  const start: (V3 | undefined)[] = legs.map(() => undefined), began = legs.map(() => 0), root: V3[] = [];
   poses.forEach((pose, i) => {
     const w = rig.world(pose), b = bodyAt(times[i]!);
     legs.forEach((l, k) => {
       const p = world(b, tP(w.get(l.foot)!)), dy = p[1] - restY[k]!;
       m.footPenetrationMm = Math.max(m.footPenetrationMm, -dy * 1000);
       if (dy <= band) {
-        if (!start[k]) { start[k] = p; m.stanceIntervals++; }
+        if (!start[k]) { start[k] = p; began[k] = times[i]!; m.stanceIntervals++; }
         const d = Math.hypot(p[0] - start[k]![0], p[2] - start[k]![2]) * 1000;
-        if (d > m.stanceDriftMm) { m.stanceDriftMm = d; m.stanceDriftAt = times[i]!; }
+        if (d > m.stanceDriftMm) { m.stanceDriftMm = d; m.stanceDriftAt = times[i]!; m.stanceDriftFrom = began[k]!; m.stanceDriftLeg = k; }
       } else start[k] = undefined;
     });
     root.push(world(b, tP(w.get(hips)!)));

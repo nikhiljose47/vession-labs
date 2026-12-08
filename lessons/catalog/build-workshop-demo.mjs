@@ -1,5 +1,5 @@
 // AD19 combined demonstration (experimental, unreviewed): "A person operating an automated industrial workshop", about four minutes on one lesson clock.
-//   npm run build && node lessons/catalog/build-workshop-demo.mjs <quaternius dir> [--environment local/environments/standard] [--character FILE.glb]
+//   npm run build && node lessons/catalog/build-workshop-demo.mjs <quaternius dir> [--environment local/environments/standard] [--variant desktop|mobile|unclothed] [--character FILE.glb]
 //   then: npm run demo -> http://127.0.0.1:4173/?bundle=x-workshop
 // LIVE at playback: particles (spray, airflow, smoke), the rigid-ball -> cloth coupling and a towel following the arm bones. RECORDED: walking, hand poses (solved here with the runtime
 // two-bone IK and baked into skinned clips), cube turns, machinery and the robot arm (authored kinematics). NOT SUPPORTED: finger contact physics,
@@ -22,6 +22,7 @@ import { parseCouplingAsset } from '../../packages/runtime/dist/coupling/index.j
 import * as C from '../../packages/runtime/dist/cloth/index.js';
 import { LessonPhysics, initRapier, parsePhysicsAsset } from '../../packages/runtime/dist/physics/index.js';
 import { bodyTracks, buildTimeline, plantedPoses, strideSpeed } from '../../tools/build/dist/character/locomotion.js';
+import { GRIP_TOLERANCE, leanToReach } from '../../tools/build/dist/character/manipulation.js';
 import { gridNavigator } from '../../tools/build/dist/navigation/index.js';
 import { instantiate } from '../../tools/environments/templates.mjs';
 import { addClip, channelData, clipLibrary, dropClips, legsOf, rigOf, skeleton } from '../../tools/locomotion/lib.mjs';
@@ -49,12 +50,17 @@ const io = new NodeIO().registerExtensions(ALL_EXTENSIONS);
 rmSync(OUT, { recursive: true, force: true }); mkdirSync(`${OUT}/assets`, { recursive: true }); mkdirSync('local/lessons', { recursive: true });
 
 // ---------- the character ----------
-const asset = readJson('knowledge/characters/character-ubc-ual-humanoid.asset.json'), profile = readJson('knowledge/characters/humanoid-ubc65.rig.json');
-const glbIn = readFileSync(arg('--character', 'local/assets-prepared/character-ubc-ual/humanoid.glb'));
+// PA03: the clothed default (KAI 2026-12-09); `--variant mobile` is the light 23-joint body without fingers; `--variant unclothed` is the pre-PA03 recoloured base.
+// Only the selected variant is put in the bundle.
+const VARIANT = arg('--variant', 'desktop'), VARIANTS = { desktop: 'character-ubc-male-dressed', mobile: 'character-ubc-male-mobile', unclothed: 'character-ubc-ual-humanoid' };
+if (!VARIANTS[VARIANT]) throw new Error(`--variant must be one of ${Object.keys(VARIANTS).join(', ')}`);
+const asset = readJson(`knowledge/characters/${VARIANTS[VARIANT]}.asset.json`), profile = readJson(`knowledge/characters/${asset.rigId}.rig.json`);
+if (!asset.rights?.approvedForUse) throw new Error(`${asset.assetId} is not approved for use`);
+const glbIn = readFileSync(arg('--character', asset.file));
 if (sha(glbIn) !== asset.sha256) throw new Error('the character GLB does not match its pinned digest');
 const doc = await io.readBinary(new Uint8Array(glbIn));
-// The CC0 base body is unclothed: recolour its own triangles by dominant joint into work overalls and boots (no added geometry).
-{
+// The CC0 base body is unclothed: recolour its own triangles by dominant joint into work overalls and boots (no added geometry). The other variants are dressed.
+if (VARIANT === 'unclothed') {
   const joints = skeleton(doc).joints.map((j) => j.getName());
   const paint = (name, rgb) => doc.createMaterial(name).setBaseColorFactor([...rgb, 1]).setRoughnessFactor(0.9).setMetallicFactor(0);
   const wear = [[/^(pelvis|spine|clavicle|upperarm|thigh|calf)/, paint('overalls', [0.035, 0.11, 0.22])], [/^(foot|ball)/, paint('boots', [0.025, 0.02, 0.018])]];
@@ -75,17 +81,19 @@ const doc = await io.readBinary(new Uint8Array(glbIn));
   }
 }
 const bare = rigOf(profile.rigId, doc, profile.roles);
-const palm = (side) => bare.bone(`middle_01_${side}`).pos.map((v) => v * 0.9); // grip point: just short of the middle knuckle
+// grip point: the unclothed base keeps its pre-PA03 point just short of the middle knuckle; the others use the rig profile's measured palm anchor
+const palm = (side) => (VARIANT === 'unclothed' ? bare.bone(`middle_01_${side}`).pos.map((v) => v * 0.9) : profile.anchors[`palm${side.toUpperCase()}`].offset);
 const rig = rigOf(profile.rigId, doc, profile.roles, ['L', 'R'].map((s) => ({ id: `grip${s}`, bone: profile.roles[`hand${s}`], offset: palm(s.toLowerCase()), kind: 'grip' })));
 const legs = legsOf(profile.roles);
-const library = await clipLibrary(io, join(src, 'UAL1_Standard.glb'), profile, { idle: ['Idle_Loop', true], walk: ['Walk_Loop', true], fist: ['Punch_Jab', false] });
+const library = await clipLibrary(io, join(src, 'UAL1_Standard.glb'), profile, { idle: ['Idle_Loop', true], walk: ['Walk_Loop', true], fist: ['Punch_Jab', false] }, readJson('knowledge/characters/humanoid-ubc65.rig.json').roles);
+const leanBody = { rig, profile }; // what leanToReach reads: the rig with its grip effectors and the profile's roles and flexion limits
 const clips = new Map(['idle', 'walk'].map((id) => [id, library.clipOn(rig, id)]));
 const stride = strideSpeed(rig, legs, clips.get('walk'));
 const fist = library.clipOn(rig, 'fist').at(0);
 const idle = clips.get('idle').at(0);
 
 // ---------- hands: reach, hold and release with the runtime grasp solver ----------
-let worstGrip = 0; const gripNotes = {};
+let worstGrip = 0; const gripNotes = {}, gripMm = {};
 /** hands: { L|R: { pos(k) -> local point, dir, from, attach, release, end } } in scene-part ticks; `from < 0` means already holding. */
 function withHands(basePose, k, hands, label) {
   const tasks = [], at = {};
@@ -95,7 +103,7 @@ function withHands(basePose, k, hands, label) {
     const span = attach - start;
     tasks.push({ id: `hand${side}`, effector: `grip${side}`, arm: { upper: `upperarm_${s}`, lower: `lowerarm_${s}`, hand: `hand_${s}` }, object: side, role: 'primary',
       times: { start, align: start + Math.max(1, Math.floor(span * 0.5)), contact: start + Math.max(2, Math.floor(span * 0.7)), attach, release, end },
-      standoff: h.standoff ?? [0, 0.03, -0.06], tolerance: 0.03, onUnreachable: 'clamp', flex: [0, 2.6], pole: [side === 'L' ? 0.7 : -0.7, -1, -0.3], grip: h.grip ?? 1 });
+      standoff: h.standoff ?? [0, 0.03, -0.06], tolerance: VARIANT === 'unclothed' ? 0.03 : GRIP_TOLERANCE, onUnreachable: 'clamp', flex: [0, 2.6], pole: [side === 'L' ? 0.7 : -0.7, -1, -0.3], grip: h.grip ?? 1 });
     const dir = h.dir ?? [side === 'L' ? -0.5 : 0.5, 0, 0.87], n = Math.hypot(...dir), off = palm(s), len = Math.hypot(...off);
     at[side] = () => anchorFrame({ kind: 'fixed', pos: h.pos(Math.max(0, k)), rot: [0, 0, 0, 1] }, 0);
     at[side].rot = qfromTo(off.map((v) => v / len), dir.map((v) => v / n));
@@ -104,10 +112,13 @@ function withHands(basePose, k, hands, label) {
   const starts = Object.values(hands).map((h) => h.from ?? -1), from = Math.min(...starts), squared = from < 0 ? 1 : smoothstep(Math.min(1, Math.max(0, (k - from) / 12)));
   const upright = { root: basePose.root, rot: { ...basePose.rot } };
   for (const bone of ['pelvis', 'spine_01', 'spine_02', 'spine_03', 'clavicle_l', 'clavicle_r']) if (upright.rot[bone]) upright.rot[bone] = qslerp(upright.rot[bone], [0, 0, 0, 1], squared);
-  const { pose, reports } = evaluateGrasp(rig, () => upright, tasks, (side) => ({ pos: at[side]().pos, rot: at[side].rot }), k + 10);
+  // PA03: bounded lean (hips about the hip-joint line, then spine and chest) when a hand target is beyond arm reach; the pre-PA03 unclothed build stands straight
+  const holds = tasks.map((t) => ({ side: t.id.slice(-1), ticks: [t.times.start, t.times.align, t.times.contact, t.times.attach, t.times.release, t.times.end], at: () => at[t.id.slice(-1)]().pos, reach: () => qrot(at[t.id.slice(-1)].rot, rig.effector(`grip${t.id.slice(-1)}`).offset) }));
+  const leaned = VARIANT === 'unclothed' ? upright : leanToReach(leanBody, upright, { x: 0, z: 0, yaw: 0, distance: 0 }, holds, k + 10).pose;
+  const { pose, reports } = evaluateGrasp(rig, () => leaned, tasks, (side) => ({ pos: at[side]().pos, rot: at[side].rot }), k + 10);
   const rot = { ...pose.rot };
   for (const r of reports) {
-    if (r.phase === 'attached') { worstGrip = Math.max(worstGrip, r.error); gripNotes[label] = Math.max(gripNotes[label] ?? 0, +r.error.toFixed(3)); }
+    if (r.phase === 'attached') { worstGrip = Math.max(worstGrip, r.error); gripNotes[label] = Math.max(gripNotes[label] ?? 0, +r.error.toFixed(3)); gripMm[label] = Math.max(gripMm[label] ?? 0, +(r.error * 1000).toFixed(2)); }
     if (!r.grip) continue;
     const s = r.task.slice(-1).toLowerCase();
     for (const bone of Object.keys(fist.rot)) if (new RegExp(`^(index|middle|ring|pinky|thumb)_0\\d_${s}$`).test(bone)) rot[bone] = qslerp(rot[bone] ?? [0, 0, 0, 1], fist.rot[bone], 0.6 * r.grip);
@@ -258,11 +269,11 @@ function scene(id, title, build) {
       const direct = !path.ok && Math.hypot(station.at[0] - here.at[0], station.at[1] - here.at[1]) < 0.7; // a short authored side step beside a bench
       if (!path.ok && !direct) throw new Error(`${id}: ${path.code}: ${path.message}`);
       const points = [...(path.ok ? [...(from === here.at ? [] : [here.at]), ...path.points] : [here.at]), station.at];
-      const steps = [{ do: 'walk', points, speed: Math.min(stride, 0.95), clip: 'walk', stride }];
+      const steps = [{ do: 'walk', points, speed: Math.min(stride, 0.95), clip: 'walk', stride, ...(VARIANT === 'unclothed' ? {} : { ramp: 0.8 }) }];
       const probe = buildTimeline({ at: here.at, yaw: here.yaw }, steps), end = probe.body[probe.body.length - 1];
       const turn = Math.atan2(Math.sin(station.yaw - end.yaw), Math.cos(station.yaw - end.yaw));
       const timeline = buildTimeline({ at: here.at, yaw: here.yaw }, [...steps, ...(Math.abs(turn) > 0.05 ? [{ do: 'turn', angle: turn }] : []), { do: 'wait', seconds: 0.4 }]);
-      const planted = plantedPoses(rig, legs, timeline, clips, 15);
+      const planted = plantedPoses(rig, legs, timeline, clips, 15, { restep: VARIANT !== 'unclothed' });
       const n = Math.round(timeline.seconds * 10);
       planted.times.forEach((s, i) => { if (s < n / 10 - 0.02) { const p = blend(planted.poses[i], s * 10); push(ticks + s * 10, hands ? withHands(p, s * 10, hands, label) : p); } });
       events.push(...bodyTracks('body', timeline, ticks));
@@ -564,9 +575,14 @@ const valveCam = [[-1.75, 1.95, 2.5], [-2.2, 1.05, 0.1]];
   }));
 }
 
+// ---------- PA03: a palm-only body (the mobile variant) cannot turn cube faces; those scenes are refused, never faked ----------
+const FINGERED = ['index1', 'middle1', 'pinky1', 'thumb1'].every((r) => profile.roles[`${r}L`] && profile.roles[`${r}R`]);
+const FINGER_SCENES = ['pickup', 'turn0', 'turn1', 'turn2'], refused = FINGERED ? [] : FINGER_SCENES.filter((id) => !ONLY || ONLY.includes(id));
+for (const id of refused) console.log(`refused: scene ${id} needs finger semantics; ${asset.assetId} has palm-only hands`);
+const KEEP = refused.length ? (ONLY ?? scenes.map((x) => x.id)).filter((id) => !refused.includes(id)) : ONLY;
 // ---------- optional subset: keep the named scenes and only their clips ----------
-if (ONLY) {
-  const missing = ONLY.filter((id) => !scenes.some((s) => s.id === id));
+if (KEEP) {
+  const ONLY = KEEP, missing = ONLY.filter((id) => !scenes.some((s) => s.id === id));
   if (missing.length) throw new Error(`unknown scene(s): ${missing.join(', ')}`);
   const keptClips = clipData.filter(([id]) => ONLY.includes(id)), renumber = new Map(keptClips.map(([id]) => [clipData.findIndex(([c]) => c === id), keptClips.findIndex(([c]) => c === id)]));
   scenes.splice(0, scenes.length, ...scenes.filter((s) => ONLY.includes(s.id)));
@@ -611,4 +627,4 @@ const kept = new Set(decoded.assets.map((a) => hex(a.sha256)));
 for (const a of lessonAssets) if (!kept.has(a.sha256)) rmSync(`${OUT}/assets/${a.sha256}`, { force: true });
 const assetBytes = decoded.assets.reduce((n, a) => n + a.sizeBytes, 0);
 console.log(JSON.stringify({ seconds: decoded.scenes.reduce((n, s) => n + s.durationTicks, 0) / 10, scenes: scenes.map((s) => `${s.id}:${s.durationTicks / 10}`).join(' '), vesBytes: out.bytes.length, vesGzipBytes: gzipSync(out.bytes).length,
-  assetBytes, assets: decoded.assets.length, openAngleDeg: OPEN, grounding: GROUNDING ? GROUNDING.source : null, characterBytes: bytes.length, modules: planRuntime(decoded).modules, worstHeldGripErrorM: +worstGrip.toFixed(3), gripErrorByAction: gripNotes }));
+  variant: VARIANT, characterAsset: asset.assetId, refusedScenes: refused, assetBytes, assets: decoded.assets.length, openAngleDeg: OPEN, grounding: GROUNDING ? GROUNDING.source : null, characterBytes: bytes.length, modules: planRuntime(decoded).modules, worstHeldGripErrorM: +worstGrip.toFixed(3), gripErrorByAction: gripNotes, gripErrorMmByAction: gripMm }));

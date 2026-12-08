@@ -90,14 +90,15 @@ function facePalm(body: HandBody, pose: Pose, side: Side, want: V3, weight: numb
 export interface SolveOptions extends PlantOptions { /** PA03: bounded forward bend of the spine when a hold is beyond arm reach (default true; false = pre-PA03) */ lean?: boolean }
 /** Bounded support: the spine and chest flex forward, each within its own profile flexion limit, until every hold is within this fraction of arm length. */
 export const LEAN = { reachFraction: 0.96, limitFraction: 0.9, iterations: 14, /** hip flexion has no profile limit yet: provisional, unreviewed */ hipDegrees: 40 } as const;
-const envelope = (h: Hold, tick: number): number => { const [start, align, , , release, end] = h.ticks; return tick < align ? smoothstep((tick - start) / (align - start)) : tick < release ? 1 : 1 - smoothstep((tick - release) / (end - release)); };
+const envelope = (h: Pick<Hold, 'ticks'>, tick: number): number => { const [start, align, , , release, end] = h.ticks; return tick < align ? smoothstep((tick - start) / (align - start)) : tick < release ? 1 : 1 - smoothstep((tick - release) / (end - release)); };
 /** Rotate a bone's world orientation by `r` (model frame) by changing its own delta only. */
 function turnBone(rig: Rig, pose: Pose, bone: string, r: Q): Pose {
   const d = pose.rot[bone] ?? [0, 0, 0, 1], p = qmul(tQ(rig.world(pose).get(bone)!), qconj(d));
   return { ...pose, rot: { ...pose.rot, [bone]: qnorm(qmul(qmul(qconj(p), qmul(r, p)), d)) } };
 }
 /** The least forward bend (bisection, bounded by flexion limits) that brings every active hold within reach; ramps with each hold's envelope. */
-export function leanToReach(body: HandBody, base: Pose, frame: BodyKey, active: readonly Hold[], tick: number): { pose: Pose; radians: number; enough: boolean } {
+export type LeanHold = Pick<Hold, 'side' | 'ticks' | 'at'> & Partial<Pick<Hold, 'reach'>>;
+export function leanToReach(body: Pick<HandBody, 'rig' | 'profile'>, base: Pose, frame: BodyKey, active: readonly LeanHold[], tick: number): { pose: Pose; radians: number; enough: boolean } {
   const bones = ['spine', 'chest'].map((r) => [body.profile.roles[r], body.profile.jointLimits[r]?.dofs.find((x) => x.name === 'flexion')] as const).filter((b): b is readonly [string, NonNullable<typeof b[1]>] => Boolean(b[0] && b[1]));
   const hips = body.profile.roles.hips, thighs = (['L', 'R'] as const).map((s) => body.profile.roles[`thigh${s}`]).filter((t): t is string => Boolean(t));
   if (hips && thighs.length === 2) bones.unshift([hips, { name: 'flexion', axis: [1, 0, 0], min: 0, max: LEAN.hipDegrees, restOffset: 0 }] as never);
@@ -111,12 +112,16 @@ export function leanToReach(body: HandBody, base: Pose, frame: BodyKey, active: 
     const after = hipMid(q), root = (q.root ?? [0, 0, 0]) as V3;
     return { ...q, root: vadd(root, vsub(before, after)) };
   };
-  const rest = body.rig.world(), len = (s: Side): number => { const at = (r: string): V3 => tP(rest.get(body.profile.roles[`${r}${s}`] as string)!); return vlen(vsub(at('forearm'), at('upperArm'))) + vlen(vsub(body.rig.effectorPos(`grip${s}`, rest), at('forearm'))); };
+  const rest = body.rig.world(), len = (s: Side): number => { const at = (r: string): V3 => tP(rest.get(body.profile.roles[`${r}${s}`] as string)!); return vlen(vsub(at('forearm'), at('upperArm'))) + vlen(vsub(at('hand'), at('forearm'))); };
+  const gripLen = (s: Side): number => vlen(vsub(body.rig.effectorPos(`grip${s}`, rest), tP(rest.get(body.profile.roles[`hand${s}`] as string)!)));
+  // the wrist must reach the grip point minus the hand along the finger direction; without a direction, the hand is assumed straight on
+  const wrist = (h: LeanHold): V3 => { const p = toLocal(frame, h.at(tick)); return h.reach ? vsub(p, vscale(unit(toLocalDir(frame, h.reach(tick))), gripLen(h.side))) : p; };
+  const span = (h: LeanHold): number => len(h.side) + (h.reach ? 0 : gripLen(h.side));
   const cap = (d: { max: number }): number => (d.max * Math.PI / 180) * LEAN.limitFraction, max = bones.reduce((n, [, d]) => n + cap(d), 0);
   // the pelvis pitches about the line through both hip joints, so neither joint moves (a turned stance is not square to +x)
   const hipAxis = ((): V3 => { if (!hips || thighs.length !== 2) return [1, 0, 0]; const w = body.rig.world(base), a = unit(vsub(tP(w.get(thighs[0]!)!), tP(w.get(thighs[1]!)!))); return a[0] < 0 ? vscale(a, -1) : a; })();
   const bend = (theta: number): Pose => bones.reduce((p, [bone, d]) => { const a = theta * cap(d) / max; return bone === hips ? pitchHips(p, qaxisAngle(hipAxis, a)) : turnBone(body.rig, p, bone, qaxisAngle([1, 0, 0], a)); }, base);
-  const reaches = (pose: Pose): boolean => { const w = body.rig.world(pose); return active.every((h) => vlen(vsub(toLocal(frame, h.at(tick)), tP(w.get(body.profile.roles[`upperArm${h.side}`] as string)!))) <= LEAN.reachFraction * len(h.side)); };
+  const reaches = (pose: Pose): boolean => { const w = body.rig.world(pose); return active.every((h) => vlen(vsub(wrist(h), tP(w.get(body.profile.roles[`upperArm${h.side}`] as string)!))) <= LEAN.reachFraction * span(h)); };
   if (reaches(base)) return { pose: base, radians: 0, enough: true };
   let lo = 0, hi = max;
   const enough = reaches(bend(max));

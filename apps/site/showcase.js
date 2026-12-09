@@ -6,6 +6,12 @@ import { playBundle, stopPlayer } from './player.js';
 import { h, icon } from './ui.js';
 
 const fmt = (s) => { if (!Number.isFinite(s) || s <= 0) return ''; const t = Math.round(s); return `${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}`; };
+const featuredTitles = new Map([
+  ['i15-1-theorem-2d', 'Explore the chords of a circle'],
+  ['ad07-cube', 'Watch a cube puzzle being solved'],
+  ['pa03-handover', 'See a person hand an object to a robot'],
+  ['cloth-and-effects', 'Compare cloth, water, smoke and fire'],
+]);
 const reduced = () => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
 
 /**
@@ -21,6 +27,7 @@ export function showcaseSection(itemsPromise, categoryOf = () => null) {
       return;
     }
     const all = items.map((i) => ({ ...i, category: categoryOf(i.bundle) ?? i.group }));
+    const featured = [...featuredTitles.keys()].map((id) => all.find((item) => item.bundle === id)).filter(Boolean);
     let filter = null; let active = null; let expanded = false; let token = 0;
 
     // ---- player frame ----
@@ -57,19 +64,21 @@ export function showcaseSection(itemsPromise, categoryOf = () => null) {
         }
       } else thumb.append(icon('screen'));
       const playing = active?.bundle === s.bundle;
-      const button = h('button', { class: 'sc-card', type: 'button', 'aria-pressed': String(playing), 'aria-label': `Play ${s.title}, ${s.category}${s.seconds ? `, ${fmt(s.seconds)}` : ''}` },
+      const button = h('button', { class: 'sc-card', type: 'button', 'aria-pressed': String(playing), 'aria-label': `Play ${featuredTitles.get(s.bundle) ?? s.title}, ${s.category}${s.seconds ? `, ${fmt(s.seconds)}` : ''}` },
         thumb, h('span', { class: 'sc-badge', 'aria-hidden': 'true', text: playing ? 'Now playing' : '' }),
         s.seconds ? h('span', { class: 'sc-dur', 'aria-hidden': 'true', text: fmt(s.seconds) }) : null,
-        h('span', { class: 'sc-cat', text: s.category }), h('span', { class: 'sc-name', text: s.title }));
+        h('span', { class: 'sc-cat', text: s.category }), h('span', { class: 'sc-name', text: featuredTitles.get(s.bundle) ?? s.title }));
       button.addEventListener('click', () => { void select(s, true); });
       return h('li', {}, button);
     };
 
     function draw() {
-      const list = filter ? all.filter((s) => s.category === filter) : all;
+      const matches = filter ? all.filter((s) => s.category === filter) : all;
+      const list = expanded ? matches : (filter || !featured.length ? matches : featured).slice(0, 4);
       track.classList.toggle('is-grid', expanded);
       track.replaceChildren(...list.map(card));
-      more.textContent = expanded ? 'Show fewer' : `Show all samples (${all.length})`;
+      more.textContent = expanded ? 'Show fewer' : `Show all samples (${matches.length})`;
+      more.hidden = !expanded && matches.length <= list.length;
       more.setAttribute('aria-expanded', String(expanded));
       for (const b of filters.children) b.setAttribute('aria-pressed', String((b.dataset.cat || null) === filter));
       prev.hidden = next.hidden = expanded;
@@ -81,7 +90,7 @@ export function showcaseSection(itemsPromise, categoryOf = () => null) {
 
     async function select(s, user) {
       const mine = ++token; active = s;
-      title.textContent = s.title;
+      title.textContent = featuredTitles.get(s.bundle) ?? s.title;
       meta.textContent = [s.category, s.group !== s.category ? s.group : '', fmt(s.seconds)].filter(Boolean).join(' · ');
       state.textContent = 'Loading…';
       draw();
@@ -109,7 +118,7 @@ export function showcaseSection(itemsPromise, categoryOf = () => null) {
       track, h('div', { class: 'sc-foot' }, more));
     draw();
     // The first sample loads when the showcase comes near the viewport; it starts paused under reduced motion.
-    const first = all.find((i) => i.bundle === 'i15-1-theorem-2d') ?? all[0];
+    const first = featured[0] ?? all[0];
     const start = () => { void select(first, false).then(() => { if (reduced()) stopAutoplay(stage); }); };
     if ('IntersectionObserver' in window) {
       const io = new IntersectionObserver((es) => { if (es.some((e) => e.isIntersecting)) { io.disconnect(); start(); } }, { rootMargin: '200px' });

@@ -31,7 +31,7 @@ beforeAll(async () => {
   mkdirSync('local/lessons', { recursive: true });
   writeFileSync(`local/lessons/${id}.json`, JSON.stringify(source));
   await import('../server.mjs');
-  const page = await request('GET', '/console');
+  const page = await request('GET', '/dev');
   token = /name="console-token" content="([^"]+)"/.exec(page.text)[1];
 });
 afterAll(() => {
@@ -46,17 +46,25 @@ const sampleDir = `samples/${sampleId}`;
 const sha = (path) => createHash('sha256').update(readFileSync(path)).digest('hex');
 
 describe('Console page security policy', () => {
+  it('redirects retired workspace URLs to the homepage', async () => {
+    for (const path of ['/console', '/console/', '/apps/console/index.html']) {
+      const page = await request('GET', path);
+      expect(page.status).toBe(302);
+      expect(page.headers.Location).toBe('/');
+    }
+    expect((await request('GET', '/')).text).toContain('/apps/site/app.js');
+  });
   it('hashes the import map the way a browser does, whatever the file line endings are', async () => {
-    const page = await request('GET', '/console');
+    const page = await request('GET', '/dev');
     const block = /<script type="importmap">([\s\S]*?)<\/script>/.exec(page.text)[1].replace(/\r\n?/g, '\n');
     const hash = createHash('sha256').update(block).digest('base64');
     expect(page.headers['Content-Security-Policy']).toContain(`'sha256-${hash}'`);
   });
   it('uses one automatic playback path for an exported audio bundle', async () => {
-    const page = await request('GET', '/console');
+    const page = await request('GET', '/dev');
     expect(page.text).not.toContain('id="audio-play"');
     expect(page.text).toContain('Run selected lesson</em> loads it automatically');
-    const client = readFileSync('apps/console/console.js', 'utf8');
+    const client = readFileSync('apps/console/dev/console.js', 'utf8');
     expect(client).toContain('if (status.bundleExists)');
     expect(client).toContain('Audio exported to ${status.paths.bundle}');
   });

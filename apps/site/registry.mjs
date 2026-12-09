@@ -29,8 +29,8 @@ export const THEMES = Object.freeze([
 export const OUTPUTS = Object.freeze([
   { id: 'lesson', label: 'Interactive visual lesson', note: 'Plays in the browser with Vession’s native player.', native: true },
   { id: 'explainer', label: 'Animated explainer', note: 'Plays in the browser with Vession’s native player.', native: true },
-  { id: 'video', label: 'Video (MP4)', note: 'Made from the finished lesson in the Console workspace; needs FFmpeg on your computer.', native: false },
-  { id: 'vertical', label: 'Vertical Reel / Short', note: '9:16 shape applies to the MP4 export in the Console workspace; the in-browser preview stays 16:9.', native: false },
+  { id: 'video', label: 'Video (MP4)', note: 'Made from the finished lesson in Dev mode; needs FFmpeg on your computer.', native: false },
+  { id: 'vertical', label: 'Vertical Reel / Short', note: '9:16 shape applies to the MP4 export in Dev mode; the in-browser preview stays 16:9.', native: false },
 ]);
 
 export const NARRATIONS = Object.freeze([

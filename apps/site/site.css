@@ -195,3 +195,21 @@ pre.out { white-space: pre-wrap; background: var(--soft); padding: 14px; border-
 @media (max-width: 1000px) { .sc-track { grid-auto-columns: clamp(220px, 40%, 300px); } }
 @media (max-width: 640px) { .sc-track { grid-auto-columns: 78%; } .sc-nav { display: none; } .sc-info { padding: 12px 14px 14px; } .sc-stage .vession-player { padding: 10px 10px 6px; } }
 @media (prefers-reduced-motion: reduce) { .sc-card, .sc-stage { transition: none; } .sc-card:hover { transform: none; } .sc-badge::before { animation: none; } }
+
+/* Homepage */
+.home .hero { background: #f4f6ef; color: #20372e; }
+.home h1, .home h2 { font-family: Georgia, Cambria, serif; font-weight: 500; text-wrap: balance; }
+.home h1 { max-width: 14ch; }
+.home .lead { max-width: 42ch; }
+.home .stage { margin: 0; border-color: #c8d2c7; box-shadow: 5px 5px 0 #dbe2d5; }
+.home .stage-body { aspect-ratio: 2 / 1; }
+.home .stage-foot { border-color: #d5ded3; }
+.home .intent input { min-width: 0; }
+.blank-link { display: inline-block; margin-top: 14px; }
+.home-heading { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 12px; margin-bottom: 24px; }
+.home-heading h2 { margin: 0; }
+.starters .card { background: #f0f4ed; border-color: #d7ded4; }
+.starters li:nth-child(2) .card { background: #f0f3f9; border-color: #d7deea; }
+.starters li:nth-child(3) .card { background: #faf2e8; border-color: #e6dccc; }
+.home #examples { background: #f6f7f8; }
+@media (min-width: 1001px) { .home .steps { grid-template-columns: repeat(3, 1fr); } }

@@ -13,14 +13,6 @@ const main = $('main');
 const STEP_NAMES = ['Your idea', 'Audience and look', 'Scene plan', 'Create', 'Preview and export'];
 const SHELL_PATHS = /^\/(?:create(?:\/|$)|for\/|$)/;
 
-// ---- legacy links: the Console now lives at /console ---------------------------------------------------
-(() => {
-  const legacyHash = ['#drop', '#lessons', '#create-box'].includes(location.hash);
-  const legacyQuery = location.pathname === '/' && /[?&](?:demo|bundle)=/.test(location.search);
-  if (legacyHash || legacyQuery) location.replace(`/console${location.search}${location.hash}`);
-})();
-window.addEventListener('hashchange', () => { if (location.pathname === '/' && ['#drop', '#lessons', '#create-box'].includes(location.hash)) location.replace(`/console${location.hash}`); });
-
 // ---- draft storage: text fields survive back/refresh in this tab only; pasted source text is never stored -----
 const DRAFT_KEY = 'vession.site.drafts.v1';
 const drafts = new Map(); const results = new Map(); const memory = new Map(); // memory: per-draft source file name
@@ -38,7 +30,7 @@ const usesForExample = (bundle) => allUses().filter(({ use }) => (use.exampleIds
 // ---- shell -----------------------------------------------------------------------------------------------
 const NAV = [['Explore use cases', '/create'], ['Examples', '/#examples'], ['How it works', '/#how'], ['For teams', '/for/team']];
 // Everything that is not public marketing lives in one menu: workspace, developer and private tools (local server only).
-const TOOLS = [['Console (workspace)', '/console', 'Compile, check and export lessons'], ['Dev mode', '/dev', 'Full-tools layout'], ['Intelligence Studio', '/intelligence', 'Private knowledge workflow'],
+const TOOLS = [['Dev mode', '/dev', 'Full-tools layout'], ['Intelligence Studio', '/intelligence', 'Private knowledge workflow'],
   ['Showcase', '/showcase/', 'Review page for built demonstrations'], ['Release log', '/about#log', 'What shipped and its limits'], ['About the engine', '/about', 'How Vession works']];
 function toolsMenu() {
   return h('details', { class: 'tools' }, h('summary', { class: 'btn sm quiet' }, 'Workspace'),
@@ -54,7 +46,7 @@ function renderShell() {
     h('button', { class: 'btn sm menu-btn', type: 'button', 'aria-expanded': 'false', 'aria-controls': 'nav', onclick: (e) => { const open = nav.classList.toggle('open'); e.currentTarget.setAttribute('aria-expanded', String(open)); } }, 'Menu')));
   $('foot').replaceChildren(h('div', { class: 'wrap' }, h('div', { class: 'row' },
     h('div', {}, h('strong', { text: 'Vession' }), h('p', { class: 'small', text: 'A visual creation engine for lessons, explainers, stories and demonstrations.' })),
-    h('ul', {}, [['Use cases', '/create'], ['Examples', '/#examples'], ['How it works', '/#how'], ['Workspace (Console)', '/console'], ['Dev mode', '/dev'], ['About the engine', '/about']].map(([t, href]) => h('li', {}, h('a', { href, text: t })))))));
+    h('ul', {}, [['Use cases', '/create'], ['Examples', '/#examples'], ['How it works', '/#how'], ['Dev mode', '/dev'], ['About the engine', '/about']].map(([t, href]) => h('li', {}, h('a', { href, text: t })))))));
 }
 
 // ---- router ----------------------------------------------------------------------------------------------
@@ -170,44 +162,41 @@ function examplesSection({ filterable = true, limit = 6, use = null } = {}) {
 
 // ---- views -----------------------------------------------------------------------------------------------
 function viewHome() {
-  announce('Turn ideas into visual experiences', { focus: false });
-  const intent = h('input', { type: 'search', id: 'intent', placeholder: 'e.g. Explain how a gearbox works', maxlength: '160', autocomplete: 'off' });
-  const stage = h('div', { class: 'stage' },
-    h('div', { class: 'stage-bar' }, h('span', { text: 'Vession example' }), h('span', { class: 'badge', text: 'Native playback' })),
-    h('div', { class: 'stage-body', id: 'hero-stage' }, chordIllustration()),
-    h('div', { class: 'stage-foot' }, h('span', { id: 'hero-cap', text: 'Illustration: a chord of a circle. Real samples play in the showcase below.' }),
-      h('a', { class: 'btn sm', href: '#examples', text: 'Watch samples' })));
-  const hero = h('section', { class: 'hero' }, h('div', { class: 'wrap grid' }, h('div', {},
-    h('p', { class: 'eyebrow', text: 'A visual creation engine' }), h('h1', { text: 'Turn ideas into visual experiences.' }),
-    h('p', { class: 'lead', text: 'Create animated explanations, interactive lessons, stories and simulations — guided from your first idea to a visual result.' }),
-    h('div', { class: 'row' }, h('a', { class: 'btn primary', href: '#categories', onclick: (e) => { e.preventDefault(); $('categories').scrollIntoView(); $('cat-h').focus(); } }, 'Choose what to create'), h('a', { class: 'btn', href: '#examples', text: 'Watch examples' })),
-    h('form', { class: 'intent', role: 'search', onsubmit: (e) => { e.preventDefault(); const q = intent.value.trim(); go(q ? `/create?q=${encodeURIComponent(q)}` : '/create'); } },
-      h('label', { class: 'sr', for: 'intent', text: 'What would you like to create?' }), intent, h('button', { class: 'btn primary', type: 'submit' }, 'Find a starting point'))), stage));
-  const cats = h('section', { class: 'block', id: 'categories' }, h('div', { class: 'wrap' },
-    h('div', { class: 'section-head' }, h('h2', { id: 'cat-h', tabindex: '-1', text: 'What are you creating today?' }), h('p', { text: 'Choose a use case. We’ll guide you through the details.' })),
-    h('ul', { class: 'cards' }, CATEGORIES.map(categoryCard))));
-  const roles = h('section', { class: 'block' }, h('div', { class: 'wrap' },
-    h('div', { class: 'section-head' }, h('h2', { text: 'Made for the way you work.' }), h('p', { text: 'Shortcuts into the same use cases. Pick whichever fits; you can always switch.' })),
-    h('div', { class: 'roles' }, ROLES.map((r) => h('a', { class: 'role', href: `/for/${r.id}` }, h('strong', { text: r.label }), h('span', { text: r.blurb }))))));
-  const ex = h('section', { class: 'block', id: 'examples' }, h('div', { class: 'wrap' },
-    h('div', { class: 'section-head' }, h('h2', { text: 'See what an idea can become.' }), h('p', { text: 'Real demonstrations, played by the Vession player in your browser. Choose a sample to switch the player.' })),
+  announce('Make a visual explainer', { focus: false });
+  const intent = h('input', { type: 'search', id: 'intent', placeholder: 'Try “math lesson” or “product demo”', maxlength: '160', autocomplete: 'off' });
+  const hero = h('section', { class: 'hero' }, h('div', { class: 'wrap grid' },
+    h('div', {}, h('h1', { text: 'What would you like to explain?' }),
+      h('p', { class: 'lead', text: 'Turn a topic from class, work or everyday life into a visual lesson your audience can follow.' }),
+      h('form', { class: 'intent', role: 'search', onsubmit: (e) => {
+        e.preventDefault();
+        const query = intent.value.trim();
+        go(query ? '/create?q=' + encodeURIComponent(query) : '/create');
+      } }, h('label', { class: 'sr', for: 'intent', text: 'Search lesson and explainer templates' }), intent,
+      h('button', { class: 'btn primary', type: 'submit' }, 'Find templates')),
+      h('a', { class: 'blank-link', href: '/create/brief', text: 'Start with your own idea →' })),
+    h('figure', { class: 'stage' }, h('div', { class: 'stage-body' }, chordIllustration()),
+      h('figcaption', { class: 'stage-foot' }, h('span', {}, h('strong', { text: 'Inside a circle' }), ' · Finding the midpoint of a chord'),
+        h('a', { href: '/#examples', text: 'Watch examples ↓' })))));
+  const starters = [
+    ['education', 'concept-explainer', 'Why do the squares add up?', 'Use the sides of a right triangle to show how the Pythagorean theorem works.'],
+    ['content', 'reel-short', 'How do metro trains work?', 'Plan a 45-second visual story for someone who rides the train every day.'],
+    ['business', 'saas-walkthrough', 'What happens after sign-up?', 'Walk a new customer from their first screen to their first useful action.'],
+  ];
+  const ideas = h('section', { class: 'block', id: 'categories' }, h('div', { class: 'wrap' },
+    h('div', { class: 'home-heading' }, h('h2', { text: 'Pick an idea to start with' }), h('a', { href: '/create', text: 'Browse all templates →' })),
+    h('ul', { class: 'cards starters' }, starters.map(([cat, use, title, excerpt]) => h('li', {}, h('div', { class: 'card' },
+      icon(findCategory(cat).icon), h('h3', {}, h('a', { href: pathFor(cat, use) + '/brief', text: title })), h('p', { text: excerpt })))))));
+  const examples = h('section', { class: 'block', id: 'examples' }, h('div', { class: 'wrap' },
+    h('div', { class: 'section-head' }, h('h2', { text: 'Watch a visual lesson' })),
     showcaseSection(loadExamples(), (bundle) => usesForExample(bundle)[0]?.category.title ?? null)));
   const how = h('section', { class: 'block', id: 'how' }, h('div', { class: 'wrap' },
-    h('div', { class: 'section-head' }, h('h2', { text: 'From idea to result in four steps.' })),
-    h('ol', { class: 'steps' }, [['Choose a use case', 'Start from a template that fits what you are making.'], ['Describe your goal', 'Answer a few plain questions. No technical knowledge needed.'],
-      ['Review the scene plan', 'See and edit the scenes, timing and visuals before anything is made.'], ['Generate and refine', 'Vession writes a ready request for the AI assistant you already use, checks its reply and plays the result.']].map(([t, d]) => h('li', {}, h('strong', { text: t }), h('span', { class: 'muted', text: d })))),
-    h('p', { class: 'muted', style: 'margin-top:28px', text: 'Today you copy the request into an AI assistant and paste its reply back; Vession does not call an AI service for you yet. Experienced authors can open the workspace directly.' }),
-    h('a', { href: '/console', text: 'Open the workspace (Console)' })));
-  const teams = h('section', { class: 'block', id: 'teams' }, h('div', { class: 'wrap' }, h('div', { class: 'teams' }, h('div', {},
-    h('h2', { text: 'Visual content for your classroom, course or business.' }),
-    h('p', { text: 'Coaching institutes, technical course teams, EdTech and training companies start from the same guided templates, with team-friendly questions about internal or public use and source approval.' }),
-    h('a', { class: 'btn', href: '/for/team', text: 'Explore team workflows' })),
-    h('ul', {}, ['Exam preparation and course modules', 'Equipment and process training (simulated, not certified)', 'Product demonstrations and explainers']
-      .map((t) => h('li', { text: t }))))));
-  const final = h('section', { class: 'block final' }, h('div', { class: 'wrap' }, h('h2', { text: 'What will you explain, teach or create next?' }),
-    h('div', { class: 'row' }, h('a', { class: 'btn primary', href: '/create', text: 'Choose a use case' }), h('a', { class: 'btn', href: '/create/brief', text: 'Start from a blank brief' }))));
-  const root = h('div', {}, hero, cats, roles, ex, how, teams, final);
-  return root;
+    h('h2', { text: 'From idea to playback' }),
+    h('ol', { class: 'steps' }, [
+      ['Write your brief', 'Choose a topic and tell us who you’re explaining it to.'],
+      ['Plan the scenes', 'Edit what viewers see and how long each scene lasts.'],
+      ['Play your lesson', 'Copy the request into your AI assistant, then paste its reply into Vession to check and preview it.'],
+    ].map(([title, detail]) => h('li', {}, h('strong', { text: title }), h('span', { class: 'muted', text: detail }))))));
+  return h('div', { class: 'home' }, hero, ideas, examples, how);
 }
 
 function viewIndex() {
@@ -486,12 +475,12 @@ function viewStep5({ draft, key, url }) {
       h('button', { class: 'btn primary', type: 'button', onclick: (e) => play(e.currentTarget) }, 'Play preview'),
       h('button', { class: 'btn', type: 'button', onclick: async () => { const b = await getBytes(); download([b], `${(ref ?? 'lesson').split('/').pop()}.ves`); } }, 'Download lesson (.ves)'),
       h('button', { class: 'btn', type: 'button', onclick: async () => { try { download([await api(`/api/output?ref=${encodeURIComponent(ref)}&kind=manifest`)], `${ref.split('/').pop()}.manifest.json`); } catch (e) { toast(e.message); } } }, 'Download manifest')),
-      h('div', { class: 'panel', style: 'margin-top:20px' }, h('h3', { text: 'Video and sharing' }), h('p', { class: 'small', text: `MP4 export is done in the Console workspace on a computer with FFmpeg (${OUTPUTS.find((o) => o.id === draft.output).native ? 'you chose a native lesson' : 'you chose a video format'}). Nothing is published or uploaded from this page, and sharing follows your own rules.` }), h('a', { href: '/console', text: 'Open the workspace to export MP4 or edit in detail' })));
+      h('div', { class: 'panel', style: 'margin-top:20px' }, h('h3', { text: 'Video and sharing' }), h('p', { class: 'small', text: `MP4 export is done in the advanced workspace on a computer with FFmpeg (${OUTPUTS.find((o) => o.id === draft.output).native ? 'you chose a native lesson' : 'you chose a video format'}). Nothing is published or uploaded from this page, and sharing follows your own rules.` }), h('a', { href: '/dev', text: 'Open the workspace to export MP4 or edit in detail' })));
     if (params.get('play') === '1') queueMicrotask(() => { history.replaceState({}, '', url(5)); play(null); });
   }
   return h('div', {}, h('h1', { style: 'font-size:2rem', text: 'Preview and export' }),
     empty ? h('div', { class: 'empty' }, h('p', { text: 'There is no result to show yet.' }), h('a', { class: 'btn primary', href: url(4), text: 'Go to Create' })) : [h('p', { class: 'note', text: 'Checks passed: the reply is a valid Vession lesson and compiled. That does not review teaching quality or accuracy: a person should watch it before using it.' }), h('div', { class: 'viewer' }, host), msg, info],
-    h('div', { class: 'row', style: 'margin-top:24px' }, h('a', { class: 'btn', href: url(1), text: 'Edit brief' }), h('a', { class: 'btn', href: url(3), text: 'Edit scene plan' }), h('a', { class: 'btn', href: url(4), text: 'Try again' }), h('a', { class: 'btn', href: '/console', text: 'Open advanced editor' })));
+    h('div', { class: 'row', style: 'margin-top:24px' }, h('a', { class: 'btn', href: url(1), text: 'Edit brief' }), h('a', { class: 'btn', href: url(3), text: 'Edit scene plan' }), h('a', { class: 'btn', href: url(4), text: 'Try again' }), h('a', { class: 'btn', href: '/dev', text: 'Open advanced editor' })));
 }
 
 // ---- start -----------------------------------------------------------------------------------------------------

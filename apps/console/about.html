@@ -11,7 +11,7 @@
     <a class="skip" href="#main">Skip to content</a>
     <header class="top">
       <div class="wrap top-row">
-        <a class="back" href="/console">&larr; Vession Console</a>
+        <a class="back" href="/">&larr; Vession home</a>
         <nav aria-label="On this page">
           <ul>
             <li><a href="#see">See it</a></li>
@@ -39,8 +39,8 @@
           <p class="lede">Programmable visual lessons, rendered locally.</p>
           <p>A Vession lesson is a small piece of data, not a video. The player already on the student&rsquo;s device draws it on a board, moves it on one authored clock, and lets the student handle the objects themselves.</p>
           <div class="cta">
-            <a class="btn primary" id="cta-demo" href="/console?demo=1">Open demo</a>
-            <a class="btn" id="cta-create" href="/console#drop">Create a Vession</a>
+            <a class="btn primary" id="cta-demo" href="/dev?demo=1">Open demo</a>
+            <a class="btn" id="cta-create" href="/create">Create a Vession</a>
           </div>
           <p class="status-line"><strong>Local release candidate / not production-approved.</strong> <span id="meta-line" class="muted"></span></p>
         </div>
@@ -159,7 +159,7 @@
               <li><strong>Without a pointer</strong>: Arrow keys move or turn the object, Enter confirms, and a <strong>Skip</strong> control is always there.</li>
             </ul>
             <p class="note">Checked so far: mouse and keyboard in one desktop browser. Touch, stylus, physical devices and screen readers are <strong>NOT RUN</strong>. Resize, 2D rotate and pinch-zoom are deferred; freehand answers are unsupported.</p>
-            <p><a class="btn" href="/console?demo=1">Try it in the demo</a></p>
+            <p><a class="btn" href="/dev?demo=1">Try it in the demo</a></p>
           </div>
         </div>
       </section>
@@ -323,6 +323,7 @@
 
         <h3>Timeline</h3>
         <ol class="timeline">
+          <li><details><summary><time datetime="2026-12-09">2026-12-09</time> A simpler starting point for visual lessons</summary><p>The homepage offers three example briefs, template search and up to four featured samples. Show all samples opens the full local library. The former Console page redirects home. Advanced editing and local export tools are available in Dev mode.</p></details></li>
           <li><details><summary><time datetime="2026-12-09">2026-12-09</time> Homepage showcase with an embedded player (experimental)</summary>
             <p>The public homepage&rsquo;s examples section is now a showcase: one embedded Vession player (the shared player package, not a new engine) above a horizontally scrolling row of sample cards with a still from the built video, category, duration and a &ldquo;Now playing&rdquo; marker. Choosing a card switches the player in place without leaving the page; category filters narrow the row and &ldquo;Show all samples&rdquo; expands it into a grid. Durations come from each compiled lesson&rsquo;s header (<code>/api/showcase</code> now returns <code>seconds</code>). The hero no longer runs its own player; its button jumps to the showcase.</p>
             <p>The shared player&rsquo;s controls now sit under the board, video-player style, with lighter borders, pill buttons and a black Play button; the Settings popup opens upward. The site header collapses into its menu below 1000 px wide.</p>
@@ -898,11 +899,11 @@
           </div>
         </div>
       </section>
-    <section><h2>New immersive drafts</h2><p>Six local showcase drafts cover anatomy, aviation, biotechnology, mechanical engineering, physics and crystallography. Build them with lessons/catalog/build-immersive-showcases.mjs, then load showcase-*.json from local/lessons in the Console.</p><p>All six compile. Browser and subject-expert review are pending. Assembly occlusion is approximate; the heart illustrates cavity contraction only. Native Vession playback remains primary; video export is not implemented.</p><a href="/console">Open Console</a></section></main>
+    <section><h2>New immersive drafts</h2><p>Six local showcase drafts cover anatomy, aviation, biotechnology, mechanical engineering, physics and crystallography. Build them with lessons/catalog/build-immersive-showcases.mjs, then load showcase-*.json from local/lessons in the Console.</p><p>All six compile. Browser and subject-expert review are pending. Assembly occlusion is approximate; the heart illustrates cavity contraction only. Native Vession playback remains primary; video export is not implemented.</p><a href="/dev">Open advanced tools</a></section></main>
 
     <footer class="wrap foot">
       <p>Illustrations are original conceptual drawings, kept as editable SVG files in <code>apps/console/assets/</code>. They show ideas, not proof that a feature works. This page makes no network calls beyond this local Console.</p>
-      <p><a href="/console">&larr; Back to Vession Console</a> &middot; <a href="#main">Top</a></p>
+      <p><a href="/">&larr; Back to Vession home</a> &middot; <a href="#main">Top</a></p>
     </footer>
     <script type="module" src="/apps/console/about.js"></script>
   </body>

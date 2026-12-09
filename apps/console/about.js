@@ -15,7 +15,7 @@ fetch('/api/about', { headers: { 'x-console-token': token } })
     if (meta.wire) parts.push(`wire ${meta.wire}${meta.capability ? ` + ${meta.capability}` : ''}`);
     if (parts.length) doc.getElementById('meta-line').textContent = `Packages: ${parts.join(' · ')}.`;
     // A CTA that cannot work is removed rather than left as a dead link.
-    if (!meta.demo) for (const a of doc.querySelectorAll('a[href="/console?demo=1"]')) a.remove();
+    if (!meta.demo) for (const a of doc.querySelectorAll('a[href="/dev?demo=1"]')) a.remove();
   })
   .catch(() => { /* version line is optional; omit it */ });
 

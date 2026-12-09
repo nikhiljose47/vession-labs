@@ -16,7 +16,7 @@ const PROFILES: Profile[] = [
   { id: 'articulated3d', allowed: [...MECH, 'rig1', 'pose3d', 'skin3d', 'env3d'], reason: 'rig-based profile' },
   // Pro 0.1 (PA01 item 3): the controlled-world profile. Existing implemented capabilities only (no new wire capability): live/recorded particles, cloth,
   // one-way coupling and lesson physics on top of the rig profile. Chosen only when the request names an effect, fabric, vehicle or physical behaviour.
-  { id: 'world3d', allowed: [...MECH, 'rig1', 'pose3d', 'skin3d', 'env3d', 'particles1', 'particles2', 'cloth1', 'cloth2', 'coupling1', 'physics1'], reason: 'controlled-world profile (rig, effects, cloth, coupling, physics)' },
+  { id: 'world3d', allowed: [...MECH, 'rig1', 'pose3d', 'skin3d', 'env3d', 'particles1', 'particles2', 'cloth1', 'cloth2', 'coupling1', 'physics1', 'regions1'], reason: 'controlled-world profile (rig, effects, cloth, coupling, physics, regions)' },
 ];
 
 export const profileById = (id: string): Profile | undefined => PROFILES.find((p) => p.id === id);

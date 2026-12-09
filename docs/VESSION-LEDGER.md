@@ -369,3 +369,6 @@ cotton and elastic cloth, spray, flame and dust together; RTX 2050 1287×719 fra
 
 ## PA05 Data (2026-12-09, experimental, branch `pro-data`)
 Daily contribution workflow in Intelligence Studio (ADR 0125, guide `docs/pro/data-daily-guide.md`). PASS: build, `pro05-data-proof.mjs` (approvals simulated), 68 existing intelligence tests, eslint on touched folders. NOT RUN: full `npm run check`, new tests, manual UI use, a real reviewer, a provider.
+
+## PA05 World (2026-12-09, experimental, branch `pro-world`)
+Workshop plus adjacent room, door and carried box (ADR 0126): `node lessons/catalog/build-two-rooms-demo.mjs <quaternius dir> [--quality low]`; `regions1` added to `world3d`. PASS: build, `two-rooms-proof.mjs`, `route-world3d` test, `pro-baseline.mjs` on both bundles. NOT RUN: full `npm run check`, new tests, MP4 export, other devices, human review.

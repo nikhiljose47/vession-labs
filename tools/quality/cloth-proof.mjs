@@ -1,6 +1,7 @@
 // PA04 (ADR 0124): cotton must stay at or below 1.10 at every committed step, first frames included. Measures every structural AND shear edge,
 // pin error and collider penetration, at the desktop and mobile profiles, then replays from a snapshot.
 //   npm run build && node tools/quality/cloth-proof.mjs     Exits non-zero when a capped case exceeds 1.10 or replay differs.
+import { performance } from 'node:perf_hooks';
 import { CLOTH_PROFILES } from '../../packages/runtime/dist/cloth/index.js';
 import { CLOTH_STRETCH_CAPS, clothAdapter } from '../../packages/runtime/dist/world/cloth.js';
 

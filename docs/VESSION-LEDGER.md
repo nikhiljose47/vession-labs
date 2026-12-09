@@ -372,3 +372,6 @@ Daily contribution workflow in Intelligence Studio (ADR 0125, guide `docs/pro/da
 
 ## PA05 World (2026-12-09, experimental, branch `pro-world`)
 Workshop plus adjacent room, door and carried box (ADR 0126): `node lessons/catalog/build-two-rooms-demo.mjs <quaternius dir> [--quality low]`; `regions1` added to `world3d`. PASS: build, `two-rooms-proof.mjs`, `route-world3d` test, `pro-baseline.mjs` on both bundles. NOT RUN: full `npm run check`, new tests, MP4 export, other devices, human review.
+
+**2026-12-09 — PA06 integration (experimental, branch `pro-0.1`).** PA02–PA05 merged. Showcase, measurements and gate table: `docs/pro/pro01-showcase.md`. Pro 0.1 is **partial**: real second review blocked,
+the room transition is not part of the workshop scene, devices and human review NOT RUN. `VITEST_MAX_WORKERS=2 npm run check` exit 0 (1816 passed, 1 skipped).

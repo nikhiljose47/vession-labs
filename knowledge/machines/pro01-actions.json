@@ -1,0 +1,13 @@
+{
+  "status": "draft",
+  "reviewed": false,
+  "note": "PA02 machine actions offered to Data for independent review. Illustrative parameters, not engineering or safety data.",
+  "actions": [
+    { "id": "valve.set-opening", "revision": 1, "input": "handwheel.angle", "unit": "rad", "range": [-2.35619, 2.35619], "anchor": "handwheel hinge",
+      "pre": ["the scene declares a live handwheel hinge", "no hand currently holds the wheel"], "post": ["opening = (angle + 135 deg) / 270 deg", "spray rate follows the opening"] },
+    { "id": "vehicle.reverse-park", "revision": 1, "input": "car.throttle, car.brake, car.steer", "unit": "-1..1", "anchor": "ground point under the centre of mass",
+      "pre": ["bay 2.5 x 5.5 m", "speed limit 5 km/h", "neighbouring bays static"], "post": ["centre within 0.2 m of the bay target", "heading within 5 deg"] },
+    { "id": "vehicle.follow-route", "revision": 1, "input": "car.throttle, car.brake, car.steer", "unit": "-1..1", "anchor": "rear axle",
+      "pre": ["waypoints from the grid navigator with 1.6 m clearance"], "post": ["cross-track below 0.8 m", "no contact with the obstacle"] }
+  ]
+}

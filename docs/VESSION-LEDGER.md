@@ -348,3 +348,21 @@ From `7659317`. Full check before any change: exit 1, 1812 passed, 2 failed on t
 - Pro 0.1-dev: `node tools/pro/pro01-dev.mjs <quaternius dir>`, 14 checks PASS. The valve lesson is 22.3 s. A correction moves the approved record from revision 1 to revision 2, and the rebuilt lesson's spray reaches 0.667 of full flow after the first turn instead of 0.5. Reviewer and publisher are SYNTHETIC; real independent approval BLOCKED; no provider called; own store `local/pro01-dev/intelligence`.
 - Measurement: `tools/quality/pro-baseline.mjs` on the RTX 2050, canvas 1287×719. Every bundle measured has frame p95 ≤ 33.4 ms; worst seek 2.3 s (workshop). The demo page and server now load live physics.
 - NOT RUN: other devices, a real reviewer, a provider, human review, GPU memory and draw-call counts.
+
+## Pro 0.1 PA03 — Team B full-body actions (2026-12-09, branch `pro-b`, experimental)
+
+From `56c0413`. ADR 0122. Owner decisions via KAI (2026-12-09): clothed male is the default, with the light variant kept; robot cube refused; male + robot handover; drafts go to the development store; MediaPipe deferred; targets of ≤ 10 mm slip and ≤ 5 mm grip, placement and handover.
+
+- Proof: `node tools/characters/pa03.mjs <quaternius dir>` gives 49 PASS / 0 FAIL; `--baseline` (pre-PA03 behaviour) gives 38 PASS / 11 FAIL. Report: `local/pa03-report(-before).json`. Bundles: `pa03-motion`, `pa03-actions`, `pa03-handover`, `pa03-locomotion` (each also `-before`).
+- Before → after (clothed male unless noted): walk-stop stance drift 189.5 → 0 mm; hips jerk 8.5 → 4.5 mm. Reach to a 0.77 m table: 198 unreachable samples → 0.5 mm grip error. Door/box stance drift 243.3 → 1.6 mm (robot 278.2 → 1.7 mm); unreachable samples 555 → 0 (robot 235 → 0). Workshop part set-down 25.8 → < 0.01 mm. Handover: 0 mm jump at the transfer tick, 0 mm placement. Gaits and sitting: drift 1.9 mm; the sitting clips add 0.8 mm to their own 8.3 mm of hips jerk.
+- Workshop: `--variant desktop|mobile|unclothed`; on the palm-only mobile variant, the cube scenes are refused.
+- Data: 3 draft records and 4 draft corrections in `local/pro01-dev/intelligence` (`pa03-corrections.mjs`), not submitted.
+- Contract impact: none on the wire. The planner accepts `handAnchor` and `palmOnly` actor anchors; `plantedPoses`, `perform` and `buildTimeline` take optional options.
+- NOT RUN: devices, human review, MediaPipe, vehicle entry (PA02), new unit tests (owed), independent review.
+
+**2026-12-09 — PA02 live rigid, valve and vehicle (experimental, ADR 0123, branch `pro-a`).** `lessons/catalog/build-pa02-demo.mjs` (`pro-a-live`) PASS: parking 0.038 m / 0.25°,
+valve follows within 0.5°, route cross-track 0.67 m, seek identical, viewer input forks the outcome, 0.17–1.2 ms per tick. Workshop `--live-valve` (`pro-a-valve`): the character and a viewer
+command the same hinge. Action records are drafts (`knowledge/machines/pro01-actions.json`). NOT RUN: unit tests, other devices, human review.
+
+**2026-12-09 — PA04 materials (experimental, ADR 0124, branch `pro-c`).** Cotton ≤ 1.10 (worst 1.098, `tools/quality/cloth-proof.mjs`). Workshop `--only towel --materials` (`pro-c-materials`):
+cotton and elastic cloth, spray, flame and dust together; RTX 2050 1287×719 frame p95 33.4 ms (at the 30 FPS limit), seek median ≈ 0.8 s. Illustrations, not CFD. NOT RUN: other devices, human review.

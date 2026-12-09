@@ -16,7 +16,7 @@ import { WORLD_CONVENTION, IDENTITY, rotate } from './coordinator.js';
 import { ADAPTER_INTERFACE_VERSION, MAX_COORD, AdapterUnavailable, type AdapterSnapshot, type ConstraintIntent, type DeformableAdapter, type FamilyDescriptor, type FrameOutput, type QualityRequest, type WorldState } from './contract.js';
 import { encodeDeformCache, type DeformCache, type DeformHeader, VDC_LIMITS } from '../deform/format.js';
 
-export const CLOTH_SOLVER_VERSION = 1;
+export const CLOTH_SOLVER_VERSION = 2; // 2: the stretch safeguard aims inside the cap (ADR 0124)
 /** Budgets chosen for the Intermediate demo (24 x 24 = 576 nodes). They are bounds, not a device guarantee: measure per device. */
 export const CLOTH_LIMITS = { maxGrid: 32, maxNodes: 1024, maxConstraints: 8192, maxColliders: 16, maxPins: 64, maxSubsteps: 8, maxIterations: 16, maxSpeed: 50 } as const;
 type V3 = [number, number, number];
@@ -174,6 +174,8 @@ export function clothAdapter(config: ClothConfig): ClothAdapter {
   nStruct = ca.length;
   for (let j = 0; j < ny - 1; j++) for (let i = 0; i < nx - 1; i++) { const a = j * nx + i; addC(a, a + nx + 1, mat.stretchCompliance); addC(a + 1, a + nx, mat.stretchCompliance); }
   const nStretch = ca.length; const cap = config.maxStretch ?? 0;
+  // ADR 0124: the safeguard aims a little inside the declared cap, so what the final collision projection adds still ends at or under it.
+  const aim = cap ? 1 + (cap - 1) * 0.95 : 0;
   if (bend) for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) { const a = j * nx + i; if (i < nx - 2) addC(a, a + 2, mat.bendCompliance); if (j < ny - 2) addC(a, a + 2 * nx, mat.bendCompliance); }
   const nC = ca.length; const A = Uint16Array.from(ca), B = Uint16Array.from(cb), L = Float64Array.from(cl), AL = Float64Array.from(cal);
   const lam = new Float64Array(nC);
@@ -258,22 +260,23 @@ export function clothAdapter(config: ClothConfig): ClothAdapter {
           if (!p.on) continue; const o = p.node * 3;
           for (let n = 0; n < N; n++) {
             if (held(n)) continue; const m = n * 3; const ox = x[m]! - x[o]!, oy = x[m + 1]! - x[o + 1]!, oz = x[m + 2]! - x[o + 2]!; const d = Math.hypot(ox, oy, oz);
-            const max = cap * Math.hypot(rest[m]! - rest[o]!, rest[m + 1]! - rest[o + 1]!, rest[m + 2]! - rest[o + 2]!); if (d <= max) continue;
+            const max = aim * Math.hypot(rest[m]! - rest[o]!, rest[m + 1]! - rest[o + 1]!, rest[m + 2]! - rest[o + 2]!); if (d <= max) continue;
             const k = max / d; x[m] = x[o]! + ox * k; x[m + 1] = x[o + 1]! + oy * k; x[m + 2] = x[o + 2]! + oz * k;
           }
         }
       };
       // Cap and collisions disagree where a collider lifts a held row. They take turns, only while an edge is still over the cap, and the last
       // word is the collision projection.
-      const over = (): boolean => { for (let c = 0; c < nStretch; c++) { const a = A[c]! * 3, b = B[c]! * 3; if (Math.hypot(x[a]! - x[b]!, x[a + 1]! - x[b + 1]!, x[a + 2]! - x[b + 2]!) > L[c]! * (cap + 0.002)) return true; } return false; };
+      const over = (): boolean => { for (let c = 0; c < nStretch; c++) { const a = A[c]! * 3, b = B[c]! * 3; if (Math.hypot(x[a]! - x[b]!, x[a + 1]! - x[b + 1]!, x[a + 2]! - x[b + 2]!) > L[c]! * (1 + (cap - 1) * 0.98)) return true; } return false; };
       for (let round = 0; round === 0 || (round <= CAP_EXTRA_ROUNDS && over()); round++) {
       tether();
-      for (let pass = 0; pass < (round ? 2 : CAP_PASSES); pass++) for (let k = 0; k < nStretch; k++) {
-        const c = pass % 2 ? nStretch - 1 - k : k; const a = A[c]!, b = B[c]!; const ox = x[a * 3]! - x[b * 3]!, oy = x[a * 3 + 1]! - x[b * 3 + 1]!, oz = x[a * 3 + 2]! - x[b * 3 + 2]!; const d = Math.hypot(ox, oy, oz); const max = L[c]! * cap; if (d <= max) continue;
+      // a pass that corrects nothing ends the sweep: later passes would see the same positions
+      for (let pass = 0, moved = true; moved && pass < (round ? 2 : CAP_PASSES); pass++) { moved = false; for (let k = 0; k < nStretch; k++) {
+        const c = pass % 2 ? nStretch - 1 - k : k; const a = A[c]!, b = B[c]!; const ox = x[a * 3]! - x[b * 3]!, oy = x[a * 3 + 1]! - x[b * 3 + 1]!, oz = x[a * 3 + 2]! - x[b * 3 + 2]!; const d = Math.hypot(ox, oy, oz); const max = L[c]! * aim; if (d <= max) continue;
         const wa = held(a) ? 0 : invM[a]!, wb = held(b) ? 0 : invM[b]!; const w = wa + wb; if (w === 0) continue;
-        const s = (max - d) / d / w;
+        const s = (max - d) / d / w; moved = true;
         x[a * 3]! += wa * s * ox; x[a * 3 + 1]! += wa * s * oy; x[a * 3 + 2]! += wa * s * oz; x[b * 3]! -= wb * s * ox; x[b * 3 + 1]! -= wb * s * oy; x[b * 3 + 2]! -= wb * s * oz;
-      }
+      } }
       for (let ci = 0; ci < cols.length; ci++) for (let n = 0; n < N; n++) { if (held(n)) continue; collide(cols[ci]!, n, cd[ci]!, false); }
       }
     }

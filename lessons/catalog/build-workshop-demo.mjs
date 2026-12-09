@@ -1,5 +1,5 @@
 // AD19 combined demonstration (experimental, unreviewed): "A person operating an automated industrial workshop", about four minutes on one lesson clock.
-//   npm run build && node lessons/catalog/build-workshop-demo.mjs <quaternius dir> [--environment local/environments/standard] [--character FILE.glb]
+//   npm run build && node lessons/catalog/build-workshop-demo.mjs <quaternius dir> [--environment local/environments/standard] [--variant desktop|mobile|unclothed] [--character FILE.glb]
 //   then: npm run demo -> http://127.0.0.1:4173/?bundle=x-workshop
 // LIVE at playback: particles (spray, airflow, smoke), the rigid-ball -> cloth coupling and a towel following the arm bones. RECORDED: walking, hand poses (solved here with the runtime
 // two-bone IK and baked into skinned clips), cube turns, machinery and the robot arm (authored kinematics). NOT SUPPORTED: finger contact physics,
@@ -22,6 +22,7 @@ import { parseCouplingAsset } from '../../packages/runtime/dist/coupling/index.j
 import * as C from '../../packages/runtime/dist/cloth/index.js';
 import { LessonPhysics, initRapier, parsePhysicsAsset } from '../../packages/runtime/dist/physics/index.js';
 import { bodyTracks, buildTimeline, plantedPoses, strideSpeed } from '../../tools/build/dist/character/locomotion.js';
+import { GRIP_TOLERANCE, leanToReach } from '../../tools/build/dist/character/manipulation.js';
 import { gridNavigator } from '../../tools/build/dist/navigation/index.js';
 import { instantiate } from '../../tools/environments/templates.mjs';
 import { addClip, channelData, clipLibrary, dropClips, legsOf, rigOf, skeleton } from '../../tools/locomotion/lib.mjs';
@@ -49,12 +50,17 @@ const io = new NodeIO().registerExtensions(ALL_EXTENSIONS);
 rmSync(OUT, { recursive: true, force: true }); mkdirSync(`${OUT}/assets`, { recursive: true }); mkdirSync('local/lessons', { recursive: true });
 
 // ---------- the character ----------
-const asset = readJson('knowledge/characters/character-ubc-ual-humanoid.asset.json'), profile = readJson('knowledge/characters/humanoid-ubc65.rig.json');
-const glbIn = readFileSync(arg('--character', 'local/assets-prepared/character-ubc-ual/humanoid.glb'));
+// PA03: the clothed default (KAI 2026-12-09); `--variant mobile` is the light 23-joint body without fingers; `--variant unclothed` is the pre-PA03 recoloured base.
+// Only the selected variant is put in the bundle.
+const VARIANT = arg('--variant', 'desktop'), VARIANTS = { desktop: 'character-ubc-male-dressed', mobile: 'character-ubc-male-mobile', unclothed: 'character-ubc-ual-humanoid' };
+if (!VARIANTS[VARIANT]) throw new Error(`--variant must be one of ${Object.keys(VARIANTS).join(', ')}`);
+const asset = readJson(`knowledge/characters/${VARIANTS[VARIANT]}.asset.json`), profile = readJson(`knowledge/characters/${asset.rigId}.rig.json`);
+if (!asset.rights?.approvedForUse) throw new Error(`${asset.assetId} is not approved for use`);
+const glbIn = readFileSync(arg('--character', asset.file));
 if (sha(glbIn) !== asset.sha256) throw new Error('the character GLB does not match its pinned digest');
 const doc = await io.readBinary(new Uint8Array(glbIn));
-// The CC0 base body is unclothed: recolour its own triangles by dominant joint into work overalls and boots (no added geometry).
-{
+// The CC0 base body is unclothed: recolour its own triangles by dominant joint into work overalls and boots (no added geometry). The other variants are dressed.
+if (VARIANT === 'unclothed') {
   const joints = skeleton(doc).joints.map((j) => j.getName());
   const paint = (name, rgb) => doc.createMaterial(name).setBaseColorFactor([...rgb, 1]).setRoughnessFactor(0.9).setMetallicFactor(0);
   const wear = [[/^(pelvis|spine|clavicle|upperarm|thigh|calf)/, paint('overalls', [0.035, 0.11, 0.22])], [/^(foot|ball)/, paint('boots', [0.025, 0.02, 0.018])]];
@@ -75,17 +81,19 @@ const doc = await io.readBinary(new Uint8Array(glbIn));
   }
 }
 const bare = rigOf(profile.rigId, doc, profile.roles);
-const palm = (side) => bare.bone(`middle_01_${side}`).pos.map((v) => v * 0.9); // grip point: just short of the middle knuckle
+// grip point: the unclothed base keeps its pre-PA03 point just short of the middle knuckle; the others use the rig profile's measured palm anchor
+const palm = (side) => (VARIANT === 'unclothed' ? bare.bone(`middle_01_${side}`).pos.map((v) => v * 0.9) : profile.anchors[`palm${side.toUpperCase()}`].offset);
 const rig = rigOf(profile.rigId, doc, profile.roles, ['L', 'R'].map((s) => ({ id: `grip${s}`, bone: profile.roles[`hand${s}`], offset: palm(s.toLowerCase()), kind: 'grip' })));
 const legs = legsOf(profile.roles);
-const library = await clipLibrary(io, join(src, 'UAL1_Standard.glb'), profile, { idle: ['Idle_Loop', true], walk: ['Walk_Loop', true], fist: ['Punch_Jab', false] });
+const library = await clipLibrary(io, join(src, 'UAL1_Standard.glb'), profile, { idle: ['Idle_Loop', true], walk: ['Walk_Loop', true], fist: ['Punch_Jab', false] }, readJson('knowledge/characters/humanoid-ubc65.rig.json').roles);
+const leanBody = { rig, profile }; // what leanToReach reads: the rig with its grip effectors and the profile's roles and flexion limits
 const clips = new Map(['idle', 'walk'].map((id) => [id, library.clipOn(rig, id)]));
 const stride = strideSpeed(rig, legs, clips.get('walk'));
 const fist = library.clipOn(rig, 'fist').at(0);
 const idle = clips.get('idle').at(0);
 
 // ---------- hands: reach, hold and release with the runtime grasp solver ----------
-let worstGrip = 0; const gripNotes = {};
+let worstGrip = 0; const gripNotes = {}, gripMm = {};
 /** hands: { L|R: { pos(k) -> local point, dir, from, attach, release, end } } in scene-part ticks; `from < 0` means already holding. */
 function withHands(basePose, k, hands, label) {
   const tasks = [], at = {};
@@ -95,7 +103,7 @@ function withHands(basePose, k, hands, label) {
     const span = attach - start;
     tasks.push({ id: `hand${side}`, effector: `grip${side}`, arm: { upper: `upperarm_${s}`, lower: `lowerarm_${s}`, hand: `hand_${s}` }, object: side, role: 'primary',
       times: { start, align: start + Math.max(1, Math.floor(span * 0.5)), contact: start + Math.max(2, Math.floor(span * 0.7)), attach, release, end },
-      standoff: h.standoff ?? [0, 0.03, -0.06], tolerance: 0.03, onUnreachable: 'clamp', flex: [0, 2.6], pole: [side === 'L' ? 0.7 : -0.7, -1, -0.3], grip: h.grip ?? 1 });
+      standoff: h.standoff ?? [0, 0.03, -0.06], tolerance: VARIANT === 'unclothed' ? 0.03 : GRIP_TOLERANCE, onUnreachable: 'clamp', flex: [0, 2.6], pole: [side === 'L' ? 0.7 : -0.7, -1, -0.3], grip: h.grip ?? 1 });
     const dir = h.dir ?? [side === 'L' ? -0.5 : 0.5, 0, 0.87], n = Math.hypot(...dir), off = palm(s), len = Math.hypot(...off);
     at[side] = () => anchorFrame({ kind: 'fixed', pos: h.pos(Math.max(0, k)), rot: [0, 0, 0, 1] }, 0);
     at[side].rot = qfromTo(off.map((v) => v / len), dir.map((v) => v / n));
@@ -104,10 +112,13 @@ function withHands(basePose, k, hands, label) {
   const starts = Object.values(hands).map((h) => h.from ?? -1), from = Math.min(...starts), squared = from < 0 ? 1 : smoothstep(Math.min(1, Math.max(0, (k - from) / 12)));
   const upright = { root: basePose.root, rot: { ...basePose.rot } };
   for (const bone of ['pelvis', 'spine_01', 'spine_02', 'spine_03', 'clavicle_l', 'clavicle_r']) if (upright.rot[bone]) upright.rot[bone] = qslerp(upright.rot[bone], [0, 0, 0, 1], squared);
-  const { pose, reports } = evaluateGrasp(rig, () => upright, tasks, (side) => ({ pos: at[side]().pos, rot: at[side].rot }), k + 10);
+  // PA03: bounded lean (hips about the hip-joint line, then spine and chest) when a hand target is beyond arm reach; the pre-PA03 unclothed build stands straight
+  const holds = tasks.map((t) => ({ side: t.id.slice(-1), ticks: [t.times.start, t.times.align, t.times.contact, t.times.attach, t.times.release, t.times.end], at: () => at[t.id.slice(-1)]().pos, reach: () => qrot(at[t.id.slice(-1)].rot, rig.effector(`grip${t.id.slice(-1)}`).offset) }));
+  const leaned = VARIANT === 'unclothed' ? upright : leanToReach(leanBody, upright, { x: 0, z: 0, yaw: 0, distance: 0 }, holds, k + 10).pose;
+  const { pose, reports } = evaluateGrasp(rig, () => leaned, tasks, (side) => ({ pos: at[side]().pos, rot: at[side].rot }), k + 10);
   const rot = { ...pose.rot };
   for (const r of reports) {
-    if (r.phase === 'attached') { worstGrip = Math.max(worstGrip, r.error); gripNotes[label] = Math.max(gripNotes[label] ?? 0, +r.error.toFixed(3)); }
+    if (r.phase === 'attached') { worstGrip = Math.max(worstGrip, r.error); gripNotes[label] = Math.max(gripNotes[label] ?? 0, +r.error.toFixed(3)); gripMm[label] = Math.max(gripMm[label] ?? 0, +(r.error * 1000).toFixed(2)); }
     if (!r.grip) continue;
     const s = r.task.slice(-1).toLowerCase();
     for (const bone of Object.keys(fist.rot)) if (new RegExp(`^(index|middle|ring|pinky|thumb)_0\\d_${s}$`).test(bone)) rot[bone] = qslerp(rot[bone] ?? [0, 0, 0, 1], fist.rot[bone], 0.6 * r.grip);
@@ -144,6 +155,7 @@ const BLUE = { preset: 'PAINT', rgb: 0x1f6fb2, finish: [400, 100, 1000] }, YELLO
 const CUBE_AT = { at: [0, 0.2], yaw: 0 }, BLOCK_AT = { at: [-0.4, 0.2], yaw: 0 }, VALVE_AT = { at: [-2.0, 0.4], yaw: -Math.PI / 2 }, ROBOT_AT = { at: [1.9, 0.6], yaw: Math.PI / 2 };
 const world = (station, p) => { const c = Math.cos(station.yaw), s = Math.sin(station.yaw); return [station.at[0] + p[0] * c + p[2] * s, p[1], station.at[1] - p[0] * s + p[2] * c]; };
 const WHEEL = [0, 1.22, 0.42], R = 0.14, OPEN = grounded('full-open-angle', 120, 30, 720); // degrees of wheel turn at full spray
+const LIVE_VALVE = process.argv.includes('--live-valve'), TRAVEL = 270; // degrees between the handwheel's stops
 const CUBE_REST = [0, 1.12, 0.34], CUBE_HELD = [0, 1.19, 0.3], BLOCK_REST = [-0.4, 1.09, 0.5], DROP = [0, 1.02, 0.32];
 const OBSTACLES = [
   { id: 'cube-table', centre: [0, 0.45, 0.88], size: [1.4, 0.9, 0.8] }, { id: 'robot-bench', centre: [2.6, 0.5, 0.45], size: [0.7, 1, 1.1] },
@@ -154,12 +166,14 @@ const BEFORE = first.events.filter((e) => e.op === 'SPATIAL_OBJECT').length;
 const nav = gridNavigator({ id: 'workshop', walkable: first.region.walkable, colliders: [...first.region.colliders, ...OBSTACLES] });
 
 // fixtures that stand in every scene; `wheelTenths` is where the valve wheel is at the start of the scene
-const fixtures = (wheelTenths = 0) => {
+const fixtures = (wheelTenths = 0, liveWheel = false) => {
   const t = manifest.assets.find((a) => a.id === 'table');
   const ev = [
     obj('worktable', 'MODEL', [tableModel.n, um(t.fit), t.triangles], [t.centre[0], t.centre[1], 0.88 + t.centre[2]], null, [0, 0, 0], 2),
     ...box('cubestand', [0.18, 0.15, 0.18], [0, 0.955, 0.54], STEEL), ...box('blockstand', [0.16, 0.14, 0.16], [BLOCK_REST[0], 0.95, BLOCK_REST[2]], STEEL),
-    group('valve', world(VALVE_AT, WHEEL), null, [0, deg(VALVE_AT.yaw), 0]), group('wheel2', [0, 0, 0], 'valve', [0, 0, wheelTenths]), group('wheel', [0, 0, 0], 'wheel2'),
+    // live (ADR 0123): `wheel2` is the physics body's picture, a root turning about world x; the yaw moves one level down
+    ...(liveWheel ? [group('wheel2', world(VALVE_AT, WHEEL), null, [-TRAVEL * 5, 0, 0]), group('valve', [0, 0, 0], 'wheel2', [0, deg(VALVE_AT.yaw), 0]), group('wheel', [0, 0, 0], 'valve')]
+      : [group('valve', world(VALVE_AT, WHEEL), null, [0, deg(VALVE_AT.yaw), 0]), group('wheel2', [0, 0, 0], 'valve', [0, 0, wheelTenths]), group('wheel', [0, 0, 0], 'wheel2')]),
     ...Array.from({ length: 12 }, (_, k) => box(`bead${k}`, [0.035, 0.035, 0.035], [R * Math.cos((k * Math.PI) / 6), R * Math.sin((k * Math.PI) / 6), 0], RED, 'wheel')).flat(),
     ...box('spokex', [2 * R, 0.016, 0.016], [0, 0, 0], STEEL, 'wheel'), ...box('spokey', [0.016, 2 * R, 0.016], [0, 0, 0], STEEL, 'wheel'),
     ...box('stem', [0.06, 1.2, 0.06], [-2.48, 0.6, 0.4], STEEL), ...box('axle', [0.1, 0.03, 0.03], [-2.45, 1.22, 0.4], STEEL),
@@ -208,7 +222,7 @@ const particles = (id, emitters) => { const bytes = Buffer.from(JSON.stringify({
 const declaredIds = fixtures().filter((e) => e.op === 'SPATIAL_OBJECT').map((e) => e.id);
 const valveObjects = (events) => { const ids = events.filter((e) => e.op === 'SPATIAL_OBJECT').map((e) => e.id); return [BEFORE + ids.indexOf('wheel'), BEFORE + ids.indexOf('wheel2')]; };
 if (!declaredIds.includes('wheel')) throw new Error('no wheel');
-const SPRAY = { effect: 'spray', direction: [1, -0.2, 0], drag: 0.3, floor: { y: 0.02, policy: 'stick' }, colliders: [{ kind: 'box', min: [-2.425, 0, -0.175], max: [-1.975, 0.06, 0.275], response: 'bounce', restitution: 0.3 }], capacity: 220, rgb: 0x2f7fd0 };
+const SPRAY = { effect: 'spray', direction: [1, -0.2, 0], drag: 0.3, floor: { y: 0.02, policy: 'stick' }, colliders: [{ kind: 'box', min: [-2.425, 0, -0.175], max: [-1.975, 0.06, 0.275], response: 'bounce', restitution: 0.3 }], capacity: 220, rgb: 0x2f7fd0, ...(process.argv.includes('--materials') ? { size: [0.032, 0.018], opacity: [0.95, 0.4] } : {}) };
 const air = particles('air', [{ id: 'air', effect: 'airflow', seed: 9, direction: [1, 0, 0], speed: 0.7, capacity: 150, opening: { keys: [[0, 0.8]] }, interactive: true }]);
 const smoke = particles('smoke', [{ id: 'smoke', effect: 'smoke', seed: 3, capacity: 150, rate: 18, rgb: 0x607d8b, size: [0.06, 0.2], opacity: [0.7, 0], drag: 0.8, wind: [0.3, 0, 0.1], vortex: { center: [-2.55, 1.45, -0.55], axis: [0, 1, 0], strength: 3, radius: 0.5 } }]);
 const sprayOpen = particles('sprayopen', [{ id: 'sprayopen', seed: 12, ...SPRAY, opening: { keys: [[0, 1]] } }]);
@@ -221,7 +235,8 @@ const couplingSpec = { rigid: { bodies: [
   { id: 'ball', mode: 'dynamic', shape: { kind: 'sphere', radius: 0.15 }, mass: 1, position: at([0, 0.7, 1.2]), velocity: [0, 0, -0.6], friction: 0.02 },
   ...[['postR', -0.35], ['postL', 0.35]].map(([id, x]) => ({ id, mode: 'kinematic', shape: { kind: 'box', half: [0.02, 0.02, 0.02] }, position: at([x, 1.3, 0.35]), mask: 0 })),
 ] } };
-const cloth = { format: 'vession.cloth1', version: 1, meshId: 'cloth.towel', width: 0.7, depth: 0.7, origin: at([-0.35, 1.3, 0.35]), material: 'cotton', thickness: 0.01, coupling: 'world',
+// PA04: version 2, so the cotton stretch cap (1.10) is enforced
+const cloth = { format: 'vession.cloth1', version: 2, meshId: 'cloth.towel', width: 0.7, depth: 0.7, origin: at([-0.35, 1.3, 0.35]), material: 'cotton', thickness: 0.01, coupling: 'world',
   pins: [{ id: 'r', u: 0, v: 0, follow: 'postR' }, { id: 'l', u: 1, v: 0, follow: 'postL' }],
   colliders: [{ id: 'floor', kind: 'plane', point: [0, 0, 0], normal: [0, 1, 0] }, { id: 'ball', kind: 'sphere', center: at([0, 0.7, 1.2]), radius: 0.15, follow: 'ball' }],
   durationTicks: D, tracks: [], interactive: [{ key: 'pin.l.on', min: 0, max: 1 }, { key: 'pin.r.on', min: 0, max: 1 }] };
@@ -258,11 +273,11 @@ function scene(id, title, build) {
       const direct = !path.ok && Math.hypot(station.at[0] - here.at[0], station.at[1] - here.at[1]) < 0.7; // a short authored side step beside a bench
       if (!path.ok && !direct) throw new Error(`${id}: ${path.code}: ${path.message}`);
       const points = [...(path.ok ? [...(from === here.at ? [] : [here.at]), ...path.points] : [here.at]), station.at];
-      const steps = [{ do: 'walk', points, speed: Math.min(stride, 0.95), clip: 'walk', stride }];
+      const steps = [{ do: 'walk', points, speed: Math.min(stride, 0.95), clip: 'walk', stride, ...(VARIANT === 'unclothed' ? {} : { ramp: 0.8 }) }];
       const probe = buildTimeline({ at: here.at, yaw: here.yaw }, steps), end = probe.body[probe.body.length - 1];
       const turn = Math.atan2(Math.sin(station.yaw - end.yaw), Math.cos(station.yaw - end.yaw));
-      const timeline = buildTimeline({ at: here.at, yaw: here.yaw }, [...steps, ...(Math.abs(turn) > 0.05 ? [{ do: 'turn', angle: turn }] : []), { do: 'wait', seconds: 0.4 }]);
-      const planted = plantedPoses(rig, legs, timeline, clips, 15);
+      const timeline = buildTimeline({ at: here.at, yaw: here.yaw }, [...steps, ...(Math.abs(turn) > 0.05 ? [{ do: 'turn', angle: turn }] : []), { do: 'wait', seconds: 0.4 }], 'idle', { ease: VARIANT !== 'unclothed' });
+      const planted = plantedPoses(rig, legs, timeline, clips, 15, { restep: VARIANT !== 'unclothed' });
       const n = Math.round(timeline.seconds * 10);
       planted.times.forEach((s, i) => { if (s < n / 10 - 0.02) { const p = blend(planted.poses[i], s * 10); push(ticks + s * 10, hands ? withHands(p, s * 10, hands, label) : p); } });
       events.push(...bodyTracks('body', timeline, ticks));
@@ -281,10 +296,10 @@ function scene(id, title, build) {
     },
   };
   const origin = { at: [3.2, 2.4], yaw: -Math.PI / 2 };
-  const { objects = [], camera, character = true, start = origin, wheel = 0, arm } = build.setup ?? {};
+  const { objects = [], camera, character = true, start = origin, wheel = 0, arm, liveWheel = false } = build.setup ?? {};
   api.start(start);
   const built = shop();
-  const base = [...fixtures(wheel), ...robot(arm), ...objects];
+  const base = [...fixtures(wheel, liveWheel), ...robot(arm), ...objects];
   const body = character ? [group('body', [start.at[0], 0, start.at[1]], null, [0, deg(start.yaw), 0]), null] : [];
   build.run(api, base);
   push(ticks, poses[poses.length - 1] ?? idle);
@@ -383,19 +398,38 @@ const valveHands = (sign, t0) => {
   return sign < 0 ? { L: hand(30), R: hand(150) } : { L: hand(-30), R: hand(90 + 30) };
 };
 const valveSpins = (sign, t0) => [spin('wheel', t0, 25, [0, 0, 1], sign * 4), spin('wheel2', t0 + 55, 25, [0, 0, 1], sign * 4)]; // 4 rpm x 2.5 s = 60 degrees
+/** ADR 0123: the same two 60 degree turns as the hands, commanded to a physics1 hinge as `handwheel.angle`. The recorded ROTATE tracks play
+ *  only where live physics cannot; a viewer may set the same input once the hands let go. */
+function liveValve(body, begin, t0, act) {
+  const rad = (d) => +((d * Math.PI) / 180).toFixed(5), closed = -TRAVEL / 2, duration = begin + act;
+  const turned = (k) => 60 * (Math.min(1, Math.max(0, (k - t0) / 25)) + Math.min(1, Math.max(0, (k - t0 - 55) / 25)));
+  const events = [{ tick: 0, set: { 'handwheel.angle': rad(closed) } }];
+  for (let k = t0; k < t0 + 80; k++) if (turned(k + 1) !== turned(k)) events.push({ tick: begin + k, set: { 'handwheel.angle': rad(closed + turned(k + 1)) } });
+  const at = world(VALVE_AT, WHEEL);
+  const bytes = Buffer.from(JSON.stringify({ format: 'vession.physics1', version: 1,
+    bodies: [{ id: 'post', mode: 'static', shape: { kind: 'sphere', radius: 0.02 }, position: at, collidesWith: [] },
+      { id: 'disc', mode: 'dynamic', mass: 2, shape: { kind: 'sphere', radius: R }, position: at, orientation: [Math.sin(rad(closed) / 2), 0, 0, Math.cos(rad(closed) / 2)], collidesWith: [] }],
+    joints: [{ id: 'handwheel', kind: 'hinge', a: 'post', b: 'disc', anchorA: [0, 0, 0], anchorB: [0, 0, 0], axis: [1, 0, 0], limits: [rad(closed), rad(-closed)] }],
+    events, inputs: [{ key: 'handwheel.angle', min: rad(closed), max: rad(-closed) }], bind: [{ object: body, id: 'disc', rotate: true }] }));
+  parsePhysicsAsset(bytes);
+  const number = addFile('valvephysics', 9, bytes, 'application/vnd.vession.physics1+json', 'live valve hinge', duration);
+  return [emitterAnchor('valveworld', number, [0, -1, 0]), mat('valveworld', STEEL), rotate('wheel2', begin + t0, 25, [(closed + 60) * 10, 0, 0]), rotate('wheel2', begin + t0 + 55, 25, [(closed + 120) * 10, 0, 0])];
+}
 const valveCam = [[-1.75, 1.95, 2.5], [-2.2, 1.05, 0.1]];
 
 {
   const objects = [...solvedOnStand()];
-  const probe = [...fixtures(0), ...robot()];
-  const spray = particles('spraylive', [{ id: 'spray', seed: 11, ...SPRAY, opening: { valve: { objects: valveObjects(probe), fullAngleDeg: OPEN } } }]);
+  const probe = [...fixtures(0, LIVE_VALVE), ...robot()];
+  const body = BEFORE + probe.filter((e) => e.op === 'SPATIAL_OBJECT').map((e) => e.id).indexOf('wheel2');
+  const opening = LIVE_VALVE ? { valve: { objects: [body], fullAngleDeg: TRAVEL, axis: [1, 0, 0] } } : { valve: { objects: valveObjects(probe), fullAngleDeg: OPEN } };
+  const spray = particles('spraylive', [{ id: 'spray', seed: 11, ...SPRAY, opening }]);
   objects.push(emitterAnchor('jet', spray, [-2.29, 1.0, 0.12]), emitterAnchor('puff', smoke, [-2.55, 1.45, -0.55]));
-  scene('valve', 'Opening the valve', run({ start: CUBE_AT, objects, camera: [[0, [0.2, 2.4, 3.6], [-1.2, 0.9, 0.4]], [60, ...valveCam], [200, [-1.25, 2.05, 2.5], [-2.35, 1.05, -0.15]]] }, (s) => {
+  scene('valve', 'Opening the valve', run({ start: CUBE_AT, objects, liveWheel: LIVE_VALVE, camera: [[0, [0.2, 2.4, 3.6], [-1.2, 0.9, 0.4]], [60, ...valveCam], [200, [-1.25, 2.05, 2.5], [-2.35, 1.05, -0.15]]] }, (s) => {
     s.say('Across to the valve');
     s.walk(VALVE_AT);
     const t0 = 40, begin = s.ticks;
     s.say('Both hands take the wheel'); s.say('Turn 60 degrees: water starts to spray', t0); s.say('Regrip and turn again: more spray (an illustration)', t0 + 47);
-    s.events.push(...valveSpins(-1, begin + t0), spin('flywheel', begin + t0 + 20, 0, [0, 0, 1], -12), spin('fan', begin + t0 + 30, 0, [1, 0, 0], 40));
+    s.events.push(...(LIVE_VALVE ? liveValve(body, begin, t0, 165) : valveSpins(-1, begin + t0)), spin('flywheel', begin + t0 + 20, 0, [0, 0, 1], -12), spin('fan', begin + t0 + 30, 0, [1, 0, 0], 40));
     s.act(165, valveHands(-1, t0), 'valve-open');
   }));
 }
@@ -416,7 +450,7 @@ const valveCam = [[-1.75, 1.95, 2.5], [-2.2, 1.05, 0.1]];
     if (!couplingNo) {
       motion = coupled(ballIndex);
       couplingNo = addFile('coupledworld', 8, motion.bytes, 'application/vnd.vession.coupling1+json', 'A+C coupled world', D);
-      clothNo = addFile('curtain', 5, clothBytes, 'application/vnd.vession.cloth1+json', cloth.meshId, D);
+      clothNo = addFile('curtain', 5, clothBytes, CLOTH2_MIME, cloth.meshId, D);
     }
     const objects = [...common(), obj('ball', 'SPHERE', [um(0.15), 24], motion.ball(0)), mat('ball', RED),
       obj('couple', 'MODEL', [couplingNo, um(0.01), 1], [0, 0, 0], null, [0, 0, 0], 4), mat('couple', STEEL),
@@ -434,6 +468,28 @@ const valveCam = [[-1.75, 1.95, 2.5], [-2.2, 1.05, 0.1]];
   }));
 }
 
+/** PA04: an elastic sheet pressed by a ball (live cloth2), a gas flame and a dust puff where the ball lands. Illustrations, not combustion or CFD. */
+function materials() {
+  const O2 = [-1.45, 0.92, 0.35], W = 0.46, centre = [O2[0] + W / 2, O2[2] + W / 2], RADIUS = 0.085;
+  const ballY = (t) => +(1.12 - 0.27 * Math.max(0, Math.sin((t / 100) * Math.PI * 3)) ** 2).toFixed(4);
+  const corner = (id, u, v) => ({ id, u, v });
+  const sheet = { format: 'vession.cloth1', version: 2, meshId: 'elastic', width: W, depth: W, origin: O2, material: 'elastic-fabric', thickness: 0.008,
+    pins: [corner('a', 0, 0), corner('b', 1, 0), corner('c', 0, 1), corner('d', 1, 1)], colliders: [{ id: 'press', kind: 'sphere', center: [centre[0], ballY(0), centre[1]], radius: RADIUS }],
+    durationTicks: 100, tracks: [{ key: 'col.press.py', mode: 'linear', keys: Array.from({ length: 50 }, (_, i) => [i * 2, ballY(i * 2)]) }], interactive: [] };
+  const bytes = Buffer.from(JSON.stringify(sheet)); C.parseClothSpec(bytes);
+  const number = addFile('elastic', 5, bytes, CLOTH2_MIME, sheet.meshId, 100);
+  const fire = particles('fire', [{ id: 'fire', effect: 'flame', seed: 5, capacity: 90, opening: { keys: [[0, 1]] } }]);
+  const dust = particles('dust', [{ id: 'dust', effect: 'dust', seed: 8, capacity: 60, opening: { keys: [[0, 0], [14, 1], [20, 0], [47, 1], [53, 0], [80, 1], [86, 0]] }, floor: { y: 0.02, policy: 'stick' } }]);
+  return [
+    ...[[0, 0], [W, 0], [0, W], [W, W]].flatMap(([x, z], i) => box(`sheetpost${i}`, [0.025, O2[1], 0.025], [O2[0] + x, O2[1] / 2, O2[2] + z], STEEL)),
+    obj('elasticmesh', 'MODEL', [number, um(W), 450], [0, 0, 0], null, [0, 0, 0], 4), mat('elasticmesh', BLUE),
+    obj('press', 'SPHERE', [um(RADIUS - 0.004), 24], [centre[0], ballY(0), centre[1]]), mat('press', YELLOW),
+    ...Array.from({ length: 50 }, (_, i) => move('press', i * 2, 2, [centre[0], ballY(i * 2 + 2), centre[1]])),
+    ...box('burner', [0.1, 0.06, 0.1], [-1.5, 0.93, 1.15], STEEL), ...box('burnerpost', [0.03, 0.9, 0.03], [-1.5, 0.45, 1.15], STEEL),
+    emitterAnchor('fireat', fire, [-1.5, 0.97, 1.15]), emitterAnchor('dustat', dust, [centre[0], 0.05, centre[1]]),
+  ];
+}
+
 // a towel over the left forearm follows the character's bones while the arm moves (cloth2)
 {
   const at0 = BLOCK_AT;
@@ -443,6 +499,7 @@ const valveCam = [[-1.75, 1.95, 2.5], [-2.2, 1.05, 0.1]];
   const posed = rig.world(withHands(idle, 0, hands, 'towel')), bone = posed.get('lowerarm_r');
   const pin = (offset) => world(at0, qrot([bone.qx, bone.qy, bone.qz, bone.qw], offset).map((v, i) => v + [bone.px, bone.py, bone.pz][i]));
   const common = [...solvedOnStand(), emitterAnchor('jet', sprayOpen, [-2.29, 1.0, 0.12]), emitterAnchor('puff', smoke, [-2.55, 1.45, -0.55])];
+  if (process.argv.includes('--materials')) common.push(...materials());
   const declared = [...fixtures(-OPEN * 10), ...robot(), ...common].filter((e) => e.op === 'SPATIAL_OBJECT').length;
   const personIndex = BEFORE + declared + 2; // after the towel and the body group
   const towel = { format: 'vession.cloth1', version: 2, meshId: 'towel', width: 0.18, depth: 0.34, origin: pin(ELBOW), material: 'cotton', thickness: 0.012, rig: personIndex,
@@ -452,8 +509,8 @@ const valveCam = [[-1.75, 1.95, 2.5], [-2.2, 1.05, 0.1]];
   const towelBytes = Buffer.from(JSON.stringify(towel)); C.parseClothSpec(towelBytes);
   const towelNo = addFile('towel', 5, towelBytes, CLOTH2_MIME, 'towel', 100);
   const objects = [...common, obj('towelmesh', 'MODEL', [towelNo, um(0.34), 800], [0, 0, 0], null, [0, 0, 0], 4), mat('towelmesh', RED)];
-  scene('towel', 'A towel follows the arm', run({ start: at0, wheel: -OPEN * 10, objects, camera: [[0, [-1.7, 1.6, 1.7], [-0.62, 1.12, 0.4]], [100, [-0.7, 1.65, 2.0], [-0.6, 1.12, 0.4]]] }, (s) => {
-    s.say('A towel hangs from the forearm and follows the arm bones (live cloth)');
+  scene('towel', 'A towel follows the arm', run({ start: at0, wheel: -OPEN * 10, objects, camera: process.argv.includes('--materials') ? [[0, [-2.7, 1.9, 2.3], [-1.05, 1.0, 0.55]], [100, [-2.0, 2.0, 2.9], [-1.05, 1.0, 0.55]]] : [[0, [-1.7, 1.6, 1.7], [-0.62, 1.12, 0.4]], [100, [-0.7, 1.65, 2.0], [-0.6, 1.12, 0.4]]] }, (s) => {
+    s.say(process.argv.includes('--materials') ? 'Live cotton and elastic cloth; spray, flame and dust are illustrations' : 'A towel hangs from the forearm and follows the arm bones (live cloth)');
     s.events.push(spin('flywheel', 0, 0, [0, 0, 1], -20), spin('fan', 0, 0, [1, 0, 0], 60));
     s.act(100, hands, 'towel');
   }));
@@ -564,9 +621,14 @@ const valveCam = [[-1.75, 1.95, 2.5], [-2.2, 1.05, 0.1]];
   }));
 }
 
+// ---------- PA03: a palm-only body (the mobile variant) cannot turn cube faces; those scenes are refused, never faked ----------
+const FINGERED = ['index1', 'middle1', 'pinky1', 'thumb1'].every((r) => profile.roles[`${r}L`] && profile.roles[`${r}R`]);
+const FINGER_SCENES = ['pickup', 'turn0', 'turn1', 'turn2'], refused = FINGERED ? [] : FINGER_SCENES.filter((id) => !ONLY || ONLY.includes(id));
+for (const id of refused) console.log(`refused: scene ${id} needs finger semantics; ${asset.assetId} has palm-only hands`);
+const KEEP = refused.length ? (ONLY ?? scenes.map((x) => x.id)).filter((id) => !refused.includes(id)) : ONLY;
 // ---------- optional subset: keep the named scenes and only their clips ----------
-if (ONLY) {
-  const missing = ONLY.filter((id) => !scenes.some((s) => s.id === id));
+if (KEEP) {
+  const ONLY = KEEP, missing = ONLY.filter((id) => !scenes.some((s) => s.id === id));
   if (missing.length) throw new Error(`unknown scene(s): ${missing.join(', ')}`);
   const keptClips = clipData.filter(([id]) => ONLY.includes(id)), renumber = new Map(keptClips.map(([id]) => [clipData.findIndex(([c]) => c === id), keptClips.findIndex(([c]) => c === id)]));
   scenes.splice(0, scenes.length, ...scenes.filter((s) => ONLY.includes(s.id)));
@@ -611,4 +673,4 @@ const kept = new Set(decoded.assets.map((a) => hex(a.sha256)));
 for (const a of lessonAssets) if (!kept.has(a.sha256)) rmSync(`${OUT}/assets/${a.sha256}`, { force: true });
 const assetBytes = decoded.assets.reduce((n, a) => n + a.sizeBytes, 0);
 console.log(JSON.stringify({ seconds: decoded.scenes.reduce((n, s) => n + s.durationTicks, 0) / 10, scenes: scenes.map((s) => `${s.id}:${s.durationTicks / 10}`).join(' '), vesBytes: out.bytes.length, vesGzipBytes: gzipSync(out.bytes).length,
-  assetBytes, assets: decoded.assets.length, openAngleDeg: OPEN, grounding: GROUNDING ? GROUNDING.source : null, characterBytes: bytes.length, modules: planRuntime(decoded).modules, worstHeldGripErrorM: +worstGrip.toFixed(3), gripErrorByAction: gripNotes }));
+  variant: VARIANT, characterAsset: asset.assetId, refusedScenes: refused, assetBytes, assets: decoded.assets.length, openAngleDeg: OPEN, grounding: GROUNDING ? GROUNDING.source : null, characterBytes: bytes.length, modules: planRuntime(decoded).modules, worstHeldGripErrorM: +worstGrip.toFixed(3), gripErrorByAction: gripNotes, gripErrorMmByAction: gripMm }));

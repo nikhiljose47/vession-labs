@@ -99,7 +99,7 @@ function inputRange(config: PhysicsConfig, key: string): [number, number] | null
   const [id, field, rest] = key.split('.');
   if (rest !== undefined || !field) return null;
   if (config.vehicles?.some((v) => v.id === id)) return field === 'brake' ? [0, 1] : field === 'throttle' || field === 'steer' ? [-1, 1] : null;
-  if (config.joints?.some((j) => j.id === id && j.kind !== 'fixed')) return field === 'speed' ? [-100, 100] : null;
+  if (config.joints?.some((j) => j.id === id && j.kind !== 'fixed')) return field === 'speed' ? [-100, 100] : field === 'angle' && config.joints.some((j) => j.id === id && j.kind === 'hinge') ? [-Math.PI, Math.PI] : null;
   if (!config.bodies.some((b) => b.id === id)) return null;
   if (field === 'release' || field === 'attach') return [0, 1];
   if (/^q[xyzw]$/.test(field)) return [-1, 1];
@@ -128,7 +128,7 @@ export function parsePhysicsAsset(bytes: Uint8Array): PhysicsAsset {
   const inputs = list(raw['inputs'] ?? [], 0, MAX_INPUTS, 'inputs').map((entry) => {
     const i = object(entry, ['key', 'min', 'max'], 'input');
     const range = typeof i['key'] === 'string' ? inputRange(config, i['key']) : null;
-    if (!range || /\.(?:release|attach|q[xyzw]|i[xyz])$/.test(i['key'] as string)) bad('a viewer input must be a force, torque, position, motor speed or driving control');
+    if (!range || /\.(?:release|attach|q[xyzw]|i[xyz])$/.test(i['key'] as string)) bad('a viewer input must be a force, torque, position, motor speed, hinge angle or driving control');
     const min = num(i['min'], range[0], range[1], 'input.min');
     num(i['max'], min, range[1], 'input.max');
     return i as unknown as PhysicsInput;

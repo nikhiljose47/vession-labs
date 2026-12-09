@@ -363,3 +363,6 @@ From `56c0413`. ADR 0122. Owner decisions via KAI (2026-12-09): clothed male is 
 **2026-12-09 — PA02 live rigid, valve and vehicle (experimental, ADR 0123, branch `pro-a`).** `lessons/catalog/build-pa02-demo.mjs` (`pro-a-live`) PASS: parking 0.038 m / 0.25°,
 valve follows within 0.5°, route cross-track 0.67 m, seek identical, viewer input forks the outcome, 0.17–1.2 ms per tick. Workshop `--live-valve` (`pro-a-valve`): the character and a viewer
 command the same hinge. Action records are drafts (`knowledge/machines/pro01-actions.json`). NOT RUN: unit tests, other devices, human review.
+
+**2026-12-09 — PA04 materials (experimental, ADR 0124, branch `pro-c`).** Cotton ≤ 1.10 (worst 1.098, `tools/quality/cloth-proof.mjs`). Workshop `--only towel --materials` (`pro-c-materials`):
+cotton and elastic cloth, spray, flame and dust together; RTX 2050 1287×719 frame p95 33.4 ms (at the 30 FPS limit), seek median ≈ 0.8 s. Illustrations, not CFD. NOT RUN: other devices, human review.

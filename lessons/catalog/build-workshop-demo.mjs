@@ -222,7 +222,7 @@ const particles = (id, emitters) => { const bytes = Buffer.from(JSON.stringify({
 const declaredIds = fixtures().filter((e) => e.op === 'SPATIAL_OBJECT').map((e) => e.id);
 const valveObjects = (events) => { const ids = events.filter((e) => e.op === 'SPATIAL_OBJECT').map((e) => e.id); return [BEFORE + ids.indexOf('wheel'), BEFORE + ids.indexOf('wheel2')]; };
 if (!declaredIds.includes('wheel')) throw new Error('no wheel');
-const SPRAY = { effect: 'spray', direction: [1, -0.2, 0], drag: 0.3, floor: { y: 0.02, policy: 'stick' }, colliders: [{ kind: 'box', min: [-2.425, 0, -0.175], max: [-1.975, 0.06, 0.275], response: 'bounce', restitution: 0.3 }], capacity: 220, rgb: 0x2f7fd0 };
+const SPRAY = { effect: 'spray', direction: [1, -0.2, 0], drag: 0.3, floor: { y: 0.02, policy: 'stick' }, colliders: [{ kind: 'box', min: [-2.425, 0, -0.175], max: [-1.975, 0.06, 0.275], response: 'bounce', restitution: 0.3 }], capacity: 220, rgb: 0x2f7fd0, ...(process.argv.includes('--materials') ? { size: [0.032, 0.018], opacity: [0.95, 0.4] } : {}) };
 const air = particles('air', [{ id: 'air', effect: 'airflow', seed: 9, direction: [1, 0, 0], speed: 0.7, capacity: 150, opening: { keys: [[0, 0.8]] }, interactive: true }]);
 const smoke = particles('smoke', [{ id: 'smoke', effect: 'smoke', seed: 3, capacity: 150, rate: 18, rgb: 0x607d8b, size: [0.06, 0.2], opacity: [0.7, 0], drag: 0.8, wind: [0.3, 0, 0.1], vortex: { center: [-2.55, 1.45, -0.55], axis: [0, 1, 0], strength: 3, radius: 0.5 } }]);
 const sprayOpen = particles('sprayopen', [{ id: 'sprayopen', seed: 12, ...SPRAY, opening: { keys: [[0, 1]] } }]);
@@ -235,7 +235,8 @@ const couplingSpec = { rigid: { bodies: [
   { id: 'ball', mode: 'dynamic', shape: { kind: 'sphere', radius: 0.15 }, mass: 1, position: at([0, 0.7, 1.2]), velocity: [0, 0, -0.6], friction: 0.02 },
   ...[['postR', -0.35], ['postL', 0.35]].map(([id, x]) => ({ id, mode: 'kinematic', shape: { kind: 'box', half: [0.02, 0.02, 0.02] }, position: at([x, 1.3, 0.35]), mask: 0 })),
 ] } };
-const cloth = { format: 'vession.cloth1', version: 1, meshId: 'cloth.towel', width: 0.7, depth: 0.7, origin: at([-0.35, 1.3, 0.35]), material: 'cotton', thickness: 0.01, coupling: 'world',
+// PA04: version 2, so the cotton stretch cap (1.10) is enforced
+const cloth = { format: 'vession.cloth1', version: 2, meshId: 'cloth.towel', width: 0.7, depth: 0.7, origin: at([-0.35, 1.3, 0.35]), material: 'cotton', thickness: 0.01, coupling: 'world',
   pins: [{ id: 'r', u: 0, v: 0, follow: 'postR' }, { id: 'l', u: 1, v: 0, follow: 'postL' }],
   colliders: [{ id: 'floor', kind: 'plane', point: [0, 0, 0], normal: [0, 1, 0] }, { id: 'ball', kind: 'sphere', center: at([0, 0.7, 1.2]), radius: 0.15, follow: 'ball' }],
   durationTicks: D, tracks: [], interactive: [{ key: 'pin.l.on', min: 0, max: 1 }, { key: 'pin.r.on', min: 0, max: 1 }] };
@@ -449,7 +450,7 @@ const valveCam = [[-1.75, 1.95, 2.5], [-2.2, 1.05, 0.1]];
     if (!couplingNo) {
       motion = coupled(ballIndex);
       couplingNo = addFile('coupledworld', 8, motion.bytes, 'application/vnd.vession.coupling1+json', 'A+C coupled world', D);
-      clothNo = addFile('curtain', 5, clothBytes, 'application/vnd.vession.cloth1+json', cloth.meshId, D);
+      clothNo = addFile('curtain', 5, clothBytes, CLOTH2_MIME, cloth.meshId, D);
     }
     const objects = [...common(), obj('ball', 'SPHERE', [um(0.15), 24], motion.ball(0)), mat('ball', RED),
       obj('couple', 'MODEL', [couplingNo, um(0.01), 1], [0, 0, 0], null, [0, 0, 0], 4), mat('couple', STEEL),
@@ -467,6 +468,28 @@ const valveCam = [[-1.75, 1.95, 2.5], [-2.2, 1.05, 0.1]];
   }));
 }
 
+/** PA04: an elastic sheet pressed by a ball (live cloth2), a gas flame and a dust puff where the ball lands. Illustrations, not combustion or CFD. */
+function materials() {
+  const O2 = [-1.45, 0.92, 0.35], W = 0.46, centre = [O2[0] + W / 2, O2[2] + W / 2], RADIUS = 0.085;
+  const ballY = (t) => +(1.12 - 0.27 * Math.max(0, Math.sin((t / 100) * Math.PI * 3)) ** 2).toFixed(4);
+  const corner = (id, u, v) => ({ id, u, v });
+  const sheet = { format: 'vession.cloth1', version: 2, meshId: 'elastic', width: W, depth: W, origin: O2, material: 'elastic-fabric', thickness: 0.008,
+    pins: [corner('a', 0, 0), corner('b', 1, 0), corner('c', 0, 1), corner('d', 1, 1)], colliders: [{ id: 'press', kind: 'sphere', center: [centre[0], ballY(0), centre[1]], radius: RADIUS }],
+    durationTicks: 100, tracks: [{ key: 'col.press.py', mode: 'linear', keys: Array.from({ length: 50 }, (_, i) => [i * 2, ballY(i * 2)]) }], interactive: [] };
+  const bytes = Buffer.from(JSON.stringify(sheet)); C.parseClothSpec(bytes);
+  const number = addFile('elastic', 5, bytes, CLOTH2_MIME, sheet.meshId, 100);
+  const fire = particles('fire', [{ id: 'fire', effect: 'flame', seed: 5, capacity: 90, opening: { keys: [[0, 1]] } }]);
+  const dust = particles('dust', [{ id: 'dust', effect: 'dust', seed: 8, capacity: 60, opening: { keys: [[0, 0], [14, 1], [20, 0], [47, 1], [53, 0], [80, 1], [86, 0]] }, floor: { y: 0.02, policy: 'stick' } }]);
+  return [
+    ...[[0, 0], [W, 0], [0, W], [W, W]].flatMap(([x, z], i) => box(`sheetpost${i}`, [0.025, O2[1], 0.025], [O2[0] + x, O2[1] / 2, O2[2] + z], STEEL)),
+    obj('elasticmesh', 'MODEL', [number, um(W), 450], [0, 0, 0], null, [0, 0, 0], 4), mat('elasticmesh', BLUE),
+    obj('press', 'SPHERE', [um(RADIUS - 0.004), 24], [centre[0], ballY(0), centre[1]]), mat('press', YELLOW),
+    ...Array.from({ length: 50 }, (_, i) => move('press', i * 2, 2, [centre[0], ballY(i * 2 + 2), centre[1]])),
+    ...box('burner', [0.1, 0.06, 0.1], [-1.5, 0.93, 1.15], STEEL), ...box('burnerpost', [0.03, 0.9, 0.03], [-1.5, 0.45, 1.15], STEEL),
+    emitterAnchor('fireat', fire, [-1.5, 0.97, 1.15]), emitterAnchor('dustat', dust, [centre[0], 0.05, centre[1]]),
+  ];
+}
+
 // a towel over the left forearm follows the character's bones while the arm moves (cloth2)
 {
   const at0 = BLOCK_AT;
@@ -476,6 +499,7 @@ const valveCam = [[-1.75, 1.95, 2.5], [-2.2, 1.05, 0.1]];
   const posed = rig.world(withHands(idle, 0, hands, 'towel')), bone = posed.get('lowerarm_r');
   const pin = (offset) => world(at0, qrot([bone.qx, bone.qy, bone.qz, bone.qw], offset).map((v, i) => v + [bone.px, bone.py, bone.pz][i]));
   const common = [...solvedOnStand(), emitterAnchor('jet', sprayOpen, [-2.29, 1.0, 0.12]), emitterAnchor('puff', smoke, [-2.55, 1.45, -0.55])];
+  if (process.argv.includes('--materials')) common.push(...materials());
   const declared = [...fixtures(-OPEN * 10), ...robot(), ...common].filter((e) => e.op === 'SPATIAL_OBJECT').length;
   const personIndex = BEFORE + declared + 2; // after the towel and the body group
   const towel = { format: 'vession.cloth1', version: 2, meshId: 'towel', width: 0.18, depth: 0.34, origin: pin(ELBOW), material: 'cotton', thickness: 0.012, rig: personIndex,
@@ -485,8 +509,8 @@ const valveCam = [[-1.75, 1.95, 2.5], [-2.2, 1.05, 0.1]];
   const towelBytes = Buffer.from(JSON.stringify(towel)); C.parseClothSpec(towelBytes);
   const towelNo = addFile('towel', 5, towelBytes, CLOTH2_MIME, 'towel', 100);
   const objects = [...common, obj('towelmesh', 'MODEL', [towelNo, um(0.34), 800], [0, 0, 0], null, [0, 0, 0], 4), mat('towelmesh', RED)];
-  scene('towel', 'A towel follows the arm', run({ start: at0, wheel: -OPEN * 10, objects, camera: [[0, [-1.7, 1.6, 1.7], [-0.62, 1.12, 0.4]], [100, [-0.7, 1.65, 2.0], [-0.6, 1.12, 0.4]]] }, (s) => {
-    s.say('A towel hangs from the forearm and follows the arm bones (live cloth)');
+  scene('towel', 'A towel follows the arm', run({ start: at0, wheel: -OPEN * 10, objects, camera: process.argv.includes('--materials') ? [[0, [-2.7, 1.9, 2.3], [-1.05, 1.0, 0.55]], [100, [-2.0, 2.0, 2.9], [-1.05, 1.0, 0.55]]] : [[0, [-1.7, 1.6, 1.7], [-0.62, 1.12, 0.4]], [100, [-0.7, 1.65, 2.0], [-0.6, 1.12, 0.4]]] }, (s) => {
+    s.say(process.argv.includes('--materials') ? 'Live cotton and elastic cloth; spray, flame and dust are illustrations' : 'A towel hangs from the forearm and follows the arm bones (live cloth)');
     s.events.push(spin('flywheel', 0, 0, [0, 0, 1], -20), spin('fan', 0, 0, [1, 0, 0], 60));
     s.act(100, hands, 'towel');
   }));

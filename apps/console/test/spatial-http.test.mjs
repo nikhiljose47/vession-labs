@@ -21,7 +21,7 @@ async function request(method, url, body, suppliedToken = token) {
 beforeAll(async () => {
   if (existsSync(path)) throw new Error('Test path already exists');
   await import('../server.mjs');
-  const page = await request('GET', '/');
+  const page = await request('GET', '/console');
   token = /name="console-token" content="([^"]+)"/.exec(page.text)[1];
 });
 afterAll(() => { if (existsSync(path)) rmSync(path); vi.restoreAllMocks(); });

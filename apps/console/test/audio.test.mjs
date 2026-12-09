@@ -31,7 +31,7 @@ beforeAll(async () => {
   mkdirSync('local/lessons', { recursive: true });
   writeFileSync(`local/lessons/${id}.json`, JSON.stringify(source));
   await import('../server.mjs');
-  const page = await request('GET', '/');
+  const page = await request('GET', '/console');
   token = /name="console-token" content="([^"]+)"/.exec(page.text)[1];
 });
 afterAll(() => {
@@ -47,13 +47,13 @@ const sha = (path) => createHash('sha256').update(readFileSync(path)).digest('he
 
 describe('Console page security policy', () => {
   it('hashes the import map the way a browser does, whatever the file line endings are', async () => {
-    const page = await request('GET', '/');
+    const page = await request('GET', '/console');
     const block = /<script type="importmap">([\s\S]*?)<\/script>/.exec(page.text)[1].replace(/\r\n?/g, '\n');
     const hash = createHash('sha256').update(block).digest('base64');
     expect(page.headers['Content-Security-Policy']).toContain(`'sha256-${hash}'`);
   });
   it('uses one automatic playback path for an exported audio bundle', async () => {
-    const page = await request('GET', '/');
+    const page = await request('GET', '/console');
     expect(page.text).not.toContain('id="audio-play"');
     expect(page.text).toContain('Run selected lesson</em> loads it automatically');
     const client = readFileSync('apps/console/console.js', 'utf8');

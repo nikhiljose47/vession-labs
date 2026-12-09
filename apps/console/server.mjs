@@ -55,6 +55,10 @@ const indexHtml = readFileSync(join(ROOT, 'apps/console/index.html'), 'utf8');
 const devHtml = readFileSync(join(ROOT, 'apps/console/dev/index.html'), 'utf8');
 const aboutHtml = readFileSync(join(ROOT, 'apps/console/about.html'), 'utf8');
 const importMap = /<script type="importmap">([\s\S]*?)<\/script>/.exec(indexHtml)?.[1] ?? '';
+// Public site (apps/site): static shell + modules, deployable separately from this workspace. It shares the import map so the CSP hash matches.
+const siteHtml = readFileSync(join(ROOT, 'apps/site/index.html'), 'utf8').replace('__IMPORTMAP__', () => importMap);
+const SITE_ROUTE = /^\/(?:create(?:\/[a-z0-9-]{1,41}){0,2}(?:\/brief)?|for\/[a-z]{1,20})\/?$/;
+const SITE_FILE = /^\/apps\/site\/(?:site\.css|app\.js|brief\.mjs|registry\.mjs|generation\.js|player\.js|ui\.js)$/;
 const CSP = [
   "default-src 'none'", `script-src 'self' 'wasm-unsafe-eval' 'sha256-${createHash('sha256').update(importMap.replace(/\r\n?/g, '\n')).digest('base64')}'`,
   "style-src 'self' 'unsafe-inline'", "img-src 'self' data: blob:", "media-src 'self' blob:", "connect-src 'self' blob:", // blob: lets the 3D adapter read textures embedded in a verified model
@@ -546,6 +550,7 @@ function aboutMeta() {
 }
 
 function allowedStatic(pathname) {
+  if (SITE_FILE.test(pathname)) return pathname.slice(1);
   if (pathname === '/node_modules/katex/dist/katex.mjs') return pathname.slice(1);
   // Loaded only by lessons that declare physics (ADR 0120) or compressed models (ADR 0113).
   if (['/node_modules/@dimforge/rapier3d-deterministic-compat/dist/rapier.mjs', '/node_modules/meshoptimizer/meshopt_decoder.module.js'].includes(pathname)) return pathname.slice(1);
@@ -609,7 +614,15 @@ const server = createServer(async (req, res) => {
 
   try {
     if (req.method === 'GET' && pathname === '/favicon.ico') { res.writeHead(204); return res.end(); }
-    if (req.method === 'GET' && (pathname === '/' || pathname === '/apps/console/index.html')) {
+    // Public site at "/", "/create/..." and "/for/...". The workspace (Console) lives at "/console"; old "/?demo=1" and "/?bundle=" links redirect there
+    // (a "#hash" never reaches the server, so the site's script forwards "#drop", "#lessons" and "#create-box").
+    if (req.method === 'GET' && pathname === '/' && (url.searchParams.has('demo') || url.searchParams.has('bundle'))) {
+      res.writeHead(302, { Location: `/console${url.search}` }); return res.end();
+    }
+    if (req.method === 'GET' && (pathname === '/' || SITE_ROUTE.test(pathname))) {
+      return send(res, 200, siteHtml.replace('__API_TOKEN__', TOKEN), MIME['.html']);
+    }
+    if (req.method === 'GET' && (pathname === '/console' || pathname === '/console/' || pathname === '/apps/console/index.html')) {
       return send(res, 200, indexHtml.replace('__CONSOLE_TOKEN__', TOKEN), MIME['.html']);
     }
     if (req.method === 'GET' && pathname === '/dev') { // full-tools layout; a view switch, not access control

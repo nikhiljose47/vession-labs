@@ -11,7 +11,7 @@
     <a class="skip" href="#main">Skip to content</a>
     <header class="top">
       <div class="wrap top-row">
-        <a class="back" href="/">&larr; Vession Console</a>
+        <a class="back" href="/console">&larr; Vession Console</a>
         <nav aria-label="On this page">
           <ul>
             <li><a href="#see">See it</a></li>
@@ -39,8 +39,8 @@
           <p class="lede">Programmable visual lessons, rendered locally.</p>
           <p>A Vession lesson is a small piece of data, not a video. The player already on the student&rsquo;s device draws it on a board, moves it on one authored clock, and lets the student handle the objects themselves.</p>
           <div class="cta">
-            <a class="btn primary" id="cta-demo" href="/?demo=1">Open demo</a>
-            <a class="btn" id="cta-create" href="/#drop">Create a Vession</a>
+            <a class="btn primary" id="cta-demo" href="/console?demo=1">Open demo</a>
+            <a class="btn" id="cta-create" href="/console#drop">Create a Vession</a>
           </div>
           <p class="status-line"><strong>Local release candidate / not production-approved.</strong> <span id="meta-line" class="muted"></span></p>
         </div>
@@ -159,7 +159,7 @@
               <li><strong>Without a pointer</strong>: Arrow keys move or turn the object, Enter confirms, and a <strong>Skip</strong> control is always there.</li>
             </ul>
             <p class="note">Checked so far: mouse and keyboard in one desktop browser. Touch, stylus, physical devices and screen readers are <strong>NOT RUN</strong>. Resize, 2D rotate and pinch-zoom are deferred; freehand answers are unsupported.</p>
-            <p><a class="btn" href="/?demo=1">Try it in the demo</a></p>
+            <p><a class="btn" href="/console?demo=1">Try it in the demo</a></p>
           </div>
         </div>
       </section>
@@ -326,6 +326,10 @@
           <li><details><summary><time datetime="2026-12-09">2026-12-09</time> Shared player controls with a Settings panel</summary>
             <p>The player package now lays out its own controls for every host (Console, Studio, demo, site): a timeline row, an everyday row (previous scene, play/pause, next scene, mute, full screen, Settings) with icons and visible labels, and a <strong>Settings</strong> popup (floats over the board; opens upward from the Console footer; Escape or a click outside closes it) holding speed, narration mode, volume, captions, reset view, zoom and drawing tools. Restart and the &minus;10/+10 second buttons were removed: the seek bar, the arrow keys and Play after the end cover them. The Console no longer regroups the controls itself, so no button shows as a blank placeholder.</p>
             <p><strong>Limits.</strong> Unit tests in jsdom, plus a scripted check in headless Chrome of the Console player window at 1280 and 390 widths (popup position, Escape, click outside). Real pointer, touch devices and screen readers NOT RUN.</p></details></li>
+          <li><details><summary><time datetime="2026-12-09">2026-12-09</time> Public homepage and guided creation (Home 0.1, experimental)</summary>
+            <p>The site at <code>/</code> is now a public homepage with nine use-case categories (46 templates, one editable registry in <code>apps/site/registry.mjs</code>), role shortcuts, lazily loaded examples and a five-step guided brief: idea, audience and look, editable scene plan, request for any external AI, then validation, native preview and .ves/manifest download. The Console moved to <code>/console</code>; old <code>/?demo=1</code>, <code>/?bundle=</code> and <code>#drop</code> links redirect there.</p>
+            <p><strong>Limits.</strong> Generation is manual copy and paste: no provider is called and the internal-intelligence option is shown as not available yet. MP4 export stays in the Console. No sign-in, pricing or contact pages exist. Checked in headless Chrome at 1440 and 390 widths only; not tested on devices or screen readers; no new automated tests.</p>
+          </details></li>
           <li><details><summary><time datetime="2026-12-09">2026-12-09</time> Console home page lists the showcase and lessons</summary>
             <p>The home page now lists the demonstrations built on this computer, with their videos, and every saved lesson and sample, one per row with a Play button and a name filter. The first demonstration starts playing in an inline player at the top of the Showcase; <em>Play here</em> switches it and <em>Open</em> uses the full player window.</p>
             <p><strong>Limits.</strong> Browsers may block autoplay with sound until the page is clicked. Checked only by API calls after a server restart; not watched in a browser, no new tests.</p>
@@ -890,11 +894,11 @@
           </div>
         </div>
       </section>
-    <section><h2>New immersive drafts</h2><p>Six local showcase drafts cover anatomy, aviation, biotechnology, mechanical engineering, physics and crystallography. Build them with lessons/catalog/build-immersive-showcases.mjs, then load showcase-*.json from local/lessons in the Console.</p><p>All six compile. Browser and subject-expert review are pending. Assembly occlusion is approximate; the heart illustrates cavity contraction only. Native Vession playback remains primary; video export is not implemented.</p><a href="/">Open Console</a></section></main>
+    <section><h2>New immersive drafts</h2><p>Six local showcase drafts cover anatomy, aviation, biotechnology, mechanical engineering, physics and crystallography. Build them with lessons/catalog/build-immersive-showcases.mjs, then load showcase-*.json from local/lessons in the Console.</p><p>All six compile. Browser and subject-expert review are pending. Assembly occlusion is approximate; the heart illustrates cavity contraction only. Native Vession playback remains primary; video export is not implemented.</p><a href="/console">Open Console</a></section></main>
 
     <footer class="wrap foot">
       <p>Illustrations are original conceptual drawings, kept as editable SVG files in <code>apps/console/assets/</code>. They show ideas, not proof that a feature works. This page makes no network calls beyond this local Console.</p>
-      <p><a href="/">&larr; Back to Vession Console</a> &middot; <a href="#main">Top</a></p>
+      <p><a href="/console">&larr; Back to Vession Console</a> &middot; <a href="#main">Top</a></p>
     </footer>
     <script type="module" src="/apps/console/about.js"></script>
   </body>

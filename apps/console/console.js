@@ -520,7 +520,60 @@ async function refreshLessons(select) {
   const first = select || state.ref || '';
   pick.value = first;
   renderRecent();
+  renderHomeLessons(lessons);
 }
+
+/* ----- home page lists: demonstrations and every saved lesson or sample, one per row ----- */
+let homeLessons = [];
+function homeRow(title, meta, actions) {
+  const item = window.document.createElement('li');
+  const text = window.document.createElement('div');
+  const name = window.document.createElement('strong');
+  name.textContent = title;
+  const small = window.document.createElement('span');
+  small.className = 'muted';
+  small.textContent = meta;
+  text.append(name, small);
+  const buttons = window.document.createElement('div');
+  buttons.className = 'home-actions';
+  buttons.append(...actions);
+  item.append(text, buttons);
+  return item;
+}
+function homeButton(label, title, run) {
+  const button = window.document.createElement('button');
+  button.type = 'button';
+  button.textContent = label;
+  button.setAttribute('aria-label', `${label}: ${title}`);
+  button.onclick = () => Promise.resolve(run()).catch((error) => problem(error.message));
+  return button;
+}
+function renderHomeLessons(lessons = homeLessons) {
+  homeLessons = lessons;
+  const wanted = $('home-filter').value.trim().toLowerCase();
+  const shown = lessons.filter((lesson) => lesson.ref.toLowerCase().includes(wanted));
+  $('home-lessons').replaceChildren(...shown.map((lesson) => homeRow(lesson.id, lesson.dir === 'local' ? 'My lesson' : lesson.dir === 'samples' ? 'Sample' : lesson.dir,
+    [homeButton('Play', lesson.id, async () => { $('lessons').value = lesson.ref; await openLesson(lesson.ref); await runSelected(); })])));
+  $('home-lessons-count').textContent = lessons.length ? `${shown.length} of ${lessons.length}` : 'No saved lessons or samples yet.';
+}
+$('home-filter').addEventListener('input', () => renderHomeLessons());
+async function refreshShowcase() {
+  const { items } = await api('/api/showcase');
+  $('home-showcase').replaceChildren(...items.map((entry) => {
+    const actions = [homeButton('Play', entry.title, () => playBundle(entry.bundle))];
+    if (entry.video) {
+      const link = window.document.createElement('a');
+      link.href = entry.video;
+      link.target = '_blank';
+      link.rel = 'noopener';
+      link.textContent = 'Video';
+      actions.push(link);
+    }
+    return homeRow(entry.title, entry.group, actions);
+  }));
+  $('home-showcase-empty').hidden = items.length > 0;
+}
+refreshShowcase().catch(() => { $('home-showcase-empty').hidden = false; }); // an optional list: never interrupts the page
 
 function recentRefs() {
   const list = stored(RECENT, []);

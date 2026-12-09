@@ -561,11 +561,34 @@ function allowedStatic(pathname) {
   return match ? pathname.slice(1) : null;
 }
 
+/** Demonstrations listed on the home page. Only those whose bundle exists on this computer are returned. [group, bundle, video, title] */
+const SHOWCASE = [
+  ['Pro 0.1', 'pro-workshop', 'pro-workshop', 'Integrated workshop (4 minutes)'],
+  ['Pro 0.1', 'two-rooms', 'two-rooms', 'Two rooms: carry a box through a door'],
+  ['Pro 0.1', 'two-rooms-low', null, 'Two rooms, low quality'],
+  ['Pro 0.1', 'pro-a-live', 'pro-a-live', 'Live valve, car and crank'],
+  ['Pro 0.1', 'pa03-actions', 'pa03-actions', 'Character actions'],
+  ['Pro 0.1', 'pa03-locomotion', 'pa03-locomotion', 'Character locomotion'],
+  ['Pro 0.1', 'pa03-handover', 'pa03-handover', 'Person to robot handover'],
+  ['Pro 0.1', 'pro-c-materials', 'pro-c-materials', 'Cloth and effects'],
+  ['Pro 0.1', 'pro01-dev-valve', 'pro01-dev-valve', 'Corrected valve lesson (synthetic review)'],
+  ['Advanced', 'i15-1-theorem-2d', 'd1-math-2d', 'Animated 2D mathematics: chords of a circle'],
+  ['Advanced', 'ad03-ad04', 'd2-machinery-vehicle', 'Machinery and vehicle physics'],
+  ['Advanced', 'ad07-cube', 'd3-cube-solve', 'A person solves a prepared cube scramble'],
+  ['Advanced', 'ad07-handling', 'd4-handling', 'Human and robot object manipulation'],
+  ['Advanced', 'cloth-and-effects', 'd5-cloth-effects', 'Cloth, water, smoke and fire'],
+  ['Advanced', 'x-workshop', 'd6-workshop', 'Combined workshop'],
+  ['Advanced', 'ad16-grounded', 'd7-grounded', 'Grounded prompt-to-playback'],
+];
+const showcaseVideo = (name) => inside(`local/advanced-showcase/${name}`) ?? (name.endsWith('.mp4') ? inside(`local/video/pro01/${name}`) : null);
+const listShowcase = () => SHOWCASE.filter(([, bundle]) => inside(`local/audio/export/${bundle}/lesson.ves`))
+  .map(([group, bundle, video, title]) => ({ group, bundle, title, video: video && showcaseVideo(`${video}.mp4`) ? `/showcase/${video}.mp4` : null }));
+
 /** The locally generated review page and its videos (git-ignored). Fixed folder, bare file names only, byte ranges so a video can seek. */
 function serveShowcase(req, res, pathname) {
   if (pathname === '/showcase') { res.writeHead(302, { Location: '/showcase/' }); return res.end(); }
   const name = pathname.slice('/showcase/'.length) || 'index.html';
-  const actual = /^[a-z0-9-]{1,64}\.(?:html|mp4|png)$/.test(name) ? inside(`local/advanced-showcase/${name}`) : null;
+  const actual = /^[a-z0-9-]{1,64}\.(?:html|mp4|png)$/.test(name) ? showcaseVideo(name) : null;
   if (!actual || !statSync(actual).isFile()) return fail(res, 404, 'Not built yet: run node lessons/catalog/build-advanced-showcase.mjs');
   const size = statSync(actual).size;
   const type = name.endsWith('.mp4') ? 'video/mp4' : MIME[extname(actual)];
@@ -609,6 +632,7 @@ const server = createServer(async (req, res) => {
 
     if (req.method === 'GET') {
       if (pathname === '/api/lessons') return send(res, 200, { lessons: listLessons() });
+      if (pathname === '/api/showcase') return send(res, 200, { items: listShowcase() });
       if (pathname === '/api/spatial-example') {
         const file = inside('docs/external-authoring/vsi1-reference.md');
         const example = file && spatialExample(readFileSync(file, 'utf8'));

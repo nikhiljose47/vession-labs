@@ -163,6 +163,14 @@ export function rapierAdapter(R: RapierApi, config: PhysicsConfig): RapierAdapte
   };
 
   const get = (input: Readonly<Record<string, number>>, key: string): number => input[key] ?? 0;
+  /** Turn of body b relative to body a about the hinge axis, -pi..pi. */
+  const hingeAngle = (spec: PhysicsJointSpec): number => {
+    const a = bodies.get(spec.a)!.rotation(), b = bodies.get(spec.b)!.rotation(), axis = spec.axis ?? [0, 1, 0];
+    const w = a.w * b.w + a.x * b.x + a.y * b.y + a.z * b.z;
+    const v = [a.w * b.x - a.x * b.w - a.y * b.z + a.z * b.y, a.w * b.y + a.x * b.z - a.y * b.w - a.z * b.x, a.w * b.z - a.x * b.y + a.y * b.x - a.z * b.w];
+    const along = (v[0]! * axis[0] + v[1]! * axis[1] + v[2]! * axis[2]) / Math.hypot(...axis);
+    return w < 0 ? 2 * Math.atan2(-along, -w) : 2 * Math.atan2(along, w);
+  };
   const advance = (input: Readonly<Record<string, number>>): void => {
     const w = world;
     if (!w) throw new Error('not initialised');
@@ -194,7 +202,11 @@ export function rapierAdapter(R: RapierApi, config: PhysicsConfig): RapierAdapte
       if (speed !== undefined && spec.kind !== 'fixed') (joint as RapierModule.RevoluteImpulseJoint).configureMotorVelocity(finite(`${id}.speed`, speed, -100, 100), 1e3);
       // ADR 0123: a hinge position target (radians from the aligned frames); critically damped, so a handwheel follows a hand without ringing.
       const angle = input[`${id}.angle`];
-      if (angle !== undefined && spec.kind === 'hinge') (joint as RapierModule.RevoluteImpulseJoint).configureMotorPosition(finite(`${id}.angle`, angle, -Math.PI, Math.PI), 1600, 80);
+      if (angle !== undefined && spec.kind === 'hinge') {
+        // The motor takes the shorter way round, which for a travel above 180 degrees points into a stop. So it is led there at most a quarter turn ahead.
+        const now = hingeAngle(spec), ahead = Math.max(-Math.PI / 2, Math.min(Math.PI / 2, finite(`${id}.angle`, angle, -Math.PI, Math.PI) - now));
+        (joint as RapierModule.RevoluteImpulseJoint).configureMotorPosition(now + ahead, 1600, 80);
+      }
     }
     for (const [id, { spec: v, body, control }] of cars) {
       const throttle = finite(`${id}.throttle`, get(input, `${id}.throttle`), -1, 1);

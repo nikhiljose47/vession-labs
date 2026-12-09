@@ -375,3 +375,11 @@ Workshop plus adjacent room, door and carried box (ADR 0126): `node lessons/cata
 
 **2026-12-09 — PA06 integration (experimental, branch `pro-0.1`).** PA02–PA05 merged. Showcase, measurements and gate table: `docs/pro/pro01-showcase.md`. Pro 0.1 is **partial**: real second review blocked,
 the room transition is not part of the workshop scene, devices and human review NOT RUN. `VITEST_MAX_WORKERS=2 npm run check` exit 0 (1816 passed, 1 skipped).
+
+## Pro 0.1 consolidation (2026-12-09, experimental, tag `pro-0.1`)
+
+PA02–PA06 are in `main`. Added 10 focused tests (`pro01-live.test.ts`, `pro01-actions-and-data.test.ts`). They found one real fault: a hinge command more than a half turn
+away left the wheel at its stop; fixed (ADR 0123). Verified: `VITEST_MAX_WORKERS=2 npm run check` exit 0 (1826 passed, 1 skipped); clean Angular 20 host from packed tarballs with server render, 32/32.
+
+**Outstanding acceptance gates (deferred by the owner):** the two-room walk inside the workshop scene (A8); physical devices, touch and screen readers; a real second reviewer (A7); owner visual review.
+Also not run: external AI provider, listening review, distribution export, `npm audit`. Professional Part 2 not started.

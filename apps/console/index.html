@@ -285,6 +285,17 @@
           <p class="muted">For MP4, use <strong>Export MP4</strong> under <a href="#lessons">Open lesson or sample</a>.</p>
           </details>
         </section>
+        <section class="home-list" aria-labelledby="home-showcase-title">
+          <h3 id="home-showcase-title">Showcase</h3>
+          <ul id="home-showcase"></ul>
+          <p id="home-showcase-empty" class="muted" hidden>No demonstrations are built on this computer.</p>
+        </section>
+        <section class="home-list" aria-labelledby="home-lessons-title">
+          <h3 id="home-lessons-title">Choose a lesson</h3>
+          <label class="sr-only" for="home-filter">Filter lessons by name</label><input id="home-filter" type="search" placeholder="Filter by name">
+          <p id="home-lessons-count" class="muted" role="status">Loading…</p>
+          <ul id="home-lessons" class="scroll"></ul>
+        </section>
         </div>
         <div id="entry-library" hidden>
           <section class="lesson-workspace" aria-labelledby="open-title"><h3 class="open-heading" id="open-title">Open a lesson or sample</h3>

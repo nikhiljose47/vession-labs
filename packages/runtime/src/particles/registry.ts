@@ -107,6 +107,14 @@ export class LiveParticleRegistry implements PointMediaSource {
       return q && q0 ? (2 * Math.acos(Math.min(1, Math.abs(q[0] * q0[0] + q[1] * q0[1] + q[2] * q0[2] + q[3] * q0[3]))) * 180) / Math.PI : 0;
     };
     const scripted = (e: LiveEmitter, at: number): number => {
+      if ('valve' in e.opening && e.opening.valve.axis) {
+        // A handwheel travels from -full/2 (closed) to +full/2 (open) about its axis, so travel above 180 degrees stays unambiguous.
+        const { axis, fullAngleDeg, objects } = e.opening.valve, o = ordered[objects[0]!];
+        const q = o ? poseAt(at).frame.objects.find((p) => p.id === o.id)?.quaternion : undefined;
+        if (!q) return 0;
+        const sign = q[3] < 0 ? -1 : 1, degrees = (2 * Math.atan2(sign * (q[0] * axis[0] + q[1] * axis[1] + q[2] * axis[2]), sign * q[3]) * 180) / Math.PI;
+        return Math.max(0, Math.min(1, degrees / fullAngleDeg + 0.5));
+      }
       if ('valve' in e.opening) return Math.min(1, e.opening.valve.objects.reduce((sum, n) => sum + (ordered[n] ? turn(ordered[n].id, at) : 0), 0) / e.opening.valve.fullAngleDeg);
       const keys = e.opening.keys;
       let i = 0;

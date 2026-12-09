@@ -6,7 +6,7 @@ type V3 = [number, number, number];
 export type Opening =
   | { keys: [number, number][] }
   /** `objects` are the 0-based declaration positions of this scene's spatial objects; their turn from the scene start is summed (at most 180 degrees each). */
-  | { valve: { objects: number[]; fullAngleDeg: number } };
+  | { valve: { objects: number[]; fullAngleDeg: number; /** ADR 0123: signed turn about this local axis, centred on the middle of the travel */ axis?: V3 } };
 export interface LiveEmitter extends Effect { start: number; stop: number; offset: V3; direction: V3; bone: string | null; opening: Opening; interactive: boolean }
 export interface ParticlesSpec { /** 2 = `vession.particles2` (ADR 0115, capability `particles2`) */ version: 1 | 2; emitters: LiveEmitter[]; /** SHA-256 (hex) of a `deformcache1` recording shown only when live playback is unavailable. */ fallback: string | null }
 
@@ -22,6 +22,8 @@ const num = (v: unknown, lo: number, hi: number, what: string): number => (typeo
 const vec = (v: unknown, max: number, what: string): V3 => (Array.isArray(v) && v.length === 3 ? v.map((x) => num(x, -max, max, what)) as V3 : bad(`${what} needs three numbers`));
 const pair = (v: unknown, lo: number, hi: number, what: string): [number, number] => (Array.isArray(v) && v.length === 2 ? [num(v[0], lo, hi, what), num(v[1], lo, hi, what)] : bad(`${what} needs two numbers`));
 
+const unit = (v: unknown): V3 => { const a = vec(v, 1, 'valve.axis'), n = Math.hypot(...a); return n > 0.5 ? [a[0] / n, a[1] / n, a[2] / n] : bad('valve.axis is too short'); };
+
 function opening(v: unknown): Opening {
   if (v === undefined) return { keys: [[0, 1]] };
   const o = obj(v, 'opening');
@@ -33,7 +35,7 @@ function opening(v: unknown): Opening {
   const valve = obj(o['valve'], 'opening.valve');
   const list = valve['objects'];
   if (!Array.isArray(list) || list.length < 1 || list.length > 4) bad('valve.objects needs 1..4 entries');
-  return { valve: { objects: (list as unknown[]).map((n) => (Number.isInteger(n) ? num(n, 0, 4095, 'valve object') : bad('valve object must be a whole number'))), fullAngleDeg: num(valve['fullAngleDeg'], 1, 720, 'fullAngleDeg') } };
+  return { valve: { objects: (list as unknown[]).map((n) => (Number.isInteger(n) ? num(n, 0, 4095, 'valve object') : bad('valve object must be a whole number'))), fullAngleDeg: num(valve['fullAngleDeg'], 1, valve['axis'] === undefined ? 720 : 340, 'fullAngleDeg'), ...(valve['axis'] === undefined ? {} : { axis: unit(valve['axis']) }) } };
 }
 
 export function parseParticlesSpec(bytes: Uint8Array): ParticlesSpec {

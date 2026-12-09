@@ -359,3 +359,7 @@ From `56c0413`. ADR 0122. Owner decisions via KAI (2026-12-09): clothed male is 
 - Data: 3 draft records and 4 draft corrections in `local/pro01-dev/intelligence` (`pa03-corrections.mjs`), not submitted.
 - Contract impact: none on the wire. The planner accepts `handAnchor` and `palmOnly` actor anchors; `plantedPoses`, `perform` and `buildTimeline` take optional options.
 - NOT RUN: devices, human review, MediaPipe, vehicle entry (PA02), new unit tests (owed), independent review.
+
+**2026-12-09 — PA02 live rigid, valve and vehicle (experimental, ADR 0123, branch `pro-a`).** `lessons/catalog/build-pa02-demo.mjs` (`pro-a-live`) PASS: parking 0.038 m / 0.25°,
+valve follows within 0.5°, route cross-track 0.67 m, seek identical, viewer input forks the outcome, 0.17–1.2 ms per tick. Workshop `--live-valve` (`pro-a-valve`): the character and a viewer
+command the same hinge. Action records are drafts (`knowledge/machines/pro01-actions.json`). NOT RUN: unit tests, other devices, human review.

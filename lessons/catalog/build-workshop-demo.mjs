@@ -155,6 +155,7 @@ const BLUE = { preset: 'PAINT', rgb: 0x1f6fb2, finish: [400, 100, 1000] }, YELLO
 const CUBE_AT = { at: [0, 0.2], yaw: 0 }, BLOCK_AT = { at: [-0.4, 0.2], yaw: 0 }, VALVE_AT = { at: [-2.0, 0.4], yaw: -Math.PI / 2 }, ROBOT_AT = { at: [1.9, 0.6], yaw: Math.PI / 2 };
 const world = (station, p) => { const c = Math.cos(station.yaw), s = Math.sin(station.yaw); return [station.at[0] + p[0] * c + p[2] * s, p[1], station.at[1] - p[0] * s + p[2] * c]; };
 const WHEEL = [0, 1.22, 0.42], R = 0.14, OPEN = grounded('full-open-angle', 120, 30, 720); // degrees of wheel turn at full spray
+const LIVE_VALVE = process.argv.includes('--live-valve'), TRAVEL = 270; // degrees between the handwheel's stops
 const CUBE_REST = [0, 1.12, 0.34], CUBE_HELD = [0, 1.19, 0.3], BLOCK_REST = [-0.4, 1.09, 0.5], DROP = [0, 1.02, 0.32];
 const OBSTACLES = [
   { id: 'cube-table', centre: [0, 0.45, 0.88], size: [1.4, 0.9, 0.8] }, { id: 'robot-bench', centre: [2.6, 0.5, 0.45], size: [0.7, 1, 1.1] },
@@ -165,12 +166,14 @@ const BEFORE = first.events.filter((e) => e.op === 'SPATIAL_OBJECT').length;
 const nav = gridNavigator({ id: 'workshop', walkable: first.region.walkable, colliders: [...first.region.colliders, ...OBSTACLES] });
 
 // fixtures that stand in every scene; `wheelTenths` is where the valve wheel is at the start of the scene
-const fixtures = (wheelTenths = 0) => {
+const fixtures = (wheelTenths = 0, liveWheel = false) => {
   const t = manifest.assets.find((a) => a.id === 'table');
   const ev = [
     obj('worktable', 'MODEL', [tableModel.n, um(t.fit), t.triangles], [t.centre[0], t.centre[1], 0.88 + t.centre[2]], null, [0, 0, 0], 2),
     ...box('cubestand', [0.18, 0.15, 0.18], [0, 0.955, 0.54], STEEL), ...box('blockstand', [0.16, 0.14, 0.16], [BLOCK_REST[0], 0.95, BLOCK_REST[2]], STEEL),
-    group('valve', world(VALVE_AT, WHEEL), null, [0, deg(VALVE_AT.yaw), 0]), group('wheel2', [0, 0, 0], 'valve', [0, 0, wheelTenths]), group('wheel', [0, 0, 0], 'wheel2'),
+    // live (ADR 0123): `wheel2` is the physics body's picture, a root turning about world x; the yaw moves one level down
+    ...(liveWheel ? [group('wheel2', world(VALVE_AT, WHEEL), null, [-TRAVEL * 5, 0, 0]), group('valve', [0, 0, 0], 'wheel2', [0, deg(VALVE_AT.yaw), 0]), group('wheel', [0, 0, 0], 'valve')]
+      : [group('valve', world(VALVE_AT, WHEEL), null, [0, deg(VALVE_AT.yaw), 0]), group('wheel2', [0, 0, 0], 'valve', [0, 0, wheelTenths]), group('wheel', [0, 0, 0], 'wheel2')]),
     ...Array.from({ length: 12 }, (_, k) => box(`bead${k}`, [0.035, 0.035, 0.035], [R * Math.cos((k * Math.PI) / 6), R * Math.sin((k * Math.PI) / 6), 0], RED, 'wheel')).flat(),
     ...box('spokex', [2 * R, 0.016, 0.016], [0, 0, 0], STEEL, 'wheel'), ...box('spokey', [0.016, 2 * R, 0.016], [0, 0, 0], STEEL, 'wheel'),
     ...box('stem', [0.06, 1.2, 0.06], [-2.48, 0.6, 0.4], STEEL), ...box('axle', [0.1, 0.03, 0.03], [-2.45, 1.22, 0.4], STEEL),
@@ -292,10 +295,10 @@ function scene(id, title, build) {
     },
   };
   const origin = { at: [3.2, 2.4], yaw: -Math.PI / 2 };
-  const { objects = [], camera, character = true, start = origin, wheel = 0, arm } = build.setup ?? {};
+  const { objects = [], camera, character = true, start = origin, wheel = 0, arm, liveWheel = false } = build.setup ?? {};
   api.start(start);
   const built = shop();
-  const base = [...fixtures(wheel), ...robot(arm), ...objects];
+  const base = [...fixtures(wheel, liveWheel), ...robot(arm), ...objects];
   const body = character ? [group('body', [start.at[0], 0, start.at[1]], null, [0, deg(start.yaw), 0]), null] : [];
   build.run(api, base);
   push(ticks, poses[poses.length - 1] ?? idle);
@@ -394,19 +397,38 @@ const valveHands = (sign, t0) => {
   return sign < 0 ? { L: hand(30), R: hand(150) } : { L: hand(-30), R: hand(90 + 30) };
 };
 const valveSpins = (sign, t0) => [spin('wheel', t0, 25, [0, 0, 1], sign * 4), spin('wheel2', t0 + 55, 25, [0, 0, 1], sign * 4)]; // 4 rpm x 2.5 s = 60 degrees
+/** ADR 0123: the same two 60 degree turns as the hands, commanded to a physics1 hinge as `handwheel.angle`. The recorded ROTATE tracks play
+ *  only where live physics cannot; a viewer may set the same input once the hands let go. */
+function liveValve(body, begin, t0, act) {
+  const rad = (d) => +((d * Math.PI) / 180).toFixed(5), closed = -TRAVEL / 2, duration = begin + act;
+  const turned = (k) => 60 * (Math.min(1, Math.max(0, (k - t0) / 25)) + Math.min(1, Math.max(0, (k - t0 - 55) / 25)));
+  const events = [{ tick: 0, set: { 'handwheel.angle': rad(closed) } }];
+  for (let k = t0; k < t0 + 80; k++) if (turned(k + 1) !== turned(k)) events.push({ tick: begin + k, set: { 'handwheel.angle': rad(closed + turned(k + 1)) } });
+  const at = world(VALVE_AT, WHEEL);
+  const bytes = Buffer.from(JSON.stringify({ format: 'vession.physics1', version: 1,
+    bodies: [{ id: 'post', mode: 'static', shape: { kind: 'sphere', radius: 0.02 }, position: at, collidesWith: [] },
+      { id: 'disc', mode: 'dynamic', mass: 2, shape: { kind: 'sphere', radius: R }, position: at, orientation: [Math.sin(rad(closed) / 2), 0, 0, Math.cos(rad(closed) / 2)], collidesWith: [] }],
+    joints: [{ id: 'handwheel', kind: 'hinge', a: 'post', b: 'disc', anchorA: [0, 0, 0], anchorB: [0, 0, 0], axis: [1, 0, 0], limits: [rad(closed), rad(-closed)] }],
+    events, inputs: [{ key: 'handwheel.angle', min: rad(closed), max: rad(-closed) }], bind: [{ object: body, id: 'disc', rotate: true }] }));
+  parsePhysicsAsset(bytes);
+  const number = addFile('valvephysics', 9, bytes, 'application/vnd.vession.physics1+json', 'live valve hinge', duration);
+  return [emitterAnchor('valveworld', number, [0, -1, 0]), mat('valveworld', STEEL), rotate('wheel2', begin + t0, 25, [(closed + 60) * 10, 0, 0]), rotate('wheel2', begin + t0 + 55, 25, [(closed + 120) * 10, 0, 0])];
+}
 const valveCam = [[-1.75, 1.95, 2.5], [-2.2, 1.05, 0.1]];
 
 {
   const objects = [...solvedOnStand()];
-  const probe = [...fixtures(0), ...robot()];
-  const spray = particles('spraylive', [{ id: 'spray', seed: 11, ...SPRAY, opening: { valve: { objects: valveObjects(probe), fullAngleDeg: OPEN } } }]);
+  const probe = [...fixtures(0, LIVE_VALVE), ...robot()];
+  const body = BEFORE + probe.filter((e) => e.op === 'SPATIAL_OBJECT').map((e) => e.id).indexOf('wheel2');
+  const opening = LIVE_VALVE ? { valve: { objects: [body], fullAngleDeg: TRAVEL, axis: [1, 0, 0] } } : { valve: { objects: valveObjects(probe), fullAngleDeg: OPEN } };
+  const spray = particles('spraylive', [{ id: 'spray', seed: 11, ...SPRAY, opening }]);
   objects.push(emitterAnchor('jet', spray, [-2.29, 1.0, 0.12]), emitterAnchor('puff', smoke, [-2.55, 1.45, -0.55]));
-  scene('valve', 'Opening the valve', run({ start: CUBE_AT, objects, camera: [[0, [0.2, 2.4, 3.6], [-1.2, 0.9, 0.4]], [60, ...valveCam], [200, [-1.25, 2.05, 2.5], [-2.35, 1.05, -0.15]]] }, (s) => {
+  scene('valve', 'Opening the valve', run({ start: CUBE_AT, objects, liveWheel: LIVE_VALVE, camera: [[0, [0.2, 2.4, 3.6], [-1.2, 0.9, 0.4]], [60, ...valveCam], [200, [-1.25, 2.05, 2.5], [-2.35, 1.05, -0.15]]] }, (s) => {
     s.say('Across to the valve');
     s.walk(VALVE_AT);
     const t0 = 40, begin = s.ticks;
     s.say('Both hands take the wheel'); s.say('Turn 60 degrees: water starts to spray', t0); s.say('Regrip and turn again: more spray (an illustration)', t0 + 47);
-    s.events.push(...valveSpins(-1, begin + t0), spin('flywheel', begin + t0 + 20, 0, [0, 0, 1], -12), spin('fan', begin + t0 + 30, 0, [1, 0, 0], 40));
+    s.events.push(...(LIVE_VALVE ? liveValve(body, begin, t0, 165) : valveSpins(-1, begin + t0)), spin('flywheel', begin + t0 + 20, 0, [0, 0, 1], -12), spin('fan', begin + t0 + 30, 0, [1, 0, 0], 40));
     s.act(165, valveHands(-1, t0), 'valve-open');
   }));
 }

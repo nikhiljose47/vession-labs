@@ -76,7 +76,7 @@ export interface RapierAdapter extends RigidAdapter {
 /**
  * Inputs for a step, all optional and in SI units: `<body>.fx|fy|fz` force, `.tx|ty|tz` torque, `.ix|iy|iz` impulse (on every step that carries it),
  * `.px|py|pz` and `.qx|qy|qz|qw` kinematic target, `<body>.release` 1 turns a kinematic body dynamic keeping its velocity, `<body>.attach` 1 turns a
- * dynamic body kinematic at its current pose with zero velocity, `<joint>.speed` motor (rad/s or m/s), `<vehicle>.throttle` -1..1, `.brake` 0..1, `.steer` -1..1.
+ * dynamic body kinematic at its current pose with zero velocity, `<joint>.speed` motor (rad/s or m/s), `<hinge>.angle` position target (rad), `<vehicle>.throttle` -1..1, `.brake` 0..1, `.steer` -1..1.
  */
 export function rapierAdapter(R: RapierApi, config: PhysicsConfig): RapierAdapter {
   const ids = new Set<string>();
@@ -192,6 +192,9 @@ export function rapierAdapter(R: RapierApi, config: PhysicsConfig): RapierAdapte
     for (const [id, { spec, joint }] of joints) {
       const speed = input[`${id}.speed`];
       if (speed !== undefined && spec.kind !== 'fixed') (joint as RapierModule.RevoluteImpulseJoint).configureMotorVelocity(finite(`${id}.speed`, speed, -100, 100), 1e3);
+      // ADR 0123: a hinge position target (radians from the aligned frames); critically damped, so a handwheel follows a hand without ringing.
+      const angle = input[`${id}.angle`];
+      if (angle !== undefined && spec.kind === 'hinge') (joint as RapierModule.RevoluteImpulseJoint).configureMotorPosition(finite(`${id}.angle`, angle, -Math.PI, Math.PI), 1600, 80);
     }
     for (const [id, { spec: v, body, control }] of cars) {
       const throttle = finite(`${id}.throttle`, get(input, `${id}.throttle`), -1, 1);

@@ -306,10 +306,13 @@ function liveControls() {
       const label = document.createElement('label'), slider = document.createElement('input'), value = document.createElement('output');
       slider.type = 'range'; slider.min = String(min); slider.max = String(max); slider.step = String((max - min) / 20);
       slider.value = String(Math.max(min, Math.min(max, 0)));
-      value.textContent = slider.value;
+      // A handwheel (hinge angle) is shown as degrees open from its closed stop.
+      const shown = (v) => (key.endsWith('.angle') ? `${Math.round(((v - min) * 180) / Math.PI)}° open` : String(v));
+      if (key.endsWith('.angle')) slider.value = String(min);
+      value.textContent = shown(Number(slider.value));
       slider.addEventListener('input', () => {
         const result = player.setCoupledInput(key, Number(slider.value));
-        value.textContent = result.ok ? slider.value : result.reason;
+        value.textContent = result.ok ? shown(Number(slider.value)) : result.reason;
       });
       label.append(key, slider, value);
       return label;

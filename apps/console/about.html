@@ -323,6 +323,10 @@
 
         <h3>Timeline</h3>
         <ol class="timeline">
+          <li><details><summary><time datetime="2026-12-09">2026-12-09</time> Intelligence Studio: daily contributions (experimental)</summary>
+            <p>A Today panel shows the queue, gaps in five families (valve, door, box, vehicle, grip), counts, corrections awaiting review, reuse history and one next-contribution button. Family records say how to fix what is missing; corrections take before and after; local backup, a fixed prompt-set measurement and a rights-filtered dataset snapshot are added.</p>
+            <p>Limits: local only, no login. Real second-reviewer acceptance is blocked. Nothing is trained or sent to a provider.</p>
+          </details></li>
           <li><details><summary><time datetime="2026-12-09">2026-12-09</time> Pro 0.1-dev: a correction changes a lesson (experimental)</summary>
             <p>A first Professional slice runs end to end on one laptop. A 22-second valve lesson (a person walks to the valve and turns it, and the spray opens with the wheel) is built from the workshop scenes. A teaching record about the valve is submitted, reviewed and published. A correction to it becomes a new revision. Retrieval then returns the corrected revision, and the rebuilt lesson sprays differently: two thirds of full flow after the first turn instead of half. A new generation route, <code>world3d</code>, lets grounded requests use the existing particles, cloth, coupling and physics. A measurement script records load, seek and frame times at 1280&times;720 (<code>tools/quality/pro-baseline.mjs</code>).</p>
             <p>Limits: the reviewer and publisher are scripted, labelled synthetic identities, and the record is synthetic. A real independent review is blocked until a second person is available. No AI provider was called. The slice uses its own store and does not touch the owner's intelligence store. Measured only on an RTX 2050 laptop; other devices and review by a person were not run. ADR 0121.</p>

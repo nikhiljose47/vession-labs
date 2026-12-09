@@ -348,3 +348,6 @@ From `7659317`. Full check before any change: exit 1, 1812 passed, 2 failed on t
 - Pro 0.1-dev: `node tools/pro/pro01-dev.mjs <quaternius dir>`, 14 checks PASS. The valve lesson is 22.3 s. A correction moves the approved record from revision 1 to revision 2, and the rebuilt lesson's spray reaches 0.667 of full flow after the first turn instead of 0.5. Reviewer and publisher are SYNTHETIC; real independent approval BLOCKED; no provider called; own store `local/pro01-dev/intelligence`.
 - Measurement: `tools/quality/pro-baseline.mjs` on the RTX 2050, canvas 1287×719. Every bundle measured has frame p95 ≤ 33.4 ms; worst seek 2.3 s (workshop). The demo page and server now load live physics.
 - NOT RUN: other devices, a real reviewer, a provider, human review, GPU memory and draw-call counts.
+
+## PA05 Data (2026-12-09, experimental, branch `pro-data`)
+Daily contribution workflow in Intelligence Studio (ADR 0125, guide `docs/pro/data-daily-guide.md`). PASS: build, `pro05-data-proof.mjs` (approvals simulated), 68 existing intelligence tests, eslint on touched folders. NOT RUN: full `npm run check`, new tests, manual UI use, a real reviewer, a provider.

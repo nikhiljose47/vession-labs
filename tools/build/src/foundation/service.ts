@@ -26,6 +26,7 @@ import { humanoidRig, robotArmRig } from '../character/rigs.js';
 import { PROFILE_IDS, profileById, routeRequest, type Mode } from './route.js';
 import { repairPrompt, HttpProvider, MockProvider, TIERS, UsageLedger, buildScopedPrompt, loadPolicy, runGeneration, selectModel, validateModelResponse, verifyModelAvailability, type AiPolicy, type GenProvider, type GenTier } from './generation.js';
 import { recordReply } from './correction-pairs.js';
+import { FAMILIES, backupStore, familyOf, fixHints, homeView, intakeProblems, measurePrompts, starterDrafts } from './daily.js';
 import { APPLICATIONS, CONSEQUENCES, RUBRIC, type RiskDeclaration, type RubricItem } from './security.js';
 import { SecureService, type Principal } from './secure.js';
 import { StoreError, type Actor, type AuditEvent, type Rights, type Role, type Use } from './store.js';
@@ -36,7 +37,7 @@ const USES: Use[] = ['reference', 'commercial-playback', 'redistribution', 'modi
 const TENANT = 'vession';
 /** Provider id used for copy-paste transfers: a record must list it (or the live provider id) in rights.providers. */
 const MANUAL = 'manual-copy';
-const bad = (m: string, status = 400): Reply => ({ status, body: { error: m } });
+const bad = (m: string, status = 400, fixes: string[] = []): Reply => ({ status, body: { error: m, ...(fixes.length ? { fixes } : {}) } });
 
 /** Parse "name:role1,role2". Unknown roles are dropped; no roles => public. Development-only identity. */
 export function parseActor(header: string | undefined): Actor {
@@ -60,9 +61,12 @@ export class IntelService {
   private readonly auth?: AuthProvider;
 
   private readonly allowSynthetic: boolean;
+  /** A store holding a file named SYNTHETIC is a demo store: everything written to it is labelled synthetic. */
+  private readonly synthetic: boolean;
   private embedder: Promise<Embedder> | undefined;
   constructor(dir: string, opts: { auth?: AuthProvider; bootstrapOwnerEmail?: string; /** Proof runs in a temporary store only: lets synthetic-demo records ground requests. Ignored with real authentication. */ allowSynthetic?: boolean } = {}) {
-    this.allowSynthetic = opts.allowSynthetic === true && !opts.auth;
+    this.synthetic = !opts.auth && existsSync(join(dir, 'SYNTHETIC'));
+    this.allowSynthetic = (opts.allowSynthetic === true || this.synthetic) && !opts.auth;
     if (!opts.auth && process.env.VESSION_ENV === 'production') throw new Error('local development identity is refused when VESSION_ENV=production; configure an auth provider');
     this.auth = opts.auth;
     this.dir = dir;
@@ -111,7 +115,7 @@ export class IntelService {
   private fail(e: unknown): Reply {
     if (e instanceof BusyError) return bad(e.message, 503);
     if (e instanceof AuthError) return bad(`${e.code}: ${e.message}`, e.status);
-    if (e instanceof StoreError) return bad(`${e.code}: ${e.message}`, e.code === 'forbidden' || e.code === 'self-review' || e.code === 'specialist' ? 403 : e.code === 'unauthenticated' ? 401 : e.code === 'stale' ? 409 : e.code === 'not-found' ? 404 : 400);
+    if (e instanceof StoreError) return bad(`${e.code}: ${e.message}`, e.code === 'forbidden' || e.code === 'self-review' || e.code === 'specialist' ? 403 : e.code === 'unauthenticated' ? 401 : e.code === 'stale' ? 409 : e.code === 'not-found' ? 404 : 400, fixHints(e.message));
     if (e instanceof AssetError) return bad(`${e.code}: ${e.message}`, e.code === 'forbidden' || e.code === 'self-review' ? 403 : e.code === 'not-found' ? 404 : 400);
     return bad('request failed', 500);
   }
@@ -174,19 +178,20 @@ export class IntelService {
     if (method === 'GET' && path === '/record') return ok(S.detail(p, TENANT, key));
     if (method === 'GET' && path === '/revisions') return ok({ revisions: S.revisions(p, TENANT, String(query.get('id') ?? '')) });
     if (method === 'POST' && path === '/duplicates') return ok({ similar: similarRecords(full().map((d) => d.record), { name: String(b.name ?? ''), aliases: Array.isArray(b.aliases) ? b.aliases.map(String) : [], recordId: String(b.recordId ?? ''), digests: Array.isArray(b.digests) ? b.digests.map(String).slice(0, 8) : [] }, hashOf), candidates: S.duplicates(p, TENANT, String(b.name ?? ''), Array.isArray(b.aliases) ? b.aliases.map(String) : [], String(b.recordId ?? '')) });
-    if (method === 'POST' && path === '/validate') return ok({ errors: validateRecord({ ...(b.record as object), authorId: actor.id, reviewState: 'draft', reviewerIds: [] }) });
-    if (method === 'POST' && path === '/draft') return ok(S.createDraft(p, TENANT, b.record as KnowledgeRecord, String(b.submissionId ?? '')));
+    if (method === 'POST' && path === '/validate') { const errors = validateRecord({ ...(b.record as object), authorId: actor.id, reviewState: 'draft', reviewerIds: [] }); return ok({ errors, fixes: fixHints(errors.join('; ')) }); }
+    const label = (r: KnowledgeRecord): KnowledgeRecord => (this.synthetic && Array.isArray(r?.tags) && !r.tags.includes(SYNTHETIC_TAG) ? { ...r, tags: [...r.tags, SYNTHETIC_TAG] } : r);
+    if (method === 'POST' && path === '/draft') return ok(S.createDraft(p, TENANT, label(b.record as KnowledgeRecord), String(b.submissionId ?? '')));
     if (method === 'POST' && path === '/update' && !providersOk((b.rights as { providers?: unknown } | undefined)?.providers)) return bad('rights.providers must list up to 10 provider ids');
     if (method === 'POST' && path === '/update') return ok({ version: S.updateDraft(p, TENANT, key, (b.patch ?? {}) as Partial<KnowledgeRecord>, Number(b.expectedVersion), b.rights as Rights | undefined) });
     if (method === 'POST' && path === '/revise') return ok(S.newRevision(p, TENANT, key, String(b.reason ?? ''), b.correctionKey ? String(b.correctionKey) : undefined));
     if (method === 'POST' && path === '/correction') {
       const t = S.detail(p, TENANT, String(b.targetKey)); const target = t.record;
-      const ci = checkCorrectionInput({ errorClass: b.errorClass ?? 'unsupported', category: b.category, compilerVersion: b.compilerVersion, runtimeVersion: b.runtimeVersion, reproduction: b.reproduction, metric: b.metric, kind: b.correctionKind, failure: b.failure, reason: b.reason, requestText: b.requestText, selectedKeys: b.selectedKeys, invalidArtifactSha256: b.invalidArtifactSha256, correctedKey: b.correctedKey });
+      const ci = checkCorrectionInput({ errorClass: b.errorClass ?? 'unsupported', category: b.category, compilerVersion: b.compilerVersion, runtimeVersion: b.runtimeVersion, reproduction: b.reproduction, metric: b.metric, kind: b.correctionKind, failure: b.failure, reason: b.reason, before: b.before, after: b.after, requestText: b.requestText, selectedKeys: b.selectedKeys, invalidArtifactSha256: b.invalidArtifactSha256, correctedKey: b.correctedKey });
       if (!ci.ok) return bad(ci.error ?? 'invalid correction');
       const { reason, failure } = ci.ok;
       let n = 1; while (S.has(p, TENANT, `corr-${target.recordId}-${n}@1`)) n++;
-      const rec: KnowledgeRecord = { recordId: `corr-${target.recordId}-${n}`.slice(0, 64), revision: 1, schemaVersion: 1, kind: 'correction', name: `Correction ${n} for ${target.name}`.slice(0, 200), aliases: [], tags: ['correction'], domain: target.domain, language: target.language, provenanceRefs: ['correction-request'], reviewState: 'draft', authorId: actor.id, reviewerIds: [], createdAt: new Date().toISOString(), factStatus: 'unknown', capabilities: target.capabilities, relations: [{ type: 'corrects', targetId: target.recordId, targetRevision: target.revision }], parts: [], params: [], body: { reason, failure, errorClass: ci.ok.errorClass, correctionKind: ci.ok.kind ?? 'factual', ...(ci.ok.category ? { category: ci.ok.category } : {}), ...(ci.ok.compilerVersion ? { compilerVersion: ci.ok.compilerVersion } : {}), ...(ci.ok.runtimeVersion ? { runtimeVersion: ci.ok.runtimeVersion } : {}), ...(ci.ok.reproduction ? { reproduction: ci.ok.reproduction } : {}), ...(ci.ok.metric ? { metric: ci.ok.metric } : {}), selectedKeys: ci.ok.selectedKeys ?? [], ...(ci.ok.correctedKey ? { correctedKey: ci.ok.correctedKey } : {}), ...(ci.ok.invalidArtifactSha256 ? { invalidArtifactSha256: ci.ok.invalidArtifactSha256 } : {}), ...(ci.ok.requestText ? { requestSha256: requestDigest(ci.ok.requestText) } : {}) }, ...(ci.ok.requestText ? { privateNotes: `original request: ${ci.ok.requestText}` } : {}) };
-      const d = S.createDraft(p, TENANT, rec, String(b.submissionId ?? `corr-${target.recordId}-${n}`));
+      const rec: KnowledgeRecord = { recordId: `corr-${target.recordId}-${n}`.slice(0, 64), revision: 1, schemaVersion: 1, kind: 'correction', name: `Correction ${n} for ${target.name}`.slice(0, 200), aliases: [], tags: ['correction', ...target.tags.filter((x) => x === SYNTHETIC_TAG || x.startsWith('family-'))], domain: target.domain, language: target.language, provenanceRefs: ['correction-request'], reviewState: 'draft', authorId: actor.id, reviewerIds: [], createdAt: new Date().toISOString(), factStatus: 'unknown', capabilities: target.capabilities, relations: [{ type: 'corrects', targetId: target.recordId, targetRevision: target.revision }], parts: [], params: [], body: { reason, failure, ...(ci.ok.before ? { before: ci.ok.before } : {}), ...(ci.ok.after ? { after: ci.ok.after } : {}), errorClass: ci.ok.errorClass, correctionKind: ci.ok.kind ?? 'factual', ...(ci.ok.category ? { category: ci.ok.category } : {}), ...(ci.ok.compilerVersion ? { compilerVersion: ci.ok.compilerVersion } : {}), ...(ci.ok.runtimeVersion ? { runtimeVersion: ci.ok.runtimeVersion } : {}), ...(ci.ok.reproduction ? { reproduction: ci.ok.reproduction } : {}), ...(ci.ok.metric ? { metric: ci.ok.metric } : {}), selectedKeys: ci.ok.selectedKeys ?? [], ...(ci.ok.correctedKey ? { correctedKey: ci.ok.correctedKey } : {}), ...(ci.ok.invalidArtifactSha256 ? { invalidArtifactSha256: ci.ok.invalidArtifactSha256 } : {}), ...(ci.ok.requestText ? { requestSha256: requestDigest(ci.ok.requestText) } : {}) }, ...(ci.ok.requestText ? { privateNotes: `original request: ${ci.ok.requestText}` } : {}) };
+      const d = S.createDraft(p, TENANT, label(rec), String(b.submissionId ?? `corr-${target.recordId}-${n}`));
       return ok({ key: d.key, version: S.updateDraft(p, TENANT, d.key, {}, d.version, t.rights ?? undefined) });
     }
     if (method === 'POST' && path === '/transition') {
@@ -202,6 +207,10 @@ export class IntelService {
       if (['submitted', 'in_review', 'changes_requested', 'rejected'].includes(to)) {
         const decision = to === 'changes_requested' || to === 'rejected';
         if (decision && badMinutes) return bad(`minutes must be a whole number from 1 to ${MAX_REVIEW_MINUTES}`);
+        if (to === 'submitted') {
+          const d = S.detail(p, TENANT, key), problems = intakeProblems(d.record, d.rights ?? null);
+          if (problems.length) return bad(`incomplete: ${problems.join('; ')}`, 400, problems);
+        }
         const version = S.advance(p, TENANT, key, to as 'submitted', reason, ver);
         if (decision) spent(to === 'rejected' ? 'reject' : 'changes_requested');
         return ok({ version });
@@ -243,7 +252,7 @@ export class IntelService {
       let id = base, n = 2; while (S.has(p, TENANT, `${id}@1`)) id = `${base}-${n++}`;
       const kind = (KINDS as readonly string[]).includes(String(b.kind)) ? String(b.kind) : 'object';
       const rec = { recordId: id, revision: 1, schemaVersion: 1, kind, name: String(b.name || base).slice(0, 200), aliases: [], tags: [], domain: String(b.domain || 'general').slice(0, 60), language: 'en', provenanceRefs: [String(b.source || 'unknown').slice(0, 200)], reviewState: 'draft', authorId: actor.id, reviewerIds: [], createdAt: new Date().toISOString(), factStatus: 'unknown', capabilities: ['core2d'], relations: [], params: [], parts: [], body: {} } as KnowledgeRecord;
-      const d = S.createDraft(p, TENANT, rec, `img-${m.digest.slice(0, 16)}-${id}`);
+      const d = S.createDraft(p, TENANT, label(rec), `img-${m.digest.slice(0, 16)}-${id}`);
       const v = S.updateDraft(p, TENANT, d.key, { representations: [{ variantId: `ref-${m.digest.slice(0, 8)}`, mediaClass: m.mediaType === 'image/png' ? 'raster-image' : 'glb', assetDigest: m.digest, partMap: {} }] }, d.version, b.rights as Rights);
       const similar = similarRecords(full().map((d) => d.record), { name: rec.name, digests: [m.digest], recordId: id }, hashOf);
       return ok({ key: d.key, version: v, digest: m.digest, similar });
@@ -310,6 +319,28 @@ export class IntelService {
       }
       return ok(path === '/stats' ? { ...approvalStats(items), effort: reviewEffort(items, this.effort()) } : ((w) => ({ ...w, toReview: prioritise(w.toReview, reviewAssignments(this.dir), actor.id) }))(workQueue(items, actor.id, actor.roles)));
     }
+    if (method === 'GET' && path === '/home') { // the owner's daily dashboard, over what this identity may already see
+      const items = full().map((d) => ({ record: d.record, rights: d.rights ?? null, audit: d.audit }));
+      const log = this.readLines<{ at: string; route: string; decision: string; selected?: string[] }>('retrieval-log.jsonl');
+      const w = workQueue(items, actor.id, actor.roles), reviewers = Object.entries(this.roster() ?? {}).filter(([, r]) => r.includes('reviewer')).map(([id]) => id);
+      return ok({ ...homeView(items, actor.id, actor.roles), queue: w, history: log.slice(-15).reverse().map((e) => ({ at: e.at, route: e.route, decision: e.decision, selected: e.selected ?? [] })),
+        store: this.synthetic ? 'SYNTHETIC DEMO STORE: nothing here is real data or a real approval' : 'owner store',
+        review: this.auth ? 'server-verified identities' : `Real second-reviewer acceptance is BLOCKED: names here are self-declared, not signed in${reviewers.some((x) => x !== actor.id) ? '' : ', and no other reviewer is in the roster'}.` });
+    }
+    if (method === 'GET' && path === '/measure') {
+      const items = full().map((d) => ({ record: d.record, rights: d.rights ?? null, audit: d.audit }));
+      return ok({ data: this.synthetic ? 'synthetic' : 'owner store', ...measurePrompts(items, (text) => retrieveForRequest((q) => this.secure.retrieve(p, TENANT, q), { text, mode: '3d', use: 'reference', limit: 5, excludeSynthetic: !this.allowSynthetic }).trace.selected, this.outcomes()) });
+    }
+    if (method === 'POST' && path === '/starter-family') { // batch draft entry: two linked drafts, idempotent, never submitted
+      const f = FAMILIES.find((x) => x.id === String(b.family));
+      if (!f) return bad(`family must be one of ${FAMILIES.map((x) => x.id).join(', ')}`);
+      const keys = starterDrafts(f, actor.id, new Date().toISOString(), this.synthetic).map((r) => (S.has(p, TENANT, `${r.recordId}@1`) ? `${r.recordId}@1` : S.createDraft(p, TENANT, r, `family-${r.recordId}`).key));
+      return ok({ family: familyOf(S.detail(p, TENANT, keys[0]!).record)?.id ?? f.id, keys });
+    }
+    if (method === 'POST' && path === '/backup') {
+      if (!actor.roles.includes('owner')) return bad('owner only', 403);
+      return ok(backupStore(this.dir, `${this.dir}-backups`, new Date().toISOString()));
+    }
     if (method === 'GET' && path === '/metrics') {
       if (!actor.roles.some((r) => r === 'owner' || r === 'reviewer' || r === 'publisher' || r === 'evaluator')) return bad('forbidden', 403);
       const recs = S.list(p, TENANT).map((r) => S.detail(p, TENANT, r.key).record);
@@ -347,6 +378,10 @@ export class IntelService {
       const inputs = full().map((d) => ({ record: d.record, rights: d.rights }));
       const current = () => buildDataset(inputs, now, { prior: priorSplits(versions), assetOk });
       if (method === 'GET' && path === '/dataset') return ok(current().manifest);
+      if (method === 'GET' && path === '/dataset/snapshot') { // private export: exactly the records the manifest clears for training, without private notes
+        const manifest = current().manifest, wanted = new Set(manifest.entries.map((e) => e.key));
+        return ok({ format: 'vession.dataset.snapshot/1', synthetic: this.synthetic, training: 'OFF: this export trains nothing', manifest, records: inputs.filter((i) => wanted.has(refKey(i.record.recordId, i.record.revision))).map((i) => { const { privateNotes: _n, ...record } = i.record; void _n; return { record, rights: i.rights }; }) });
+      }
       if (method === 'GET' && path === '/dataset/versions') {
         const eligible = new Set(inputs.filter((i) => !eligibleForTraining(i, now) && assetDigests(i.record).every(assetOk)).map((i) => refKey(i.record.recordId, i.record.revision)));
         return ok({ versions: versions.map((v, n) => {
@@ -515,6 +550,7 @@ export class IntelService {
     return this.dispatch(actor, method, path, query, body);
   }
 
+  private readLines<T>(file: string): T[] { try { return readFileSync(join(this.dir, file), 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l) as T); } catch { return []; } }
   private effort(): EffortEntry[] { try { return JSON.parse(readFileSync(join(this.dir, 'review-effort.json'), 'utf8')) as EffortEntry[]; } catch { return []; } }
   private readJson<T>(file: string, fallback: T): T { try { return JSON.parse(readFileSync(join(this.dir, file), 'utf8')) as T; } catch { return fallback; } }
   private rates(): Rates { return this.readJson('review-rates.json', NO_RATES); }

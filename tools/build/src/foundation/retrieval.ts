@@ -146,7 +146,7 @@ export function retrieveForRequest(query: QueryFn, req: RetrieveRequest): Retrie
 
 /* ---------------------------------------------------------------- corrections */
 
-export interface CorrectionInput { errorClass: ErrorClass; failure: string; reason: string; requestText?: string; selectedKeys?: string[]; invalidArtifactSha256?: string; correctedKey?: string;
+export interface CorrectionInput { errorClass: ErrorClass; before?: string; after?: string; failure: string; reason: string; requestText?: string; selectedKeys?: string[]; invalidArtifactSha256?: string; correctedKey?: string;
   /** I14 optional capture fields (bounded text, no URLs/code): request category, tool versions, reproduction steps and the metric that shows whether the fix helps. */
   category?: string; compilerVersion?: string; runtimeVersion?: string; reproduction?: string; metric?: string; kind?: 'factual' | 'preference' }
 /** Validates structured correction fields. Free text is bounded; ids are checked by shape only (existence is the store's job). */
@@ -160,8 +160,8 @@ export function checkCorrectionInput(i: Partial<Record<keyof CorrectionInput, un
   if (i.correctedKey !== undefined && i.correctedKey !== '' && !key.test(String(i.correctedKey))) return { error: 'correctedKey must be an exact id@revision key' };
   if (i.invalidArtifactSha256 !== undefined && i.invalidArtifactSha256 !== '' && !/^[0-9a-f]{64}$/.test(String(i.invalidArtifactSha256))) return { error: 'invalidArtifactSha256 must be a SHA-256 hex digest' };
   const opt = (k: string, n: number): string => String((i as Record<string, unknown>)[k] ?? '').trim().slice(0, n);
-  for (const t of [opt('category', 80), opt('compilerVersion', 40), opt('runtimeVersion', 40), opt('reproduction', 900), opt('metric', 300)]) if (/(<script|javascript:|https?:\/\/|\beval\s*\(|\bFunction\s*\()/i.test(t)) return { error: 'correction fields must be plain text without code or URLs' };
+  for (const t of [opt('before', 900), opt('after', 900), opt('category', 80), opt('compilerVersion', 40), opt('runtimeVersion', 40), opt('reproduction', 900), opt('metric', 300)]) if (/(<script|javascript:|https?:\/\/|\beval\s*\(|\bFunction\s*\()/i.test(t)) return { error: 'correction fields must be plain text without code or URLs' };
   const ckind = i.kind === 'preference' ? 'preference' : 'factual';
-  return { ok: { category: opt('category', 80), compilerVersion: opt('compilerVersion', 40), runtimeVersion: opt('runtimeVersion', 40), reproduction: opt('reproduction', 900), metric: opt('metric', 300), kind: ckind as 'factual' | 'preference', errorClass: i.errorClass as ErrorClass, failure, reason, requestText: String(i.requestText ?? '').slice(0, 2000), selectedKeys: sel, invalidArtifactSha256: String(i.invalidArtifactSha256 ?? ''), correctedKey: String(i.correctedKey ?? '') } };
+  return { ok: { before: opt('before', 900), after: opt('after', 900), category: opt('category', 80), compilerVersion: opt('compilerVersion', 40), runtimeVersion: opt('runtimeVersion', 40), reproduction: opt('reproduction', 900), metric: opt('metric', 300), kind: ckind as 'factual' | 'preference', errorClass: i.errorClass as ErrorClass, failure, reason, requestText: String(i.requestText ?? '').slice(0, 2000), selectedKeys: sel, invalidArtifactSha256: String(i.invalidArtifactSha256 ?? ''), correctedKey: String(i.correctedKey ?? '') } };
 }
 export const requestDigest = (text: string): string => createHash('sha256').update(text, 'utf8').digest('hex');

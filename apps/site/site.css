@@ -124,6 +124,9 @@ pre.out { white-space: pre-wrap; background: var(--soft); padding: 14px; border-
 .empty { border: 1.5px dashed #bdbdbd; border-radius: var(--radius); padding: 32px; text-align: center; color: var(--muted); }
 .toast { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); background: var(--ink); color: #fff; padding: 12px 20px; border-radius: 999px; z-index: 60; }
 
+@media (max-width: 1000px) {
+  .nav { display: none; position: absolute; left: 0; right: 0; top: 68px; background: #fff; border-bottom: 1px solid var(--line); padding: 12px 18px 18px; flex-direction: column; margin: 0; }
+  .nav.open { display: flex; } .btn.menu-btn { display: inline-flex; margin-left: auto; } }
 @media (max-width: 1000px) { .cards, .examples { grid-template-columns: repeat(2, 1fr); } .roles, .steps { grid-template-columns: repeat(2, 1fr); } .hero .grid, .cols, .teams { grid-template-columns: 1fr; } .teams { padding: 36px; } }
 @media (max-width: 720px) {
   .wrap { padding: 0 18px; } .hero { padding: 40px 0 32px; } section.block { padding: 56px 0; }
@@ -145,3 +148,50 @@ pre.out { white-space: pre-wrap; background: var(--soft); padding: 14px; border-
 .devsw { display: inline-flex; align-items: center; gap: 8px; font-size: .9rem; font-weight: 500; text-decoration: none; min-height: 44px; }
 .devsw .track { width: 34px; height: 20px; border: 1.5px solid var(--ink); border-radius: 999px; position: relative; } .devsw .track::after { content: ""; position: absolute; left: 2px; top: 2px; width: 13px; height: 13px; border-radius: 50%; background: var(--ink); }
 @media (max-width: 720px) { .devsw { display: none; } }
+
+/* showcase: embedded player + sample carousel (Vimeo-style frame, Apple TV-style row, Vession white/black identity) */
+#examples { scroll-margin-top: 72px; }
+.sc { display: grid; grid-template-columns: minmax(0, 1fr); gap: 20px; }
+.sc-frame, .sc-stage { min-width: 0; }
+.sc-stage .vp-title { display: none; }
+.sc-frame { border: 1px solid var(--line); border-radius: 18px; overflow: hidden; background: var(--paper); box-shadow: 0 1px 2px rgba(0,0,0,.04), 0 12px 32px rgba(0,0,0,.05); }
+.sc-stage { min-height: 320px; transition: opacity .25s ease; }
+.sc-stage.is-loading { opacity: .55; }
+.sc-stage .vession-player { border: 0; padding: 16px 16px 8px; }
+.sc-info { display: flex; justify-content: space-between; align-items: flex-end; gap: 16px; padding: 14px 20px 18px; border-top: 1px solid var(--line); }
+.sc-title { margin: 0 0 2px; font-size: 1.15rem; }
+.sc-meta { margin: 0; color: var(--muted); font-size: .9rem; }
+.sc-state { font-size: .8rem; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); white-space: nowrap; }
+.sc-error { padding: 24px; color: var(--danger); }
+.sc-bar { display: flex; justify-content: space-between; align-items: center; gap: 16px; flex-wrap: wrap; }
+.sc-filters { display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none; padding: 2px; }
+.sc-filters .pill { white-space: nowrap; min-height: 38px; padding: 0 16px; border-width: 1px; font-size: .9rem; }
+.sc-nav { display: flex; gap: 8px; }
+.sc-arrow { width: 40px; height: 40px; border-radius: 50%; border: 1px solid var(--line); background: var(--paper); font: 500 1.4rem/1 var(--font); cursor: pointer; transition: border-color .15s; }
+.sc-arrow:hover:not(:disabled) { border-color: var(--ink); }
+.sc-arrow:disabled { opacity: .35; cursor: default; }
+.sc-arrow[hidden] { display: none; }
+.sc-track { list-style: none; margin: 0; padding: 4px 2px 12px; display: grid; grid-auto-flow: column; grid-auto-columns: clamp(220px, 26%, 300px); gap: 16px;
+  overflow-x: auto; scroll-snap-type: x mandatory; scroll-padding: 2px; scrollbar-width: thin; }
+.sc-track > li { scroll-snap-align: start; min-width: 0; }
+.sc-track.is-grid { grid-auto-flow: row; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); overflow: visible; }
+.sc-card { position: relative; display: flex; flex-direction: column; gap: 4px; width: 100%; padding: 0 0 14px; text-align: left; background: var(--paper); color: var(--ink);
+  border: 1px solid var(--line); border-radius: 14px; overflow: hidden; cursor: pointer; font: inherit; transition: border-color .15s, transform .2s ease; }
+.sc-card:hover { border-color: #bdbdbd; transform: translateY(-2px); }
+.sc-card[aria-pressed="true"] { border-color: var(--ink); box-shadow: 0 0 0 1px var(--ink); }
+.sc-thumb { aspect-ratio: 16/9; background: var(--soft); display: grid; place-items: center; border-bottom: 1px solid var(--line); margin-bottom: 8px; overflow: hidden; }
+.sc-thumb video { width: 100%; height: 100%; object-fit: cover; display: block; }
+.sc-thumb svg { width: 44px; height: 44px; }
+.sc-cat { padding: 0 14px; font-size: .75rem; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+.sc-name { padding: 0 14px; font-weight: 600; line-height: 1.3; }
+.sc-dur { position: absolute; top: 10px; right: 10px; padding: 2px 8px; border-radius: 6px; background: rgba(255,255,255,.92); border: 1px solid var(--line); font-size: .78rem; font-variant-numeric: tabular-nums; }
+.sc-badge:empty { display: none; }
+.sc-badge { position: absolute; top: 10px; left: 10px; display: inline-flex; align-items: center; gap: 6px; padding: 2px 10px 2px 8px; border-radius: 999px; background: var(--ink); color: #fff; font-size: .75rem; font-weight: 600; }
+.sc-badge::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: #fff; animation: sc-pulse 1.6s ease-in-out infinite; }
+@keyframes sc-pulse { 50% { opacity: .3; } }
+.sc-foot { display: flex; justify-content: center; }
+.sc-more { min-height: 40px; padding: 0 18px; border-radius: 999px; border: 1px solid var(--line); background: var(--paper); font: 500 .92rem var(--font); cursor: pointer; }
+.sc-more:hover { border-color: var(--ink); }
+@media (max-width: 1000px) { .sc-track { grid-auto-columns: clamp(220px, 40%, 300px); } }
+@media (max-width: 640px) { .sc-track { grid-auto-columns: 78%; } .sc-nav { display: none; } .sc-info { padding: 12px 14px 14px; } .sc-stage .vession-player { padding: 10px 10px 6px; } }
+@media (prefers-reduced-motion: reduce) { .sc-card, .sc-stage { transition: none; } .sc-card:hover { transform: none; } .sc-badge::before { animation: none; } }

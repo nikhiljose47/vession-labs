@@ -556,8 +556,8 @@ export class VessionPlayer {
     for (const b of [this.previousButton, this.playButton, this.nextButton, mute, fullscreen, settings, resetCamera]) b.classList.add('vp-icon');
     controls.append(timeline, main, this.advanced);
     this.root.append(narrationStatus);
-    this.root.insertBefore(controls, this.stage);
-    this.root.insertBefore(this.statusLabel, this.stage);
+    // Controls sit directly under the board (video-player order); the status line follows them.
+    this.stage.after(controls, this.statusLabel);
     host.append(this.root);
 
     this.playButton.addEventListener('click', this.onPlayClick);
@@ -2060,13 +2060,21 @@ export class VessionPlayer {
       .vession-player [aria-label="3D orientation controls"] input{flex:1;min-width:80px;max-width:100%;min-height:44px;accent-color:#000}
       .vp-controls>*{min-width:0;max-width:100%}.vp-controls label{display:flex;flex-wrap:wrap;gap:4px}.vp-controls .vp-seek{min-width:80px}
       .vp-controls{display:grid;gap:8px}.vp-timeline,.vp-main,.vp-advanced{display:flex;flex-wrap:wrap;align-items:center;gap:8px;min-width:0}
-      .vp-timeline .vp-seek{flex:1 1 200px}.vp-controls{position:relative}.vp-advanced{position:absolute;z-index:20;top:100%;right:0;max-width:min(420px,100%);padding:10px;background:#fff;color:#000;border:1px solid #222;border-radius:6px;box-shadow:0 6px 24px rgba(0,0,0,.25)}.vp-advanced[hidden]{display:none}
+      .vp-timeline .vp-seek{flex:1 1 200px}.vp-controls{position:relative}.vp-advanced{position:absolute;z-index:20;bottom:100%;right:0;max-width:min(420px,100%);padding:10px;background:#fff;color:#000;border:1px solid #222;border-radius:6px;box-shadow:0 6px 24px rgba(0,0,0,.25)}.vp-advanced[hidden]{display:none}
       .vp-icon::before{display:inline-block;margin-right:6px}
       .vp-icon[aria-label="Play lesson"]::before{content:"▶"}.vp-icon[aria-label="Pause lesson"]::before{content:"⏸"}
       .vp-icon[aria-label="Go to previous scene"]::before{content:"⏮"}.vp-icon[aria-label="Go to next scene"]::before{content:"⏭"}
       .vp-icon[aria-label="Toggle full screen"]::before{content:"⛶"}.vp-icon[aria-label="Reset camera view"]::before{content:"⌖"}
       .vp-icon[aria-label="Mute narration"]::before{content:"🔊"}.vp-icon[aria-label="Mute narration"][aria-pressed="true"]::before{content:"🔇"}
       .vp-icon[aria-controls]::before{content:"⚙"}
+      .vession-player{border-color:#e4e4e4;border-radius:14px}.vp-stage{border-color:#e4e4e4;border-radius:10px}
+      .vession-player button{border:1px solid #d4d4d4;border-radius:999px;padding:6px 14px;cursor:pointer;transition:border-color .15s,background-color .15s}
+      .vession-player button:hover:not(:disabled){border-color:#111}.vession-player button:disabled{cursor:default}
+      .vp-main button[aria-label="Play lesson"],.vp-main button[aria-label="Pause lesson"]{background:#111;color:#fff;border-color:#111;min-width:96px}
+      .vp-main button[aria-label="Play lesson"]:hover,.vp-main button[aria-label="Pause lesson"]:hover{background:#333}
+      .vp-timeline .vp-seek{accent-color:#111;cursor:pointer}.vp-time{font-size:.9em;color:#333}.vp-controls{margin:10px 0 4px}.vp-status{font-size:.85em;color:#555;margin-top:0}
+      .vp-main .vp-icon[aria-controls]{margin-left:auto}.vp-advanced{border-color:#e4e4e4;border-radius:12px}
+      @media(prefers-reduced-motion:reduce){.vession-player button{transition:none}}
       @media(forced-colors:active){.vession-player :focus-visible{outline-color:Highlight}.vp-geometry svg{color:CanvasText}}
     `;
     return style;

@@ -1,4 +1,4 @@
-/* global document, window, history, location, sessionStorage, navigator, queueMicrotask, URLSearchParams, setTimeout, Blob, URL, IntersectionObserver */
+/* global document, window, history, location, sessionStorage, navigator, queueMicrotask, URLSearchParams, Blob, URL */
 // Vession public site: router, home, category and use-case pages, role pages and the guided creation wizard.
 // All content comes from registry.mjs; all visitor and AI text is written with textContent only.
 import { AUDIENCES, AUDIENCE_ENTRIES, CATEGORIES, DURATIONS, FAMILIES, LANGUAGES, NARRATIONS, OUTPUTS, ROLES, THEMES, allUses, findCategory, findUse, pathFor, searchCategories } from './registry.mjs';
@@ -6,6 +6,7 @@ import { LIMITS, SOURCE_FILE_MAX_BYTES, SOURCE_FILE_TYPES, newDraft, outlineChec
 import { PROVIDERS, api, providerById } from './generation.js';
 import { playBundle, playBytes, stopPlayer } from './player.js';
 import { chordIllustration, h, icon, mark, toast } from './ui.js';
+import { showcaseSection } from './showcase.js';
 
 const $ = (id) => document.getElementById(id);
 const main = $('main');
@@ -174,20 +175,8 @@ function viewHome() {
   const stage = h('div', { class: 'stage' },
     h('div', { class: 'stage-bar' }, h('span', { text: 'Vession example' }), h('span', { class: 'badge', text: 'Native playback' })),
     h('div', { class: 'stage-body', id: 'hero-stage' }, chordIllustration()),
-    h('div', { class: 'stage-foot' }, h('span', { id: 'hero-cap', text: 'Illustration: a chord of a circle. Press play to open a real Vession example.' }),
-      h('button', { class: 'btn sm', type: 'button', id: 'hero-play', onclick: () => startHero() }, 'Play a real example')));
-  async function startHero() {
-    const btn = $('hero-play'); const body = $('hero-stage'); if (!btn || btn.disabled) return;
-    const items = await loadExamples();
-    const pick = items?.find((i) => i.bundle === 'i15-1-theorem-2d') ?? items?.[0];
-    if (!pick) { $('hero-cap').textContent = 'Examples are not available in this deployment, so none is shown.'; btn.disabled = true; return; }
-    btn.disabled = true; $('hero-cap').textContent = `Loading “${pick.title}”…`;
-    const host = h('div', { class: 'player-host', role: 'region', 'aria-label': `Player: ${pick.title}` }); body.replaceChildren(host);
-    try { await playBundle(host, pick.bundle); $('hero-cap').textContent = `Now playing: ${pick.title} · ${pick.group} demonstration. Use the player controls to pause or seek.`; btn.textContent = 'Play again'; btn.disabled = false; }
-    catch (error) { $('hero-cap').textContent = `Could not play: ${error.message}`; btn.disabled = false; }
-  }
-  // Autoplay the featured example once the page is up, unless the visitor prefers reduced motion.
-  if (!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) setTimeout(startHero, 400);
+    h('div', { class: 'stage-foot' }, h('span', { id: 'hero-cap', text: 'Illustration: a chord of a circle. Real samples play in the showcase below.' }),
+      h('a', { class: 'btn sm', href: '#examples', text: 'Watch samples' })));
   const hero = h('section', { class: 'hero' }, h('div', { class: 'wrap grid' }, h('div', {},
     h('p', { class: 'eyebrow', text: 'A visual creation engine' }), h('h1', { text: 'Turn ideas into visual experiences.' }),
     h('p', { class: 'lead', text: 'Create animated explanations, interactive lessons, stories and simulations — guided from your first idea to a visual result.' }),
@@ -201,7 +190,8 @@ function viewHome() {
     h('div', { class: 'section-head' }, h('h2', { text: 'Made for the way you work.' }), h('p', { text: 'Shortcuts into the same use cases. Pick whichever fits; you can always switch.' })),
     h('div', { class: 'roles' }, ROLES.map((r) => h('a', { class: 'role', href: `/for/${r.id}` }, h('strong', { text: r.label }), h('span', { text: r.blurb }))))));
   const ex = h('section', { class: 'block', id: 'examples' }, h('div', { class: 'wrap' },
-    h('div', { class: 'section-head' }, h('h2', { text: 'See what an idea can become.' }), h('p', { text: 'Real demonstrations that play in the browser. Each opens only when you press play.' })), h('div', { id: 'ex-host' })));
+    h('div', { class: 'section-head' }, h('h2', { text: 'See what an idea can become.' }), h('p', { text: 'Real demonstrations, played by the Vession player in your browser. Choose a sample to switch the player.' })),
+    showcaseSection(loadExamples(), (bundle) => usesForExample(bundle)[0]?.category.title ?? null)));
   const how = h('section', { class: 'block', id: 'how' }, h('div', { class: 'wrap' },
     h('div', { class: 'section-head' }, h('h2', { text: 'From idea to result in four steps.' })),
     h('ol', { class: 'steps' }, [['Choose a use case', 'Start from a template that fits what you are making.'], ['Describe your goal', 'Answer a few plain questions. No technical knowledge needed.'],
@@ -217,10 +207,6 @@ function viewHome() {
   const final = h('section', { class: 'block final' }, h('div', { class: 'wrap' }, h('h2', { text: 'What will you explain, teach or create next?' }),
     h('div', { class: 'row' }, h('a', { class: 'btn primary', href: '/create', text: 'Choose a use case' }), h('a', { class: 'btn', href: '/create/brief', text: 'Start from a blank brief' }))));
   const root = h('div', {}, hero, cats, roles, ex, how, teams, final);
-  // Examples load only when the section is near the viewport.
-  const mountExamples = async () => $('ex-host')?.replaceChildren(await examplesSection());
-  if ('IntersectionObserver' in window) { const io = new IntersectionObserver((es) => { if (es.some((x) => x.isIntersecting)) { io.disconnect(); mountExamples(); } }, { rootMargin: '300px' }); queueMicrotask(() => io.observe(ex)); }
-  else queueMicrotask(mountExamples);
   return root;
 }
 

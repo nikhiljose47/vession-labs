@@ -80,7 +80,7 @@ dialog.win::backdrop{background:rgba(15,25,45,.35)}
 .win-foot:empty{display:none}
 .win-foot .vp-controls{margin:0;padding:6px 10px;gap:6px}
 /* Footer sits at the bottom, so the Settings popup opens upward. */
-.win-foot .vp-advanced{top:auto;bottom:100%;right:10px}
+.win-foot .vp-advanced{right:10px}
 .win-foot .vp-controls button{min-height:32px;padding:2px 10px;font-size:var(--fs-sm);border-radius:6px}
 .win-foot button[aria-label="Play lesson"],.win-foot button[aria-label="Pause lesson"]{background:var(--accent);color:#fff;border-color:var(--accent)}
 .win-foot .vp-controls label{margin:0;font-size:var(--fs-sm);display:flex;align-items:center;gap:4px}

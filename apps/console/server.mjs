@@ -18,6 +18,7 @@ import { dirname, extname, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { compile as compileLesson, compileSemantic, convertProposal, presentationIssues } from '../../packages/authoring/dist/index.js';
 import { LIMITS } from '../../packages/protocol/dist/index.js';
+import { decodeLessonStrict } from '../../packages/codec/dist/index.js';
 import { buildReviewRequest, buildRevisionPrompt, buildSpatialPrompt, spatialExample, validateSpatialImport, VARIANTS } from './spatial.mjs';
 import { gzipSync } from 'node:zlib';
 import { handleIntel } from './intel-mount.mjs';
@@ -58,7 +59,7 @@ const importMap = /<script type="importmap">([\s\S]*?)<\/script>/.exec(indexHtml
 // Public site (apps/site): static shell + modules, deployable separately from this workspace. It shares the import map so the CSP hash matches.
 const siteHtml = readFileSync(join(ROOT, 'apps/site/index.html'), 'utf8').replace('__IMPORTMAP__', () => importMap);
 const SITE_ROUTE = /^\/(?:create(?:\/[a-z0-9-]{1,41}){0,2}(?:\/brief)?|for\/[a-z]{1,20})\/?$/;
-const SITE_FILE = /^\/apps\/site\/(?:site\.css|app\.js|brief\.mjs|registry\.mjs|generation\.js|player\.js|ui\.js)$/;
+const SITE_FILE = /^\/apps\/site\/(?:site\.css|app\.js|brief\.mjs|registry\.mjs|generation\.js|player\.js|showcase\.js|ui\.js)$/;
 const CSP = [
   "default-src 'none'", `script-src 'self' 'wasm-unsafe-eval' 'sha256-${createHash('sha256').update(importMap.replace(/\r\n?/g, '\n')).digest('base64')}'`,
   "style-src 'self' 'unsafe-inline'", "img-src 'self' data: blob:", "media-src 'self' blob:", "connect-src 'self' blob:", // blob: lets the 3D adapter read textures embedded in a verified model
@@ -587,7 +588,17 @@ const SHOWCASE = [
 ];
 const showcaseVideo = (name) => inside(`local/advanced-showcase/${name}`) ?? (name.endsWith('.mp4') ? inside(`local/video/pro01/${name}`) : null);
 const listShowcase = () => SHOWCASE.filter(([, bundle]) => inside(`local/audio/export/${bundle}/lesson.ves`))
-  .map(([group, bundle, video, title]) => ({ group, bundle, title, video: video && showcaseVideo(`${video}.mp4`) ? `/showcase/${video}.mp4` : null }));
+  .map(([group, bundle, video, title]) => ({ group, bundle, title, seconds: showcaseSeconds(bundle), video: video && showcaseVideo(`${video}.mp4`) ? `/showcase/${video}.mp4` : null }));
+/** Lesson length in seconds for a showcase card, read once per file version from the compiled header; null if it cannot be decoded. */
+const secondsCache = new Map();
+function showcaseSeconds(bundle) {
+  const file = inside(`local/audio/export/${bundle}/lesson.ves`);
+  try {
+    const key = `${file}:${statSync(file).mtimeMs}`;
+    if (!secondsCache.has(key)) secondsCache.set(key, decodeLessonStrict(readFileSync(file)).metadata.durationTicks / 10);
+    return secondsCache.get(key);
+  } catch { return null; }
+}
 
 /** The locally generated review page and its videos (git-ignored). Fixed folder, bare file names only, byte ranges so a video can seek. */
 function serveShowcase(req, res, pathname) {

@@ -1,0 +1,88 @@
+// The video project and scene records shared by the Create steps, the storyboard, the visual recipes and export.
+// Pure data: no DOM, no network, no storage. This is private authoring state, never a lesson or wire format.
+// All text is untrusted and stays plain text.
+import { findTemplate, resolveSelection } from './registry.mjs';
+
+export const PROJECT_LIMITS = Object.freeze({ script: 12_000, blocks: 60, scenes: 12, layers: 10, sources: 20_000, text: 300, minSceneMs: 2000, maxSceneMs: 30_000, maxTotalMs: 180_000 });
+export const LAYER_ROLES = Object.freeze(['background', 'midground', 'subject', 'foreground', 'overlay']);
+export const MOTIONS = Object.freeze(['none', 'enter', 'drift', 'reveal', 'highlight', 'draw', 'camera-push']);
+
+/* eslint-disable-next-line no-control-regex */
+const clean = (v, n) => String(v ?? '').replace(/\r\n?/g, '\n').replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g, '').slice(0, n);
+const slug = (v, fallback) => (/^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$/.test(String(v ?? '')) ? String(v) : fallback);
+const clamp = (v, lo, hi, fallback) => (Number.isFinite(Number(v)) ? Math.max(lo, Math.min(hi, Math.round(Number(v)))) : fallback);
+const array = (v) => (Array.isArray(v) ? v : []);
+
+/** Sentence and paragraph blocks. Joined back together they equal the script exactly. */
+export function splitScript(script) {
+  const parts = String(script ?? '').split(/(?<=[.!?।]\s|\n)/).filter((p) => p !== '');
+  const blocks = [];
+  for (const part of parts) {
+    if (blocks.length && (!part.trim() || blocks.length === PROJECT_LIMITS.blocks)) blocks[blocks.length - 1].text += part;
+    else blocks.push({ id: `b${blocks.length + 1}`, text: part });
+  }
+  return blocks;
+}
+
+/** A reading-time estimate (about 150 words a minute), not a promise that narration will fit. */
+export function estimateMs(text) {
+  const words = String(text ?? '').trim().split(/\s+/).filter(Boolean).length;
+  return clamp(words * 400 + 600, PROJECT_LIMITS.minSceneMs, PROJECT_LIMITS.maxSceneMs, PROJECT_LIMITS.minSceneMs);
+}
+
+export function sanitizeScene(input, index) {
+  const s = input && typeof input === 'object' ? input : {};
+  return {
+    id: slug(s.id, `sc${index + 1}`),
+    blockIds: array(s.blockIds).map((b) => slug(b, null)).filter(Boolean).slice(0, PROJECT_LIMITS.blocks),
+    recipeId: slug(s.recipeId, 'beat'),
+    durationMs: clamp(s.durationMs, PROJECT_LIMITS.minSceneMs, PROJECT_LIMITS.maxSceneMs, 5000),
+    onScreenText: clean(s.onScreenText, PROJECT_LIMITS.text),
+    visualNote: clean(s.visualNote, PROJECT_LIMITS.text),
+    // Boxes are in thousandths of the frame, so one scene can be laid out again for another aspect.
+    layers: array(s.layers).slice(0, PROJECT_LIMITS.layers).map((l) => ({
+      role: LAYER_ROLES.includes(l?.role) ? l.role : 'subject',
+      assetId: slug(l?.assetId, null),
+      x: clamp(l?.x, -1000, 2000, 0), y: clamp(l?.y, -1000, 2000, 0), w: clamp(l?.w, 1, 2000, 200), h: clamp(l?.h, 1, 2000, 200),
+      motion: MOTIONS.includes(l?.motion) ? l.motion : 'none',
+    })),
+  };
+}
+
+export function newProject(templateId, id) {
+  const template = findTemplate(templateId);
+  if (!template) return null;
+  return sanitizeProject({ id, templateId });
+}
+
+/** Clamp stored or imported state. Unknown template returns null; an incompatible look falls back to the template default. */
+export function sanitizeProject(input) {
+  const p = input && typeof input === 'object' ? input : {};
+  const template = findTemplate(p.templateId);
+  if (!template) return null;
+  let sel = resolveSelection({ templateId: template.id, themeId: p.themeId, aspect: p.aspect, overrides: p.overrides });
+  if (!sel.ok) sel = resolveSelection({ templateId: template.id });
+  const script = clean(p.script, PROJECT_LIMITS.script);
+  const overrides = {};
+  for (const [k, v] of Object.entries(p.overrides ?? {})) if (Object.hasOwn(sel.tokens, k) && sel.tokens[k] === v) overrides[k] = v;
+  return {
+    v: 1,
+    id: slug(p.id, `p${Date.now().toString(36)}`),
+    revision: clamp(p.revision, 1, 1e9, 1),
+    title: clean(p.title, 120) || script.trim().split('\n')[0].slice(0, 70),
+    templateId: template.id, templateVersion: template.version,
+    themeId: sel.theme.id, themeVersion: sel.theme.version,
+    aspect: sel.format.id,
+    language: /^[a-z]{2}-[A-Z]{2}$/.test(p.language) ? p.language : 'en-IN',
+    scriptKind: p.scriptKind === 'notes' ? 'notes' : 'full',
+    originalScript: clean(p.originalScript, PROJECT_LIMITS.script) || script,
+    script,
+    sources: clean(p.sources, PROJECT_LIMITS.sources),
+    overrides,
+    scenes: array(p.scenes).slice(0, PROJECT_LIMITS.scenes).map(sanitizeScene),
+    compiled: p.compiled && Number.isInteger(p.compiled.revision) && typeof p.compiled.ref === 'string' ? { ref: p.compiled.ref.slice(0, 120), revision: p.compiled.revision } : null,
+  };
+}
+
+/** A compile or export belongs to one revision; anything older is outdated and never served as the latest. */
+export const isStale = (project) => !project.compiled || project.compiled.revision !== project.revision;

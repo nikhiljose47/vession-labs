@@ -1,3 +1,6 @@
+import { LOOKS } from './looks.mjs';
+export { LOOKS };
+
 // Public taxonomy for the Vession site: the ONE registry behind home cards, category and use-case pages,
 // search aliases, role shortcuts and guided-creation presets. Edit data here, never branch the UI per category.
 // Public names are independent of internal audience enums; AUDIENCES maps them (ADR-free: nothing here reaches the wire).
@@ -285,6 +288,69 @@ export const AUDIENCE_ENTRIES = Object.freeze([
   ['Agencies and business teams', 'business/product-promo'], ['News and explainer creators', 'content/news-explainer'],
 ]);
 
+// ---- Create video catalog (Creator 01 / C01B). Looks are data in looks.mjs. -----------------------------------------------------
+// Purpose, template (narrative), look (visual theme) and format are separate choices. Every template points at an
+// existing category/use, so older drafts and routes keep working. A look is `ready: false` until its recipe renders
+// real frames; the UI must label it a draft and never show a mock preview. Looks are not the authoring THEMES hints.
+
+export const PURPOSES = Object.freeze([
+  { id: 'creator', label: 'Creator', examples: 'Stories, news, history', goals: ['story', 'news', 'history'] },
+  { id: 'business', label: 'Business', examples: 'Product, sales, HR', goals: ['launch', 'sales', 'onboarding'] },
+  { id: 'education', label: 'Education', examples: 'Class, course', goals: ['lesson', 'course'] },
+]);
+
+export const FORMATS = Object.freeze([
+  { id: '16:9', label: 'YouTube video 16:9', view: [1280, 720] },
+  { id: '9:16', label: 'Shorts and Reels 9:16', view: [720, 1280] },
+]);
+
+const tpl = (id, purposeId, goalId, displayName, description, route, defaultThemeId, sceneRecipeIds, extra = {}) => Object.freeze({
+  id, version: 1, purposeIds: [purposeId], goalId, displayName, description, route, defaultThemeId,
+  excludedThemeIds: extra.excludedThemeIds ?? [], sceneRecipeIds, requiredSlots: ['script', ...(extra.required ?? [])],
+  optionalSlots: extra.optional ?? [], requiredCapabilities: [], previewAssetId: null,
+  defaults: Object.freeze({ aspect: '16:9', minutes: 0.75 }),
+});
+export const TEMPLATES = Object.freeze([
+  tpl('illustrated-story', 'creator', 'story', 'Illustrated story', 'A short story told with places and characters.', 'storytelling/animated-story', 'editorial-cartoon', ['hook', 'setting', 'action', 'consequence', 'closing']),
+  tpl('news-explainer', 'creator', 'news', 'News explainer', 'An event explained from the evidence you supply.', 'content/news-explainer', 'editorial-cartoon', ['event', 'context', 'evidence', 'conclusion'], { required: ['sources'], optional: ['map', 'timeline'] }),
+  tpl('history-explainer', 'creator', 'history', 'History explainer', 'Context, events in order and a takeaway.', 'storytelling/historical-story', 'editorial-cartoon', ['context', 'beat', 'takeaway'], { optional: ['sources', 'map', 'timeline'] }),
+  tpl('product-launch', 'business', 'launch', 'Product launch', 'Problem, product, benefit and call to action.', 'business/product-promo', 'product-showcase', ['problem', 'product', 'benefits', 'cta'], { optional: ['product', 'cta', 'logo'] }),
+  tpl('sales-explainer', 'business', 'sales', 'Sales explainer', 'Need, solution, example and next step.', 'business/customer-explainer', 'product-showcase', ['need', 'solution', 'example', 'next'], { optional: ['product', 'cta', 'chart'] }),
+  tpl('hr-onboarding', 'business', 'onboarding', 'HR onboarding', 'Welcome, steps, contacts and recap.', 'training/onboarding', 'editorial-cartoon', ['welcome', 'steps', 'contact', 'recap'], { optional: ['logo'] }),
+  tpl('class-lesson', 'education', 'lesson', 'Class lesson', 'Objective, explanation, worked example and recap.', 'education/classroom-lesson', 'whiteboard', ['objective', 'explanation', 'example', 'recap'], { optional: ['objective'] }),
+  tpl('course-explainer', 'education', 'course', 'Course explainer', 'Concept, steps, example and takeaway.', 'education/course-module', 'whiteboard', ['concept', 'steps', 'example', 'takeaway'], { optional: ['objective'] }),
+]);
+
+export const findTemplate = (id) => TEMPLATES.find((t) => t.id === id) ?? null;
+export const findLook = (id) => LOOKS.find((l) => l.id === id) ?? null;
+/** Compatibility is derived from the data, so a new look needs no change to a template or the editor. */
+export function isCompatible(template, look) {
+  return !!template && !!look && !template.excludedThemeIds.includes(look.id)
+    && (look.purposeIds === '*' || template.purposeIds.some((p) => look.purposeIds.includes(p)))
+    && template.requiredCapabilities.every((c) => look.providedCapabilities.includes(c));
+}
+export const looksFor = (templateId) => LOOKS.filter((l) => isCompatible(findTemplate(templateId), l));
+export const templatesFor = (purposeId) => TEMPLATES.filter((t) => t.purposeIds.includes(purposeId));
+export const templateForRoute = (catId, useId) => TEMPLATES.find((t) => t.route === `${catId}/${useId}`) ?? null;
+
+/**
+ * Resolve a selection into pinned versions and tokens. Precedence: look tokens, then user overrides (known token names
+ * with a #RRGGBB value only). Script and facts are never part of this. An invalid choice is reported, never swapped silently.
+ */
+export function resolveSelection({ templateId, themeId, aspect, overrides } = {}) {
+  const template = findTemplate(templateId);
+  if (!template) return { ok: false, diagnostics: ['Choose what you want to make.'] };
+  const theme = findLook(themeId ?? template.defaultThemeId);
+  const format = FORMATS.find((f) => f.id === (aspect ?? template.defaults.aspect));
+  const diagnostics = [];
+  if (!isCompatible(template, theme)) diagnostics.push(`That look is not available for ${template.displayName}. Use ${findLook(template.defaultThemeId).displayName} instead.`);
+  if (!format || (theme && !theme.supportedLayouts.includes(format.id))) diagnostics.push('That shape is not available for this look. Use 16:9 instead.');
+  if (diagnostics.length) return { ok: false, template, diagnostics };
+  const tokens = { ...theme.tokenSet };
+  for (const [k, v] of Object.entries(overrides ?? {})) if (Object.hasOwn(tokens, k) && /^#[0-9a-f]{6}$/i.test(v)) tokens[k] = v;
+  return { ok: true, template, theme, format, tokens, diagnostics };
+}
+
 // ---- lookups and validation --------------------------------------------------------------------
 
 export const findCategory = (id) => CATEGORIES.find((c) => c.id === id) ?? null;
@@ -324,6 +390,19 @@ export function validateRegistry() {
       if (u.output && !OUTPUTS.some((o) => o.id === u.output)) errors.push(`${c.id}/${u.id}: unknown output`);
       if (u.minutes && !DURATIONS.some((d) => d.id === u.minutes)) errors.push(`${c.id}/${u.id}: unsupported duration`);
     }
+  }
+  for (const t of TEMPLATES) {
+    const [c, u] = t.route.split('/');
+    if (!findUse(c, u)) errors.push(`template ${t.id}: unknown route ${t.route}`);
+    if (!isCompatible(t, findLook(t.defaultThemeId))) errors.push(`template ${t.id}: default look is not compatible`);
+    for (const p of t.purposeIds) if (!PURPOSES.some((x) => x.id === p && x.goals.includes(t.goalId))) errors.push(`template ${t.id}: unknown goal`);
+  }
+  const lookIds = new Set();
+  for (const l of LOOKS) {
+    if (!slug.test(l.id) || lookIds.has(l.id) || !Number.isInteger(l.version)) errors.push(`bad or duplicate look ${l.id}`);
+    lookIds.add(l.id);
+    for (const [k, v] of Object.entries(l.tokenSet)) if (!/^#[0-9a-f]{6}$/i.test(v)) errors.push(`look ${l.id}: bad token ${k}`);
+    for (const f of l.supportedLayouts) if (!FORMATS.some((x) => x.id === f)) errors.push(`look ${l.id}: unknown format ${f}`);
   }
   for (const r of ROLES) for (const p of r.picks) { const [c, u] = p.split('/'); if (!findUse(c, u)) errors.push(`role ${r.id}: unknown ${p}`); }
   for (const [, p] of AUDIENCE_ENTRIES) { const [c, u] = p.split('/'); if (!findUse(c, u)) errors.push(`audience entry: unknown ${p}`); }

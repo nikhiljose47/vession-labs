@@ -113,7 +113,6 @@ describe('playback controls', () => {
     lesson.metadata.durationTicks = 110;
     const { button, player } = setup(lesson);
     expect(button('Go to previous scene').disabled).toBe(true);
-    expect(button('Go back ten seconds').disabled).toBe(true);
     expect(button('Go to next scene').disabled).toBe(false);
 
     await player.seek(8);
@@ -122,9 +121,30 @@ describe('playback controls', () => {
     button('Go to next scene').click();
     expect(player.getState().currentSeconds).toBe(8);
 
-    await player.seek(11);
-    expect(button('Go forward ten seconds').disabled).toBe(true);
-    expect(button('Go back ten seconds').disabled).toBe(false);
+  });
+
+  it('shows the everyday buttons and keeps the rest in a collapsed Settings panel', () => {
+    const { button, host } = setup(oneScene([], 10));
+    for (const label of ['Go to previous scene', 'Play lesson', 'Go to next scene', 'Mute narration', 'Toggle full screen']) {
+      expect(button(label).closest('.vp-main')).not.toBeNull();
+    }
+    for (const label of ['Restart lesson', 'Go back ten seconds', 'Go forward ten seconds']) {
+      expect(host.querySelector(`button[aria-label="${label}"]`)).toBeNull();
+    }
+    const panel = host.querySelector<HTMLElement>('.vp-advanced')!;
+    expect(panel.hidden).toBe(true);
+    expect(panel.querySelector('select[aria-label="Playback speed"]')).not.toBeNull();
+    expect(panel.querySelector('button[aria-label="Zoom diagram in"]')).not.toBeNull();
+    const toggle = button('Show advanced settings');
+    toggle.click();
+    expect(panel.hidden).toBe(false);
+    expect(toggle.getAttribute('aria-expanded')).toBe('true');
+    expect(toggle.getAttribute('aria-label')).toBe('Hide advanced settings');
+    panel.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    expect(panel.hidden).toBe(true);
+    toggle.click();
+    host.ownerDocument.body.dispatchEvent(new Event('pointerdown', { bubbles: true }));
+    expect(panel.hidden).toBe(true);
   });
 
   it('emits one completion per full playback when replaying with Play', () => {

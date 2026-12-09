@@ -177,6 +177,8 @@ export async function verifyImageBytes(asset: IrLesson['assets'][number], string
 export interface PlayerSceneEvent { sceneId: number; sceneIndex: number }
 
 /** Native, framework-independent UI for one already-decoded lesson. */
+let advancedPanelCount = 0;
+
 export class VessionPlayer {
   private readonly instanceId = ++nextPlayerId;
   private readonly readingText: HTMLElement;
@@ -262,11 +264,11 @@ export class VessionPlayer {
   private readonly playButton: HTMLButtonElement;
   private readonly previousButton: HTMLButtonElement;
   private readonly nextButton: HTMLButtonElement;
-  private readonly backButton: HTMLButtonElement;
-  private readonly forwardButton: HTMLButtonElement;
   private readonly seekBar: HTMLInputElement;
   private readonly rateSelect: HTMLSelectElement;
   private readonly captionsToggle: HTMLInputElement;
+  private readonly advanced: HTMLDivElement;
+  private readonly onOutsidePointer: (event: Event) => void;
   private readonly timeLabel: HTMLElement;
   private readonly statusLabel: HTMLElement;
   private readonly caption: HTMLElement;
@@ -442,7 +444,6 @@ export class VessionPlayer {
     this.captionsToggle.type = 'checkbox';
     this.captionsToggle.checked = true;
     captionLabel.append(this.captionsToggle, host.ownerDocument.createTextNode(' Captions'));
-    this.root.append(captionLabel);
 
     this.transcript = this.createTranscript(options.transcriptOpen ?? false);
     this.root.append(this.transcript);
@@ -453,10 +454,7 @@ export class VessionPlayer {
     controls.setAttribute('aria-label', 'Playback controls');
 
     this.playButton = this.button('Play', 'Play lesson');
-    const restart = this.button('Restart', 'Restart lesson');
     this.previousButton = this.button('Previous scene', 'Go to previous scene');
-    this.backButton = this.button('−10 sec', 'Go back ten seconds');
-    this.forwardButton = this.button('+10 sec', 'Go forward ten seconds');
     this.nextButton = this.button('Next scene', 'Go to next scene');
     const resetCamera = this.button('Reset view', 'Reset camera view');
     const fullscreen = this.button('Full screen', 'Toggle full screen');
@@ -515,33 +513,69 @@ export class VessionPlayer {
     volume.min = '0'; volume.max = '1'; volume.step = '.05'; volume.value = '1';
     volume.setAttribute('aria-label', 'Narration volume');
     volume.addEventListener('input', () => this.narration.setVolume(Number(volume.value)));
+    const volumeLabel = host.ownerDocument.createElement('label');
+    volumeLabel.append(host.ownerDocument.createTextNode('Volume '), volume);
     const narrationStatus = host.ownerDocument.createElement('p');
     narrationStatus.setAttribute('role', 'status');
-    controls.append(this.previousButton, this.backButton, this.playButton, restart, this.forwardButton, this.nextButton, resetCamera, this.seekBar, this.timeLabel, rateLabel, fullscreen, voiceLabel, mute, volume);
+    // One shared layout for every host: timeline, the everyday buttons, and a collapsed "Settings" panel
+    // for the rest. Restart and the ten-second skips were removed (seek bar, arrow keys and Play-after-end cover them).
+    const group = (className: string, label: string): HTMLDivElement => {
+      const node = host.ownerDocument.createElement('div');
+      node.className = className;
+      node.setAttribute('role', 'group');
+      node.setAttribute('aria-label', label);
+      return node;
+    };
+    const timeline = group('vp-timeline', 'Timeline');
+    timeline.append(this.seekBar, this.timeLabel);
+    const main = group('vp-main', 'Playback');
+    const settings = this.button('Settings', 'Show advanced settings');
+    settings.setAttribute('aria-expanded', 'false');
+    this.advanced = group('vp-advanced', 'Advanced settings');
+    this.advanced.id = `vp-advanced-${++advancedPanelCount}`;
+    this.advanced.hidden = true;
+    settings.setAttribute('aria-controls', this.advanced.id);
+    const setOpen = (open: boolean): void => {
+      this.advanced.hidden = !open;
+      settings.setAttribute('aria-expanded', String(open));
+      settings.setAttribute('aria-label', open ? 'Hide advanced settings' : 'Show advanced settings');
+    };
+    settings.addEventListener('click', () => setOpen(this.advanced.hidden));
+    // A popup: Escape or a click outside the panel closes it; Escape returns focus to the Settings button.
+    this.advanced.addEventListener('keydown', (event) => {
+      if (event.key === 'Escape') { event.stopPropagation(); setOpen(false); settings.focus(); }
+    });
+    this.onOutsidePointer = (event: Event): void => {
+      if (this.advanced.hidden) return;
+      const target = event.target as Node | null;
+      if (target && !this.advanced.contains(target) && !settings.contains(target)) setOpen(false);
+    };
+    host.ownerDocument.addEventListener('pointerdown', this.onOutsidePointer);
+    main.append(this.previousButton, this.playButton, this.nextButton, mute, fullscreen, settings);
+    this.advanced.append(rateLabel, voiceLabel, volumeLabel, captionLabel, resetCamera);
+    for (const b of [this.previousButton, this.playButton, this.nextButton, mute, fullscreen, settings, resetCamera]) b.classList.add('vp-icon');
+    controls.append(timeline, main, this.advanced);
     this.root.append(narrationStatus);
     this.root.insertBefore(controls, this.stage);
     this.root.insertBefore(this.statusLabel, this.stage);
     host.append(this.root);
 
     this.playButton.addEventListener('click', this.onPlayClick);
-    restart.addEventListener('click', this.onRestart);
     this.previousButton.addEventListener('click', () => this.seekScene(-1));
     this.nextButton.addEventListener('click', () => this.seekScene(1));
-    this.backButton.addEventListener('click', () => this.seekRelative(-100));
-    this.forwardButton.addEventListener('click', () => this.seekRelative(100));
     fullscreen.addEventListener('click', this.onFullscreen);
     resetCamera.addEventListener('click', this.onCameraReset);
     const zoomIn = this.button('Zoom in', 'Zoom diagram in');
     const zoomOut = this.button('Zoom out', 'Zoom diagram out');
     zoomIn.addEventListener('click', () => this.zoomDiagram(1.25));
     zoomOut.addEventListener('click', () => this.zoomDiagram(.8));
-    controls.append(zoomOut, zoomIn);
+    this.advanced.append(zoomOut, zoomIn);
     this.disposePinch = installPinch(this.stage, ratio => this.zoomDiagram(ratio),
       () => !this.destroyed && !this.annotation?.active && this.controller.activeInteractionId === null && this.controller.status !== PlayerStatus.SEEKING,
       { by: (dx, dy) => this.panDiagram(dx, dy), available: () => this.zoomed() });
     if (options.annotation) {
       this.annotation = new AnnotationLayer(this.stage, (text, label) => this.button(text, label));
-      controls.append(...this.annotation.controls);
+      this.advanced.append(...this.annotation.controls);
     }
     this.captionsToggle.addEventListener('change', this.onCaptionsToggle);
     this.rateSelect.addEventListener('change', this.onRateChange);
@@ -673,6 +707,7 @@ export class VessionPlayer {
     if (!this.resizeObserver) this.window.removeEventListener('resize', this.drawCurrent);
     this.root.removeEventListener('keydown', this.onKeyDown);
     this.host.ownerDocument.removeEventListener('visibilitychange', this.onVisibilityChange);
+    this.host.ownerDocument.removeEventListener('pointerdown', this.onOutsidePointer);
     this.playButton.removeEventListener('click', this.onPlayClick);
     this.seekBar.removeEventListener('pointerdown', this.onSeekStart);
     this.seekBar.removeEventListener('pointerup', this.onSeekEnd);
@@ -1236,8 +1271,6 @@ export class VessionPlayer {
     const index = frame.branch ? this.controller.timeline.locate(frame.globalTick).entry.index : frame.sceneIndex;
     this.previousButton.disabled = index === 0;
     this.nextButton.disabled = index === this.controller.timeline.entries.length - 1;
-    this.backButton.disabled = frame.globalTick <= 0;
-    this.forwardButton.disabled = frame.globalTick >= frame.totalTicks;
     this.seekBar.setAttribute('aria-valuetext', `${formatTime(frame.globalTick)} of ${formatTime(frame.totalTicks)}`);
     this.timeLabel.textContent = `${formatTime(frame.globalTick)} / ${formatTime(frame.totalTicks)}`;
     this.updateCaption(frame);
@@ -2026,6 +2059,14 @@ export class VessionPlayer {
       .vession-player [aria-label="3D orientation controls"] label{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
       .vession-player [aria-label="3D orientation controls"] input{flex:1;min-width:80px;max-width:100%;min-height:44px;accent-color:#000}
       .vp-controls>*{min-width:0;max-width:100%}.vp-controls label{display:flex;flex-wrap:wrap;gap:4px}.vp-controls .vp-seek{min-width:80px}
+      .vp-controls{display:grid;gap:8px}.vp-timeline,.vp-main,.vp-advanced{display:flex;flex-wrap:wrap;align-items:center;gap:8px;min-width:0}
+      .vp-timeline .vp-seek{flex:1 1 200px}.vp-controls{position:relative}.vp-advanced{position:absolute;z-index:20;top:100%;right:0;max-width:min(420px,100%);padding:10px;background:#fff;color:#000;border:1px solid #222;border-radius:6px;box-shadow:0 6px 24px rgba(0,0,0,.25)}.vp-advanced[hidden]{display:none}
+      .vp-icon::before{display:inline-block;margin-right:6px}
+      .vp-icon[aria-label="Play lesson"]::before{content:"▶"}.vp-icon[aria-label="Pause lesson"]::before{content:"⏸"}
+      .vp-icon[aria-label="Go to previous scene"]::before{content:"⏮"}.vp-icon[aria-label="Go to next scene"]::before{content:"⏭"}
+      .vp-icon[aria-label="Toggle full screen"]::before{content:"⛶"}.vp-icon[aria-label="Reset camera view"]::before{content:"⌖"}
+      .vp-icon[aria-label="Mute narration"]::before{content:"🔊"}.vp-icon[aria-label="Mute narration"][aria-pressed="true"]::before{content:"🔇"}
+      .vp-icon[aria-controls]::before{content:"⚙"}
       @media(forced-colors:active){.vession-player :focus-visible{outline-color:Highlight}.vp-geometry svg{color:CanvasText}}
     `;
     return style;

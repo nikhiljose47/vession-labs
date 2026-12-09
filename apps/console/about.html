@@ -323,6 +323,9 @@
 
         <h3>Timeline</h3>
         <ol class="timeline">
+          <li><details><summary><time datetime="2026-12-09">2026-12-09</time> Shared player controls with a Settings panel</summary>
+            <p>The player package now lays out its own controls for every host (Console, Studio, demo, site): a timeline row, an everyday row (previous scene, play/pause, next scene, mute, full screen, Settings) with icons and visible labels, and a <strong>Settings</strong> popup (floats over the board; opens upward from the Console footer; Escape or a click outside closes it) holding speed, narration mode, volume, captions, reset view, zoom and drawing tools. Restart and the &minus;10/+10 second buttons were removed: the seek bar, the arrow keys and Play after the end cover them. The Console no longer regroups the controls itself, so no button shows as a blank placeholder.</p>
+            <p><strong>Limits.</strong> Unit tests in jsdom, plus a scripted check in headless Chrome of the Console player window at 1280 and 390 widths (popup position, Escape, click outside). Real pointer, touch devices and screen readers NOT RUN.</p></details></li>
           <li><details><summary><time datetime="2026-12-09">2026-12-09</time> Console home page lists the showcase and lessons</summary>
             <p>The home page now lists the demonstrations built on this computer, with their videos, and every saved lesson and sample, one per row with a Play button and a name filter. The first demonstration starts playing in an inline player at the top of the Showcase; <em>Play here</em> switches it and <em>Open</em> uses the full player window.</p>
             <p><strong>Limits.</strong> Browsers may block autoplay with sound until the page is clicked. Checked only by API calls after a server restart; not watched in a browser, no new tests.</p>

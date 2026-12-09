@@ -78,27 +78,14 @@ dialog.win::backdrop{background:rgba(15,25,45,.35)}
 /* Controls live in the dialog footer; icon-only buttons, labels in tooltips */
 .win-foot{flex-shrink:0;border-top:1px solid var(--border);background:var(--bg)}
 .win-foot:empty{display:none}
-.win-foot .vp-controls{margin:0;padding:6px 10px;display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center}
-.win-foot .pc-group{display:flex;align-items:center;gap:3px}
-.win-foot .pc-group:first-child{flex:1 1 100%}
-.win-foot .vp-seek{flex:1 1 200px;min-height:24px}
+.win-foot .vp-controls{margin:0;padding:6px 10px;gap:6px}
+/* Footer sits at the bottom, so the Settings popup opens upward. */
+.win-foot .vp-advanced{top:auto;bottom:100%;right:10px}
+.win-foot .vp-controls button{min-height:32px;padding:2px 10px;font-size:var(--fs-sm);border-radius:6px}
+.win-foot button[aria-label="Play lesson"],.win-foot button[aria-label="Pause lesson"]{background:var(--accent);color:#fff;border-color:var(--accent)}
 .win-foot .vp-controls label{margin:0;font-size:var(--fs-sm);display:flex;align-items:center;gap:4px}
 .win-foot .vp-controls select{min-height:28px;padding:1px 4px;font-size:var(--fs-sm);width:auto}
 .win-foot .vp-controls input[type=range]{min-height:24px}
-.win-foot .vp-controls button{width:32px;min-width:32px;min-height:32px;padding:0;font-size:0;line-height:1;border-radius:50%;display:inline-flex;align-items:center;justify-content:center}
-.win-foot .vp-controls button::before{font-size:var(--fs-lg);content:"•"}
-.win-foot button[aria-label="Play lesson"]::before{content:"▶"}
-.win-foot button[aria-label="Pause lesson"]::before{content:"⏸"}
-.win-foot button[aria-label="Restart lesson"]::before{content:"↺"}
-.win-foot button[aria-label="Go to previous scene"]::before{content:"⏮"}
-.win-foot button[aria-label="Go to next scene"]::before{content:"⏭"}
-.win-foot button[aria-label="Go back ten seconds"]::before{content:"⏪"}
-.win-foot button[aria-label="Go forward ten seconds"]::before{content:"⏩"}
-.win-foot button[aria-label="Reset camera view"]::before{content:"⌖"}
-.win-foot button[aria-label="Toggle full screen"]::before{content:"⛶"}
-.win-foot button[aria-label="Mute narration"]::before{content:"🔊"}
-.win-foot button[aria-label="Mute narration"][aria-pressed="true"]::before{content:"🔇"}
-.win-foot button[aria-label="Play lesson"],.win-foot button[aria-label="Pause lesson"]{background:var(--accent);color:#fff;border-color:var(--accent);width:38px;min-width:38px;min-height:38px}
 .win-tools button{min-height:26px;padding:2px 8px;font-size:var(--fs-sm)}
 .win-tools .gl{display:none}
 .dlg-status{padding:4px 12px;border-top:1px solid var(--border);font-size:var(--fs-sm);font-weight:600;flex-shrink:0;background:var(--bg);min-height:24px}

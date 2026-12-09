@@ -128,32 +128,9 @@ dialog.addEventListener('close', () => {
  * moved, not copied, so every listener the player attached keeps working. Purely presentational.
  */
 function groupPlayerControls() {
+  // The shared player lays out its own controls (timeline, main buttons, Settings panel); only move them into the footer.
   const controls = $('player').querySelector('.vp-controls');
-  if (!controls || controls.dataset.grouped) return;
-  controls.dataset.grouped = '1';
-  const kids = [...controls.children];
-  const byText = (t) => kids.find((k) => k.tagName === 'BUTTON' && k.textContent === t);
-  const seek = controls.querySelector('.vp-seek');
-  const time = controls.querySelector('.vp-time');
-  const speed = controls.querySelector('.vp-rate-label');
-  const voice = kids.find((k) => k.tagName === 'LABEL' && k !== speed);
-  const rest = kids.filter((k) => k.tagName === 'INPUT' && k.type === 'range' && k !== seek);
-  const mute = kids.find((k) => k.tagName === 'BUTTON' && /^(Mute|Unmute)/.test(k.textContent));
-  const make = (name, nodes) => {
-    const g = document.createElement('div');
-    g.className = 'pc-group';
-    g.setAttribute('role', 'group');
-    g.setAttribute('aria-label', name);
-    g.append(...nodes.filter(Boolean));
-    return g;
-  };
-  controls.replaceChildren(
-    make('Timeline', [seek, time]),
-    make('Playback', [byText('Previous scene'), byText('−10 sec'), byText('Play') ?? kids.find((k) => k.tagName === 'BUTTON' && /^(Play|Pause)/.test(k.textContent)), byText('Restart'), byText('+10 sec'), byText('Next scene')]),
-    make('View', [speed, byText('Reset view'), byText('Full screen')]),
-    make('Narration', [voice, mute, ...rest]),
-  );
-  // Footer: the controls live in the dialog footer, not over the board. Moved, so listeners survive.
+  if (!controls) return;
   $('win-foot').replaceChildren(controls);
 }
 function clearPreview() {

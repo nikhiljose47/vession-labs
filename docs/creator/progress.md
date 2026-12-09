@@ -40,7 +40,16 @@ Status: PASS for code and lint; no UI uses it yet.
 
 Parallel ownership (file names are already allowed in `SITE_FILE`): UI shell C02A/B owns `app.js`, `brief.mjs`, `site.css`;
 plan logic C03A owns `storyboard.mjs`, `generation.js`; recipes C03B owns `recipes.mjs`, then `editor.js`; export C04A owns
-`video.js` and `server.mjs`. Only the UI shell edits `app.js` until the wiring pass.
+`video.js` and `server.mjs`. Only the UI shell edits `app.js`, `create.js` and `drafts.mjs` until the wiring pass.
+
+## C02A and C02B — script-first screens (2026-12-10)
+
+`create.js`, `drafts.mjs`, route `/create/video`. Blocks keep stable ids (`reblock`). `project.mjs` gained `blocks`,
+`details`, `minutes`. Evidence: lint; scripted headless Chrome walk (choose goal, paste, 9:16, whiteboard, edit a part,
+reload, resume list, 360 px with no overflow, old wizard opens, no page errors). Keyboard-only walk, zoom, screen readers
+and real devices: NOT RUN. Automated tests: owed. Status: PASS for the walk; PARTIAL for accessibility.
+
+Steps 4 and 5 and scene pictures wait for C03A, C03B and C04A; the wiring pass edits `create.js`.
 
 ## Adding looks and templates
 

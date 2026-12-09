@@ -5,6 +5,7 @@ import { findTemplate, resolveSelection } from './registry.mjs';
 
 export const PROJECT_LIMITS = Object.freeze({ script: 12_000, blocks: 60, scenes: 12, layers: 10, sources: 20_000, text: 300, minSceneMs: 2000, maxSceneMs: 30_000, maxTotalMs: 180_000 });
 export const LAYER_ROLES = Object.freeze(['background', 'midground', 'subject', 'foreground', 'overlay']);
+export const DETAIL_FIELDS = Object.freeze(['audience', 'objective', 'offer', 'cta']);
 export const MOTIONS = Object.freeze(['none', 'enter', 'drift', 'reveal', 'highlight', 'draw', 'camera-push']);
 
 /* eslint-disable-next-line no-control-regex */
@@ -23,6 +24,34 @@ export function splitScript(script) {
   }
   return blocks;
 }
+
+/** Re-split an edited script, keeping the id (and first wording) of every block that did not move or change. */
+export function reblock(script, previous = []) {
+  const old = array(previous).map((b) => ({ id: slug(b?.id, null), text: clean(b?.text, PROJECT_LIMITS.script), original: clean(b?.original, PROJECT_LIMITS.script) })).filter((b) => b.id);
+  const next = splitScript(script);
+  const taken = new Set();
+  const match = next.map((n, i) => {
+    const hit = (old[i]?.text === n.text && !taken.has(old[i].id)) ? old[i] : old.find((o) => o.text === n.text && !taken.has(o.id));
+    if (hit) taken.add(hit.id);
+    return hit ?? null;
+  });
+  let serial = old.reduce((m, o) => Math.max(m, Number(o.id.slice(1)) || 0), 0);
+  return next.map((n, i) => {
+    const hit = match[i] ?? (old.length === next.length && old[i] && !taken.has(old[i].id) ? old[i] : null);
+    if (hit) taken.add(hit.id);
+    return { id: hit?.id ?? `b${serial += 1}`, text: n.text, original: hit?.original || n.text };
+  });
+}
+
+/** The script the blocks spell out. Blocks that already match are kept as they are. */
+function blocksFor(script, blocks) {
+  const kept = array(blocks).slice(0, PROJECT_LIMITS.blocks);
+  const valid = kept.length > 0 && kept.every((b) => slug(b?.id, null) && typeof b.text === 'string') && kept.map((b) => b.text).join('') === script;
+  return valid ? kept.map((b) => ({ id: b.id, text: b.text, original: clean(b.original, PROJECT_LIMITS.script) || b.text })) : reblock(script, blocks);
+}
+
+/** Display title: the author's own, else the first line of the script. */
+export const titleOf = (project) => project.title || project.script.trim().split('\n')[0].slice(0, 70) || 'Untitled video';
 
 /** A reading-time estimate (about 150 words a minute), not a promise that narration will fit. */
 export function estimateMs(text) {
@@ -69,16 +98,19 @@ export function sanitizeProject(input) {
     v: 1,
     id: slug(p.id, `p${Date.now().toString(36)}`),
     revision: clamp(p.revision, 1, 1e9, 1),
-    title: clean(p.title, 120) || script.trim().split('\n')[0].slice(0, 70),
+    title: clean(p.title, 120),
     templateId: template.id, templateVersion: template.version,
     themeId: sel.theme.id, themeVersion: sel.theme.version,
     aspect: sel.format.id,
     language: /^[a-z]{2}-[A-Z]{2}$/.test(p.language) ? p.language : 'en-IN',
     scriptKind: p.scriptKind === 'notes' ? 'notes' : 'full',
-    originalScript: clean(p.originalScript, PROJECT_LIMITS.script) || script,
+    originalScript: clean(p.originalScript, PROJECT_LIMITS.script),
     script,
+    blocks: blocksFor(script, p.blocks),
     sources: clean(p.sources, PROJECT_LIMITS.sources),
     overrides,
+    details: Object.fromEntries(DETAIL_FIELDS.map((k) => [k, clean(p.details?.[k], PROJECT_LIMITS.text)])),
+    minutes: clamp(Number(p.minutes) * 60, 15, PROJECT_LIMITS.maxTotalMs / 1000, template.defaults.minutes * 60) / 60,
     scenes: array(p.scenes).slice(0, PROJECT_LIMITS.scenes).map(sanitizeScene),
     compiled: p.compiled && Number.isInteger(p.compiled.revision) && typeof p.compiled.ref === 'string' ? { ref: p.compiled.ref.slice(0, 120), revision: p.compiled.revision } : null,
   };

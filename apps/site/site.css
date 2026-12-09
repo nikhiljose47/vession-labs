@@ -213,3 +213,19 @@ pre.out { white-space: pre-wrap; background: var(--soft); padding: 14px; border-
 .starters li:nth-child(3) .card { background: #faf2e8; border-color: #e6dccc; }
 .home #examples { background: #f6f7f8; }
 @media (min-width: 1001px) { .home .steps { grid-template-columns: repeat(3, 1fr); } }
+
+/* script-first video Create (Creator 01) */
+.choices { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 12px; }
+.choices label { margin: 0; display: flex; gap: 10px; align-items: flex-start; min-height: 48px; padding: 14px; border: 1.5px solid var(--line); border-radius: var(--radius); cursor: pointer; }
+.choices label:has(input:checked) { border-color: var(--ink); box-shadow: 0 0 0 1px var(--ink); }
+.choices label:focus-within { outline: 3px solid var(--focus); outline-offset: 2px; }
+.choices input { width: 20px; height: 20px; margin: 2px 0 0; flex: none; }
+.choices small { display: block; font-weight: 400; color: var(--muted); }
+fieldset.plain { border: 0; padding: 0; margin: 0; min-width: 0; } fieldset.plain legend { font-weight: 600; font-size: .95rem; margin: 18px 0 8px; padding: 0; }
+.lookframe { border: 1.5px solid var(--ink); border-radius: var(--radius); display: grid; place-items: center; text-align: center; padding: 24px; overflow: hidden; overflow-wrap: anywhere; margin: 0 auto; width: 100%; }
+.lookframe.wide { aspect-ratio: 16 / 9; max-width: 640px; } .lookframe.tall { aspect-ratio: 9 / 16; max-width: 200px; }
+.lookframe strong { font-size: 1.4rem; line-height: 1.2; } .lookframe span { display: block; width: 72px; height: 8px; border-radius: 4px; margin: 14px auto 0; }
+.compare { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px; }
+.drafts { list-style: none; padding: 0; margin: 0 0 24px; display: grid; gap: 8px; }
+.drafts li { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; border: 1.5px solid var(--line); border-radius: var(--radius); padding: 12px 14px; }
+.drafts li > div { flex: 1; min-width: 180px; }

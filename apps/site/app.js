@@ -1,12 +1,13 @@
 /* global document, window, history, location, sessionStorage, navigator, queueMicrotask, URLSearchParams, Blob, URL */
 // Vession public site: router, home, category and use-case pages, role pages and the guided creation wizard.
 // All content comes from registry.mjs; all visitor and AI text is written with textContent only.
-import { AUDIENCES, AUDIENCE_ENTRIES, CATEGORIES, DURATIONS, FAMILIES, LANGUAGES, NARRATIONS, OUTPUTS, ROLES, THEMES, allUses, findCategory, findUse, pathFor, searchCategories } from './registry.mjs';
+import { AUDIENCES, AUDIENCE_ENTRIES, CATEGORIES, DURATIONS, FAMILIES, LANGUAGES, NARRATIONS, OUTPUTS, ROLES, THEMES, allUses, findCategory, findUse, pathFor, searchCategories, templateForRoute } from './registry.mjs';
 import { LIMITS, SOURCE_FILE_MAX_BYTES, SOURCE_FILE_TYPES, newDraft, outlineChecks, outlineIsReady, outlineTotal, sanitizeDraft, sanitizeOutline, starterOutline, stepErrors } from './brief.mjs';
 import { PROVIDERS, api, providerById } from './generation.js';
 import { playBundle, playBytes, stopPlayer } from './player.js';
 import { chordIllustration, h, icon, mark, toast } from './ui.js';
 import { showcaseSection } from './showcase.js';
+import { viewVideo } from './create.js';
 
 const $ = (id) => document.getElementById(id);
 const main = $('main');
@@ -57,6 +58,7 @@ function parse(path) {
   if (m[0] === 'for' && m.length === 2) return { view: 'role', role: m[1] };
   if (m[0] === 'create') {
     if (m.length === 1) return { view: 'index' };
+    if (m[1] === 'video' && m.length === 2) return { view: 'video' };
     if (m[1] === 'brief' && m.length === 2) return { view: 'picker' };
     if (m.length === 2) return { view: 'category', cat: m[1] };
     if (m.length === 3) return { view: 'use', cat: m[1], use: m[2] };
@@ -90,7 +92,7 @@ async function render({ keepScroll = false } = {}) {
   const token = ++renderToken; stopPlayer();
   const route = parse(location.pathname);
   main.replaceChildren();
-  const views = { home: viewHome, index: viewIndex, picker: viewPicker, category: viewCategory, use: viewUse, role: viewRole, wizard: viewWizard, notfound: viewNotFound };
+  const views = { home: viewHome, index: viewIndex, picker: viewPicker, category: viewCategory, use: viewUse, role: viewRole, wizard: viewWizard, video: () => viewVideo({ go, announce }), notfound: viewNotFound };
   const node = await views[route.view](route, token);
   if (token !== renderToken || !node) return;
   main.replaceChildren(node);
@@ -173,7 +175,8 @@ function viewHome() {
         go(query ? '/create?q=' + encodeURIComponent(query) : '/create');
       } }, h('label', { class: 'sr', for: 'intent', text: 'Search lesson and explainer templates' }), intent,
       h('button', { class: 'btn primary', type: 'submit' }, 'Find templates')),
-      h('a', { class: 'blank-link', href: '/create/brief', text: 'Start with your own idea →' })),
+      h('a', { class: 'blank-link', href: '/create/brief', text: 'Start with your own idea →' }), ' ',
+      h('a', { class: 'blank-link', href: '/create/video', text: 'Make a video from your script →' })),
     h('figure', { class: 'stage' }, h('div', { class: 'stage-body' }, chordIllustration()),
       h('figcaption', { class: 'stage-foot' }, h('span', {}, h('strong', { text: 'Inside a circle' }), ' · Finding the midpoint of a chord'),
         h('a', { href: '/#examples', text: 'Watch examples ↓' })))));
@@ -212,6 +215,7 @@ function viewIndex() {
   input.addEventListener('input', () => { history.replaceState({}, '', input.value.trim() ? `/create?q=${encodeURIComponent(input.value.trim())}` : '/create'); draw(); });
   draw();
   return h('div', { class: 'page' }, h('div', { class: 'wrap' }, crumbs([{ text: 'Home', href: '/' }, { text: 'Use cases' }]), pageHead('What are you creating today?', 'Choose a use case. We’ll guide you through the details.'),
+    h('div', { class: 'note' }, h('p', { style: 'margin:0' }, 'Have a script or an idea for a video? ', h('a', { href: '/create/video', text: 'Start with your script' }), '.')),
     h('label', { for: 'q', class: 'sr', text: 'Search use cases' }), input, info, h('div', { style: 'height:20px' }), list,
     h('p', { style: 'margin-top:28px' }, h('a', { class: 'btn', href: '/create/brief', text: 'Start from a blank brief' }))));
 }
@@ -267,7 +271,8 @@ function viewUse({ cat, use }) {
       `Output: ${OUTPUTS.find((o) => o.id === (u.output ?? 'lesson')).label}`].map((t) => h('li', { text: t }))), h('p', { class: 'small muted', text: 'You can change everything before anything is made.' })),
     h('div', { class: 'panel' }, h('h3', { text: 'What you’ll need' }), h('ul', { class: 'list' }, ['A title and your goal', ...fam.questions.map((q) => q.label.replace(/\s*\(.*\)$/, '')), ...(fam.needsSource ? ['Source text you supply (required)'] : ['Source material (optional)'])].map((t) => h('li', { text: t })))),
     h('div', { class: 'panel' }, h('h3', { text: 'Supported formats' }), h('ul', { class: 'list' }, OUTPUTS.map((o) => h('li', { text: `${o.label}${o.native ? '' : ' (via workspace)'}` })))),
-    h('a', { class: 'btn primary', style: 'width:100%', href: brief, text: 'Use this template' })))));
+    h('a', { class: 'btn primary', style: 'width:100%', href: brief, text: 'Use this template' }),
+      templateForRoute(cat, use) ? h('a', { class: 'btn', style: 'width:100%;margin-top:10px', href: `/create/video?template=${templateForRoute(cat, use).id}`, text: 'Make a video from a script' }) : null))));
 }
 function viewRole({ role }) {
   const r = ROLES.find((x) => x.id === role); if (!r) return viewNotFound({}, 0, 'That role page does not exist.');

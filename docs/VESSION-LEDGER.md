@@ -366,3 +366,6 @@ command the same hinge. Action records are drafts (`knowledge/machines/pro01-act
 
 **2026-12-09 — PA04 materials (experimental, ADR 0124, branch `pro-c`).** Cotton ≤ 1.10 (worst 1.098, `tools/quality/cloth-proof.mjs`). Workshop `--only towel --materials` (`pro-c-materials`):
 cotton and elastic cloth, spray, flame and dust together; RTX 2050 1287×719 frame p95 33.4 ms (at the 30 FPS limit), seek median ≈ 0.8 s. Illustrations, not CFD. NOT RUN: other devices, human review.
+
+## PA05 Data (2026-12-09, experimental, branch `pro-data`)
+Daily contribution workflow in Intelligence Studio (ADR 0125, guide `docs/pro/data-daily-guide.md`). PASS: build, `pro05-data-proof.mjs` (approvals simulated), 68 existing intelligence tests, eslint on touched folders. NOT RUN: full `npm run check`, new tests, manual UI use, a real reviewer, a provider.

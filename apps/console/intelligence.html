@@ -21,6 +21,16 @@ section{min-width:0;overflow-x:auto}h3{margin-bottom:4px}
 <header><h1 style="margin:0;font-size:1.2rem">Intelligence Studio</h1></header>
 <div class="warn" role="note"><strong>Local developer mode.</strong> There is no authentication: the identity below is a development convenience, not access control. Storage is a temporary local file. Nothing is deployed or sent to any provider.</div>
 <main>
+<section aria-labelledby="h-today" style="grid-column:1/-1"><h2 id="h-today">Today</h2>
+<p id="hm-store" role="status"></p>
+<p><button id="hm-next" type="button" style="font-weight:700;font-size:1.1rem">Next contribution</button> <span id="hm-nexttext" role="status">Loading…</span></p>
+<p id="hm-counts"></p>
+<table><thead><tr><th>Family</th><th>Records</th><th>Missing</th><th>Add</th></tr></thead><tbody id="hm-fam"></tbody></table>
+<h3>My queue</h3><div id="hm-queue"></div>
+<h3>Corrections awaiting review</h3><div id="hm-corr"></div>
+<details><summary>Search and reuse history</summary><pre id="hm-hist">None yet.</pre></details>
+<button id="hm-measure" type="button">Run the fixed prompt set</button><button id="hm-backup" type="button">Back up now (owner)</button><button id="hm-snap" type="button">Download training-cleared snapshot (owner)</button>
+<pre id="hm-out" aria-live="polite">Nothing run.</pre></section>
 <section aria-labelledby="h-id"><h2 id="h-id">Acting as</h2>
 <label for="actor">Name</label><input id="actor" value="alice" autocomplete="off">
 <label for="roles">Roles (comma separated: owner, contributor, reviewer, publisher, evaluator, public)</label><input id="roles" value="contributor">
@@ -51,6 +61,8 @@ section{min-width:0;overflow-x:auto}h3{margin-bottom:4px}
 <label for="caps">Required capabilities (comma separated, e.g. core2d, math)</label><input id="caps" value="core2d">
 <label for="fact">Fact status</label><select id="fact"><option>illustrative</option><option>physical-fact</option><option>unknown</option></select>
 <label for="parts">Parts and anchor roles (partId:role, comma separated)</label><input id="parts" placeholder="axle:axle, tooth:graspSurface">
+<label for="pt-id">Add a part or anchor</label><input id="pt-id" placeholder="part id, e.g. handle"><select id="pt-role" aria-label="Part role"><option>graspSurface</option><option>anchor</option><option>axle</option><option>support</option><option>collisionProxy</option></select><button id="pt-add" type="button">Add part</button>
+<label for="rl-target">Add a relationship</label><select id="rl-type" aria-label="Relationship type"><option>supportsAction</option><option>actsOn</option><option>usesMaterial</option><option>constrainedBy</option><option>locatedIn</option><option>hasComponent</option><option>derivedFrom</option><option>teaches</option></select><input id="rl-target" placeholder="target id@revision, e.g. door-action@1"><button id="rl-add" type="button">Add relationship</button>
 <label for="rels">Relationships (one per line: type targetId@revision, e.g. partOf bicycle@1; types: partOf, usesMaterial, supportsAction, actsOn, constrainedBy, locatedIn, derivedFrom, teaches, corrects)</label><textarea id="rels" rows="2"></textarea>
 <label for="summary">Summary (plain text)</label><textarea id="summary" rows="3"></textarea>
 <label for="props">Physical properties (one per line: name value unit, e.g. mass 2 kg; units m cm mm kg g s ms rad deg N Pa m/s m/s2 unitless)</label><textarea id="props" rows="2"></textarea>
@@ -121,6 +133,8 @@ section{min-width:0;overflow-x:auto}h3{margin-bottom:4px}
 <h3>Revisions</h3><div id="revs"></div>
 <h3>Report a correction</h3>
 <label for="cfail">What failed (observed in generation or playback)</label><input id="cfail">
+<label for="cbefore">Before: what the record or lesson did</label><input id="cbefore" maxlength="900">
+<label for="cafter">After: what it should do instead</label><input id="cafter" maxlength="900">
 <label for="cclass">Error class</label><select id="cclass"><option>geometry</option><option>motion</option><option>rights</option><option>layout</option><option>scientific</option><option selected>unsupported</option><option>performance</option></select>
 <label for="ckind">Correction kind</label><select id="ckind"><option value="factual">factual (something was wrong)</option><option value="preference">preference (a better choice)</option></select>
 <details><summary>More detail (optional; plain text, no links or code)</summary>

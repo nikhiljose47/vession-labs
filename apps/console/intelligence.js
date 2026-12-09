@@ -7,7 +7,7 @@ const actor = () => `${$('actor').value.trim() || 'anonymous'}:${$('roles').valu
 async function api(path, body) {
   const r = await fetch('/api/intel' + path, { method: body ? 'POST' : 'GET', headers: { [header]: token, 'x-dev-actor': actor(), ...($('idtoken') && $('idtoken').value.trim() ? { authorization: 'Bearer ' + $('idtoken').value.trim() } : {}), 'content-type': 'application/json' }, body: body ? JSON.stringify(body) : undefined });
   const j = await r.json();
-  if (!r.ok) throw new Error(j.error || r.statusText);
+  if (!r.ok) throw new Error((j.error || r.statusText) + (j.fixes && j.fixes.length ? ' | How to fix: ' + j.fixes.join('; ') : ''));
   return j;
 }
 const text = (el, s) => { el.textContent = s; };
@@ -39,7 +39,7 @@ function fillRig(c) {
   $('rg-dims').value = Object.entries(c.referenceDimensions || {}).map(([n, v]) => n + ' ' + v).join('\n'); $('rg-min').value = c.minScale ?? 1; $('rg-max').value = c.maxScale ?? 1;
   $('rg-profiles').value = (c.retargetProfiles || []).map((p) => [p.profileId, p.targetFamily, p.targetRevision, p.targetHierarchy, p.targetRestPose, p.minScale, p.maxScale].join(' ')).join('\n');
 }
-const EXPERT = ['kind', 'aliases', 'domain', 'caps', 'fact', 'rels', 'props', 'expl', 'privonly', 'providers'];
+const EXPERT = ['aliases', 'domain', 'caps', 'fact', 'props', 'expl', 'privonly', 'providers'];
 function applyMode() {
   const guided = $('edmode').value === 'guided';
   for (const id of EXPERT) { const el = $(id); const label = el.closest('label') || document.querySelector(`label[for="${id}"]`); el.hidden = guided; if (label) label.hidden = guided; }
@@ -176,7 +176,7 @@ async function save(submit) {
   if (submit && !(risk.application && risk.consequence)) { text(msg, 'Before submitting, say what the record will be used for and what happens if it is wrong.'); return; }
   try {
     const v = await api('/validate', { record: rec });
-    if (v.errors.length) { text(msg, v.errors.join('\n')); return; }
+    if (v.errors.length) { text(msg, [...v.errors, ...(v.fixes || []).map((f) => 'How to fix: ' + f)].join('\n')); return; }
     const key = `${rec.recordId}@${rec.revision}`;
     let existing = null; try { existing = await api('/record?key=' + encodeURIComponent(key)); } catch { /* new record */ }
     if (existing) await api('/update', { key, patch: { action: null, compatibility: null, ...rec }, expectedVersion: existing.version, rights: rights() });
@@ -335,6 +335,7 @@ async function dataset() {
   } catch (e) { text($('dssum'), e.message); }
 }
 (async () => {
+  for (const id of ['actor', 'roles']) { const v = window.localStorage.getItem('intel-' + id); if (v) $(id).value = v; }
   const st = await api('/status').catch((e) => { text($('edmsg'), e.message); return null; });
   if (!st) return;
   for (const k of st.kinds) { const o = document.createElement('option'); o.textContent = k; $('kind').append(o); }
@@ -411,7 +412,7 @@ async function dataset() {
   $('newrec').onclick = resetForm;
   const dupCheck = async () => { try { const r = await api('/duplicates', { name: $('name').value, aliases: csv($('aliases').value), recordId: $('rid').value.trim() }); const found = [...r.candidates.map((c) => `${c.key}${c.name ? ' "' + c.name + '"' : ''} [${c.state}]`), ...r.similar.filter((x) => !r.candidates.some((c) => c.key === x.key)).map((x) => `${x.key} "${x.name}" (${x.why})`)]; text($('dups'), found.length ? 'Possible duplicates: ' + found.join('; ') + ' — open one and start a revision instead if it is the same thing.' : ''); } catch { /* advisory only */ } };
   $('name').onblur = dupCheck; $('aliases').onblur = dupCheck;
-  $('corr').onclick = async () => { try { if (!current) throw new Error('open a record first'); const v = (id) => $(id).value.trim(); const r = await api('/correction', { targetKey: current.key, failure: v('cfail'), errorClass: $('cclass').value, reason: v('reason'), correctionKind: $('ckind').value, category: v('ccat'), reproduction: v('crepro'), metric: v('cmetric'), compilerVersion: v('ccomp'), runtimeVersion: v('crun'), correctedKey: v('cfixed'), invalidArtifactSha256: v('csha'), requestText: v('creq') }); for (const id of ['cfail', 'ccat', 'crepro', 'cmetric', 'ccomp', 'crun', 'cfixed', 'csha', 'creq']) $(id).value = ''; await dash(); await open(r.key); await corrections(); } catch (e) { text($('rvmsg'), e.message); } };
+  $('corr').onclick = async () => { try { if (!current) throw new Error('open a record first'); const v = (id) => $(id).value.trim(); const r = await api('/correction', { targetKey: current.key, failure: v('cfail'), errorClass: $('cclass').value, reason: v('reason'), before: v('cbefore'), after: v('cafter'), correctionKind: $('ckind').value, category: v('ccat'), reproduction: v('crepro'), metric: v('cmetric'), compilerVersion: v('ccomp'), runtimeVersion: v('crun'), correctedKey: v('cfixed'), invalidArtifactSha256: v('csha'), requestText: v('creq') }); for (const id of ['cbefore', 'cafter', 'cfail', 'ccat', 'crepro', 'cmetric', 'ccomp', 'crun', 'cfixed', 'csha', 'creq']) $(id).value = ''; await dash(); await open(r.key); await corrections(); } catch (e) { text($('rvmsg'), e.message); } };
   $('saveroster').onclick = async () => { try { const r = await api('/users', { roster: JSON.parse($('roster').value || '{}') }); text($('usmsg'), 'Saved roster for ' + Object.keys(r.roster).join(', ')); } catch (e) { text($('usmsg'), e.message); } };
   $('refresh').onclick = dash; $('save').onclick = () => save(false); $('submit').onclick = () => save(true);
   $('gen').onclick = async () => { try { const g = await api('/generate', { text: $('gtext').value, mode: $('gmode').value, use: 'external-provider' }); text($('gout'), (g.gaps && g.gaps.length ? 'GAPS:' + String.fromCharCode(10) + '- ' + g.gaps.join(String.fromCharCode(10) + '- ') + String.fromCharCode(10, 10) : '') + `Profile: ${g.profile} (${g.reason})${g.fallback ? '\nNote: ' + g.fallback : ''}\nIncluded snippets: ${g.included.map((i) => i.recordId + '@' + i.revision).join(', ') || 'none'}\n${g.providerCall}\n\n${g.prompt}`); window.lastPrompt = g.prompt; window.lastPromptSha = g.promptSha256; } catch (e) { text($('gout'), e.message); } };
@@ -488,5 +489,48 @@ async function dataset() {
   $('met').onclick = async () => { try { const m = await api('/metrics'); text($('metout'), 'Approved unique records: ' + m.approvedUniqueRecords + NL2 + 'Correction rate: ' + (m.correctionRate ?? 'n/a') + NL2 + 'Backlog: ' + JSON.stringify(m.backlog) + NL2 + 'Reuse (selections logged): ' + m.reuse.total + ' ' + JSON.stringify(m.reuse.top) + NL2 + m.note); } catch (e) { text($('metout'), e.message); } };
   $('copy').onclick = () => navigator.clipboard?.writeText(window.lastPrompt || '');
   $('refresh').addEventListener('click', assets); $('refresh').addEventListener('click', myWork);
-  await dash(); await assets(); await browse(); await myWork();
+  for (const id of ['actor', 'roles']) $(id).addEventListener('change', () => window.localStorage.setItem('intel-' + id, $(id).value));
+  const append = (id, value, sep) => { $(id).value = $(id).value.trim() ? $(id).value.trim() + sep + value : value; };
+  $('pt-add').onclick = () => { const p = $('pt-id').value.trim(); if (p) { append('parts', p + ':' + $('pt-role').value, ', '); $('pt-id').value = ''; } };
+  $('rl-add').onclick = () => { const t = $('rl-target').value.trim(); if (t) { append('rels', $('rl-type').value + ' ' + t, '\n'); $('rl-target').value = ''; } };
+  $('hm-measure').onclick = () => say('hm-out', async () => { const m = await api('/measure'); return [`Data: ${m.data}. Provider: ${m.provider}`, `Relevant first result: ${m.relevant} of ${m.of}. Provenance and rights on every result: ${m.provenanceCovered} of ${m.of}.`, ...m.results.map((r) => `  ${r.family}: ${r.relevant ? 'relevant' : 'MISS'} [${r.selected.join(', ') || 'nothing retrieved'}]`), `Corrections fixed ${m.corrections.fixed}, recurred ${m.corrections.recurred}. Median hours to submit ${m.medianHoursToSubmit ?? 'no samples'}, to decide ${m.medianHoursToDecide ?? 'no samples'}.`, 'Not measured here: ' + m.notMeasured.join(', ')].join('\n'); });
+  $('hm-backup').onclick = () => say('hm-out', async () => { const r = await api('/backup', {}); return `Backed up ${r.files} file(s) to ${r.path}`; });
+  $('hm-snap').onclick = () => say('hm-out', async () => { const r = await api('/dataset/snapshot'); dl('vession-dataset-snapshot.json', r); return `Downloaded ${r.records.length} record(s). ${r.training}`; });
+  await dash(); await assets(); await browse(); await myWork(); await home();
+  for (const id of ['refresh', 'save', 'submit']) $(id).addEventListener('click', () => setTimeout(home, 800));
+  for (const id of ['actor', 'roles']) $(id).addEventListener('change', home);
 })();
+/* ----- PA05: the daily dashboard ----- */
+let nextStep = null;
+/** Opens a record and, when the author may still edit it, loads it into the editor. */
+async function work(key) {
+  const d = await api('/record?key=' + encodeURIComponent(key));
+  await open(key);
+  if (['draft', 'changes_requested'].includes(d.record.reviewState) && d.record.authorId === ($('actor').value.trim() || 'anonymous')) { fillForm(d.record, d); $('h-ed').scrollIntoView(); } else $('h-rv').scrollIntoView();
+}
+async function starter(family) {
+  const r = await api('/starter-family', { family }); await dash(); await browse(); await home(); await work(r.keys[0]);
+}
+async function home() {
+  try {
+    const h = await api('/home'); nextStep = h.next;
+    text($('hm-store'), `${h.store}. ${h.review}`);
+    text($('hm-nexttext'), h.next.text);
+    $('hm-next').disabled = h.next.do === 'none';
+    $('hm-next').onclick = () => say('hm-out', async () => { await (nextStep.do === 'starter' ? starter(nextStep.family) : work(nextStep.key)); return nextStep.text; });
+    const c = h.counts; text($('hm-counts'), `Drafts ${c.draft} · submitted ${c.submitted} · approved ${c.approved} · rejected ${c.rejected} · superseded or revoked ${c.superseded}`);
+    const tb = $('hm-fam'); tb.replaceChildren();
+    for (const f of h.families) {
+      const tr = document.createElement('tr');
+      for (const v of [f.label, Object.entries(f.counts).map(([k, n]) => `${k} ${n}`).join(', ') || 'none', f.missing.join(', ') || 'complete']) { const td = document.createElement('td'); td.textContent = v; tr.append(td); }
+      const td = document.createElement('td'); if (f.missing.includes('object') || f.missing.includes('action')) addBtn(td, 'Create drafts', () => say('hm-out', async () => { await starter(f.id); return 'Drafts created. Fill them in and submit.'; })); tr.append(td); tb.append(tr);
+    }
+    const q = $('hm-queue'); q.replaceChildren();
+    for (const [label, list] of [['Fix', h.queue.toFix], ['Draft', h.queue.drafts], ['Review', h.queue.toReview], ['Publish', h.queue.toPublish]]) for (const it of list) { const d = line(q, '', 'div'); addBtn(d, `${label}: ${it.key}`, () => work(it.key)); d.append(` ${it.name} — ${it.detail}`); }
+    if (!q.childNodes.length) line(q, 'Empty.');
+    const cr = $('hm-corr'); cr.replaceChildren();
+    for (const x of h.corrections) { const d = line(cr, '', 'div'); addBtn(d, x.key, () => work(x.key)); d.append(` [${x.state}] by ${x.author}: ${x.reason}`); }
+    if (!h.corrections.length) line(cr, 'None.');
+    text($('hm-hist'), h.history.map((e) => `${e.at} ${e.route} ${e.decision} ${e.selected.join(', ')}`).join('\n') || 'None yet.');
+  } catch (e) { text($('hm-nexttext'), e.message); }
+}

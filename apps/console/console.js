@@ -322,6 +322,10 @@ function liveControls() {
   host.addEventListener('scenechange', () => box.replaceChildren());
 }
 
+function clearHomePlayer() {
+  state.homePlayer?.destroy();
+  state.homePlayer = null;
+}
 function clearPreview() {
   state.player?.destroy();
   state.player = null;
@@ -335,8 +339,9 @@ function clearPreview() {
 // resolved by the page import map; the name is built so test bundlers do not try to resolve it
 const runtimeModule = (name) => () => import(/* @vite-ignore */ `@vession/runtime/${name}`);
 
-async function mountPreview(lesson, options = {}, bundle = null) {
+async function mountPreview(lesson, options = {}, bundle = null, inlineHost = null) {
   clearPreview();
+  clearHomePlayer();
   // 3D lessons need their math modules before the player exists; the optional modules below load only if the lesson declares them.
   await prepareLesson(lesson);
   clearPreview();
@@ -360,6 +365,14 @@ async function mountPreview(lesson, options = {}, bundle = null) {
     ...(needs.has('meshopt1') ? { loadMeshopt: async () => (await import('meshoptimizer')).MeshoptDecoder } : {}),
     // KTX2 textures stay off: their transcoder needs 'unsafe-eval'. Without a transcoder path the player refuses such a lesson and says why.
   };
+  if (inlineHost) {
+    // Home page: one inline player at a time, started straight away; it shares the dialog player's modules and clock rules.
+    clearPreview();
+    inlineHost.replaceChildren();
+    state.homePlayer = mountPlayer(inlineHost, lesson, { ...modules, resolveImageAsset, resolveModelAsset: resolveImageAsset, ...options, annotation: true, loadGpu: () => import('@vession/gpu3d') });
+    state.homePlayer.play();
+    return;
+  }
   state.player = mountPlayer($('player'), lesson, { ...modules, resolveImageAsset, resolveModelAsset: resolveImageAsset, ...options, annotation: true, loadGpu: () => import('@vession/gpu3d'), fullscreenTarget: playerWindow });
   state.previewBundle = bundle;
   groupPlayerControls();
@@ -559,19 +572,42 @@ function renderHomeLessons(lessons = homeLessons) {
 $('home-filter').addEventListener('input', () => renderHomeLessons());
 async function refreshShowcase() {
   const { items } = await api('/api/showcase');
+  // A gallery: one card per demonstration, a silent looping video preview when one is built, click to play inline.
   $('home-showcase').replaceChildren(...items.map((entry) => {
-    const actions = [homeButton('Play', entry.title, () => playBundle(entry.bundle))];
+    const card = window.document.createElement('li');
+    card.className = 'show-card';
+    const media = window.document.createElement('button');
+    media.type = 'button';
+    media.className = 'show-media';
+    media.setAttribute('aria-label', `Play ${entry.title}`);
     if (entry.video) {
-      const link = window.document.createElement('a');
-      link.href = entry.video;
-      link.target = '_blank';
-      link.rel = 'noopener';
-      link.textContent = 'Video';
-      actions.push(link);
+      const video = window.document.createElement('video');
+      video.src = entry.video;
+      video.muted = true; video.loop = true; video.autoplay = true; video.playsInline = true;
+      video.preload = 'metadata';
+      media.append(video);
+    } else {
+      media.append(Object.assign(window.document.createElement('span'), { className: 'show-placeholder', textContent: '▶' }));
     }
-    return homeRow(entry.title, entry.group, actions);
+    media.onclick = () => { playHome(entry).catch((error) => problem(error.message)); $('home-stage').scrollIntoView({ behavior: 'smooth' }); };
+    const body = window.document.createElement('div');
+    body.className = 'show-body';
+    const tag = Object.assign(window.document.createElement('span'), { className: 'show-tag', textContent: entry.group });
+    const name = Object.assign(window.document.createElement('strong'), { textContent: entry.title });
+    const actions = window.document.createElement('div');
+    actions.className = 'home-actions';
+    actions.append(homeButton('Play here', entry.title, () => playHome(entry)), homeButton('Open', entry.title, () => playBundle(entry.bundle)));
+    body.append(tag, name, actions);
+    card.append(media, body);
+    return card;
   }));
   $('home-showcase-empty').hidden = items.length > 0;
+  $('home-stage').hidden = items.length === 0;
+  if (items[0] && !new URLSearchParams(location.search).has('bundle')) await playHome(items[0]);
+}
+async function playHome(entry) {
+  $('home-stage-title').textContent = `${entry.title} · ${entry.group}`;
+  await playBundle(entry.bundle, $('home-player'));
 }
 refreshShowcase().catch(() => { $('home-showcase-empty').hidden = false; }); // an optional list: never interrupts the page
 
@@ -1228,7 +1264,7 @@ window.addEventListener('pagehide', () => state.player?.destroy(), { once: true 
 
 // Entry points: "/?demo=1" runs the motion demo (About page); "/?bundle=name" plays a locally exported bundle (the showcase page).
 // A bundle name is a bare folder name under local/audio/export, checked again by the server; no path is ever taken from the URL.
-async function playBundle(name) {
+async function playBundle(name, inlineHost = null) {
   const lesson = decodeLessonStrict(new Uint8Array(await (await api(`/api/bundle?name=${encodeURIComponent(name)}`)).arrayBuffer()));
   const resolveAudioAsset = async (id) => {
     const asset = lesson.assets.find((a) => a.id === id);
@@ -1236,7 +1272,7 @@ async function playBundle(name) {
     const sha = Array.from(asset.sha256, (b) => b.toString(16).padStart(2, '0')).join('');
     return new Uint8Array(await (await api(`/api/image-asset?sha=${sha}`)).arrayBuffer());
   };
-  await mountPreview(lesson, lesson.assets.some((a) => a.kind === 2) ? { resolveAudioAsset } : {});
+  await mountPreview(lesson, lesson.assets.some((a) => a.kind === 2) ? { resolveAudioAsset } : {}, null, inlineHost);
 }
 async function followEntryLink() {
   const bundle = new URLSearchParams(location.search).get('bundle');

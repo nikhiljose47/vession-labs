@@ -359,3 +359,6 @@ From `56c0413`. ADR 0122. Owner decisions via KAI (2026-12-09): clothed male is 
 - Data: 3 draft records and 4 draft corrections in `local/pro01-dev/intelligence` (`pa03-corrections.mjs`), not submitted.
 - Contract impact: none on the wire. The planner accepts `handAnchor` and `palmOnly` actor anchors; `plantedPoses`, `perform` and `buildTimeline` take optional options.
 - NOT RUN: devices, human review, MediaPipe, vehicle entry (PA02), new unit tests (owed), independent review.
+
+## PA05 World (2026-12-09, experimental, branch `pro-world`)
+Workshop plus adjacent room, door and carried box (ADR 0126): `node lessons/catalog/build-two-rooms-demo.mjs <quaternius dir> [--quality low]`; `regions1` added to `world3d`. PASS: build, `two-rooms-proof.mjs`, `route-world3d` test, `pro-baseline.mjs` on both bundles. NOT RUN: full `npm run check`, new tests, MP4 export, other devices, human review.

@@ -15,7 +15,8 @@ describe('world3d route profile', () => {
     const p = profileById('world3d')!;
     const workshop = ['camera3d', 'cloth1', 'cloth2', 'core2d', 'coupling1', 'env3d', 'images', 'model3d', 'model3dpbr', 'particles1', 'particles2', 'physics1', 'pose3d', 'responsive', 'skin3d', 'spatial3d'];
     expect(checkCompiled(workshop, p).ok).toBe(true);
-    expect(checkCompiled(['regions1'], p).outsideProfile).toContain('regions1');
+    expect(checkCompiled(['regions1'], p).ok).toBe(true); // added for the two-room world (ADR 0126)
+    expect(checkCompiled(['regions1'], profileById('articulated3d')!).outsideProfile).toContain('regions1');
     expect(checkCompiled(['particles2'], profileById('articulated3d')!).ok).toBe(false);
   });
 });

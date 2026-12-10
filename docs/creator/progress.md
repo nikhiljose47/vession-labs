@@ -51,7 +51,26 @@ and real devices: NOT RUN. Automated tests: owed. Status: PASS for the walk; PAR
 
 Steps 4 and 5 and scene pictures wait for C03A, C03B and C04A; the wiring pass edits `create.js`.
 
-## Adding looks and templates
+## C03A, C03B, C04A — done in one session (2026-12-10)
+
+`storyboard.mjs` (plan, scene edits, reply check), `recipes.mjs` (three looks), `editor.js` (steps 3 and 4), `video.js`
+(step 5), `GET /api/video`. ADR 0127, `docs/creator/assets.md`, `apps/console/test/creator.test.mjs`. The three parallel
+worktrees were not used. Not done from the MDs: custom product image upload (no trusted upload path: BLOCKED), split of
+one sentence into two scenes, tenant ownership (single local user). Voice and music wait for ZIP04.
+
+## C04B — checkpoint (2026-12-10)
+
+| Project | Look | Length | Files in `local/creator/` (git-ignored) |
+|---|---|---|---|
+| Library story (fictional) | editorial-cartoon | 24.8 s | `creator-story-{16x9,9x16}.{json,ves,mp4,srt}` |
+| Marigold notebook (fictional) | product-showcase | 21.0 s | `business-launch-{16x9,9x16}.*` |
+| 2 × 3 array and 1/2 bar | whiteboard | 17.8 s | `education-array-{16x9,9x16}.*` |
+
+All are H.264 1080p30, silent with captions (ffprobe). Frames of one shape per project were looked at; the full videos
+have not been watched by a person. Browser walk: scene stills, edit, bad then good reply, stale preview, export,
+download, 360 px, no page errors. External AI: NOT RUN. Real-user pilot: NOT RUN (no participants). Status: PARTIAL.
+
+
 
 A new look is one entry in `apps/site/looks.mjs`. It is offered to every template whose purpose it names (`'*'` for all);
 a template can refuse it with `excludedThemeIds`. A new template is one `tpl(...)` entry in `registry.mjs`. The editor
@@ -63,3 +82,14 @@ reads `looksFor(templateId)` and never names a look. `validateRegistry()` checks
 - Persistent local drafts with autosave, resume and delete. No automatic upload of scripts.
 - Script-first entry for the eight templates; existing categories unchanged.
 - Real-user pilot: NOT RUN until participants exist.
+
+## ZIP02 (2026-12-10)
+
+C05: 26 drawn and raster characters (10 drawn with 5 poses x 5 expressions), 14 backgrounds (cloudy one in 4 moving
+layers), 34 props, painterly look. C06: layer move/size/hide; motions enter, drift, fade, parallax pan, talking nod,
+still. C07: line and bar charts, timeline, coastline map. Photo upload.
+C08: `node tools/creator/demos.mjs` writes four silent 720p videos to `local/video/` (library report 64 s, painted
+journey 64 s, bottle 21 s, population lesson 37 s). Sampled frames looked at; no person has watched them through.
+Browser: `node tools/quality/creator-browser.mjs` (script to painterly editor, upload, layers, pan, reload, chart,
+export, 390 px) PASS. Rights quarantine for unknown uploads is not built: upload needs a credit and a rights tick.
+NOT RUN: 9:16 demos, touch, screen readers, real-user pilot, human review.

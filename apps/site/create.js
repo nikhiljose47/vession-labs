@@ -1,13 +1,16 @@
 /* global document, window, location, navigator, history, URLSearchParams */
-// Script-first video Create: Idea & script -> Choose a look -> Scene plan. Drafts stay on this device.
+// Script-first video Create. Steps 1-2 are here; the scene plan and editor are in editor.js, export in video.js.
 // All author and AI text is written with textContent or form values only.
 import { createDraftStore, newProjectId } from './drafts.mjs';
+import { editStep, planStep } from './editor.js';
+import { videoStep } from './video.js';
+import { api } from './generation.js';
+import { syncScenes } from './storyboard.mjs';
 import { PROJECT_LIMITS, estimateMs, newProject, reblock, sanitizeProject, titleOf } from './project.mjs';
 import { DURATIONS, FORMATS, LANGUAGES, PURPOSES, findLook, findTemplate, looksFor, resolveSelection, templatesFor } from './registry.mjs';
 import { h, toast } from './ui.js';
 
 const STEPS = ['Idea & script', 'Choose a look', 'Scene plan', 'Edit video', 'Get video'];
-const BUILT = 3; // steps with a working screen
 const storage = (() => { try { return window.localStorage; } catch { return null; } })() ?? { getItem: () => null, setItem: () => { throw new Error('no storage'); } };
 const store = createDraftStore(storage);
 const open = new Map(); // projects in use in this tab, including ones too empty to save
@@ -26,7 +29,7 @@ export function viewVideo({ go, announce }) {
     history.replaceState({}, '', url(p.id, 1));
     return page({ go, announce, project: p, step: 1 });
   }
-  let step = Math.max(1, Math.min(BUILT, Number(params.get('step')) || 1));
+  let step = Math.max(1, Math.min(STEPS.length, Number(params.get('step')) || 1));
   if (!project || (step > 1 && !project.script.trim())) step = 1;
   return page({ go, announce, project, step });
 }
@@ -34,23 +37,28 @@ export function viewVideo({ go, announce }) {
 function page({ go, announce, project: initial, step }) {
   let project = initial; let undo = null;
   announce(`Make a video: ${STEPS[step - 1]}`);
-  const root = h('div', { class: 'wrap', style: 'max-width:860px' });
+  const root = h('div', { class: 'wrap', style: `max-width:${step === 4 ? 1160 : 860}px` });
   const status = h('p', { class: 'small muted', role: 'status', 'aria-live': 'polite' });
 
   /** Every change goes through here: new revision, clamped, saved when there is something to keep. */
-  const update = (changes, { redraw = false, keepUndo = false } = {}) => {
+  const update = (changes, { redraw = false, keepUndo = false, sameRevision = false } = {}) => {
     if (keepUndo) undo = project;
-    project = sanitizeProject({ ...project, ...changes, revision: project.revision + 1 });
+    project = sanitizeProject({ ...project, ...changes, revision: project.revision + (sameRevision ? 0 : 1) });
     open.set(project.id, project);
     if (worthSaving(project)) { const why = store.save(project); status.textContent = why || 'Draft saved on this device.'; }
     if (redraw) draw();
   };
   const draw = () => {
     const focused = document.activeElement?.id;
-    const body = [step1, step2, step3][step - 1]();
+    if (step >= 3) {
+      const scenes = syncScenes(project);
+      if (JSON.stringify(scenes) !== JSON.stringify(project.scenes)) update({ scenes });
+    }
+    const ctx = { project: () => project, update, draw, go, url, undoButton, textField };
+    const body = [step1, step2, () => planStep(ctx), () => editStep(ctx), () => videoStep(ctx)][step - 1]();
     root.replaceChildren(
       h('ol', { class: 'stepper', 'aria-label': 'Progress' }, STEPS.map((n, i) => h('li', { class: i + 1 < step ? 'done' : '', 'aria-current': i + 1 === step ? 'step' : false },
-        i + 1 < step ? h('a', { href: url(project.id, i + 1), text: n }) : i + 1 > BUILT ? `${n} (not ready yet)` : n))),
+        i + 1 < step ? h('a', { href: url(project.id, i + 1), text: n }) : n))),
       status, ...[body].flat(Infinity).filter(Boolean));
     if (focused) document.getElementById(focused)?.focus();
   };
@@ -77,6 +85,7 @@ function page({ go, announce, project: initial, step }) {
           h('button', { class: 'btn sm quiet', type: 'button', onclick: (e) => {
             if (!armed) { armed = true; e.currentTarget.textContent = 'Delete for good?'; return; }
             store.remove(p.id); open.delete(p.id); draw();
+            api('/api/video-forget', { id: p.id }).catch(() => toast('Draft deleted. Its working files on this computer could not be removed.'));
           } }, 'Delete'));
       })));
   }
@@ -167,7 +176,7 @@ function page({ go, announce, project: initial, step }) {
     return [h('h1', { style: 'font-size:2rem', text: 'Choose a look' }),
       h('p', {}, h('strong', { text: `${sel.theme.displayName}${sel.theme.id === recommended ? ' (recommended)' : ''}. ` }), sel.theme.why),
       frame,
-      h('p', { class: 'hint', style: 'text-align:center', text: sel.theme.ready ? 'Preview' : 'Draft preview: colours and title only, not a rendered frame.' }),
+      h('p', { class: 'hint', style: 'text-align:center', text: 'Colour sample only. Real frames of your video appear in the scene plan.' }),
       looks.length > 1 ? h('button', { class: 'btn sm', id: 'change-look', type: 'button', 'aria-expanded': String(showLooks), onclick: () => { showLooks = !showLooks; draw(); } }, 'Change look') : null,
       showLooks ? radios('Looks that suit this goal', 'look', looks.map((l) => ({ id: l.id, label: l.displayName, hint: l.why })), project.themeId,
         (id) => { const next = findLook(id); update({ themeId: id, overrides: {}, aspect: next.supportedLayouts.includes(project.aspect) ? project.aspect : next.supportedLayouts[0] }, { redraw: true, keepUndo: true }); }) : null,
@@ -180,25 +189,6 @@ function page({ go, announce, project: initial, step }) {
       Math.abs(reading - target) > Math.max(10_000, target * 0.25) ? h('p', { class: 'note warn', text: `Your script reads in about ${seconds(reading)}; the target is ${seconds(target)}. Both are estimates.` }) : null,
       undoButton(),
       h('div', { class: 'actions' }, h('a', { class: 'btn', href: url(project.id, 1), text: 'Back' }), h('button', { class: 'btn primary', type: 'button', onclick: () => go(url(project.id, 3)) }, 'Make scene plan'))];
-  }
-
-  // ---- step 3: the script, block by block --------------------------------------------------------------------
-  function step3() {
-    const total = h('p', { class: 'muted' });
-    const showTotal = () => { total.textContent = `${project.blocks.length} part${project.blocks.length === 1 ? '' : 's'} · about ${seconds(readingMs(project))} (estimate)`; };
-    showTotal();
-    const edit = (index, value) => {
-      const tail = /\s*$/.exec(project.blocks[index].text)[0];
-      const blocks = project.blocks.map((b, i) => (i === index ? { ...b, text: value.replace(/\s*$/, '') + tail } : b));
-      update({ script: blocks.map((b) => b.text).join(''), blocks }); showTotal();
-    };
-    return [h('h1', { style: 'font-size:2rem', text: 'Your scene plan' }), total,
-      h('p', { class: 'note', text: 'Check the wording part by part. Scene pictures, preview and MP4 export are not connected yet.' }),
-      ...project.blocks.map((b, i) => h('div', { class: 'section-card' },
-        textField(`block-${b.id}`, `Part ${i + 1}`, b.text.trimEnd(), PROJECT_LIMITS.script, (v) => edit(i, v), { area: true }),
-        b.text.trimEnd() === b.original.trimEnd() ? null : h('p', { class: 'hint' }, `Was: ${b.original.trim()} `,
-          h('button', { class: 'btn sm quiet', type: 'button', onclick: () => { edit(i, b.original.trimEnd()); draw(); } }, 'Restore this part')))),
-      h('div', { class: 'actions' }, h('a', { class: 'btn', href: url(project.id, 2), text: 'Back' }), h('a', { class: 'btn', href: '/create/video', text: 'All drafts' }))];
   }
 
   draw();

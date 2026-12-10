@@ -6,7 +6,7 @@ import { findTemplate, resolveSelection } from './registry.mjs';
 export const PROJECT_LIMITS = Object.freeze({ script: 12_000, blocks: 60, scenes: 12, layers: 10, sources: 20_000, text: 300, minSceneMs: 2000, maxSceneMs: 30_000, maxTotalMs: 180_000 });
 export const LAYER_ROLES = Object.freeze(['background', 'midground', 'subject', 'foreground', 'overlay']);
 export const DETAIL_FIELDS = Object.freeze(['audience', 'objective', 'offer', 'cta']);
-export const MOTIONS = Object.freeze(['none', 'enter', 'drift', 'reveal', 'highlight', 'draw', 'camera-push']);
+export const MOTIONS = Object.freeze(['none', 'enter', 'drift', 'reveal', 'highlight', 'draw', 'camera-push', 'pan', 'still', 'bob']);
 
 /* eslint-disable-next-line no-control-regex */
 const clean = (v, n) => String(v ?? '').replace(/\r\n?/g, '\n').replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g, '').slice(0, n);
@@ -59,15 +59,41 @@ export function estimateMs(text) {
   return clamp(words * 400 + 600, PROJECT_LIMITS.minSceneMs, PROJECT_LIMITS.maxSceneMs, PROJECT_LIMITS.minSceneMs);
 }
 
+/** Move (percent of the frame), size (percent) and visibility of one picture layer. */
+function sanitizeAdjust(input) {
+  const out = {};
+  for (const role of LAYER_ROLES) {
+    const a = input?.[role];
+    if (a) out[role] = { dx: clamp(a.dx, -50, 50, 0), dy: clamp(a.dy, -50, 50, 0), scale: clamp(a.scale, 30, 200, 100), hidden: a.hidden === true };
+  }
+  return out;
+}
+
+const sanitizeData = (d) => (['line', 'bar', 'timeline', 'map'].includes(d?.kind)
+  ? { kind: d.kind, title: clean(d.title, 90), unit: clean(d.unit, 30), source: clean(d.source, 160), text: clean(d.text, 2000), route: d.route === true }
+  : null);
+
+/** An uploaded picture, referred to by content hash only. */
+const sanitizePhoto = (p) => (/^[0-9a-f]{64}$/.test(p?.sha ?? '') && ['image/png', 'image/jpeg'].includes(p.mime)
+  ? { sha: p.sha, mime: p.mime, size: clamp(p.size, 1, 8_000_000, 1), w: clamp(p.w, 1, 4096, 1), h: clamp(p.h, 1, 4096, 1), credit: clean(p.credit, 160) }
+  : null);
+
 export function sanitizeScene(input, index) {
   const s = input && typeof input === 'object' ? input : {};
   return {
     id: slug(s.id, `sc${index + 1}`),
     blockIds: array(s.blockIds).map((b) => slug(b, null)).filter(Boolean).slice(0, PROJECT_LIMITS.blocks),
     recipeId: slug(s.recipeId, 'beat'),
+    // True while the headline or length still comes from the script, so a script edit can refresh it.
+    autoText: s.autoText === true,
+    autoTime: s.autoTime === true,
+    layout: ['left', 'right', 'center'].includes(s.layout) ? s.layout : 'auto',
     durationMs: clamp(s.durationMs, PROJECT_LIMITS.minSceneMs, PROJECT_LIMITS.maxSceneMs, 5000),
     onScreenText: clean(s.onScreenText, PROJECT_LIMITS.text),
     visualNote: clean(s.visualNote, PROJECT_LIMITS.text),
+    adjust: sanitizeAdjust(s.adjust),
+    cast: { pose: slug(s.cast?.pose, 'stand'), expression: slug(s.cast?.expression, 'neutral') },
+    data: sanitizeData(s.data),
     // Boxes are in thousandths of the frame, so one scene can be laid out again for another aspect.
     layers: array(s.layers).slice(0, PROJECT_LIMITS.layers).map((l) => ({
       role: LAYER_ROLES.includes(l?.role) ? l.role : 'subject',
@@ -111,6 +137,7 @@ export function sanitizeProject(input) {
     overrides,
     details: Object.fromEntries(DETAIL_FIELDS.map((k) => [k, clean(p.details?.[k], PROJECT_LIMITS.text)])),
     minutes: clamp(Number(p.minutes) * 60, 15, PROJECT_LIMITS.maxTotalMs / 1000, template.defaults.minutes * 60) / 60,
+    photo: sanitizePhoto(p.photo),
     scenes: array(p.scenes).slice(0, PROJECT_LIMITS.scenes).map(sanitizeScene),
     compiled: p.compiled && Number.isInteger(p.compiled.revision) && typeof p.compiled.ref === 'string' ? { ref: p.compiled.ref.slice(0, 120), revision: p.compiled.revision } : null,
   };

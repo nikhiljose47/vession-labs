@@ -22,7 +22,7 @@ export async function api(path, body) {
     try { message = (await response.json()).error ?? message; } catch { /* not JSON */ }
     throw new Error(message);
   }
-  return path.startsWith('/api/output') || path.startsWith('/api/bundle') || path.startsWith('/api/image-asset') ? response.arrayBuffer() : response.json();
+  return path.startsWith('/api/output') || path.startsWith('/api/bundle') || path.startsWith('/api/image-asset') || path.startsWith('/api/video') ? response.arrayBuffer() : response.json();
 }
 
 async function job(action, ref) {
@@ -47,15 +47,21 @@ export class ManualPromptProvider {
   async accept(reply) {
     const text = String(reply ?? '').trim();
     if (!text) return { ok: false, errors: ['Paste the AI’s reply first.'], repair: null };
-    let saved;
-    try { saved = await api('/api/lesson', { text }); } catch (error) { return { ok: false, errors: [error.message], repair: repairRequest([error.message]) }; }
-    const checked = await job('validate', saved.ref);
-    if (checked.exitCode !== 0) { const errors = friendlyDiagnostics(checked.output); return { ok: false, ref: saved.ref, errors, raw: checked.output, repair: repairRequest(errors) }; }
-    const built = await job('compile', saved.ref);
-    if (built.exitCode !== 0) { const errors = friendlyDiagnostics(built.output); return { ok: false, ref: saved.ref, errors, raw: built.output, repair: repairRequest(errors) }; }
-    const bytes = new Uint8Array(await api(`/api/output?ref=${encodeURIComponent(saved.ref)}&kind=ves`));
-    return { ok: true, ref: saved.ref, id: saved.id, notes: saved.notes ?? [], bytes, raw: built.output };
+    return compileLessonText(text);
   }
+}
+
+/** Save, validate and compile one lesson source through the existing local jobs. */
+export async function compileLessonText(text) {
+  let saved;
+  try { saved = await api('/api/lesson', { text }); } catch (error) { return { ok: false, errors: [error.message], repair: repairRequest([error.message]) }; }
+  for (const action of ['validate', 'compile']) {
+    let run;
+    try { run = await job(action, saved.ref); } catch (error) { return { ok: false, ref: saved.ref, errors: [error.message], repair: null }; }
+    if (run.exitCode !== 0) { const errors = friendlyDiagnostics(run.output); return { ok: false, ref: saved.ref, errors, raw: run.output, repair: repairRequest(errors) }; }
+  }
+  const bytes = new Uint8Array(await api(`/api/output?ref=${encodeURIComponent(saved.ref)}&kind=ves`));
+  return { ok: true, ref: saved.ref, id: saved.id, notes: saved.notes ?? [], bytes };
 }
 
 /** Phase 2 seat. Same three calls; it will send the identical draft to Vession's internal intelligence service. Not connected. */

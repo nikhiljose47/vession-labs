@@ -12,7 +12,7 @@
  */
 import { spawn } from 'node:child_process';
 import { createHash, randomBytes, randomUUID, timingSafeEqual } from 'node:crypto';
-import { createReadStream, existsSync, mkdirSync, readFileSync, readdirSync, realpathSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { createReadStream, existsSync, mkdirSync, readFileSync, readdirSync, realpathSync, renameSync, rmSync, statSync, writeFileSync, unlinkSync, copyFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { dirname, extname, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -58,7 +58,7 @@ const importMap = /<script type="importmap">([\s\S]*?)<\/script>/.exec(devHtml)?
 // Public site (apps/site): static shell + modules, deployable separately from this workspace. It shares the import map so the CSP hash matches.
 const siteHtml = readFileSync(join(ROOT, 'apps/site/index.html'), 'utf8').replace('__IMPORTMAP__', () => importMap);
 const SITE_ROUTE = /^\/(?:create(?:\/[a-z0-9-]{1,41}){0,2}(?:\/brief)?|for\/[a-z]{1,20})\/?$/;
-const SITE_FILE = /^\/apps\/site\/(?:site\.css|app\.js|brief\.mjs|registry\.mjs|looks\.mjs|drafts\.mjs|create\.js|project\.mjs|storyboard\.mjs|recipes\.mjs|editor\.js|video\.js|generation\.js|player\.js|showcase\.js|ui\.js)$/;
+const SITE_FILE = /^\/apps\/site\/(?:site\.css|app\.js|brief\.mjs|registry\.mjs|looks\.mjs|drafts\.mjs|create\.js|project\.mjs|storyboard\.mjs|recipes\.mjs|data\.mjs|land\.mjs|art-vector\.mjs|library\.mjs|editor\.js|video\.js|generation\.js|player\.js|showcase\.js|ui\.js)$/;
 const CSP = [
   "default-src 'none'", `script-src 'self' 'wasm-unsafe-eval' 'sha256-${createHash('sha256').update(importMap.replace(/\r\n?/g, '\n')).digest('base64')}'`,
   "style-src 'self' 'unsafe-inline'", "img-src 'self' data: blob:", "media-src 'self' blob:", "connect-src 'self' blob:", // blob: lets the 3D adapter read textures embedded in a verified model
@@ -67,7 +67,7 @@ const CSP = [
 
 /** An asset the lesson declares by hash: an imported copy, or any `assets/` folder one level under local/. Hash-named files only. */
 function findAsset(sha) {
-  const folders = ['local/console/image-assets'];
+  const folders = ['local/console/image-assets', 'apps/site/art'];
   try { for (const entry of readdirSync(join(ROOT, 'local'), { withFileTypes: true })) if (entry.isDirectory()) folders.push(`local/${entry.name}/assets`); } catch { /* no local folder yet */ }
   // exported demo bundles keep their assets one level deeper; cached deformation demos use a flat hash folder
   try { for (const entry of readdirSync(join(ROOT, 'local/audio/export'), { withFileTypes: true })) if (entry.isDirectory()) folders.push(`local/audio/export/${entry.name}/assets`); } catch { /* no exports yet */ }
@@ -312,6 +312,20 @@ async function imageConvert(body) {
   return { ...reply, ref: `local/${id}` };
 }
 
+/** A picture for a Create video, already redrawn by the browser. Stored by content hash; local only. */
+function imageUpload(body) {
+  const bytes = Buffer.from(String(body.data ?? ''), 'base64');
+  const png = bytes.length > 8 && bytes.subarray(0, 8).equals(Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]));
+  const jpeg = bytes.length > 3 && bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff;
+  if (!png && !jpeg) throw new Error('Choose a PNG or JPEG picture.');
+  if (bytes.length > 6_000_000) throw new Error('The picture is larger than 6 MB.');
+  const sha = createHash('sha256').update(bytes).digest('hex');
+  const dir = join(ROOT, 'local/console/image-assets');
+  mkdirSync(dir, { recursive: true });
+  writeFileSync(join(dir, sha), bytes);
+  return { sha, size: bytes.length, mime: png ? 'image/png' : 'image/jpeg' };
+}
+
 // --- jobs: one command at a time, each an existing CLI with a fixed argument list ------------------
 
 const jobs = new Map();
@@ -406,7 +420,15 @@ function argvFor(action, body) {
       extra.push('--purpose', 'distribution', '--by', by, ...(records ? ['--records', records] : ['--no-intelligence']));
     }
     const stamp = new Date().toISOString().replace(/[-:]/g, '').slice(0, 15);
-    return { args: [join(ROOT, 'tools/video/export.mjs'), path, '--resolution', resolution, ...extra, '--out', `local/video/${ref.id}-${resolution}-${stamp}.mp4`], label: `Export MP4 of ${ref.id}` };
+    const file = `${ref.id}-${resolution}-${stamp}.mp4`;
+    // Create videos keep their pictures in the console's hash store, not beside the compiled file.
+    if (ref.id.startsWith('video-')) {
+      const store = join(ROOT, 'local/console/image-assets');
+      mkdirSync(store, { recursive: true });
+      for (const name of readdirSync(join(ROOT, 'apps/site/art'))) if (!existsSync(join(store, name))) copyFileSync(join(ROOT, 'apps/site/art', name), join(store, name));
+      extra.push('--assets', store);
+    }
+    return { args: [join(ROOT, 'tools/video/export.mjs'), path, '--resolution', resolution, ...extra, '--out', `local/video/${file}`], label: `Export MP4 of ${ref.id}`, file };
   }
   if (action === 'validate') return { args: [VESSION_CLI, 'validate', ref.rel], label: `Validate ${ref.id}` };
   if (action === 'audio-plan') {
@@ -436,7 +458,7 @@ function startJob(action, body) {
   if (running) return { error: 'Another command is still running. Wait for it to finish.', status: 409 };
   const made = argvFor(action, body);
   if (made.error) return { error: made.error, status: 400 };
-  const job = { id: randomUUID(), action, label: made.label, status: 'running', exitCode: null, output: '', runId: null, lessonId: body.lessonId ?? null };
+  const job = { id: randomUUID(), action, label: made.label, status: 'running', exitCode: null, output: '', runId: null, lessonId: body.lessonId ?? null, file: null };
   jobs.set(job.id, job);
   while (jobs.size > 20) jobs.delete(jobs.keys().next().value);
   running = job;
@@ -467,12 +489,14 @@ function startJob(action, body) {
       if (ap.sampleBinding) writeFileSync(join(ROOT, ap.sampleBinding), `${JSON.stringify({ source: sha256File(join(ROOT, ref.rel)) }, null, 2)}\n`);
       writeFileSync(join(dir, 'bundle-binding.json'), JSON.stringify({ source: createHash('sha256').update(readFileSync(join(ROOT, ref.rel))).digest('hex'), plan: createHash('sha256').update(readFileSync(join(dir, 'plan.json'))).digest('hex'), state: createHash('sha256').update(readFileSync(join(dir, 'out/state.json'))).digest('hex') }));
     } } catch { finish(1, 'Export binding could not be saved. Export the bundle again before playback.'); return; }
+    // A finished export is offered for download only when its file really is there.
+    if (code === 0 && made.file) { const out = inside(`local/video/${made.file}`); if (out && statSync(out).size > 0) job.file = made.file; }
     finish(code ?? 1);
   });
   return { job };
 }
 
-const publicJob = ({ id, action, label, status, exitCode, output, runId, lessonId }) => ({ id, action, label, status, exitCode, output, runId, lessonId });
+const publicJob = ({ id, action, label, status, exitCode, output, runId, lessonId, file }) => ({ id, action, label, status, exitCode, output, runId, lessonId, file });
 
 // --- Guided creation flow (authoring only; nothing is sent anywhere) ---------------------------------
 function guidedFlow(body) {
@@ -776,6 +800,13 @@ const server = createServer(async (req, res) => {
         const path = ref ? compiledOutput(ref, q('kind')) : null;
         return path ? send(res, 200, readFileSync(path), 'application/octet-stream') : fail(res, 404, 'not compiled yet');
       }
+      if (pathname === '/api/video') {
+        // A bare file name in the export folder only; never a path from the browser.
+        const path = /^[A-Za-z0-9_-]{1,120}\.mp4$/.test(q('name')) ? inside(`local/video/${q('name')}`) : null;
+        if (!path) return fail(res, 404, 'That video is no longer here. Export it again.');
+        res.writeHead(200, { 'Content-Type': 'video/mp4', 'Content-Length': statSync(path).size, 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' });
+        return createReadStream(path).pipe(res);
+      }
       if (pathname === '/api/authoring-bundle') {
         // Fixed allowlist in the builder; the browser can only name a topic and catalog ids, never a path.
         const entries = q('entries').split(',').map((x) => x.trim()).filter(Boolean).slice(0, 3);
@@ -816,6 +847,18 @@ const server = createServer(async (req, res) => {
       running.cancel();
       return send(res, 200, { ok: true });
     }
+    if (pathname === '/api/video-forget') {
+      // The author deleted a video draft: remove the private copies of its script. Exported MP4 files are theirs and stay.
+      const id = String(body.id ?? '');
+      if (!/^[A-Za-z0-9_-]{1,40}$/.test(id)) return fail(res, 400, 'bad id');
+      const stem = `video-${id}`;
+      const source = inside(`${SOURCE_DIRS.local}/${stem}.json`);
+      if (source) unlinkSync(source);
+      const folder = inside('local/console/compiled/local');
+      const own = new RegExp(`^${stem}-[0-9a-f]{64}\\.(?:ves|manifest\\.json)$`);
+      for (const name of folder ? readdirSync(folder) : []) if (own.test(name)) unlinkSync(join(folder, name));
+      return send(res, 200, { ok: true });
+    }
     if (pathname === '/api/run') {
       const started = startJob(String(body.action ?? ''), body);
       return started.error ? fail(res, started.status, started.error) : send(res, 200, publicJob(started.job));
@@ -847,6 +890,10 @@ const server = createServer(async (req, res) => {
       const text = JSON.stringify(result.source, null, 2);
       saveLesson(id, text);
       return send(res, 200, { ...summary, id, ref: `local/${id}`, text });
+    }
+    if (pathname === '/api/image-upload') {
+      try { return send(res, 200, imageUpload(body)); }
+      catch (error) { return fail(res, 400, error.message); }
     }
     if (pathname === '/api/image-convert') {
       try { return send(res, 200, await imageConvert(body)); }

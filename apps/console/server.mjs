@@ -58,7 +58,7 @@ const importMap = /<script type="importmap">([\s\S]*?)<\/script>/.exec(devHtml)?
 // Public site (apps/site): static shell + modules, deployable separately from this workspace. It shares the import map so the CSP hash matches.
 const siteHtml = readFileSync(join(ROOT, 'apps/site/index.html'), 'utf8').replace('__IMPORTMAP__', () => importMap);
 const SITE_ROUTE = /^\/(?:create(?:\/[a-z0-9-]{1,41}){0,2}(?:\/brief)?|for\/[a-z]{1,20})\/?$/;
-const SITE_FILE = /^\/apps\/site\/(?:site\.css|app\.js|brief\.mjs|registry\.mjs|looks\.mjs|drafts\.mjs|create\.js|project\.mjs|storyboard\.mjs|recipes\.mjs|data\.mjs|land\.mjs|art-vector\.mjs|library\.mjs|editor\.js|video\.js|generation\.js|player\.js|showcase\.js|ui\.js)$/;
+const SITE_FILE = /^\/apps\/site\/(?:site\.css|app\.js|brief\.mjs|registry\.mjs|looks\.mjs|drafts\.mjs|create\.js|project\.mjs|storyboard\.mjs|recipes\.mjs|data\.mjs|land\.mjs|templates\.mjs|kits\.mjs|reuse\.js|art-vector\.mjs|library\.mjs|editor\.js|video\.js|generation\.js|player\.js|showcase\.js|ui\.js)$/;
 const CSP = [
   "default-src 'none'", `script-src 'self' 'wasm-unsafe-eval' 'sha256-${createHash('sha256').update(importMap.replace(/\r\n?/g, '\n')).digest('base64')}'`,
   "style-src 'self' 'unsafe-inline'", "img-src 'self' data: blob:", "media-src 'self' blob:", "connect-src 'self' blob:", // blob: lets the 3D adapter read textures embedded in a verified model
@@ -623,12 +623,14 @@ function showcaseSeconds(bundle) {
   } catch { return null; }
 }
 
+/** The Creator review page and its videos, built by tools/creator/review.mjs (git-ignored). */
+const reviewFile = (name) => inside(`local/creator/review/${name}`);
 /** The locally generated review page and its videos (git-ignored). Fixed folder, bare file names only, byte ranges so a video can seek. */
-function serveShowcase(req, res, pathname) {
-  if (pathname === '/showcase') { res.writeHead(302, { Location: '/showcase/' }); return res.end(); }
-  const name = pathname.slice('/showcase/'.length) || 'index.html';
-  const actual = /^[a-z0-9-]{1,64}\.(?:html|mp4|png)$/.test(name) ? showcaseVideo(name) : null;
-  if (!actual || !statSync(actual).isFile()) return fail(res, 404, 'Not built yet: run node lessons/catalog/build-advanced-showcase.mjs');
+function serveShowcase(req, res, pathname, base = '/showcase', find = showcaseVideo, builder = 'lessons/catalog/build-advanced-showcase.mjs') {
+  if (pathname === base) { res.writeHead(302, { Location: `${base}/` }); return res.end(); }
+  const name = pathname.slice(base.length + 1) || 'index.html';
+  const actual = /^[a-z0-9-]{1,64}\.(?:html|mp4|png|jpg|js|json)$/.test(name) ? find(name) : null;
+  if (!actual || !statSync(actual).isFile()) return fail(res, 404, `Not built yet: run node ${builder}`);
   const size = statSync(actual).size;
   const type = name.endsWith('.mp4') ? 'video/mp4' : MIME[extname(actual)];
   const headers = { 'Content-Type': type, 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff', 'Content-Security-Policy': CSP, 'Accept-Ranges': 'bytes' };
@@ -661,6 +663,7 @@ const server = createServer(async (req, res) => {
       return send(res, 200, devHtml.replace('__CONSOLE_TOKEN__', TOKEN), MIME['.html']);
     }
     if (req.method === 'GET' && (pathname === '/showcase' || pathname.startsWith('/showcase/'))) return serveShowcase(req, res, pathname);
+    if (req.method === 'GET' && (pathname === '/review' || pathname.startsWith('/review/'))) return serveShowcase(req, res, pathname, '/review', reviewFile, 'tools/creator/review.mjs');
     if (await handleIntel(req, res, url, { root: ROOT, token: TOKEN, tokenHeader: 'x-console-token', send, fail, readBody, authorised })) return;
     if (req.method === 'GET' && pathname === '/about') {
       return send(res, 200, aboutHtml.replace('__CONSOLE_TOKEN__', TOKEN), MIME['.html']);

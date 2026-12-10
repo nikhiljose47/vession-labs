@@ -9,6 +9,8 @@ import { syncScenes } from './storyboard.mjs';
 import { PROJECT_LIMITS, estimateMs, newProject, reblock, sanitizeProject, titleOf } from './project.mjs';
 import { DURATIONS, FORMATS, LANGUAGES, PURPOSES, findLook, findTemplate, looksFor, resolveSelection, templatesFor } from './registry.mjs';
 import { h, toast } from './ui.js';
+import { customizePanel, lookPicker, savedTemplates } from './reuse.js';
+import { applyComposition } from './templates.mjs';
 
 const STEPS = ['Idea & script', 'Choose a look', 'Scene plan', 'Edit video', 'Get video'];
 const storage = (() => { try { return window.localStorage; } catch { return null; } })() ?? { getItem: () => null, setItem: () => { throw new Error('no storage'); } };
@@ -48,13 +50,21 @@ function page({ go, announce, project: initial, step }) {
     if (worthSaving(project)) { const why = store.save(project); status.textContent = why || 'Draft saved on this device.'; }
     if (redraw) draw();
   };
+  const context = () => ({ project: () => project, update, draw, go, url, undoButton, textField, startFrom });
+  /** A new video from a saved template: its arrangement and kit, an empty script. */
+  const startFrom = (composition, kit) => {
+    const base = newProject(composition.templateId, newProjectId());
+    const next = sanitizeProject({ ...base, ...applyComposition(base, composition), aspect: composition.aspect, brand: kit });
+    open.set(next.id, next);
+    go(url(next.id, 1));
+  };
   const draw = () => {
     const focused = document.activeElement?.id;
     if (step >= 3) {
       const scenes = syncScenes(project);
       if (JSON.stringify(scenes) !== JSON.stringify(project.scenes)) update({ scenes });
     }
-    const ctx = { project: () => project, update, draw, go, url, undoButton, textField };
+    const ctx = context();
     const body = [step1, step2, () => planStep(ctx), () => editStep(ctx), () => videoStep(ctx)][step - 1]();
     root.replaceChildren(
       h('ol', { class: 'stepper', 'aria-label': 'Progress' }, STEPS.map((n, i) => h('li', { class: i + 1 < step ? 'done' : '', 'aria-current': i + 1 === step ? 'step' : false },
@@ -118,7 +128,7 @@ function page({ go, announce, project: initial, step }) {
         history.replaceState({}, '', url(p.id, 1)); draw(); return;
       }
       // Changing the goal keeps the text; the look follows the new goal's recommendation.
-      update({ templateId, themeId: findTemplate(templateId).defaultThemeId }, { redraw: true });
+      update({ templateId, themeId: findTemplate(templateId).defaultThemeId, shape: [], templateRef: null, scenes: [] }, { redraw: true });
     };
     const template = project ? findTemplate(project.templateId) : null;
     const needsSources = template?.requiredSlots.includes('sources');
@@ -129,7 +139,7 @@ function page({ go, announce, project: initial, step }) {
     const sources = () => textField('sources', needsSources ? 'Sources and confirmed facts' : 'Sources and facts (optional)', project.sources, PROJECT_LIMITS.sources, (v) => { update({ sources: v }); showMissing(); }, { area: true, hint: 'Nothing is fetched from links.' });
     const detail = (key, label) => textField(`d-${key}`, label, project.details[key], PROJECT_LIMITS.text, (v) => update({ details: { ...project.details, [key]: v } }));
 
-    const out = [savedDrafts(), h('h1', { style: 'font-size:2rem', text: 'What video do you want to make?' }),
+    const out = [savedDrafts(), project ? null : savedTemplates(context()), project?.templateRef ? h('p', { class: 'note', text: `Using the template “${project.templateRef.title}”. Add your own script; nothing from the earlier video is copied.` }) : null, h('h1', { style: 'font-size:2rem', text: 'What video do you want to make?' }),
       radios('I am making it as', 'purpose', PURPOSES.map((p) => ({ id: p.id, label: p.label, hint: p.examples })), purpose, pickPurpose),
       h('p', { class: 'small' }, 'Not sure? ', h('a', { href: '/create', text: 'Browse every template' }), '.'),
       purpose ? radios('Goal', 'goal', templatesFor(purpose).map((t) => ({ id: t.id, label: t.displayName, hint: t.description })), project?.templateId, choose) : null];
@@ -163,8 +173,6 @@ function page({ go, announce, project: initial, step }) {
   function step2() {
     const sel = resolveSelection({ templateId: project.templateId, themeId: project.themeId, aspect: project.aspect, overrides: project.overrides });
     const looks = looksFor(project.templateId); const recommended = findTemplate(project.templateId).defaultThemeId;
-    const frame = h('div', { class: `lookframe ${project.aspect === '9:16' ? 'tall' : 'wide'}`, style: `background:${sel.tokens.background};color:${sel.tokens.ink}` },
-      h('div', {}, h('strong', { text: titleOf(project) }), h('span', { style: `background:${sel.tokens.accent}` })));
     const select = (id, label, list, value, onPick) => {
       const el = h('select', { id }, list.map((o) => h('option', { value: String(o.id), text: o.label })));
       el.value = String(value); el.addEventListener('change', () => onPick(el.value));
@@ -175,12 +183,12 @@ function page({ go, announce, project: initial, step }) {
     const target = project.minutes * 60_000; const reading = readingMs(project);
     return [h('h1', { style: 'font-size:2rem', text: 'Choose a look' }),
       h('p', {}, h('strong', { text: `${sel.theme.displayName}${sel.theme.id === recommended ? ' (recommended)' : ''}. ` }), sel.theme.why),
-      frame,
-      h('p', { class: 'hint', style: 'text-align:center', text: 'Colour sample only. Real frames of your video appear in the scene plan.' }),
+      lookPicker(context()),
       looks.length > 1 ? h('button', { class: 'btn sm', id: 'change-look', type: 'button', 'aria-expanded': String(showLooks), onclick: () => { showLooks = !showLooks; draw(); } }, 'Change look') : null,
       showLooks ? radios('Looks that suit this goal', 'look', looks.map((l) => ({ id: l.id, label: l.displayName, hint: l.why })), project.themeId,
         (id) => { const next = findLook(id); update({ themeId: id, overrides: {}, aspect: next.supportedLayouts.includes(project.aspect) ? project.aspect : next.supportedLayouts[0] }, { redraw: true, keepUndo: true }); }) : null,
       radios('Format', 'aspect', FORMATS.filter((f) => sel.theme.supportedLayouts.includes(f.id)).map((f) => ({ id: f.id, label: f.label })), project.aspect, (id) => update({ aspect: id }, { redraw: true, keepUndo: true })),
+      customizePanel(context()),
       h('details', { class: 'adv', open: false }, h('summary', { text: 'More settings (optional)' }),
         select('length', 'Target length', DURATIONS.filter((d) => d.id <= PROJECT_LIMITS.maxTotalMs / 60_000), project.minutes, (v) => update({ minutes: Number(v) }, { redraw: true })),
         select('language', 'Language', LANGUAGES, project.language, (v) => update({ language: v }, { redraw: true })),

@@ -78,6 +78,33 @@ const sanitizePhoto = (p) => (/^[0-9a-f]{64}$/.test(p?.sha ?? '') && ['image/png
   ? { sha: p.sha, mime: p.mime, size: clamp(p.size, 1, 8_000_000, 1), w: clamp(p.w, 1, 4096, 1), h: clamp(p.h, 1, 4096, 1), credit: clean(p.credit, 160) }
   : null);
 
+const OWNABLE = ['layout', 'motion', 'pictures', 'adjust', 'data', 'cast'];
+const HEX = /^#[0-9a-f]{6}$/i;
+
+/** One reusable setting per scene position. No words, facts or uploads can be stored in it. */
+export function sanitizeShape(input) {
+  return array(input).slice(0, PROJECT_LIMITS.scenes).map((e) => ({
+    block: slug(e?.block, ''),
+    layout: ['left', 'right', 'center'].includes(e?.layout) ? e.layout : 'auto',
+    adjust: sanitizeAdjust(e?.adjust),
+    cast: { pose: slug(e?.cast?.pose, 'stand'), expression: slug(e?.cast?.expression, 'neutral') },
+    motion: MOTIONS.includes(e?.motion) && e.motion !== 'none' ? e.motion : '',
+    picks: Object.fromEntries(LAYER_ROLES.map((r) => [r, slug(e?.picks?.[r], null)]).filter(([, id]) => id && id !== 'photo')),
+    dataKind: ['line', 'bar', 'timeline', 'map'].includes(e?.dataKind) ? e.dataKind : '',
+  }));
+}
+
+/** A channel kit. A project keeps its own copy, so editing the kit never changes an old video. */
+export function sanitizeBrand(k) {
+  if (!k || typeof k !== 'object' || !slug(k.id, null)) return null;
+  const colour = (v) => (HEX.test(v ?? '') ? v.toUpperCase() : null);
+  return {
+    id: k.id, revision: clamp(k.revision, 1, 1e6, 1), name: clean(k.name, 60), cta: clean(k.cta, 28),
+    accent: colour(k.accent), background: colour(k.background), ink: colour(k.ink),
+    logo: sanitizePhoto(k.logo),
+  };
+}
+
 export function sanitizeScene(input, index) {
   const s = input && typeof input === 'object' ? input : {};
   return {
@@ -94,6 +121,9 @@ export function sanitizeScene(input, index) {
     adjust: sanitizeAdjust(s.adjust),
     cast: { pose: slug(s.cast?.pose, 'stand'), expression: slug(s.cast?.expression, 'neutral') },
     data: sanitizeData(s.data),
+    block: slug(s.block, ''),
+    // What the author changed by hand; a new template or layout leaves these alone.
+    own: OWNABLE.filter((k) => array(s.own).includes(k)),
     // Boxes are in thousandths of the frame, so one scene can be laid out again for another aspect.
     layers: array(s.layers).slice(0, PROJECT_LIMITS.layers).map((l) => ({
       role: LAYER_ROLES.includes(l?.role) ? l.role : 'subject',
@@ -138,6 +168,9 @@ export function sanitizeProject(input) {
     details: Object.fromEntries(DETAIL_FIELDS.map((k) => [k, clean(p.details?.[k], PROJECT_LIMITS.text)])),
     minutes: clamp(Number(p.minutes) * 60, 15, PROJECT_LIMITS.maxTotalMs / 1000, template.defaults.minutes * 60) / 60,
     photo: sanitizePhoto(p.photo),
+    shape: sanitizeShape(p.shape),
+    templateRef: slug(p.templateRef?.id, null) ? { id: p.templateRef.id, version: clamp(p.templateRef.version, 1, 1e6, 1), title: clean(p.templateRef.title, 80) } : null,
+    brand: sanitizeBrand(p.brand),
     scenes: array(p.scenes).slice(0, PROJECT_LIMITS.scenes).map(sanitizeScene),
     compiled: p.compiled && Number.isInteger(p.compiled.revision) && typeof p.compiled.ref === 'string' ? { ref: p.compiled.ref.slice(0, 120), revision: p.compiled.revision } : null,
   };

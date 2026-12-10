@@ -63,7 +63,7 @@ const PLACE_WORDS = [[/\b(library|shelf|shelves|books?)\b/i, 'bg-library'], [/\b
 const PROP_WORDS = [[/\bbags?\b/i, 'prop-bag'], [/\bbooks?\b/i, 'prop-book'], [/\bplants?\b/i, 'prop-plant'], [/\bdesks?\b/i, 'prop-desk']];
 const slug = (s) => String(s).replace(/[^A-Za-z0-9_-]/g, '-').slice(0, 40);
 
-function wrap(text, width, size) {
+function wrap(text, width, size, maxLines = 3) {
   const max = Math.max(8, Math.floor(width / (size * 0.56)));
   const lines = [''];
   // A sum such as 2 × 3 stays on one line.
@@ -73,9 +73,46 @@ function wrap(text, width, size) {
     else if (last.length + 1 + word.length <= max) lines[lines.length - 1] = `${last} ${word}`;
     else lines.push(word.slice(0, max));
   }
-  if (lines.length > 3) { lines.length = 3; lines[2] = `${lines[2].slice(0, max - 1)}…`; }
+  if (lines.length > maxLines) { lines.length = maxLines; lines[maxLines - 1] = `${lines[maxLines - 1].slice(0, max - 1)}…`; }
   return lines.filter(Boolean);
 }
+
+/** Kit colours replace the look's colours, except on the whiteboard, which stays black on white. */
+export function brandTokens(project) {
+  const kit = project.brand;
+  const applied = !!kit && project.themeId !== 'whiteboard';
+  const tokens = applied ? Object.fromEntries(['accent', 'background', 'ink'].filter((k) => kit[k]).map((k) => [k, kit[k]])) : {};
+  return { applied, tokens };
+}
+
+const plain = (text) => String(text).split(/[ \t\r\n\u00a0]+/).filter(Boolean).join(' ');
+
+/**
+ * How the words on screen are set, in order: wrap them, give them more room (a wider box, a fourth line when upright),
+ * then smaller type down to a readable size. Words are only cut when even that is not enough.
+ */
+export function fitHeadline(text, W, H, look) {
+  const tall = H > W; const split = look === 'product-showcase' && !tall; const chart = look === 'evidence';
+  const base = chart ? (tall ? 36 : 38) : tall ? 46 : split ? 44 : 54;
+  const min = chart ? 28 : tall ? 32 : 34;
+  const narrow = split ? W * 0.48 : W * 0.86; const wide = split ? narrow : W * 0.92;
+  const most = chart ? 2 : tall ? 4 : 3;
+  const tries = [[base, narrow, Math.min(3, most)], [base, wide, most]];
+  for (let size = base - 4; size > min; size -= 4) tries.push([size, wide, most]);
+  tries.push([min, wide, most]);
+  for (const [size, width, max] of tries) {
+    const lines = wrap(text, width, size, 99);
+    if (lines.length <= max && plain(lines.join(' ')) === plain(text)) return { lines, size, width, max, base, split, cut: false };
+  }
+  return { lines: wrap(text, wide, min, most), size: min, width: wide, max: most, base, split, cut: true };
+}
+
+/** The same question for a project shape and look. */
+export function headlineFit(text, aspect, look, evidence = false) {
+  const [W, H] = (FORMATS.find((f) => f.id === aspect) ?? FORMATS[0]).view;
+  return fitHeadline(text, W, H, evidence ? 'evidence' : look);
+}
+export const headlineFits = (text, aspect, look, evidence = false) => !headlineFit(text, aspect, look, evidence).cut;
 
 /** One scene being drawn: keeps ids unique and events in time order. */
 function stage(W, H, ticks) {
@@ -94,10 +131,12 @@ function stage(W, H, ticks) {
     const k = Math.max(W / picture.w, H / picture.h) * 1.16 * ((adjust?.scale ?? 100) / 100);
     return [image(id, (W - picture.w * k) / 2 + ((adjust?.dx ?? 0) / 100) * W, (H - picture.h * k) / 2 + ((adjust?.dy ?? 0) / 100) * H, picture.w * k, picture.h * k)];
   };
-  const asset = (name, box, tokens, adjust, photo, opts) => {
+  const asset = (name, box, tokens, adjust, photo, opts, ceiling = 0) => {
     if (adjust?.hidden) return [];
-    const [cx, bottom, hf, wf] = adjust ? [box[0] + adjust.dx / 100, box[1] + adjust.dy / 100, (box[2] * adjust.scale) / 100, (box[3] * adjust.scale) / 100] : box;
-    const picture = name === 'photo' ? photo : ASSETS[name].sha ? ASSETS[name] : null;
+    const [cx, bottom, tallness, wf] = adjust ? [box[0] + adjust.dx / 100, box[1] + adjust.dy / 100, (box[2] * adjust.scale) / 100, (box[3] * adjust.scale) / 100] : box;
+    // Make room for the words above: a picture never grows up into them.
+    const hf = ceiling ? Math.max(0.2, Math.min(tallness, bottom - ceiling)) : tallness;
+    const picture = name === 'photo' || name === 'brand-logo' ? photo : ASSETS[name].sha ? ASSETS[name] : null;
     if (picture) {
       // A picture keeps its own proportions.
       const k = Math.min((hf * H) / picture.h, (wf * W) / picture.w);
@@ -114,7 +153,7 @@ function stage(W, H, ticks) {
       return add(kind, geom, { ...style, width: len(style.width) });
     });
   };
-  const words = (text, cx, y, size, colour, boxWidth, weight = 700, anchor = 1) => wrap(text, boxWidth, size).map((line, i) =>
+  const words = (text, cx, y, size, colour, boxWidth, weight = 700, anchor = 1, maxLines = 3) => wrap(text, boxWidth, size, maxLines).map((line, i) =>
     add('diagramText', [Math.round(cx), Math.round(y + i * size * 1.25), line, anchor], { color: colour, fontSize: [1, size], extended: { fontWeight: weight } }));
   return { events, add, move, reveal, asset, cover, used, words, W, H, ticks };
 }
@@ -218,7 +257,7 @@ function evidence(s, data, tokens, land) {
   s.words(`${note ? `${note} ` : ''}Source: ${data.source}`, W / 2, H * (tall ? 0.83 : 0.925), tall ? 22 : 20, tokens.ink, W * 0.9, 400);
 }
 
-function editorial(s, scene, tokens, index, place, picks, text, photo, painterly) {
+function editorial(s, scene, tokens, index, place, picks, text, photo, painterly, ceiling) {
   const { W, H, ticks } = s;
   const named_ = picks.midground ?? (painterly ? named(text, PAINTED_WORDS) ?? PAINTED[index % PAINTED.length] : named(text, PLACE_WORDS) ?? BEHIND[scene.recipeId] ?? 'bg-room');
   const back = ASSETS[named_];
@@ -235,21 +274,21 @@ function editorial(s, scene, tokens, index, place, picks, text, photo, painterly
   const who = picks.subject ?? (painterly ? 'hum-standing-3' : scene.recipeId === 'welcome' || scene.recipeId === 'contact' ? 'person-adult' : 'person-student');
   // Ready-made characters face right, so they stand on the left and look into the frame.
   const facing = scene.layout === 'auto' && who.startsWith('hum-') && W > H;
-  const subject = s.asset(who, facing ? [0.27, 0.95, 0.66, 0.34] : place.subject, tokens, scene.adjust.subject, photo, scene.cast);
+  const subject = s.asset(who, facing ? [0.27, 0.95, 0.66, 0.34] : place.subject, tokens, scene.adjust.subject, photo, scene.cast, ceiling);
   const prop_ = picks.foreground ?? (painterly ? null : named(text, PROP_WORDS) ?? PROPS[index % PROPS.length]);
   const front = prop_ ? s.asset(prop_, facing ? [0.66, 0.96, 0.24, 0.22] : place.foreground, tokens, scene.adjust.foreground) : [];
   return { behind, layers, plate: Boolean(back.sha), subject, front, motion: picks.motion ?? (painterly ? 'pan' : index % 2 ? 'drift' : 'enter'), ticks, W };
 }
 
-function showcase(s, scene, tokens, index, place, picks, cta, photo) {
+function showcase(s, scene, tokens, index, place, picks, cta, photo, ceiling, under) {
   const { W, H } = s;
   s.add('rect', [0, 0, W, H, 0], { fill: tokens.background, color: tokens.background });
   const closing = scene.recipeId === 'cta' || scene.recipeId === 'next';
   const opening = scene.recipeId === 'problem' || scene.recipeId === 'need';
   const disc = s.add('circle', [Math.round(place.subject[0] * W), Math.round((place.subject[1] - place.subject[2] / 2) * H), Math.round(Math.min(W, H) * 0.3)], { fill: tokens.surface, color: tokens.surface });
   s.reveal([disc], 0, 6);
-  const subject = s.asset(picks.subject ?? (opening ? 'person-adult' : photo ? 'photo' : 'product-notebook'), place.subject, tokens, scene.adjust.subject, photo);
-  const bar = s.add('rect', [Math.round(W * 0.08), Math.round(H * (place.headline + 0.2)), Math.round(W * 0.16), 10, 5], { fill: tokens.accent, color: tokens.accent });
+  const subject = s.asset(picks.subject ?? (opening ? 'person-adult' : photo ? 'photo' : 'product-notebook'), place.subject, tokens, scene.adjust.subject, photo, undefined, ceiling);
+  const bar = s.add('rect', [Math.round(W * 0.08), Math.round(Math.max(H * (place.headline + 0.2), under + 20)), Math.round(W * 0.16), 10, 5], { fill: tokens.accent, color: tokens.accent });
   s.reveal([bar], 4, 6);
   if (closing && cta) {
     const tall = H > W;
@@ -306,6 +345,10 @@ export function buildLesson(project, { land = null } = {}) {
   const [W, H] = (FORMATS.find((f) => f.id === project.aspect) ?? FORMATS[0]).view;
   const title = titleOf(project);
   const narration = [];
+  // Look, then channel kit, then the author's own colours.
+  const tokens = { ...sel.tokens, ...brandTokens(project).tokens, ...project.overrides };
+  const kit = project.brand;
+  const cta = project.details.cta || kit?.cta || '';
   const images = new Set();
   const credits = new Set();
   const scenes = project.scenes.map((scene, index) => {
@@ -319,18 +362,21 @@ export function buildLesson(project, { land = null } = {}) {
     for (const layer of scene.layers) { if (ASSETS[layer.assetId]) picks[ASSETS[layer.assetId].role] = layer.assetId; if (layer.assetId === 'photo' && project.photo) picks.subject = 'photo'; if (layer.motion !== 'none') picks.motion = layer.motion; }
     const text = scene.blockIds.map((id) => project.blocks.find((b) => b.id === id)?.text ?? '').join('').trim();
     const look = sel.theme.id;
+    const fit = fitHeadline(scene.onScreenText, W, H, scene.data ? 'evidence' : look);
+    // Where the words end, so pictures can start below them (the product look keeps them side by side on a wide frame).
+    const under = H * place.headline + (Math.max(1, fit.lines.length) - 1) * fit.size * 1.25 + fit.size * 0.55;
+    const ceiling = scene.onScreenText && !fit.split ? under / H + 0.012 : 0;
     const drawn = scene.data || look === 'whiteboard' ? null : look === 'product-showcase'
-      ? showcase(s, scene, sel.tokens, index, place, picks, project.details.cta, project.photo) : editorial(s, scene, sel.tokens, index, place, picks, text, project.photo, look === 'painterly-storybook');
-    if (scene.data) evidence(s, scene.data, sel.tokens, land);
-    else if (!drawn) whiteboard(s, scene, sel.tokens, index, `${scene.onScreenText} ${text}`);
-    const tall = H > W; const split = look === 'product-showcase' && !tall;
-    const size = tall ? 46 : split ? 44 : 54;
+      ? showcase(s, scene, tokens, index, place, picks, cta, project.photo, ceiling, under) : editorial(s, scene, tokens, index, place, picks, text, project.photo, look === 'painterly-storybook', ceiling);
+    if (scene.data) evidence(s, scene.data, tokens, land);
+    else if (!drawn) whiteboard(s, scene, tokens, index, `${scene.onScreenText} ${text}`);
+    const { split, size } = fit;
     if (drawn?.plate && scene.onScreenText) {
-      const lines = wrap(scene.onScreenText, W * 0.86, size).length;
-      s.add('rect', [Math.round(W * 0.05), Math.round(H * place.headline - size * 1.15), Math.round(W * 0.9), Math.round(size * (lines * 1.25 + 0.45)), 20], { fill: sel.tokens.background, color: sel.tokens.background, opacity: 880 });
+      const side = fit.width > W * 0.9 ? 0.025 : 0.05;
+      s.add('rect', [Math.round(W * side), Math.round(H * place.headline - size * 1.15), Math.round(W * (1 - side * 2)), Math.round(size * (fit.lines.length * 1.25 + 0.45)), 20], { fill: tokens.background, color: tokens.background, opacity: 880 });
     }
     const heads = scene.onScreenText
-      ? s.words(scene.onScreenText, split ? W * 0.08 : W / 2, H * place.headline, size, sel.tokens.ink, split ? W * 0.48 : W * 0.86, 700, split ? 0 : 1) : [];
+      ? s.words(scene.onScreenText, split ? W * 0.08 : W / 2, H * place.headline, size, tokens.ink, fit.width, 700, split ? 0 : 1, fit.max) : [];
     s.reveal(heads, 1, 5, 2);
     if (drawn) {
       const span = Math.max(1, Math.min(10, ticks - 3));
@@ -347,6 +393,11 @@ export function buildLesson(project, { land = null } = {}) {
       }
       if (drawn.motion !== 'pan' && drawn.motion !== 'still' && drawn.front.length) s.move(drawn.front, [0, Math.round(H * 0.1)], 4, Math.max(1, Math.min(8, ticks - 6)));
       if (drawn.motion !== 'still') s.events.push({ tick: 1, op: 'CAMERA', region: 0, cx: Math.round(W / 2), cy: Math.round(H / 2), zoom: 1045, duration: ticks - 2, easing: 3 });
+    }
+    if (kit?.logo) {
+      // Top right, inside the safe margin and clear of the headline.
+      const k = Math.min((H * 0.055) / kit.logo.h, (W * 0.09) / kit.logo.w);
+      s.asset('brand-logo', [1 - 0.015 - (kit.logo.w * k) / 2 / W, 0.012 + (kit.logo.h * k) / H, (kit.logo.h * k) / H, (kit.logo.w * k) / W], tokens, null, kit.logo);
     }
     if (index === project.scenes.length - 1) {
       // Attribution travels inside the video.
@@ -372,10 +423,11 @@ export function buildLesson(project, { land = null } = {}) {
       lessonId: `video-${slug(project.id)}`, revision: project.revision, title, locale: project.language, classLevel: 1,
       subject: 'Video', chapter: sel.template.displayName, division: 'A', objectives: [title],
       sourceRefs: [project.sources.trim() ? project.sources.trim().slice(0, 500) : 'Script supplied by the author',
-        ...new Set([...project.scenes.map((x) => x.data?.source.trim()), project.photo?.credit.trim()].filter(Boolean))], layout: 0,
+        ...new Set([...project.scenes.map((x) => x.data?.source.trim()), project.photo?.credit.trim(), kit?.logo?.credit.trim()].filter(Boolean))], layout: 0,
     },
     ...(images.size ? { assets: [...images].map((id) => {
-      const a = id === 'photo' ? { ...project.photo, bytes: project.photo.size } : ASSETS[id];
+      const own = id === 'photo' ? project.photo : id === 'brand-logo' ? kit.logo : null;
+      const a = own ? { ...own, bytes: own.size } : ASSETS[id];
       return { id, kind: 1, sha256: a.sha, sizeBytes: a.bytes, mime: a.mime, width: a.w, height: a.h, durationTicks: 0, alt: (a.label ?? titleOf(project)).slice(0, 120) };
     }) } : {}),
     main: scenes.map((s) => s.id),

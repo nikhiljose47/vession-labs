@@ -4,11 +4,13 @@
 import { DATA_KINDS, SAMPLE_POPULATION, parseData } from './data.mjs';
 import { api, compileLessonText } from './generation.js';
 import { playBytes, stopPlayer } from './player.js';
-import { ASSETS, buildLesson } from './recipes.mjs';
+import { ASSETS, buildLesson, headlineFit } from './recipes.mjs';
 import { EXPRESSIONS, POSES } from './art-vector.mjs';
 import { PROJECT_LIMITS } from './project.mjs';
-import { buildScenePrompt, checkSceneReply, editScene, planProblems, planStoryboard, sceneText, syncScenes } from './storyboard.mjs';
+import { buildScenePrompt, checkSceneReply, editScene, planProblems, planStoryboard, sceneText, suggestHeadline, syncScenes } from './storyboard.mjs';
 import { h, toast } from './ui.js';
+import { BLOCKS, blocksFor, chooseBlock, resetVisuals } from './templates.mjs';
+import { savePanel } from './reuse.js';
 
 const built = new Map(); // project id -> {revision, ref, bytes, thumbs}
 const chosen = new Map(); // project id -> selected scene id
@@ -18,7 +20,7 @@ const paint = () => new Promise((r) => requestAnimationFrame(() => requestAnimat
 const total = (project) => Math.round(project.scenes.reduce((n, s) => n + s.durationMs, 0) / 1000);
 
 /** One still per scene, taken near its end from the real player, off screen. */
-async function takeStills(project, bytes) {
+async function takeStills(project, bytes, count = project.scenes.length) {
   const host = h('div', { 'aria-hidden': 'true', style: 'position:fixed;left:-10000px;top:0;width:480px' });
   document.body.append(host);
   const stills = [];
@@ -26,7 +28,7 @@ async function takeStills(project, bytes) {
   try {
     const { controller } = await playBytes(host, bytes);
     let start = 0;
-    for (const scene of project.scenes) {
+    for (const scene of project.scenes.slice(0, count)) {
       await controller.seek((start + scene.durationMs * 0.9) / 1000);
       await paint();
       const board = [...host.querySelectorAll('.vp-stage svg')].find((s) => s.getBoundingClientRect().width > 100);
@@ -66,7 +68,22 @@ export function compiled(ctx) {
   return queue;
 }
 
-function still(thumb, label, project) {
+const samples = new Map(); // key -> Promise of one still
+/** The first frame of a template's own sample video, from the same compiler and player. Cached by what it shows. */
+export function sampleStill(project, key) {
+  if (!samples.has(key)) {
+    const run = async () => {
+      const result = await compileLessonText(JSON.stringify(buildLesson(project)));
+      if (!result.ok) throw new Error(result.errors.join(' '));
+      return (await takeStills(project, result.bytes, 1))[0];
+    };
+    queue = queue.then(run, run);
+    samples.set(key, queue.catch((error) => { samples.delete(key); throw error; }));
+  }
+  return samples.get(key);
+}
+
+export function still(thumb, label, project) {
   const box = h('div', { class: `still ${project.aspect === '9:16' ? 'tall' : 'wide'}`, role: 'img', 'aria-label': label });
   if (thumb) { const copy = thumb.cloneNode(true); copy.setAttribute('aria-hidden', 'true'); copy.setAttribute('style', 'position:static;display:block;width:100%;height:100%'); copy.removeAttribute('class'); copy.removeAttribute('width'); copy.removeAttribute('height');
     // The player fits the board into its own window; a still shows the whole frame instead.
@@ -104,12 +121,30 @@ function sceneFields(ctx, scene, onChange) {
       const head = document.getElementById(`h-${scene.id}`); const time = document.getElementById(`d-${scene.id}`);
       if (now && head) head.value = now.onScreenText;
       if (now && time) time.value = String(now.durationMs / 1000);
+      showFit();
       onChange();
     }, { area: true });
   });
   const seconds = h('input', { type: 'number', id: `d-${scene.id}`, min: String(PROJECT_LIMITS.minSceneMs / 1000), max: String(PROJECT_LIMITS.maxSceneMs / 1000), step: '0.5', value: String(scene.durationMs / 1000) });
   seconds.addEventListener('change', () => { patch({ durationMs: Number(seconds.value) * 1000, autoTime: false }); });
-  return [words, ctx.textField(`h-${scene.id}`, 'Words on screen', scene.onScreenText, 70, (v) => patch({ onScreenText: v, autoText: false })), h('label', { for: `d-${scene.id}`, text: 'Seconds' }), seconds];
+  // Long words on screen are shown smaller; a shorter line is only ever suggested, never applied unasked.
+  const advice = h('div', { 'aria-live': 'polite' });
+  const showFit = () => {
+    const project = ctx.project(); const now = project.scenes.find((s) => s.id === scene.id);
+    if (!now) return;
+    const check = (t) => headlineFit(t, project.aspect, project.themeId, Boolean(now.data));
+    const fit = check(now.onScreenText);
+    if (!fit.cut && fit.size >= fit.base) { advice.replaceChildren(); return; }
+    const better = suggestHeadline(now.onScreenText, (t) => { const f = check(t); return !f.cut && f.size >= Math.min(fit.base - 4, f.base); });
+    advice.replaceChildren(h('p', { class: `small note${fit.cut ? ' warn' : ''}`, text: fit.cut ? 'Too long to show in full: the end is cut. Please shorten it.' : 'A long headline: it is shown in full, in smaller type.' }),
+      better ? h('p', { class: 'small' }, `Suggested: “${better.text}”. Leaves out: “${better.left}”. `, h('button', { class: 'btn sm', type: 'button', id: `short-${scene.id}`, onclick: () => {
+        patch({ onScreenText: better.text, autoText: false });
+        const el = document.getElementById(`h-${scene.id}`); if (el) el.value = better.text;
+        showFit();
+      } }, 'Use the shorter line')) : h('p', { class: 'small muted', text: 'No shorter version keeps every number and name. Edit it yourself if you want it larger.' }));
+  };
+  showFit();
+  return [words, ctx.textField(`h-${scene.id}`, 'Words on screen', scene.onScreenText, PROJECT_LIMITS.text, (v) => { patch({ onScreenText: v, autoText: false }); showFit(); }), advice, h('label', { for: `d-${scene.id}`, text: 'Seconds' }), seconds];
 }
 
 function assistant(ctx) {
@@ -185,7 +220,7 @@ export function previewPanel(ctx, startScene = 0, onBuilt = () => {}) {
 }
 
 /** Redrawn in the browser so camera metadata (location, device) never reaches the project. */
-async function uploadPhoto(file, ratio, credit) {
+export async function uploadPhoto(file, ratio, credit) {
   const image = await createImageBitmap(file);
   let [w, high] = [image.width, image.height];
   if (ratio) { if (w / high > ratio) w = Math.round(high * ratio); else high = Math.round(w / ratio); }
@@ -291,7 +326,15 @@ export function editStep(ctx) {
   const scene = project.scenes[index];
   const thumbs = project.scenes.map(() => h('span', {}));
   const preview = previewPanel(ctx, index, (made) => thumbs.forEach((t, i) => t.replaceChildren(still(made.thumbs[i], '', ctx.project()))));
-  const patch = (changes) => { ctx.update({ scenes: ctx.project().scenes.map((s) => (s.id === scene.id ? { ...s, ...changes } : s)) }, { keepUndo: true }); preview.stale(); };
+  // What the author changes here is marked as theirs, so a new look or template keeps it.
+  const patch = (changes, ...own) => {
+    const marks = [...own, ...['layout', 'adjust', 'data', 'cast'].filter((k) => Object.hasOwn(changes, k))];
+    ctx.update({ scenes: ctx.project().scenes.map((s) => (s.id === scene.id ? { ...s, ...changes, own: [...new Set([...s.own, ...marks])] } : s)) }, { keepUndo: true });
+    preview.stale();
+  };
+  const useBlock = (blockId, all) => {
+    ctx.update({ scenes: ctx.project().scenes.map((s) => (s.id === scene.id || (all && !s.data) ? chooseBlock(s, blockId) : s)) }, { keepUndo: true, redraw: true });
+  };
 
   const picture = (role, label) => {
     const el = h('select', { id: `p-${role}` }, h('option', { value: '', text: 'Chosen for you' }), [...new Set(Object.values(ASSETS).filter((a) => a.role === role).map((a) => a.group ?? 'Products'))].map((group) => h('optgroup', { label: group }, Object.entries(ASSETS).filter(([, a]) => a.role === role && (a.group ?? 'Products') === group).map(([id, a]) => h('option', { value: id, text: a.label })))), role === 'subject' && ctx.project().photo ? h('option', { value: 'photo', text: 'My picture' }) : null);
@@ -299,7 +342,7 @@ export function editStep(ctx) {
     el.value = scene.layers.find((l) => roleOf(l.assetId) === role)?.assetId ?? '';
     el.addEventListener('change', () => {
       const rest = ctx.project().scenes[index].layers.filter((l) => roleOf(l.assetId) !== role);
-      patch({ layers: el.value ? [...rest, { role, assetId: el.value, motion: 'none' }] : rest });
+      patch({ layers: el.value ? [...rest, { role, assetId: el.value, motion: 'none' }] : rest }, 'pictures');
     });
     return [h('label', { for: `p-${role}`, text: label }), el, role === 'foreground' ? null : thumbnails(role, (id) => { el.value = id; el.dispatchEvent(new Event('change')); })];
   };
@@ -312,6 +355,8 @@ export function editStep(ctx) {
   const drawn = project.themeId !== 'whiteboard' && !scene.data;
   const inspector = h('div', { class: 'panel' }, h('h2', { style: 'font-size:1.2rem', text: `Scene ${index + 1} of ${project.scenes.length}` }),
     sceneFields(ctx, scene, preview.stale),
+    select('block', 'Scene layout', [['', 'Automatic'], ...blocksFor(project.themeId).map(([id, b]) => [id, b.label])], BLOCKS[scene.block]?.themes.includes(project.themeId) ? scene.block : '', (v) => useBlock(v, false)),
+    scene.block && scene.block !== 'evidence' && project.scenes.length > 1 ? h('button', { class: 'btn sm', type: 'button', id: 'block-all', onclick: () => useBlock(scene.block, true) }, `Apply this layout to all ${project.scenes.filter((s) => !s.data).length} picture scenes`) : null,
     drawn ? [picture('subject', 'Main picture'),
       select('pose', 'Pose (drawn characters)', Object.entries(POSES), scene.cast.pose, (v) => patch({ cast: { ...sceneNow(ctx, scene.id).cast, pose: v } })),
       select('expression', 'Expression (drawn characters)', Object.entries(EXPRESSIONS), scene.cast.expression, (v) => patch({ cast: { ...sceneNow(ctx, scene.id).cast, expression: v } })),
@@ -319,10 +364,11 @@ export function editStep(ctx) {
       select('layout', 'Layout', [['auto', 'Automatic'], ['left', 'Picture on the left'], ['center', 'Picture in the middle'], ['right', 'Picture on the right']], scene.layout, (v) => patch({ layout: v })),
       select('motion', 'Movement', [['', 'Automatic'], ['enter', 'Enter from the side'], ['drift', 'Slow drift'], ['reveal', 'Fade in'], ['pan', 'Pan with depth (parallax)'], ['still', 'Hold still'], ['bob', 'Talking nod']], motion, (v) => {
         const layers = ctx.project().scenes[index].layers.filter((l) => l.assetId).map((l) => ({ ...l, motion: 'none' }));
-        patch({ layers: v ? [...layers, { role: 'overlay', assetId: null, motion: v }] : layers });
+        patch({ layers: v ? [...layers, { role: 'overlay', assetId: null, motion: v }] : layers }, 'motion');
       }), layerPanel(ctx, scene, patch), photoPanel(ctx)] : scene.data ? null : h('p', { class: 'hint', text: 'The whiteboard draws sums such as 2 × 3 and fractions such as 1/2 from your words.' }),
     dataPanel(ctx, scene, patch),
-    h('div', { class: 'row', style: 'margin-top:14px' }, h('button', { class: 'btn sm quiet', type: 'button', id: 'reset-scene', onclick: () => { ctx.update({ scenes: ctx.project().scenes.map((s) => (s.id === scene.id ? { ...s, layers: [], layout: 'auto', adjust: {}, data: null } : s)) }, { keepUndo: true, redraw: true }); } }, 'Reset pictures'), ctx.undoButton()));
+    h('div', { class: 'row', style: 'margin-top:14px' }, h('button', { class: 'btn sm quiet', type: 'button', id: 'reset-scene', onclick: () => { ctx.update({ scenes: resetVisuals(ctx.project(), scene.id) }, { keepUndo: true, redraw: true }); } }, 'Reset pictures'), ctx.undoButton()),
+    savePanel(ctx));
 
   const list = h('ol', { class: 'strip', 'aria-label': 'Scenes' }, project.scenes.map((s, i) => h('li', {},
     h('button', { type: 'button', id: `pick-${s.id}`, 'aria-current': i === index ? 'true' : 'false', onclick: () => { chosen.set(project.id, s.id); ctx.draw(); } },

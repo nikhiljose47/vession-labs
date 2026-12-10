@@ -385,6 +385,10 @@ away left the wheel at its stop; fixed (ADR 0123). Verified: `VITEST_MAX_WORKERS
 **Outstanding acceptance gates (deferred by the owner):** the two-room walk inside the workshop scene (A8); physical devices, touch and screen readers; a real second reviewer (A7); owner visual review.
 Also not run: external AI provider, listening review, distribution export, `npm audit`. Professional Part 2 not started.
 
+## Creator ZIP03 (2026-12-10)
+
+PARTIAL (awaiting owner review; merged into local `main`, not pushed). One template contract, 12 starters, scene blocks, private channel kits, save/share/import. Details: [handoffs/CREATOR-ZIP03-HANDOFF.md](handoffs/CREATOR-ZIP03-HANDOFF.md).
+
 ## Creator ZIP02 (2026-12-10)
 
 PARTIAL (no human review). Art library, painterly look, charts, timelines, coastline maps, photo layer and layer controls in `/create/video`; four demo videos. Details: [handoffs/CREATOR-ZIP02-HANDOFF.md](handoffs/CREATOR-ZIP02-HANDOFF.md).

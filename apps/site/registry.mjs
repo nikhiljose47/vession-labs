@@ -296,7 +296,7 @@ export const AUDIENCE_ENTRIES = Object.freeze([
 export const PURPOSES = Object.freeze([
   { id: 'creator', label: 'Creator', examples: 'Stories, news, history', goals: ['story', 'news', 'history'] },
   { id: 'business', label: 'Business', examples: 'Product, sales, HR', goals: ['launch', 'sales', 'onboarding'] },
-  { id: 'education', label: 'Education', examples: 'Class, course', goals: ['lesson', 'course'] },
+  { id: 'education', label: 'Education', examples: 'Class, course', goals: ['lesson', 'course', 'data'] },
 ]);
 
 export const FORMATS = Object.freeze([
@@ -319,6 +319,7 @@ export const TEMPLATES = Object.freeze([
   tpl('hr-onboarding', 'business', 'onboarding', 'HR onboarding', 'Welcome, steps, contacts and recap.', 'training/onboarding', 'editorial-cartoon', ['welcome', 'steps', 'contact', 'recap'], { optional: ['logo'] }),
   tpl('class-lesson', 'education', 'lesson', 'Class lesson', 'Objective, explanation, worked example and recap.', 'education/classroom-lesson', 'whiteboard', ['objective', 'explanation', 'example', 'recap'], { optional: ['objective'] }),
   tpl('course-explainer', 'education', 'course', 'Course explainer', 'Concept, steps, example and takeaway.', 'education/course-module', 'whiteboard', ['concept', 'steps', 'example', 'takeaway'], { optional: ['objective'] }),
+  tpl('data-explainer', 'education', 'data', 'Data or science explainer', 'A question, sourced evidence and what it means.', 'education/concept-explainer', 'editorial-cartoon', ['question', 'evidence', 'reading', 'takeaway'], { optional: ['chart', 'sources'] }),
 ]);
 
 export const findTemplate = (id) => TEMPLATES.find((t) => t.id === id) ?? null;

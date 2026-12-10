@@ -4,6 +4,7 @@ import { compiled, previewPanel } from './editor.js';
 import { api } from './generation.js';
 import { planProblems } from './storyboard.mjs';
 import { h } from './ui.js';
+import { savePanel } from './reuse.js';
 
 const KEY = 'vession.create.exports.v1';
 const memory = (() => { try { return JSON.parse(window.sessionStorage.getItem(KEY) ?? '{}'); } catch { return {}; } })(); // project id -> {job, revision, file}
@@ -72,5 +73,6 @@ export function videoStep(ctx) {
     planProblems(project).map((t) => h('p', { class: 'note warn', text: t })),
     h('p', { class: 'small', text: 'Watch the whole preview and check every fact before you publish. Export runs on this computer.' }),
     h('label', { for: 'quality', text: 'Quality' }), quality, state, errors, buttons,
+    savePanel(ctx),
     h('div', { class: 'actions' }, h('a', { class: 'btn', href: ctx.url(project.id, 4), text: 'Back to edit' }), h('a', { class: 'btn', href: '/create/video', text: 'All drafts' }))];
 }

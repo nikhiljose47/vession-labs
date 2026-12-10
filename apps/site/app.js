@@ -43,7 +43,7 @@ function renderShell() {
   const nav = h('nav', { class: 'nav', id: 'nav', 'aria-label': 'Primary' }, NAV.map(([t, href]) => h('a', { href, text: t })));
   $('top').replaceChildren(h('div', { class: 'wrap' },
     h('a', { class: 'brand', href: '/', 'aria-label': 'Vession home' }, mark(), 'Vession'), nav,
-    toolsMenu(), h('a', { class: 'devsw', href: '/dev', 'aria-label': 'Dev mode is off. Turn on' }, 'Dev mode', h('span', { class: 'track', 'aria-hidden': 'true' })), h('a', { class: 'btn primary sm', href: '/create', text: 'Create with Vession' }),
+    toolsMenu(),
     h('button', { class: 'btn sm menu-btn', type: 'button', 'aria-expanded': 'false', 'aria-controls': 'nav', onclick: (e) => { const open = nav.classList.toggle('open'); e.currentTarget.setAttribute('aria-expanded', String(open)); } }, 'Menu')));
   $('foot').replaceChildren(h('div', { class: 'wrap' }, h('div', { class: 'row' },
     h('div', {}, h('strong', { text: 'Vession' }), h('p', { class: 'small', text: 'A visual creation engine for lessons, explainers, stories and demonstrations.' })),

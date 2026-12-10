@@ -145,9 +145,6 @@ pre.out { white-space: pre-wrap; background: var(--soft); padding: 14px; border-
 .tools-pop a { display: block; padding: 10px 12px; border-radius: 8px; text-decoration: none; min-height: 44px; } .tools-pop a:hover { background: var(--soft); }
 .tools-pop a span { display: block; font-size: .8rem; color: var(--muted); } .tools-pop p { margin: 6px 12px 8px; }
 @media (max-width: 720px) { .tools-pop { position: fixed; left: 12px; right: 12px; width: auto; top: 76px; } }
-.devsw { display: inline-flex; align-items: center; gap: 8px; font-size: .9rem; font-weight: 500; text-decoration: none; min-height: 44px; }
-.devsw .track { width: 34px; height: 20px; border: 1.5px solid var(--ink); border-radius: 999px; position: relative; } .devsw .track::after { content: ""; position: absolute; left: 2px; top: 2px; width: 13px; height: 13px; border-radius: 50%; background: var(--ink); }
-@media (max-width: 720px) { .devsw { display: none; } }
 
 /* showcase: embedded player + sample carousel (Vimeo-style frame, Apple TV-style row, Vession white/black identity) */
 #examples { scroll-margin-top: 72px; }

@@ -17,7 +17,7 @@ import { baseReport, createRunDir, hasFailure, writeReport, type Check, type Run
  */
 export interface ReleasePlanOptions { pack?: boolean }
 
-const SHIPPED = ['protocol', 'codec', 'runtime', 'player', 'angular-adapter'] as const;
+const SHIPPED = ['protocol', 'codec', 'runtime', 'gpu3d', 'player', 'angular-adapter'] as const;
 
 interface ReleaseBaseline {
   status?: string;
@@ -121,20 +121,24 @@ export async function runReleasePlan(root: string, options: ReleasePlanOptions):
       : goldenFailures.join('; '));
 
   // --- lesson sources compile ---
-  const lessonsDir = join(root, 'lessons', 'fixtures');
-  const lessonFiles = existsSync(lessonsDir) ? readdirSync(lessonsDir).filter((f) => f.endsWith('.json') && statSync(join(lessonsDir, f)).isFile()) : [];
+  const lessonFiles = (['examples', 'reference'] as const).flatMap((dirName) => {
+    const dir = join(root, 'lessons', dirName);
+    return existsSync(dir)
+      ? readdirSync(dir).filter((f) => f.endsWith('.json') && statSync(join(dir, f)).isFile()).map((f) => ({ label: `${dirName}/${f}`, path: join(dir, f) }))
+      : [];
+  });
   const lessonFailures: string[] = [];
   const lessonSizes: { file: string; bytes: number }[] = [];
-  for (const file of lessonFiles) {
-    const text = readSmallUtf8(join(lessonsDir, file));
-    if (text === undefined) { lessonFailures.push(`${file}: unreadable`); continue; }
+  for (const { label, path } of lessonFiles) {
+    const text = readSmallUtf8(path);
+    if (text === undefined) { lessonFailures.push(`${label}: unreadable`); continue; }
     const result = compile(text);
     const errs = result.diagnostics.filter((d) => d.severity === 'error');
-    if (errs.length > 0 || !result.bytes) lessonFailures.push(`${file}: ${errs.slice(0, 2).map((d) => d.message).join('; ')}`);
-    else lessonSizes.push({ file, bytes: result.bytes.length });
+    if (errs.length > 0 || !result.bytes) lessonFailures.push(`${label}: ${errs.slice(0, 2).map((d) => d.message).join('; ')}`);
+    else lessonSizes.push({ file: label, bytes: result.bytes.length });
   }
   check('Lesson sources', lessonFiles.length === 0 ? 'NOT RUN' : lessonFailures.length === 0 ? 'PASS' : 'FAIL',
-    lessonFiles.length === 0 ? 'no lesson sources under lessons/fixtures' : lessonFailures.length === 0
+    lessonFiles.length === 0 ? 'no lesson sources under lessons/examples or lessons/reference' : lessonFailures.length === 0
       ? `${lessonFiles.length} lesson sources compile`
       : lessonFailures.join('; '));
 

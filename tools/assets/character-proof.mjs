@@ -10,14 +10,12 @@ import { createServer } from 'node:http';
 import { resolve, sep } from 'node:path';
 import { decodeLessonStrict } from '../../packages/codec/dist/index.js';
 import { BrowserSession, findBrowser } from '../caretaker/dist/cdp.js';
+import { page, pageScript } from '../video/page.mjs';
 
 const [lessonPath, assetDir, outDir, skin = 'desktop', times = '0.2,2.0,3.8,5.9,7.0,2.0,3.8,0.2'] = process.argv.slice(2);
 if (!lessonPath || !assetDir || !outDir) throw new Error('usage: character-proof.mjs <lesson.ves> <assets-dir> <out-dir> [desktop|mobile] [seconds,...]');
 const ROOT = resolve(new URL('../..', import.meta.url).pathname.replace(/^\/(\w:)/, '$1'));
-const source = readFileSync(resolve(ROOT, 'tools/video/export.mjs'), 'utf8');
-const grab = (from, to) => source.slice(source.indexOf(from), source.indexOf(to, source.indexOf(from)));
-const { page, PAGE_JS } = new Function(`${grab('function page(', 'const PAGE_JS')}\n${grab('const PAGE_JS', '\n`;') + '\n`;'}\nreturn { page, PAGE_JS };`)();
-const pageJs = PAGE_JS.replace('{ ...options, maxPixelRatio: ratio, adaptive: false, lighting }', `{ ...options, skinProfile: ${JSON.stringify(skin)}, maxPixelRatio: ratio, adaptive: false, lighting }`);
+const pageJs = pageScript({ skinProfile: skin });
 const lessonBytes = readFileSync(lessonPath);
 const lesson = decodeLessonStrict(new Uint8Array(lessonBytes));
 const assets = new Map(lesson.assets.map((a) => [a.id, readFileSync(resolve(assetDir, Buffer.from(a.sha256).toString('hex')))]));
@@ -32,10 +30,12 @@ const server = createServer((request, response) => {
   if (pathname === '/lesson.ves') return send(200, 'application/octet-stream', lessonBytes);
   const a = /^\/asset\/(\d+)$/.exec(pathname);
   if (a) { const b = assets.get(Number(a[1])); return b ? send(200, 'application/octet-stream', b) : send(404, 'text/plain', 'no'); }
-  if (!/^\/node_modules\/(katex\/dist\/katex\.mjs|three\/(build|examples\/jsm)\/[A-Za-z0-9_./-]+\.js)$/.test(pathname) && !/^\/packages\/(protocol|codec|runtime|player|gpu3d)\/dist\/[A-Za-z0-9_./-]+\.m?js$/.test(pathname)) return send(404, 'text/plain', 'no');
+  if (pathname !== '/node_modules/katex/dist/katex.mjs' && pathname !== '/node_modules/@dimforge/rapier3d-deterministic-compat/dist/rapier.mjs' && pathname !== '/node_modules/meshoptimizer/meshopt_decoder.module.js'
+    && pathname !== '/node_modules/three/examples/jsm/libs/basis/basis_transcoder.wasm' && !/^\/node_modules\/three\/(build|examples\/jsm)\/[A-Za-z0-9_./-]+\.js$/.test(pathname)
+    && !/^\/packages\/(protocol|codec|runtime|player|gpu3d)\/dist\/[A-Za-z0-9_./-]+\.m?js$/.test(pathname)) return send(404, 'text/plain', 'no');
   const path = resolve(ROOT, pathname.slice(1));
   if (!path.startsWith(ROOT + sep) || !existsSync(path)) return send(404, 'text/plain', 'no');
-  response.writeHead(200, { 'Content-Type': 'text/javascript' });
+  response.writeHead(200, { 'Content-Type': pathname.endsWith('.wasm') ? 'application/wasm' : 'text/javascript' });
   createReadStream(path).pipe(response);
 });
 await new Promise((done, fail) => { server.once('error', fail); server.listen(0, '127.0.0.1', done); });

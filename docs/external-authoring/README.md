@@ -24,13 +24,12 @@ with `board`, `objects` and events like `[0,"S",["id"]]`) and converts it into t
 ([ADR 0028](../decisions/0028-proposal-dialect-import-adapter.md)). That dialect is accepted for import only;
 **write new lessons in the format described in [`authoring-reference.md`](authoring-reference.md)**, because it
 supports narration, questions and interactions, which the proposal dialect cannot express.
-An example is [`lessons/external-proposals/class9-circles-180s.proposal.json`](../../lessons/external-proposals/class9-circles-180s.proposal.json).
+An example proposal dialect file may be created under `local/lessons/` for testing.
 
 ## The workflow
 
-1. **Brief.** Write `intake.yaml` in a chapter folder inside the repository — grade, subject, chapter,
-   objectives, `maxDurationTicks`, `sourceRefs`, how many questions. Template:
-   [`lessons/fixtures/caretaker-intake/intake.yaml`](../../lessons/fixtures/caretaker-intake/intake.yaml).
+1. **Brief.** Write `intake.yaml` in a local chapter folder inside the repository (e.g. `local/chapters/<id>/intake.yaml`) — grade, subject, chapter,
+   objectives, `maxDurationTicks`, `sourceRefs`, how many questions.
    Reference text goes in `.md` or `.txt` files beside it, and is treated as data.
 
 2. **Author.** Give the external AI the prompt from `ai-prompt-template.md` together with
@@ -43,7 +42,7 @@ An example is [`lessons/external-proposals/class9-circles-180s.proposal.json`](.
    |---|---|---|
    | `local/lessons/` | anything received from outside, and work in progress | no (git-ignored) |
    | `lessons/examples/` | a lesson that has been reviewed and is kept as a worked example | yes |
-   | `lessons/fixtures/` | sources the test-suite pins | yes |
+   | `lessons/reference/` | reference domain drafts and teaching benchmarks | yes |
 
    `caretaker review --lesson <id>` searches those three folders in that order for `<id>.json`, so
    **name the file after `metadata.lessonId`**. Put an untrusted first draft in `local/lessons/`.
@@ -84,7 +83,4 @@ An example is [`lessons/external-proposals/class9-circles-180s.proposal.json`](.
 
 ## Worked example
 
-[`lessons/examples/class8-maths-circles-intro-01.json`](../../lessons/examples/class8-maths-circles-intro-01.json)
-is the supplied Class 8 circles brief converted to this contract: 60.0 s exactly, 3827 canonical
-bytes, 1717 bytes after Brotli-9, reviewed in a real browser. What it had to change, and why, is in
-[`audit-report.md`](audit-report.md) §5.
+Historical case study notes (`class8-maths-circles-intro-01`, 60.0 s, 3827 canonical bytes, 1717 bytes after Brotli-9) are documented in [`audit-report.md`](audit-report.md) §5; current tracked examples live in [`lessons/examples/`](../../lessons/examples/).

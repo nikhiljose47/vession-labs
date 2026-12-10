@@ -41,6 +41,9 @@ function page({ go, announce, project: initial, step }) {
   const update = (changes, { redraw = false, keepUndo = false } = {}) => {
     if (keepUndo) undo = project;
     project = sanitizeProject({ ...project, ...changes, revision: project.revision + 1 });
+    if (project && (!purpose || !findTemplate(project.templateId).purposeIds.includes(purpose))) {
+      purpose = findTemplate(project.templateId).purposeIds[0];
+    }
     open.set(project.id, project);
     if (worthSaving(project)) { const why = store.save(project); status.textContent = why || 'Draft saved on this device.'; }
     if (redraw) draw();

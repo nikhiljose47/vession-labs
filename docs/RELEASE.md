@@ -12,7 +12,7 @@ npm run check            # must pass
 npm run pack:runtime     # writes dist/release/
 ```
 
-`dist/release/` then holds one `.tgz` per shipped package (protocol, codec, runtime, player,
+`dist/release/` then holds one `.tgz` per shipped package (protocol, codec, runtime, gpu3d, player,
 angular-adapter), `SHA256SUMS`, and `release-manifest.json` recording the git commit, runtime
 version, supported wire version and capabilities, artifact hashes and third-party runtime
 dependencies. `licenseReport` and `qa` read `NOT RUN` until Phase F fills them in; the script
@@ -30,7 +30,7 @@ runtimes must decode every previously supported wire version. Content changes bu
 npm install ./dist/release/vession-*.tgz
 ```
 
-Install all five tarballs together; they depend on each other at an exact version. Pin the exact
+Install all six tarballs together; they depend on each other at an exact version. Pin the exact
 versions in the host lockfile and never use `latest`. Copy
 `packages/angular-adapter/templates/vession-lesson.component.ts.txt` into the host as a standalone
 component. Build and smoke-test the host in **staging** first, then deploy through the host's own

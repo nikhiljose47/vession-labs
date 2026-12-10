@@ -14,7 +14,7 @@ pin it in the host lockfile. Alternatively, serve the entire folder and import `
 as a browser ES module. Relative chunk paths must stay together. No import map is needed.
 `npm pack ./dist/client` can produce a local tarball. It publishes nothing.
 
-`npm run pack:runtime` still produces the original five-package distribution under `dist/release/`.
+`npm run pack:runtime` still produces the six-package distribution under `dist/release/`.
 Those general-purpose packages retain their historical codec exports, including encoding utilities.
 Use **this client export** when a physically decode-only distribution is required.
 

@@ -28,6 +28,6 @@ The December 1 implementation report records native vector effects, analytic rep
 
 ## What Vession does not claim
 
-Vession does not claim photorealistic video, arbitrary scientific simulation, expert-reviewed lesson facts, or better learning outcomes. Lessons in the repository are schematic drafts until a subject expert checks them. Native playback is the primary experience; video export is not implemented.
+Vession does not claim photorealistic video, arbitrary scientific simulation, expert-reviewed lesson facts, or better learning outcomes. Lessons in the repository are schematic drafts until a subject expert checks them. Native playback is the primary experience; local MP4 export (`tools/video/export.mjs`) is an authoring tool only.
 
 See [reported performance](performance.md), the [roadmap](roadmap.md), the [Console workflow](../apps/console/README.md), and the [specification](spec/README.md).

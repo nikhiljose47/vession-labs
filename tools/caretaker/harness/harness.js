@@ -1,7 +1,7 @@
 // Review harness: mounts one lesson and exposes exact-tick seeking and objective measurements.
 // Runs only in the headless review browser, which can reach loopback and nothing else.
 import { decodeLessonStrict } from '@vession/codec';
-import { ensureSimulationModule, mountPlayer } from '@vession/player';
+import { ensureSimulationModule, mountPlayer, prepareLesson } from '@vession/player';
 
 const errors = [];
 window.addEventListener('error', (event) => errors.push(`error: ${event.message}`));
@@ -22,8 +22,9 @@ async function ready() {
   await ensureSimulationModule(); // review harness: any lesson may be loaded (ADR 0070 phase A); not top-level, so window.__ready stays synchronous
   const bytes = new Uint8Array(await (await fetch('/lesson.ves')).arrayBuffer());
   const lesson = decodeLessonStrict(bytes);
+  await prepareLesson(lesson);
   const host = document.getElementById('player');
-  player = mountPlayer(host, lesson, { reducedMotion: false });
+  player = mountPlayer(host, lesson, { reducedMotion: false, loadGpu: () => import('@vession/gpu3d') });
   host.addEventListener('scenechange', (event) => { sceneIndex = event.detail.sceneIndex; });
   host.addEventListener('error', (event) => errors.push(`player: ${event.detail?.message ?? 'error'}`));
   await frames(2);

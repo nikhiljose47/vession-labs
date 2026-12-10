@@ -53,7 +53,7 @@
       <!-- Real screenshots of the current demo -->
       <section id="see" class="reveal" aria-labelledby="h-see">
         <h2 id="h-see">See it running</h2>
-        <p>These are real screenshots of the current demo lesson, <code>class8-maths-motion-solids-demo-01</code>, rendered by the Vession player in a headless browser. They are the board only; the controls are cropped out. Unlike the drawings further down, they show what the player draws today.</p>
+        <p>These are archived browser screenshots of an earlier demo lesson, <code>class8-maths-motion-solids-demo-01</code>, rendered by the Vession player in a headless browser. They are the board only; the controls are cropped out. Unlike the drawings further down, they show player output.</p>
         <div class="shots">
           <figure>
             <img src="/apps/console/assets/shots/radius-pivot.png" width="1309" height="446" alt="A circle with a blue diameter labelled d = 2r and a blue radius pointing down and to the right from the centre O" loading="lazy">
@@ -114,7 +114,7 @@
             <figcaption>Six projected solids. Visible edges are solid, hidden edges are dashed. Concept drawing.</figcaption>
           </figure>
         </div>
-        <p>Projected solids are drawn as ordinary 2D vector shapes, with no WebGL: cube, cuboid, sphere, cylinder, cone and square pyramid. Visible faces are flat-shaded from one fixed light and the hidden edges stay dashed. A lesson can add a teaching tint, drop the hidden edges, or turn on a gentle perspective for flat-faced solids; with none of these set it looks as it did before. Motion is smoother to author too: a line or arrow turns about its tail, so a radius sweeps about the centre, and a group can rotate as one piece.</p>
+        <p>Legacy 2D projected solids (<code>primitive3d</code>) are drawn as ordinary 2D vector shapes, with no WebGL: cube, cuboid, sphere, cylinder, cone and square pyramid. Separate Pure 3D scenes (<code>spatial3d</code>) can also use the optional <code>@vession/gpu3d</code> (Three.js WebGL) adapter when enabled by a host, falling back to the 2D vector renderer when absent. Visible faces are flat-shaded from one fixed light and the hidden edges stay dashed. A lesson can add a teaching tint, drop the hidden edges, or turn on a gentle perspective for flat-faced solids; with none of these set it looks as it did before. Motion is smoother to author too: a line or arrow turns about its tail, so a radius sweeps about the centre, and a group can rotate as one piece.</p>
         <p class="note">Not built: picking an edge or corner, labels attached to a corner of a solid, camera rotation, or a repeat opcode (a back-and-forth swing is a few short authored steps). A label anchored to an object does not follow it when it moves or turns; put the label in the same group.</p>
 
         <div class="preview" aria-labelledby="h-preview">
@@ -146,13 +146,13 @@
         <div class="split">
           <figure>
             <img src="/apps/console/assets/05-interaction.svg" width="800" height="328" alt="Drag a chord toward the circle centre, and rotate a projected cube" loading="lazy">
-            <figcaption>Concept drawing. Dragging a chord and turning a solid are implemented. Tapping one face of a solid is <strong>in progress</strong> (see the screenshots above); picking an edge or corner is not built.</figcaption>
+            <figcaption>Concept drawing. Dragging a chord, turning a solid, and picking a flat solid face are implemented (mouse and keyboard tested in desktop Chromium); picking an edge or corner is not built.</figcaption>
           </figure>
           <div>
             <p>A student learns by handling the real object on the board, not a detached slider. The lesson can pause at the right moment, wait for the student, and give feedback next to the object in words as well as colour.</p>
             <ul>
-              <li><strong>Drag</strong> a chord up or down, or (new, in progress) anywhere inside the circle; it stays a true chord and shows its length.</li>
-              <li><strong>Tap</strong> a face of a cube or pyramid (new, in progress); curved solids are not pickable.</li>
+              <li><strong>Drag</strong> a chord up or down, or at any angle inside the circle; it stays a true chord and shows its length.</li>
+              <li><strong>Tap</strong> a visible face of a cube or pyramid; curved solids are not pickable.</li>
               <li><strong>Rotate</strong> a solid by dragging it.</li>
               <li><strong>Retry</strong>: a wrong release shows the authored hint and the activity stays open.</li>
               <li><strong>Resume</strong>: finishing or skipping resumes the lesson exactly once.</li>
@@ -293,8 +293,8 @@
         <h3>What it cannot do</h3>
         <ul class="plain">
           <li>Show photographs or video footage as part of the lesson format itself.</li>
-          <li>Typeset formulas; equations are plain text, and answers cannot be handwritten or freehand.</li>
-          <li>Run physics, wave or motion simulations beyond the listed templates.</li>
+          <li>Typeset complex notation without KaTeX MathML (restricted macros/length apply; complex or invalid TeX falls back to plain text), and answers cannot be handwritten or freehand.</li>
+          <li>Run arbitrary continuous simulations beyond the authored templates and bounded live-physics/cloth/particle modules.</li>
           <li>Draw maps or run code. A lesson is data and never executes anything.</li>
         </ul>
         <p class="note"><strong>Honest status:</strong> the science and history frames come from starter templates. They compile, and the automated review found no overflow, contrast or console errors. A person has not watched them or checked the facts, so they are examples of the format, not finished lessons. The review passed the plant-cell template even though its &ldquo;Cell wall&rdquo; label is clipped at the left edge, which shows why a person must still look.</p>
@@ -323,6 +323,9 @@
 
         <h3>Timeline</h3>
         <ol class="timeline">
+          <li><details><summary><time datetime="2026-12-10">2026-12-10</time> Audit bugfixes and test/documentation sync across apps, runtime, codec, video export and Caretaker</summary>
+            <p>Fixed the misplaced <code>&lt;script type="importmap"&gt;</code> tail entries in <code>/dev</code>, wired asynchronous <code>prepareLesson</code>, asset resolvers and optional simulation/GPU loaders into the Dev Console preview, fixed the debounce race and player seek selector in the Dev Console quality panel, updated the Console server demo fallback, path guard and <code>.wasm</code> MIME handling, repaired Studio static/CSP allowlists and missing <code>lessons/fixtures</code> references, fixed Undo purpose synchronization and delayed download URL revocation on the site, extracted shared video export page rendering cleanly (removing brittle source slicing in character proof), enforced per-kind asset size caps and extended asset kinds (<code>1&ndash;9</code>) in manifest validation and loader checks, updated Caretaker release-plan checks for all six runtime packages and current lesson folders, wired orphaned catalog/reference suites and TypeScript/Vitest coverage, and synchronized stale repository documentation.</p>
+            <p><strong>Limits.</strong> Verified after final edits by <code>npm run build</code>, <code>npm run check</code>, and <code>smoke-browser.mjs</code> in headless Chrome/Edge across <code>/dev</code>, <code>/</code>, <code>/create/video</code> and Studio; physical mobile/touch/stylus devices, screen readers, interactive manual review of generated lessons, and audio listening remain NOT RUN.</p></details></li>
           <li><details><summary><time datetime="2026-12-10">2026-12-10</time> Start a video from your script (experimental, steps 1&ndash;3)</summary>
             <p>A new page, <code>/create/video</code>, takes a Creator, Business or Education goal and your own script, lets you pick a look and a 16:9 or 9:16 shape, and splits the script into editable parts. Drafts are saved in this browser only, with resume, duplicate and delete. Looks are data, so more can be added without changing the editor. The existing category templates are unchanged.</p>
             <p><strong>Limits.</strong> Scene pictures, video preview and MP4 download are NOT BUILT. Look previews are colour drafts, not rendered frames. Script help uses your own AI tool by copy and paste. Checked by a scripted headless browser at 1280 and 360 widths; real users, touch devices and screen readers NOT RUN; no automated tests yet.</p></details></li>
@@ -872,7 +875,7 @@
             <ul>
               <li>Compile and play a lesson locally from this Console.</li>
               <li>Wire 1.0 with the <code>interaction</code> capability.</li>
-              <li>Six interaction modes: tap, drag, drop, reveal, chord drag, solid rotate.</li>
+              <li>Seven interactive modes: tap, drag, drop, reveal, chord drag, solid rotate, and face picking (plus <code>DRAG_PARAM</code> parameter dragging, with pointer/browser checks still limited).</li>
               <li>Six projected solids, shaded, with hidden edges dashed.</li>
               <li>A 91-second, three-scene demo that compiles and plays here.</li>
               <li>Mouse and keyboard in one desktop browser, checked by hand.</li>
@@ -881,12 +884,11 @@
           <div>
             <h3>Planned or not built</h3>
             <ul>
-              <li>Edge and corner picking; labels attached to a corner. Face picking is in progress.</li>
-              <li>Photos, video footage, maps and typeset formulas inside a lesson.</li>
-              <li>Interactive resize, 2D rotate, pinch-zoom (deferred).</li>
+              <li>Edge and corner picking; labels attached to a corner of a legacy projected solid.</li>
+              <li>Photographs or video footage embedded directly inside the wire lesson format (external image assets use separate verified image descriptors).</li>
+              <li>Standalone interactive resize, 2D rotate handles, and pinch-zoom (deferred; bounded variable dragging uses <code>DRAG_PARAM</code>).</li>
               <li>Freehand answers and equation manipulation (unsupported).</li>
-              <li>Camera or group rotation, looping animation.</li>
-              <li>A measured 15-minute lesson payload.</li>
+              <li>A measured 15-minute lesson payload across physical mobile devices.</li>
             </ul>
           </div>
           <div>
@@ -902,7 +904,7 @@
           </div>
         </div>
       </section>
-    <section><h2>New immersive drafts</h2><p>Six local showcase drafts cover anatomy, aviation, biotechnology, mechanical engineering, physics and crystallography. Build them with lessons/catalog/build-immersive-showcases.mjs, then load showcase-*.json from local/lessons in the Console.</p><p>All six compile. Browser and subject-expert review are pending. Assembly occlusion is approximate; the heart illustrates cavity contraction only. Native Vession playback remains primary; video export is not implemented.</p><a href="/dev">Open advanced tools</a></section></main>
+    <section><h2>New immersive drafts</h2><p>Local showcase drafts cover anatomy, aviation, biotechnology, mechanical engineering, physics and crystallography. Build them with lessons/catalog/build-immersive-showcases.mjs, then load the outputs from local/lessons in the Console.</p><p>These drafts remain experimental and subject-expert review is pending. Native Vession playback remains primary; optional local MP4 export exists for authoring via FFmpeg (<code>tools/video/export.mjs</code>).</p><a href="/dev">Open advanced tools</a></section></main>
 
     <footer class="wrap foot">
       <p>Illustrations are original conceptual drawings, kept as editable SVG files in <code>apps/console/assets/</code>. They show ideas, not proof that a feature works. This page makes no network calls beyond this local Console.</p>

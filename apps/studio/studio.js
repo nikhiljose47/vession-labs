@@ -30,7 +30,7 @@ async function refreshSources(select) {
   const { names } = await api('/api/sources');
   const picker = $('source-select');
   picker.replaceChildren();
-  for (const group of ['fixtures', 'examples', 'local']) {
+  for (const group of ['examples', 'local']) {
     const members = names.filter((n) => n.startsWith(`${group}/`));
     if (members.length === 0) continue;
     const og = document.createElement('optgroup');
@@ -112,6 +112,8 @@ async function compileNow(fresh = false) {
   say(`Valid · ${state.ves.length} bytes`);
 }
 
+const runtimeModule = (name) => () => import(/* @vite-ignore */ `@vession/runtime/${name}`);
+
 function mount(resumeTick) {
   state.player?.destroy();
   state.player = null;
@@ -119,7 +121,17 @@ function mount(resumeTick) {
   state.selected = null;
   $('inspector').textContent = 'Click an object on the board to inspect it.';
   const lesson = state.lesson;
-  const player = mountPlayer($('player'), lesson, { reducedMotion: false });
+  const needs = new Set(lesson.metadata?.requiredCapabilities ?? []);
+  const modules = {
+    ...(needs.has('deformcache1') ? { loadDeform: runtimeModule('deform') } : {}),
+    ...(needs.has('cloth1') ? { loadCloth: runtimeModule('cloth'), ...(window.innerWidth >= 1024 ? { clothProfile: 'desktop' } : {}) } : {}),
+    ...(needs.has('particles1') ? { loadParticles: runtimeModule('particles') } : {}),
+    ...(needs.has('coupling1') ? { loadCoupling: runtimeModule('coupling') } : {}),
+    ...(needs.has('regions1') ? { loadRegions: runtimeModule('regions') } : {}),
+    ...(needs.has('physics1') ? { loadPhysics: runtimeModule('physics'), loadRapier: () => import('@dimforge/rapier3d-deterministic-compat') } : {}),
+    ...(needs.has('meshopt1') ? { loadMeshopt: async () => (await import('meshoptimizer')).MeshoptDecoder } : {}),
+  };
+  const player = mountPlayer($('player'), lesson, { ...modules, reducedMotion: false, loadGpu: () => import('@vession/gpu3d') });
   state.player = player;
   const byId = new Map(lesson.scenes.map((s) => [s.id, s]));
   let start = 0;
@@ -269,7 +281,7 @@ $('source-select').addEventListener('change', () => {
   if ($('source').value !== state.saved && state.name.startsWith('local/') && !confirm('Discard unsaved changes?')) { $('source-select').value = state.name; return; }
   void openSource($('source-select').value);
 });
-$('save').addEventListener('click', () => { if (!state.name.startsWith('local/')) { say('Fixtures are read-only. Use Save copy.'); return; } void save(state.name).catch((e) => say(e.message)); });
+$('save').addEventListener('click', () => { if (!state.name.startsWith('local/')) { say('Examples are read-only. Use Save copy.'); return; } void save(state.name).catch((e) => say(e.message)); });
 $('save-copy').addEventListener('click', () => { const base = $('save-as').value.trim(); void save(`local/${base}.json`).catch((e) => say(e.message)); });
 fill($('fb-category'), CATEGORIES.map((c) => [c, c.replace('-', ' ')]));
 fill($('fb-severity'), SEVERITIES.map((s) => [s, s]));

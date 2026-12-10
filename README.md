@@ -35,7 +35,7 @@ npm ci
 npm run console
 ```
 
-Open `http://127.0.0.1:4175/`, choose a lesson or brief, then compile and play it in the local Console. The player works without an AI provider; optional Caretaker generation depends on local provider configuration.
+Open `http://127.0.0.1:4175/` for the Vession home and guided Create views (and `http://127.0.0.1:4175/dev` for the Dev Console workspace) to choose a lesson or brief, compile and play. The player works without an AI provider; optional Caretaker generation depends on local provider configuration.
 
 ## Milestones
 
@@ -52,4 +52,4 @@ Long-term integrated demonstrations the engine is aiming at. These are targets, 
 
 ## Status
 
-The engine and local authoring tools are implemented with documented limits. Teaching-quality, scientific review, real-device behavior, full 15-minute playback and production readiness remain in progress. Narration is optional. Video export is not implemented. No lesson is approved for production by this README.
+The engine and local authoring tools are implemented with documented limits. Teaching-quality, scientific review, real-device behavior, full 15-minute playback and production readiness remain in progress. Narration is optional. Local MP4 video export exists as an authoring tool (`npm run video`), while native playback remains the primary path. No lesson is approved for production by this README.

@@ -1,8 +1,10 @@
 import {
-  isCapability, MANDATORY_CAPABILITIES, PROTOCOL_MAJOR, PROTOCOL_MINOR,
+  AssetKind, isCapability, MANDATORY_CAPABILITIES, PROTOCOL_MAJOR, PROTOCOL_MINOR,
   type Diagnostic, type ErrorCode, type IrAsset, type IrLesson,
 } from '@vession/protocol';
 import { toHex } from './integrity.js';
+
+const VALID_ASSET_KINDS: ReadonlySet<number> = new Set(Object.values(AssetKind));
 
 /** One separately delivered asset (spec 06 section 3). */
 export interface ManifestAsset {
@@ -158,7 +160,7 @@ export function validateManifest(value: unknown): Diagnostic[] {
       only(a, p, ['id', 'kind', 'url', 'sha256', 'sizeBytes', 'mime', 'width', 'height', 'durationTicks']);
       if (!isPosInt(a['id']) || ids.has(a['id'])) err('SCHEMA_INVALID', `${p}/id`, 'asset id must be a unique positive integer');
       ids.add(a['id']);
-      if (![1, 2, 3, 4].includes(a['kind'] as number)) err('SCHEMA_INVALID', `${p}/kind`, 'asset kind must be 1, 2, 3 or 4');
+      if (!VALID_ASSET_KINDS.has(a['kind'] as number)) err('SCHEMA_INVALID', `${p}/kind`, 'asset kind must be 1..9');
       url(a['url'], `${p}/url`);
       hash(a['sha256'], `${p}/sha256`);
       if (!isPosInt(a['sizeBytes'])) err('SCHEMA_INVALID', `${p}/sizeBytes`, 'sizeBytes must be a positive integer');

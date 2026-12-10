@@ -51,8 +51,8 @@ provide a keyboard route and a skip path. Correctness is decided by the authored
 Rules that bind an agent:
 
 - **Never advertise a capability the registry does not mark IMPLEMENTED.** It carries IMPLEMENTED /
-  DEFERRED / UNSUPPORTED and a separate `tested` field. Resize, 2D rotate and pinch-zoom are
-  deferred (3D solid rotation is IMPLEMENTED as ROTATE_SOLID, ADR 0031); freehand answers and equation manipulation are unsupported. Say so plainly instead of implying
+  DEFERRED / UNSUPPORTED and a separate `tested` field. Standalone interactive resize, 2D rotate and pinch-zoom handles remain
+  deferred (3D solid rotation is IMPLEMENTED as `ROTATE_SOLID`, ADR 0031, and bounded 2D/parameter dragging uses `DRAG_PARAM`, ADR 0037); freehand answers and equation manipulation are unsupported. Say so plainly instead of implying
   they nearly work. When a concept needs an unsupported mode, author a passive sequence and record the gap.
 - **Keep the registry equal to the code.** It is hand-maintained; change it in the same commit as the code.
 - **One opcode, one controller, one clock.** Extend `INTERACT`, `InteractionController` and
@@ -158,7 +158,7 @@ is an optional provider. Nothing it does reaches students or production.
 
 | Step | Command | Who |
 |---|---|---|
-| 1. Brief | write `intake.yaml` (see `lessons/fixtures/caretaker-intake/`) plus optional `.md`/`.txt` notes | human |
+| 1. Brief | write `intake.yaml` (under a local chapter directory such as `local/chapters/<id>/`) plus optional `.md`/`.txt` notes | human |
 | 2. Draft | `npm run caretaker -- create --chapter <dir> --lesson <id>` (add `--provider` to ask the AI, or `--response <file>` to validate a saved reply) | agent may run |
 | 3. Compile | `npm run vession -- compile <source.json> --out <file>.ves --manifest <file>.manifest.json` | agent may run |
 | 4. Review | `npm run caretaker -- review --lesson <id>`: screenshots at 5 sizes, layout, contrast, VQI scaffold | agent may run |
@@ -226,7 +226,7 @@ Interactive lessons follow [`docs/interaction/`](docs/interaction/interactive-cl
 [`lessons/templates/interactive/`](lessons/templates/interactive/README.md). They add nothing to the runtime: only the implemented INTERACT
 modes, question kinds and simulation templates in `knowledge/interaction-capabilities.json`; unsupported interactions get a passive
 alternative and a recorded gap. Interactive templates pass `vession validate` but were never rendered or tried with a pointer. What a client application may receive, and what it
-must never receive, is in [`docs/client-distribution.md`](docs/client-distribution.md): compiled lessons, manifests, assets and the five
+must never receive, is in [`docs/client-distribution.md`](docs/client-distribution.md): compiled lessons, manifests, assets and the six
 packed playback packages only; never the repository, authoring tools, Caretaker, TTS integrations or credentials.
 
 ## Narration audio (Vession Audio v0.2)

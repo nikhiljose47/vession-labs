@@ -447,7 +447,7 @@ export function compareReports(now: VqaReport, before: VqaReport): string[] {
 }
 
 function findSource(root: string, o: VqaOptions): string {
-  const hit = o.source ?? ['local/lessons', 'lessons/examples', 'lessons/fixtures'].map(d => `${d}/${o.lesson}.json`).find(f => insideFile(root, f));
+  const hit = o.source ?? ['local/lessons', 'lessons/examples', 'lessons/reference'].map(d => `${d}/${o.lesson}.json`).find(f => insideFile(root, f));
   if (!hit) throw new Error('Lesson source not found; use --lesson ID or --source FILE');
   return hit;
 }
@@ -472,7 +472,7 @@ export function runAnalyze(root: string, o: VqaOptions): { report: RunReport; di
     run.lessonId = report.lesson.id;
     let cmp: string[] = [];
     if (o.reference) {
-      const refPath = ['local/lessons', 'lessons/examples', 'lessons/fixtures'].map(d => `${d}/${o.reference}.json`).find(f => insideFile(root, f)) ?? o.reference;
+      const refPath = ['local/lessons', 'lessons/examples', 'lessons/reference'].map(d => `${d}/${o.reference}.json`).find(f => insideFile(root, f)) ?? o.reference;
       cmp = compareReports(report, analyzeSource(root, rel(root, refPath), readInput(root, refPath), brief).report);
     }
     if (o.compare) {

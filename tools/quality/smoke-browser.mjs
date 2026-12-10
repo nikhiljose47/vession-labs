@@ -85,6 +85,12 @@ try {
     assert.equal(await read('document.querySelector("#player").childElementCount'), 0);
     assert.deepEqual(browser.drainErrors(), []);
     console.log('PASS Console compile, keyboard seek and play, review screenshots, and preview cleanup on lesson change.');
+    await browser.navigate(origin + '/');
+    await until('!!document.querySelector("#main h1")', 'Site home route');
+    await browser.navigate(origin + '/create/video?template=illustrated-story&step=1');
+    await until('!!document.querySelector("#purpose-creator") && !!document.querySelector("#script")', 'Site create flow');
+    assert.deepEqual(browser.drainErrors(), []);
+    console.log('PASS Site home and create flow load without runtime errors.');
   });
   await withServer('apps/studio/server.mjs', 'VESSION_STUDIO_PORT', async (origin) => {
     await browser.navigate(origin + '/');

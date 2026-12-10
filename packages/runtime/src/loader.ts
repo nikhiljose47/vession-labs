@@ -1,6 +1,6 @@
 import { prepareLesson } from './simulation-hooks.js';
 import { checkManifestAgainstLesson, decodeLessonStrict, validateManifest, type LessonManifest } from '@vession/codec';
-import { PROTOCOL_SUPPORT, VessionError, checkCompatibility, type IrLesson, type RuntimeSupport } from '@vession/protocol';
+import { AssetKind, LIMITS, PROTOCOL_SUPPORT, VessionError, checkCompatibility, type IrLesson, type RuntimeSupport } from '@vession/protocol';
 
 export interface LessonCache {
   get(key: string): Promise<Uint8Array | undefined>;
@@ -39,7 +39,17 @@ export class MemoryLessonCache implements LessonCache {
 const MAX_MANIFEST_BYTES = 256_000;
 const MAX_CANONICAL_BYTES = 2_000_000;
 const MAX_ASSET_DESCRIPTORS = 128;
-const MAX_ASSET_BYTES = { image: 5_000_000, audio: 10_000_000, model: 20_000_000 } as const;
+const MAX_ASSET_BYTES: Readonly<Record<number, number>> = {
+  [AssetKind.IMAGE]: LIMITS.maxImageBytes,
+  [AssetKind.AUDIO]: LIMITS.maxAudioBytes,
+  [AssetKind.MODEL]: LIMITS.maxModelBytes,
+  [AssetKind.DEFORM]: LIMITS.maxDeformBytes,
+  [AssetKind.CLOTH]: LIMITS.maxClothBytes,
+  [AssetKind.REGIONS]: LIMITS.maxRegionsBytes,
+  [AssetKind.PARTICLES]: LIMITS.maxParticlesBytes,
+  [AssetKind.COUPLING]: LIMITS.maxCouplingBytes,
+  [AssetKind.PHYSICS]: LIMITS.maxPhysicsBytes,
+};
 const MAX_LESSON_ASSET_BYTES = 60_000_000;
 const MAX_PREFETCH_CONCURRENCY = 8;
 
@@ -199,7 +209,7 @@ export class LessonLoader {
     let assetBytes = 0;
     for (const [index, asset] of manifest.assets.entries()) {
       this.url(asset.url, `/assets/${index}/url`, url);
-      const cap = asset.kind === 2 ? MAX_ASSET_BYTES.audio : asset.kind === 3 ? MAX_ASSET_BYTES.model : MAX_ASSET_BYTES.image;
+      const cap = MAX_ASSET_BYTES[asset.kind] ?? LIMITS.maxImageBytes;
       if (asset.sizeBytes > cap) fail('LIMIT_EXCEEDED', `/assets/${index}/sizeBytes`, 'Asset exceeds its size limit');
       assetBytes += asset.sizeBytes;
     }

@@ -2,7 +2,7 @@
 // Vession Console page. All text from the server or from a lesson is shown with textContent only;
 // nothing is parsed as HTML or evaluated.
 import { decodeLessonStrict } from '@vession/codec';
-import { ensureSimulationModule, mountPlayer } from '@vession/player';
+import { ensureSimulationModule, mountPlayer, prepareLesson } from '@vession/player';
 // Authoring preview: previews any lesson, so it loads the solver module up front (ADR 0070 phase A). The student path loads it only on demand.
 await ensureSimulationModule();
 import { AREAS, areaNote, areaSection } from './areas.js';
@@ -133,6 +133,34 @@ function groupPlayerControls() {
   if (!controls) return;
   $('win-foot').replaceChildren(controls);
 }
+/** Sliders for the values a live world on screen lets the viewer set (ADR 0104, 0120). Native range inputs, so the keyboard works. */
+function liveControls() {
+  const host = $('player'), box = document.createElement('div');
+  box.className = 'pc-group pc-live';
+  box.setAttribute('role', 'group');
+  box.setAttribute('aria-label', 'Live controls');
+  $('win-foot').append(box);
+  const player = state.player;
+  const refresh = () => {
+    if (state.player !== player) return;
+    box.replaceChildren(...player.coupledInputs().map(({ key, min, max }) => {
+      const label = document.createElement('label'), slider = document.createElement('input'), value = document.createElement('output');
+      slider.type = 'range'; slider.min = String(min); slider.max = String(max); slider.step = String((max - min) / 20);
+      slider.value = String(Math.max(min, Math.min(max, 0)));
+      const shown = (v) => (key.endsWith('.angle') ? `${Math.round(((v - min) * 180) / Math.PI)}° open` : String(v));
+      if (key.endsWith('.angle')) slider.value = String(min);
+      value.textContent = shown(Number(slider.value));
+      slider.addEventListener('input', () => {
+        const result = player.setCoupledInput(key, Number(slider.value));
+        value.textContent = result.ok ? shown(Number(slider.value)) : result.reason;
+      });
+      label.append(key, slider, value);
+      return label;
+    }));
+  };
+  host.addEventListener('coupledready', refresh);
+  host.addEventListener('scenechange', () => box.replaceChildren());
+}
 function clearPreview() {
   state.player?.destroy();
   state.player = null;
@@ -143,11 +171,33 @@ function clearPreview() {
   $('open-player').disabled = true;
 }
 
-function mountPreview(lesson, options = {}, bundle = null) {
+// resolved by the page import map; the name is built so test bundlers do not try to resolve it
+const runtimeModule = (name) => () => import(/* @vite-ignore */ `@vession/runtime/${name}`);
+
+async function mountPreview(lesson, options = {}, bundle = null) {
   clearPreview();
-  state.player = mountPlayer($('player'), lesson, { ...options, loadGpu: () => import('@vession/gpu3d'), fullscreenTarget: playerWindow });
+  await prepareLesson(lesson);
+  clearPreview();
+  const resolveImageAsset = async (id) => {
+    const asset = lesson.assets.find((a) => a.id === id);
+    if (!asset) return null;
+    const sha = Array.from(asset.sha256, (b) => b.toString(16).padStart(2, '0')).join('');
+    try { return new Uint8Array(await (await api(`/api/image-asset?sha=${sha}`)).arrayBuffer()); } catch { return null; }
+  };
+  const needs = new Set(lesson.metadata?.requiredCapabilities ?? []);
+  const modules = {
+    ...(needs.has('deformcache1') ? { loadDeform: runtimeModule('deform') } : {}),
+    ...(needs.has('cloth1') ? { loadCloth: runtimeModule('cloth'), ...(window.innerWidth >= 1024 ? { clothProfile: 'desktop' } : {}) } : {}),
+    ...(needs.has('particles1') ? { loadParticles: runtimeModule('particles') } : {}),
+    ...(needs.has('coupling1') ? { loadCoupling: runtimeModule('coupling') } : {}),
+    ...(needs.has('regions1') ? { loadRegions: runtimeModule('regions') } : {}),
+    ...(needs.has('physics1') ? { loadPhysics: runtimeModule('physics'), loadRapier: () => import('@dimforge/rapier3d-deterministic-compat') } : {}),
+    ...(needs.has('meshopt1') ? { loadMeshopt: async () => (await import('meshoptimizer')).MeshoptDecoder } : {}),
+  };
+  state.player = mountPlayer($('player'), lesson, { ...modules, resolveImageAsset, resolveModelAsset: resolveImageAsset, ...options, annotation: true, loadGpu: () => import('@vession/gpu3d'), fullscreenTarget: playerWindow });
   state.previewBundle = bundle;
   groupPlayerControls();
+  if (needs.has('physics1') || needs.has('coupling1')) liveControls();
   $('preview-empty').hidden = true;
   $('open-player').disabled = false;
   openPlayer();
@@ -496,7 +546,8 @@ async function preview(ref, selection) {
     const blob = await api(`/api/output?ref=${encodeURIComponent(ref)}&kind=ves`);
     const lesson = decodeLessonStrict(new Uint8Array(await blob.arrayBuffer()));
     if (selection !== state.selection) return;
-    mountPreview(lesson);
+    await mountPreview(lesson);
+    if (selection !== state.selection) return;
     say('Player ready. Press Play.', 'ok');
   } catch (error) {
     if (selection === state.selection) problem(error.message === 'not compiled yet' ? 'Compile the lesson first.' : error.message);
@@ -727,7 +778,7 @@ async function followEntryLink() {
   if (new URLSearchParams(location.search).get('demo') !== '1') return;
   history.replaceState(null, '', location.pathname + location.hash);
   const refs = [...$('lessons').options].map((option) => option.value);
-  const ref = refs.find((value) => value === 'examples/class8-maths-motion-solids-demo-01') ?? refs.find((value) => value.startsWith('samples/'));
+  const ref = refs.find((value) => value.startsWith('samples/')) ?? refs.find((value) => value === 'examples/smoke-circle-starter');
   if (!ref) { say('No demo lesson is available in this checkout.', 'bad'); return; }
   $('lessons').value = ref;
   await openLesson(ref);
@@ -926,12 +977,13 @@ async function loadExportedAudio(ref, message) {
   if (selection !== state.selection) return;
   if (canonicalHash !== manifest.canonical.sha256 || lessonBytes.length !== manifest.canonical.sizeBytes) throw new Error('Lesson integrity check failed. Export the bundle again.');
   const lesson = decodeLessonStrict(lessonBytes);
-  mountPreview(lesson, { resolveAudioAsset: async id => {
+  await mountPreview(lesson, { resolveAudioAsset: async id => {
     const asset = manifest.assets.find(a => a.id === id); if (!asset) return null;
     const bytes = await bundleFile(`assets/${asset.sha256}`, ref);
     const hash = Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', bytes)), b => b.toString(16).padStart(2, '0')).join('');
     return hash === asset.sha256 && bytes.length === asset.sizeBytes ? bytes : null;
   } }, { ves: lessonBytes, manifest: manifestBytes });
+  if (selection !== state.selection) return;
   state.player.setVoiceMode('recorded');
   audioSay(message, 'ok');
 }

@@ -80,6 +80,26 @@ describe('manifest build and validation', () => {
     expect(validateManifest([])[0]!.path).toBe('');
     expect(validateManifest({ ...JSON.parse(JSON.stringify(manifest)), manifestVersion: 2 })).toContainEqual(expect.objectContaining({ code: 'UNSUPPORTED_VERSION' }));
   });
+
+  it('accepts extended asset kinds 5..9 and rejects out-of-range kinds', () => {
+    const base = manifestFor(lesson, bytes);
+    for (const kind of [5, 6, 7, 8, 9]) {
+      const candidate = structuredClone(base) as unknown as {
+        assets: Array<Record<string, unknown>>;
+      };
+      candidate.assets[0]!.kind = kind;
+      expect(validateManifest(candidate)).toEqual([]);
+    }
+    for (const badKind of [0, 10]) {
+      const candidate = structuredClone(base) as unknown as {
+        assets: Array<Record<string, unknown>>;
+      };
+      candidate.assets[0]!.kind = badKind;
+      expect(validateManifest(candidate)).toContainEqual(
+        expect.objectContaining({ path: '/assets/0/kind', code: 'SCHEMA_INVALID' }),
+      );
+    }
+  });
 });
 
 describe('manifest against lesson', () => {

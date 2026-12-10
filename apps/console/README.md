@@ -2,9 +2,8 @@
 
 ## About Vession
 
-The header's **About Vession** link opens `/about`: a guide to the system (how it works, teaching, interaction, payload,
-Caretaker) and an honest release log ([ADR 0033](../../docs/decisions/0033-console-about-guide-page.md)). *Open demo* is
-`/?demo=1` (compiles and plays the motion demo); *Create a Vession* is `/#drop`. The illustrations are in `assets/`.
+The header's **About &amp; evidence** link opens `/about`: a guide to the system (how it works, teaching, interaction, payload,
+Caretaker) and an honest release log ([ADR 0033](../../docs/decisions/0033-console-about-guide-page.md)). `/dev?demo=1` compiles and plays the demo lesson (defaulting to a sample when present, else `examples/smoke-circle-starter`); `/` opens the public home & guided Create shell (`apps/site`). The illustrations are in `assets/`.
 
 ## Dev mode
 
@@ -22,7 +21,7 @@ committed. Working files stay in the git-ignored `local/console/audio-<id>/`. A 
 
 ## Narration studio
 
-Start with `npm run console`, then open `http://127.0.0.1:4175/`.
+Start with `npm run console`, then open `http://127.0.0.1:4175/dev` (or `http://127.0.0.1:4175/` for the public Create workflow).
 
 1. Open a lesson and choose **Edit narration script**. Empty scenes have **Add cue**; enter spoken text and start/end seconds inside the scene. Save the script.
 2. For AI speech, select a teacher voice, **Estimate cost (free)**, set the monthly INR limit, explicitly authorize the paid request and choose **Generate narration**. The server uses the existing local Sarvam configuration; no key is entered in the browser. No paid action happens until that explicit click.
@@ -123,7 +122,7 @@ Use **Open lesson or sample** to import a JSON reply. For a Pure 3D prompt, past
 It binds `127.0.0.1` only and refuses any `Host` header that is not loopback (so a web page on another
 site cannot reach it by DNS rebinding). Every API call needs a per-run secret token that only the page
 it serves knows. The browser can choose a lesson id and a switch, never a command: each action is a
-fixed argument list started without a shell. Lesson references must match `local|examples|fixtures/<slug>`,
+fixed argument list started without a shell. Lesson references must match `local|examples|fixtures|samples/<slug>`,
 run and screenshot names are slug-checked, static files come from a fixed allowlist, and it writes only
 under `local/`. Text from lessons and reports is shown with `textContent`, never as HTML, under a strict
 content-security policy.

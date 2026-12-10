@@ -6,17 +6,26 @@ change the wire format, opcodes, palette or goldens need an ADR first (`AGENTS.m
 
 Priority: **P1** do next, **P2** soon, **P3** later.
 
-## 1. Equations shown with KaTeX
+## Product priorities
 
-**Status today:** the `FORMULA` object type exists in the format (it carries a text string,
-`packages/protocol/src/objects.ts`), and the validator marks a lesson that uses it as needing the
-`math` capability. A search of `packages/*/src` found **no KaTeX or LaTeX renderer in the
-player**, so a formula is not yet typeset. `docs/spec/04-rendering-layout.md` section 4 already
-names KaTeX as the intended approach; this is planned, not built.
+Start with enough visual editing for a teacher to build and revise the Circles lesson end to end.
+Record how long it takes the teacher to create and revise a scene, and observe whether students can
+complete the chord activity unaided.
 
 | Pri | Item | Notes |
 |---|---|---|
-| P1 | Render `FORMULA` text with KaTeX in the player | Trust disabled, no user HTML, limited macros and length, per spec 04 section 4. Licence and version review first. Ship the math font files once. |
+| P1 | Visual lesson editor | Add a template picker, scene list, whiteboard canvas and timeline. Teachers should be able to add diagrams, time reveals, attach questions and preview the result in one workspace. Save through the existing JSON schema and compiler. |
+| P1 | Complete the reference lessons | Finish Circles with an activity where students move a chord, observe how its length changes and explain what they found. Have an educator review it and observe a student trial. Apply what the trial shows to Rational and Irrational Numbers. See [reference lessons](spec/09-reference-lessons.md). |
+| P1 | Accessible playback on physical devices | Complete the equation rendering work below. Verify touch, keyboard, screen readers and narration sync on real devices. Make activities easy to discover, complete, retry and skip. |
+| P2 | Review, export and school integration | Provide a student preview and show the review status, revision and bundle size in the Console. Export reviewed bundles through the existing human approval process. Document how a host app uses the embeddable player to load lessons, resume progress and record completion. |
+
+## 1. Equations shown with KaTeX
+
+**Status today:** `FORMULA` objects render through lazy KaTeX MathML (`packages/runtime/src/render/math.ts`), with a readable plain-text fallback when KaTeX fails or is absent (`docs/spec/04-rendering-layout.md` section 4). Remaining work tracks compile-time TeX checks, spoken alternatives, and broader browser/device verification.
+
+| Pri | Item | Notes |
+|---|---|---|
+| P1 | Complete `FORMULA` verification & checks | Trust disabled, no user HTML, limited macros and length, per spec 04 section 4; verify in real browsers across fonts/devices. |
 | P1 | Parse check at compile time | Reuse the protocol validator; never duplicate the rule in the authoring schema. Show a readable text fallback if rendering fails at runtime. |
 | P2 | Accessible text alternative | Spoken form of each equation for screen readers and for narration scripts ("two pi r"). |
 | P2 | Tests | Fractions, radicals, exponents, matrices, π, a malformed input, an over-long input. |
@@ -64,6 +73,7 @@ Author a passive sequence and record the gap.
 
 ## 6. Verification still owed
 
-Browser and device checks for pointer work, a screen-reader pass, narration sync with a real
-recording, performance and byte budgets on a 15 minute lesson, and human approval. None of these
-have been run (see `docs/vession-revamp-status.md`, Outstanding release gates).
+The audit exercised desktop Edge and a synthetic 15-minute fixture. Release verification still
+needs physical-device input checks, a screen-reader pass, measured narration sync, performance and
+byte budgets on a representative teaching lesson, and human approval. See the
+[release checklist](spec/99-final-verification.md).

@@ -7,3 +7,6 @@
 
 # Expected-IR snapshots are compared byte-for-byte with generated output.
 *.ir.json  text eol=lf -diff
+
+# Create video art: hash-named picture files, compared byte for byte.
+apps/site/art/* binary

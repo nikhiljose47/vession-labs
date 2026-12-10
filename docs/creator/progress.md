@@ -85,8 +85,8 @@ reads `looksFor(templateId)` and never names a look. `validateRegistry()` checks
 
 ## ZIP02 (2026-12-10)
 
-C05: 26 drawn and raster characters (10 drawn with 5 poses x 5 expressions), 14 backgrounds (cloudy one in 4 moving
-layers), 34 props, painterly look. C06: layer move/size/hide; motions enter, drift, fade, parallax pan, talking nod,
+C05: 40 drawn and raster characters (10 drawn with 5 poses x 5 expressions), 18 backgrounds, 47 props (cloudy one in 4 moving
+layers), painterly look. Owner supplied the Open Peeps and Kenney packs. C06: layer move/size/hide; motions enter, drift, fade, parallax pan, talking nod,
 still. C07: line and bar charts, timeline, coastline map. Photo upload.
 C08: `node tools/creator/demos.mjs` writes four silent 720p videos to `local/video/` (library report 64 s, painted
 journey 64 s, bottle 21 s, population lesson 37 s). Sampled frames looked at; no person has watched them through.

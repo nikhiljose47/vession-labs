@@ -19,8 +19,14 @@ No political boundaries are drawn.
 | 40 game backgrounds #1, painted, 10 used | opengameart.org/node/50114 | CC0 | `7c85046662a392cac51d627d5b94c226906f20aa63c11d7e18ccff647d9175b3` |
 | Cloudy Green Hills, 4 layers | opengameart.org/content/cloudy-green-hills, ahmadkh | CC0 | `fcc3c7d6fd9be2134bfeae44aa868d180bcc2d63cefc34d49f8e83b865fce313` |
 
-Missing: the Kenney background elements (the supplied link returns a web page) and the full Open Peeps library
-(Gumroad checkout). The drawn characters and props in `art-vector.mjs` are original and stand in for them.
+Added later the same day from files the owner downloaded:
+
+| Pack | Source | Licence as stated there | SHA-256 of the download |
+|---|---|---|---|
+| Open Peeps flat assets, 14 standing and sitting figures | openpeeps.com (Gumroad download), by Pablo Stanley | CC0 | `2e0a4e79c868ae71f7d1b010ecd111c5015103e097d712955964636cad89ceb5` |
+| Kenney Background elements, 13 props and 4 places | kenney.nl/assets/background-elements | CC0 (`License.txt` in the pack) | `31ffecec57bd51263f68e96e288ad06ac28eb1dfb41edb06b006a1b42cc10e41` |
+
+The drawn characters and props in `art-vector.mjs` are original.
 
 
 The drawn pictures used by the video looks are original vector drawings written as coordinates in

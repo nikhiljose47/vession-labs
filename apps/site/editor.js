@@ -272,7 +272,7 @@ async function pictureUrl(a) {
 /** A grid of the ready-made pictures for one role; loaded only when opened. */
 function thumbnails(role, pick) {
   const grid = h('div', { class: 'thumbs' });
-  const box = h('details', { class: 'adv' }, h('summary', { text: role === 'subject' ? 'Browse characters' : 'Browse painted places' }), grid);
+  const box = h('details', { class: 'adv' }, h('summary', { text: role === 'subject' ? 'Browse characters' : 'Browse places' }), grid);
   box.addEventListener('toggle', () => {
     if (!box.open || grid.childElementCount) return;
     for (const [id, a] of Object.entries(ASSETS).filter(([, x]) => x.role === role && x.sha)) {

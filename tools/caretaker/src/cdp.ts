@@ -42,7 +42,7 @@ export class BrowserSession {
   /** Console errors and uncaught exceptions seen since the last `drainErrors`. */
   private errors: string[] = [];
 
-  constructor(private readonly executable: string, private readonly options: { gpu?: boolean } = {}) {}
+  constructor(private readonly executable: string, private readonly options: { gpu?: boolean; commandTimeoutMs?: number; fastCapture?: boolean } = {}) {}
 
   async start(): Promise<void> {
     this.profile = mkdtempSync(join(tmpdir(), 'vession-review-'));
@@ -111,7 +111,7 @@ export class BrowserSession {
     if (!socket || socket.readyState !== WebSocket.OPEN) return Promise.reject(new Error('the browser connection is closed'));
     const id = this.nextId++;
     return new Promise<T>((resolve, reject) => {
-      const timer = setTimeout(() => { this.pending.delete(id); reject(new Error(`browser command ${method} timed out`)); }, COMMAND_TIMEOUT_MS);
+      const timer = setTimeout(() => { this.pending.delete(id); reject(new Error(`browser command ${method} timed out`)); }, this.options.commandTimeoutMs ?? COMMAND_TIMEOUT_MS);
       this.pending.set(id, {
         resolve: (value) => { clearTimeout(timer); resolve(value as T); },
         reject: (error) => { clearTimeout(timer); reject(error); },
@@ -161,7 +161,7 @@ export class BrowserSession {
 
   /** The visible viewport only, encoded for speed: used by video export, which takes thousands of these. */
   async capture(format: 'png' | 'jpeg'): Promise<Uint8Array> {
-    const shot = await this.send<{ data: string }>('Page.captureScreenshot', { format, optimizeForSpeed: true, ...(format === 'jpeg' ? { quality: 94 } : {}) });
+    const shot = await this.send<{ data: string }>('Page.captureScreenshot', { format, optimizeForSpeed: this.options.fastCapture !== false, ...(format === 'jpeg' ? { quality: 94 } : {}) });
     return Uint8Array.from(Buffer.from(shot.data, 'base64'));
   }
 

@@ -11,6 +11,8 @@ export const SKIN_LIMITS = {
   influences: 4,
   clips: SPATIAL_LIMITS.maxClipsPerModel,
   channelsPerClip: 512,
+  /** Shape (morph) targets of one mesh, for facial expressions (ADR 0129). */
+  morphTargets: 64,
   /** Keyframes summed over every clip of one model. */
   keyframes: 400_000,
   keyframesPerSampler: 8192,
@@ -140,8 +142,13 @@ function check(json: Json, bin: Uint8Array | null): SkinnedGlbSummary {
     const done = new Set<string>();
     for (const ch of channels) {
       const target = rec(ch['target']), path = target['path'], node = target['node'];
-      if (path !== 'translation' && path !== 'rotation' && path !== 'scale') throw new Error(`clip ${ai} animates "${String(path).slice(0, 20)}"; only translation, rotation and scale are supported`);
-      if (!Number.isInteger(node) || !jointSet.has(node as number)) throw new Error(`clip ${ai} animates a node that is not a joint`);
+      const morph = path === 'weights';
+      if (!morph && path !== 'translation' && path !== 'rotation' && path !== 'scale') throw new Error(`clip ${ai} animates "${String(path).slice(0, 20)}"; only translation, rotation, scale and morph weights are supported`);
+      // Morph weights belong to a mesh with shape targets (a face), every other channel to a joint.
+      const shapes = morph ? arr(rec(arr(json['meshes'])[rec(nodes[node as number])['mesh'] as number])['primitives']).map((q) => arr(rec(q)['targets']).length) : [];
+      const targets = shapes[0] ?? 0;
+      if (morph && (!targets || targets > SKIN_LIMITS.morphTargets || shapes.some((n) => n !== targets))) throw new Error(`clip ${ai} animates morph weights of a node without 1 to ${SKIN_LIMITS.morphTargets} shape targets`);
+      if (!morph && (!Number.isInteger(node) || !jointSet.has(node as number))) throw new Error(`clip ${ai} animates a node that is not a joint`);
       if (rec(target['extensions'])['KHR_animation_pointer'] !== undefined) throw new Error('animation pointers are not supported');
       const key = `${node}:${path}`;
       if (done.has(key)) throw new Error(`clip ${ai} animates one joint channel twice`);
@@ -152,14 +159,15 @@ function check(json: Json, bin: Uint8Array | null): SkinnedGlbSummary {
       if (interpolation !== 'LINEAR' && interpolation !== 'STEP') throw new Error(`clip ${ai} uses ${String(interpolation).slice(0, 20)} interpolation; only LINEAR and STEP are supported`);
       const input = reader(json, bin, sampler['input'], 'clip times'), output = reader(json, bin, sampler['output'], 'clip values');
       if (input.per !== 1 || input.componentType !== 5126 || input.count > SKIN_LIMITS.keyframesPerSampler) throw new Error(`clip ${ai} has invalid or too many keyframe times`);
-      if (output.count !== input.count || output.componentType !== 5126 || output.per !== (path === 'rotation' ? 4 : 3)) throw new Error(`clip ${ai} has values that do not match its times`);
+      if (output.count !== input.count * (morph ? targets : 1) || output.componentType !== 5126 || output.per !== (morph ? 1 : path === 'rotation' ? 4 : 3)) throw new Error(`clip ${ai} has values that do not match its times`);
       let last = -Infinity;
       for (let i = 0; i < input.count; i++) {
         const t = input.get(i, 0);
         if (!Number.isFinite(t) || t < 0 || t <= last) throw new Error(`clip ${ai} has keyframe times that are not finite, non-negative and increasing`);
         last = t;
         let norm = 0;
-        for (let c = 0; c < output.per; c++) { const v = output.get(i, c); if (!Number.isFinite(v)) throw new Error(`clip ${ai} has a non-finite value`); norm += v * v; }
+        for (let k = 0; morph && k < targets; k++) { const v = output.get(i * targets + k, 0); if (!(v >= -1 && v <= 2)) throw new Error(`clip ${ai} has a morph weight outside -1..2`); }
+        for (let c = 0; !morph && c < output.per; c++) { const v = output.get(i, c); if (!Number.isFinite(v)) throw new Error(`clip ${ai} has a non-finite value`); norm += v * v; }
         if (path === 'rotation' && Math.abs(Math.sqrt(norm) - 1) > 0.05) throw new Error(`clip ${ai} has a rotation that is not a unit quaternion`);
       }
       seconds = Math.max(seconds, last);

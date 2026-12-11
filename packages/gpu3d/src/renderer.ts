@@ -1,5 +1,5 @@
 import {
-  ACESFilmicToneMapping, AmbientLight, BufferGeometry, DirectionalLight, Float32BufferAttribute, Group, HemisphereLight,
+  ACESFilmicToneMapping, NoToneMapping, PCFShadowMap, AmbientLight, BufferGeometry, DirectionalLight, Float32BufferAttribute, Group, HemisphereLight,
   Box3, Color, DynamicDrawUsage, BufferAttribute, DoubleSide, MeshBasicMaterial, MeshPhysicalMaterial, Matrix4, Mesh, Plane, type Side, type Object3D, PCFSoftShadowMap, PerspectiveCamera, PlaneGeometry, ShadowMaterial, Scene, SRGBColorSpace,
   Sphere, Vector3, WebGLRenderer, WebGLRenderTarget, HalfFloatType, PMREMGenerator, OrthographicCamera, type Material, type Texture,
 } from 'three';
@@ -12,7 +12,7 @@ import { buildSpatialMesh, composeMat4, cutCap, INSTANCE_HIGHLIGHT, SPATIAL_TINT
 import { SpatialGenerator, SpatialProjection } from '@vession/protocol';
 import { Atmosphere, ParticleClouds } from './atmosphere.js';
 import { materialFor } from './materials.js';
-import { boxUv, dressMaterial, hdrEnvironment, surfaceFor, type Realism } from './realism.js';
+import { bevelBox, boxUv, dressMaterial, hdrEnvironment, roomRole, skyTexture, surfaceFor, type Realism } from './realism.js';
 import { ModelLibrary, singlePass, type BonePose, type ModelRequest, type ModelResolver } from './model.js';
 
 export interface GpuFrameOptions {
@@ -204,11 +204,12 @@ export class GpuSpatialRenderer {
     this.canvas.addEventListener('webglcontextlost', this.contextLost);
     this.renderer = new WebGLRenderer({ canvas: this.canvas, antialias: true, alpha: true, powerPreference: 'high-performance', preserveDrawingBuffer: false });
     this.renderer.outputColorSpace = SRGBColorSpace;
-    this.renderer.toneMapping = ACESFilmicToneMapping;
+    this.renderer.toneMapping = options.realism?.flat ? NoToneMapping : ACESFilmicToneMapping;
     this.renderer.toneMappingExposure = light.exposure;
     this.renderer.shadowMap.enabled = true;
     this.renderer.localClippingEnabled = true;
-    this.renderer.shadowMap.type = PCFSoftShadowMap;
+    // A key with a chosen softness needs the filter that honours the shadow radius.
+    this.renderer.shadowMap.type = options.realism?.key ? PCFShadowMap : PCFSoftShadowMap;
     this.renderer.setClearColor(0xffffff, 0);
 
     // A procedural studio environment: reflections for metal and paint with no image to download.
@@ -220,6 +221,7 @@ export class GpuSpatialRenderer {
     }
     this.scene.environment = this.environment;
     this.scene.environmentIntensity = light.environment;
+    if (options.realism?.sky) this.scene.background = skyTexture(options.realism.hdr);
 
     this.scene.add(new HemisphereLight(0xffffff, 0xb8c0cc, light.hemisphere));
     this.scene.add(new AmbientLight(0xffffff, light.ambient));
@@ -228,7 +230,8 @@ export class GpuSpatialRenderer {
     this.key.shadow.mapSize.set(2048, 2048);
     this.key.shadow.bias = -0.0004;
     this.key.shadow.normalBias = 0.02;
-    this.key.shadow.radius = 4;
+    this.key.shadow.radius = options.realism?.key?.softness ?? 4;
+    if (options.realism?.key) { this.key.color.setHex(options.realism.key.color); this.key.intensity = options.realism.key.intensity; this.scene.environmentIntensity = options.realism.key.fill; }
     this.scene.add(this.key, this.key.target);
     if (light.fill > 0) {
       this.fill = new DirectionalLight(0xeef3ff, light.fill);
@@ -239,6 +242,7 @@ export class GpuSpatialRenderer {
     this.floor = new Mesh(new PlaneGeometry(1, 1), new ShadowMaterial({ color: 0x1b2430, opacity: 0.12 }));
     this.floor.rotation.x = -Math.PI / 2;
     this.floor.receiveShadow = true;
+    this.floor.visible = !options.realism?.flat;
     this.floor.renderOrder = -1;
     this.scene.add(this.floor);
 
@@ -339,7 +343,7 @@ export class GpuSpatialRenderer {
       this.renderer.setScissor(clip.x, clip.y, clip.w, clip.h);
       this.renderer.setScissorTest(true);
     }
-    if (this.realism) this.compose(camera, w, h, dpr);
+    if (this.realism && !this.realism.flat) this.compose(camera, w, h, dpr);
     else this.renderer.render(this.scene, camera);
     if (clip) this.renderer.setScissorTest(false);
   }
@@ -401,9 +405,9 @@ export class GpuSpatialRenderer {
       this.fittedScene = null;
       this.atmosphere.clear(this.environment, this.studio.environment);
       this.renderer.toneMappingExposure = this.studio.exposure;
-      this.floor.visible = true;
-      this.key.color.setHex(0xffffff);
-      this.key.intensity = this.studio.key;
+      this.floor.visible = !this.realism?.flat;
+      this.key.color.setHex(this.realism?.key?.color ?? 0xffffff);
+      this.key.intensity = this.realism?.key?.intensity ?? this.studio.key;
       return;
     }
     this.lit = true;
@@ -411,12 +415,15 @@ export class GpuSpatialRenderer {
     this.renderer.toneMappingExposure = (env.exposure / 1000) * (this.realism?.exposure ?? 1);
     if (this.realism) { this.scene.environment = this.environment; this.scene.environmentIntensity = 0.9; }
     this.floor.visible = false;
-    this.key.color.setHex(look.sunColour);
-    this.key.intensity = look.sun;
+    const chosen = this.realism?.key;
+    if (chosen) this.scene.environmentIntensity = chosen.fill;
+    this.key.color.setHex(chosen?.color ?? look.sunColour);
+    this.key.intensity = chosen?.intensity ?? look.sun;
+    const from = chosen?.direction ?? look.sunDir;
     const [tx, ty, tz] = frame.camera.target;
     // A tighter shadow box gives the quality profile sharp contact shadows around the subject.
     const reach = this.realism ? 5 : 14;
-    this.key.position.set(tx + look.sunDir[0] * reach, ty + look.sunDir[1] * reach, tz + look.sunDir[2] * reach);
+    this.key.position.set(tx + from[0] * reach, ty + from[1] * reach, tz + from[2] * reach);
     this.key.target.position.set(tx, ty, tz);
     this.key.target.updateMatrixWorld();
     const cam = this.key.shadow.camera;
@@ -434,7 +441,8 @@ export class GpuSpatialRenderer {
       live.add(obj.id);
       const material = spatial.objects.get(obj.id)?.material;
       const tint = SPATIAL_TINTS[index % SPATIAL_TINTS.length]!;
-      const surfaceKey = material ? `m${Object.values(material).join(',')}` : `t${tint.join(',')}`;
+      const room = this.realism && obj.generator === SpatialGenerator.BOX ? roomRole(obj.params) : null;
+      const surfaceKey = `${room ?? ''}${material ? `m${Object.values(material).join(',')}` : `t${tint.join(',')}`}`;
       const key = `${obj.generator}.${obj.generatorVersion}:${obj.params.join(',')}|${surfaceKey}|${obj.generator === SpatialGenerator.MODEL ? (obj.generatorVersion === 4 ? (this.media?.owns(obj.params[0]!) ? 'media' : this.deformation?.has(obj.params[0]!) ? 'deform' : 'nodeform') : this.models.stateOf(obj.params[0]!)) : ''}`;
       const placed = this.objects.get(obj.id);
       if (placed && placed.key === key) return;
@@ -445,7 +453,7 @@ export class GpuSpatialRenderer {
       if (!shared) {
         const made = materialFor(material, tint, this.look === 'explainer' ? 'explainer' : 'default');
         singlePass(made);
-        const name = surfaceFor(material);
+        const name = room && this.realism?.surfaces[room] ? room : surfaceFor(material);
         const maps = name ? this.realism?.surfaces[name] : undefined;
         const textures = name && maps ? dressMaterial(made, name, maps, this.renderer.capabilities.getMaxAnisotropy()) : [];
         shared = { material: made, users: 0, textures };
@@ -460,8 +468,11 @@ export class GpuSpatialRenderer {
         else if (obj.generator === SpatialGenerator.MODEL) this.models.attach(root, obj, material ? surface : null, this.meshCache);
         else {
           for (const part of buildSpatialMesh(obj.generator, obj.generatorVersion, obj.params, this.meshCache).parts) {
-            const geometry = geometryOf(part.mesh);
-            if (this.realism) boxUv(geometry);
+            let geometry = geometryOf(part.mesh);
+            if (this.realism) {
+              if (obj.generator === SpatialGenerator.BOX) geometry = bevelBox(this.realism.Rounded, geometry);
+              boxUv(geometry);
+            }
             const mesh = new Mesh(geometry, surface);
             mesh.matrixAutoUpdate = false;
             mesh.matrix.fromArray(composeMat4(part.position, part.quaternion, part.scale));
@@ -689,7 +700,9 @@ export class GpuSpatialRenderer {
     const floorY = bounds.min.y;
     const r = Math.max(0.5, sphere.radius) * 1.3;
     probe.copy(sphere.center);
-    this.key.position.set(probe.x - r * 0.6, probe.y + r * 1.4, probe.z + r * 0.9);
+    const toward = this.realism?.key?.direction;
+    if (toward) this.key.position.set(probe.x + toward[0] * r * 1.8, probe.y + toward[1] * r * 1.8, probe.z + toward[2] * r * 1.8);
+    else this.key.position.set(probe.x - r * 0.6, probe.y + r * 1.4, probe.z + r * 0.9);
     this.key.target.position.copy(probe);
     const cam = this.key.shadow.camera;
     cam.left = -r; cam.right = r; cam.top = r; cam.bottom = -r; cam.near = 0.1; cam.far = r * 6;

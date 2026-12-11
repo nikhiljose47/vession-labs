@@ -244,7 +244,8 @@
         "packages/protocol/test/emit-particles.test.ts",
         "packages/protocol/test/regressions.test.ts",
         "packages/protocol/test/review-findings.test.ts",
-        "packages/runtime/test/reducer.test.ts"
+        "packages/runtime/test/reducer.test.ts",
+        "packages/runtime/test/skin3d.test.ts"
       ],
       "fixtures": [
         "packages/test-fixtures/golden/v1/features.ir.json"

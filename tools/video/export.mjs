@@ -478,7 +478,10 @@ async function render(job, timeline, out, cues) {
     if (audio.length) mixAudio(ffmpeg, audio, job.audioFiles, seconds, wav);
     server = await serve(job.lessonBytes, job.visual, job.captions, layout, job.cinematic, job.playerFiles, job.surfaces);
     for (let w = 0; w < job.workers; w++) {
-      const session = new BrowserSession(job.browser, { gpu: job.gpu });
+      // The picture profile uploads large textures: a first frame is slow on a small GPU, and Chrome's fast screenshot path
+      // never returns once they pile up, so the ordinary one is used.
+      const options = { gpu: job.gpu, ...(job.surfaces ? { commandTimeoutMs: 240_000, fastCapture: false } : {}) };
+      const session = new BrowserSession(job.browser, options);
       sessions.push(session);
       await session.start();
       await session.resize(layout[0], layout[1], job.scale);

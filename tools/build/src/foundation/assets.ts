@@ -6,6 +6,8 @@ import type { Rights, Use } from './store.js';
 
 export const MAX_ASSET_BYTES = 2 * 1024 * 1024;
 export const MAX_GLB_BYTES = 5_000_000;
+/** The most a host may raise one store's model budget to, for rich authoring assets (CF02). */
+export const MAX_RICH_GLB_BYTES = 64_000_000;
 export const MAX_DIM = 4096;
 export const GLB_BUDGET = { jsonBytes: 1_000_000, nodes: 512, meshes: 128, materials: 64, images: 16, animations: 32 } as const;
 export type MediaType = 'image/png' | 'model/gltf-binary';
@@ -32,8 +34,8 @@ export function inspectPng(b: Uint8Array): { width: number; height: number } {
 }
 
 /** Structural GLB check: header, chunk layout, JSON budgets, no external URIs, embedded images only. */
-export function inspectGlbBytes(b: Uint8Array): { counts: Record<string, number>; estimatedMemoryBytes: number } {
-  if (b.length < 20 || b.length > MAX_GLB_BYTES) throw new AssetError('size', 'GLB too small or over budget');
+export function inspectGlbBytes(b: Uint8Array, maxBytes: number = MAX_GLB_BYTES): { counts: Record<string, number>; estimatedMemoryBytes: number } {
+  if (b.length < 20 || b.length > maxBytes) throw new AssetError('size', 'GLB too small or over budget');
   const dv = new DataView(b.buffer, b.byteOffset, b.byteLength);
   if (dv.getUint32(0, true) !== 0x46546c67 || dv.getUint32(4, true) !== 2) throw new AssetError('signature', 'not a glTF 2.0 binary (bytes checked, not extension)');
   if (dv.getUint32(8, true) !== b.length) throw new AssetError('signature', 'GLB length header does not match bytes');
@@ -79,7 +81,8 @@ export interface IngestMeta { submittedBy?: string; source: string; rights: Righ
 
 export class BlobStore {
   private readonly adapter: AssetStorageAdapter;
-  constructor(dirOrAdapter: string | AssetStorageAdapter) { this.adapter = typeof dirOrAdapter === 'string' ? new LocalFsAdapter(dirOrAdapter) : dirOrAdapter; }
+  private readonly maxGlbBytes: number;
+  constructor(dirOrAdapter: string | AssetStorageAdapter, options: { maxGlbBytes?: number } = {}) { this.maxGlbBytes = Math.min(MAX_RICH_GLB_BYTES, options.maxGlbBytes ?? MAX_GLB_BYTES); this.adapter = typeof dirOrAdapter === 'string' ? new LocalFsAdapter(dirOrAdapter) : dirOrAdapter; }
 
   /** Ingest into quarantine. Duplicates share bytes; digest comes from the bytes, never the caller. Re-ingest keeps existing approval state. */
   ingest(bytes: Uint8Array, meta: IngestMeta): AssetManifest {
@@ -88,7 +91,7 @@ export class BlobStore {
     let mediaType: MediaType, width = 0, height = 0, estimated = 0, counts: Record<string, number> = {};
     const isGlb = bytes.length >= 4 && bytes[0] === 0x67 && bytes[1] === 0x6c && bytes[2] === 0x54 && bytes[3] === 0x46;
     if (isGlb) {
-      const g = inspectGlbBytes(bytes); mediaType = 'model/gltf-binary'; counts = g.counts; estimated = g.estimatedMemoryBytes;
+      const g = inspectGlbBytes(bytes, this.maxGlbBytes); mediaType = 'model/gltf-binary'; counts = g.counts; estimated = g.estimatedMemoryBytes;
     } else {
       if (bytes.length > MAX_ASSET_BYTES) throw new AssetError('size', 'asset exceeds size limit');
       ({ width, height } = inspectPng(bytes));
@@ -163,6 +166,12 @@ export class BlobStore {
     if (!b) throw new AssetError('not-found', 'blob missing');
     if (sha(b) !== digest) throw new AssetError('digest', 'stored bytes corrupted');
     return b;
+  }
+  /** The `--assets` folder of a video export: each published, playback-permitted asset under its digest alone. All are checked before any is written. */
+  exportPinned(outDir: string, digests: readonly string[]): void {
+    const checked = digests.map((d) => [d, this.readPublic(d)] as const);
+    mkdirSync(outDir, { recursive: true });
+    for (const [d, bytes] of checked) writeFileSync(join(outDir, d), bytes);
   }
   /** Public export: only allowlisted published digests; writes hashed blobs and a sanitised manifest (no source paths, evidence, consent, tool or private notes). */
   exportPublic(outDir: string, allowlist: string[]): { digest: string; file: string }[] {

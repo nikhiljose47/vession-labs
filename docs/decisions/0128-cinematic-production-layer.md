@@ -17,4 +17,8 @@ three proof films (3-min illustrated news, 5-min cartoon, 5-min technical docume
 **Open.** Photorealism cannot come from the current renderers. `AGENTS.md` allows only the `gpu3d` adapter; an offline path-traced renderer would be a second
 renderer and needs its own owner-approved ADR. Until then "photorealistic" is not a capability and must not be advertised.
 
+**CF01 additions.** A host may give `gpu3d` an opt-in picture profile (HDR environment, PBR surface maps by material, ambient occlusion), like the
+lighting preset: never lesson data, no wire or capability change, legacy output unchanged, extra three.js modules fetched only when chosen. Surface
+choice is by material preset and, for matte parts, colour (brown = wood, near-black = rubber).
+
 **NOT RUN.** All implementation, new tests, browser and visual proof.

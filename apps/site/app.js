@@ -8,6 +8,7 @@ import { playBundle, playBytes, stopPlayer } from './player.js';
 import { chordIllustration, h, icon, mark, toast } from './ui.js';
 import { showcaseSection } from './showcase.js';
 import { viewVideo } from './create.js';
+import { viewShots } from './shot-editor.js';
 
 const $ = (id) => document.getElementById(id);
 const main = $('main');
@@ -59,6 +60,7 @@ function parse(path) {
   if (m[0] === 'create') {
     if (m.length === 1) return { view: 'index' };
     if (m[1] === 'video' && m.length === 2) return { view: 'video' };
+    if (m[1] === 'shots' && m.length === 2) return { view: 'shots' };
     if (m[1] === 'brief' && m.length === 2) return { view: 'picker' };
     if (m.length === 2) return { view: 'category', cat: m[1] };
     if (m.length === 3) return { view: 'use', cat: m[1], use: m[2] };
@@ -92,7 +94,7 @@ async function render({ keepScroll = false } = {}) {
   const token = ++renderToken; stopPlayer();
   const route = parse(location.pathname);
   main.replaceChildren();
-  const views = { home: viewHome, index: viewIndex, picker: viewPicker, category: viewCategory, use: viewUse, role: viewRole, wizard: viewWizard, video: () => viewVideo({ go, announce }), notfound: viewNotFound };
+  const views = { home: viewHome, index: viewIndex, picker: viewPicker, category: viewCategory, use: viewUse, role: viewRole, wizard: viewWizard, video: () => viewVideo({ go, announce }), shots: () => viewShots({ announce }), notfound: viewNotFound };
   const node = await views[route.view](route, token);
   if (token !== renderToken || !node) return;
   main.replaceChildren(node);

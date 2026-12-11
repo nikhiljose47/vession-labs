@@ -53,6 +53,7 @@ const USAGE = `Usage: npm run video -- <lesson.ves> [options]
   --no-demos              do not demonstrate interactions
   --cinematic             hide interaction outlines, selection rings and focus rings
   --lighting <l>          GPU look: studio (default), technical or explainer
+  --surfaces <dir>        opt-in quality profile: surfaces.json, an HDR environment and PBR maps (local files only)
   --clip-board            draw GPU 3D only inside the board (as the vector picture is)
   --scenes <n|a-b>        export only these scenes (1-based)
   --from <s> --to <s>     export a lesson time range
@@ -244,10 +245,13 @@ async function start() {
   const lighting = ['technical', 'explainer'].includes(query.get('lighting')) ? query.get('lighting') : 'studio';
   const loadGpu = async () => {
     const mod = await import('@vession/gpu3d');
+    const realism = query.get('surfaces') === '1'
+      ? await mod.loadRealism(async (file) => { const r = await fetch('/surfaces/' + file); if (!r.ok) throw new Error('missing surface file ' + file); return r.arrayBuffer(); })
+      : undefined;
     class Native {
       constructor(host, options) {
-        try { return new mod.GpuSpatialRenderer(host, { ...options, maxPixelRatio: ratio, adaptive: false, lighting }); }
-        catch { return new mod.GpuSpatialRenderer(host, { ...options, adaptive: false, lighting }); }
+        try { return new mod.GpuSpatialRenderer(host, { ...options, maxPixelRatio: ratio, adaptive: false, lighting, realism }); }
+        catch { return new mod.GpuSpatialRenderer(host, { ...options, adaptive: false, lighting, realism }); }
       }
     }
     return { gpuAvailable: mod.gpuAvailable, GpuSpatialRenderer: Native };
@@ -391,7 +395,7 @@ async function start() {
 window.__ready = start().then(() => '', (e) => String(e?.message ?? e));
 `;
 
-async function serve(lessonBytes, assets, captions, layout, cinematic, player) {
+async function serve(lessonBytes, assets, captions, layout, cinematic, player, surfaces) {
   let port = 0;
   const server = createServer((request, response) => {
     const send = (status, type, body) => { response.writeHead(status, { 'Content-Type': type, 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' }); response.end(body); };
@@ -400,6 +404,8 @@ async function serve(lessonBytes, assets, captions, layout, cinematic, player) {
     if (pathname === '/') return send(200, 'text/html; charset=utf-8', page(captions, layout, cinematic));
     if (pathname === '/page.js') return send(200, 'text/javascript', PAGE_JS);
     if (pathname === '/lesson.ves') return send(200, 'application/octet-stream', lessonBytes);
+    const surface = surfaces && /^\/surfaces\/([A-Za-z0-9_-]{1,60}\.(?:json|hdr|jpg|png))$/.exec(pathname);
+    if (surface) { const file = join(surfaces, surface[1]); return existsSync(file) ? send(200, 'application/octet-stream', readFileSync(file)) : send(404, 'text/plain', 'no'); }
     const asset = /^\/asset\/(\d+)$/.exec(pathname);
     if (asset) { const bytes = assets.get(Number(asset[1])); return bytes ? send(200, 'application/octet-stream', bytes) : send(404, 'text/plain', 'no'); }
     if (pathname !== '/node_modules/katex/dist/katex.mjs' && pathname !== '/node_modules/@dimforge/rapier3d-deterministic-compat/dist/rapier.mjs' && pathname !== '/node_modules/meshoptimizer/meshopt_decoder.module.js'
@@ -470,13 +476,13 @@ async function render(job, timeline, out, cues) {
     const audio = cues.filter((c) => c.assetId !== null && job.audioFiles.has(c.assetId));
     const wav = join(work, 'narration.wav');
     if (audio.length) mixAudio(ffmpeg, audio, job.audioFiles, seconds, wav);
-    server = await serve(job.lessonBytes, job.visual, job.captions, layout, job.cinematic, job.playerFiles);
+    server = await serve(job.lessonBytes, job.visual, job.captions, layout, job.cinematic, job.playerFiles, job.surfaces);
     for (let w = 0; w < job.workers; w++) {
       const session = new BrowserSession(job.browser, { gpu: job.gpu });
       sessions.push(session);
       await session.start();
       await session.resize(layout[0], layout[1], job.scale);
-      await session.navigate(`${server.url}?gpu=${job.gpu ? 1 : 0}&ratio=${Math.min(4, job.scale)}&clean=${job.cinematic ? 1 : 0}&lighting=${job.lighting}&clip=${job.clipBoard ? 1 : 0}`);
+      await session.navigate(`${server.url}?gpu=${job.gpu ? 1 : 0}&ratio=${Math.min(4, job.scale)}&clean=${job.cinematic ? 1 : 0}&lighting=${job.lighting}&clip=${job.clipBoard ? 1 : 0}&surfaces=${job.surfaces ? 1 : 0}`);
       const failure = await session.evaluate('window.__ready');
       if (failure !== '') refuse(`the player could not load the lesson: ${failure ?? 'page script did not run'}`);
     }
@@ -604,7 +610,7 @@ async function main(argv) {
       out: text, preset: text, resolution: text, aspect: text, fps: text, quality: text, renderer: text, encoder: text, workers: text,
       think: text, reveal: text, demo: text, scenes: text, from: text, to: text, subtitles: text, assets: text, 'max-minutes': text,
       'no-questions': flag, 'no-demos': flag, 'split-scenes': flag, 'no-captions': flag, silent: flag, 'no-normalize': flag,
-      overwrite: flag, cinematic: flag, 'stdin-cancel': flag, check: flag, help: flag, lighting: text, 'clip-board': flag,
+      overwrite: flag, cinematic: flag, 'stdin-cancel': flag, check: flag, help: flag, lighting: text, surfaces: text, 'clip-board': flag,
       purpose: text, by: text, 'no-intelligence': flag, records: text, intel: text,
     },
   });
@@ -735,8 +741,8 @@ async function main(argv) {
   const job = {
     rights, playerFiles, deadline: Date.now() + MAX_RUN_MS,
     fps, pixels, layout, scale: short / 720, ffmpeg, encoder, browser, workers, lessonBytes, visual, audioFiles, subtitles,
-    captions: !values['no-captions'], normalize: !values['no-normalize'], overwrite: values.overwrite, fast: values.preset === 'preview',
-    cinematic: values.cinematic, lighting: lightingOf(values.lighting), clipBoard: values['clip-board'] === true, gpu: renderer !== 'vector', requireGpu: renderer === 'gpu', cancelled: () => cancelled,
+    captions: !values['no-captions'] && (lesson.narration?.length ?? 0) > 0, normalize: !values['no-normalize'], overwrite: values.overwrite, fast: values.preset === 'preview',
+    cinematic: values.cinematic, lighting: lightingOf(values.lighting), surfaces: values.surfaces === undefined ? null : resolve(values.surfaces), clipBoard: values['clip-board'] === true, gpu: renderer !== 'vector', requireGpu: renderer === 'gpu', cancelled: () => cancelled,
   };
   for (let i = 0; i < outputs.length; i++) {
     if (cancelled) refuse('cancelled');

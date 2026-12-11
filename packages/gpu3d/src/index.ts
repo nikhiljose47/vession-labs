@@ -2,3 +2,4 @@ export { GpuSpatialRenderer, gpuAvailable, type GpuFrameOptions, type GpuRendere
 export { inspectGlb, GLB_LIMITS, type GlbReport } from './glb.js';
 export type { ModelResolver, BonePose } from './model.js';
 export { withLighting } from './lighting.js';
+export { loadRealism, type Realism, type SurfaceMaps, type SurfaceName } from './realism.js';

@@ -10,7 +10,16 @@ const runtimeModule = (name) => () => import(/* @vite-ignore */ `@vession/runtim
 const hex = (bytes) => Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('');
 
 /** Decode and play compiled lesson bytes inside `host`. Replaces any player already running. */
-export async function playBytes(host, bytes) {
+/** A chosen GPU look: a lighting preset, or the photographed profile built from the local surface files. */
+async function gpuLook(look) {
+  const gpu = await import('@vession/gpu3d');
+  if (!look) return gpu;
+  const realism = look.lighting === 'realism' ? await gpu.loadRealism((file) => api(`/api/surface/${file}`)) : undefined;
+  const lighting = realism ? 'studio' : look.lighting;
+  return { gpuAvailable: gpu.gpuAvailable, GpuSpatialRenderer: class extends gpu.GpuSpatialRenderer { constructor(el, options) { super(el, { ...options, lighting, realism }); } } };
+}
+
+export async function playBytes(host, bytes, look = null) {
   stopPlayer();
   const [{ decodeLessonStrict }, player] = await Promise.all([import('@vession/codec'), import('@vession/player')]);
   const lesson = decodeLessonStrict(bytes);
@@ -33,7 +42,7 @@ export async function playBytes(host, bytes) {
     ...(lesson.assets.some((a) => a.kind === 2) ? { resolveAudioAsset: asset } : {}),
   };
   host.replaceChildren();
-  current = player.mountPlayer(host, lesson, { ...modules, resolveImageAsset: asset, resolveModelAsset: asset, loadGpu: () => import('@vession/gpu3d') });
+  current = player.mountPlayer(host, lesson, { ...modules, resolveImageAsset: asset, resolveModelAsset: asset, loadGpu: () => gpuLook(look) });
   return { lesson, controller: current };
 }
 

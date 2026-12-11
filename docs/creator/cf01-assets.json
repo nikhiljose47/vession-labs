@@ -1,0 +1,122 @@
+[
+ {
+  "name": "university_workshop 2k HDR",
+  "page": "https://polyhaven.com/a/university_workshop",
+  "url": "https://dl.polyhaven.org/file/ph-assets/HDRIs/hdr/2k/university_workshop_2k.hdr",
+  "bytes": 6677550,
+  "sha256": "72edb8e3b7fd4d52bd6b33f794d3dedd2f890a0df30563a1c623fdddea6bc6e9",
+  "licence": "CC0 1.0"
+ },
+ {
+  "name": "Metal032 2K-JPG",
+  "page": "https://ambientcg.com/view?id=Metal032",
+  "url": "https://ambientcg.com/get?file=Metal032_2K-JPG.zip",
+  "bytes": 13036124,
+  "sha256": "4b8884843c490963d5734be036c35639d064e7a817eb61145322f69c6c19895a",
+  "licence": "CC0 1.0"
+ },
+ {
+  "name": "PaintedMetal001 2K-JPG",
+  "page": "https://ambientcg.com/view?id=PaintedMetal001",
+  "url": "https://ambientcg.com/get?file=PaintedMetal001_2K-JPG.zip",
+  "bytes": 28992095,
+  "sha256": "942c48e1027ef17354e83b1afdb2f858e320ff120e8c46f7ae301711002f3e26",
+  "licence": "CC0 1.0"
+ },
+ {
+  "name": "Rubber001 2K-JPG",
+  "page": "https://ambientcg.com/view?id=Rubber001",
+  "url": "https://ambientcg.com/get?file=Rubber001_2K-JPG.zip",
+  "bytes": 30344118,
+  "sha256": "f98b7b58f5f2539432ea79aa96daa1c547deb332b83e1c6b9efa89a7c65a7d0e",
+  "licence": "CC0 1.0"
+ },
+ {
+  "name": "Wood027 2K-JPG",
+  "page": "https://ambientcg.com/view?id=Wood027",
+  "url": "https://ambientcg.com/get?file=Wood027_2K-JPG.zip",
+  "bytes": 23514932,
+  "sha256": "ff92d5e2d5994c59e1c104da5bb6b8c421f3bb76b7884fc4d17703dc81d9e829",
+  "licence": "CC0 1.0"
+ },
+ {
+  "name": "vintage_hand_drill 2k glTF",
+  "page": "https://polyhaven.com/a/vintage_hand_drill",
+  "url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/2k/vintage_hand_drill/vintage_hand_drill_2k.gltf",
+  "bytes": 9084,
+  "sha256": "047786ee6dd215a438800338252064479e4d370c58e3561d36712a027fe87f5d",
+  "licence": "CC0 1.0"
+ },
+ {
+  "name": "vintage_hand_drill textures/vintage_hand_drill_arm_2k.jpg",
+  "page": "https://polyhaven.com/a/vintage_hand_drill",
+  "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/2k/vintage_hand_drill/vintage_hand_drill_arm_2k.jpg",
+  "bytes": 3729066,
+  "sha256": "c8af27eee5f8a021d822f69f216ecdb6120d743a29fd4cec0de195214214ce85",
+  "licence": "CC0 1.0"
+ },
+ {
+  "name": "vintage_hand_drill vintage_hand_drill.bin",
+  "page": "https://polyhaven.com/a/vintage_hand_drill",
+  "url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/8k/vintage_hand_drill/vintage_hand_drill.bin",
+  "bytes": 332652,
+  "sha256": "a3fd7673733b9836a98ae8c744edb1a23e52a2bcd079c500e46c9fca16ce4d9c",
+  "licence": "CC0 1.0"
+ },
+ {
+  "name": "vintage_hand_drill textures/vintage_hand_drill_nor_gl_2k.jpg",
+  "page": "https://polyhaven.com/a/vintage_hand_drill",
+  "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/2k/vintage_hand_drill/vintage_hand_drill_nor_gl_2k.jpg",
+  "bytes": 3842775,
+  "sha256": "811be26baee49fd549356ff0945f04e48cd7710b7728f246e118454c5db115b3",
+  "licence": "CC0 1.0"
+ },
+ {
+  "name": "vintage_hand_drill textures/vintage_hand_drill_diff_2k.jpg",
+  "page": "https://polyhaven.com/a/vintage_hand_drill",
+  "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/2k/vintage_hand_drill/vintage_hand_drill_diff_2k.jpg",
+  "bytes": 2982795,
+  "sha256": "550182936f5c4406bad9a772ed5b742ba159888bcdc665645a801e69562bbba4",
+  "licence": "CC0 1.0"
+ },
+ {
+  "name": "Drill_01 2k glTF",
+  "page": "https://polyhaven.com/a/Drill_01",
+  "url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/2k/Drill_01/Drill_01_2k.gltf",
+  "bytes": 2637,
+  "sha256": "c44753efa792f92f64ec0ced2abdf814f36b590f43ccdec4dedaa0e66f7a2d1f",
+  "licence": "CC0 1.0"
+ },
+ {
+  "name": "Drill_01 textures/Drill_01_nor_gl_2k.jpg",
+  "page": "https://polyhaven.com/a/Drill_01",
+  "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/2k/Drill_01/Drill_01_nor_gl_2k.jpg",
+  "bytes": 401331,
+  "sha256": "db4e34922c9c03dd5445152702918ee993903d0de7fed3bc44126d427f35a511",
+  "licence": "CC0 1.0"
+ },
+ {
+  "name": "Drill_01 textures/Drill_01_arm_2k.jpg",
+  "page": "https://polyhaven.com/a/Drill_01",
+  "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/2k/Drill_01/Drill_01_arm_2k.jpg",
+  "bytes": 544044,
+  "sha256": "c77ad4912adb30f775609436c8cea102e920399b3c7144bf0a40dc8b60d1a81d",
+  "licence": "CC0 1.0"
+ },
+ {
+  "name": "Drill_01 Drill_01.bin",
+  "page": "https://polyhaven.com/a/Drill_01",
+  "url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/4k/Drill_01/Drill_01.bin",
+  "bytes": 90100,
+  "sha256": "0353e743c05051546945fd2d79e9c96bfad7ad387e0d47bc5d408d78ae7b9fe8",
+  "licence": "CC0 1.0"
+ },
+ {
+  "name": "Drill_01 textures/Drill_01_diff_2k.jpg",
+  "page": "https://polyhaven.com/a/Drill_01",
+  "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/2k/Drill_01/Drill_01_diff_2k.jpg",
+  "bytes": 311893,
+  "sha256": "2f1837a911e92fc3d48475695e67b7eb997eb597462fc94feaf231640b87736a",
+  "licence": "CC0 1.0"
+ }
+]

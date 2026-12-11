@@ -399,4 +399,4 @@ Design only, awaiting owner review; no code changed. Production, World, Scene, S
 
 ## Cinematic Foundation CF01 (2026-12-11)
 
-PARTIAL, checkpoint committed. Details: [handoffs/CF01-HANDOFF.md](handoffs/CF01-HANDOFF.md).
+Complete to the reduced scope (1080p30), awaiting owner review. Details: [handoffs/CF01-HANDOFF.md](handoffs/CF01-HANDOFF.md).

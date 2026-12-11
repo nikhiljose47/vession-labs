@@ -91,6 +91,10 @@ export function validateProduction(p) {
       if (world?.mode === '3d') {
         for (const f of [shot.camera, shot.camera?.to]) if (f && !(vec(f.eye, 3) && vec(f.target, 3) && f.fov >= 15 && f.fov <= 90)) bad('INVALID_CAMERA', at, 'a 3D camera needs eye, target (metres) and fov 15 to 90.');
         if (!shot.camera) bad('INVALID_CAMERA', at, 'a 3D shot needs a camera.');
+        const c = shot.camera;
+        if (c && [c.to, c.orbit, c.follow].filter(Boolean).length > 1) bad('INVALID_CAMERA', at, 'a shot has one camera movement: move, orbit or tracking.');
+        if (c?.orbit && !(Number.isFinite(c.orbit) && Math.abs(c.orbit) <= 360)) bad('INVALID_CAMERA', at, 'an orbit is within 360 degrees.');
+        if (c?.follow && !array(world.events).some((e) => e.id === c.follow && e.op === 'SPATIAL_OBJECT')) bad('MISSING_REF', at, `no object ${String(c.follow).slice(0, 40)} to track.`);
       } else if (world) {
         for (const f of [shot.camera, shot.camera?.to]) if (f && !(Number.isInteger(f.cx) && Number.isInteger(f.cy) && f.zoom >= 1000 && f.zoom <= 8000)) bad('INVALID_CAMERA', at, 'a 2D camera needs cx, cy and zoom 1000 to 8000.');
       }
@@ -210,6 +214,14 @@ const title = (view, id, words) => ({ tick: 0, op: 'ADD', id, kind: 'diagramText
 function camera3d(shot, ticks) {
   const c = shot.camera;
   const first = { tick: 0, op: 'SPATIAL_CAMERA', projection: 'PERSPECTIVE', eye: um(c.eye), lookAt: um(c.target), lens: Math.round(c.fov * 10) };
+  const track = (id, name, duration, params) => ({ tick: 0, op: 'SPATIAL_TRACK', id, track: name, duration, params });
+  if (c.orbit) return [first, track(null, 'ORBIT', ticks, [0, 1000, 0, Math.round(c.orbit * 10)])];
+  if (c.follow) {
+    // Keep the authored angle and distance; from the first tick the target is the object itself, wherever it moves.
+    const away = c.eye.map((v, i) => v - c.target[i]);
+    const distance = Math.hypot(...away);
+    return [first, track(c.follow, 'CAMERA_FOCUS', 1, [0, 0, 0, ...away.map((v) => Math.round((v / distance) * 1000)), ...um([distance]), Math.round(c.fov * 10), 1])];
+  }
   if (!c.to) return [first];
   return [first, { tick: 0, op: 'SPATIAL_TRACK', id: null, track: 'CAMERA_MOVE', duration: ticks, params: [...um(c.to.eye), ...um(c.to.target), Math.round(c.to.fov * 10)] }];
 }
@@ -279,6 +291,7 @@ export function composeProduction(p) {
         lessonId: p.id, revision: p.revision ?? 1, title: name, locale: p.language ?? 'en-IN', classLevel: 1, subject: 'Video', chapter: 'Production',
         division: 'A', objectives: [name], sourceRefs: array(p.facts).length ? p.facts.map((f) => f.source.slice(0, 500)) : ['Script supplied by the author'], layout: 0,
       },
+      ...(array(p.assets).length ? { assets: p.assets } : {}),
       main: scenes.map((s) => s.id),
       scenes,
     },
@@ -309,3 +322,26 @@ export function productionFromProject(project) {
 }
 
 export const composeLegacy = (production, options) => buildLesson(structuredClone(production.legacy), options);
+
+/**
+ * One edit of one shot as a new revision: `camera` replaces its camera, `ticks` its length (later shots move along so
+ * nothing overlaps; the world's own actions keep their times), `lighting` the production's look. An edit that does not
+ * validate changes nothing: the caller keeps the old revision, which is also its undo.
+ */
+export function editShot(production, shotId, { camera, ticks, lighting } = {}) {
+  const next = structuredClone(production);
+  const shots = array(next.scenes).flatMap((s) => array(s.shots));
+  const shot = shots.find((s) => s.id === shotId);
+  if (!shot) return { ok: false, diagnostics: [{ code: 'MISSING_REF', path: '/', severity: 'error', message: `no shot ${String(shotId).slice(0, 40)}.` }] };
+  if (camera) shot.camera = camera;
+  if (lighting) next.look = { ...next.look, lighting };
+  if (ticks !== undefined) {
+    const [a, end] = shot.source;
+    const delta = ticks - (end - a);
+    for (const other of shots) if (other !== shot && other.source[0] >= end) other.source = other.source.map((v) => v + delta);
+    shot.source = [a, a + ticks];
+  }
+  next.revision = (production.revision ?? 1) + 1;
+  const checked = validateProduction(next);
+  return checked.ok ? { ok: true, production: next, diagnostics: [] } : { ok: false, diagnostics: checked.diagnostics };
+}

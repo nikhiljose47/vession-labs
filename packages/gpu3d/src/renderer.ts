@@ -1,14 +1,18 @@
 import {
   ACESFilmicToneMapping, AmbientLight, BufferGeometry, DirectionalLight, Float32BufferAttribute, Group, HemisphereLight,
   Box3, Color, DynamicDrawUsage, BufferAttribute, DoubleSide, MeshBasicMaterial, MeshPhysicalMaterial, Matrix4, Mesh, Plane, type Side, type Object3D, PCFSoftShadowMap, PerspectiveCamera, PlaneGeometry, ShadowMaterial, Scene, SRGBColorSpace,
-  Sphere, Vector3, WebGLRenderer, PMREMGenerator, OrthographicCamera, type Material, type Texture,
+  Sphere, Vector3, WebGLRenderer, WebGLRenderTarget, HalfFloatType, PMREMGenerator, OrthographicCamera, type Material, type Texture,
 } from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import type { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+import type { GTAOPass } from 'three/addons/postprocessing/GTAOPass.js';
+import type { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { type SpatialFrame, type SpatialMesh, type SpatialMeshCache, type SpatialObjectFrame, type SpatialState, type SpatialParticleGroup, type SpatialViewOffset, type Transform } from '@vession/runtime';
 import { buildSpatialMesh, composeMat4, cutCap, INSTANCE_HIGHLIGHT, SPATIAL_TINTS, sampleSpatial, spatialParticlesAt, viewedCamera, worldMatrices } from '@vession/runtime/spatial';
 import { SpatialGenerator, SpatialProjection } from '@vession/protocol';
 import { Atmosphere, ParticleClouds } from './atmosphere.js';
 import { materialFor } from './materials.js';
+import { boxUv, dressMaterial, hdrEnvironment, surfaceFor, type Realism } from './realism.js';
 import { ModelLibrary, singlePass, type BonePose, type ModelRequest, type ModelResolver } from './model.js';
 
 export interface GpuFrameOptions {
@@ -72,6 +76,8 @@ export interface GpuRendererOptions {
   adaptive?: boolean;
   /** A host choice, never lesson data. */
   lighting?: GpuLighting;
+  /** An opt-in quality profile (photographed environment, PBR surface maps, contact shading). A host choice, never lesson data. */
+  realism?: Realism;
   /** Resolves a model asset index to its bytes (verified by the host). Absent: models are shown as fitted boxes. */
   resolveModel?: ModelResolver;
   /** AD13: the host's Basis transcoder folder; set only for lessons with compressed textures. */
@@ -118,6 +124,7 @@ const LEVELS = [
   { scale: 0.6, shadow: 1024, particles: 0.5 },
 ] as const;
 
+interface Composer { chain: EffectComposer; scenePass: RenderPass; ao: GTAOPass; width: number; height: number; ratio: number }
 interface Placed { root: Group; material: Material; key: string; surfaceKey: string }
 
 /**
@@ -125,7 +132,7 @@ interface Placed { root: Group; material: Material; key: string; surfaceKey: str
  * builds one shader state instead of one per part. Counted by users and disposed with the last one. A cut or highlighted
  * mesh never writes to the shared material: `cut` clones it first, and highlights swap in their own.
  */
-interface SharedSurface { material: Material; users: number }
+interface SharedSurface { material: Material; users: number; textures: readonly Texture[] }
 
 /**
  * Draws a Pure 3D scene on the GPU with Three.js: a real depth buffer, physically based materials, an image-based
@@ -159,11 +166,13 @@ export class GpuSpatialRenderer {
   private readonly sections = new Map<number, Mesh>();
   private readonly highlights = new Map<number, MeshPhysicalMaterial>();
   private disposed = false;
+  private readonly realism: Realism | undefined;
+  private composer: Composer | null = null;
   private onContextLost: (() => void) | undefined;
   private readonly contextLost = (): void => { if (!this.disposed) this.onContextLost?.(); };
   private readonly atmosphere: Atmosphere;
   private readonly clouds: ParticleClouds;
-  private readonly studio: (typeof LIGHTING)[GpuLighting];
+  private readonly studio: Record<keyof (typeof LIGHTING)[GpuLighting], number>;
   private readonly adaptive: boolean;
   private level = 0;
   private lastFrameAt = 0;
@@ -180,7 +189,10 @@ export class GpuSpatialRenderer {
     this.deformation = options.deformation; this.media = options.media; this.onWarning = options.onWarning;
     this.onContextLost = options.onContextLost;
     const doc = host.ownerDocument;
-    const light = LIGHTING[options.lighting ?? 'studio'];
+    this.realism = options.realism;
+    const base = LIGHTING[options.lighting ?? 'studio'];
+    // A photographed environment supplies the soft light itself, so the flat fill lights are turned down.
+    const light = options.realism ? { ...base, environment: 1, hemisphere: base.hemisphere * 0.2, ambient: 0, exposure: options.realism.exposure ?? base.exposure } : base;
     this.studio = light;
     this.look = options.lighting ?? 'studio';
     this.maxPixelRatio = Math.min(4, Math.max(1, options.maxPixelRatio ?? 2));
@@ -200,9 +212,12 @@ export class GpuSpatialRenderer {
     this.renderer.setClearColor(0xffffff, 0);
 
     // A procedural studio environment: reflections for metal and paint with no image to download.
-    const pmrem = new PMREMGenerator(this.renderer);
-    this.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
-    pmrem.dispose();
+    if (options.realism) this.environment = hdrEnvironment(this.renderer, options.realism.hdr);
+    else {
+      const pmrem = new PMREMGenerator(this.renderer);
+      this.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+      pmrem.dispose();
+    }
     this.scene.environment = this.environment;
     this.scene.environmentIntensity = light.environment;
 
@@ -288,7 +303,7 @@ export class GpuSpatialRenderer {
     const quality = o.quality ?? 'high';
     this.adapt();
     const level = LEVELS[Math.max(this.level, quality === 'high' ? 0 : 2)]!;
-    const side = this.adaptive || quality !== 'high' ? level.shadow : 2048;
+    const side = this.adaptive || quality !== 'high' ? level.shadow : this.realism ? 4096 : 2048;
     if (side !== this.shadowSide) {
       this.shadowSide = side;
       this.key.shadow.mapSize.set(side, side);
@@ -324,8 +339,43 @@ export class GpuSpatialRenderer {
       this.renderer.setScissor(clip.x, clip.y, clip.w, clip.h);
       this.renderer.setScissorTest(true);
     }
-    this.renderer.render(this.scene, camera);
+    if (this.realism) this.compose(camera, w, h, dpr);
+    else this.renderer.render(this.scene, camera);
     if (clip) this.renderer.setScissorTest(false);
+  }
+
+  /** The quality profile's picture: multisampled, with ambient-occlusion contact shading, then tone mapped once. */
+  private compose(camera: PerspectiveCamera | OrthographicCamera, w: number, h: number, dpr: number): void {
+    let c = this.composer;
+    if (!c) {
+      const { EffectComposer, RenderPass, GTAOPass, OutputPass } = this.realism!.passes;
+      const chain = new EffectComposer(this.renderer, new WebGLRenderTarget(1, 1, { type: HalfFloatType, samples: 4 }));
+      const scenePass = new RenderPass(this.scene, camera);
+      const ao = new GTAOPass(this.scene, camera, 1, 1);
+      ao.updateGtaoMaterial({ radius: 0.12, distanceExponent: 1.5, thickness: 0.5, scale: 1, samples: 16 });
+      ao.blendIntensity = 0.85;
+      // A clear guard is not a solid: it must not darken what is seen through it.
+      const draw = ao.render.bind(ao);
+      ao.render = (...args: Parameters<GTAOPass['render']>) => {
+        const clear: Object3D[] = [];
+        this.scene.traverseVisible((child) => { const m = (child as Mesh).material; if (m && !Array.isArray(m) && m.transparent) clear.push(child); });
+        for (const child of clear) child.visible = false;
+        draw(...args);
+        for (const child of clear) child.visible = true;
+      };
+      chain.addPass(scenePass);
+      chain.addPass(ao);
+      chain.addPass(new OutputPass());
+      c = this.composer = { chain, scenePass, ao, width: 0, height: 0, ratio: 0 };
+    }
+    c.scenePass.camera = camera;
+    c.ao.camera = camera;
+    if (c.width !== w || c.height !== h || c.ratio !== dpr) {
+      c.width = w; c.height = h; c.ratio = dpr;
+      c.chain.setPixelRatio(dpr);
+      c.chain.setSize(w, h);
+    }
+    c.chain.render();
   }
 
   /** The board's rectangle on the stage in CSS pixels, origin bottom-left as WebGL scissors expect. */
@@ -358,12 +408,14 @@ export class GpuSpatialRenderer {
     }
     this.lit = true;
     const look = this.atmosphere.apply(env.preset, env.asset ? o.sky ?? null : null, env.rotationTenths);
-    this.renderer.toneMappingExposure = env.exposure / 1000;
+    this.renderer.toneMappingExposure = (env.exposure / 1000) * (this.realism?.exposure ?? 1);
+    if (this.realism) { this.scene.environment = this.environment; this.scene.environmentIntensity = 0.9; }
     this.floor.visible = false;
     this.key.color.setHex(look.sunColour);
     this.key.intensity = look.sun;
     const [tx, ty, tz] = frame.camera.target;
-    const reach = 14;
+    // A tighter shadow box gives the quality profile sharp contact shadows around the subject.
+    const reach = this.realism ? 5 : 14;
     this.key.position.set(tx + look.sunDir[0] * reach, ty + look.sunDir[1] * reach, tz + look.sunDir[2] * reach);
     this.key.target.position.set(tx, ty, tz);
     this.key.target.updateMatrixWorld();
@@ -393,7 +445,10 @@ export class GpuSpatialRenderer {
       if (!shared) {
         const made = materialFor(material, tint, this.look === 'explainer' ? 'explainer' : 'default');
         singlePass(made);
-        shared = { material: made, users: 0 };
+        const name = surfaceFor(material);
+        const maps = name ? this.realism?.surfaces[name] : undefined;
+        const textures = name && maps ? dressMaterial(made, name, maps, this.renderer.capabilities.getMaxAnisotropy()) : [];
+        shared = { material: made, users: 0, textures };
         this.surfaces.set(surfaceKey, shared);
       }
       shared.users++;
@@ -405,7 +460,9 @@ export class GpuSpatialRenderer {
         else if (obj.generator === SpatialGenerator.MODEL) this.models.attach(root, obj, material ? surface : null, this.meshCache);
         else {
           for (const part of buildSpatialMesh(obj.generator, obj.generatorVersion, obj.params, this.meshCache).parts) {
-            const mesh = new Mesh(geometryOf(part.mesh), surface);
+            const geometry = geometryOf(part.mesh);
+            if (this.realism) boxUv(geometry);
+            const mesh = new Mesh(geometry, surface);
             mesh.matrixAutoUpdate = false;
             mesh.matrix.fromArray(composeMat4(part.position, part.quaternion, part.scale));
             mesh.castShadow = true;
@@ -471,7 +528,7 @@ export class GpuSpatialRenderer {
       if (mesh.isMesh && (mesh.userData as { ownMaterial?: boolean }).ownMaterial && !Array.isArray(mesh.material)) mesh.material.dispose();
     });
     const shared = this.surfaces.get(placed.surfaceKey);
-    if (shared && --shared.users <= 0) { shared.material.dispose(); this.surfaces.delete(placed.surfaceKey); }
+    if (shared && --shared.users <= 0) { for (const t of shared.textures) t.dispose(); shared.material.dispose(); this.surfaces.delete(placed.surfaceKey); }
     this.objects.delete(id);
   }
 
@@ -674,6 +731,8 @@ export class GpuSpatialRenderer {
     const perspective = frame.camera.projection === SpatialProjection.PERSPECTIVE;
     const distance = Math.max(1e-6, new Vector3(...eye).distanceTo(new Vector3(...frame.camera.target)));
     const near = Math.max(1e-3, 0.02 * distance), far = Math.max(near * 10, distance * 40, o.spatial.environment ? 800 : 0);
+    // The projection matrix is written by hand below; contact shading also reads the planes from the camera.
+    if (this.realism) { cam.near = near; cam.far = far; }
     const k = perspective ? H / 2 / Math.tan((frame.camera.fovDegrees * Math.PI) / 360) : H / Math.max(1e-6, frame.camera.spanMetres);
     // logical x = W/2 + k X / w ; logical y = H/2 - k Y / w ; NDC from stage pixels.
     const sx = (2 * a * k) / stageW, tx = (2 * px(W / 2)) / stageW - 1;
@@ -714,6 +773,8 @@ export class GpuSpatialRenderer {
     this.floor.geometry.dispose();
     (this.floor.material as Material).dispose();
     this.environment.dispose();
+    this.composer?.ao.dispose();
+    this.composer?.chain.dispose();
     this.renderer.dispose();
     this.renderer.forceContextLoss();
     this.canvas.remove();

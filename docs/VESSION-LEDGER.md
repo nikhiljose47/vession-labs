@@ -392,3 +392,11 @@ PARTIAL (awaiting owner review; merged into local `main`, not pushed). One templ
 ## Creator ZIP02 (2026-12-10)
 
 PARTIAL (no human review). Art library, painterly look, charts, timelines, coastline maps, photo layer and layer controls in `/create/video`; four demo videos. Details: [handoffs/CREATOR-ZIP02-HANDOFF.md](handoffs/CREATOR-ZIP02-HANDOFF.md).
+
+## Cinematic Foundation CF00 (2026-12-11)
+
+Design only, awaiting owner review; no code changed. Production, World, Scene, Shot contract proposed (ADR 0128). Details: [handoffs/CF00-HANDOFF.md](handoffs/CF00-HANDOFF.md).
+
+## Cinematic Foundation CF01 (2026-12-11)
+
+PARTIAL, checkpoint committed. Details: [handoffs/CF01-HANDOFF.md](handoffs/CF01-HANDOFF.md).

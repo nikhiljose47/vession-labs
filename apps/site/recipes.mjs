@@ -7,6 +7,7 @@ import { formatValue, parseData } from './data.mjs';
 
 import { L, M, Q, VECTOR_ASSETS, Z, path, poly, rect } from './art-vector.mjs';
 import { LIBRARY } from './library.mjs';
+import { shotEvents } from './shots.mjs';
 
 /** The pictures an author or a plan can choose, with the place each one takes in a scene. */
 export const ASSETS = Object.freeze({
@@ -410,6 +411,11 @@ export function buildLesson(project, { land = null } = {}) {
       }
     } else for (const id of s.used) if (ASSETS[id]?.credit) credits.add(ASSETS[id].credit);
     for (const id of s.used) images.add(id);
+    if (scene.shots?.length) {
+      // Chosen shots replace the recipe's own drift of the camera; nothing else in the scene changes.
+      const [cx, bottom, tallness] = place.subject;
+      s.events.splice(0, s.events.length, ...s.events.filter((e) => e.op !== 'CAMERA'), ...shotEvents(scene.shots, ticks, [W, H], [W * cx, H * (bottom - tallness / 2)]));
+    }
     const cue = `n${index + 1}`;
     if (text) {
       narration.push({ id: cue, scene: `s${index + 1}`, startTick: 0, durationTicks: ticks, text, audio: null, offsetTicks: 0 });

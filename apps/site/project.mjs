@@ -2,8 +2,9 @@
 // Pure data: no DOM, no network, no storage. This is private authoring state, never a lesson or wire format.
 // All text is untrusted and stays plain text.
 import { findTemplate, resolveSelection } from './registry.mjs';
+import { sanitizeShots } from './shots.mjs';
 
-export const PROJECT_LIMITS = Object.freeze({ script: 12_000, blocks: 60, scenes: 12, layers: 10, sources: 20_000, text: 300, minSceneMs: 2000, maxSceneMs: 30_000, maxTotalMs: 180_000 });
+export const PROJECT_LIMITS = Object.freeze({ script: 20_000, blocks: 200, scenes: 60, layers: 10, sources: 20_000, text: 300, minSceneMs: 2000, maxSceneMs: 30_000, maxTotalMs: 300_000 });
 export const LAYER_ROLES = Object.freeze(['background', 'midground', 'subject', 'foreground', 'overlay']);
 export const DETAIL_FIELDS = Object.freeze(['audience', 'objective', 'offer', 'cta']);
 export const MOTIONS = Object.freeze(['none', 'enter', 'drift', 'reveal', 'highlight', 'draw', 'camera-push', 'pan', 'still', 'bob']);
@@ -122,6 +123,8 @@ export function sanitizeScene(input, index) {
     cast: { pose: slug(s.cast?.pose, 'stand'), expression: slug(s.cast?.expression, 'neutral') },
     data: sanitizeData(s.data),
     block: slug(s.block, ''),
+    // Camera shots, only when the author or an accepted plan chose them.
+    ...(sanitizeShots(s.shots).length ? { shots: sanitizeShots(s.shots) } : {}),
     // What the author changed by hand; a new template or layout leaves these alone.
     own: OWNABLE.filter((k) => array(s.own).includes(k)),
     // Boxes are in thousandths of the frame, so one scene can be laid out again for another aspect.

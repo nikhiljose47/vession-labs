@@ -7,6 +7,7 @@ import { playBytes, stopPlayer } from './player.js';
 import { ASSETS, buildLesson, headlineFit } from './recipes.mjs';
 import { EXPRESSIONS, POSES } from './art-vector.mjs';
 import { PROJECT_LIMITS } from './project.mjs';
+import { CAMERAS, MAX_SCENE_SHOTS } from './shots.mjs';
 import { buildScenePrompt, checkSceneReply, editScene, planProblems, planStoryboard, sceneText, suggestHeadline, syncScenes } from './storyboard.mjs';
 import { h, toast } from './ui.js';
 import { BLOCKS, blocksFor, chooseBlock, resetVisuals } from './templates.mjs';
@@ -282,6 +283,23 @@ function dataPanel(ctx, scene, patch) {
   return h('details', { class: 'adv', open: Boolean(data) }, h('summary', { text: 'Chart, timeline or map' }), out);
 }
 
+/** One camera choice per shot; the shots share the scene's time equally. No choice leaves the recipe's camera. */
+function shotPanel(ctx, scene, patch) {
+  const shots = scene.shots ?? [];
+  const set = (next) => { patch({ shots: next }); ctx.draw(); };
+  const length = Math.round((scene.durationMs / Math.max(1, shots.length)) / 100) / 10;
+  const rows = shots.map((camera, i) => {
+    const el = h('select', { id: `shot-${i}` }, Object.entries(CAMERAS).map(([v, t]) => h('option', { value: v, text: t })));
+    el.value = camera;
+    el.addEventListener('change', () => set(shots.map((c, j) => (j === i ? el.value : c))));
+    return h('div', {}, h('label', { for: `shot-${i}`, text: `Shot ${i + 1}, from ${(i * length).toFixed(1)} s, about ${length} s` }), el,
+      h('button', { class: 'btn sm quiet', type: 'button', id: `shot-remove-${i}`, onclick: () => set(shots.filter((_, j) => j !== i)) }, `Remove shot ${i + 1}`));
+  });
+  return h('details', { class: 'adv', open: shots.length > 0 }, h('summary', { text: 'Camera shots' }),
+    h('p', { class: 'hint', text: 'Each shot starts with a cut. The picture and words stay as they are; only the view changes. A detail shot may crop the words on screen.' }),
+    rows, h('button', { class: 'btn sm', type: 'button', id: 'shot-add', disabled: shots.length >= MAX_SCENE_SHOTS, onclick: () => set([...shots, shots.length ? 'detail' : 'wide']) }, 'Add a shot'));
+}
+
 function layerPanel(ctx, scene, patch) {
   const rows = [['midground', 'Place'], ['subject', 'Main picture'], ['foreground', 'Foreground object']].flatMap(([role, label]) => {
     const now = () => ({ dx: 0, dy: 0, scale: 100, hidden: false, ...sceneNow(ctx, scene.id).adjust[role] });
@@ -367,6 +385,7 @@ export function editStep(ctx) {
         patch({ layers: v ? [...layers, { role: 'overlay', assetId: null, motion: v }] : layers }, 'motion');
       }), layerPanel(ctx, scene, patch), photoPanel(ctx)] : scene.data ? null : h('p', { class: 'hint', text: 'The whiteboard draws sums such as 2 × 3 and fractions such as 1/2 from your words.' }),
     dataPanel(ctx, scene, patch),
+    shotPanel(ctx, scene, patch),
     h('div', { class: 'row', style: 'margin-top:14px' }, h('button', { class: 'btn sm quiet', type: 'button', id: 'reset-scene', onclick: () => { ctx.update({ scenes: resetVisuals(ctx.project(), scene.id) }, { keepUndo: true, redraw: true }); } }, 'Reset pictures'), ctx.undoButton()),
     savePanel(ctx));
 

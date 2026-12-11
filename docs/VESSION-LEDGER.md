@@ -400,3 +400,17 @@ Design only, awaiting owner review; no code changed. Production, World, Scene, S
 ## Cinematic Foundation CF01 (2026-12-11)
 
 Complete to the reduced scope (1080p30), awaiting owner review. Details: [handoffs/CF01-HANDOFF.md](handoffs/CF01-HANDOFF.md).
+
+## Cinematic Foundation CF02 (2026-12-11, experimental)
+
+Visual realism and acting, awaiting owner review. CF02.5 and CF03 not started. Details: [handoffs/CF02-HANDOFF.md](handoffs/CF02-HANDOFF.md).
+
+Known visual defects:
+- Workshop portrait opens with a blank strip above the wall; the lower camera that removed it stalled the screenshot capture.
+- Workshop concrete floor texture looks blotchy, like broken stone.
+- Maya: stiff hair and skirt, simple fingers, a flat disc for a shadow; the held notebook can sit slightly off the fingers.
+- Street: repeating facades, low-polygon car with fixed wheels, stock pedestrian in adventure clothing, props without surface relief.
+- Interiors are flatter than the Cycles reference (no indoor sky occlusion).
+- All films are silent; portrait versions mostly reuse the landscape staging.
+
+Owner observations: none recorded yet (visual review pending). No scores given.

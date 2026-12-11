@@ -119,6 +119,13 @@ for (const [id, maps] of [['asphalt_02', ['Diffuse', 'nor_gl', 'Rough']], ['conc
   const url = 'https://raw.githubusercontent.com/madjin/vrm-samples/master/vroid/beta/Sendagaya_Shino.vrm';
   record('Sendagaya Shino VRM (Maya)', 'https://opengameart.org/content/vroid-studio-cc0-models', url, await get(url, join(src, 'maya', 'Sendagaya_Shino.vrm')), 'VRoid Project (pixiv)');
 }
+// The walk Maya borrows: itch.io has no stable file link, so it is fetched by hand (free) and unpacked here.
+{
+  const file = join(src, 'quaternius_anim', 'ual', 'UAL1_Standard.glb');
+  const page = 'https://quaternius.itch.io/universal-animation-library';
+  if (!existsSync(file)) throw new Error(`download the free Standard pack from ${page} and put UAL1_Standard.glb at ${file}`);
+  record('Universal Animation Library, Standard (Maya walk)', page, 'manual download', await readFile(file), 'Quaternius');
+}
 await writeFile(join(root, 'models.json'), JSON.stringify(models, null, 1));
 await writeFile(fileURLToPath(new URL('../../docs/creator/cf02-assets.json', import.meta.url)), JSON.stringify(provenance, null, 1) + '\n');
 console.log(models);

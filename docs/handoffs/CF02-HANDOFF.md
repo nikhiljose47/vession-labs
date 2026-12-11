@@ -15,6 +15,9 @@ owner. CF03 not started. Decision record: `docs/decisions/0129-cf02-faces-and-pi
 Open `local/cf02/index.html`.
 
 ## Reproduce
+Needs Blender 5.3, FFmpeg, Chrome or Edge, and one manual download: `UAL1_Standard.glb` (free, CC0) from
+https://quaternius.itch.io/universal-animation-library into `local/cf02/assets-src/quaternius_anim/ual/`
+(SHA-256 `69591853d817488edaa8fd9bf8fc1d821eaeaf789f8627b3cd23b41c4ed67997`). Run `build-cf01-assets.mjs` first (the workshop reuses its drill).
 `npm run build`, then from `lessons/catalog/`: `node build-cf02-assets.mjs`, `node build-cf02-benchmark.mjs`; Blender 5.3 with
 `-b --factory-startup -P cf02-{maya,room,street}-blender.py -- local/cf02/assets-src local/cf02/{maya3d,room,street}`;
 `node build-cf02-pack.mjs maya room street`, `node build-cf02-story.mjs`; compile `local/cf02/demos/*.json`; export each with

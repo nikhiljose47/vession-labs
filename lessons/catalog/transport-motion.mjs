@@ -38,6 +38,12 @@ export const stationTrack = () => arcPath((u) => {
   return [75 - 75 * Math.cos(a), 0, 10 + 75 * Math.sin(a)];
 });
 
+/** Height of the demo road at z metres: up a gentle crest (about 8 % at most) and down again. Shared by scenery and motion. */
+export const hillHeight = (z) => {
+  const ease = (a, b) => { const t = Math.min(1, Math.max(0, (z - a) / (b - a))); return t * t * (3 - 2 * t); };
+  return 1.8 * (ease(-55, -20, z) - ease(15, 60, z));
+};
+
 /** Heading from +Z towards +X, kept continuous with `last` so a linear key never spins the long way round. */
 const heading = (dx, dz, last) => {
   const a = Math.atan2(dx, dz);

@@ -3,7 +3,9 @@
 //   npm run build && node lessons/catalog/build-cf025-assets.mjs && node lessons/catalog/build-cf025-transport.mjs
 //   sh lessons/catalog/export-cf025-transport.sh
 import { copyFile, mkdir, readFile, writeFile } from 'node:fs/promises';
-import { arcPath, flightTracks, speedProfile, stationTrack, trainTracks } from './transport-motion.mjs';
+import { roadPoint } from '../../tools/assets/road-path.mjs';
+import { arcPath, flightTracks, hillHeight, speedProfile, stationTrack, trainTracks } from './transport-motion.mjs';
+import { driveTracks, pathByDistance } from './vehicle-motion.mjs';
 
 const OUT = 'local/cf025t';
 await mkdir(`${OUT}/demos`, { recursive: true });
@@ -86,7 +88,7 @@ const follow = (target, tick, duration, [x, y, z], distance, fov, height) => {
   w.events.push(...moved.events,
     follow('loco', 0, 1, [0.75, 0.2, 0.63], 26, 36, 2),     // front three-quarter at the platform
     follow('loco', 2, 68, [1, 0.28, 0.25], 28, 36, 2),      // departure from the side
-    follow('coach1-bf', 90, 1, [1, 0.12, 0.35], 8, 34, 0.8), // close on wheels and bogie
+    follow('coach1-bf', 90, 1, [-1, 0.12, 0.35], 8, 34, 0.8), // close on wheels and bogie, from the side away from the platform
     follow('coach1', 130, 1, [-0.55, 0.9, -0.45], 62, 42, 0)); // from above: the consist on the curve
   await write('train', w, 200, '"Electric Locomotive", "Passenger Coach", "Railway Track" by vinish.dev, CC BY 4.0, modified');
   console.log('train', JSON.stringify(moved.metrics));
@@ -141,6 +143,38 @@ const follow = (target, tick, duration, [x, y, z], distance, fov, height) => {
     follow('plane', 310, 1, [-1, 0.18, 0.3], 20, 40, 1.2));   // descent and landing
   await write('aircraft', w, 440, '"Light Plane" by vinish.dev, CC BY 4.0, modified');
   console.log('aircraft', JSON.stringify(moved.metrics));
+}
+
+// ---- the car: pull away up a crest, through an S bend, and brake to rest ----
+{
+  const w = world();
+  w.model('road', parts.hillRoad, parts.hillRoad.centre, null, 'a curved road over a gentle hill');
+  const car = parts.car.parts;
+  const flat = pathByDistance(roadPoint, -75, -1.9);
+  const path = (s) => { const p = flat(Math.max(0, s)); return { ...p, y: hillHeight(p.z) }; };
+  const profile = speedProfile([[0, 0], [1, 0], [6, 13], [10, 13], [14, 0], [15, 0]]);
+  const radius = (car.wheelRearL.max[1] - car.wheelRearL.min[1]) / 2;
+  const wheelbase = car.wheelFrontL.centre[2] - car.wheelRearL.centre[2];
+  const start = path(0);
+  w.group('car', [start.x, start.y, start.z], null);
+  w.group('grade', [0, 0, 0], 'car');
+  w.group('chassis', [0, 0, 0], 'grade');
+  for (const name of ['body', 'shell', 'axles']) w.model(name, { ...car[name], sizeBytes: car[name].bytes }, car[name].centre, 'chassis', 'a concept car (Eric Chadwick, CC BY 4.0)');
+  const spins = [], steers = [];
+  for (const name of ['wheelFrontL', 'wheelFrontR', 'wheelRearL', 'wheelRearR']) {
+    w.group(`${name}-hub`, car[name].centre, 'grade');
+    w.group(`${name}-spin`, [0, 0, 0], `${name}-hub`);
+    w.model(name, { ...car[name], sizeBytes: car[name].bytes }, [0, 0, 0], `${name}-spin`, 'a wheel');
+    spins.push(`${name}-spin`);
+    if (name.includes('Front')) steers.push(`${name}-hub`);
+  }
+  w.events.unshift({ tick: 0, op: 'SPATIAL_CAMERA', projection: 'PERSPECTIVE', eye: um([start.x - 7, 1.6, start.z + 5]), lookAt: um([start.x, 0.7, start.z]), lens: 360 }, sky);
+  w.events.push(...driveTracks({ ids: { car: 'car', grade: 'grade', chassis: 'chassis', spins, steers }, path, profile, wheelRadius: radius, wheelbase, endTick: 150 }),
+    follow('car', 0, 1, [-1, 0.18, 0.45], 7.5, 34, 0.7),   // pulling away
+    follow('car', 40, 20, [-1, 0.14, 0], 9, 36, 0.7),      // beside it up the crest
+    follow('car', 85, 20, [-0.5, 0.35, 1], 10, 36, 0.6),   // turning and braking, from ahead
+    follow('car', 125, 20, [-1, 0.1, 0.1], 7, 34, 0.5));   // the nose settling
+  await write('car', w, 150, '"Car Concept" by Eric Chadwick, (c) 2024 Darmstadt Graphics Group GmbH, CC BY 4.0, modified; textures Poly Haven, CC0');
 }
 
 // ---- the workshop take, tall and wide, with the raised walls (composed by build-cf02-benchmark and build-cf02-story) ----

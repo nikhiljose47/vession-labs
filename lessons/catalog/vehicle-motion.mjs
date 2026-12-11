@@ -45,7 +45,8 @@ function sprung(target, times, hertz = 1.5, damping = 0.45) {
 
 /**
  * Tracks for a car whose objects are: `car` (root), `chassis` (sprung parts), `spins` (wheel spin groups) and `steers`
- * (front hub groups). Keys every `step` ticks; values between keys are linear.
+ * (front hub groups). A path that also returns `y` (road height) needs `ids.grade`, a group between `car` and everything
+ * else: the car then rides at the mean of its two axle heights and pitches with the slope. Keys every `step` ticks; values between keys are linear.
  */
 export function driveTracks({ ids, path, profile, wheelRadius, wheelbase, endTick, step = 5 }) {
   const events = [];
@@ -62,7 +63,9 @@ export function driveTracks({ ids, path, profile, wheelRadius, wheelbase, endTic
     const t = times[i];
     const s = profile.distance(t), at = path(s);
     const turn = curvature(s);
-    track(tick, ids.car, 'MOVE', duration, [Math.round(at.x * UM), 0, Math.round(at.z * UM)]);
+    const rear = path(s - wheelbase / 2).y ?? 0, front = path(s + wheelbase / 2).y ?? 0;
+    track(tick, ids.car, 'MOVE', duration, [Math.round(at.x * UM), Math.round(((rear + front) / 2) * UM), Math.round(at.z * UM)]);
+    if (ids.grade) track(tick, ids.grade, 'ROTATE', duration, [Math.round(-Math.atan2(front - rear, wheelbase) * TENTHS), 0, 0]);
     track(tick, ids.car, 'ROTATE', duration, [0, Math.round(at.heading * TENTHS), 0]);
     for (const spin of ids.spins) track(tick, spin, 'ROTATE', duration, [Math.round((s / wheelRadius) * TENTHS), 0, 0]);
     for (const steer of ids.steers) track(tick, steer, 'ROTATE', duration, [0, Math.round(Math.atan(turn * wheelbase) * TENTHS), 0]);

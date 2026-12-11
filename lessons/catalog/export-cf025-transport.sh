@@ -3,7 +3,7 @@
 set -e
 O=local/cf025t
 mkdir -p $O/video
-[ $# -gt 0 ] || set -- train aircraft workshop-9x16 workshop-16x9
+[ $# -gt 0 ] || set -- car train aircraft workshop-9x16 workshop-16x9
 for name in "$@"; do
   case $name in
     workshop*) assets=local/cf02/assets; surfaces=$O/surfaces;;

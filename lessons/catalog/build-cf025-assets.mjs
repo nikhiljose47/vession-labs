@@ -11,7 +11,8 @@ import { cloneDocument, dedup, prune, simplify, weld } from '@gltf-transform/fun
 import { unzipSync } from 'fflate';
 import { MeshoptSimplifier } from 'meshoptimizer';
 import sharp from 'sharp';
-import { stationTrack } from './transport-motion.mjs';
+import { roadPoint } from '../../tools/assets/road-path.mjs';
+import { hillHeight, stationTrack } from './transport-motion.mjs';
 
 const OUT = 'local/cf025t';
 for (const dir of ['source', 'assets', 'surfaces', 'surfaces-day']) await mkdir(`${OUT}/${dir}`, { recursive: true });
@@ -214,7 +215,50 @@ let railway;
   railway = await store(rail.document);
 }
 
-await writeFile(`${OUT}/parts.json`, JSON.stringify({ vehicles, airfield, railway }, null, 1));
+// The hill road: ribbons following the shared S bend and crest, in the road textures already prepared (Poly Haven, CC0).
+let hillRoad;
+{
+  const road = scenery();
+  const textured = async (name, file, rough) => {
+    const image = new Uint8Array(await sharp(`local/assets-prepared/road/${file}`).resize(1024, 1024).jpeg({ quality: 85 }).toBuffer());
+    return road.material(name, [1, 1, 1], rough).setBaseColorTexture(road.document.createTexture(name).setImage(image).setMimeType('image/jpeg'));
+  };
+  const asphalt = await textured('asphalt', 'asphalt_01_diff.jpg', 0.9), grass = await textured('verge', 'leafy_grass_diff.jpg', 0.95);
+  const white = road.material('line', [0.8, 0.8, 0.78], 0.7);
+  const ribbon = (name, material, a, b, lift, dash = 0) => {
+    const out = { p: [], n: [], t: [] };
+    for (let z = -95; z < 95; z += 1) {
+      if (dash && Math.floor(z / dash) % 2) continue;
+      for (const [zz, off] of [[z, a], [z + 1, a], [z + 1, b], [z, a], [z + 1, b], [z, b]]) {
+        const { x, heading } = roadPoint(zz), slope = (hillHeight(zz + 0.1) - hillHeight(zz - 0.1)) / 0.2, l = Math.hypot(1, slope);
+        const at = zz - Math.sin(heading) * off;
+        out.p.push(x + Math.cos(heading) * off, hillHeight(at) + lift, at);
+        out.n.push(0, 1 / l, -slope / l);
+        out.t.push(off / 4, zz / 4);
+      }
+    }
+    road.mesh(name, material, out.p, out.n, out.t);
+  };
+  // The ground is a straight grid, not a ribbon: a wide strip along a bend would fold across the road.
+  {
+    const out = { p: [], n: [], t: [] };
+    for (let z = -98; z < 98; z += 1) for (const [x, zz] of [[-70, z], [-70, z + 1], [80, z + 1], [-70, z], [80, z + 1], [80, z]]) {
+      const slope = (hillHeight(zz + 0.1) - hillHeight(zz - 0.1)) / 0.2, l = Math.hypot(1, slope);
+      out.p.push(x, hillHeight(zz) - 0.03, zz); out.n.push(0, 1 / l, -slope / l); out.t.push(x / 4, zz / 4);
+    }
+    road.mesh('verge', grass, out.p, out.n, out.t);
+  }
+  ribbon('road', asphalt, -4.2, 4.2, 0);
+  for (const side of [-3.8, 3.8]) ribbon('edge', white, side - 0.08, side + 0.08, 0.006);
+  ribbon('centre', white, -0.08, 0.08, 0.006, 3);
+  hillRoad = await store(road.document);
+}
+
+// The car: the prepared CarConcept parts (CC BY 4.0), copied beside the other assets.
+const car = JSON.parse(await readFile('local/assets-prepared/car-concept/parts.json', 'utf8'));
+for (const part of Object.values(car.parts)) await cp(`local/assets-prepared/car-concept/${part.file}`, `${OUT}/assets/${part.sha256}`);
+
+await writeFile(`${OUT}/parts.json`, JSON.stringify({ vehicles, airfield, railway, hillRoad, car }, null, 1));
 await writeFile('docs/creator/cf025-transport-assets.json', JSON.stringify({
   note: 'Downloaded at the owner\'s direction (2026-12-11). Modified at build time: split into moving parts, simplified, textures resized, track piece bent. CC BY assets need the credit line wherever shown.',
   assets: records,

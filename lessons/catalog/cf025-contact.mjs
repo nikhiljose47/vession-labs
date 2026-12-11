@@ -168,9 +168,10 @@ export async function openRig(path, fps = 30) {
   };
 
   /** Replace every clip with one clip of the given poses (frame i at i / fps). Morph-weight channels are carried over. */
-  async function write(name, poses, outPath) {
+  async function write(name, poses, outPath, extra = {}) {
     const buffer = root.listBuffers()[0];
-    const kept = root.listAnimations().flatMap((a) => a.listChannels().filter((c) => c.getTargetPath() === 'weights').map((c) => ({ node: c.getTargetNode(), sampler: c.getSampler() })));
+    const kept = root.listAnimations().flatMap((a) => a.listChannels().filter((c) => c.getTargetPath() === 'weights').map((c) => ({ node: c.getTargetNode(), sampler: c.getSampler() })))
+      .filter((k) => !extra.weights?.has(k.node));
     const times = document.createAccessor().setType('SCALAR').setArray(new Float32Array(poses.map((_, i) => i / fps))).setBuffer(buffer);
     const clip = document.createAnimation(name);
     const channel = (node, target, type, data) => {
@@ -193,6 +194,8 @@ export async function openRig(path, fps = 30) {
       const copy = document.createAnimationSampler().setInput(sampler.getInput()).setOutput(sampler.getOutput()).setInterpolation(sampler.getInterpolation());
       clip.addSampler(copy).addChannel(document.createAnimationChannel().setTargetNode(node).setTargetPath('weights').setSampler(copy));
     }
+    for (const [node, data] of extra.weights ?? []) channel(node, 'weights', 'SCALAR', data);
+    for (const [node, data] of extra.scales ?? []) channel(node, 'scale', 'VEC3', data);
     for (const a of root.listAnimations()) if (a !== clip) { for (const c of a.listChannels()) c.dispose(); for (const s of a.listSamplers()) s.dispose(); a.dispose(); }
     const glb = await io.writeBinary(document);
     if (outPath) await (await import('node:fs/promises')).writeFile(outPath, glb);

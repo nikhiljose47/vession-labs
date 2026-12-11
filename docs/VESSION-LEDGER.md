@@ -425,6 +425,10 @@ F025E and F025I added (branch `cf025-core`): weight-timed pickup (0.4 kg lifts i
 
 Open: the rest of F025F and F025H (below); wheel grip; owner and device review. Owed: focused tests for contact, grasp and walk; ADR if these move into a package. Renderer note: skinned root-joint translation is dropped (ADR 0081), so baked travel must sit below the root.
 
+Emotions (2026-12-11): `cf025-emotion.mjs` and `build-cf025-emotions.mjs` record angry, sad, crying, joy and surprised on the Maya rig (needs the `maya-faces` pack). One rig only; tests owed; owner review NOT RUN.
+
+After owner review of F025H: the CarConcept front wheels were modelled steered 30 degrees; `tools/assets/prepare.mjs` now straightens them. Airfield and railway ground and the road verge use a photographed lawn and scanned grass clumps (CC0). Videos NOT re-exported after these two changes (owner stopped it); not viewed.
+
 ## Cinematic Foundation CF02.5 F025F and F025H (2026-12-11, experimental, PARTIAL, branch cf025-fh)
 
 Build-time only; no wire, player or renderer change. Rebuild: `build-cf02-assets`, `build-cf02-benchmark`, `build-cf02-story`, `build-cf025-assets`, `build-cf025-transport`, then `sh lessons/catalog/export-cf025-transport.sh` (all under `lessons/catalog/`). Videos in git-ignored `local/cf025t/video/`. Sources, licences and credit lines: `docs/creator/cf025-transport-assets.json`.

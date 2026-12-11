@@ -38,10 +38,12 @@
       "include": "^(BodyRoofPanel|BodyWindshield.*|BodyHood.*|BodyDoor.*|InteriorDoor.*|BodyPillars|BodyRearPanelsColor1|BodyRearwindow|BodyWindowsRearSides|InteriorRearHatch|InteriorRearPanels|InteriorCage|InteriorPillar)$"
     },
     "wheelFrontL": {
-      "include": "^WheelFrontL(Rim|BrakeDisc)?$"
+      "include": "^WheelFrontL(Rim|BrakeDisc)?$",
+      "straighten": true
     },
     "wheelFrontR": {
-      "include": "^WheelFrontR(Rim|BrakeDisc)?$"
+      "include": "^WheelFrontR(Rim|BrakeDisc)?$",
+      "straighten": true
     },
     "wheelRearL": {
       "include": "^WheelRearL(Rim|BrakeDisc)?$"

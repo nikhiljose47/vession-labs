@@ -42,6 +42,20 @@ await vinish('aircraft', 'light-plane', 'Light Plane');
 const concrete = unzipSync(await source('concrete006.zip', 'https://ambientcg.com/get?file=Concrete006_2K-JPG.zip',
   'https://ambientcg.com/view?id=Concrete006', 'CC0-1.0', 'ambientCG Concrete006'));
 
+// Real grass: a photoscanned lawn for the ground, and Poly Haven's scanned clumps (real blades) along the verges.
+const lawn = unzipSync(await source('grass004.zip', 'https://ambientcg.com/get?file=Grass004_2K-JPG.zip', 'https://ambientcg.com/view?id=Grass004', 'CC0-1.0', 'ambientCG Grass004'));
+const PH = 'https://dl.polyhaven.org/file/ph-assets/Models';
+await mkdir(`${OUT}/source/grass/textures`, { recursive: true });
+for (const [file, url] of [['grass.gltf', 'gltf/1k/grass_medium_01/grass_medium_01_1k.gltf'], ['grass_medium_01.bin', 'gltf/8k/grass_medium_01/grass_medium_01.bin'],
+  ...['diff', 'nor_gl', 'arm'].map((m) => [`textures/grass_medium_01_${m}_1k.jpg`, `jpg/1k/grass_medium_01/grass_medium_01_${m}_1k.jpg`])]) {
+  await source(`grass/${file}`, `${PH}/${url}`, 'https://polyhaven.com/a/grass_medium_01', 'CC0-1.0', 'Poly Haven grass_medium_01');
+}
+const jpeg = async (bytes, size) => new Uint8Array(await sharp(bytes).resize(size, size).jpeg({ quality: 85 }).toBuffer());
+const lawnImage = await jpeg(lawn['Grass004_2K-JPG_Color.jpg'], 1024);
+const bladeImage = await jpeg(await readFile(`${OUT}/source/grass/textures/grass_medium_01_diff_1k.jpg`), 512);
+const clumps = (await io.read(`${OUT}/source/grass/grass.gltf`)).getRoot().listMeshes().map((m) => m.listPrimitives()[0])
+  .filter((p) => p.getIndices().getCount() / 3 <= 900 && p.getAttribute('POSITION').getMax([])[1] > 0.07);
+
 // ---- workshop floor: the CF02 profile with an even, sealed concrete ----
 const profile = JSON.parse(await readFile('local/cf02/surfaces/surfaces.json', 'utf8'));
 await cp('local/cf02/surfaces', `${OUT}/surfaces`, { recursive: true });
@@ -118,7 +132,7 @@ function scenery() {
   const maps = {};
   const material = (name, rgb, roughness, map) => {
     const m = document.createMaterial(name).setBaseColorFactor([...rgb, 1]).setRoughnessFactor(roughness).setMetallicFactor(0);
-    if (map) m.setBaseColorTexture(maps[map] ??= document.createTexture(map).setImage(map === 'concrete' ? concreteSmall : null).setMimeType('image/jpeg'));
+    if (map) m.setBaseColorTexture(maps[map] ??= document.createTexture(map).setImage(map === 'concrete' ? concreteSmall : lawnImage).setMimeType('image/jpeg'));
     return m;
   };
   const mesh = (name, mat, positions, normals, uvs) => {
@@ -132,14 +146,39 @@ function scenery() {
     const c = [[x0, z0], [x0, z1], [x1, z1], [x0, z0], [x1, z1], [x1, z0]];
     mesh(name, mat, c.flatMap(([x, z]) => [x, y, z]), c.flatMap(() => [0, 1, 0]), c.flatMap(([x, z]) => [x / 4, z / 4]));
   };
-  return { document, buffer, scene, material, mesh, slab };
+  /** `count` clumps merged into one mesh; `spot(random, i)` gives each one's [x, y, z] on the ground. Seeded, so repeatable. */
+  const tufts = (count, spot) => {
+    let seed = 7;
+    const random = () => (seed = (seed * 48271) % 2147483647) / 2147483647;
+    const out = { p: [], n: [], t: [], i: [] };
+    for (let i = 0; i < count; i++) {
+      const clump = clumps[Math.floor(random() * clumps.length)];
+      const [x, y, z] = spot(random, i), yaw = random() * Math.PI * 2, size = 1.1 + random() * 0.9;
+      const cos = Math.cos(yaw), sin = Math.sin(yaw), base = out.p.length / 3;
+      const position = clump.getAttribute('POSITION'), normal = clump.getAttribute('NORMAL'), uv = clump.getAttribute('TEXCOORD_0');
+      for (let v = 0; v < position.getCount(); v++) {
+        const [px, py, pz] = position.getElement(v, []), [nx, ny, nz] = normal.getElement(v, []);
+        out.p.push(x + size * (px * cos + pz * sin), y + size * py, z + size * (pz * cos - px * sin));
+        out.n.push(nx * cos + nz * sin, ny, nz * cos - nx * sin);
+        out.t.push(...uv.getElement(v, []));
+      }
+      for (const index of clump.getIndices().getArray()) out.i.push(base + index);
+    }
+    const accessor = (type, array) => document.createAccessor().setType(type).setArray(array).setBuffer(buffer);
+    const mat = document.createMaterial('blades').setRoughnessFactor(0.95).setMetallicFactor(0).setDoubleSided(true)
+      .setBaseColorTexture(document.createTexture('blades').setImage(bladeImage).setMimeType('image/jpeg'));
+    const primitive = document.createPrimitive().setAttribute('POSITION', accessor('VEC3', new Float32Array(out.p))).setAttribute('NORMAL', accessor('VEC3', new Float32Array(out.n)))
+      .setAttribute('TEXCOORD_0', accessor('VEC2', new Float32Array(out.t))).setIndices(accessor('SCALAR', new Uint32Array(out.i))).setMaterial(mat);
+    scene.addChild(document.createNode('tufts').setMesh(document.createMesh('tufts').addPrimitive(primitive)));
+  };
+  return { document, buffer, scene, material, mesh, slab, tufts };
 }
 const concreteSmall = new Uint8Array(await sharp(concrete['Concrete006_2K-JPG_Color.jpg']).resize(1024, 1024).jpeg({ quality: 85 }).toBuffer());
 
 // The airfield: grass, a departure runway at x = -120, an arrival runway at x = +120, and their markings.
 const field = scenery();
 {
-  const grass = field.material('grass', [0.11, 0.17, 0.06], 0.95), paved = field.material('runway', [0.55, 0.55, 0.57], 0.85, 'concrete');
+  const grass = field.material('grass', [1, 1, 1], 0.95, 'lawn'), paved = field.material('runway', [0.55, 0.55, 0.57], 0.85, 'concrete');
   const white = field.material('paint', [0.8, 0.8, 0.78], 0.7), yellow = field.material('taxi', [0.8, 0.55, 0.05], 0.7);
   field.slab('grass', grass, [-200, 200], [-200, 200], -0.05);
   for (const x of [-120, 120]) {
@@ -150,6 +189,7 @@ const field = scenery();
   }
   field.slab('taxiway', yellow, [-120.15, -119.85], [-196, -170], 0.014);
 }
+field.tufts(260, (r, i) => [-120 + (i % 2 ? 1 : -1) * (11.4 + r() * 3), -0.05, -196 + r() * 150]);
 const airfield = await store(field.document);
 
 // The railway: the 6 m piece's rails and sleepers repeated and bent along the track over a textured ballast bed, on grass, with a station platform.
@@ -202,7 +242,7 @@ let railway;
     }
     rail.mesh('ballast', bed, out.p, out.n, out.t);
   }
-  const grass = rail.material('grass', [0.12, 0.18, 0.07], 0.95), paved = rail.material('platform', [0.7, 0.7, 0.72], 0.85, 'concrete');
+  const grass = rail.material('grass', [1, 1, 1], 0.95, 'lawn'), paved = rail.material('platform', [0.7, 0.7, 0.72], 0.85, 'concrete');
   const white = rail.material('edge', [0.85, 0.7, 0.1], 0.7);
   rail.slab('grass', grass, [-100, 100], [-100, 100], -0.05);
   rail.slab('platform', paved, [2.3, 8], [-75, -5], 1.1);
@@ -212,6 +252,11 @@ let railway;
     const c = [[z0, 0], [z1, 0], [z1, 1.1], [z0, 0], [z1, 1.1], [z0, 1.1]];
     rail.mesh('platform-face', paved, c.flatMap(([z, y]) => [x, y, z]), c.flatMap(() => [-1, 0, 0]), c.flatMap(([z, y]) => [z / 4, y / 4]));
   }
+  rail.tufts(420, (r) => {
+    const s = r() * 130, here = track.at(s), ahead = track.at(s + 0.5);
+    const h = Math.atan2(ahead[0] - here[0], ahead[2] - here[2]), off = -(2.3 + r() * 3);
+    return [here[0] + off * Math.cos(h), -0.05, here[2] - off * Math.sin(h)];
+  });
   railway = await store(rail.document);
 }
 
@@ -223,7 +268,7 @@ let hillRoad;
     const image = new Uint8Array(await sharp(`local/assets-prepared/road/${file}`).resize(1024, 1024).jpeg({ quality: 85 }).toBuffer());
     return road.material(name, [1, 1, 1], rough).setBaseColorTexture(road.document.createTexture(name).setImage(image).setMimeType('image/jpeg'));
   };
-  const asphalt = await textured('asphalt', 'asphalt_01_diff.jpg', 0.9), grass = await textured('verge', 'leafy_grass_diff.jpg', 0.95);
+  const asphalt = await textured('asphalt', 'asphalt_01_diff.jpg', 0.9), grass = road.material('verge', [1, 1, 1], 0.95, 'lawn');
   const white = road.material('line', [0.8, 0.8, 0.78], 0.7);
   const ribbon = (name, material, a, b, lift, dash = 0) => {
     const out = { p: [], n: [], t: [] };
@@ -251,6 +296,10 @@ let hillRoad;
   ribbon('road', asphalt, -4.2, 4.2, 0);
   for (const side of [-3.8, 3.8]) ribbon('edge', white, side - 0.08, side + 0.08, 0.006);
   ribbon('centre', white, -0.08, 0.08, 0.006, 3);
+  road.tufts(520, (r, i) => {
+    const z = -90 + r() * 150, off = (i % 2 ? 1 : -1) * (4.4 + r() * r() * 4), { x, heading } = roadPoint(z), zz = z - Math.sin(heading) * off;
+    return [x + Math.cos(heading) * off, hillHeight(zz) - 0.03, zz];
+  });
   hillRoad = await store(road.document);
 }
 

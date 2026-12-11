@@ -49,6 +49,38 @@ for (const node of document.getRoot().listNodes()) {
   if ((recipe.removeNodes ?? []).includes(node.getName())) node.dispose();
 }
 
+/** A wheel modelled already steered wobbles when spun about a straight axle: turn it about its own centre until it is
+ * narrowest across the car (X). Returns the degrees applied. */
+function straighten(part) {
+  const scene = part.getRoot().listScenes()[0];
+  const { min, max } = getBounds(scene);
+  const [cx, cz] = [(min[0] + max[0]) / 2, (min[2] + max[2]) / 2];
+  const points = [];
+  scene.traverse((node) => {
+    const m = node.getWorldMatrix();
+    for (const p of node.getMesh()?.listPrimitives() ?? []) {
+      const position = p.getAttribute('POSITION');
+      for (let i = 0, v = []; i < position.getCount(); i++) {
+        position.getElement(i, v);
+        points.push([m[0] * v[0] + m[4] * v[1] + m[8] * v[2] + m[12], m[2] * v[0] + m[6] * v[1] + m[10] * v[2] + m[14]]);
+      }
+    }
+  });
+  const width = (a) => {
+    let low = Infinity, high = -Infinity;
+    for (const [x, z] of points) { const turned = x * Math.cos(a) + z * Math.sin(a); low = Math.min(low, turned); high = Math.max(high, turned); }
+    return high - low;
+  };
+  let best = 0;
+  for (let step = -450; step <= 450; step++) if (width((step / 10) * Math.PI / 180) < width(best)) best = (step / 10) * Math.PI / 180;
+  const [cos, sin] = [Math.cos(best), Math.sin(best)];
+  const turn = part.createNode('straighten').setRotation([0, Math.sin(best / 2), 0, Math.cos(best / 2)])
+    .setTranslation([cx - cos * cx - sin * cz, 0, cz + sin * cx - cos * cz]);
+  for (const child of scene.listChildren()) turn.addChild(child);
+  scene.addChild(turn);
+  return Math.round((best * 1800) / Math.PI) / 10;
+}
+
 const parts = {};
 for (const [name, part] of Object.entries(recipe.parts)) {
   const copy = cloneDocument(document);
@@ -64,6 +96,7 @@ for (const [name, part] of Object.entries(recipe.parts)) {
   await copy.transform(prune(), dedup());
   const before = countPrimitives(copy);
   await mergeByMaterial(copy);
+  if (part.straighten) console.log(name.padEnd(14), `straightened by ${straighten(copy)} degrees`);
   const bytes = await io.writeBinary(copy);
   const { min, max } = getBounds(copy.getRoot().listScenes()[0]);
   let triangles = 0;

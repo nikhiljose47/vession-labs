@@ -160,7 +160,7 @@ print('JOINTS', len(bones))
 # Expressions: keep only the shape keys the story uses.
 face = next(m for m in meshes if m.data.shape_keys)
 keys = face.data.shape_keys.key_blocks
-wanted = {name: [(b['index'] + 1, b['weight'] / 100) for b in binds[name]] for name in ('Joy', 'Sorrow', 'Surprised', 'Fun', 'Blink')}
+wanted = {name: [(b['index'] + 1, b['weight'] / 100) for b in binds[name]] for name in ('Joy', 'Sorrow', 'Surprised', 'Fun', 'Blink', *(args[2].split(',') if len(args) > 2 else ()))}
 shapes = {name: [(keys[i].name, w) for i, w in value] for name, value in wanted.items()}
 used = {k for value in shapes.values() for k, _ in value}
 for mesh in meshes:
@@ -450,7 +450,7 @@ for frame in range(FRAMES + 1):
     }
     for name, parts in shapes.items():
         for key, scale in parts:
-            keys[key].value = weights[name] * scale
+            keys[key].value = weights.get(name, 0.0) * scale  # extra faces stay at rest for later recipes
             keys[key].keyframe_insert('value', frame=frame)
 scene.frame_start, scene.frame_end = 0, FRAMES
 

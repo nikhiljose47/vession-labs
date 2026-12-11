@@ -5,6 +5,8 @@ import { join, resolve, sep } from 'node:path';
 import { IntelService } from '../../tools/build/dist/foundation/service.js';
 import { FirebaseAuthProvider } from '../../tools/build/dist/foundation/auth.js';
 
+import { hubData, readMedia, saveMedia, serveRender } from './intel-hub.mjs';
+
 const HERE = new URL('.', import.meta.url);
 let service;
 /** VESSION_INTEL_DIR opens another store (for example the labelled synthetic one); it must stay under <repo>/local, which is git-ignored. */
@@ -16,15 +18,17 @@ function storeDir(root) {
 /** Returns true when the request was handled. ctx: { root, token, tokenHeader, send, fail, readBody, authorised }. */
 export async function handleIntel(req, res, url, ctx) {
   const p = url.pathname;
-  if (req.method === 'GET' && p === '/intelligence') {
-    const html = readFileSync(new URL('intelligence.html', HERE), 'utf8').replace('__TOKEN__', ctx.token).replace('__HEADER__', ctx.tokenHeader);
+  const pages = { '/intelligence': 'intelligence-hub.html', '/intelligence/studio': 'intelligence.html' };
+  if (req.method === 'GET' && pages[p]) {
+    const html = readFileSync(new URL(pages[p], HERE), 'utf8').replace('__TOKEN__', ctx.token).replace('__HEADER__', ctx.tokenHeader);
     ctx.send(res, 200, html, 'text/html; charset=utf-8');
     return true;
   }
-  if (req.method === 'GET' && p === '/intelligence.js') {
-    ctx.send(res, 200, readFileSync(new URL('intelligence.js', HERE), 'utf8'), 'text/javascript; charset=utf-8');
+  if (req.method === 'GET' && (p === '/intelligence.js' || p === '/intelligence-hub.js')) {
+    ctx.send(res, 200, readFileSync(new URL(p.slice(1), HERE), 'utf8'), 'text/javascript; charset=utf-8');
     return true;
   }
+  if (req.method === 'GET' && p.startsWith('/intelligence/render/')) return serveRender(req, res, p, ctx);
   if (!p.startsWith('/api/intel/')) return false;
   if (!ctx.authorised(req)) { ctx.fail(res, 403, 'missing or wrong token'); return true; }
   // VESSION_AUTH=firebase + FIREBASE_PROJECT_ID selects server-verified identity; otherwise local developer mode (refused when VESSION_ENV=production).
@@ -32,6 +36,19 @@ export async function handleIntel(req, res, url, ctx) {
   let body = {};
   if (req.method === 'POST') {
     try { body = JSON.parse((await ctx.readBody(req)) || '{}'); } catch { ctx.fail(res, 400, 'bad JSON'); return true; }
+  }
+  if (p === '/api/intel/hub' || p === '/api/intel/hub/media') {
+    const who = await service.handleRequest('GET', '/status', url.searchParams, {}, req.headers); // answers with the verified or local-developer actor
+    if (who.status !== 200 || !who.body.actor.roles.some((r) => r !== 'public')) { ctx.fail(res, 403, 'this identity has no role in the workspace'); return true; }
+    try {
+      if (p === '/api/intel/hub') ctx.send(res, 200, hubData(ctx.root));
+      else if (req.method === 'POST') ctx.send(res, 200, saveMedia(storeDir(ctx.root), body, who.body.actor.id));
+      else {
+        const file = readMedia(storeDir(ctx.root), String(url.searchParams.get('id') ?? ''));
+        if (file) ctx.send(res, 200, file.bytes, file.type); else ctx.fail(res, 404, 'not found');
+      }
+    } catch (e) { ctx.fail(res, 400, e.message); }
+    return true;
   }
   const r = await service.handleRequest(req.method ?? 'GET', p.slice('/api/intel'.length), url.searchParams, body, req.headers);
   ctx.send(res, r.status, r.body);

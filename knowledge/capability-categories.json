@@ -1,0 +1,142 @@
+{
+  "note": "Hand-maintained cards of the Intelligence workspace. Add a category by adding an entry; no UI change is needed. State only what the registry, the ledger or a measured run supports. Impact: 3 high, 2 medium, 1 low. Media paths are local, git-ignored Vession renders; a missing file shows as no render yet.",
+  "categories": [
+    {
+      "id": "humans", "name": "Humans", "keywords": ["human", "walk", "run", "grasp", "character", "person", "expression"],
+      "registry": ["spatialSkinnedCharacters"],
+      "can": ["Clothed rigged characters playing recorded clips by absolute scene time", "Walk, reach, carry and sit actions baked at build time", "Ground-aware walking on a curb and notebook grip recipes (CF02.5, build-time, experimental)"],
+      "cannot": ["No live IK, retargeting, blending or contact in the lesson player", "Running and facial expressions have no verified demonstration", "Contact recipes cover box-shaped objects and two rigs only"],
+      "defects": [
+        { "text": "Walking and grip fixes hold for two rigs and box-shaped objects only", "impact": 3 },
+        { "text": "Lower step with a turn still floats 1.8 mm and penetrates 1 mm", "impact": 1 },
+        { "text": "Light against heavy pickup is not demonstrated", "impact": 2 }
+      ],
+      "next": [
+        { "text": "Walking: keep planted feet on uneven ground and a ramp, reusing the curb fit", "aspect": "behaviour", "impact": 3 },
+        { "text": "Grasping: grip a cylindrical object without finger penetration", "aspect": "behaviour", "impact": 2 },
+        { "text": "Appearance: replace stock clothing with an owner-supplied clothed character", "aspect": "appearance", "impact": 2 }
+      ],
+      "measurements": ["Curb walk: sole penetration 188 mm to 1 mm, stance slip 0 mm", "Notebook grip: penetration 18.5 mm to 1.0 mm, finger gap at most 3.7 mm"],
+      "files": ["lessons/catalog/cf025-walk.mjs", "lessons/catalog/cf025-contact.mjs", "lessons/catalog/cf025-grasp.mjs", "lessons/catalog/build-cf025-motion.mjs", "tools/characters/pa03.mjs", "packages/runtime/src/world/walk.ts", "packages/runtime/src/world/ik.ts", "knowledge/characters/actions.json", "knowledge/characters/locomotion.json"],
+      "media": [
+        { "label": "Walking and stopping (PA03)", "path": "local/video/pro01/pa03-locomotion.mp4", "before": "local/video/pro01/pa03-locomotion-before.mp4" },
+        { "label": "Stepping on a curb (CF02.5)", "path": "local/video/curb-after-16x9-1080p.mp4", "before": "local/video/curb-before-16x9-1080p.mp4" },
+        { "label": "Notebook grip (CF02.5)", "path": "local/video/hands-after-16x9-1080p.mp4", "before": "local/video/hands-before-16x9-1080p.mp4" }
+      ]
+    },
+    {
+      "id": "animals", "name": "Animals and birds", "keywords": ["animal", "bird", "fish"],
+      "can": [], "cannot": ["No animal or bird model, rig or motion recipe exists in the repository"],
+      "next": [{ "text": "Add one rights-cleared rigged animal with a walk or flight clip supplied by the owner", "aspect": "new", "impact": 1 }],
+      "files": [], "media": []
+    },
+    {
+      "id": "vehicles", "name": "Vehicles", "keywords": ["vehicle", "car", "train", "aircraft", "ship", "wheel"],
+      "registry": ["spatialLivePhysics"],
+      "can": ["A car model with rolling and steering demonstrations", "Up to two ray-cast vehicles solved live on the lesson clock when the host loads the physics module"],
+      "cannot": ["No train, aircraft or ship models or motion", "Without the physics module the recorded tracks play instead"],
+      "defects": [{ "text": "The CF02 street car has low polygon count and its wheels do not turn", "impact": 3 }, { "text": "Wheel grip is not modelled or verified", "impact": 2 }],
+      "next": [
+        { "text": "Behaviour: turn the street car's wheels in step with its distance travelled", "aspect": "behaviour", "impact": 3 },
+        { "text": "Add a rights-cleared train, aircraft or ship model supplied by the owner", "aspect": "new", "impact": 2 }
+      ],
+      "files": ["lessons/catalog/build-car-demo.mjs", "lessons/catalog/build-pa02-demo.mjs", "lessons/catalog/vehicle-motion.mjs", "packages/runtime/src/world/rapier-world.ts"],
+      "media": [{ "label": "Machinery and vehicle physics", "path": "local/advanced-showcase/d2-machinery-vehicle.mp4" }]
+    },
+    {
+      "id": "effects", "name": "Natural effects", "keywords": ["water", "rain", "smoke", "fire", "wind", "splash"],
+      "registry": ["spatialParticles", "particles"],
+      "can": ["Water pool with wind waves, falling bodies, splashes, rings and a floating body, baked at build time", "Fire and smoke from locally baked Blender caches", "Bounded particle emitters: smoke, dust, sparks, exhaust, airflow, fluid"],
+      "cannot": ["No fluid solver: water is authored motion, not simulated flow", "Particles have no collision or wind", "Rain has no verified demonstration", "No live interaction with water"],
+      "defects": [{ "text": "Effects are illustrative recordings; they do not react to scene objects at playback", "impact": 3 }, { "text": "No human visual review of water or fire is recorded", "impact": 2 }],
+      "next": [
+        { "text": "Appearance: improve water surface shading, foam and edge contact in the existing pool", "aspect": "appearance", "impact": 3 },
+        { "text": "Behaviour: make rings and splash height follow the falling body's size and drop height visibly", "aspect": "behaviour", "impact": 2 },
+        { "text": "Add a rain effect using the bounded particle layer", "aspect": "new", "impact": 1 }
+      ],
+      "files": ["lessons/catalog/cf025-effects.mjs", "lessons/catalog/build-cf025-effects.mjs", "lessons/catalog/cf025-fire-blender.py", "packages/runtime/src/particles.ts"],
+      "media": [
+        { "label": "Water: waves, splashes and floating (CF02.5)", "path": "local/video/water-16x9-1080p.mp4" },
+        { "label": "Fire (CF02.5)", "path": "local/video/fire-16x9-1080p.mp4" }
+      ]
+    },
+    {
+      "id": "nature", "name": "Nature", "keywords": ["mountain", "tree", "ocean", "river", "plant", "terrain"],
+      "can": ["A CC0 plant model with bending foliage", "An ocean bake script exists"],
+      "cannot": ["No verified mountain, forest or river demonstration"],
+      "next": [{ "text": "Add one owner-supplied tree or terrain asset with wind motion", "aspect": "new", "impact": 1 }],
+      "files": ["lessons/catalog/cf025-effects.mjs", "lessons/catalog/bake-ocean-blender.py"], "media": []
+    },
+    {
+      "id": "environment", "name": "Environment", "keywords": ["street", "room", "city", "environment", "workshop", "forest"],
+      "registry": ["spatialEnvironment"],
+      "can": ["Room, street and workshop scenes in 16:9 and 9:16", "Environment lighting presets"],
+      "cannot": ["No city-scale or forest scenes"],
+      "defects": [{ "text": "Street facades repeat and props lack surface relief", "impact": 2 }],
+      "next": [{ "text": "Appearance: vary the street facades and add relief to props", "aspect": "appearance", "impact": 2 }],
+      "files": ["lessons/catalog/build-cf02-story.mjs", "tools/environments"],
+      "media": [{ "label": "Street", "path": "local/cf02/demos/street-16x9.mp4" }, { "label": "Room", "path": "local/cf02/demos/room-16x9.mp4" }]
+    },
+    {
+      "id": "objects", "name": "Everyday objects", "keywords": ["phone", "computer", "furniture", "notebook", "desk", "box"],
+      "can": ["Desk, box, notebook and cube props in demonstrations"],
+      "cannot": ["No reviewed library of phones, computers or furniture"],
+      "next": [{ "text": "Add one owner-supplied furniture or device model with rights", "aspect": "new", "impact": 1 }],
+      "files": ["tools/assets"],
+      "media": [{ "label": "A person solves a prepared cube", "path": "local/advanced-showcase/d3-cube-solve.mp4" }]
+    },
+    {
+      "id": "space", "name": "Space", "keywords": ["planet", "star", "orbit", "space", "solar"],
+      "can": ["Orbit-like motion can be authored with paths"], "cannot": ["No planet or star assets and no orbital simulation"],
+      "next": [{ "text": "Add a sun and planet scene using authored circular paths, with sourced relative values", "aspect": "new", "impact": 1 }],
+      "files": [], "media": []
+    },
+    {
+      "id": "machines", "name": "Machines and mechanisms", "keywords": ["gear", "crank", "valve", "machine", "mechanism", "compressor", "turbine"],
+      "registry": ["spatialMechanismGraph", "spatialCrankTrack"],
+      "can": ["Crank, linkage and mechanism graph playback", "A live valve a viewer can turn"],
+      "cannot": ["Turning the valve live does not move the recorded person's hands"],
+      "defects": [{ "text": "Live valve and recorded hands disagree when the viewer turns the wheel", "impact": 2 }],
+      "next": [{ "text": "Behaviour: hide or detach the hands while the viewer commands the valve", "aspect": "behaviour", "impact": 2 }],
+      "files": ["lessons/catalog/build-pa02-demo.mjs", "lessons/catalog/build-crank-demo.mjs", "knowledge/machines/pro01-actions.json"],
+      "media": [{ "label": "Live valve", "path": "local/video/pro01/pro-a-valve.mp4" }]
+    },
+    {
+      "id": "materials", "name": "Materials and textures", "keywords": ["material", "texture", "cloth", "metal", "surface"],
+      "registry": ["spatialTexturedModels", "spatialLiveCloth"],
+      "can": ["Physical material presets (illustrative values)", "Textured models and bounded live cloth"],
+      "cannot": ["Material values are not sourced measurements"],
+      "next": [{ "text": "Replace illustrative preset values with cited material data supplied by the owner", "aspect": "appearance", "impact": 2 }],
+      "files": ["knowledge/materials/physical-presets.json", "lessons/catalog/build-cf025-materials.mjs", "packages/gpu3d/src/materials.ts"],
+      "media": [{ "label": "Material comparison (CF02.5)", "path": "local/video/materials-16x9-1080p.mp4" }, { "label": "Cloth and effects", "path": "local/video/pro01/pro-c-materials.mp4", "before": "local/video/pro01/pro-c-before.mp4" }]
+    },
+    {
+      "id": "lighting", "name": "Lighting, shadows and reflections", "keywords": ["light", "shadow", "reflection"],
+      "registry": ["spatialEnvironment"],
+      "can": ["Environment lighting, shadows and surface profiles in the optional GPU adapter"],
+      "cannot": ["The vector fallback does not reproduce GPU lighting"],
+      "next": [{ "text": "Appearance: compare shadow contact under characters across the three showcase scenes and fix the worst", "aspect": "appearance", "impact": 2 }],
+      "files": ["packages/gpu3d/src/lighting.ts", "packages/gpu3d/src/realism.ts"],
+      "media": [{ "label": "Workshop lighting", "path": "local/cf02/demos/workshop-16x9.mp4" }]
+    },
+    {
+      "id": "camera", "name": "Camera and cinematic motion", "keywords": ["camera", "shot", "cinematic"],
+      "registry": ["spatialCameraTracks", "spatialCameraControls"],
+      "can": ["2D camera moves, 3D camera tracks and shot controls"],
+      "cannot": ["No motion blur or depth-of-field review is recorded"],
+      "next": [{ "text": "Behaviour: ease shot transitions in the street scene and compare before and after", "aspect": "behaviour", "impact": 1 }],
+      "files": ["apps/site/production.mjs", "packages/runtime/src/spatial"],
+      "media": [{ "label": "Acting and shots", "path": "local/cf02/acting.mp4" }]
+    },
+    {
+      "id": "physics", "name": "Physics and object interactions", "keywords": ["physics", "collision", "force", "spring", "pendulum", "projectile", "rigid"],
+      "registry": ["spatialLivePhysics", "spatialLessonCoupling"],
+      "can": ["Authored simulation templates: projectile, spring, pendulum, braking, bounce, circuit, statics", "Bounded live rigid bodies and joints when the host loads the physics module"],
+      "cannot": ["No fluid, soft-body or general contact physics for characters"],
+      "defects": [{ "text": "Live physics has not been checked on mobile or touch devices", "impact": 2 }],
+      "next": [{ "text": "Behaviour: add one measured before and after collision demonstration", "aspect": "behaviour", "impact": 1 }],
+      "files": ["packages/runtime/src/world/rigid.ts", "packages/runtime/src/simulation.ts"],
+      "media": [{ "label": "Two rooms: carry a box through a door", "path": "local/video/pro01/two-rooms.mp4" }]
+    }
+  ]
+}

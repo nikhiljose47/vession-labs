@@ -414,3 +414,11 @@ Known visual defects:
 - All films are silent; portrait versions mostly reuse the landscape staging.
 
 Owner observations: none recorded yet (visual review pending). No scores given.
+
+## Cinematic Foundation CF02.5 (2026-12-11, experimental, PARTIAL)
+
+Build-time only; no wire, player or renderer change. `lessons/catalog/cf025-{contact,grasp,walk}.mjs`, `build-cf025-motion.mjs`, `build-cf025-materials.mjs`, `knowledge/materials/physical-presets.json` (illustrative values). Rebuild after the CF02 build: run the two build scripts, then `sh local/cf025/export.sh <names>`. Review: `local/cf025/index.html` (local, git-ignored).
+
+Measured: notebook penetration 18.5 to 1.0 mm (thicker copy 33.3 to 0.4 mm), finger gap at most 3.7 mm; curb sole penetration 188 to 1 mm, stance slip 0 mm; lower step with a turn 1 mm penetration, 1.8 mm float. Box-shaped objects and these two rigs only.
+
+Open: F025F, F025H, F025I; light-against-heavy pickup; wheel grip; combined 20 to 40 s scene; owner and device review. Owed: focused tests for contact, grasp and walk; ADR if these move into a package. Renderer note: skinned root-joint translation is dropped (ADR 0081), so baked travel must sit below the root.

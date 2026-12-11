@@ -7,7 +7,9 @@ const SIDES = { R: -1, L: 1 };
 const handBone = (owner, side) => new RegExp(`^J_Bip_${side}_(Hand|LowerArm|${FINGERS.join('|')})`).test(owner);
 /** Maya's desk in the clip's own space (see cf02-room-blender.py). */
 export const DESK = { min: [-0.57, 0.71, -0.275], max: [0.53, 0.76, 0.285] };
-const GRAB = 7.2, MOVE_AT = 7.35, LIFT = 8.9;
+const GRAB = 7.2;
+/** The notebook the staging was timed for. Weight changes timing and posture by an authored rule, not by muscle dynamics. */
+const USUAL_KG = 1.2;
 
 const basis = (finger, palm) => {
   const x = norm(finger), z = norm(sub(palm, mul(x, dot(palm, x))));
@@ -18,6 +20,9 @@ const basis = (finger, palm) => {
 
 export async function fitGrasp(path, outPath, options = {}) {
   const overhang = options.overhang ?? 0.065, thicknessScale = options.thicknessScale ?? 1;
+  const massKg = options.massKg ?? USUAL_KG, heft = Math.sqrt(massKg / USUAL_KG), strain = Math.max(0, heft - 1);
+  // Heavier: a longer hold before it moves, a slower and flatter lift, a lower carry, a settle at the end and a lean back.
+  const MOVE_AT = 7.35 + 0.3 * Math.min(1, strain), LIFT = Math.min(11.4, MOVE_AT + 1.55 * (0.45 + 0.55 * heft));
   const rig = await openRig(path);
   const prop = rig.node('prop');
   const hands = Object.fromEntries(['R', 'L'].map((s) => [s, {
@@ -194,7 +199,9 @@ export async function fitGrasp(path, outPath, options = {}) {
   const fingers = {}, ready_ = {}, gaps = {}, nudge = {};
   const bookAt = (t) => {
     const s = smooth(t, MOVE_AT, LIFT);
-    const p = add(mix(bookAtRest.p, endBook.p, s), [0, 0.07 * Math.sin(Math.PI * s), -0.02 * Math.sin(Math.PI * s)]);
+    const settle = Math.sin(Math.PI * Math.max(0, Math.min(1, (t - LIFT) / 0.7)));
+    const carry = add(endBook.p, [0, -0.07 * Math.min(1.5, strain), 0]);
+    const p = add(mix(bookAtRest.p, carry, s), [0, (0.07 / heft) * Math.sin(Math.PI * s) - 0.025 * Math.min(1.5, strain) * settle, -0.02 * Math.sin(Math.PI * s)]);
     return { p, q: slerp(bookAtRest.q, endBook.q, smooth(t, MOVE_AT + 0.35, LIFT)) };
   };
   for (const [s, t, desk] of [['R', GRAB, true], ['L', LIFT, false]]) {
@@ -225,6 +232,7 @@ export async function fitGrasp(path, outPath, options = {}) {
     if (t > 5.5) measure('before', original, i, false);
     const pose = new Map([...original].map(([n, v]) => [n, { p: [...v.p], q: [...v.q] }]));
     const book = bookAt(t);
+    if (strain > 0 && t > MOVE_AT) rig.turn(pose, spines[0], axisAngle([1, 0, 0], -0.09 * Math.min(1.5, strain) * smooth(t, MOVE_AT, LIFT)));
     for (const [s, h] of Object.entries(hands)) {
       const weight = s === 'R' ? smooth(t, 5.7, 6.7) : smooth(t, 7.5, LIFT);
       if (weight <= 0) {
@@ -275,6 +283,7 @@ export async function fitGrasp(path, outPath, options = {}) {
 
   await rig.write('story', poses, outPath);
   return {
+    weight: { massKg, liftSeconds: +(LIFT - MOVE_AT).toFixed(2), startsMovingAt: +MOVE_AT.toFixed(2), rule: 'authored from mass, illustrative' },
     object: { thicknessMm: +(size[T] * 1000).toFixed(1), widthMm: +(size[W] * 1000).toFixed(1), lengthMm: +(size[L] * 1000).toFixed(1), overhangMm: overhang * 1000 },
     method: 'skinned vertices, edge midpoints and face centres against the object box (exact for this box-shaped book)',
     penetrationBeforeMm: worst.before, penetrationAfterMm: worst.after, deskPenetrationAfterMm: deskWorst,

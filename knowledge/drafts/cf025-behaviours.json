@@ -1,0 +1,387 @@
+[
+  {
+    "recordId": "cf025-grip-box",
+    "revision": 1,
+    "schemaVersion": 1,
+    "kind": "interaction",
+    "name": "Fitted two-hand grip on a flat object",
+    "aliases": [],
+    "tags": [
+      "hand",
+      "grip"
+    ],
+    "domain": "physics",
+    "language": "en",
+    "provenanceRefs": [
+      "original-work"
+    ],
+    "reviewState": "draft",
+    "authorId": "dev-contributor",
+    "reviewerIds": [],
+    "createdAt": "2026-12-11T00:00:00Z",
+    "factStatus": "illustrative",
+    "capabilities": [
+      "spatial3d",
+      "skin3d"
+    ],
+    "relations": [],
+    "parts": [],
+    "params": [
+      {
+        "name": "overhang",
+        "value": 0.065,
+        "unit": "m"
+      },
+      {
+        "name": "finger-gap-target",
+        "value": 0.005,
+        "unit": "m"
+      }
+    ],
+    "body": {
+      "summary": "Fingers close joint by joint to the object box; the object overhangs its support so fingers fit under it",
+      "causalEffect": "no part of the hand passes through the object or support; the hand stays fixed on it while carried"
+    },
+    "sourceEvidence": [
+      "lessons/catalog/cf025-grasp.mjs"
+    ]
+  },
+  {
+    "recordId": "cf025-lift-weight",
+    "revision": 1,
+    "schemaVersion": 1,
+    "kind": "interaction",
+    "name": "Lift timed by weight",
+    "aliases": [],
+    "tags": [
+      "hand",
+      "weight"
+    ],
+    "domain": "physics",
+    "language": "en",
+    "provenanceRefs": [
+      "original-work"
+    ],
+    "reviewState": "draft",
+    "authorId": "dev-contributor",
+    "reviewerIds": [],
+    "createdAt": "2026-12-11T00:00:00Z",
+    "factStatus": "illustrative",
+    "capabilities": [
+      "spatial3d",
+      "skin3d"
+    ],
+    "relations": [],
+    "parts": [],
+    "params": [
+      {
+        "name": "light-mass",
+        "value": 0.4,
+        "unit": "kg"
+      },
+      {
+        "name": "heavy-mass",
+        "value": 6,
+        "unit": "kg"
+      },
+      {
+        "name": "light-lift",
+        "value": 1.19,
+        "unit": "s"
+      },
+      {
+        "name": "heavy-lift",
+        "value": 2.6,
+        "unit": "s"
+      }
+    ],
+    "body": {
+      "summary": "Heavier objects start later, rise slower and flatter, are carried lower, settle and are leaned against",
+      "causalEffect": "reads as heavy or light without claiming muscle dynamics"
+    },
+    "sourceEvidence": [
+      "lessons/catalog/cf025-grasp.mjs"
+    ]
+  },
+  {
+    "recordId": "cf025-step-ground",
+    "revision": 1,
+    "schemaVersion": 1,
+    "kind": "interaction",
+    "name": "Walking planned on the ground",
+    "aliases": [],
+    "tags": [
+      "walk",
+      "ground"
+    ],
+    "domain": "physics",
+    "language": "en",
+    "provenanceRefs": [
+      "original-work"
+    ],
+    "reviewState": "draft",
+    "authorId": "dev-contributor",
+    "reviewerIds": [],
+    "createdAt": "2026-12-11T00:00:00Z",
+    "factStatus": "illustrative",
+    "capabilities": [
+      "spatial3d",
+      "skin3d"
+    ],
+    "relations": [],
+    "parts": [],
+    "params": [
+      {
+        "name": "kerb-height",
+        "value": 0.17,
+        "unit": "m"
+      }
+    ],
+    "body": {
+      "summary": "Footholds sit on one level, planted feet stay put, the swing clears a riser and the pelvis follows",
+      "causalEffect": "no foot sinks into a kerb or skates"
+    },
+    "sourceEvidence": [
+      "lessons/catalog/cf025-walk.mjs"
+    ]
+  },
+  {
+    "recordId": "cf025-water-impact",
+    "revision": 1,
+    "schemaVersion": 1,
+    "kind": "interaction",
+    "name": "Impact splash, rings and floating",
+    "aliases": [],
+    "tags": [
+      "water",
+      "splash"
+    ],
+    "domain": "physics",
+    "language": "en",
+    "provenanceRefs": [
+      "original-work"
+    ],
+    "reviewState": "draft",
+    "authorId": "dev-contributor",
+    "reviewerIds": [],
+    "createdAt": "2026-12-11T00:00:00Z",
+    "factStatus": "illustrative",
+    "capabilities": [
+      "spatial3d",
+      "skin3d"
+    ],
+    "relations": [],
+    "parts": [],
+    "params": [
+      {
+        "name": "gravity",
+        "value": 9.81,
+        "unit": "m/s2"
+      },
+      {
+        "name": "ring-speed",
+        "value": 0.55,
+        "unit": "m/s"
+      },
+      {
+        "name": "wave-length",
+        "value": 0.26,
+        "unit": "m"
+      }
+    ],
+    "body": {
+      "summary": "A falling body opens a cavity, throws a ballistic crown and sends rings; a buoyant one bobs and drifts downwind",
+      "causalEffect": "impact time and speed follow from the fall height"
+    },
+    "sourceEvidence": [
+      "lessons/catalog/cf025-effects.mjs water()"
+    ]
+  },
+  {
+    "recordId": "cf025-wind-foliage",
+    "revision": 1,
+    "schemaVersion": 1,
+    "kind": "interaction",
+    "name": "Wind and touch on leaves",
+    "aliases": [],
+    "tags": [
+      "wind",
+      "plant"
+    ],
+    "domain": "physics",
+    "language": "en",
+    "provenanceRefs": [
+      "original-work"
+    ],
+    "reviewState": "draft",
+    "authorId": "dev-contributor",
+    "reviewerIds": [],
+    "createdAt": "2026-12-11T00:00:00Z",
+    "factStatus": "illustrative",
+    "capabilities": [
+      "spatial3d",
+      "skin3d"
+    ],
+    "relations": [],
+    "parts": [],
+    "params": [
+      {
+        "name": "gust-rate-1",
+        "value": 0.35,
+        "unit": "unitless"
+      },
+      {
+        "name": "gust-rate-2",
+        "value": 0.93,
+        "unit": "unitless"
+      }
+    ],
+    "body": {
+      "summary": "Stems bend with height under shared gusts, leaves flutter and give way to a passing body",
+      "causalEffect": "leaves move together with cloth, smoke and water"
+    },
+    "sourceEvidence": [
+      "lessons/catalog/cf025-effects.mjs foliage()"
+    ]
+  },
+  {
+    "recordId": "cf025-wind-cloth",
+    "revision": 1,
+    "schemaVersion": 1,
+    "kind": "interaction",
+    "name": "Cloth in wind with a body passing through",
+    "aliases": [],
+    "tags": [
+      "wind",
+      "cloth"
+    ],
+    "domain": "physics",
+    "language": "en",
+    "provenanceRefs": [
+      "original-work"
+    ],
+    "reviewState": "draft",
+    "authorId": "dev-contributor",
+    "reviewerIds": [],
+    "createdAt": "2026-12-11T00:00:00Z",
+    "factStatus": "illustrative",
+    "capabilities": [
+      "spatial3d",
+      "skin3d"
+    ],
+    "relations": [],
+    "parts": [],
+    "params": [
+      {
+        "name": "samples",
+        "value": 61,
+        "unit": "unitless"
+      },
+      {
+        "name": "seconds",
+        "value": 6,
+        "unit": "s"
+      }
+    ],
+    "body": {
+      "summary": "Blender cloth solver cache with a moving collider, recorded as shapes",
+      "causalEffect": "the cloth drapes round the body and recovers"
+    },
+    "sourceEvidence": [
+      "lessons/catalog/cf025-cloth-blender.py"
+    ]
+  },
+  {
+    "recordId": "cf025-flame-smoke",
+    "revision": 1,
+    "schemaVersion": 1,
+    "kind": "interaction",
+    "name": "Flame and smoke from a solver cache",
+    "aliases": [],
+    "tags": [
+      "fire",
+      "smoke"
+    ],
+    "domain": "physics",
+    "language": "en",
+    "provenanceRefs": [
+      "original-work"
+    ],
+    "reviewState": "draft",
+    "authorId": "dev-contributor",
+    "reviewerIds": [],
+    "createdAt": "2026-12-11T00:00:00Z",
+    "factStatus": "illustrative",
+    "capabilities": [
+      "spatial3d",
+      "skin3d"
+    ],
+    "relations": [],
+    "parts": [],
+    "params": [
+      {
+        "name": "cards",
+        "value": 48,
+        "unit": "unitless"
+      }
+    ],
+    "body": {
+      "summary": "Mantaflow simulation under wind rendered to camera-facing flipbook cards",
+      "causalEffect": "smoke and flame lean downwind; no live fluid solving and no force on other objects"
+    },
+    "sourceEvidence": [
+      "lessons/catalog/cf025-fire-blender.py"
+    ]
+  },
+  {
+    "recordId": "cf025-materials",
+    "revision": 1,
+    "schemaVersion": 1,
+    "kind": "interaction",
+    "name": "Six illustrative material behaviours",
+    "aliases": [],
+    "tags": [
+      "material",
+      "friction"
+    ],
+    "domain": "physics",
+    "language": "en",
+    "provenanceRefs": [
+      "original-work"
+    ],
+    "reviewState": "draft",
+    "authorId": "dev-contributor",
+    "reviewerIds": [],
+    "createdAt": "2026-12-11T00:00:00Z",
+    "factStatus": "illustrative",
+    "capabilities": [
+      "spatial3d"
+    ],
+    "relations": [],
+    "parts": [],
+    "params": [
+      {
+        "name": "rubber-bounce",
+        "value": 0.479,
+        "unit": "m"
+      },
+      {
+        "name": "fabric-bounce",
+        "value": 0,
+        "unit": "m"
+      },
+      {
+        "name": "drop-height",
+        "value": 0.9,
+        "unit": "m"
+      }
+    ],
+    "body": {
+      "summary": "Wood, paper, metal, rubber, glass and fabric through one fixed-step rigid solver",
+      "causalEffect": "rubber bounces highest and slides least; paper and fabric barely bounce"
+    },
+    "sourceEvidence": [
+      "knowledge/materials/physical-presets.json"
+    ]
+  }
+]

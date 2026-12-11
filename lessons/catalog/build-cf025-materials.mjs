@@ -15,13 +15,11 @@ const body = (id, material, size, position, velocity) => {
   const m = presets[material];
   return { id, material, mode: 'dynamic', shape: { kind: 'box', half: size.map((v) => v / 2) }, position, velocity, mass: +(size[0] * size[1] * size[2] * m.density).toFixed(3), friction: m.friction, restitution: m.restitution };
 };
-// Two sliding blocks of one size on one floor, then two dropped ones.
-const bodies = [
-  body('slide-wood', 'wood', [0.16, 0.1, 0.16], [-1.2, 0.05, -0.55], [2.4, 0, 0]),
-  body('slide-rubber', 'rubber', [0.16, 0.1, 0.16], [-1.2, 0.05, -0.15], [2.4, 0, 0]),
-  body('drop-rubber', 'rubber', [0.14, 0.14, 0.14], [-0.35, 0.9, 0.35], [0, 0, 0]),
-  body('drop-fabric', 'fabric', [0.14, 0.14, 0.14], [0.35, 0.9, 0.35], [0, 0, 0]),
-];
+// Every preset twice, at one size: pushed alike along the floor, and dropped from one height.
+const bodies = Object.keys(presets).flatMap((name, i) => [
+  body(`slide-${name}`, name, [0.14, 0.09, 0.14], [-1.6, 0.045, -0.75 + i * 0.24], [2.4, 0, 0]),
+  body(`drop-${name}`, name, [0.13, 0.13, 0.13], [-0.85 + i * 0.34, 0.9, 0.85], [0, 0, 0]),
+]);
 const floor = { id: 'floor', mode: 'static', shape: { kind: 'box', half: [2.5, 0.05, 1.5] }, position: [0, -0.05, 0], friction: 0.6, restitution: 0 };
 const solver = rigidAdapter({ fixedDt: DT, bodies: [floor, ...bodies.map(({ material, ...b }) => b)] });
 solver.prepare?.();
@@ -50,13 +48,13 @@ const measured = Object.fromEntries(bodies.map((b) => {
 await mkdir(root('local/cf025/demos'), { recursive: true });
 await writeFile(root('local/cf025/materials.json'), JSON.stringify({ solver: 'rigid.inhouse, fixed 1/60 s, recorded', values: 'illustrative', measured }, null, 1));
 
-const COLOURS = { wood: 0xb98a5e, rubber: 0x2f6f9f, fabric: 0xb03a2e };
+const COLOURS = { wood: 0xb98a5e, paper: 0xf0ead8, metal: 0x8d939c, rubber: 0x2f6f9f, glass: 0x8fc9c0, fabric: 0xb03a2e };
 const events = [], motion = [];
 const box = (id, size, centre, rgb) => events.push({ tick: 0, op: 'SPATIAL_OBJECT', id, generator: 'BOX', version: 1, params: um(size), parent: null, transform: place(centre) },
   { tick: 0, op: 'SPATIAL_MATERIAL', id, preset: 'MATTE', rgb, finish: [700, 0, 1000] });
 box('floor', [5, 0.1, 3], [0, -0.05, 0], 0x9a9c98);
 box('wall', [5, 1.6, 0.1], [0, 0.8, -1.1], 0xd8d4cc);
-box('start-line', [0.02, 0.004, 0.7], [-1.1, 0.002, -0.35], 0x3a3d42);
+box('start-line', [0.02, 0.004, 1.5], [-1.5, 0.002, -0.15], 0x3a3d42);
 for (const b of bodies) {
   box(b.id, b.shape.half.map((v) => v * 2), b.position, COLOURS[b.material]);
   const path = track.get(b.id);
@@ -70,7 +68,7 @@ const made = composeProduction({
   facts: [{ text: 'Illustrative material values.', source: 'knowledge/materials/physical-presets.json (illustrative)' }],
   worlds: [{ id: 'bench', mode: '3d', events, motion }],
   scenes: [{ id: 'compare', worldId: 'bench', purpose: 'compare friction and bounce', shots: [
-    { id: 'wide', source: [0, TICKS], camera: { eye: [0.5, 1.5, 2.8], target: [-0.1, 0.25, -0.1], fov: 40 }, text: 'Illustrative values: wood and rubber slide; rubber and fabric fall' },
+    { id: 'wide', source: [0, TICKS], camera: { eye: [0.4, 2.0, 3.0], target: [-0.15, 0.15, 0], fov: 40 }, text: 'Illustrative · back to front and left to right: wood, paper, metal, rubber, glass, fabric' },
   ] }],
 });
 if (!made.ok) throw new Error(JSON.stringify(made.diagnostics));

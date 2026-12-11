@@ -193,5 +193,5 @@ export async function fitWalk(rigPath, outPath, { path, ground = streetGround, s
   await rig.write(name, poses, outPath);
   const bind = rig.surface(() => true).flatMap((s) => s.mix.map((v) => v.bind));
   const min = [0, 1, 2].map((k) => bind.reduce((m, p) => Math.min(m, p[k]), Infinity)), max = [0, 1, 2].map((k) => bind.reduce((m, p) => Math.max(m, p[k]), -Infinity));
-  return { min, max, strideM: +stride.toFixed(3), routeM: +route.total.toFixed(2), speedMps: +cruise.toFixed(2), method: 'sole vertices, edge midpoints and face centres against the ground height function', before, after: worst };
+  return { min, max, trail: (t) => route.at(walked(t)), strideM: +stride.toFixed(3), routeM: +route.total.toFixed(2), speedMps: +cruise.toFixed(2), method: 'sole vertices, edge midpoints and face centres against the ground height function', before, after: worst };
 }

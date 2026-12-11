@@ -421,4 +421,6 @@ Build-time only; no wire, player or renderer change. `lessons/catalog/cf025-{con
 
 Measured: notebook penetration 18.5 to 1.0 mm (thicker copy 33.3 to 0.4 mm), finger gap at most 3.7 mm; curb sole penetration 188 to 1 mm, stance slip 0 mm; lower step with a turn 1 mm penetration, 1.8 mm float. Box-shaped objects and these two rigs only.
 
-Open: F025F, F025H, F025I; light-against-heavy pickup; wheel grip; combined 20 to 40 s scene; owner and device review. Owed: focused tests for contact, grasp and walk; ADR if these move into a package. Renderer note: skinned root-joint translation is dropped (ADR 0081), so baked travel must sit below the root.
+F025E and F025I added (branch `cf025-core`): weight-timed pickup (0.4 kg lifts in 1.19 s, 6 kg in 2.6 s), six illustrative materials, and recorded effects (`cf025-{mesh,effects}.mjs`, `build-cf025-effects.mjs`, two Blender solver scripts): water impacts, rings and floating; flame and smoke flipbooks; cloth and leaves under one wind; a 20 s combined yard scene. Effects are recorded or analytic, not live: nothing responds to a viewer. Draft behaviour records: `knowledge/drafts/cf025-behaviours.json` (not approved).
+
+Open: F025F and F025H (other agent, branch `cf025-fh`); wheel grip; owner and device review. Owed: focused tests for contact, grasp and walk; ADR if these move into a package. Renderer note: skinned root-joint translation is dropped (ADR 0081), so baked travel must sit below the root.

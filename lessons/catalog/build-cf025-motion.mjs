@@ -92,6 +92,20 @@ await close('curb', 'street', [108, 132], { eye: [2.7, 0.65, -4.9], target: [3.7
   await writeFile(root('local/cf025/demos/turn-16x9.json'), JSON.stringify(made.lesson));
 }
 
+// The same pickup, told two weights.
+for (const [name, options] of [['light', { massKg: 0.4 }], ['heavy', { massKg: 6, thicknessScale: 1.8 }]]) {
+  metrics[name] = await fitGrasp(root('local/cf02/demos/maya.glb'), root(`local/cf025/maya-${name}.glb`), options);
+  const carried = await sha(`local/cf025/maya-${name}.glb`);
+  const p = await json('local/cf02/demos/room-16x9.production.json');
+  Object.assign(p.assets.find((a) => a.id === 'maya'), carried);
+  p.id = `cf025-${name}`;
+  p.scenes[0].shots = [{ id: 'lift', source: [60, 120], camera: { eye: [-1.7, 1.5, 0.95], target: [-0.08, 1.12, -0.28], fov: 40 }, text: name === 'light' ? 'About 0.4 kg (illustrative)' : 'About 6 kg (illustrative)' }];
+  const made = composeProduction(p);
+  if (!made.ok) throw new Error(`${name}: ${JSON.stringify(made.diagnostics)}`);
+  await writeFile(root(`local/cf025/demos/${name}-16x9.json`), JSON.stringify(made.lesson));
+}
+await writeFile(root('local/cf025/metrics.json'), JSON.stringify(metrics, null, 1));
+
 const shown = ({ book, thickBook, street, secondStep }) => ({
   bookPenetrationMm: [book.penetrationBeforeMm.mm, book.penetrationAfterMm.mm], thickBookPenetrationMm: [thickBook.penetrationBeforeMm.mm, thickBook.penetrationAfterMm.mm],
   footPenetrationMm: [street.before.penetrationMm.mm, street.after.penetrationMm.mm], footSlipMm: street.after.slipMm.mm, secondStepFootMm: [secondStep.before.penetrationMm.mm, secondStep.after.penetrationMm.mm, secondStep.after.slipMm.mm, secondStep.after.floatMm.mm],

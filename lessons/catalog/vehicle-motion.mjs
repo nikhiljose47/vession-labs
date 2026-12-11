@@ -31,26 +31,42 @@ export function pathByDistance(point, z0, offset = 0) {
 }
 
 /**
+ * A sprung body: a damped second-order follower of `target(t)`, so it dips, overshoots a little and settles instead of
+ * snapping. Returns its value at each of `times` (ascending seconds). Gains are illustrative, not a measured suspension.
+ */
+function sprung(target, times, hertz = 1.5, damping = 0.45) {
+  const k = (2 * Math.PI * hertz) ** 2, c = 2 * damping * 2 * Math.PI * hertz, h = 0.01;
+  let x = 0, v = 0, t = 0;
+  return times.map((until) => {
+    for (; t < until - 1e-9; t += h) { v += (k * (target(t) - x) - c * v) * h; x += v * h; }
+    return x;
+  });
+}
+
+/**
  * Tracks for a car whose objects are: `car` (root), `chassis` (sprung parts), `spins` (wheel spin groups) and `steers`
  * (front hub groups). Keys every `step` ticks; values between keys are linear.
  */
 export function driveTracks({ ids, path, profile, wheelRadius, wheelbase, endTick, step = 5 }) {
   const events = [];
   const track = (tick, id, kind, duration, params) => events.push({ tick, op: 'SPATIAL_TRACK', id, track: kind, duration, params });
-  for (let tick = 0; tick < endTick; tick += step) {
+  const curvature = (s) => (path(s + wheelbase).heading - path(s).heading) / wheelbase; // 1/m
+  const ticks = [];
+  for (let tick = 0; tick < endTick; tick += step) ticks.push(tick);
+  const times = ticks.map((tick) => Math.min(tick + step, endTick) / 10);
+  // Nose rises under acceleration and dips under braking; the body leans out of a bend.
+  const pitches = sprung((t) => -profile.accel(t) * 0.0045, times);
+  const rolls = sprung((t) => Math.max(-0.035, Math.min(0.035, profile.speed(t) ** 2 * curvature(profile.distance(t)) * 0.006)), times);
+  for (const [i, tick] of ticks.entries()) {
     const duration = Math.min(step, endTick - tick);
-    const t = (tick + duration) / 10;
+    const t = times[i];
     const s = profile.distance(t), at = path(s);
-    const ahead = path(s + wheelbase);
-    const turn = (ahead.heading - at.heading) / wheelbase; // curvature, 1/m
+    const turn = curvature(s);
     track(tick, ids.car, 'MOVE', duration, [Math.round(at.x * UM), 0, Math.round(at.z * UM)]);
     track(tick, ids.car, 'ROTATE', duration, [0, Math.round(at.heading * TENTHS), 0]);
     for (const spin of ids.spins) track(tick, spin, 'ROTATE', duration, [Math.round((s / wheelRadius) * TENTHS), 0, 0]);
     for (const steer of ids.steers) track(tick, steer, 'ROTATE', duration, [0, Math.round(Math.atan(turn * wheelbase) * TENTHS), 0]);
-    // Nose rises under acceleration and dips under braking; the body leans out of a bend. Gains are illustrative.
-    const pitch = -profile.accel(t - 0.05) * 0.0045;
-    const roll = Math.max(-0.035, Math.min(0.035, profile.speed(t) ** 2 * turn * 0.006));
-    track(tick, ids.chassis, 'ROTATE', duration, [Math.round(pitch * TENTHS), 0, Math.round(roll * TENTHS)]);
+    track(tick, ids.chassis, 'ROTATE', duration, [Math.round(pitches[i] * TENTHS), 0, Math.round(rolls[i] * TENTHS)]);
   }
   return events;
 }

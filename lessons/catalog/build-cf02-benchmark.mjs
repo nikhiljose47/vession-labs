@@ -37,9 +37,10 @@ const model = async (id, x, z, base, { turn = 0, below = 0, lay = 0, scale = 1 }
 };
 
 box('floor', [6, 0.1, 4.6], [0.2, -0.05, 0.5], 0x9a9c98);
-box('wall-back', [6, 3, 0.12], [0.2, 1.5, -1.26], 0xd8d4cc);
+// A tall frame looks over 3 m walls into the empty board, so the walls the portrait view faces are higher.
+box('wall-back', [6, 4.4, 0.12], [0.2, 2.2, -1.26], 0xd8d4cc);
 box('wall-left', [0.12, 3, 4.6], [-2.1, 1.5, 0.5], 0xd8d4cc);
-box('wall-right', [0.12, 3, 4.6], [3.14, 1.5, 0.5], 0xd8d4cc);
+box('wall-right', [0.12, 4.4, 4.6], [3.14, 2.2, 0.5], 0xd8d4cc);
 box('skirt-right', [0.025, 0.09, 4.5], [3.07, 0.045, 0.5], 0x3a3d42, { finish: [500, 0, 1000] });
 box('skirt-back', [5.9, 0.09, 0.025], [0.2, 0.045, -1.19], 0x3a3d42, { finish: [500, 0, 1000] });
 box('skirt-left', [0.025, 0.09, 4.5], [-2.03, 0.045, 0.5], 0x3a3d42, { finish: [500, 0, 1000] });

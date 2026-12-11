@@ -414,3 +414,14 @@ Known visual defects:
 - All films are silent; portrait versions mostly reuse the landscape staging.
 
 Owner observations: none recorded yet (visual review pending). No scores given.
+
+## Cinematic Foundation CF02.5 F025F and F025H (2026-12-11, experimental, PARTIAL, branch cf025-fh)
+
+Build-time only; no wire, player or renderer change. Rebuild: `build-cf02-assets`, `build-cf02-benchmark`, `build-cf02-story`, `build-cf025-assets`, `build-cf025-transport`, then `sh lessons/catalog/export-cf025-transport.sh` (all under `lessons/catalog/`). Videos in git-ignored `local/cf025t/video/`. Sources, licences and credit lines: `docs/creator/cf025-transport-assets.json`.
+
+- F025F portrait strip: content, not the viewport (a tall frame saw over 3 m walls). Back and right walls are 4.4 m. Checked in a 9:16 frame.
+- F025F floor: the Polyhaven colour map was mostly stripped paint. Replaced by ambientCG Concrete006 (CC0); contact shadows now read clearly.
+- F025H: `transport-motion.mjs` (`trainTracks`, `flightTracks`); `vehicle-motion.mjs` body pitch and roll now follow a damped spring. Train 20 s: 472 tracks, 97 m, coupling gap 0.70 to 0.82 m. Aircraft 44 s: lift-off 14.1 s, touchdown 38.7 s, largest roll step 1.8 degrees per tick. Illustrative kinematics only.
+- Exported at 1080p30, silent: `train`, `aircraft`, `workshop-9x16`; `workshop-16x9` is from before the wall change (walls out of frame). The car clip was NOT exported: the run was stopped for low system memory.
+
+Limitations: aircraft first frames show empty grass before the follow camera starts; the platform partly hides the wheels in the train close-up; rail ballast is a textured bed, not stones; no slight-terrain road case. No focused tests (owed for both recipes). `npm run check` NOT RUN; owner and device review NOT RUN.

@@ -25,18 +25,18 @@ if (!Number.isInteger(port) || port < 1024 || port > 65535) {
 }
 const TOKEN = randomBytes(24).toString('hex');
 const MAX_BODY = 11_000_000;
-const NAME_RE = /^(fixtures|examples|local)\/[A-Za-z0-9][A-Za-z0-9_.-]{0,100}\.json$/;
-const SOURCE_DIRS = { fixtures: 'lessons/fixtures', examples: 'lessons/examples', local: 'local/lessons' };
+const NAME_RE = /^(examples|local)\/[A-Za-z0-9][A-Za-z0-9_.-]{0,100}\.json$/;
+const SOURCE_DIRS = { examples: 'lessons/examples', local: 'local/lessons' };
 const CATEGORIES = ['correctness', 'pedagogy', 'pacing', 'visual-layout', 'accessibility', 'interaction', 'audio-sync', 'data-size', 'performance', 'bug-security', 'reusable-capability'];
 const SEVERITIES = ['blocker', 'major', 'minor', 'enhancement'];
-const MIME = { '.mjs': 'text/javascript; charset=utf-8', '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.map': 'application/json; charset=utf-8' };
+const MIME = { '.mjs': 'text/javascript; charset=utf-8', '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.map': 'application/json; charset=utf-8', '.wasm': 'application/wasm' };
 
 const indexHtml = readFileSync(join(ROOT, 'apps/studio/index.html'), 'utf8');
 // The import map is inline, so the CSP admits exactly that script by hash and nothing else inline.
 const importMap = /<script type="importmap">([\s\S]*?)<\/script>/.exec(indexHtml)?.[1] ?? '';
 const CSP = [
-  "default-src 'none'", `script-src 'self' 'sha256-${createHash('sha256').update(importMap).digest('base64')}'`,
-  "style-src 'self' 'unsafe-inline'", "img-src 'self' data: blob:", "media-src 'self' blob:", "connect-src 'self'",
+  "default-src 'none'", `script-src 'self' 'wasm-unsafe-eval' 'sha256-${createHash('sha256').update(importMap.replace(/\r\n?/g, '\n')).digest('base64')}'`,
+  "style-src 'self' 'unsafe-inline'", "img-src 'self' data: blob:", "media-src 'self' blob:", "connect-src 'self' blob:",
   "base-uri 'none'", "form-action 'none'", "frame-ancestors 'none'",
 ].join('; ');
 
@@ -148,9 +148,11 @@ function readImproveRun(runId) {
 
 function allowedStatic(pathname) {
   if (pathname === '/node_modules/katex/dist/katex.mjs') return pathname.slice(1);
+  if (['/node_modules/@dimforge/rapier3d-deterministic-compat/dist/rapier.mjs', '/node_modules/meshoptimizer/meshopt_decoder.module.js'].includes(pathname)) return pathname.slice(1);
+  if (/^\/node_modules\/three\/(?:build\/three\.(?:module|core)|examples\/jsm\/(?:environments\/RoomEnvironment|loaders\/GLTFLoader|utils\/(?:BufferGeometryUtils|SkeletonUtils)))\.js$/.test(pathname)) return pathname.slice(1);
   if (pathname === '/' || pathname === '/apps/studio/index.html') return null; // served with the token
   if (pathname === '/apps/studio/studio.js') return pathname.slice(1);
-  const match = /^\/packages\/(protocol|codec|runtime|player)\/dist\/[A-Za-z0-9_./-]+\.m?js$/.exec(pathname);
+  const match = /^\/packages\/(protocol|codec|runtime|player|gpu3d)\/dist\/[A-Za-z0-9_./-]+\.m?js$/.exec(pathname);
   return match ? pathname.slice(1) : null;
 }
 

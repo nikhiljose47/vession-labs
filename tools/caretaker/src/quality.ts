@@ -50,7 +50,7 @@ function select(root: string, options: AssessmentOptions): { lessons: Selection[
     return { lessons, plan };
   }
   if (!options.lesson) throw new Error('Use --lesson ID or --plan existing-factory-plan.json');
-  const path = options.source ?? ['local/lessons', 'lessons/examples', 'lessons/fixtures'].map(dir => `${dir}/${options.lesson}.json`).find(file => insideFile(root, file));
+  const path = options.source ?? ['local/lessons', 'lessons/examples', 'lessons/reference'].map(dir => `${dir}/${options.lesson}.json`).find(file => insideFile(root, file));
   if (!path) throw new Error('Lesson source not found');
   return { lessons: [{ lessonId: options.lesson, sourcePath: path }] };
 }

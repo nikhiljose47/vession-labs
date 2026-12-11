@@ -24,4 +24,4 @@ The engine has a broad local implementation, with limits recorded in the authori
 
 ## Later or conditional
 
-Add new rendering capabilities only when a reviewed lesson demonstrates a specific blocker. Possible follow-up areas include arbitrary shape clipping, richer projected parts and optional local video export. Video export does not currently exist; native playback remains the product path.
+Add new rendering capabilities only when a reviewed lesson demonstrates a specific blocker. Possible follow-up areas include arbitrary shape clipping and richer projected parts. Local MP4 export (`tools/video/export.mjs`) exists as authoring tooling; native playback remains the product path.

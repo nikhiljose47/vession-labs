@@ -168,7 +168,7 @@ A `path` draws anything that is not a circle, line or box: an organ, an aerofoil
 - Commands: `[0,x,y]` move, `[1,x,y]` line, `[2,cx,cy,x,y]` quadratic, `[3,c1x,c1y,c2x,c2y,x,y]` cubic, `[4]` close, `[5,rx,ry,rot,large,sweep,x,y]` elliptical arc to `x,y` (radii whole numbers >= 1, `rot` -360..360 degrees, `large` and `sweep` 0 or 1; `sweep` 1 turns clockwise on screen; radii too small are scaled up as in SVG). Several move commands make a compound path; give a hole the extended style `fillRule: 1` (even-odd). The first command must be a move; at most 4096 commands per path.
 - Coordinates are in the scene's `view` box. To reuse a shape, author it in one local frame and expand it (scale, offset) while writing the JSON. The format has no instancing, so every copy is its own object with its own `id`.
 - A **closed** path with a `fill` is a selectable region: the whole filled shape receives a tap. An open path is hit only on its stroke. Give every region a distinct `id`.
-- Fill is the browser's default **nonzero** rule. There is no even-odd rule, hole, clip, mask or gradient. For a cut-away or a chamber, draw the outer shape first and the inner shape on top (higher `layer`) with a different fill.
+- Fill defaults to the browser's **nonzero** rule. Under Extended style (§12a below; capabilities `vector2`/`vector3`), `fillRule: 1` enables even-odd holes, `gradient` adds linear/radial fills, and `clipInset`/`maskOpacity`/`clipShape` clip objects cleanly. Arbitrary non-shape masks are still unsupported; for older compatibility or layered cut-aways, draw outer shapes first and inner shapes on higher layers.
 - Colours may be palette names or any `#RRGGBB`; `opacity` applies to the whole object (stroke and fill together). Use `dash` for hidden or imaginary lines. A thick open path drawn twice (a wide black stroke under a narrower coloured one) gives an outlined tube such as a vessel or pipe.
 - `MORPH` between two paths needs the same command list shape (same count and command types); otherwise swap versions with `SET_VISIBLE`.
 
@@ -269,7 +269,7 @@ otherwise hide and show instead.
 ## 8a. Motion and projected solids — copyable examples
 
 Pace guidance: 0.3–0.8 s (3–8 ticks) for an ordinary reveal, 1–3 s (10–30 ticks) for a meaningful change, then hold.
-All examples below are real, compile today and are used by `lessons/examples/class8-maths-motion-solids-demo-01.json`.
+All examples below illustrate the valid `schemaVersion: 1` motion and projected-solid grammar.
 
 ```json
 {"tick":0,"op":"ADD","id":"rim","kind":"circle","geom":[300,180,100],"style":{"width":3}}
@@ -356,7 +356,7 @@ geometry through expressions. The runtime, not the lesson, does the arithmetic.
 
 - `templateId`: 1 circle-chord, 2 coordinate graph, 3 number classification, 4 triangle angle,
   5 primitive-3D exploration, 6 bounded projectile playback, 7 braking, 8 harmonic spring,
-  9 small-angle pendulum, 10 bouncing ball, 15 bounded DC resistor circuit (see playback sections below).
+  9 small-angle pendulum, 10 bouncing ball, 15 bounded DC resistor circuit, 18 bounded static beam (see playback sections below).
 - `variables[]`: `[varId, name, minMilli, maxMilli, stepMilli, initialMilli]`. Values are milli
   (1000 = 1.0); the step must be positive and the initial value must be in range and on the grid.
   Templates 6 through 10 and 15 instead use the explicit fixed parameter scales listed below.
@@ -366,7 +366,7 @@ geometry through expressions. The runtime, not the lesson, does the arithmetic.
   simulation, and its type must accept that property.
 - **Expression AST** (all operands milli): `[0,constant]`, `[1,varId]`, `[2,a,b]` add, `[3,a,b]`
   subtract, `[4,a,b]` multiply, `[5,a,b]` divide, `[6,a]` sqrt, `[7,a]` sin (degrees), `[8,a]` cos
-  (degrees), `[9,a,b]` min, `[10,a,b]` max, `[11,a]` abs, `[12]` scene time, `[13,a,b]` remainder, `[14,a]` e^x, `[15,a]` natural log, `[16,a]` log10.
+  (degrees), `[9,a,b]` min, `[10,a,b]` max, `[11,a]` abs, `[12]` scene time, `[13,a,b]` remainder, `[14,a]` e^x, `[15,a]` natural log, `[16,a]` log10, `[17,a]` asin, `[18,a]` acos, `[19,a]` atan, `[20,a,b]` pow.
   Depth ≤ 16, nodes ≤ 128. Nothing else is
   allowed; there is no variable-to-variable reference and no cycles.
 - **Scene time** (`[12]`, ADR 0036) is scene-local playback time in milli ticks — tick 3 is `3000` —
@@ -382,8 +382,7 @@ geometry through expressions. The runtime, not the lesson, does the arithmetic.
   at runtime, keeping the last valid picture. They work in bindings and graph plots, take dimensionless
   operands only, and make the lesson require `expr2`. Sigmoid is `[5,[0,1000],[2,[0,1000],[14,[3,[0,0],x]]]]`;
   pH is `[3,[0,0],[16,c]]`; `b^y` for `b>0` is `[14,[4,y,[15,b]]]` (about 0.05% error). Not available:
-  a pow operator, asin/acos/atan, hyperbolic functions, rounding functions and anything finer than milli,
-  so tiny values such as exp(-8) collapse to 0.
+  so tiny values such as exp(-8) collapse to 0 (inverse trig `[17..19]` and `pow` `[20]` from ADR 0052 are listed in the additions section below). Not available: hyperbolic functions, rounding functions and anything finer than milli.
 - A simulation must be started in exactly one scene.
 
 Templates 1 and 4 also render their own small diagram with a draggable handle **when the simulation
@@ -429,8 +428,8 @@ circle's chord, rotate-solid and pick-face on a `primitive3d`; automatic pause
 and resume; keyboard routes (Enter/Space, arrow keys) and a Skip control; a 44-px touch pad added
 automatically around small targets; transparent hotspot shapes over an image.
 
-**Not available — never author these:** interactive resize, rotation of 2D objects and pinch-zoom
-(deferred); picking an edge or vertex, picking on curved solids, or dragging a point in 3D (unsupported; face picking on convex solids is mode 7); freehand or handwritten answers and dragging terms in an equation (unsupported).
+**Not available — never author these:** standalone freehand 2D resize/rotate handles and pinch-zoom
+(deferred; bounded variable dragging via `DRAG_PARAM` mode `8` is implemented per ADR 0037 §3); picking an edge or vertex, picking on curved solids, or dragging a point in 3D (unsupported; face picking on convex solids is mode 7); freehand or handwritten answers and dragging terms in an equation (unsupported).
 Student movement is a **transient visual offset**: it never changes the lesson's geometry or state, so
 an interaction cannot make the drawing semantically different afterwards. If a concept needs that,
 author the result as an authored step and say so.
@@ -447,7 +446,7 @@ judged locally; they are not an examination.
 
 **assets[]** — `{id, kind, sha256, sizeBytes, mime, width, height, durationTicks, alt}`. Kind 1 image,
 2 audio, 3 model, 4 cached deformation, 5 live cloth description (experimental, `cloth1`, `vession.cloth1` JSON of at most 64 KiB, ADR 0090; a cloth with no interactive inputs and no world coupling may set `fallback` to the SHA-256 of a kind-4 asset in the same list, shown when live cloth is unavailable; kinds 4 and 5 are named only by a Pure 3D `MODEL` version 4 object), 6 region declaration (experimental, `regions1`, `vession.regions1` JSON of at most 64 KiB, one per lesson, ADR 0100: `{format, version: 1, regions: [{id, centre, radius, neighbours, assets: [{role, variants: [{asset, triangles}]}]}]}` where `asset` is the number of a kind 3 asset in source order, most detailed first), 7 live particle declaration (experimental, `particles1`, `vession.particles1` JSON of at most 64 KiB, ADR 0102; placed by a Pure 3D `MODEL` version 4 anchor object, `params` `[asset number, size, triangles]`: `{format, emitters: [{id, effect: smoke|spray|dust|airflow, seed, offset?, direction?, bone?, opening?: {keys: [[tick, 0..1]]} | {valve: {objects, fullAngleDeg}}, interactive?}], fallback?}`; illustrations only, so say that in a label), 8 coupled world (experimental, `coupling1`, `vession.coupling1` JSON of at most 64 KiB, one per lesson, `durationTicks` 1..100, ADR 0104; placed by a Pure 3D `MODEL` version 4 anchor object: `{format, version: 1, rigid?, articulated?: {rig, arms: [{upper, lower, effector, pole, flex, keys? | follow?, offset?, onUnreachable?: stop|release, recoverTicks?}]}, inputs?: [{key, min, max}] (host controls: a hinge angle or a kinematic body position), events?: [{tick, values}], bind: [{object, id, rotate?}]}`. `bind.object` is the 0-based position of a root spatial object among that scene's `SPATIAL_OBJECT` events and `id` a rigid body id or `<rig id>.<bone or effector>`. A kind 5 cloth with `coupling: "world"` in the same scene joins it. Coupling is one way (rigid, then arms, then cloth). Give bound objects `MOVE` tracks as the recorded alternative for hosts without the module). 9 live physics (experimental, `physics1`, `vession.physics1` JSON of at most 64 KiB, at most four per lesson, `durationTicks` 1..600, ADR 0120; placed by a Pure 3D `MODEL` version 4 anchor object: `{format, version: 1, gravity?, bodies: [{id, mode: static|kinematic|dynamic, shape: {kind: box, half} | {kind: sphere, radius} | {kind: capsule, radius, halfHeight}, position, orientation?, mass?, friction?, restitution?}] (1..48), joints?: [{id, kind: fixed|hinge|slider, a, b, anchorA, anchorB, axis?, limits?}], vehicles?: [{id, start: {x, z, yawDeg?, speed?}, mass, wheelbase, trackWidth, wheelRadius, wheelWidth, comHeight, springRate, compressionDamping, reboundDamping, restLength, travel, friction, engineForce, brakeForce, maxSteerDeg, speedLimit}] (at most 2), events?: [{tick, set}], inputs?: [{key, min, max}], bind: [{object, id, rotate?}]}`. Input keys are `<vehicle>.throttle|brake|steer`, `<joint>.speed` or `<body>.<force, torque, impulse or position field>`. `bind.object` counts as for kind 8; `id` is a body, a vehicle (its ground point) or `<vehicle>.hub_fl|fr|rl|rr` and `<vehicle>.spin_fl|fr|rl|rr`. Give bound objects `MOVE`/`ROTATE` tracks as the recorded alternative). A kind 3 GLB compressed with `EXT_meshopt_compression` uses mime `model/gltf-binary+meshopt` (experimental, `meshopt1`, ADR 0113; hash the compressed file). With KTX2 textures use `model/gltf-binary+ktx2` or `model/gltf-binary+meshopt+ktx2` (experimental, `ktx2tex1`). `sha256` is 64 lowercase hex characters of the exact file. Unused dimensions are 0.
-`alt` is required for anything meaningful. Image assets are PNG, JPEG, WebP or GIF (`image/png`, `image/jpeg`, `image/webp`, `image/gif`) and the player checks that the bytes match. **SVG is not accepted as an asset and is never rendered at runtime**: draw vector artwork as native `path` objects (§5a). A model asset (kind 3) is an edge-only descriptor, not a shaded mesh. **A lesson never contains a URL**: the delivery manifest maps
+`alt` is required for anything meaningful. Image assets are PNG, JPEG, WebP or GIF (`image/png`, `image/jpeg`, `image/webp`, `image/gif`) and the player checks that the bytes match. **SVG is not accepted as an asset and is never rendered at runtime**: draw vector artwork as native `path` objects (§5a). For 2D `primitive3d` shape 6, a kind-3 model asset is an edge-only descriptor; for Pure 3D (`spatial3d` `SPATIAL_OBJECT` `MODEL`), a bounded GLB model asset is shaded by the optional GPU renderer while the vector fallback shows a fitted box. **A lesson never contains a URL**: the delivery manifest maps
 assets to locations. Do not invent an asset you cannot hash; prefer drawing with vector primitives.
 
 **narration[]** — `{id, scene, startTick, durationTicks, text, audio, offsetTicks}`. `audio` is an
@@ -467,7 +466,7 @@ nesting depth ≤ 16; ≤ 10 000 strings, each ≤ 16 384 bytes; ≤ 200 questio
 
 Limitations worth planning around:
 
-- **No clipping, masks, gradients, even-odd fill or arbitrary-topology morph** (§5a). Build cut-aways from layered closed paths.
+- **No arbitrary non-rectangular mask shapes or arbitrary-topology morph** (§5a / §12a). Use `clipInset`, `maskOpacity`, or `clipShape` for supported clipping/masks, and build arbitrary cut-aways from layered closed paths.
 - **Verified vs unverified:** layered organic paths, a tap on a filled path, pause and resume, and rotation about a path's bounding-box centre were watched in a desktop browser. `FOCUS` dimming, touch and stylus input and screen readers are **not** verified; do not rely on dimming alone to show what matters.
 - **One text block per region** (see §5).
 - **Formula rendering uses lazy KaTeX MathML**, with a readable text fallback on load or parse failure. Browser verification remains pending.

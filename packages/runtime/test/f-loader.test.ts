@@ -2,7 +2,7 @@ import { createServer, type IncomingMessage, type Server, type ServerResponse } 
 import type { AddressInfo } from 'node:net';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { buildManifest, encodeLesson, sha256Hex, type LessonManifest } from '@vession/codec';
-import { PROTOCOL_SUPPORT, type IrAsset, type IrLesson } from '@vession/protocol';
+import { AssetKind, LIMITS, PROTOCOL_SUPPORT, type IrAsset, type IrLesson } from '@vession/protocol';
 import { LessonLoader, MemoryLessonCache } from '@vession/runtime';
 import { circle, oneScene } from '@vession/test-fixtures';
 
@@ -250,5 +250,39 @@ describe('LessonLoader assets', () => {
     const before = rig.hits.get(assetPath) ?? 0;
     await loaded.prefetchAssets([1], controller.signal);
     expect(rig.hits.get(assetPath) ?? 0).toBe(before);
+  });
+
+  it('enforces per-kind asset size caps from LIMITS before fetching lesson payloads', async () => {
+    const { lesson, bytes, hash } = await lessonFixture({ assetBytes: asset });
+    const base = manifestFor(lesson, bytes, hash, rig.origin);
+    const baseAsset = base.assets[0]!;
+
+    const oversizedPhysics = {
+      ...base,
+      assets: [{
+        ...baseAsset,
+        kind: AssetKind.PHYSICS,
+        mime: 'application/vnd.vession.physics1+json',
+        sizeBytes: LIMITS.maxPhysicsBytes + 1,
+      }],
+    };
+    serve(rig, '/manifest.json', JSON.stringify(oversizedPhysics), 'application/json');
+    const physErr = await loader().load(`${rig.origin}/manifest.json`).catch((e: unknown) => e);
+    expect(physErr).toMatchObject({ code: 'LIMIT_EXCEEDED', path: '/assets/0/sizeBytes' });
+    expect(rig.hits.get('/lesson.ves') ?? 0).toBe(0);
+
+    const oversizedDeform = {
+      ...base,
+      assets: [{
+        ...baseAsset,
+        kind: AssetKind.DEFORM,
+        mime: 'application/vnd.vession.deformcache1+json',
+        sizeBytes: LIMITS.maxDeformBytes + 1,
+      }],
+    };
+    serve(rig, '/manifest.json', JSON.stringify(oversizedDeform), 'application/json');
+    const deformErr = await loader().load(`${rig.origin}/manifest.json`).catch((e: unknown) => e);
+    expect(deformErr).toMatchObject({ code: 'LIMIT_EXCEEDED', path: '/assets/0/sizeBytes' });
+    expect(rig.hits.get('/lesson.ves') ?? 0).toBe(0);
   });
 });

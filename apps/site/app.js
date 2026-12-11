@@ -437,7 +437,7 @@ function viewStep4({ draft, key, url }) {
         h('label', { for: 'prompt', text: 'Step A — copy this request into your AI assistant' }), h('textarea', { id: 'prompt', class: 'mono', readonly: true, style: 'min-height:160px', 'aria-describedby': 'pnote' }),
         h('p', { class: 'hint', id: 'pnote', text: 'The request includes Vession’s rules and what it can currently show, so the reply fits.' }),
         h('div', { class: 'row' }, h('button', { class: 'btn', type: 'button', onclick: async () => { try { await navigator.clipboard.writeText(r.text); toast('Request copied'); } catch { $('prompt').select(); toast('Press Ctrl+C to copy'); } } }, 'Copy request'),
-          h('button', { class: 'btn quiet', type: 'button', onclick: () => { const a = h('a', { href: URL.createObjectURL(new Blob([r.text], { type: 'text/markdown' })), download: 'vession-request.md' }); a.click(); URL.revokeObjectURL(a.href); } }, 'Download as file')),
+          h('button', { class: 'btn quiet', type: 'button', onclick: () => { const a = h('a', { href: URL.createObjectURL(new Blob([r.text], { type: 'text/markdown' })), download: 'vession-request.md' }); a.click(); window.setTimeout(() => URL.revokeObjectURL(a.href), 1000); } }, 'Download as file')),
         h('label', { for: 'reply', text: 'Step B — paste the AI’s reply' }), reply,
         h('div', { class: 'row', style: 'margin-top:12px' }, h('button', { class: 'btn primary', id: 'accept', type: 'button', onclick: accept }, 'Check and build my lesson')));
       $('prompt').value = r.text;
@@ -475,7 +475,7 @@ function viewStep5({ draft, key, url }) {
     try { const bytes = await getBytes(); if (!bytes) throw new Error('No lesson yet.'); const { lesson } = await playBytes(host, bytes); msg.textContent = `Ready. ${Math.round(bytes.length / 1024)} KB, ${lesson.scenes?.length ?? '?'} scene(s). Use the player controls to play, pause and seek.`; }
     catch (error) { msg.textContent = `The preview could not open: ${error.message}. Your lesson is saved; try again or open the workspace.`; } finally { if (btn) btn.disabled = false; }
   };
-  const download = (blobParts, name) => { const a = h('a', { href: URL.createObjectURL(new Blob(blobParts)), download: name }); a.click(); URL.revokeObjectURL(a.href); };
+  const download = (blobParts, name) => { const a = h('a', { href: URL.createObjectURL(new Blob(blobParts)), download: name }); a.click(); window.setTimeout(() => URL.revokeObjectURL(a.href), 1000); };
   const empty = !ref && !results.has(key);
   if (!empty) {
     info.append(h('div', { class: 'row' },

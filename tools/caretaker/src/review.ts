@@ -42,7 +42,7 @@ function inside(root: string, path: string): string | undefined {
 
 function locateSource(root: string, options: ReviewOptions): string | undefined {
   if (options.source) return inside(root, options.source);
-  for (const dir of ['local/lessons', 'lessons/examples', 'lessons/fixtures']) {
+  for (const dir of ['local/lessons', 'lessons/examples', 'lessons/reference']) {
     const found = inside(root, join(dir, `${options.lesson}.json`));
     if (found) return found;
   }
@@ -136,7 +136,7 @@ export async function runReview(root: string, options: ReviewOptions): Promise<{
 
   const sourcePath = locateSource(root, options);
   const text = sourcePath ? readSource(sourcePath) : undefined;
-  if (!sourcePath || text === undefined) { add('Lesson source', 'FAIL', `no readable source for "${options.lesson}" inside the repository (looked in local/lessons, lessons/examples, lessons/fixtures)`); return finish(); }
+  if (!sourcePath || text === undefined) { add('Lesson source', 'FAIL', `no readable source for "${options.lesson}" inside the repository (looked in local/lessons, lessons/examples, lessons/reference)`); return finish(); }
   add('Lesson source', 'PASS', relative(root, sourcePath).split(sep).join('/'));
 
   const first = compile(text);

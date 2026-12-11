@@ -19,7 +19,8 @@
     "test": "vitest run",
     "test:e2e": "npm run build && node tools/quality/smoke-browser.mjs",
     "audit": "node tools/quality/check-boundaries.mjs",
-    "test:catalog": "node --test lessons/catalog/svg-to-catalog.test.mjs lessons/catalog/instantiate.test.mjs lessons/catalog/semantic.test.mjs lessons/catalog/image-to-vession.test.mjs",
+    "test:catalog": "node --test lessons/catalog/svg-to-catalog.test.mjs lessons/catalog/instantiate.test.mjs lessons/catalog/semantic.test.mjs lessons/catalog/image-to-vession.test.mjs lessons/catalog/geo-time.test.mjs",
+    "test:lessons": "node --test lessons/reference/statics-authoring.test.mjs",
     "catalog:check": "node tools/quality/catalog-manifest.mjs --check",
     "registry:check": "node tools/quality/sync-capabilities.mjs --check",
     "evidence:check": "node tools/quality/capability-evidence.mjs --check",
@@ -37,7 +38,7 @@
     "caretaker": "node tools/caretaker/dist/cli.js",
     "pack:runtime": "node tools/quality/pack-runtime.mjs",
     "pack:client": "node tools/quality/pack-client.mjs",
-    "check": "npm run typecheck && npm run lint && npm test && npm run audit && npm run smoke && npm run test:catalog && npm run catalog:check && npm run registry:check && npm run evidence:check && npm run test:release-gate"
+    "check": "npm run typecheck && npm run lint && npm test && npm run audit && npm run smoke && npm run test:catalog && npm run test:lessons && npm run catalog:check && npm run registry:check && npm run evidence:check && npm run test:release-gate"
   },
   "devDependencies": {
     "@eslint/js": "^9.14.0",

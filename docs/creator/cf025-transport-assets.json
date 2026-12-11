@@ -1,0 +1,50 @@
+{
+ "note": "Downloaded at the owner's direction (2026-12-11). Modified at build time: split into moving parts, simplified, textures resized, track piece bent. CC BY assets need the credit line wherever shown.",
+ "assets": [
+  {
+   "file": "electric-locomotive.glb",
+   "url": "https://vinish-models.pages.dev/trains/electric-locomotive.glb",
+   "page": "https://vinish.dev/free-3d-models/trains",
+   "licence": "CC-BY-4.0",
+   "credit": "\"Electric Locomotive\" by vinish.dev (https://vinish.dev/free-3d-models/), CC BY 4.0",
+   "sha256": "d87a40852a80b01b767f49f54ecc807cfd39899007fdb9d8670046dbf1c0daad",
+   "sizeBytes": 3794400
+  },
+  {
+   "file": "passenger-coach.glb",
+   "url": "https://vinish-models.pages.dev/trains/passenger-coach.glb",
+   "page": "https://vinish.dev/free-3d-models/trains",
+   "licence": "CC-BY-4.0",
+   "credit": "\"Passenger Coach\" by vinish.dev (https://vinish.dev/free-3d-models/), CC BY 4.0",
+   "sha256": "b7302fe985e07f950b1954e5e6fda0214bd8774c0ec9ec6ee1672dbbbfa3b67f",
+   "sizeBytes": 5197968
+  },
+  {
+   "file": "railway-track.glb",
+   "url": "https://vinish-models.pages.dev/trains/railway-track.glb",
+   "page": "https://vinish.dev/free-3d-models/trains",
+   "licence": "CC-BY-4.0",
+   "credit": "\"Railway Track\" by vinish.dev (https://vinish.dev/free-3d-models/), CC BY 4.0",
+   "sha256": "6bea168beefa2f45939bb4745a737d034b9765c3eaacdb5e6df74f4384540a26",
+   "sizeBytes": 4081572
+  },
+  {
+   "file": "light-plane.glb",
+   "url": "https://models.vinish.dev/aircraft/light-plane.glb",
+   "page": "https://vinish.dev/free-3d-models/aircraft",
+   "licence": "CC-BY-4.0",
+   "credit": "\"Light Plane\" by vinish.dev (https://vinish.dev/free-3d-models/), CC BY 4.0",
+   "sha256": "cd211314a0c0b28009a3759e27ce77cbe9cae723b835e038ed2f35c5d4be2d4e",
+   "sizeBytes": 294604
+  },
+  {
+   "file": "concrete006.zip",
+   "url": "https://ambientcg.com/get?file=Concrete006_2K-JPG.zip",
+   "page": "https://ambientcg.com/view?id=Concrete006",
+   "licence": "CC0-1.0",
+   "credit": "ambientCG Concrete006",
+   "sha256": "b6b9dac26de62613c98190f719ea7135e10776c0d866d83d6baa99f3a5a2996a",
+   "sizeBytes": 26139650
+  }
+ ]
+}

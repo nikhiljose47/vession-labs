@@ -423,4 +423,15 @@ Measured: notebook penetration 18.5 to 1.0 mm (thicker copy 33.3 to 0.4 mm), fin
 
 F025E and F025I added (branch `cf025-core`): weight-timed pickup (0.4 kg lifts in 1.19 s, 6 kg in 2.6 s), six illustrative materials, and recorded effects (`cf025-{mesh,effects}.mjs`, `build-cf025-effects.mjs`, two Blender solver scripts): water impacts, rings and floating; flame and smoke flipbooks; cloth and leaves under one wind; a 20 s combined yard scene. Effects are recorded or analytic, not live: nothing responds to a viewer. Draft behaviour records: `knowledge/drafts/cf025-behaviours.json` (not approved).
 
-Open: F025F and F025H (other agent, branch `cf025-fh`); wheel grip; owner and device review. Owed: focused tests for contact, grasp and walk; ADR if these move into a package. Renderer note: skinned root-joint translation is dropped (ADR 0081), so baked travel must sit below the root.
+Open: the rest of F025F and F025H (below); wheel grip; owner and device review. Owed: focused tests for contact, grasp and walk; ADR if these move into a package. Renderer note: skinned root-joint translation is dropped (ADR 0081), so baked travel must sit below the root.
+
+## Cinematic Foundation CF02.5 F025F and F025H (2026-12-11, experimental, PARTIAL, branch cf025-fh)
+
+Build-time only; no wire, player or renderer change. Rebuild: `build-cf02-assets`, `build-cf02-benchmark`, `build-cf02-story`, `build-cf025-assets`, `build-cf025-transport`, then `sh lessons/catalog/export-cf025-transport.sh` (all under `lessons/catalog/`). Videos in git-ignored `local/cf025t/video/`. Sources, licences and credit lines: `docs/creator/cf025-transport-assets.json`.
+
+- F025F portrait strip: content, not the viewport (a tall frame saw over 3 m walls). Back and right walls are 4.4 m. Checked in a 9:16 frame.
+- F025F floor: the Polyhaven colour map was mostly stripped paint. Replaced by ambientCG Concrete006 (CC0); contact shadows now read clearly.
+- F025H: `transport-motion.mjs` (`trainTracks`, `flightTracks`); `vehicle-motion.mjs` body pitch and roll now follow a damped spring. Train 20 s: 472 tracks, 97 m, coupling gap 0.70 to 0.82 m. Aircraft 44 s: lift-off 14.1 s, touchdown 38.7 s, largest roll step 1.8 degrees per tick. Illustrative kinematics only.
+- Exported at 1080p30, silent: `train`, `aircraft`, `workshop-9x16`; `workshop-16x9` is from before the wall change (walls out of frame). The car clip was NOT exported: the run was stopped for low system memory.
+
+Limitations: aircraft first frames show empty grass before the follow camera starts; the platform partly hides the wheels in the train close-up; rail ballast is a textured bed, not stones; no slight-terrain road case. No focused tests (owed for both recipes). `npm run check` NOT RUN; owner and device review NOT RUN.

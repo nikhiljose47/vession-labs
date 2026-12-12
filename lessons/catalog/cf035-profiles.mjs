@@ -3,7 +3,7 @@
 // this module records a draft and a review state; `approveProfile` is called only from a person's explicit click in the Create page.
 import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { applyEdit, clone, digestOf } from './cf035-core.mjs';
+import { FRAMINGS, MOVES, applyEdit, clone, digestOf } from './cf035-core.mjs';
 
 export const PROFILE_KINDS = ['environment', 'look', 'character', 'shot', 'audio', 'layout'];
 /** Typed parameters a profile may carry, each with the scene/shot field that consumes it. Nothing else is accepted. */
@@ -18,6 +18,11 @@ export const PROFILE_PARAMS = {
   vegetationIrregularity: { scope: 'world', check: (v) => typeof v === 'number' && v >= 0 && v <= 1 },
   shadowSoftness: { scope: 'world', check: (v) => typeof v === 'number' && v >= 0 && v <= 1 },
   pathReadability: { scope: 'world', check: (v) => typeof v === 'number' && v >= 0 && v <= 1 },
+  // F04F: camera and lighting. framing/move are applied to every shot of the pinned scene through the existing shot edits and read by the compiler
+  // (cameraFor); keyLightIntensity is written into the courtyard picture profile (surfaces.json key light) that the exporter renders with.
+  framing: { scope: 'shot', field: 'shot.framing', check: (v) => FRAMINGS.includes(v) },
+  move: { scope: 'shot', field: 'shot.move', check: (v) => MOVES.includes(v) },
+  keyLightIntensity: { scope: 'world', check: (v) => typeof v === 'number' && v >= 0.5 && v <= 4 },
   characterClearance: { scope: 'world', check: (v) => typeof v === 'number' && v >= 0.3 && v <= 3 },
   cameraSideClearance: { scope: 'world', check: (v) => typeof v === 'number' && v >= 0.3 && v <= 4 },
   foregroundScaleCap: { scope: 'world', check: (v) => typeof v === 'number' && v >= 0.2 && v <= 1.5 },

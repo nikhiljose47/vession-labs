@@ -6,9 +6,10 @@ import { IntelService } from '../../tools/build/dist/foundation/service.js';
 import { FirebaseAuthProvider } from '../../tools/build/dist/foundation/auth.js';
 
 import { hubData, readMedia, saveMedia, serveRender } from './intel-hub.mjs';
+import { makeImproveRoute } from './improve-routes.mjs';
 
 const HERE = new URL('.', import.meta.url);
-let service;
+let service, improveRoute;
 /** VESSION_INTEL_DIR opens another store (for example the labelled synthetic one); it must stay under <repo>/local, which is git-ignored. */
 function storeDir(root) {
   const local = resolve(root, 'local'), dir = resolve(root, process.env.VESSION_INTEL_DIR || join('local', 'intelligence'));
@@ -18,13 +19,13 @@ function storeDir(root) {
 /** Returns true when the request was handled. ctx: { root, token, tokenHeader, send, fail, readBody, authorised }. */
 export async function handleIntel(req, res, url, ctx) {
   const p = url.pathname;
-  const pages = { '/intelligence': 'intelligence-hub.html', '/intelligence/studio': 'intelligence.html' };
+  const pages = { '/intelligence': 'intelligence-hub.html', '/intelligence/studio': 'intelligence.html', '/intelligence/improve': 'improve.html' };
   if (req.method === 'GET' && pages[p]) {
     const html = readFileSync(new URL(pages[p], HERE), 'utf8').replace('__TOKEN__', ctx.token).replace('__HEADER__', ctx.tokenHeader);
     ctx.send(res, 200, html, 'text/html; charset=utf-8');
     return true;
   }
-  if (req.method === 'GET' && (p === '/intelligence.js' || p === '/intelligence-hub.js')) {
+  if (req.method === 'GET' && (p === '/intelligence.js' || p === '/intelligence-hub.js' || p === '/intelligence-improve.js')) {
     ctx.send(res, 200, readFileSync(new URL(p.slice(1), HERE), 'utf8'), 'text/javascript; charset=utf-8');
     return true;
   }
@@ -48,6 +49,12 @@ export async function handleIntel(req, res, url, ctx) {
         if (file) ctx.send(res, 200, file.bytes, file.type); else ctx.fail(res, 404, 'not found');
       }
     } catch (e) { ctx.fail(res, 400, e.message); }
+    return true;
+  }
+  if (p.startsWith('/api/intel/improve/')) {
+    const who = await service.handleRequest('GET', '/status', url.searchParams, {}, req.headers);
+    if (who.status !== 200 || !who.body.actor.roles.some((r) => r !== 'public')) { ctx.fail(res, 403, 'this identity has no role in the workspace'); return true; }
+    try { ctx.send(res, 200, await (improveRoute ??= makeImproveRoute(service))(p.slice('/api/intel/improve/'.length), req, url, body, who.body.actor, { root: ctx.root, dir: storeDir(ctx.root), mode: who.body.mode })); } catch (e) { ctx.fail(res, e.status ?? 400, e.message); }
     return true;
   }
   const r = await service.handleRequest(req.method ?? 'GET', p.slice('/api/intel'.length), url.searchParams, body, req.headers);

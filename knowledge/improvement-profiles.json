@@ -1,0 +1,76 @@
+{
+  "note": "Dashboard groups. The typed parameters, their routes and implemented/recorded/planned status live in knowledge/profile-routing.json, which is checked against the production contract (PROFILE_PARAMS).",
+  "precedence": [
+    "explicit edit or lock",
+    "scoped override (this project)",
+    "production choice",
+    "approved reusable profile (pinned revision)",
+    "template default"
+  ],
+  "groups": [
+    {
+      "id": "characters",
+      "name": "Characters",
+      "categories": [
+        "humans",
+        "animals"
+      ]
+    },
+    {
+      "id": "objects",
+      "name": "Objects",
+      "categories": [
+        "objects",
+        "vehicles",
+        "machines"
+      ]
+    },
+    {
+      "id": "environments",
+      "name": "Environments",
+      "categories": [
+        "environment",
+        "nature",
+        "space"
+      ]
+    },
+    {
+      "id": "motion",
+      "name": "Motion",
+      "categories": [
+        "humans",
+        "effects"
+      ]
+    },
+    {
+      "id": "physics",
+      "name": "Physics",
+      "categories": [
+        "physics",
+        "vehicles"
+      ]
+    },
+    {
+      "id": "rendering",
+      "name": "Rendering",
+      "categories": [
+        "materials",
+        "lighting"
+      ]
+    },
+    {
+      "id": "cinematography",
+      "name": "Cinematography",
+      "categories": [
+        "camera"
+      ]
+    },
+    {
+      "id": "audio",
+      "name": "Audio",
+      "categories": [
+        "audio"
+      ]
+    }
+  ]
+}

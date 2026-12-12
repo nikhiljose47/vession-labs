@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Vession Improvement Dashboard</title>
+<style>
+body{font:16px/1.55 system-ui,sans-serif;margin:0;color:#16181d;background:#fff}
+.wrap{max-width:1120px;margin:0 auto;padding:20px}
+header{display:flex;flex-wrap:wrap;gap:12px;align-items:baseline;justify-content:space-between}
+h1{font-size:1.6rem;margin:0}h2{font-size:1.2rem;margin:28px 0 8px}h3{font-size:1rem;margin:0 0 4px}
+a{color:#1d4ed8}.muted{color:#5f6673;font-size:.9rem}
+input,select,textarea,button{font:inherit;padding:8px 10px;border:1px solid #cfd4dd;border-radius:8px;background:#fff;color:inherit;box-sizing:border-box;max-width:100%}
+textarea{width:100%}label{display:block;margin:10px 0 4px;font-weight:600}
+button{cursor:pointer}button.main{background:#1d4ed8;border-color:#1d4ed8;color:#fff}
+button[aria-pressed=true]{border-color:#1d4ed8;background:#eef3ff}
+:focus-visible{outline:3px solid #f59e0b;outline-offset:2px}
+.bar{display:flex;flex-wrap:wrap;gap:8px;margin:16px 0}.bar input[type=search]{flex:1;min-width:200px}
+.grid{display:grid;gap:18px;grid-template-columns:repeat(auto-fill,minmax(min(310px,100%),1fr))}
+.card{border:1px solid #e4e7ee;border-radius:12px;overflow:hidden;display:flex;flex-direction:column}
+.card video,.norender{width:100%;aspect-ratio:16/9;object-fit:cover;background:#f3f5f9}
+.norender{display:flex;align-items:center;justify-content:center;color:#5f6673}
+.card>div{padding:12px 14px;display:flex;flex-direction:column;gap:6px;flex:1}
+.tag{display:inline-block;border:1px solid #cfd4dd;border-radius:99px;padding:0 10px;font-size:.8rem;margin-right:6px}
+.pair{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(min(420px,100%),1fr))}.pair video{width:100%;background:#000;border-radius:8px}
+.cols{display:grid;gap:0 28px;grid-template-columns:repeat(auto-fit,minmax(min(320px,100%),1fr))}
+ul{padding-left:20px;margin:6px 0}li{margin-bottom:4px}
+.box{border:1px solid #e4e7ee;border-radius:12px;padding:16px;margin-top:12px}
+pre{white-space:pre-wrap;word-break:break-word;background:#f5f7fa;padding:12px;border-radius:8px;font-size:.85rem}
+details{margin-top:12px}summary{cursor:pointer;font-weight:600}
+.tabs{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}.row{display:flex;flex-wrap:wrap;gap:12px;align-items:end}table{border-collapse:collapse;width:100%;font-size:.9rem}td,th{border-bottom:1px solid #e4e7ee;padding:6px 8px;text-align:left;vertical-align:top}
+.err{color:#b00020}.ok{color:#146c2e}[hidden]{display:none!important}
+</style></head>
+<body data-token="__TOKEN__" data-header="__HEADER__">
+<div class="wrap">
+<header><div><h1><a href="/intelligence/improve" style="color:inherit;text-decoration:none">Improvement dashboard</a></h1><span class="muted">Improve a project or a reusable profile. Drafts only: nothing is approved, applied to old films, sent or published from here. <a href="/intelligence">All capabilities</a></span></div>
+<div><label class="muted" for="actor" style="display:inline">Your name</label> <input id="actor" size="10" autocomplete="off"> <label id="rolelabel" class="muted" for="role" style="display:inline">Role (local developer mode)</label> <select id="role"><option>contributor</option><option>owner</option></select> <a href="/intelligence/studio">Advanced tools: review and approve</a></div></header>
+<p id="msg" class="err" role="alert"></p>
+<main id="view" aria-live="polite">Loading…</main>
+</div>
+<script src="/intelligence-improve.js"></script></body></html>

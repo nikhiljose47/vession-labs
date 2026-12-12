@@ -9,7 +9,7 @@ import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { MAYA_SHA, PRIYA_SHA } from './cf035-delivery-plan.mjs';
 import { doorSegments, doorSweepConflicts, flapSegments } from './cf04-factory.mjs';
-import { fitCamera } from './cf035-compile.mjs';
+import { courtyardTag, fitCamera } from './cf035-compile.mjs';
 
 export const BAKER_VERSION = 'cf035-motion@2026-12-12e';
 const PI = Math.PI;
@@ -267,5 +267,5 @@ export function lowerProduction(d, inv) {
 /** A courtyard scene may pin an approved environment profile (CF03.5 profiles); the tag is what the courtyard builder produced for it. */
 function pinnedVariant(d, g) {
   const sc = d.scenes.find((s) => g.scenes.some((x) => x.id === s.id) && s.profile && Object.keys(s.worldParams ?? {}).length);
-  return sc ? `${sc.profile.id}-v${sc.profile.version}`.replace(/[^a-z0-9]+/g, '').slice(0, 30) : undefined;
+  return sc ? courtyardTag(sc) : undefined;
 }

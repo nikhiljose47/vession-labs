@@ -206,7 +206,9 @@ export async function handleCreate(req, res, url, helpers) {
       return r.ok ? json(res, 200, { ok: true, profile: r.profile }) : refuse(r.reason), true;
     }
     case 'profile-evidence': { const r = attachEvidence(process.cwd(), body.profileId, Number(body.version), { kind: String(body.kind ?? 'note').slice(0, 30), text: String(body.text ?? '').slice(0, 300), files: (body.files ?? []).slice(0, 6).map((f) => String(f).slice(0, 120)) }); return r.ok ? json(res, 200, r) : refuse(r.reason), true; }
-    case 'profile-review': { const r = reviewProfile(process.cwd(), body.profileId, Number(body.version), body.state, body.by || 'owner'); return r.ok ? json(res, 200, r) : refuse(r.reason), true; }
+    case 'profile-review': { // Workshop V1: approval has one authority (Workshop review, server-side identity); Create may still reject or reopen a draft.
+      if (body.state === 'approved') return refuse('Approve profiles in Workshop review (/workshop). Approvals made before Workshop V1 stay valid.');
+      const r = reviewProfile(process.cwd(), body.profileId, Number(body.version), body.state, 'Create page (unverified)'); return r.ok ? json(res, 200, r) : refuse(r.reason), true; }
     case 'profile-pin': {
       const r = pinProfile(process.cwd(), d, { id: body.profileId, version: Number(body.version), sceneIds: Array.isArray(body.sceneIds) ? body.sceneIds : [] });
       if (!r.ok) return refuse(r.reason);

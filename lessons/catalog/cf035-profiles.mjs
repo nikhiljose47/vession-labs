@@ -73,6 +73,22 @@ export function reviewProfile(base, id, version, state, by) {
   v.review = state; v.reviewedBy = String(by).slice(0, 60); v.reviewedAt = new Date().toISOString();
   return { ok: true, profile: save(base, p) };
 }
+/** Workshop V1 projection: an IntelService record that a reviewer approved becomes an APPROVED profile version here, traceable to the
+ *  source key, revision and digest. Idempotent: the same source revision and digest returns the existing version, never a duplicate.
+ *  It mints no approval: the caller passes the store's approval facts; this module only refuses what the compiler cannot consume. */
+export function projectApproved(base, { id, kind, applies = {}, params, source, approvedBy, approvedAt, note = '' }) {
+  if (!source?.key || !source?.digest || !Number.isInteger(source?.revision)) return { ok: false, reason: 'A projection needs the source key, revision and digest.' };
+  const cur = getProfile(base, id);
+  const same = cur?.versions.find((v) => v.source?.key === source.key && v.source?.digest === source.digest);
+  if (same) return { ok: true, profile: cur, version: same, existing: true };
+  const r = draftProfile(base, { id, kind, applies, params, note, provenance: `workshop ${source.key}` });
+  if (!r.ok) return r;
+  const p = getProfile(base, id), v = p.versions.at(-1);
+  Object.assign(v, { review: 'approved', reviewedBy: `workshop review: ${String(approvedBy).slice(0, 60)}`, reviewedAt: approvedAt, source: { key: source.key, revision: source.revision, digest: source.digest, tenant: source.tenant ?? 'vession' } });
+  v.evidence.push({ kind: 'workshop-record', text: `approved in Workshop review, record ${source.key}`, files: [], at: new Date().toISOString() });
+  return { ok: true, profile: save(base, p), version: v, existing: false };
+}
+
 /** Approved versions only, newest last; what a new production may retrieve. */
 export const eligible = (base, kind) => listProfiles(base).filter((p) => !kind || p.kind === kind).map((p) => ({ ...p, versions: p.versions.filter((v) => v.review === 'approved') })).filter((p) => p.versions.length);
 

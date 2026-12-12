@@ -4,7 +4,8 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
 import { existsSync } from 'node:fs';
-import { getProfile } from './cf035-profiles.mjs';
+import { createHash } from 'node:crypto';
+import { PROFILE_PARAMS, getProfile } from './cf035-profiles.mjs';
 import { buildFilm, root } from './cf03-film.mjs';
 import { CLIP_ACTIONS, frameFor } from './cf03-direct.mjs';
 import { coverage, defaultInventory, dependencyReport, totalSeconds, validate } from './cf035-core.mjs';
@@ -66,12 +67,9 @@ export function toDirection(d, inv = defaultInventory()) {
   if (pinned.length > 1) return { ok: false, reasons: [`Courtyard scenes pin different profile versions (${pinned.join(', ')}); one film currently uses one courtyard variant.`] };
   if (pinned.length) {
     const sc = d.scenes.find((s) => s.profile && `${s.profile.id}-v${s.profile.version}` === pinned[0]);
-    const tag = pinned[0].replace(/[^a-z0-9]+/g, '').slice(0, 30);
-    if (!existsSync(root(`local/cf03/yard-${tag}.json`))) {
-      const r = spawnSync('node', ['lessons/catalog/build-cf03-courtyard.mjs'], { cwd: root('.'), encoding: 'utf8', env: { ...process.env, C35_TAG: tag, C35_PROFILE: JSON.stringify(sc.worldParams) }, timeout: 280000 });
-      if (r.status !== 0) return { ok: false, reasons: [`environment build failed: ${(r.stdout + r.stderr).slice(-400)}`] };
-    }
-    variants = { yard: tag };
+    const v = ensureCourtyardVariant(sc);
+    if (!v.ok) return { ok: false, reasons: [v.reason] };
+    variants = { yard: v.tag };
   }
   const end = t;
   const sound = { ...ref.sound, beds: ref.sound.beds.filter((b) => b.start < end).map((b) => ({ ...b, end: Math.min(b.end, end) })), cues: ref.sound.cues.filter((c) => c.at < end - 0.5) };
@@ -79,6 +77,27 @@ export function toDirection(d, inv = defaultInventory()) {
 }
 
 /** Compile to a native lesson under local/cf03/film (served by the review server). Returns the film name for the native preview. */
+const sorted = (o) => JSON.stringify(Object.keys(o ?? {}).sort().map((k) => [k, o[k]]));
+/** Courtyard variant tag for a scene that pins world values. A pure pin keeps its historical tag (profile id + version), so old films reuse
+ *  their built variant; when the scene's world values differ from that version's own (two pins merged, or a preview profile outside the
+ *  store), a digest of the values is appended so two different value sets never share a cached variant. */
+export function courtyardTag(sc) {
+  const base = `${sc.profile.id}-v${sc.profile.version}`.replace(/[^a-z0-9]+/g, '').slice(0, 30);
+  const own = getProfile(root('.'), sc.profile.id)?.versions.find((v) => v.version === sc.profile.version)?.params ?? {};
+  const world = Object.fromEntries(Object.entries(own).filter(([k]) => PROFILE_PARAMS[k]?.scope === 'world'));
+  if (sorted(world) === sorted(sc.worldParams)) return base;
+  return `${base.slice(0, 23)}x${createHash('sha256').update(sorted(sc.worldParams)).digest('hex').slice(0, 6)}`;
+}
+/** Builds the courtyard variant for this scene's world values if it is not built yet (same builder, parameters only). */
+export function ensureCourtyardVariant(sc) {
+  const tag = courtyardTag(sc);
+  if (!existsSync(root(`local/cf03/yard-${tag}.json`))) {
+    const r = spawnSync('node', ['lessons/catalog/build-cf03-courtyard.mjs'], { cwd: root('.'), encoding: 'utf8', env: { ...process.env, C35_TAG: tag, C35_PROFILE: JSON.stringify(sc.worldParams) }, timeout: 280000 });
+    if (r.status !== 0) return { ok: false, tag, reason: `environment build failed: ${(r.stdout + r.stderr).slice(-400)}` };
+  }
+  return { ok: true, tag };
+}
+
 export async function compileNative(d, inv) {
   const low = toDirection(d, inv);
   if (!low.ok) return { ok: false, reasons: low.reasons, report: low.report };

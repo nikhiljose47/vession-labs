@@ -8,7 +8,7 @@ import { buildImprovement, listOutputs, listProjects, profileConfig, readPins, s
 import { LAYERS, REGISTRY, ROUTES, paramsOfGroup, resolveEffective, routeProfile } from './profile-resolve.mjs';
 
 export const RUBRIC = ['provenanceValid', 'duplicateChecked', 'semanticsValid', 'referencesExist', 'observedCorrect', 'capabilitiesAllowed', 'publicProjectionOk'];
-const KIND_OF_GROUP = { environments: 'environment', rendering: 'look', audio: 'audio' };
+const KIND_OF_GROUP = { environments: 'environment', rendering: 'look', cinematography: 'shot' };
 const fail = (message, status = 400) => Object.assign(new Error(message), { status });
 
 export function makeImproveRoute(service) {
@@ -36,11 +36,11 @@ export function makeImproveRoute(service) {
     return existsSync(file) ? JSON.parse(readFileSync(file, 'utf8')).present : null;
   };
 
-  return async function improveRoute(name, req, url, body, actor, { root, dir }) {
+  return async function improveRoute(name, req, url, body, actor, { root, dir, mode = 'local-developer' }) {
     const key = String(url.searchParams.get('key') ?? body.key ?? '');
     if (name === 'config' && req.method === 'GET') {
       const cfg = profileConfig(root);
-      return { config: { ...cfg, layers: LAYERS, groups: cfg.groups.map((g) => ({ ...g, params: paramsOfGroup(g.id) })) }, routes: ROUTES, projects: listProjects(root), actor: actor.id, roles: actor.roles, rubric: RUBRIC, outputs: listOutputs(root) };
+      return { config: { ...cfg, layers: LAYERS, groups: cfg.groups.map((g) => ({ ...g, params: paramsOfGroup(g.id) })) }, routes: ROUTES, projects: listProjects(root), actor: actor.id, roles: actor.roles, mode, rubric: RUBRIC, outputs: listOutputs(root) };
     }
     if (name === 'list' && req.method === 'GET') return { rows: await loadRecords(req), pins: readPins(dir) };
     if (name === 'resolve' && req.method === 'GET') {
@@ -87,6 +87,18 @@ export function makeImproveRoute(service) {
         if (d.record.body.group !== group || d.record.body.scope !== 'reusable') throw fail('that record is not a reusable profile for this group');
       }
       return setPin(dir, project, group, body.key ? String(body.key) : null, actor.id, body.reason);
+    }
+    if (name === 'promote') { // any project or upgrade improvement can become a reusable CANDIDATE: a new draft record that starts review from the beginning
+      const cur = (await record(req, key)).record, b = cur.body;
+      if (b.scope === 'reusable') throw fail('it is already reusable');
+      if (!Object.keys(typedOf(b)).length) throw fail('only an improvement with typed values can be made reusable; a brief stays with its project');
+      const built = buildImprovement(root, { group: b.group, scope: 'reusable', request: `${b.after ?? b.reason} (from ${key})`.slice(0, 900), expected: b.after, symptom: b.before, defectClass: b.defectClass, severity: b.severity, typed: typedOf(b), beforeMedia: b.beforeMedia, afterMedia: b.afterMedia, measurements: b.measurements }, actor.id);
+      if (built.errors.length) throw fail(built.errors.join('; '));
+      built.record.body.promotedFrom = key;
+      const d = await call(req, 'POST', '/draft', { record: built.record, submissionId: built.record.recordId });
+      const version = (await call(req, 'POST', '/update', { key: d.key, patch: {}, expectedVersion: d.version, rights: { creator: actor.id, license: 'owner request', evidence: `promoted from ${key}`, permittedUses: ['reference'], providers: [] } })).version;
+      await declareRisk(req, d.key, built.record.body.defectClass);
+      return { key: d.key, version };
     }
     if (name === 'decide') { // OWNER ONLY. Drives the existing review rules: rubric, risk assessment and the approval transition all still apply.
       owner(actor);

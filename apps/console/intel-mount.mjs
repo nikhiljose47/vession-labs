@@ -54,7 +54,7 @@ export async function handleIntel(req, res, url, ctx) {
   if (p.startsWith('/api/intel/improve/')) {
     const who = await service.handleRequest('GET', '/status', url.searchParams, {}, req.headers);
     if (who.status !== 200 || !who.body.actor.roles.some((r) => r !== 'public')) { ctx.fail(res, 403, 'this identity has no role in the workspace'); return true; }
-    try { ctx.send(res, 200, await (improveRoute ??= makeImproveRoute(service))(p.slice('/api/intel/improve/'.length), req, url, body, who.body.actor, { root: ctx.root, dir: storeDir(ctx.root) })); } catch (e) { ctx.fail(res, e.status ?? 400, e.message); }
+    try { ctx.send(res, 200, await (improveRoute ??= makeImproveRoute(service))(p.slice('/api/intel/improve/'.length), req, url, body, who.body.actor, { root: ctx.root, dir: storeDir(ctx.root), mode: who.body.mode })); } catch (e) { ctx.fail(res, e.status ?? 400, e.message); }
     return true;
   }
   const r = await service.handleRequest(req.method ?? 'GET', p.slice('/api/intel'.length), url.searchParams, body, req.headers);

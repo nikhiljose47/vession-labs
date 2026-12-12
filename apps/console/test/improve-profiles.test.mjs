@@ -1,9 +1,11 @@
-import { cpSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { IntelService } from '../../../tools/build/dist/foundation/service.js';
-import { PROFILE_PARAMS } from '../../../lessons/catalog/cf035-profiles.mjs';
+import { clone, defaultInventory } from '../../../lessons/catalog/cf035-core.mjs';
+import { toDirection } from '../../../lessons/catalog/cf035-compile.mjs';
+import { PROFILE_PARAMS, draftProfile, pinProfile } from '../../../lessons/catalog/cf035-profiles.mjs';
 import { buildImprovement } from '../improve-hub.mjs';
 import { RUBRIC, makeImproveRoute } from '../improve-routes.mjs';
 import { LAYERS, REGISTRY, ROUTES, resolveEffective, routeProfile, validateProfile } from '../profile-resolve.mjs';
@@ -45,6 +47,15 @@ describe('typed profile contract', () => {
   });
 });
 
+describe('functional claims', () => {
+  it('every implemented parameter names the measured evidence that it changes the output; planned ones never do', () => {
+    for (const [k, p] of Object.entries(REGISTRY)) {
+      if (p.status === 'implemented') expect(p.verified, k).toMatch(/.{20}/);
+      if (p.status === 'planned') expect(p.verified, k).toBeUndefined();
+    }
+  });
+});
+
 describe('routing', () => {
   it('sends courtyard parameters only to the courtyard builder and nothing to the motion baker', () => {
     const r = routeProfile({ vegetationDensity: 0.7, shadowSoftness: 0.4, look: 'warm' }, { world: 'courtyard' });
@@ -56,7 +67,7 @@ describe('routing', () => {
   it('every motion-baker, direction and audio parameter is planned, and every route exists', () => {
     for (const p of Object.values(REGISTRY)) {
       expect(ROUTES[p.route]).toBeTruthy();
-      if (['motion-baker', 'direction', 'audio', 'none'].includes(p.route)) expect(p.status).toBe('planned');
+      if (['motion-baker', 'audio', 'none'].includes(p.route)) expect(p.status).toBe('planned');
     }
   });
 });
@@ -149,6 +160,13 @@ describe('versions, rollback, revocation and permissions over the real intellige
     await expect(call(REV, 'decide', { key, decision: 'approve', rubric: ticks, note: 'ok' })).rejects.toMatchObject({ status: 403 });
     await expect(call(A, 'export', { key })).rejects.toMatchObject({ status: 403 });
   });
+  it('the role comes from the server-verified actor: claims in the request body cannot elevate it', async () => {
+    const key = await newReusable();
+    await call(A, 'submit', { key });
+    await expect(call(A, 'decide', { key, decision: 'approve', rubric: ticks, note: 'x', roles: ['owner'], actor: 'kai:owner' })).rejects.toMatchObject({ status: 403 });
+    await expect(call(A, 'export', { key, roles: ['owner'] })).rejects.toMatchObject({ status: 403 });
+    expect((await call(A, 'config')).mode).toBe('local-developer');
+  });
   it('owner approval still obeys the review rules: an unticked rubric is refused, a ticked one approves', async () => {
     const key = await newReusable();
     await call(A, 'submit', { key });
@@ -196,6 +214,19 @@ describe('versions, rollback, revocation and permissions over the real intellige
     const upd = await service.handleRequest('POST', '/update', new URLSearchParams(), { key: k2, patch: {}, expectedVersion: cur.version }, req(OWNER).headers);
     expect(upd.status).toBeGreaterThanOrEqual(400); // approved records are immutable: nothing can quietly edit an approved profile
   });
+  it('a project improvement can be promoted to a reusable candidate that starts review from the beginning', async () => {
+    const proj = await call(A, 'draft', { group: 'environments', scope: 'project', projectId: 'p1', scenes: ['scene-1'], request: 'wider path margin', typed: { characterClearance: 1.6 }, measurements: 'clearance 1.6 m' });
+    const up = await call(A, 'promote', { key: proj.key });
+    expect(up.key).not.toBe(proj.key);
+    const rows = (await call(A, 'list')).rows, from = rows.find((x) => x.key === proj.key), to = rows.find((x) => x.key === up.key);
+    expect(from.body.scope).toBe('project');
+    expect(to.body.scope).toBe('reusable');
+    expect(to.state).toBe('draft');
+    expect(to.body.promotedFrom).toBe(proj.key);
+    expect(to.body.p_characterClearance).toBe(1.6);
+    const brief = await call(A, 'draft', { group: 'motion', scope: 'project', projectId: 'p1', request: 'better handover' });
+    await expect(call(A, 'promote', { key: brief.key })).rejects.toThrow(/typed values/);
+  });
   it('exports an approved reusable environment profile as a Create DRAFT only, and refuses groups with no consumer', async () => {
     const key = await newReusable({ vegetationDensity: 0.65, shadowSoftness: 0.2 }).catch(() => null);
     expect(key).toBeNull(); // a mixed-group profile is refused at draft time
@@ -208,5 +239,33 @@ describe('versions, rollback, revocation and permissions over the real intellige
     await call(A, 'submit', { key: brief.key });
     await call(OWNER, 'decide', { key: brief.key, decision: 'approve', rubric: ticks, note: 'brief accepted' }).catch(() => {});
     await expect(call(OWNER, 'export', { key: brief.key })).rejects.toThrow();
+  });
+});
+
+const REAL = join(ROOT, 'local/cf035/project/f04f-proof-b.json'); // a real, compilable production copy (a copy of notebook-smoke-b); local and git-ignored, so the test skips without it
+describe('camera parameters reach the compiled direction (they are functional, not decoration)', () => {
+  it.skipIf(!existsSync(REAL))('a pinned framing and move change the direction the film is built from', () => {
+    const invFile = join(ROOT, 'local/cf035/inventory.json'), inv = defaultInventory(existsSync(invFile) ? JSON.parse(readFileSync(invFile, 'utf8')) : {}), d = JSON.parse(readFileSync(REAL, 'utf8')).present;
+    const scene = d.scenes.find((x) => x.id === 'sc-garden'), other = d.scenes.find((x) => x.id === 'sc-room').id;
+    const base = toDirection(clone(d), inv);
+    expect(base.ok, JSON.stringify(base.reasons)).toBe(true);
+    const tmp = mkdtempSync(join(tmpdir(), 'f04f-cam-'));
+    try {
+      expect(draftProfile(tmp, { id: 'closer', kind: 'shot', params: { framing: 'insert', move: 'push-in' } }).ok).toBe(true);
+      const pin = pinProfile(tmp, clone(d), { id: 'closer', version: 1, sceneIds: [scene.id] });
+      expect(pin.ok).toBe(true);
+      const after = toDirection(pin.next, inv);
+      expect(after.ok, JSON.stringify(after.reasons)).toBe(true);
+      const shots = (t, id) => t.direction.scenes.find((x) => x.id === id).shots;
+      expect(shots(base, scene.id).some((h) => h.framing !== 'insert')).toBe(true);
+      expect(shots(after, scene.id).every((h) => h.framing === 'insert')).toBe(true);
+      expect(JSON.stringify(shots(after, scene.id).map((h) => h.camera))).not.toBe(JSON.stringify(shots(base, scene.id).map((h) => h.camera)));
+      expect(JSON.stringify(shots(after, other))).toBe(JSON.stringify(shots(base, other)));
+    } finally { rmSync(tmp, { recursive: true, force: true }); }
+  });
+  it('rejects a framing the compiler does not support', () => {
+    expect(validateProfile({ framing: 'extreme-close-up' }).errors.length).toBe(1);
+    expect(validateProfile({ framing: 'wide', move: 'track', keyLightIntensity: 3 }).errors).toEqual([]);
+    expect(validateProfile({ keyLightIntensity: 9 }).errors.length).toBe(1);
   });
 });

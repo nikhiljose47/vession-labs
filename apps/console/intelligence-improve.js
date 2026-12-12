@@ -5,12 +5,12 @@ const $ = (id) => document.getElementById(id);
 const USABLE = ['approved', 'published'];
 const SCOPES = { project: 'This project only', reusable: 'Reusable profile candidate', upgrade: 'Upgrade selected scenes of a production' };
 const CLASSES = { preference: 'Preference (taste, not a defect)', physical: 'Physical defect (measurable)', factual: 'Factual error' };
-let cfg, projects = [], hub = [], items = [], pins = { pins: {}, history: [] }, approved = [], roles = [], rubric = [], outputs = [], routes = {};
+let mode = 'local-developer', cfg, projects = [], hub = [], items = [], pins = { pins: {}, history: [] }, approved = [], roles = [], rubric = [], outputs = [], routes = {};
 const sel = { group: '', scope: 'project', project: '', scenes: new Set(), scene: '' };
 
-const actor = () => `${$('actor').value.trim() || 'contributor'}:${$('role').value}`; // local developer mode only; real identity comes from the server in production
+const actor = () => (mode === 'local-developer' ? `${$('actor').value.trim() || 'contributor'}:${$('role').value}` : ''); // local developer mode only; real identity comes from the server in production
 async function api(path, body) {
-  const r = await fetch('/api/intel' + path, { method: body ? 'POST' : 'GET', headers: { [header]: token, 'x-dev-actor': actor(), 'content-type': 'application/json' }, body: body ? JSON.stringify(body) : undefined });
+  const r = await fetch('/api/intel' + path, { method: body ? 'POST' : 'GET', headers: { [header]: token, ...(actor() ? { 'x-dev-actor': actor() } : {}), 'content-type': 'application/json' }, body: body ? JSON.stringify(body) : undefined });
   const j = await r.json();
   if (!r.ok) throw new Error(j.error || r.statusText);
   return j;
@@ -26,8 +26,8 @@ const b64 = async (file) => { const buf = new Uint8Array(await file.arrayBuffer(
 
 async function load() {
   const [c, hb, l, s] = await Promise.all([api('/improve/config'), api('/hub'), api('/improve/list'), api('/search?state=approved')]);
-  cfg = c.config; projects = c.projects; roles = c.roles; rubric = c.rubric; outputs = c.outputs; routes = c.routes; hub = hb.categories; items = l.rows; pins = l.pins; approved = s.rows;
-  const q = new URLSearchParams(window.location.search); // deep link from Create: ?project=<id>&group=<id>&scene=<id>
+  mode = c.mode; $('role').hidden = $('rolelabel').hidden = mode !== 'local-developer'; cfg = c.config; projects = c.projects; roles = c.roles; rubric = c.rubric; outputs = c.outputs; routes = c.routes; hub = hb.categories; items = l.rows; pins = l.pins; approved = s.rows;
+  const q = new window.URLSearchParams(window.location.search); // deep link from Create: ?project=<id>&group=<id>&scene=<id>
   if (!sel.group) sel.group = cfg.groups.some((g) => g.id === q.get('group')) ? q.get('group') : '';
   if (!sel.project) sel.project = projects.some((p) => p.id === q.get('project')) ? q.get('project') : projects[0]?.id ?? '';
   if (q.get('scene') && !sel.scenes.size) { sel.scenes.add(q.get('scene')); sel.scene = q.get('scene'); }
@@ -42,12 +42,20 @@ function topBar() {
   const proj = h('select', { ariaLabel: 'Project', onchange: (e) => { sel.project = e.target.value; sel.scenes.clear(); draw(); } }, projects.map((p) => h('option', { value: p.id, selected: p.id === sel.project }, `${p.title} (${p.mode || 'project'})`)));
   const p = projects.find((x) => x.id === sel.project);
   const scenes = sel.scope === 'reusable' || !p ? null : h('fieldset', {}, h('legend', {}, sel.scope === 'upgrade' ? 'Affected scenes (required)' : 'Scenes it concerns (optional)'),
-    p.scenes.map((s) => h('label', { style: 'display:inline-block;margin-right:14px;font-weight:400' }, h('input', { type: 'checkbox', checked: sel.scenes.has(s.id), onchange: (e) => { e.target.checked ? sel.scenes.add(s.id) : sel.scenes.delete(s.id); } }), ` ${s.id} (${s.world || 'scene'}, ${s.shots.length} shots)`)));
+    p.scenes.map((s) => h('label', { style: 'display:inline-block;margin-right:14px;font-weight:400' }, h('input', { type: 'checkbox', checked: sel.scenes.has(s.id), onchange: (e) => { if (e.target.checked) sel.scenes.add(s.id); else sel.scenes.delete(s.id); } }), ` ${s.id} (${s.world || 'scene'}, ${s.shots.length} shots)`)));
   const tiles = cfg.groups.map((g) => {
     const open = mine(g).filter((r) => !['rejected', 'revoked', 'superseded'].includes(r.state)).length;
     return h('button', { type: 'button', ariaPressed: String(sel.group === g.id), onclick: () => { sel.group = g.id; draw(); } }, `${g.name}${open ? ` · ${open}` : ''}`);
   });
-  return h('div', {}, h('h2', {}, 'What do you want to improve?'), h('div', { className: 'tabs', role: 'group', ariaLabel: 'Category' }, tiles),
+  const overview = h('div', {}, cfg.groups.map((g) => {
+    const live = g.params.filter((p) => p.status === 'implemented').length, rec = g.params.filter((p) => p.status === 'recorded').length, planned = g.params.filter((p) => p.status === 'planned').length;
+    const drafts = mine(g).filter((r) => revisionsOf(r).at(-1) === r).length;
+    return h('details', {}, h('summary', {}, `${g.name}: ${live} operational, ${rec} recorded only, ${planned} planned · ${drafts} improvement(s)`),
+      h('p', { className: 'muted' }, 'Capabilities: ' + (cats(g).map((c) => `${c.name} (${c.maturity})`).join(', ') || 'none recorded')),
+      list(g.params.map((p) => `${p.label} — ${p.status}${p.status === 'planned' ? ' (cannot be set yet)' : ''}`), 'No typed parameter exists for this category yet; requests are saved as engineering briefs.'),
+      h('button', { type: 'button', onclick: () => { sel.group = g.id; draw(); } }, 'Improve ' + g.name.toLowerCase()));
+  }));
+  return h('div', {}, h('h2', {}, 'What do you want to improve?'), sel.group ? null : overview, h('div', { className: 'tabs', role: 'group', ariaLabel: 'Category' }, tiles),
     h('div', { className: 'tabs', role: 'group', ariaLabel: 'Scope' }, scope),
     sel.scope === 'reusable' ? h('p', { className: 'muted' }, 'A reusable candidate stays a draft until a reviewer approves it. No project changes; projects opt in later.') : h('div', { className: 'row' }, h('div', {}, h('label', {}, 'Project'), proj)),
     scenes, projects.length ? null : h('p', { className: 'muted' }, 'No local production found under local/cf035/project. Reusable candidates still work.'));
@@ -189,7 +197,7 @@ function versions(g) {
   const rows = mine(g).filter((r) => revisionsOf(r).at(-1) === r);
   const run = (fn) => async (e) => { e.target.disabled = true; try { await fn(); await load(); draw(); } catch (x) { $('msg').textContent = x.message; } e.target.disabled = false; };
   const media = (id, label) => (id ? h('button', { type: 'button', onclick: async (e) => {
-    const r = await fetch('/api/intel/hub/media?id=' + encodeURIComponent(id), { headers: { [header]: token, 'x-dev-actor': actor() } });
+    const r = await fetch('/api/intel/hub/media?id=' + encodeURIComponent(id), { headers: { [header]: token, ...(actor() ? { 'x-dev-actor': actor() } : {}) } });
     if (!r.ok) return;
     const blob = await r.blob(), src = URL.createObjectURL(blob);
     e.target.replaceWith(blob.type.startsWith('video') ? h('video', { src, controls: true, muted: true, style: 'max-width:300px;display:block' }) : h('img', { src, alt: label, style: 'max-width:300px;display:block' }));
@@ -206,6 +214,7 @@ function versions(g) {
         h('td', {}, x !== r && ['approved', 'published', 'superseded'].includes(x.state) && ['approved', 'published', 'superseded', 'rejected'].includes(r.state)
           ? h('button', { type: 'button', onclick: run(() => api('/improve/rollback', { key: x.key, fromKey: r.key, toRevision: x.revision, reason: 'restore the earlier approved wording' })) }, 'Roll back to this (new draft)') : '')
         , h('td', {}, sel.project && sel.scope !== 'reusable' && b.scope === 'reusable' && USABLE.includes(x.state) ? h('button', { type: 'button', ariaPressed: String(pinned === x.key), onclick: run(() => api('/improve/pin', { project: sel.project, group: g.id, key: pinned === x.key ? null : x.key, reason: 'project opt-in from the dashboard' })) }, pinned === x.key ? 'Unpin from project' : 'Pin to ' + sel.project) : ''))))),
+      b.scope !== 'reusable' && Object.keys(typedOf(b)).length ? h('p', {}, h('button', { type: 'button', onclick: run(async () => { const x = await api('/improve/promote', { key: r.key }); $('msg').textContent = 'Reusable candidate saved as a new draft: ' + x.key; }) }, 'Make a reusable candidate'), ' ', h('span', { className: 'muted' }, 'A new draft that starts review from the beginning; this one is unchanged.')) : null,
       ownerPanel(r, run),
       r.state === 'draft' ? h('p', {}, h('button', { type: 'button', onclick: run(() => api('/improve/submit', { key: r.key })) }, 'Submit for review')) : h('p', { className: 'muted' }, USABLE.includes(r.state) ? 'Approved by a reviewer. It changes no existing film until a project pins it.' : r.state === 'submitted' || r.state === 'in_review' ? 'Waiting for an owner decision.' : ''),
       r.audit.length ? h('details', {}, h('summary', {}, 'History'), list(r.audit.map((a) => `${a.at?.slice(0, 16) ?? ''} ${a.actor ?? ''}: ${a.from ?? ''} → ${a.to ?? ''} ${a.reason ?? ''}`), '')) : null);
@@ -247,7 +256,7 @@ async function draw() {
 }
 async function start() { try { await load(); await draw(); } catch (e) { $('msg').textContent = e.message; } }
 $('actor').value = window.localStorage.getItem('intel-actor') || '';
-{ const asked = new URLSearchParams(window.location.search).get('role'); if (asked === 'owner' || asked === 'contributor') window.localStorage.setItem('intel-role', asked); }
+{ const asked = new window.URLSearchParams(window.location.search).get('role'); if (asked === 'owner' || asked === 'contributor') window.localStorage.setItem('intel-role', asked); }
 $('role').value = window.localStorage.getItem('intel-role') || 'contributor';
 $('role').onchange = () => { window.localStorage.setItem('intel-role', $('role').value); start(); };
 $('actor').onchange = () => { window.localStorage.setItem('intel-actor', $('actor').value); start(); };

@@ -1,39 +1,339 @@
 {
   "note": "Single routing table for typed improvement parameters. status: implemented = a build-time consumer reads it (verified in code); recorded = validated and stored in production metadata but no renderer or compiler consumer is verified; planned = not accepted by any production contract yet, shown for planning only and never offered as an operational control. implemented and recorded names MUST exist in PROFILE_PARAMS (lessons/catalog/cf035-profiles.mjs) with the same range; a test enforces it. Do not send a parameter to a route that does not consume it.",
   "routes": {
-    "compiler-courtyard-builder": { "name": "Courtyard builder (build time)", "consumer": "lessons/catalog/cf035-compile.mjs -> build-cf03-courtyard.mjs", "appliesToWorld": "courtyard" },
-    "production-metadata": { "name": "Production scene metadata", "consumer": "lessons/catalog/cf035-core.mjs applyEdit (scene and shot fields)", "appliesToWorld": null },
-    "motion-baker": { "name": "Motion baker (build time)", "consumer": "lessons/catalog/cf035-motion.mjs (reads plan data, no profile input yet)", "appliesToWorld": null },
-    "direction": { "name": "Direction and camera", "consumer": "cf035-core shot.framing / shot.move edits (not profile-capable yet)", "appliesToWorld": null },
-    "audio": { "name": "Audio", "consumer": "none for cinematic productions (F04D not built)", "appliesToWorld": null },
-    "none": { "name": "No consumer", "consumer": "none", "appliesToWorld": null }
+    "compiler-courtyard-builder": {
+      "name": "Courtyard builder (build time)",
+      "consumer": "lessons/catalog/cf035-compile.mjs -> build-cf03-courtyard.mjs",
+      "appliesToWorld": "courtyard"
+    },
+    "production-metadata": {
+      "name": "Production scene metadata",
+      "consumer": "lessons/catalog/cf035-core.mjs applyEdit (scene and shot fields)",
+      "appliesToWorld": null
+    },
+    "motion-baker": {
+      "name": "Motion baker (build time)",
+      "consumer": "lessons/catalog/cf035-motion.mjs (reads plan data, no profile input yet)",
+      "appliesToWorld": null
+    },
+    "direction": {
+      "name": "Production shots (compiler)",
+      "consumer": "profile pin writes shot.framing / shot.move; cf035-compile cameraFor reads them",
+      "appliesToWorld": null
+    },
+    "audio": {
+      "name": "Audio",
+      "consumer": "none for cinematic productions (F04D not built)",
+      "appliesToWorld": null
+    },
+    "none": {
+      "name": "No consumer",
+      "consumer": "none",
+      "appliesToWorld": null
+    }
   },
   "params": {
-    "vegetationDensity": { "group": "environments", "label": "Vegetation density", "type": "number", "min": 0, "max": 1, "route": "compiler-courtyard-builder", "status": "implemented", "default": 0.5 },
-    "vegetationIrregularity": { "group": "environments", "label": "Planting irregularity (0 regular to 1 natural)", "type": "number", "min": 0, "max": 1, "route": "compiler-courtyard-builder", "status": "implemented", "default": 0.15 },
-    "characterClearance": { "group": "environments", "label": "Clear corridor beside the path (m)", "type": "number", "min": 0.3, "max": 3, "route": "compiler-courtyard-builder", "status": "implemented", "default": 1 },
-    "cameraSideClearance": { "group": "environments", "label": "Clearance on the camera side (m)", "type": "number", "min": 0.3, "max": 4, "route": "compiler-courtyard-builder", "status": "implemented", "default": 2.2 },
-    "foregroundScaleCap": { "group": "environments", "label": "Largest plant scale near the camera", "type": "number", "min": 0.2, "max": 1.5, "route": "compiler-courtyard-builder", "status": "implemented", "default": 0.75 },
-    "pathReadability": { "group": "environments", "label": "Path readability", "type": "number", "min": 0, "max": 1, "route": "compiler-courtyard-builder", "status": "recorded", "default": 0.5, "note": "Accepted by the profile contract but the courtyard builder does not read it yet." },
-    "shadowSoftness": { "group": "rendering", "label": "Shadow softness (0 hard to 1 soft)", "type": "number", "min": 0, "max": 1, "route": "compiler-courtyard-builder", "status": "implemented", "default": 0.5 },
-    "exposure": { "group": "rendering", "label": "Shot exposure (stops)", "type": "number", "min": -2, "max": 2, "route": "production-metadata", "status": "recorded", "note": "Stored on the shot; no renderer consumer is verified." },
-    "look": { "group": "rendering", "label": "Scene look", "type": "text", "maxLength": 40, "route": "production-metadata", "status": "recorded", "note": "Stored on the scene; no renderer consumer is verified." },
-    "time": { "group": "rendering", "label": "Time of day", "type": "text", "maxLength": 40, "route": "production-metadata", "status": "recorded", "note": "Stored on the scene; read by direction prompts only." },
-    "weather": { "group": "rendering", "label": "Weather", "type": "text", "maxLength": 40, "route": "production-metadata", "status": "recorded", "note": "Stored on the scene; read by direction prompts only." },
-    "ambience": { "group": "audio", "label": "Ambience note", "type": "text", "maxLength": 80, "route": "production-metadata", "status": "recorded", "note": "A note on the scene; no audio system plays it." },
-    "silhouetteVariety": { "group": "characters", "label": "Distinct silhouettes in one scene", "type": "enum", "values": ["single", "varied", "strongly-varied"], "route": "none", "status": "planned", "note": "No profile contract or character consumer exists." },
-    "wardrobeVariant": { "group": "characters", "label": "Wardrobe variant", "type": "enum", "values": ["stock", "owner-supplied"], "route": "none", "status": "planned", "note": "Needs owner-supplied rigged characters." },
-    "edgeBevel": { "group": "objects", "label": "Edge bevel (0 sharp to 1 soft)", "type": "number", "min": 0, "max": 1, "route": "none", "status": "planned" },
-    "gaitCurve": { "group": "motion", "label": "Walk path curvature", "type": "number", "min": 0, "max": 1, "route": "motion-baker", "status": "planned", "note": "The baker walks straight routes only." },
-    "graspStability": { "group": "motion", "label": "Grasp", "type": "enum", "values": ["stable-grip", "light-touch"], "route": "motion-baker", "status": "planned" },
-    "handover": { "group": "motion", "label": "Handover", "type": "enum", "values": ["hand-to-hand", "place-then-take"], "route": "motion-baker", "status": "planned" },
-    "maxSlipMm": { "group": "physics", "label": "Maximum planted-foot slip (mm)", "type": "number", "min": 0, "max": 50, "route": "motion-baker", "status": "planned" },
-    "maxGripPenetrationMm": { "group": "physics", "label": "Maximum grip penetration (mm)", "type": "number", "min": 0, "max": 20, "route": "motion-baker", "status": "planned" },
-    "materialLook": { "group": "rendering", "label": "Dominant material look", "type": "enum", "values": ["wood", "glass", "fabric", "metal", "plastic"], "route": "none", "status": "planned" },
-    "contactShadows": { "group": "rendering", "label": "Grounded contact shadows", "type": "boolean", "route": "none", "status": "planned" },
-    "framing": { "group": "cinematography", "label": "Default framing", "type": "enum", "values": ["wide", "medium", "insert"], "route": "direction", "status": "planned", "note": "Exists as a direct shot edit; profiles cannot set it until PROFILE_PARAMS is extended." },
-    "move": { "group": "cinematography", "label": "Camera move", "type": "enum", "values": ["static", "push-in", "track"], "route": "direction", "status": "planned", "note": "Exists as a direct shot edit; profiles cannot set it until PROFILE_PARAMS is extended." },
-    "reactionCloseUp": { "group": "cinematography", "label": "Reaction close-up after the key action", "type": "boolean", "route": "direction", "status": "planned" },
-    "footstepSurface": { "group": "audio", "label": "Footstep surface", "type": "enum", "values": ["grass", "wood", "stone", "carpet"], "route": "audio", "status": "planned" }
+    "vegetationDensity": {
+      "group": "environments",
+      "label": "Vegetation density",
+      "type": "number",
+      "min": 0,
+      "max": 1,
+      "route": "compiler-courtyard-builder",
+      "status": "implemented",
+      "default": 0.5,
+      "verified": "courtyard model changed: +6273 triangles at 0.8 (apps/console/dev/f04f-param-check.mjs)"
+    },
+    "vegetationIrregularity": {
+      "group": "environments",
+      "label": "Planting irregularity (0 regular to 1 natural)",
+      "type": "number",
+      "min": 0,
+      "max": 1,
+      "route": "compiler-courtyard-builder",
+      "status": "implemented",
+      "default": 0.15,
+      "verified": "courtyard model changed; largest plant scale 1.28 to 3.04 at 0.7"
+    },
+    "characterClearance": {
+      "group": "environments",
+      "label": "Clear corridor beside the path (m)",
+      "type": "number",
+      "min": 0.3,
+      "max": 3,
+      "route": "compiler-courtyard-builder",
+      "status": "implemented",
+      "default": 1,
+      "verified": "model changed at 2 m (only when vegetationDensity is above 0.5)",
+      "note": "Takes effect only when vegetationDensity is above 0.5."
+    },
+    "cameraSideClearance": {
+      "group": "environments",
+      "label": "Clearance on the camera side (m)",
+      "type": "number",
+      "min": 0.3,
+      "max": 4,
+      "route": "compiler-courtyard-builder",
+      "status": "implemented",
+      "default": 2.2,
+      "verified": "nearest camera-side plant moved from 2.2 m to 3.5 m from the path edge (only when vegetationDensity is above 0.5)",
+      "note": "Takes effect only when vegetationDensity is above 0.5."
+    },
+    "foregroundScaleCap": {
+      "group": "environments",
+      "label": "Largest plant scale near the camera",
+      "type": "number",
+      "min": 0.2,
+      "max": 1.5,
+      "route": "compiler-courtyard-builder",
+      "status": "implemented",
+      "default": 0.75,
+      "verified": "largest camera-side plant scale 0.96 to 0.51 at 0.4 (only when vegetationDensity is above 0.5)",
+      "note": "Takes effect only when vegetationDensity is above 0.5."
+    },
+    "pathReadability": {
+      "group": "environments",
+      "label": "Path readability",
+      "type": "number",
+      "min": 0,
+      "max": 1,
+      "route": "compiler-courtyard-builder",
+      "status": "implemented",
+      "default": 0.5,
+      "note": "Lightens the path against the grass, widens the plant margin from the path edge and shortens camera-side plants. 0.5 is the original. A courtyard variant built before this change from a profile with pathReadability other than 0.5 (e.g. garden-depth v2 at 0.7) would look different if rebuilt; built variants are cached and keep reproducing.",
+      "verified": "model changed; nearest plant margin 0.5 m to 0.98 m, largest camera-side plant scale 1.28 to 0.67; 1080p before/after in two productions"
+    },
+    "shadowSoftness": {
+      "group": "rendering",
+      "label": "Shadow softness (0 hard to 1 soft)",
+      "type": "number",
+      "min": 0,
+      "max": 1,
+      "route": "compiler-courtyard-builder",
+      "status": "implemented",
+      "default": 0.5,
+      "verified": "picture profile (surfaces.json) key softness changed; the exporter reads it"
+    },
+    "exposure": {
+      "group": "rendering",
+      "label": "Shot exposure (stops)",
+      "type": "number",
+      "min": -2,
+      "max": 2,
+      "route": "production-metadata",
+      "status": "recorded",
+      "note": "Stored on the shot; no renderer consumer is verified."
+    },
+    "look": {
+      "group": "rendering",
+      "label": "Scene look",
+      "type": "text",
+      "maxLength": 40,
+      "route": "production-metadata",
+      "status": "recorded",
+      "note": "Stored on the scene; no renderer consumer is verified."
+    },
+    "time": {
+      "group": "rendering",
+      "label": "Time of day",
+      "type": "text",
+      "maxLength": 40,
+      "route": "production-metadata",
+      "status": "recorded",
+      "note": "Stored on the scene; read by direction prompts only."
+    },
+    "weather": {
+      "group": "rendering",
+      "label": "Weather",
+      "type": "text",
+      "maxLength": 40,
+      "route": "production-metadata",
+      "status": "recorded",
+      "note": "Stored on the scene; read by direction prompts only."
+    },
+    "ambience": {
+      "group": "audio",
+      "label": "Ambience note",
+      "type": "text",
+      "maxLength": 80,
+      "route": "production-metadata",
+      "status": "recorded",
+      "note": "A note on the scene; no audio system plays it."
+    },
+    "silhouetteVariety": {
+      "group": "characters",
+      "label": "Distinct silhouettes in one scene",
+      "type": "enum",
+      "values": [
+        "single",
+        "varied",
+        "strongly-varied"
+      ],
+      "route": "none",
+      "status": "planned",
+      "note": "No profile contract or character consumer exists."
+    },
+    "wardrobeVariant": {
+      "group": "characters",
+      "label": "Wardrobe variant",
+      "type": "enum",
+      "values": [
+        "stock",
+        "owner-supplied"
+      ],
+      "route": "none",
+      "status": "planned",
+      "note": "Needs owner-supplied rigged characters."
+    },
+    "edgeBevel": {
+      "group": "objects",
+      "label": "Edge bevel (0 sharp to 1 soft)",
+      "type": "number",
+      "min": 0,
+      "max": 1,
+      "route": "none",
+      "status": "planned"
+    },
+    "gaitCurve": {
+      "group": "motion",
+      "label": "Walk path curvature",
+      "type": "number",
+      "min": 0,
+      "max": 1,
+      "route": "motion-baker",
+      "status": "planned",
+      "note": "The baker walks straight routes only."
+    },
+    "graspStability": {
+      "group": "motion",
+      "label": "Grasp",
+      "type": "enum",
+      "values": [
+        "stable-grip",
+        "light-touch"
+      ],
+      "route": "motion-baker",
+      "status": "planned"
+    },
+    "handover": {
+      "group": "motion",
+      "label": "Handover",
+      "type": "enum",
+      "values": [
+        "hand-to-hand",
+        "place-then-take"
+      ],
+      "route": "motion-baker",
+      "status": "planned"
+    },
+    "maxSlipMm": {
+      "group": "physics",
+      "label": "Maximum planted-foot slip (mm)",
+      "type": "number",
+      "min": 0,
+      "max": 50,
+      "route": "motion-baker",
+      "status": "planned"
+    },
+    "maxGripPenetrationMm": {
+      "group": "physics",
+      "label": "Maximum grip penetration (mm)",
+      "type": "number",
+      "min": 0,
+      "max": 20,
+      "route": "motion-baker",
+      "status": "planned"
+    },
+    "materialLook": {
+      "group": "rendering",
+      "label": "Dominant material look",
+      "type": "enum",
+      "values": [
+        "wood",
+        "glass",
+        "fabric",
+        "metal",
+        "plastic"
+      ],
+      "route": "none",
+      "status": "planned"
+    },
+    "contactShadows": {
+      "group": "rendering",
+      "label": "Grounded contact shadows",
+      "type": "boolean",
+      "route": "none",
+      "status": "planned"
+    },
+    "reactionCloseUp": {
+      "group": "cinematography",
+      "label": "Reaction close-up after the key action",
+      "type": "boolean",
+      "route": "direction",
+      "status": "planned",
+      "note": "Needs a shot-insertion edit that profiles do not have."
+    },
+    "footstepSurface": {
+      "group": "audio",
+      "label": "Footstep surface",
+      "type": "enum",
+      "values": [
+        "grass",
+        "wood",
+        "stone",
+        "carpet"
+      ],
+      "route": "audio",
+      "status": "planned"
+    },
+    "framing": {
+      "group": "cinematography",
+      "label": "Framing for every shot of the scene",
+      "type": "enum",
+      "values": [
+        "wide",
+        "medium",
+        "insert"
+      ],
+      "route": "direction",
+      "status": "implemented",
+      "verified": "compiled direction differs: every shot of the pinned scene takes the framing; test in improve-profiles.test.mjs"
+    },
+    "move": {
+      "group": "cinematography",
+      "label": "Camera move for every shot of the scene",
+      "type": "enum",
+      "values": [
+        "static",
+        "push-in",
+        "track"
+      ],
+      "route": "direction",
+      "status": "implemented",
+      "verified": "compiled direction camera differs for the pinned scene; test in improve-profiles.test.mjs"
+    },
+    "keyLightIntensity": {
+      "group": "rendering",
+      "label": "Key light intensity (courtyard)",
+      "type": "number",
+      "min": 0.5,
+      "max": 4,
+      "route": "compiler-courtyard-builder",
+      "status": "implemented",
+      "default": 2.2,
+      "verified": "picture profile (surfaces.json) key intensity 2.2 to 3; the exporter reads it"
+    },
+    "materialQuality": {
+      "group": "rendering",
+      "label": "Texture quality",
+      "type": "enum",
+      "values": [
+        "standard",
+        "high"
+      ],
+      "route": "none",
+      "status": "planned",
+      "note": "Ground maps are 1K and foliage 512 so the courtyard model stays under the 20 MB limit; no profile control exists."
+    }
   }
 }

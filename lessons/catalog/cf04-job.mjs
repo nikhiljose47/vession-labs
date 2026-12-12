@@ -4,7 +4,7 @@
 import { spawn } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { lowerProduction, BAKER_VERSION } from './cf04-lower.mjs';
+import { lowerProduction, digest, BAKER_VERSION } from './cf04-lower.mjs';
 import { root } from './cf03-film.mjs';
 
 const ID = /^[a-z][a-z0-9-]{0,38}$/;
@@ -14,18 +14,23 @@ const STAGES = ['validate', 'resolve', 'bake', 'compose', 'compile', 'preview-re
 export function jobFor(id) { const j = jobs.get(id); return j ? publicView(j) : null; }
 function publicView(j) {
   const st = j.running ? readStatus(j) : j.final ?? readStatus(j);
-  return { project: j.project, revision: j.revision, kind: j.kind, jobId: j.id, running: j.running, stage: st.stage ?? j.stage, stages: STAGES, cached: st.cached ?? null, frames: st.frames ?? null, done: !j.running, ok: j.ok ?? null, error: st.error ?? j.error ?? null, diagnostics: j.diagnostics ?? null, previewFilm: j.film ?? st.film ?? null, video: j.video ?? null, bakeKey: j.bakeKey, metrics: st.metrics ?? null, startedAt: j.startedAt, note: 'Stages are real; no percentage or time estimate is shown because none is measured.' };
+  return { project: j.project, revision: j.revision, kind: j.kind, jobId: j.id, running: j.running, stage: st.stage ?? j.stage, stages: STAGES, cached: st.cached ?? null, frames: st.frames ?? null, done: !j.running, ok: j.ok ?? null, error: st.error ?? j.error ?? null, diagnostics: j.diagnostics ?? null, previewFilm: j.film ?? st.film ?? null, video: j.video ?? null, bakeKey: j.bakeKey, metrics: st.metrics ?? null, audio: st.audio ?? null, part: st.part ?? null, parts: st.parts ?? null, startedAt: j.startedAt, note: 'Stages are real; no percentage or time estimate is shown because none is measured.' };
 }
 const readStatus = (j) => { try { return JSON.parse(readFileSync(join(j.dir, 'status.json'), 'utf8')); } catch { return { stage: j.stage }; } };
 
 /** `current()` returns the live project revision so a stale job can never publish over a newer project. */
-export function startJob(p, kind, inv) {
+export function startJob(p, kind, inv, clip = null) {
   const d = p.present;
-  if (!ID.test(p.name) || !['preview', 'export'].includes(kind)) return { ok: false, reasons: ['bad request'] };
+  if (!ID.test(p.name) || !['preview', 'export', 'clip'].includes(kind)) return { ok: false, reasons: ['bad request'] };
   const live = jobs.get(p.name);
   if (live?.running) return { ok: false, reasons: [`A ${live.kind} job is already running for revision ${live.revision} (stage: ${readStatus(live).stage}). Cancel it or wait.`] };
   const low = lowerProduction(d, inv);
   if (!low.ok) { jobs.set(p.name, { project: p.name, revision: d.revision, kind, running: false, ok: false, stage: 'validate', diagnostics: low.reasons, id: 'none', startedAt: new Date().toISOString(), dir: '' }); return { ok: false, reasons: low.reasons }; }
+  if (kind === 'clip') {
+    const a = Number(clip?.from), b = Number(clip?.to);
+    if (!(a >= 0 && b <= low.seconds && b - a >= 3 && b - a <= 10)) return { ok: false, reasons: [`A clip is 3-10 s inside the film (0-${low.seconds} s).`] };
+    low.spec.plan.only = [a, b]; low.spec.clip = [a, b]; low.bakeKey = digest({ k: low.bakeKey, only: [a, b] }); low.specKey = digest({ k: low.specKey, clip: [a, b] });
+  }
   const id = `${low.specKey}-r${d.revision}`;
   const dir = root(`local/cf04/jobs/${p.name}/${id}`);
   const keep = existsSync(join(dir, kind === 'export' ? 'video.mp4' : 'film.ves')) && kind === 'preview' ? true : false;
@@ -51,7 +56,7 @@ export function bindLive(projectId, fn) { const j = jobs.get(projectId); if (j) 
 export function cancelJob(projectId) { const j = jobs.get(projectId); if (!j?.running) return false; j.cancelled = true; j.child.kill(); return true; }
 /** Safe file lookup: project and job ids are validated, the name must be a fixed output. */
 export function jobFile(project, job, name) {
-  if (!ID.test(project ?? '') || !/^[a-f0-9]{16}-r\d{1,6}$/.test(job ?? '') || !['video.mp4', 'film.ves', 'film.manifest.json'].includes(name)) return null;
+  if (!ID.test(project ?? '') || !/^[a-f0-9]{16}-r\d{1,6}$/.test(job ?? '') || !['video.mp4', 'clip.mp4', 'film.ves', 'film.manifest.json'].includes(name)) return null;
   const f = join(root(`local/cf04/jobs/${project}/${job}`), name);
   return existsSync(f) ? f : null;
 }

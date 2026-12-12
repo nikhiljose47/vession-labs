@@ -316,6 +316,7 @@ const SET = {
   'scene.world': (d, t, v) => { if (!['room', 'courtyard', 'street'].includes(v)) throw new Error('unknown world'); return (sceneOf(d, t).world = v); },
   'scene.look': (d, t, v) => (sceneOf(d, t).look = str(v, 40)),
   'scene.ambience': (d, t, v) => (sceneOf(d, t).ambience = str(v, 80)),
+  'scene.ambienceDb': (d, t, v) => { const n = Number(v); if (!(n >= -12 && n <= 6)) throw new Error('ambience level is -12..+6 dB'); return (sceneOf(d, t).ambienceDb = Math.round(n * 2) / 2); },
   'scene.time': (d, t, v) => (sceneOf(d, t).time = str(v, 40)),
   'scene.weather': (d, t, v) => (sceneOf(d, t).weather = str(v, 40)),
   'scene.wardrobe': (d, t, v) => { const [who, what] = String(v).split('='); (sceneOf(d, t).wardrobe ??= {})[str(who, 40)] = str(what, 60); return v; },

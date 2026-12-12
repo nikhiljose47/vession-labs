@@ -154,6 +154,8 @@ function fillJob(box) {
   if (JOB.done && JOB.ok && JOB.previewName) rows.push(el('div', { class: 'small' }, el('a', { href: '/native.html?film=' + JOB.previewName + '&profile=street', target: '_blank' }, 'Open native preview (play, seek, restart)')));
   if (JOB.video) rows.push(el('div', { class: 'small' }, el('a', { href: JOB.video, target: '_blank' }, 'Open 1080p MP4'), ' · ', el('a', { href: JOB.video, download: id + '.mp4' }, 'download')));
   if (JOB.metrics) rows.push(el('div', { class: 'small mut' }, 'Measured in the baker: ' + JSON.stringify(JOB.metrics.penetrationMm) + ' mm penetration, foot slip ' + JOB.metrics.footSlipMm + ' mm.'));
+  if (JOB.audio) rows.push(el('div', { class: 'small mut' }, 'Audio: ' + JOB.audio.beds + ' ambience beds, ' + JOB.audio.cues + ' handling cues, ' + JOB.audio.loudnessLufs + ' LUFS, peak ' + JOB.audio.peakDbfs + ' dBFS. Not yet sounded (no recording in the library): ' + (JOB.audio.pending.join(', ') || 'none') + '; footsteps (' + JOB.audio.footstepContacts + ' baked contacts, none sounded). Listening review NOT RUN.'));
+  if (JOB.running && JOB.part) rows.push(el('div', { class: 'small' }, 'Rendering world ' + JOB.part + ' of ' + JOB.parts));
   box.replaceChildren(...rows);
 }
 function videoPanel() {

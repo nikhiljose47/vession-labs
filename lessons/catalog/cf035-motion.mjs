@@ -141,7 +141,7 @@ export function objectPose(obj, t, poseOfActor) {
 export function anchors(box, pose, mode) {
   const lat = side(pose.yaw), f = dir(pose.yaw), c = pose.p, hw = box.w / 2, hh = box.h / 2;
   if (mode === 'sides') return { L: { p: add(c, mul(lat, hw + 0.012)), f: f, n: mul(lat, -1) }, R: { p: add(c, mul(lat, -(hw + 0.012))), f: f, n: lat } };
-  if (mode === 'support') return { L: { p: add(c, add(mul(lat, 0.06), [0, -(hh + 0.012), 0])), f: f, n: Y }, R: { p: add(c, add(mul(lat, -0.06), [0, -(hh + 0.012), 0])), f: f, n: Y } };
+  if (mode === 'support') { const back = mul(f, -0.07); return { L: { p: add(c, add(add(mul(lat, 0.06), back), [0, -(hh + 0.012), 0])), f: f, n: Y }, R: { p: add(c, add(add(mul(lat, -0.06), back), [0, -(hh + 0.012), 0])), f: f, n: Y } }; } // wrist behind the centre so the palm, not the forearm, sits under the box
   return { L: { p: add(c, add(mul(lat, 0.06), [0, hh + 0.012, 0])), f: f, n: [0, -1, 0] }, R: { p: add(c, add(mul(lat, -0.06), [0, hh + 0.012, 0])), f: f, n: [0, -1, 0] } };
 }
 
@@ -204,6 +204,18 @@ export async function bake(plan, { out = {} } = {}) {
           if (short > 0.003) pose.get(hips).p[1] -= short * 1.1;
         }
       }
+      // ---- emotion posture: applied BEFORE the arms are solved, so lean and bounce move the body and the arm IK then keeps the hands on the object
+      {
+        const emoP = active(track.gestures?.filter((g) => g.kind === 'emote'), t);
+        if (emoP) {
+          const e = EMOTIONS[emoP.emotion], local = t - emoP.t0, k = env(t, emoP.t0, emoP.t1, 0.7) * (emoP.strength ?? 1);
+          const turnJ = (n, axis, deg) => rig.turn(pose, node(n), axisAngle(axis, deg * Math.PI / 180));
+          const bodyRight = qrot(yawQ(L.heading), [1, 0, 0]);
+          turnJ('J_Bip_C_Spine', bodyRight, e.lean(local) * k * 0.4); turnJ('J_Bip_C_Chest', bodyRight, e.lean(local) * k * 0.35); turnJ('J_Bip_C_Neck', bodyRight, e.nod(local) * k * 0.45); turnJ('J_Bip_C_Head', bodyRight, e.nod(local) * k * 0.55);
+          turnJ('J_Bip_C_Head', Y, e.shake(local) * k);
+          if (e.bounce) pose.get(hips).p[1] += e.bounce(local) * k;
+        }
+      }
       const world0 = rig.world(pose);
       const hipsW = world0.get(hips).p, chest = world0.get(node('J_Bip_C_UpperChest')).p;
 
@@ -252,10 +264,10 @@ export async function bake(plan, { out = {} } = {}) {
         const hold = grips.find((g) => (g.hand === 'both' || g.hand === s) && g._k > 0.9 && g._anchor);
         if (hold) {
           const o = objects[hold.object], bp = o.poses[f];
-          for (let it = 0; it < 4; it++) {
+          for (let it = 0; it < 10; it++) {
             const w = rig.world(pose), d = Math.min(...[...A.fingerSurface[s], ...A.handSurface[s]].map((x) => boxDist(rig.place(x, w), bp, o.box)));
-            if (d >= 0.001 && d <= 0.006) break;
-            goal = add(goal, mul(hold._anchor.n, -(0.0035 - d)));
+            if (d >= 0.001 && d <= 0.004) break;
+            goal = add(goal, mul(hold._anchor.n, -(0.0025 - d)));
             solveArm(goal);
           }
         } else {
@@ -274,15 +286,10 @@ export async function bake(plan, { out = {} } = {}) {
           }
         }
       }
-      // ---- emotion posture + face
+      // ---- emotion face (posture was applied before the arms so the IK keeps hands on what they hold)
       const face = {};
       if (emo) {
         const e = EMOTIONS[emo.emotion], local = t - emo.t0, k = env(t, emo.t0, emo.t1, 0.7) * (emo.strength ?? 1);
-        const turnJ = (n, axis, deg) => rig.turn(pose, node(n), axisAngle(axis, deg * Math.PI / 180));
-        const bodyRight = qrot(yawQ(L.heading), [1, 0, 0]);
-        turnJ('J_Bip_C_Spine', bodyRight, e.lean(local) * k * 0.4); turnJ('J_Bip_C_Chest', bodyRight, e.lean(local) * k * 0.35); turnJ('J_Bip_C_Neck', bodyRight, e.nod(local) * k * 0.45); turnJ('J_Bip_C_Head', bodyRight, e.nod(local) * k * 0.55);
-        turnJ('J_Bip_C_Head', Y, e.shake(local) * k);
-        if (e.bounce) pose.get(hips).p[1] += e.bounce(local) * k;
         for (const [n, v] of Object.entries(e.face(local))) face[MORPH[n]] = v * k;
       }
       // ---- look: head (and a little neck) toward a point
@@ -297,6 +304,9 @@ export async function bake(plan, { out = {} } = {}) {
       blinkInto(face, t);
       weights.push(...A.targets.map((n) => face[n] ?? 0));
       poses.push(pose);
+      // foot-contact events from the baked pose itself (an ankle coming down to the floor while walking): used to place footstep sounds
+      { const fw = rig.world(pose); A.events ??= []; A.down ??= {};
+        for (const [fs, fn] of [['L', 'J_Bip_L_Foot'], ['R', 'J_Bip_R_Foot']]) { const ank = fw.get(node(fn)).p, c = ank[1] < A.ankleH + 0.03 && L.moving > 0.5; if (c && !A.down[fs]) A.events.push({ kind: 'footstep', foot: fs, t: +t.toFixed(3), at: [+ank[0].toFixed(3), +ank[2].toFixed(3)] }); A.down[fs] = c; } }
     }
     // metrics: finger / hand / body against the object's box, and the travel moved under the root (ADR 0081)
     if (!plan.only || process.env.METRICS) metricsFor(A, plan, objects, poses, metrics, rig, track);
@@ -333,9 +343,10 @@ function metricsFor(A, plan, objects, poses, metrics, rig, track) {
         const hold = (track.grips ?? []).find((g) => g.object === id && t >= g.t0 + (g.ramp ?? 0.5) && t <= g.t1 - (g.ramp ?? 0.5) && (g.hand === 'both' || g.hand === s));
         if (hold) { const key = `${A.name}/${s}/${hold.mode}`; metrics.gripGapMm[key] = Math.max(metrics.gripGapMm[key] ?? 0, +(Math.min(...pts) * 1000).toFixed(1)); }
         for (const x of A.fingerSurface[s]) { const d = dist(rig.place(x, w)); if (-d * 1000 > metrics.penetrationMm.fingers) { metrics.penetrationMm.fingers = +(-d * 1000).toFixed(1); metrics.worstFingers = { actor: A.name, hand: s, second: +t.toFixed(2) }; } }
-        for (const x of A.handSurface[s]) { const d = dist(rig.place(x, w)); if (-d * 1000 > metrics.penetrationMm.hands) metrics.penetrationMm.hands = +(-d * 1000).toFixed(1); }
+        if (process.env.CF04_TRACE) { const m = Math.max(...A.handSurface[s].map((x) => -dist(rig.place(x, w)) * 1000)); if (m > 8) console.log('trace', A.name, s, t.toFixed(2), m.toFixed(1), hold ? hold.mode : 'none'); }
+        for (const x of A.handSurface[s]) { const d = dist(rig.place(x, w)); if (-d * 1000 > metrics.penetrationMm.hands) { metrics.penetrationMm.hands = +(-d * 1000).toFixed(1); metrics.worstHands = { actor: A.name, hand: s, second: +t.toFixed(2), grip: hold ? hold.mode : 'none' }; } }
       }
-      for (const x of A.bodySurface) { const d = dist(rig.place(x, w)); if (-d * 1000 > metrics.penetrationMm.body) metrics.penetrationMm.body = +(-d * 1000).toFixed(1); }
+      for (const x of A.bodySurface) { const d = dist(rig.place(x, w)); if (-d * 1000 > metrics.penetrationMm.body) { metrics.penetrationMm.body = +(-d * 1000).toFixed(1); metrics.worstBody = { actor: A.name, second: +t.toFixed(2) }; } }
     }
   }
 }

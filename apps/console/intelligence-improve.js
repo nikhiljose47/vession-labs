@@ -58,7 +58,8 @@ function topBar() {
   return h('div', {}, h('h2', {}, 'What do you want to improve?'), sel.group ? null : overview, h('div', { className: 'tabs', role: 'group', ariaLabel: 'Category' }, tiles),
     h('div', { className: 'tabs', role: 'group', ariaLabel: 'Scope' }, scope),
     sel.scope === 'reusable' ? h('p', { className: 'muted' }, 'A reusable candidate stays a draft until a reviewer approves it. No project changes; projects opt in later.') : h('div', { className: 'row' }, h('div', {}, h('label', {}, 'Project'), proj)),
-    scenes, projects.length ? null : h('p', { className: 'muted' }, 'No local production found under local/cf035/project. Reusable candidates still work.'));
+    scenes, sel.scope !== 'reusable' && sel.project ? h('p', { className: 'muted' }, h('a', { href: 'http://127.0.0.1:4180/create?id=' + encodeURIComponent(sel.project), target: '_blank', rel: 'noopener' }, 'Open this production in Create'), ' (CF03 server on port 4180; pin, upgrade or roll back profile versions there)') : null,
+    projects.length ? null : h('p', { className: 'muted' }, 'No local production found under local/cf035/project. Reusable candidates still work.'));
 }
 
 /* ----- demonstrations, capability, assets, opportunities ----- */

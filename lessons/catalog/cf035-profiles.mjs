@@ -26,6 +26,12 @@ export const PROFILE_PARAMS = {
   characterClearance: { scope: 'world', check: (v) => typeof v === 'number' && v >= 0.3 && v <= 3 },
   cameraSideClearance: { scope: 'world', check: (v) => typeof v === 'number' && v >= 0.3 && v <= 4 },
   foregroundScaleCap: { scope: 'world', check: (v) => typeof v === 'number' && v >= 0.2 && v <= 1.5 },
+  // F04F routing of the CF04 scene controls (read by cf04-lower through the existing scene edits; street door, parcel flaps, curved arrival, bed level)
+  door: { scope: 'scene', field: 'scene.door', check: (v) => v === 'opens' || v === 'closed' },
+  doorAngle: { scope: 'scene', field: 'scene.doorAngle', check: (v) => typeof v === 'number' && v >= 10 && v <= 110 },
+  parcelOpens: { scope: 'scene', field: 'scene.parcelOpens', check: (v) => v === 'yes' || v === 'no' },
+  walkCurve: { scope: 'scene', field: 'scene.walkCurve', check: (v) => typeof v === 'number' && v >= 0 && v <= 1.5 },
+  ambienceDb: { scope: 'scene', field: 'scene.ambienceDb', check: (v) => typeof v === 'number' && v >= -12 && v <= 6 },
 };
 const dir = (base) => join(base, 'local', 'cf035', 'profiles');
 const file = (base, id) => join(dir(base), `${id}.json`);

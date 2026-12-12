@@ -1,0 +1,263 @@
+{
+ "note": "F04F evidence manifest. Media stay in git-ignored local/f04f/proof (owner decision 2026-12-13); reproduce with f04f-garden-proof.mjs (production A), f04f-gift-proof.mjs (production B, CF04 job) and f04f-pin-demo.mjs. Profile f04f-garden v1 is a DRAFT; no person has approved it or watched the renders.",
+ "garden": {
+  "at": "2026-12-12T19:46:23.712Z",
+  "profile": {
+   "id": "f04f-garden",
+   "version": 1,
+   "params": {
+    "pathReadability": 0.9,
+    "vegetationDensity": 0.65,
+    "vegetationIrregularity": 0.6,
+    "shadowSoftness": 0.7,
+    "keyLightIntensity": 2.8
+   },
+   "review": "draft"
+  },
+  "productions": {
+   "f04f-proof-a": {
+    "courtyardScenes": [
+     "sc-garden"
+    ],
+    "baseline": {
+     "ves": "e5a1166ddbad86df8edf658ac3da3fd2985d8de220ba1ac53660b0d3d2a7074d",
+     "window": {
+      "scene": "sc-garden",
+      "from": 27.5,
+      "to": 29.5,
+      "variants": null
+     }
+    },
+    "candidate": {
+     "ves": "ab851a8ef4c15d73b875f4541875ff4a22db4bca959488c9fd29562a0e9fc6c5",
+     "window": {
+      "scene": "sc-garden",
+      "from": 27.5,
+      "to": 29.5,
+      "variants": {
+       "yard": "f04fgardenv1"
+      }
+     },
+     "variants": {
+      "yard": "f04fgardenv1"
+     }
+    },
+    "baselineReproduced": true,
+    "compareWindow": {
+     "scene": "sc-garden",
+     "from": 27.5,
+     "to": 29.5
+    },
+    "diff": {
+     "meanAbsDiff": 10.23,
+     "changedPixelsPct": 30.17,
+     "size": [
+      1920,
+      1080
+     ]
+    }
+   },
+   "f04f-proof-b": {
+    "courtyardScenes": [
+     "sc-garden"
+    ],
+    "baseline": {
+     "ves": "285df88a8bc836d64886d46c00f540cbe5eab859781443c8038b189cef0f6ee3",
+     "window": {
+      "scene": "sc-garden",
+      "from": 27.5,
+      "to": 29.5,
+      "variants": null
+     }
+    },
+    "candidate": {
+     "ves": "df93413ac2132055abdc5ab39d1df1cab5952380a5ef3e51ea22ecda69ec6d6f",
+     "window": {
+      "scene": "sc-garden",
+      "from": 27.5,
+      "to": 29.5,
+      "variants": {
+       "yard": "f04fgardenv1"
+      }
+     },
+     "variants": {
+      "yard": "f04fgardenv1"
+     }
+    },
+    "baselineReproduced": true,
+    "compareWindow": {
+     "scene": "sc-garden",
+     "from": 27.5,
+     "to": 29.5
+    },
+    "diff": {
+     "meanAbsDiff": 10.21,
+     "changedPixelsPct": 30.14,
+     "size": [
+      1920,
+      1080
+     ]
+    }
+   },
+   "the-gift-run": {
+    "at": "2026-12-12T20:02:37.553Z",
+    "production": "the-gift-run",
+    "path": "CF04 job (clip)",
+    "scenes": [
+     "sc-pack:room",
+     "sc-leave:room",
+     "sc-path:courtyard",
+     "sc-branch:courtyard",
+     "sc-arrive:street",
+     "sc-knock:street",
+     "sc-handover:street",
+     "sc-joy:street"
+    ],
+    "courtyardScenes": [
+     "sc-path",
+     "sc-branch"
+    ],
+    "clip": {
+     "from": 25,
+     "to": 31
+    },
+    "profile": {
+     "id": "f04f-garden",
+     "version": 1,
+     "review": "draft"
+    },
+    "variant": "f04fgardenv1",
+    "jobs": {
+     "before": "c29d4cc7b90d94de-r4",
+     "after": "4dacd38d3c819df0-r4"
+    },
+    "diff": {
+     "meanAbsDiff": 4.49,
+     "changedPixelsPct": 3.56
+    }
+   }
+  }
+ },
+ "pinDemo": {
+  "at": "2026-12-12T19:59:10.241Z",
+  "production": "f04f-proof-a",
+  "scenes": [
+   "sc-garden"
+  ],
+  "steps": [
+   {
+    "step": "pinned v1",
+    "version": 1,
+    "variant": "f04fpindemov1",
+    "ves": "b2b817cae1bcce0b1bba39db44e2b12461bfd45cdb13a34bf7353ca899d3192b"
+   },
+   {
+    "step": "v2 exists, production still pinned v1 (no silent upgrade)",
+    "version": 1,
+    "variant": "f04fpindemov1",
+    "ves": "b2b817cae1bcce0b1bba39db44e2b12461bfd45cdb13a34bf7353ca899d3192b"
+   },
+   {
+    "step": "opt-in upgrade to v2",
+    "version": 2,
+    "variant": "f04fpindemov2",
+    "ves": "0c0431877ae112f56d2e9af0a3689f60bafd8df9a3c49d1bcaefb503a627df43"
+   },
+   {
+    "step": "rollback to v1",
+    "version": 1,
+    "variant": "f04fpindemov1",
+    "ves": "b2b817cae1bcce0b1bba39db44e2b12461bfd45cdb13a34bf7353ca899d3192b"
+   }
+  ],
+  "pinHistory": [
+   {
+    "from": null,
+    "to": "demo-record-v1",
+    "reason": "pin v1"
+   },
+   {
+    "from": "demo-record-v1",
+    "to": "demo-record-v2",
+    "reason": "opt-in upgrade"
+   },
+   {
+    "from": "demo-record-v2",
+    "to": "demo-record-v1",
+    "reason": "rollback"
+   }
+  ],
+  "approvedVersions": [
+   1,
+   2
+  ],
+  "checks": {
+   "approvedChangesOutput": true,
+   "pinStable": true,
+   "upgradeChanges": true,
+   "rollbackReproduces": true
+  }
+ },
+ "media": [
+  {
+   "file": "local/f04f/proof/f04f-proof-a-after.mp4",
+   "bytes": 2480378,
+   "sha256": "ddd2b7116847ffafdf3b809ebafc0f9e813aa0bf82bd52469b5e8a88607964a6"
+  },
+  {
+   "file": "local/f04f/proof/f04f-proof-a-after.png",
+   "bytes": 1787216,
+   "sha256": "a022f807e5c7433c4952d8915ed3f1c8f4813daae268085b3d5855419be727b3"
+  },
+  {
+   "file": "local/f04f/proof/f04f-proof-a-before.mp4",
+   "bytes": 2349072,
+   "sha256": "e76683df5a1db483e9552123c158e6bb2087c0d0bf9f0ea8f75b8ae29a50fdec"
+  },
+  {
+   "file": "local/f04f/proof/f04f-proof-a-before.png",
+   "bytes": 1751752,
+   "sha256": "f03868081d8e7732321ec5a0e6f53e41274964560b526648ee44dcdbbb06e7c4"
+  },
+  {
+   "file": "local/f04f/proof/f04f-proof-b-after.mp4",
+   "bytes": 2482688,
+   "sha256": "e2d0507712f9938ed9fd1ff709f4437b0dc31387414a61df233035ea078f44cf"
+  },
+  {
+   "file": "local/f04f/proof/f04f-proof-b-after.png",
+   "bytes": 1801611,
+   "sha256": "8789b7f306ad45cbe8f319a3ee1a8d2d7903431be4d743e765a4e5bea1b37dd2"
+  },
+  {
+   "file": "local/f04f/proof/f04f-proof-b-before.mp4",
+   "bytes": 2349331,
+   "sha256": "1699cfbf85123a6d8046081afca8a864c34e3aea996302aeeb888f3be3718d11"
+  },
+  {
+   "file": "local/f04f/proof/f04f-proof-b-before.png",
+   "bytes": 1755837,
+   "sha256": "f92855176f431060e2e6160ab6b2cf58227af147d9b1a2a0c321c8f4987d57f9"
+  },
+  {
+   "file": "local/f04f/proof/gift-after.mp4",
+   "bytes": 1739030,
+   "sha256": "afae882aa3bf9c88cbb697a21c31d0a9437a565301b9f84759ba1fad81133ff7"
+  },
+  {
+   "file": "local/f04f/proof/gift-after.png",
+   "bytes": 1518914,
+   "sha256": "6782c2df481258118345bc984aa27d44a425c727a11bd89e6b07222b99601619"
+  },
+  {
+   "file": "local/f04f/proof/gift-before.mp4",
+   "bytes": 1805301,
+   "sha256": "73c93dde3b8579305bd7a4cf6432780f9649cf2305ea39615ff534c8cdb6d0ef"
+  },
+  {
+   "file": "local/f04f/proof/gift-before.png",
+   "bytes": 1519875,
+   "sha256": "21a86f0f10a0551e1aeb15c7438d0930aeb058ea6f2a7d3d1a36834bfe03b5d3"
+  }
+ ]
+}

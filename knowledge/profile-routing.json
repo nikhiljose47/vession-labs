@@ -30,6 +30,11 @@
       "name": "No consumer",
       "consumer": "none",
       "appliesToWorld": null
+    },
+    "cf04-lowering": {
+      "name": "CF04 job lowering (build time)",
+      "consumer": "lessons/catalog/cf04-lower.mjs lowerProduction reads the scene fields; the plan it writes is baked and compiled by the CF04 job",
+      "appliesToWorld": null
     }
   },
   "params": {
@@ -334,6 +339,63 @@
       "route": "none",
       "status": "planned",
       "note": "Ground maps are 1K and foliage 512 so the courtyard model stays under the 20 MB limit; no profile control exists."
+    },
+    "door": {
+      "group": "objects",
+      "label": "Front door (opens or stays closed)",
+      "type": "enum",
+      "values": [
+        "opens",
+        "closed"
+      ],
+      "verified": "lowered spec of the-gift-run street scenes (apps/console/dev/f04f-gift-proof.mjs setup, F04F measurement 2026-12-13): closed removes the door frame and leaf objects (8 to 6) and changes the bake key",
+      "route": "cf04-lowering",
+      "status": "implemented"
+    },
+    "doorAngle": {
+      "group": "objects",
+      "label": "Door opening angle (degrees)",
+      "type": "number",
+      "min": 10,
+      "max": 110,
+      "default": 80,
+      "verified": "lowered spec of the-gift-run street scenes (apps/console/dev/f04f-gift-proof.mjs setup, F04F measurement 2026-12-13): 45 instead of 80 changes the door-leaf hinge keyframes, spec and bake key",
+      "route": "cf04-lowering",
+      "status": "implemented"
+    },
+    "parcelOpens": {
+      "group": "objects",
+      "label": "Parcel opens at the joy reaction",
+      "type": "enum",
+      "values": [
+        "yes",
+        "no"
+      ],
+      "verified": "lowered spec of the-gift-run street scenes (apps/console/dev/f04f-gift-proof.mjs setup, F04F measurement 2026-12-13): no removes the four flap objects (8 to 4) and changes the bake key",
+      "route": "cf04-lowering",
+      "status": "implemented"
+    },
+    "walkCurve": {
+      "group": "motion",
+      "label": "Curved walk (sideways bow, m)",
+      "type": "number",
+      "min": 0,
+      "max": 1.5,
+      "default": 0,
+      "verified": "lowered spec of the-gift-run street scenes (apps/console/dev/f04f-gift-proof.mjs setup, F04F measurement 2026-12-13): 0.8 turns the receiver walk into a curved path through a bowed midpoint and changes the bake key",
+      "route": "cf04-lowering",
+      "status": "implemented"
+    },
+    "ambienceDb": {
+      "group": "audio",
+      "label": "Ambience bed level (dB)",
+      "type": "number",
+      "min": -12,
+      "max": 6,
+      "default": 0,
+      "verified": "lowered spec of the-gift-run street scenes (apps/console/dev/f04f-gift-proof.mjs setup, F04F measurement 2026-12-13): -6 lowers the street ambience bed level in the sound plan; the bake is unchanged",
+      "route": "cf04-lowering",
+      "status": "implemented"
     }
   }
 }

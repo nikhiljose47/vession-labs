@@ -7,7 +7,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { clone, defaultInventory } from '../../../lessons/catalog/cf035-core.mjs';
 import { compileNative } from '../../../lessons/catalog/cf035-compile.mjs';
-import { draftProfile, pinProfile } from '../../../lessons/catalog/cf035-profiles.mjs';
+import { attachEvidence, draftProfile, eligible, pinProfile, reviewProfile } from '../../../lessons/catalog/cf035-profiles.mjs';
 import { readPins, setPin } from '../improve-hub.mjs';
 
 const id = process.argv[2] ?? 'f04f-proof-a', name = `c35-${id}`.slice(0, 36), store = mkdtempSync(join(tmpdir(), 'f04f-pin-'));
@@ -28,6 +28,12 @@ const compileAt = async (version) => {
   if (!c.ok) throw new Error(JSON.stringify(c.reasons));
   return { version, variant: c.variants?.yard ?? null, ves: createHash('sha256').update(readFileSync(`local/cf03/film/${name}-16x9.ves`)).digest('hex') };
 };
+// isolated approval: only inside the temp store, never the checkout's profile store or intelligence records
+for (const v of [1, 2]) { attachEvidence(store, P, v, { kind: 'note', text: 'demo evidence (isolated store)' }); const a = reviewProfile(store, P, v, 'approved', 'pin-demo'); if (!a.ok) throw new Error(a.reason); }
+const approvedVersions = eligible(store, 'environment').find((p) => p.id === P)?.versions.map((v) => v.version) ?? [];
+const unpinned = await compileNative(clone(base), inv);
+if (!unpinned.ok) throw new Error(JSON.stringify(unpinned.reasons));
+const baseVes = createHash('sha256').update(readFileSync(`local/cf03/film/${name}-16x9.ves`)).digest('hex');
 const steps = [];
 steps.push({ step: 'pinned v1', ...(await compileAt(1)) });
 steps.push({ step: 'v2 exists, production still pinned v1 (no silent upgrade)', ...(await compileAt(1)) });
@@ -39,7 +45,7 @@ setPin(store, id, 'environments', 'demo-record-v2', 'demo', 'opt-in upgrade');
 setPin(store, id, 'environments', 'demo-record-v1', 'demo', 'rollback');
 const result = {
   at: new Date().toISOString(), production: id, scenes, steps, pinHistory: readPins(store).history.map(({ from, to, reason }) => ({ from, to, reason })),
-  checks: { pinStable: steps[0].ves === steps[1].ves, upgradeChanges: steps[2].ves !== steps[0].ves, rollbackReproduces: steps[3].ves === steps[0].ves },
+  store, approvedVersions, checks: { approvedChangesOutput: steps[0].ves !== baseVes, pinStable: steps[0].ves === steps[1].ves, upgradeChanges: steps[2].ves !== steps[0].ves, rollbackReproduces: steps[3].ves === steps[0].ves },
 };
 mkdirSync('local/f04f', { recursive: true });
 writeFileSync('local/f04f/pin-demo.json', JSON.stringify(result, null, 1));

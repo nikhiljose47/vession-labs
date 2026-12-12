@@ -3,7 +3,7 @@
 // and the real-AI gate stays PARTIAL until the owner pastes a genuine reply.
 import { depDigest, FRAMINGS } from './cf035-core.mjs';
 
-const SCENES = [
+const SCENES_A = [
   // id, seq, purpose, seconds, location, world, cast, props, actions, wardrobe, holds
   ['sc-gift-idea', 'seq-home', 'Maya decides on a surprise gift for her friend Priya', 16, 'home', 'room', ['maya'], ['notebook'], ['search', 'notice'], 'student-default', {}],
   ['sc-making', 'seq-home', 'She writes a note and slips it into the gift', 18, 'home', 'room', ['maya'], ['notebook'], ['reach', 'grasp', 'lift'], 'student-default', { notebook: 'maya' }],
@@ -16,15 +16,25 @@ const SCENES = [
   ['sc-handover', 'seq-arrival', 'She hands the parcel to Priya', 18, 'friend-home', 'room', ['maya'], ['parcel'], ['hand-over'], 'student-default', { parcel: 'priya' }],
   ['sc-joy', 'seq-arrival', 'Priya opens it; both smile', 20, 'friend-home', 'room', ['maya'], ['parcel'], ['joy-reaction', 'look-around'], 'student-default', { parcel: 'priya' }],
 ];
-const SEQ = { 'seq-home': 'Maya prepares the gift', 'seq-journey': 'The journey, with one small obstacle', 'seq-arrival': 'The delivery and the reaction' };
+const SEQ_A = { 'seq-home': 'Maya prepares the gift', 'seq-journey': 'The journey, with one small obstacle', 'seq-arrival': 'The delivery and the reaction' };
 
+// CF04 sample: a 40 s street delivery (one world, two characters). Same capability catalogue; routed by brief.fixture.
+const SCENES_S = [
+  ['sc-arrive', 'seq-street', 'Maya carries the parcel along the street to the door', 12, 'street', 'street', ['maya', 'priya'], ['parcel'], ['arrive'], 'student-default', { parcel: 'maya' }],
+  ['sc-knock', 'seq-street', 'She stops at the door and knocks three times', 8, 'street', 'street', ['maya', 'priya'], ['parcel'], ['knock'], 'student-default', { parcel: 'maya' }],
+  ['sc-handover', 'seq-street', 'Priya comes up the street and Maya hands her the parcel', 10, 'street', 'street', ['maya', 'priya'], ['parcel'], ['hand-over'], 'student-default', { parcel: 'priya' }],
+  ['sc-joy', 'seq-street', 'Both of them are delighted', 10, 'street', 'street', ['maya', 'priya'], ['parcel'], ['joy-reaction'], 'student-default', { parcel: 'priya' }],
+];
+const SEQ_S = { 'seq-street': 'Maya delivers a parcel to her friend Priya' };
+let SCENES = SCENES_A, SEQ = SEQ_A;
 export function fixtureReply(d, inv, stage) {
+  [SCENES, SEQ] = d.brief?.fixture === 'street-short' ? [SCENES_S, SEQ_S] : [SCENES_A, SEQ_A];
   if (stage === 1) {
     const seqs = Object.keys(SEQ).map((id) => ({ id, goal: SEQ[id], scenes: SCENES.filter((s) => s[1] === id).map((s) => ({ id: s[0], purpose: s[2], seconds: s[3], location: s[4] })) }));
     return JSON.stringify({ schemaVersion: 1, productionId: d.productionId, baseRevision: d.revision, stage: 1, targetIds: [], dependencyDigest: depDigest(d, 1), proposals: [{
-      title: 'A Special Delivery', synopsis: 'Maya prepares a surprise gift, carries it across a garden and a street, and delivers it to her friend.',
-      script: 'Maya wants to surprise her friend Priya. She writes a note, packs the gift into a parcel, and sets out. In the garden a fallen branch blocks the path; she steps over it, careful with the parcel. At Priya\'s door she knocks, hands over the parcel, and Priya opens it. Both of them smile.',
-      characters: [{ id: 'maya', name: 'Maya', role: 'traveller' }, { id: 'priya', name: 'Priya', role: 'friend (not yet modelled)' }], beats: ['decision', 'preparation', 'departure', 'obstacle', 'arrival', 'emotional payoff'], sequences: seqs }] });
+      ...(d.brief?.fixture === 'street-short' ? { title: 'The Parcel at the Door', synopsis: 'Maya carries a parcel along the street, knocks, and hands it to her friend Priya.' } : { title: 'A Special Delivery', synopsis: 'Maya prepares a surprise gift, carries it across a garden and a street, and delivers it to her friend.' }),
+      script: d.brief?.fixture === 'street-short' ? 'Maya walks along the street with a parcel for her friend Priya. At the door she knocks three times. Priya walks up, Maya hands her the parcel, and both of them smile.' : 'Maya wants to surprise her friend Priya. She writes a note, packs the gift into a parcel, and sets out. In the garden a fallen branch blocks the path; she steps over it, careful with the parcel. At Priya\'s door she knocks, hands over the parcel, and Priya opens it. Both of them smile.',
+      characters: [{ id: 'maya', name: 'Maya', role: 'traveller' }, { id: 'priya', name: 'Priya', role: 'friend' }], beats: ['decision', 'preparation', 'departure', 'obstacle', 'arrival', 'emotional payoff'], sequences: seqs }] });
   }
   if (stage === 2) return JSON.stringify({ schemaVersion: 1, productionId: d.productionId, baseRevision: d.revision, stage: 2, targetIds: d.scenes.map((s) => s.id), dependencyDigest: depDigest(d, 2),
     proposals: d.scenes.map((s) => { const f = SCENES.find((x) => x[0] === s.id); return f ? { sceneId: s.id, world: f[5], cast: f[6], props: f[7], actions: f[8], wardrobe: { maya: f[9] }, holds: f[10], changes: f[0] === 'sc-handover' ? [{ kind: 'ownership', what: 'parcel', to: 'priya' }] : [], look: f[5] === 'courtyard' ? 'natural-overcast' : 'warm-illustrated', ambience: f[5] === 'courtyard' ? 'garden birds' : f[5] === 'street' ? 'street air' : 'room tone', unmet: [] } : null; }).filter(Boolean) });

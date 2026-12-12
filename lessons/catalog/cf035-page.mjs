@@ -46,7 +46,7 @@ function draw() {
     el('ol', { class: 'steps', 'aria-label': 'Stages' }, [1, 2, 3, 4].map((n) => el('li', {}, el('button', { 'aria-current': n === stage ? 'step' : false, onclick: () => setStage(n) }, el('strong', {}, n + '. ' + S.stages[n].name), el('br'), badge(S.stages[n].status))))),
     S.impacted.length ? el('div', { class: 'card' }, el('strong', {}, 'Needs update: '), S.impacted.map((i) => i.stage + ' ' + i.name).join(', '), el('div', { class: 'small mut' }, 'An earlier stage changed. Earlier accepted work is kept; copy a fresh prompt for these stages.')) : null,
     stagePanel()].filter(Boolean));
-  right.replaceChildren(overview(), tree(), inspector(), profilesPanel(), exchangesPanel());
+  right.replaceChildren(overview(), videoPanel(), tree(), inspector(), profilesPanel(), exchangesPanel());
 }
 
 function stagePanel() {
@@ -139,6 +139,29 @@ function profilesPanel() {
 function exchangesPanel() {
   const ex = S.exchanges, count = (k) => ex.filter((e) => e.kind === k).length;
   return el('div', { class: 'card' }, el('h2', {}, 'Exchanges so far'), el('div', { class: 'small' }, 'Prompts copied: ' + count('prompt') + ' · replies accepted: ' + count('accepted') + ' · rejected pastes: ' + count('rejected') + ' · scoped patch prompts: ' + count('patch-prompt') + ' · manual approvals: ' + count('manual')), el('div', { class: 'small mut' }, 'Accepted replies marked fixture were sample text, not an external AI.'), el('details', {}, el('summary', {}, 'Recent changes'), el('ul', {}, S.log.map((l) => el('li', {}, 'r' + l.revision + ' ' + l.what)))));
+}
+
+let JOB = null, jobTimer = null;
+const c04 = async (path, body) => { const r = await fetch('/api/c04/' + path, body ? { method: 'POST', body: JSON.stringify(body) } : {}); return r.json(); };
+async function jobPoll() { JOB = await c04('status?id=' + encodeURIComponent(id)); const box = $('#jobbox'); if (box) fillJob(box); clearTimeout(jobTimer); if (JOB && JOB.running) jobTimer = setTimeout(jobPoll, 3000); }
+function fillJob(box) {
+  if (!JOB || JOB.none) { box.textContent = 'No video job yet for this project.'; return; }
+  const rows = [el('div', { class: 'small' }, 'Job ' + JOB.jobId + ' · revision ' + JOB.revision + (JOB.stale ? ' · STALE (project is at revision ' + JOB.current + ')' : '') + ' · ' + JOB.kind)];
+  rows.push(el('div', { class: 'small' }, 'Stages: ' + JOB.stages.map((x) => (x === JOB.stage ? '[' + x + ']' : x)).join(' > ') + (JOB.cached === true ? ' · bake reused from cache' : JOB.cached === false ? ' · bake computed' : '')));
+  if (JOB.running) rows.push(el('div', { class: 'small' }, 'Running: ' + JOB.stage + (JOB.frames ? ' (' + JOB.frames + ' frames to bake)' : '') + '. ' + JOB.note));
+  if (JOB.error) rows.push(el('div', { class: 'diag' }, JOB.error));
+  if (JOB.diagnostics) JOB.diagnostics.forEach((x) => rows.push(el('div', { class: 'diag' }, x)));
+  if (JOB.done && JOB.ok && JOB.previewName) rows.push(el('div', { class: 'small' }, el('a', { href: '/native.html?film=' + JOB.previewName + '&profile=street', target: '_blank' }, 'Open native preview (play, seek, restart)')));
+  if (JOB.video) rows.push(el('div', { class: 'small' }, el('a', { href: JOB.video, target: '_blank' }, 'Open 1080p MP4'), ' · ', el('a', { href: JOB.video, download: id + '.mp4' }, 'download')));
+  if (JOB.metrics) rows.push(el('div', { class: 'small mut' }, 'Measured in the baker: ' + JSON.stringify(JOB.metrics.penetrationMm) + ' mm penetration, foot slip ' + JOB.metrics.footSlipMm + ' mm.'));
+  box.replaceChildren(...rows);
+}
+function videoPanel() {
+  const start = async (kind) => { const r = await c04('start', { id, kind, revision: S.revision }); if (!r.ok) { JOB = { diagnostics: r.reasons, stages: [], none: false, jobId: '-', revision: S.revision, kind }; fillJob($('#jobbox')); return; } jobPoll(); };
+  const box = el('div', { id: 'jobbox', class: 'small mut' }, 'Checking…');
+  setTimeout(jobPoll, 0);
+  return el('div', { class: 'card' }, el('h2', {}, 'Get video'), el('p', { class: 'small mut' }, 'Local authoring only. Runs the motion baker, composes and compiles the native lesson, then exports 1080p H.264. Supported today: one street world, two characters, a parcel delivery (arrive, knock, hand-over, joy). Anything else is refused with the reason; nothing is substituted. Silent: no audio yet.'),
+    el('div', { class: 'row' }, el('button', { onclick: () => start('preview') }, 'Build native preview'), el('button', { onclick: () => start('export') }, 'Export 1080p MP4'), el('button', { onclick: async () => { await c04('cancel', { id }); jobPoll(); } }, 'Cancel')), box);
 }
 async function poll() { const r = await api('export-state'); $('#estate') && ($('#estate').textContent = r.text); if (r.running) setTimeout(poll, 4000); else if (r.file && r.ok) $('#estate')?.replaceChildren(el('a', { href: r.file, target: '_blank' }, 'Download 1080p MP4')); }
 refresh();

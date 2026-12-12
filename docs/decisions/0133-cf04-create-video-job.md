@@ -1,0 +1,7 @@
+# 0133 - CF04-A: Create runs the motion baker and exports video (experimental, PARTIAL)
+
+Status: accepted for experimental use, 2026-12-12. No wire, opcode, palette, golden or schema change; no new renderer, clock or database.
+
+**What.** `cf04-lower.mjs` lowers a CF03.5 production to baker plan data using a trusted anchor table (street only: courier, receiver, door, parcel). The production's text never supplies coordinates. `cf04-job.mjs` (local authoring server, 127.0.0.1) starts one typed operation, preview or export, as a child process `cf04-run.mjs` over a job directory it wrote; stages are validate, resolve, bake, compose, compile, preview-ready, export, finished. Bakes are cached under `local/cf04/cache/<key>`; the key covers the plan, baker version and asset hashes (camera edits reuse it). Output is renamed into place only on success; a job whose revision is no longer the project's revision is not published; files are served only by validated project/job id and a fixed name list. Reuses the CF03.5 baker, assembler, compiler and exporter.
+
+**Limits / NOT RUN.** One street world, two characters, one parcel; courtyard/room/multi-world, door opening and audio are refused or absent. Hand penetration 38.7 mm on the proof exceeds the CF04 target and is for F04B. Cancel was not exercised against a running bake. No real external AI reply; human review NOT RUN. Public player cannot run a job.

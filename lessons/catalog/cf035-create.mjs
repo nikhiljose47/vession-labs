@@ -8,6 +8,8 @@ import { spawn } from 'node:child_process';
 import { compileNative } from './cf035-compile.mjs';
 import { createPage } from './cf035-page.mjs';
 import { fixtureReply } from './cf035-fixtures.mjs';
+import { bindLive, cancelJob, jobFile, jobFor, startJob } from './cf04-job.mjs';
+import { copyFileSync, createReadStream, statSync } from 'node:fs';
 
 const ROOT = (r) => (r.startsWith('/') || /^[A-Za-z]:/.test(r) ? r : join(process.cwd(), r));
 const DIR = () => ROOT('local/cf035/project');
@@ -66,6 +68,7 @@ export async function handleCreate(req, res, url, helpers) {
   const { json, send, readBody } = helpers;
   const path = url.pathname;
   if (req.method === 'GET' && (path === '/create' || path === '/create/')) { send(res, 200, 'text/html; charset=utf-8', createPage()); return true; }
+  if (path.startsWith('/api/c04/')) return handleC04(req, res, url, path.slice(9), helpers);
   if (!path.startsWith('/api/c35/')) return false;
   const route = path.slice('/api/c35/'.length);
   if (req.method === 'GET') {
@@ -219,3 +222,40 @@ export async function handleCreate(req, res, url, helpers) {
   }
 }
 export { eligible, getProfile, allShots };
+
+/** CF04 job API: start / status / cancel / file. Local authoring server only (127.0.0.1); the public player never calls it. */
+async function handleC04(req, res, url, route, { json, send, readBody }) {
+  if (req.method === 'GET' && route === 'status') {
+    const id = url.searchParams.get('id'), j = jobFor(id ?? '');
+    if (!j) return json(res, 200, { none: true }), true;
+    const p = load(id);
+    if (j.done && j.ok && j.previewFilm && !j.published) { // publish the preview into the review folder under a fixed name (native.html reads there)
+      const base = j.previewFilm.split('\\').join('/'), name = `c04-${id}`.slice(0, 36), dir = ROOT('local/cf03/film');
+      mkdirSync(dir, { recursive: true });
+      for (const [a, b] of [['.json', `${name}-16x9.json`], ['.ves', `${name}-16x9.ves`], ['.manifest.json', `${name}-16x9.manifest.json`]]) copyFileSync(ROOT(`${base}${a}`), join(dir, b));
+      j.published = true; j.previewName = `${name}-16x9`;
+    }
+    return json(res, 200, { ...j, current: p?.present.revision ?? null, stale: p ? p.present.revision !== j.revision : null }), true;
+  }
+  if (req.method === 'GET' && route === 'file') {
+    const f = jobFile(url.searchParams.get('project'), url.searchParams.get('job'), url.searchParams.get('name'));
+    if (!f) return send(res, 404, 'text/plain', 'no'), true;
+    const size = statSync(f).size, m = /^bytes=(\d*)-(\d*)$/.exec(req.headers.range ?? '');
+    const a = m && m[1] ? Number(m[1]) : 0, b = m && m[2] ? Math.min(size - 1, Number(m[2])) : size - 1;
+    res.writeHead(m ? 206 : 200, { 'Content-Type': f.endsWith('.mp4') ? 'video/mp4' : 'application/octet-stream', 'Accept-Ranges': 'bytes', 'Content-Length': b - a + 1, ...(m ? { 'Content-Range': `bytes ${a}-${b}/${size}` } : {}) });
+    createReadStream(f, { start: a, end: b }).pipe(res); return true;
+  }
+  if (req.method !== 'POST') return json(res, 405, { error: 'GET or POST only' }), true;
+  let body = {}; try { body = JSON.parse((await readBody(req)) || '{}'); } catch { return json(res, 400, { error: 'bad json' }), true; }
+  const p = load(body.id);
+  if (!p) return json(res, 404, { error: 'unknown project' }), true;
+  if (route === 'cancel') return json(res, 200, { ok: cancelJob(p.name) }), true;
+  if (route === 'start') {
+    const kind = body.kind === 'export' ? 'export' : 'preview';
+    if (body.revision !== undefined && Number(body.revision) !== p.present.revision) return json(res, 200, { ok: false, reasons: [`The project is at revision ${p.present.revision}, not ${body.revision}. Reload and try again.`] }), true;
+    const r = startJob(p, kind, inventory());
+    if (r.ok) bindLive(p.name, () => load(p.name)?.present.revision);
+    return json(res, 200, r), true;
+  }
+  return json(res, 404, { error: 'unknown endpoint' }), true;
+}

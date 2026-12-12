@@ -75,12 +75,12 @@ document.getElementById('state').textContent = lesson.scenes.length + ' native s
 </script>`;
 }
 
-const SURF = new Proxy({ garden: 'local/cf03/garden', flat: 'local/cf02/flat' }, { get: (t, k) => t[k] ?? (/^garden-[a-z0-9]{1,30}$/.test(String(k)) ? `local/cf03/${String(k)}` : undefined) });
+const SURF = new Proxy({ garden: 'local/cf03/garden', flat: 'local/cf02/flat', street: 'local/cf02/surfaces' }, { get: (t, k) => t[k] ?? (/^garden-[a-z0-9]{1,30}$/.test(String(k)) ? `local/cf03/${String(k)}` : undefined) });
 const server = createServer(async (req, res) => {
   try {
     const url = new URL(req.url ?? '/', 'http://127.0.0.1');
     const p = decodeURIComponent(url.pathname);
-    if (p === '/create' || p === '/create/' || p.startsWith('/api/c35/')) { if (await handleCreate(req, res, url, { json, send, readBody })) return; }
+    if (p === '/create' || p === '/create/' || p.startsWith('/api/c35/') || p.startsWith('/api/c04/')) { if (await handleCreate(req, res, url, { json, send, readBody })) return; }
     if (req.method === 'POST' || p.startsWith('/api/')) {
       if (req.method === 'GET' && p === '/api/state') return json(res, 200, state());
       if (req.method === 'GET' && p === '/api/export') return json(res, 200, exportState);
@@ -131,7 +131,7 @@ const server = createServer(async (req, res) => {
       const f = e && root(`local/cf03/assets/${e.sha256}`);
       return f && /^[0-9a-f]{64}$/.test(e.sha256) && existsSync(f) ? send(res, 200, 'application/octet-stream', readFileSync(f)) : send(res, 404, 'text/plain', 'no');
     }
-    const sf = /^\/surfaces\/(garden(?:-[a-z0-9]{1,30})?|flat)\/([A-Za-z0-9_-]{1,60}\.(?:json|hdr|jpg|png))$/.exec(p);
+    const sf = /^\/surfaces\/(garden(?:-[a-z0-9]{1,30})?|flat|street)\/([A-Za-z0-9_-]{1,60}\.(?:json|hdr|jpg|png))$/.exec(p);
     if (sf) { const f = join(root(SURF[sf[1]]), sf[2]); return existsSync(f) ? send(res, 200, 'application/octet-stream', readFileSync(f)) : send(res, 404, 'text/plain', 'no'); }
     if (/^\/(packages\/(protocol|codec|runtime|player|gpu3d)\/dist\/[A-Za-z0-9_./-]+\.m?js|node_modules\/(katex\/dist\/katex\.mjs|@dimforge\/rapier3d-deterministic-compat\/dist\/rapier\.mjs|meshoptimizer\/meshopt_decoder\.module\.js|three\/(build|examples\/jsm)\/[A-Za-z0-9_./-]+\.(js|wasm)))$/.test(p)) {
       const f = resolve(root('.'), p.slice(1));

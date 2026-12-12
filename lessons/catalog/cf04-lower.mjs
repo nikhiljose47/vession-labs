@@ -8,6 +8,7 @@
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { MAYA_SHA, PRIYA_SHA } from './cf035-delivery-plan.mjs';
+import { doorSegments, flapSegments } from './cf04-factory.mjs';
 import { fitCamera } from './cf035-compile.mjs';
 
 export const BAKER_VERSION = 'cf035-motion@2026-12-12e';
@@ -22,7 +23,7 @@ const SAFE = /^[a-z][a-z0-9-]{0,38}$/;
 const BOX = { w: 0.30, d: 0.22, h: 0.14 }, CARRY = [0, 0.2, 0.27], RECV = [0, 0.18, 0.40];
 /** Anchors per world, in that world's own coordinates (metres, +Y up), from the reviewed CF03.5 choreography. */
 export const ANCHORS = {
-  street: { door: [6.27, 1.35, -1.5], courier: { start: [5.1, -12.0], at: [5.75, -1.5] }, receiverX: 5.15, receiverStop: -2.3, camX: [1.2, 4.5], camZ: [-9, 0.7] },
+  street: { door: [6.18, 1.35, -1.5], courier: { start: [5.1, -12.0], at: [5.75, -1.5] }, receiverX: 5.15, receiverStop: -2.3, camX: [1.2, 4.5], camZ: [-9, 0.7] },
   room: { enter: [1.6, 2.0], desk: [0.05, -0.47], deskTop: [-0.12, 0.83, -0.1], exit: [[0.85, -0.5], [0.85, 1.9]] },
   courtyard: { y: -0.5, gap: 8.5, after: 14.2, branch: { id: 'branch', x0: 10.94, x1: 11.06, z0: -1.6, z1: 0.6, h: 0.107, box: { w: 0.123, d: 2.2, h: 0.107 }, pos: [11, 0.0535, -0.5] } },
 };
@@ -85,7 +86,7 @@ function camera(h, world, who, moves) {
 export function lowerProduction(d, inv) {
   const R = [];
   if (!d.scenes.length) return { ok: false, reasons: ['No scenes: complete stages 1-3 first.'] };
-  let t = 0; const segs = [];
+  let t = 0; const segs = []; const art = {};
   for (const s of d.scenes) {
     const w = ACTIONS[s.world] ? s.world : null;
     if (!w) { R.push(`scene ${s.id}: world ${s.world} cannot be built by Create yet (supported: ${Object.keys(ACTIONS).join(', ')})`); continue; }
@@ -100,6 +101,7 @@ export function lowerProduction(d, inv) {
     }
     (s.cast ?? []).forEach((c) => seg.cast.add(c));
     if (typeof s.ambienceDb === 'number') (seg.amb ??= []).push(s.ambienceDb);
+    for (const k of ['door', 'doorAngle', 'parcelOpens', 'walkCurve']) if (s[k] !== undefined) seg[k] = s[k];
     seg.scenes.push({ id: s.id, shots: rows }); t = rows.at(-1)?.t1 ?? t; seg.t1 = t;
   }
   const S = +t.toFixed(2);
@@ -121,6 +123,9 @@ export function lowerProduction(d, inv) {
   const beds = [], cues = [], pending = [];
   const stand = (id, t0, t1, at, heading, turn) => { if (t1 > t0 + 1e-6) tracks[id].move.push({ t0, t1, kind: 'stand', at, heading, ...(turn !== undefined ? { turn } : {}) }); };
   const walk = (id, t0, t1, path) => tracks[id].move.push({ t0, t1, kind: 'walk', path });
+  // a bowed walk (typed edit scene.walkCurve, metres): the mid-point moves sideways (towards -x, away from facades) and the
+  // baker follows a Catmull-Rom curve through the points
+  const walkBowed = (id, t0, t1, [a, b], bow) => { if (!(bow > 0)) return walk(id, t0, t1, [a, b]); const m = [(a[0] + b[0]) / 2 - bow, (a[1] + b[1]) / 2]; tracks[id].move.push({ t0, t1, kind: 'walk', path: [a, m, b], curve: true }); };
 
   for (const g of segs) {
     const W = win(g.shots, WALK), a = g.t0, b = g.t1, len = b - a;
@@ -188,6 +193,8 @@ export function lowerProduction(d, inv) {
       beds.push({ id: `${g.key}-street`, ...SOUND.street, level: SOUND.street.level + ambDb(g), start: a, end: b + 1, fadeIn: 2, fadeOut: 2 });
       // one recorded knock phrase (three raps) on the knock gesture's first beat
       if (K) cues.push({ id: `${g.key}-knock`, ...SOUND.knock, at: +(kt0 + 0.5 + 0.5 * (kt1 - kt0 - 1) / 3).toFixed(2), align: 'peak' });
+      if (K && g.door !== 'closed') art.door = { at: [6.20, 0.15, -1.5], opensAt: kt1 - 0.3, angle: g.doorAngle ?? 80 };
+      if (J && receiver && g.parcelOpens !== 'no') art.parcelOpenAt = J[0] + 0.6;
       if (K) tracks[courier].gestures.push({ kind: 'knock', t0: kt0 + 0.5, t1: kt1 - 0.5, hand: 'R', at: door, normal: [-1, 0, 0], count: 3 });
       tracks[courier].looks.push({ t0: Math.max(a, walkEnd - 1), t1: K ? kt1 : b, at: [door[0], 1.4, door[2]] });
       const grip = (t0, t1, hand) => tracks[courier].grips.push({ t0, t1, hand, object: 'parcel', mode: 'sides', ramp: hand === 'L' ? 0.5 : 0.8 });
@@ -197,7 +204,7 @@ export function lowerProduction(d, inv) {
         handoverAt = th;
         cues.push({ id: `${g.key}-take-handling`, ...SOUND.carry, from: 74.8, at: th - 0.3, align: 'peak' }, { id: `${g.key}-take-touch`, ...SOUND.cover, level: -14, at: th, align: 'peak' }, { id: `${g.key}-take-paper`, ...SOUND.paper, level: -14, at: th + 0.05, align: 'peak' });
         const rWalk0 = Math.max(a + 0.5, kt0 + 0.5 * (kt1 - kt0)), rWalk1 = Math.max(rWalk0 + 4, th - 1.5), rDur = rWalk1 - rWalk0, rStart = Math.min(14, 0.95 * rDur) + Math.abs(A.receiverStop);
-        stand(receiver, a, rWalk0, [A.receiverX, -rStart], 0, 0.01); walk(receiver, rWalk0, rWalk1, [[A.receiverX, -rStart], [A.receiverX, A.receiverStop]]); stand(receiver, rWalk1, b + 1, [A.receiverX, A.receiverStop], 0);
+        stand(receiver, a, rWalk0, [A.receiverX, -rStart], 0, 0.01); walkBowed(receiver, rWalk0, rWalk1, [[A.receiverX, -rStart], [A.receiverX, A.receiverStop]], g.walkCurve); stand(receiver, rWalk1, b + 1, [A.receiverX, A.receiverStop], 0);
         tracks[receiver].grips.push({ t0: th - 1.5, t1: b + 1, hand: 'both', object: 'parcel', mode: 'support', ramp: 0.8 });
         tracks[receiver].looks.push({ t0: rWalk1, t1: b, actor: courier }); show[receiver] = Math.max(a, rWalk0 - 0.2);
         tracks[courier].looks.push({ t0: kt1 + 0.5, t1: b, actor: receiver });
@@ -225,6 +232,17 @@ export function lowerProduction(d, inv) {
   else segments.push({ t0: carryFrom, t1: carryTo, kind: 'rel', actor: courier, offset: CARRY, ...(segments.length ? { blend: 1.2 } : {}) });
   if (handoverAt !== null) segments.push({ t0: carryTo, t1: S + 1, kind: 'rel', actor: receiver, offset: RECV, yaw: PI, blend: 2.4 });
   const objects = { parcel: { box: BOX, segments } };
+  // articulated props (cf04-factory): the street door (frame fixed, leaf hinged) and an opening carton (body + four flaps)
+  const propIds = [], propAssets = {};
+  if (art.door) {
+    const dz = doorSegments({ at: art.door.at, yaw: PI / 2, hinge: 'left', opens: 'in', sequence: [[0, 0], [art.door.opensAt, art.door.angle]], t1: S + 1 });
+    objects['door-frame'] = { box: { w: 1.13, d: 0.12, h: 2.29 }, segments: dz.frame }; objects['door-leaf'] = { box: { w: 0.95, d: 0.045, h: 2.2 }, segments: dz.leaf };
+    propIds.push('door-frame', 'door-leaf'); Object.assign(propAssets, { 'door-frame': { asset: 'door-frame', alt: 'the front door frame' }, 'door-leaf': { asset: 'door-leaf', alt: 'the front door' } });
+  }
+  if (art.parcelOpenAt != null) {
+    const fl = flapSegments({ parent: 'parcel', box: BOX, sequence: [[0, 0], [art.parcelOpenAt, 215]], t1: S + 1 });
+    for (const [k, segs] of Object.entries(fl)) { objects[`flap-${k}`] = { box: { w: 0.3, d: 0.11, h: 0.004 }, segments: segs }; propIds.push(`flap-${k}`); propAssets[`flap-${k}`] = { asset: k === 'left' || k === 'right' ? 'parcel-open-flap-lr' : 'parcel-open-flap-fb', alt: `the parcel's ${k} flap` }; }
+  }
   if (obstacle) objects.branch = { box: obstacle.box, segments: [{ t0: 0, t1: S + 1, kind: 'fixed', pos: obstacle.pos, yaw: 0 }] };
 
   // actor clips: one baked clip per stretch where the actor is present, split at world boundaries, under 115 s
@@ -234,12 +252,12 @@ export function lowerProduction(d, inv) {
     clips[id] = merged;
   }
   const plan = { fps: 30, seconds: S, obstacles: obstacle ? [{ id: obstacle.id, x0: obstacle.x0, x1: obstacle.x1, z0: obstacle.z0, z1: obstacle.z1, h: obstacle.h }] : [], actors: Object.fromEntries(cast.map((c) => [c, { rigSha: SHAS[c], clips: clips[c] }])), objects, tracks };
-  const worlds = segs.map((g) => ({ key: g.key, id: g.world, t0: g.t0, t1: g.t1, actors: cast.filter((c) => g.cast.has(c)), objects: ['parcel', ...(g.world === 'courtyard' && obstacle ? ['branch'] : [])], ...(g.world === 'courtyard' && pinnedVariant(d, g) ? { variant: pinnedVariant(d, g) } : {}), ...(receiver && g.cast.has(receiver) && show[receiver] != null ? { show: { [receiver]: show[receiver] } } : {}) }));
+  const worlds = segs.map((g) => ({ key: g.key, id: g.world, t0: g.t0, t1: g.t1, actors: cast.filter((c) => g.cast.has(c)), objects: ['parcel', ...(g.world === 'courtyard' && obstacle ? ['branch'] : []), ...(g.world === 'street' ? propIds : [])], ...(g.world === 'courtyard' && pinnedVariant(d, g) ? { variant: pinnedVariant(d, g) } : {}), ...(receiver && g.cast.has(receiver) && show[receiver] != null ? { show: { [receiver]: show[receiver] } } : {}) }));
   const movesOf = Object.fromEntries(cast.map((c) => [c, tracks[c].move]));
   const holder = (tt) => (handoverAt !== null && tt >= handoverAt + 2 ? receiver : courier);
   const scenes = segs.flatMap((g) => g.scenes.map((sc) => ({ id: sc.id, world: g.key, shots: sc.shots.map((h) => [h.id, h.t0, h.t1, camera(h, g.world, h.subject === 'parcel' ? holder(h.t0) : cast.includes(h.subject) && g.cast.has(h.subject) ? h.subject : courier, movesOf)]) })));
-  const spec = { id: d.productionId.slice(0, 30), title: d.title.slice(0, 80), seconds: S, plan, actors: Object.fromEntries(cast.map((c) => [c, { alt: ALT[c] }])), objects: { parcel: { asset: 'parcel-m', alt: 'a taped cardboard parcel' }, ...(obstacle ? { branch: { asset: 'branch-m', alt: 'a fallen branch' } } : {}) }, worlds, scenes, sound: { beds, cues, pending, footsteps: 'from baked foot contacts; no footstep recording in the library yet' } };
-  const bakeKey = digest({ plan, baker: BAKER_VERSION, parcel: 'parcel-m', rigs: cast.map((c) => SHAS[c]) });
+  const spec = { id: d.productionId.slice(0, 30), title: d.title.slice(0, 80), seconds: S, plan, actors: Object.fromEntries(cast.map((c) => [c, { alt: ALT[c] }])), objects: { parcel: art.parcelOpenAt != null ? { asset: 'parcel-open-body', alt: 'a cardboard parcel that opens' } : { asset: 'parcel-m', alt: 'a taped cardboard parcel' }, ...propAssets, ...(obstacle ? { branch: { asset: 'branch-m', alt: 'a fallen branch' } } : {}) }, worlds, scenes, sound: { beds, cues, pending, footsteps: 'from baked foot contacts; no footstep recording in the library yet' } };
+  const bakeKey = digest({ plan, baker: BAKER_VERSION, parcel: art.parcelOpenAt != null ? 'parcel-open' : 'parcel-m', props: propIds, rigs: cast.map((c) => SHAS[c]) });
   return { ok: true, spec, seconds: S, bakeKey, specKey: digest(spec), roles: { courier, receiver }, segments: segs.map((g) => ({ key: g.key, world: g.world, t0: g.t0, t1: g.t1 })) };
 }
 /** A courtyard scene may pin an approved environment profile (CF03.5 profiles); the tag is what the courtyard builder produced for it. */

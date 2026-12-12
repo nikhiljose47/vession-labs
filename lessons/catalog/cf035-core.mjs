@@ -317,6 +317,11 @@ const SET = {
   'scene.look': (d, t, v) => (sceneOf(d, t).look = str(v, 40)),
   'scene.ambience': (d, t, v) => (sceneOf(d, t).ambience = str(v, 80)),
   'scene.ambienceDb': (d, t, v) => { const n = Number(v); if (!(n >= -12 && n <= 6)) throw new Error('ambience level is -12..+6 dB'); return (sceneOf(d, t).ambienceDb = Math.round(n * 2) / 2); },
+  // CF04 articulated props and paths (street door, parcel flaps, curved arrival); read by cf04-lower, any production
+  'scene.door': (d, t, v) => { if (!['opens', 'closed'].includes(v)) throw new Error('door is opens/closed'); return (sceneOf(d, t).door = v); },
+  'scene.doorAngle': (d, t, v) => { const n = Number(v); if (!(n >= 10 && n <= 110)) throw new Error('door angle is 10..110 degrees'); return (sceneOf(d, t).doorAngle = Math.round(n)); },
+  'scene.parcelOpens': (d, t, v) => { if (!['yes', 'no'].includes(String(v))) throw new Error('parcel opening is yes/no'); return (sceneOf(d, t).parcelOpens = String(v)); },
+  'scene.walkCurve': (d, t, v) => { const n = Number(v); if (!(n >= 0 && n <= 1.5)) throw new Error('walk curve is 0..1.5 m of sideways bow'); return (sceneOf(d, t).walkCurve = Math.round(n * 10) / 10); },
   'scene.time': (d, t, v) => (sceneOf(d, t).time = str(v, 40)),
   'scene.weather': (d, t, v) => (sceneOf(d, t).weather = str(v, 40)),
   'scene.wardrobe': (d, t, v) => { const [who, what] = String(v).split('='); (sceneOf(d, t).wardrobe ??= {})[str(who, 40)] = str(what, 60); return v; },

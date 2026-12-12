@@ -23,3 +23,13 @@ Status: accepted for experimental use, 2026-12-12. No wire, opcode, palette, gol
 **Measured.** Bake test: 0 mm penetration, 0 mm foot slip. The-gift-run room clip (0-8 s): 7/7 contacts sounded, mix -16.1 LUFS, peak -1.5 dBFS; peak-to-contact offsets -119..+75 ms (window overlaps neighbouring steps; not a sync proof). Street clip: exported -19.2 LUFS, true peak -1.5 dBTP (clip of a mix levelled over the whole film).
 
 **Limits / NOT RUN.** No outfit (pack awaited), so Priya is an underwear base mesh. Hinge has no separable door-leaf or parcel-flap model: nothing visibly opens. Curved walk not used by a production or seen. F04E creative controls not started. Garden-footstep clip, full-film export, human visual/listening review, `npm run check`: NOT RUN.
+
+## Addendum CF04-C/D/E props and controls (2026-12-13, experimental)
+
+**What changed.** `cf04-factory.mjs` builds articulated props from parameters (no downloaded media): a door (frame with a dark recess, leaf with handles; width, height, thickness, materials, hinge side, in/out, keyframed angles) and an open-top carton (body + four flaps; dimensions, materials, open/close keyframes, side flaps first). The baker gains keyframed `hinge` angles and an `attached` segment (a part hinged to a parent object; pose = parent pose + Ry(yaw)·Rx(pitch) offsets); poses carry `pitch`, written as the existing ROTATE track's x component. Object manifests may carry exact `boundsM`. Poses name the model's box centre, as the renderer centres every model on its pose. New scene edits: `scene.door`, `scene.doorAngle`, `scene.parcelOpens`, `scene.walkCurve`, with Create controls. The street lowering uses them; defaults are door opens 80° after the knock, the parcel opens on the joy reaction, no curve.
+
+**Wire/version/capability effect.** No opcode, schema or golden change: ROTATE already carried three Euler components. Bake keys include the props.
+
+**Verified.** Rendered clips of the parcel film (18-23 s and 30-34 s), looked at by the author: the door is full size and swings into the dark recess, and the flaps go from closed to folded outside. A copy of the project with a curve set, rendered 22-30 s: the curved arrival bakes, but only its end was in frame. Focused tests cover door direction and hinge radius, flap fold and order, and the scene edits.
+
+**Limits / NOT RUN.** Receiver palms do not touch the box (an existing support-grip gap). No collision proxy for a swinging leaf. The wardrobe and pavement footsteps are still pending downloads. The Create controls were not clicked in a browser; the full film and human review are NOT RUN.

@@ -30,7 +30,7 @@ try {
     const r = await bake(plan);
     mkdirSync(`${cache}.tmp`, { recursive: true });
     for (const [id, g] of Object.entries(r.glbs)) await writeFile(join(`${cache}.tmp`, `${id}.glb`), g);
-    baked = { fps: r.fps, starts: Object.fromEntries(Object.entries(r.actors).map(([k, a]) => [k, a.clipStarts])), objects: Object.fromEntries(Object.entries(r.objects).map(([k, o]) => [k, { id: o.id, box: o.box, poses: o.poses.map((p) => ({ p: p.p.map((v) => +v.toFixed(4)), yaw: +p.yaw.toFixed(4) })) }])), metrics: r.metrics, baker: job.baker, events: Object.fromEntries(Object.entries(r.actors).map(([k, a]) => [k, a.events ?? []])) };
+    baked = { fps: r.fps, starts: Object.fromEntries(Object.entries(r.actors).map(([k, a]) => [k, a.clipStarts])), objects: Object.fromEntries(Object.entries(r.objects).map(([k, o]) => [k, { id: o.id, box: o.box, poses: o.poses.map((p) => ({ p: p.p.map((v) => +v.toFixed(4)), yaw: +p.yaw.toFixed(4), ...(p.pitch ? { pitch: +p.pitch.toFixed(4) } : {}) })) }])), metrics: r.metrics, baker: job.baker, events: Object.fromEntries(Object.entries(r.actors).map(([k, a]) => [k, a.events ?? []])) };
     await writeFile(join(`${cache}.tmp`, 'objects.json'), JSON.stringify(baked));
     renameSync(`${cache}.tmp`, cache);
   }

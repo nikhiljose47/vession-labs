@@ -352,21 +352,22 @@
    "id": "curved-walk",
    "kind": "motion",
    "tier": "experimental",
-   "version": 1,
-   "source": "baker walk segment curve:true (Catmull-Rom)",
+   "version": 2,
+   "source": "baker walk segment curve:true (Catmull-Rom); scene.walkCurve bows the receiver arrival",
    "limits": [
-    "not yet used by a production or seen in a clip",
+    "seen only at the end of one rendered clip",
     "obstacle clearance assumes straight paths"
    ]
   },
   {
    "id": "hinged-part",
    "kind": "motion",
-   "tier": "experimental",
-   "version": 1,
-   "source": "baker object segment kind:hinge (door leaf, box flap)",
+   "tier": "visually-verified",
+   "version": 2,
+   "source": "baker object segments kind:hinge (vertical hinge, keyframed angles) and kind:attached (part hinged to a parent object, Ry*Rx)",
    "limits": [
-    "motion only: no separate door-leaf or parcel-flap model exists yet, so nothing visible opens"
+    "poses are model box centres",
+    "no collision proxy for a swinging leaf: actors are not kept out of its sweep"
    ]
   },
   {
@@ -376,6 +377,40 @@
    "version": 1,
    "limits": [
     "needs Quaternius Modular Character Outfits (download pending)"
+   ]
+  },
+  {
+   "id": "door-factory",
+   "kind": "objects",
+   "tier": "visually-verified",
+   "version": 1,
+   "source": "lessons/catalog/cf04-factory.mjs doorModels/doorSegments: frame + dark recess, leaf + handles; width, height, thickness, materials, hinge side, in/out, keyframed angle",
+   "limits": [
+    "street only, opens after the knock (scene.door, scene.doorAngle)",
+    "covers the street model's own door; an inward leaf disappears into the dark recess",
+    "procedural boxes, flat materials: no panels or texture"
+   ]
+  },
+  {
+   "id": "parcel-factory",
+   "kind": "objects",
+   "tier": "visually-verified",
+   "version": 1,
+   "source": "lessons/catalog/cf04-factory.mjs parcelModels/flapSegments: open-top carton body + four flaps; dimensions, materials, open/close keyframes, side flaps first",
+   "limits": [
+    "street joy reaction only (scene.parcelOpens)",
+    "no item inside the box yet",
+    "flaps have no contact with hands"
+   ]
+  },
+  {
+   "id": "scene-prop-controls",
+   "kind": "editing",
+   "tier": "implemented",
+   "version": 1,
+   "source": "typed edits scene.door, scene.doorAngle (10..110), scene.parcelOpens, scene.walkCurve (0..1.5 m) in cf035-core.mjs, controls in the Create page",
+   "limits": [
+    "Create page controls not clicked in a browser"
    ]
   }
  ]

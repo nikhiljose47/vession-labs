@@ -122,12 +122,18 @@ export function clearPhase(actor, seg, obstacle) {
 }
 
 // ---- parcel / object pose from its segments
-export function objectPose(obj, t, poseOfActor) {
+export function objectPose(obj, t, poseOfActor, poseOfObject) {
   const one = (s) => {
     if (s.kind === 'fixed') return { p: s.pos, yaw: s.yaw ?? 0 };
     // hinged part (door leaf, parcel flap): turns about a vertical hinge from yaw0 to yaw1 over open:[ta,tb]; arm is the
     // part's centre relative to the hinge when closed, so the centre swings on a circle and the hinge edge stays put
-    if (s.kind === 'hinge') { const [ta, tb] = s.open ?? [s.t0, s.t1], a = (s.yaw1 - s.yaw0) * smooth(t, ta, tb), c = Math.cos(a), sn = Math.sin(a), [ax, ay, az] = s.arm; return { p: [s.hinge[0] + c * ax + sn * az, s.hinge[1] + ay, s.hinge[2] - sn * ax + c * az], yaw: s.yaw0 + a }; }
+    // attached part (parcel flap): hinge at a parent-local point, turned yawOff about the parent's yaw, tilted (pitch, about its
+    // own hinge axis = local x) from pitch0 to pitch1 over open:[ta,tb]; the renderer composes Ry(yaw)*Rx(pitch)
+    if (s.kind === 'attached') { const q = poseOfObject(s.parent), [ta, tb] = s.open ?? [s.t0, s.t1], c = Math.cos(q.yaw), sn = Math.sin(q.yaw), [lx, ly, lz] = s.local; const pitch = s.pitch0 + (s.pitch1 - s.pitch0) * smooth(t, ta, tb), yaw = q.yaw + s.yawOff;
+      // the model's box centre (model-local `centre`) turned by Ry(yaw)*Rx(pitch), added to the hinge point
+      const [cx, cy0, cz0] = s.centre ?? [0, 0, 0], cp = Math.cos(pitch), sp = Math.sin(pitch), cy = cy0 * cp - cz0 * sp, cz = cy0 * sp + cz0 * cp, cw = Math.cos(yaw), sw = Math.sin(yaw);
+      return { p: [q.p[0] + c * lx + sn * lz + cw * cx + sw * cz, q.p[1] + ly + cy, q.p[2] - sn * lx + c * lz - sw * cx + cw * cz], yaw, pitch }; }
+    if (s.kind === 'hinge') { const [ta, tb] = s.open ?? [s.t0, s.t1], a = s.angle0 !== undefined ? s.angle0 + (s.angle1 - s.angle0) * smooth(t, ta, tb) : (s.yaw1 - s.yaw0) * smooth(t, ta, tb), c = Math.cos(a), sn = Math.sin(a), [ax, ay, az] = s.arm; return { p: [s.hinge[0] + c * ax + sn * az, s.hinge[1] + ay, s.hinge[2] - sn * ax + c * az], yaw: s.yaw0 + a }; }
     if (s.kind === 'rel') { const a = poseOfActor(s.actor, t); const lat = side(a.heading), f = dir(a.heading); return { p: add(add(add(a.hips0, mul(lat, s.offset[0])), [0, s.offset[1], 0]), mul(f, s.offset[2])), yaw: a.heading + (s.yaw ?? 0) }; }
     throw new Error(`unknown object segment ${s.kind}`);
   };
@@ -136,8 +142,8 @@ export function objectPose(obj, t, poseOfActor) {
   let cur = one(segs[i]);
   const blendOf = (j, k) => { const w = segs[k].blend ?? 0.5, c = segs[j].t1; return { w, c }; };
   const next = segs[i + 1], prev = segs[i - 1];
-  if (next) { const { w, c } = blendOf(i, i + 1); if (t > c - w / 2) { const u = smooth(t, c - w / 2, c + w / 2); const b = one(next); cur = { p: mix(cur.p, b.p, u), yaw: cur.yaw + (b.yaw - cur.yaw) * u }; } }
-  if (prev) { const { w, c } = blendOf(i - 1, i); if (t < c + w / 2) { const u = smooth(t, c - w / 2, c + w / 2); const a = one(prev); cur = { p: mix(a.p, cur.p, u), yaw: a.yaw + (cur.yaw - a.yaw) * u }; } }
+  if (next) { const { w, c } = blendOf(i, i + 1); if (t > c - w / 2) { const u = smooth(t, c - w / 2, c + w / 2); const b = one(next); cur = { p: mix(cur.p, b.p, u), yaw: cur.yaw + (b.yaw - cur.yaw) * u, pitch: (cur.pitch ?? 0) + ((b.pitch ?? 0) - (cur.pitch ?? 0)) * u }; } }
+  if (prev) { const { w, c } = blendOf(i - 1, i); if (t < c + w / 2) { const u = smooth(t, c - w / 2, c + w / 2); const a = one(prev); cur = { p: mix(a.p, cur.p, u), yaw: a.yaw + (cur.yaw - a.yaw) * u, pitch: (a.pitch ?? 0) + ((cur.pitch ?? 0) - (a.pitch ?? 0)) * u }; } }
   return cur;
 }
 
@@ -167,7 +173,7 @@ export async function bake(plan, { out = {} } = {}) {
   // body pose of an actor at time t without overlays that depend on objects (used for object anchoring)
   const hips0 = (id, t) => { const A = actors[id], L = locomotion(plan.tracks[id], t, A.cycle); return { hips0: [L.pos[0], A.hipsY, L.pos[1]], heading: L.heading }; };
   const objects = Object.fromEntries(Object.entries(plan.objects ?? {}).map(([id, o]) => [id, { ...o, id, poses: [] }]));
-  for (let f = 0; f < frames; f++) { const t = f / fps; for (const o of Object.values(objects)) o.poses.push(objectPose(o, t, hips0)); }
+  for (let f = 0; f < frames; f++) { const t = f / fps; for (const o of Object.values(objects)) o.poses.push(objectPose(o, t, hips0, (pid) => objects[pid].poses[f])); }
 
   const glbs = {};
   for (const [id, A] of Object.entries(actors)) {
@@ -371,8 +377,8 @@ export function objectTracks(obj, { fps = 30, from = 0, to, tickOrigin = 0 } = {
     const f = Math.min(obj.poses.length - 1, Math.round((t + 0.1) * fps)), p = obj.poses[f];
     const at = [um(p.p[0]), um(p.p[1]), um(p.p[2])];
     if (!prev || at.some((v, i) => Math.abs(v - prev[i]) > 500)) (out.push({ tick: Math.round((t - tickOrigin) * 10), op: 'SPATIAL_TRACK', id: obj.id, track: 'MOVE', duration: 1, params: at }), prev = at);
-    const yawTenths = Math.round((p.yaw * 180) / Math.PI * 10);
-    if (prevYaw === null || Math.abs(yawTenths - prevYaw) >= 2) { out.push({ tick: Math.round((t - tickOrigin) * 10), op: 'SPATIAL_TRACK', id: obj.id, track: 'ROTATE', duration: 1, params: [0, yawTenths, 0] }); prevYaw = yawTenths; }
+    const yawTenths = Math.round((p.yaw * 180) / Math.PI * 10), pitchTenths = Math.round(((p.pitch ?? 0) * 180) / Math.PI * 10);
+    if (prevYaw === null || Math.abs(yawTenths - prevYaw[1]) >= 2 || Math.abs(pitchTenths - prevYaw[0]) >= 2) { out.push({ tick: Math.round((t - tickOrigin) * 10), op: 'SPATIAL_TRACK', id: obj.id, track: 'ROTATE', duration: 1, params: [pitchTenths, yawTenths, 0] }); prevYaw = [pitchTenths, yawTenths]; }
   }
   return out;
 }

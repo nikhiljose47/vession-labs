@@ -35,6 +35,7 @@
     "bench": "npm run build && node tools/quality/run-bench.mjs",
     "studio": "npm run build && node apps/studio/server.mjs",
     "console": "npm run build && node apps/console/server.mjs",
+    "create": "node lessons/catalog/cf03-server.mjs 4180",
     "caretaker": "node tools/caretaker/dist/cli.js",
     "pack:runtime": "node tools/quality/pack-runtime.mjs",
     "pack:client": "node tools/quality/pack-client.mjs",

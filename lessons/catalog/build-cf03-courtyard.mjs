@@ -112,8 +112,8 @@ for (let x = -2.5; x < 15; x += STEP) {
   for (const side of [-1, 1]) {
     const [dir, file, scale] = planted[(k++) % planted.length];
     const c = await copyOf(dir, file, prep(dir === 'fern_02' ? (PROFILE && P.vegetationDensity > 0.5 ? 0.5 : 1) : 0.15));
-    const edge = (IMPROVED ? (side > 0 ? P.cameraSideClearance : P.characterClearance) : 0.5) + Math.max(0, READ) * 1.2 + ((k * 13) % 5) * 0.12 * JIT;
-    const plantScale = scale * (0.8 + ((k * 7) % 5) * 0.12 * JIT) * (IMPROVED && side > 0 ? Math.min(1, P.foregroundScaleCap / scale) : 1) * (side > 0 ? Math.max(0.35, 1 - Math.max(0, READ) * 1.2) : 1);
+    const edge = (IMPROVED ? (side > 0 ? P.cameraSideClearance : P.characterClearance) : 0.5) + Math.max(0, READ) * 2.5 + ((k * 13) % 5) * 0.12 * JIT;
+    const plantScale = scale * (0.8 + ((k * 7) % 5) * 0.12 * JIT) * (IMPROVED && side > 0 ? Math.min(1, P.foregroundScaleCap / scale) : 1) * (side > 0 ? Math.max(0.35, 1 - Math.max(0, READ) * 1.2) : Math.max(0.5, 1 - Math.max(0, READ) * 0.6));
     const st = plantStats[side > 0 ? 'cameraSide' : 'farSide']; st.n++; st.minEdge = Math.min(st.minEdge, edge); st.maxScale = Math.max(st.maxScale, plantScale);
     await place(`${dir}-${k}`, c, { at: [x + ((k * 37) % 7) * 0.1 * JIT, 0, YARD.pathZ + side * (YARD.pathHalf + edge)], yaw: (k * 1.7) % 6.28, scale: plantScale });
   }

@@ -188,6 +188,9 @@ export async function openRig(path, fps = 30) {
         previous = q; rotations.push(...q);
       }
       channel(node, 'rotation', 'VEC4', rotations);
+      // `prune` (CF03.5): a joint whose translation never leaves its rest value needs no translation channel (the keyframe budget is per model).
+      const rest = node.getTranslation();
+      if (extra.prune && poses.every((pose) => pose.get(node).p.every((c, i) => Math.abs(c - rest[i]) < 1e-5))) continue;
       channel(node, 'translation', 'VEC3', poses.flatMap((pose) => pose.get(node).p));
     }
     for (const { node, sampler } of kept) {
@@ -196,7 +199,7 @@ export async function openRig(path, fps = 30) {
     }
     for (const [node, data] of extra.weights ?? []) channel(node, 'weights', 'SCALAR', data);
     for (const [node, data] of extra.scales ?? []) channel(node, 'scale', 'VEC3', data);
-    for (const a of root.listAnimations()) if (a !== clip) { for (const c of a.listChannels()) c.dispose(); for (const s of a.listSamplers()) s.dispose(); a.dispose(); }
+    if (!extra.append) for (const a of root.listAnimations()) if (a !== clip) { for (const c of a.listChannels()) c.dispose(); for (const s of a.listSamplers()) s.dispose(); a.dispose(); }
     const glb = await io.writeBinary(document);
     if (outPath) await (await import('node:fs/promises')).writeFile(outPath, glb);
     return glb;

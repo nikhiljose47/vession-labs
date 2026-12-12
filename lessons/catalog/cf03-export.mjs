@@ -20,7 +20,7 @@ for (const tag of which === 'both' ? ['16x9', '9x16'] : [which]) {
   run('node', ['tools/build/dist/cli.js', 'compile', `${lesson}.json`, '--out', `${lesson}.ves`, '--manifest', `${lesson}.manifest.json`]);
   const aspect = tag === '16x9' ? '16:9' : '9:16';
   const parts = [];
-  for (const [i, [from, to, surfaces]] of [[0, split, 'local/cf02/flat'], [split, null, 'local/cf03/garden']].entries()) {
+  for (const [i, [from, to, surfaces]] of [[0, split, 'local/cf02/flat'], [split, null, d.variants?.yard ? `local/cf03/garden-${d.variants.yard}` : 'local/cf03/garden']].entries()) {
     const out = `local/cf03/media/.${name}-${tag}-part${i}.mp4`;
     const args = ['run', '-s', 'video', '--', `${lesson}.ves`, '--assets', 'local/cf03/assets', '--surfaces', surfaces, '--aspect', aspect, '--renderer', 'gpu', '--no-captions', '--no-normalize', '--resolution', '1080p', '--fps', '30', '--from', String(from), ...(to === null ? [] : ['--to', String(to)]), '--overwrite', '--out', out];
     console.log(run(npm, args).split('\n').filter((l) => /^written|^gpu/.test(l)).join('\n'));

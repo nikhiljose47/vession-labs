@@ -42,7 +42,7 @@ function clipTrack(d, world) {
 
 export async function composeFilm(d) {
   const packed = await json('local/cf02/packed.json');
-  const yardInfo = await json('local/cf03/yard.json');
+  const yardInfo = await json(d.variants?.yard ? `local/cf03/yard-${d.variants.yard}.json` : 'local/cf03/yard.json');
   const maya = packed['maya-story'];
   const yardAsset = { sha256: yardInfo.sha256, sizeBytes: yardInfo.sizeBytes, triangles: yardInfo.triangles, min: yardInfo.min, max: yardInfo.max };
   const base = await json('local/cf025/demos/room-16x9.production.json');

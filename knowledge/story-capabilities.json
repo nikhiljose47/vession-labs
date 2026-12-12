@@ -1,0 +1,307 @@
+{
+ "schemaVersion": 1,
+ "about": "Machine-readable capability catalogue for story productions (CF03.5). Tiers: visually-verified (a person or the author looked at a rendered result), implemented (code exists and runs, not yet looked at), experimental (built this session, known gaps), unsupported (cannot be done), missing (needed, not yet supplied). READY in a coverage report means tier is visually-verified, implemented or experimental. Hand-maintained; keep equal to the code. Included automatically in external-AI prompts.",
+ "entries": [
+  {
+   "id": "room",
+   "kind": "worlds",
+   "tier": "visually-verified",
+   "version": 1,
+   "world": "interior",
+   "source": "CF02 room (CC0 parts, see docs/creator/cf02-assets.json)",
+   "limits": [
+    "cut-away box: camera stays on the open +Z side",
+    "painted-lit, needs the flat picture profile"
+   ],
+   "compat": {
+    "cameraBox": true
+   }
+  },
+  {
+   "id": "courtyard",
+   "kind": "worlds",
+   "tier": "visually-verified",
+   "version": 1,
+   "world": "garden",
+   "source": "CF03 courtyard (Poly Haven CC0)",
+   "parameters": [
+    "vegetationDensity",
+    "vegetationIrregularity",
+    "shadowSoftness",
+    "pathReadability"
+   ],
+   "limits": [
+    "500k triangle scene budget shared with characters",
+    "profile v2 is a draft with a foreground-plant defect"
+   ]
+  },
+  {
+   "id": "street",
+   "kind": "worlds",
+   "tier": "visually-verified",
+   "world": "street",
+   "version": 1,
+   "source": "CF02 street",
+   "limits": [
+    "not lowered by the story compiler yet (no native scene mapping)"
+   ],
+   "note": "viewed with two characters, a door knock and a handover at 1080p"
+  },
+  {
+   "id": "maya",
+   "kind": "characters",
+   "tier": "visually-verified",
+   "version": 1,
+   "rig": "vroid-59",
+   "source": "VRoid sample (CC0)",
+   "wardrobe": [
+    "student-default"
+   ],
+   "limits": [
+    "one rig",
+    "fingers close in a fixed grasp"
+   ]
+  },
+  {
+   "id": "priya",
+   "kind": "characters",
+   "tier": "experimental",
+   "version": 1,
+   "rig": "vroid-59",
+   "asset": "local/cf035/assets/priya.json",
+   "source": "recolour variant of Maya (build-cf035-variant.mjs): mustard top, denim, auburn shorter hair",
+   "limits": [
+    "same body and face as Maya",
+    "not yet seen in a render",
+    "the story compiler lowers one character only; a second character is not wired yet"
+   ]
+  },
+  {
+   "id": "notebook",
+   "kind": "props",
+   "tier": "implemented",
+   "version": 1,
+   "note": "rigid prop in the baked clip"
+  },
+  {
+   "id": "parcel",
+   "kind": "props",
+   "tier": "experimental",
+   "version": 1,
+   "family": "packaging.parcel",
+   "asset": "local/cf035/assets/parcel-m.json",
+   "source": "original procedural (lessons/catalog/build-cf035-parcel.mjs)",
+   "limits": [
+    "closed state only",
+    "not yet seen in a render",
+    "attached to a hand only by the motion baker (not built yet)"
+   ]
+  },
+  {
+   "id": "search",
+   "kind": "actions",
+   "tier": "implemented",
+   "actor": "maya",
+   "source": "story clip (CF03, fixed timing)",
+   "category": "idle"
+  },
+  {
+   "id": "notice",
+   "kind": "actions",
+   "tier": "implemented",
+   "actor": "maya",
+   "source": "story clip (CF03, fixed timing)",
+   "category": "emotion"
+  },
+  {
+   "id": "reach",
+   "kind": "actions",
+   "tier": "implemented",
+   "actor": "maya",
+   "source": "story clip (CF03, fixed timing)",
+   "category": "hands"
+  },
+  {
+   "id": "grasp",
+   "kind": "actions",
+   "tier": "implemented",
+   "actor": "maya",
+   "source": "story clip (CF03, fixed timing)",
+   "category": "hands"
+  },
+  {
+   "id": "lift",
+   "kind": "actions",
+   "tier": "implemented",
+   "actor": "maya",
+   "source": "story clip (CF03, fixed timing)",
+   "category": "hands"
+  },
+  {
+   "id": "relief",
+   "kind": "actions",
+   "tier": "implemented",
+   "actor": "maya",
+   "source": "story clip (CF03, fixed timing)",
+   "category": "emotion"
+  },
+  {
+   "id": "turn-and-leave",
+   "kind": "actions",
+   "tier": "implemented",
+   "actor": "maya",
+   "source": "story clip (CF03, fixed timing)",
+   "category": "movement"
+  },
+  {
+   "id": "walk-with-notebook",
+   "kind": "actions",
+   "tier": "visually-verified",
+   "actor": "maya",
+   "source": "story clip (CF03, fixed timing)",
+   "category": "movement"
+  },
+  {
+   "id": "arrive",
+   "kind": "actions",
+   "tier": "implemented",
+   "actor": "maya",
+   "source": "story clip (CF03, fixed timing)",
+   "category": "movement"
+  },
+  {
+   "id": "lean",
+   "kind": "actions",
+   "tier": "implemented",
+   "actor": "maya",
+   "source": "story clip (CF03, fixed timing)",
+   "category": "body"
+  },
+  {
+   "id": "set-down",
+   "kind": "actions",
+   "tier": "implemented",
+   "actor": "maya",
+   "source": "story clip (CF03, fixed timing)",
+   "category": "hands"
+  },
+  {
+   "id": "release",
+   "kind": "actions",
+   "tier": "implemented",
+   "actor": "maya",
+   "source": "story clip (CF03, fixed timing)",
+   "category": "hands"
+  },
+  {
+   "id": "look-around",
+   "kind": "actions",
+   "tier": "implemented",
+   "actor": "maya",
+   "source": "story clip (CF03, fixed timing)",
+   "category": "idle"
+  },
+  {
+   "id": "pack-parcel",
+   "kind": "actions",
+   "tier": "experimental",
+   "category": "object-handling",
+   "note": "hands press the lid and one slides along it (taping); the parcel does not change state",
+   "actor": "any VRoid-skeleton character",
+   "source": "cf035-motion.mjs baker (plan data -> one baked clip per actor); stills reviewed at 1080p, no person has approved it",
+   "limits": [
+    "no flaps, no tape roll, no visible tape being applied"
+   ]
+  },
+  {
+   "id": "carry-parcel",
+   "kind": "actions",
+   "tier": "experimental",
+   "category": "object-handling",
+   "note": "both hands on the sides of a box carried in front; parcel follows the carrier",
+   "actor": "any VRoid-skeleton character",
+   "source": "cf035-motion.mjs baker (plan data -> one baked clip per actor); stills reviewed at 1080p, no person has approved it",
+   "limits": [
+    "box-shaped objects only",
+    "one holder at a time except during a handover"
+   ]
+  },
+  {
+   "id": "step-over",
+   "kind": "actions",
+   "tier": "experimental",
+   "category": "obstacles",
+   "note": "stride phase is chosen so no planted foot lands on the obstacle and the swinging foot is lifted clear; straight paths only",
+   "actor": "any VRoid-skeleton character",
+   "source": "cf035-motion.mjs baker (plan data -> one baked clip per actor); stills reviewed at 1080p, no person has approved it",
+   "limits": [
+    "straight paths",
+    "obstacle given as a box on the path",
+    "one obstacle per walk segment"
+   ]
+  },
+  {
+   "id": "knock",
+   "kind": "actions",
+   "tier": "experimental",
+   "category": "social",
+   "note": "hand reaches a surface point and strikes it N times; the door does not open",
+   "actor": "any VRoid-skeleton character",
+   "source": "cf035-motion.mjs baker (plan data -> one baked clip per actor); stills reviewed at 1080p, no person has approved it",
+   "limits": [
+    "door opening unsupported",
+    "no knock sound unless authored as a cue"
+   ]
+  },
+  {
+   "id": "open-door",
+   "kind": "actions",
+   "tier": "missing",
+   "category": "social",
+   "note": "no door mesh opens in any world; films avoid it (the friend arrives along the pavement instead)"
+  },
+  {
+   "id": "hand-over",
+   "kind": "actions",
+   "tier": "experimental",
+   "category": "object-handling",
+   "note": "two holders overlap on one box (sides and underneath) while ownership moves; the parcel is blended between holders",
+   "actor": "any two VRoid-skeleton characters",
+   "source": "cf035-motion.mjs baker (plan data -> one baked clip per actor); stills reviewed at 1080p, no person has approved it",
+   "limits": [
+    "box-shaped objects only",
+    "characters stand face to face on one axis"
+   ]
+  },
+  {
+   "id": "joy-reaction",
+   "kind": "actions",
+   "tier": "experimental",
+   "category": "emotion",
+   "note": "CF02.5 emotion table (face, posture, free arms, bounce)",
+   "actor": "any VRoid-skeleton character",
+   "source": "cf035-motion.mjs baker (plan data -> one baked clip per actor); stills reviewed at 1080p, no person has approved it",
+   "limits": [
+    "hands holding an object stay on it"
+   ]
+  },
+  {
+   "id": "full3d",
+   "kind": "rendering",
+   "tier": "visually-verified",
+   "note": "Vession GPU native renderer, 1080p30 export"
+  },
+  {
+   "id": "hybrid",
+   "kind": "rendering",
+   "tier": "unsupported",
+   "note": "not offered as a separate path in the story compiler"
+  },
+  {
+   "id": "illustrated",
+   "kind": "rendering",
+   "tier": "unsupported",
+   "note": "not offered as a separate path in the story compiler"
+  }
+ ]
+}

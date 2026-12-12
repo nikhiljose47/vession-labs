@@ -23,6 +23,14 @@ await mkdir(root('local/cf03/assets'), { recursive: true });
 await mkdir(root('local/cf03/garden'), { recursive: true });
 
 // ---- layout (metres, Y up; Maya walks along +X with her feet at z = -0.5; the film clip puts her at x = 2.25 as she leaves the room) ----
+// CF03.5 profile: C35_PROFILE = JSON {vegetationDensity, vegetationIrregularity, shadowSoftness, pathReadability}; C35_TAG names the variant.
+// With no profile the output is the original courtyard, byte for byte.
+const PROFILE = process.env.C35_PROFILE ? JSON.parse(process.env.C35_PROFILE) : null;
+const TAG = PROFILE ? String(process.env.C35_TAG ?? 'variant').replace(/[^a-z0-9-]/g, '') : '';
+const P = { vegetationDensity: 0.5, vegetationIrregularity: 0.15, shadowSoftness: 0.5, pathReadability: 0.5, characterClearance: 1.0, cameraSideClearance: 2.2, foregroundScaleCap: 0.75, ...(PROFILE ?? {}) };
+// Constraint solver for planting: a plant may not stand inside the walking corridor (the path plus `characterClearance`), nor within
+// `cameraSideClearance` of the path on the +Z side where the camera stands; plants allowed near the camera are capped in size.
+const IMPROVED = PROFILE && P.vegetationDensity > 0.5;
 export const YARD = { pathZ: -0.5, pathHalf: 1.0, tableEndX: 15.95, startX: -4, endX: 24 };
 
 const doc = new Document();
@@ -84,7 +92,7 @@ for (const mesh of table.getRoot().listMeshes()) for (const p of mesh.listPrimit
 if (!topY) topY = tb.max[1] - tb.min[1];
 
 // trees, set back from the path so the walking shots see their trunks and canopy; one near the table for shade
-const treeDoc = (await lightTree(`${PH}tree_small_02/tree_small_02_1k.gltf`, { leafTris: 420000, grow: 2.3 }));
+const treeDoc = (await lightTree(`${PH}tree_small_02/tree_small_02_1k.gltf`, { leafTris: PROFILE ? Math.round(420000 - 300000 * Math.max(0, P.vegetationDensity - 0.5)) : 420000, grow: 2.3 }));
 const trees = [[5.5, 3.4, 0.8, 1.15], [10, -5.6, 2.1, 1.35], [14, 4.0, 4.0, 1.25], [19.5, -3.8, 0.3, 1.45], [20, 3.6, 5.1, 1.2]];
 for (const [i, [x, z, yaw, s]] of trees.entries()) {
   const c = new Document(); mergeDocuments(c, treeDoc);
@@ -94,11 +102,12 @@ for (const [i, [x, z, yaw, s]] of trees.entries()) {
 const planted = [['fern_02', 'fern_02_1k.gltf', 0.7], ['flower_gazania', 'flower_gazania_1k.gltf', 0.9], ['periwinkle_plant', 'periwinkle_plant_1k.gltf', 1.0]];
 const prep = (f) => async (file) => { const d = await io.read(file); await d.transform(weld(), simplify({ simplifier: MeshoptSimplifier, ratio: f, error: 0.002 }), prune()); return d; };
 let k = 0;
-for (let x = -2.5; x < 15; x += 2.5) {
+const STEP = PROFILE ? 3.5 - 2 * P.vegetationDensity : 2.5, JIT = PROFILE ? P.vegetationIrregularity / 0.15 : 1;
+for (let x = -2.5; x < 15; x += STEP) {
   for (const side of [-1, 1]) {
     const [dir, file, scale] = planted[(k++) % planted.length];
-    const c = await copyOf(dir, file, prep(dir === 'fern_02' ? 1 : 0.15));
-    await place(`${dir}-${k}`, c, { at: [x + ((k * 37) % 7) * 0.1, 0, YARD.pathZ + side * (YARD.pathHalf + 0.5 + ((k * 13) % 5) * 0.12)], yaw: (k * 1.7) % 6.28, scale: scale * (0.8 + ((k * 7) % 5) * 0.12) });
+    const c = await copyOf(dir, file, prep(dir === 'fern_02' ? (PROFILE && P.vegetationDensity > 0.5 ? 0.5 : 1) : 0.15));
+    await place(`${dir}-${k}`, c, { at: [x + ((k * 37) % 7) * 0.1 * JIT, 0, YARD.pathZ + side * (YARD.pathHalf + (IMPROVED ? (side > 0 ? P.cameraSideClearance : P.characterClearance) : 0.5) + ((k * 13) % 5) * 0.12 * JIT)], yaw: (k * 1.7) % 6.28, scale: scale * (0.8 + ((k * 7) % 5) * 0.12 * JIT) * (IMPROVED && side > 0 ? Math.min(1, P.foregroundScaleCap / scale) : 1) });
   }
 }
 
@@ -115,14 +124,16 @@ const report = inspectGlb(glb, { textured: true });
 if (!report.ok) throw new Error(`courtyard: ${report.problem}`);
 const sha256 = createHash('sha256').update(glb).digest('hex');
 await writeFile(root(`local/cf03/assets/${sha256}`), glb);
-await writeFile(root('local/cf03/courtyard.glb'), glb);
+if (!PROFILE) await writeFile(root('local/cf03/courtyard.glb'), glb);
 const drawn = doc.getRoot().listNodes().map((n) => n.getMesh()).filter(Boolean);
 const triangles = drawn.flatMap((m) => m.listPrimitives()).reduce((n, p) => n + (p.getIndices()?.getCount() ?? p.getAttribute('POSITION').getCount()) / 3, 0);
 const bounds = getBounds(scene);
 const yard = { sha256, sizeBytes: glb.length, triangles, min: bounds.min, max: bounds.max, ...YARD, tableTopY: +topY.toFixed(3), tableLong: long, tableSizeX: +sizeX.toFixed(3), report: { ok: report.ok } };
-await writeFile(root('local/cf03/yard.json'), JSON.stringify(yard, null, 1));
+await writeFile(root(PROFILE ? `local/cf03/yard-${TAG}.json` : 'local/cf03/yard.json'), JSON.stringify(yard, null, 1));
 
 // picture profile: the CC0 "Quadrangle Cloudy" HDRI lights and surrounds the set; a soft key adds the contact shadows
-await copyFile(`${PH}quadrangle_cloudy/quadrangle_cloudy_1k.hdr`, root('local/cf03/garden/environment.hdr'));
-await writeFile(root('local/cf03/garden/surfaces.json'), JSON.stringify({ hdr: 'environment.hdr', surfaces: {}, sky: true, key: { direction: [-0.5, 0.75, 0.45], intensity: 2.2, color: '#fff3e0', softness: 5, fill: 0.8 }, exposure: 1.4 }, null, 1));
+const gdir = PROFILE ? `local/cf03/garden-${TAG}` : 'local/cf03/garden';
+await mkdir(root(gdir), { recursive: true });
+await copyFile(`${PH}quadrangle_cloudy/quadrangle_cloudy_1k.hdr`, root(`${gdir}/environment.hdr`));
+await writeFile(root(`${gdir}/surfaces.json`), JSON.stringify({ hdr: 'environment.hdr', surfaces: {}, sky: true, key: { direction: [-0.5, 0.75, 0.45], intensity: 2.2, color: '#fff3e0', softness: PROFILE ? +(P.shadowSoftness * 10).toFixed(1) : 5, fill: 0.8 }, exposure: 1.4 }, null, 1));
 console.log('courtyard', glb.length, 'bytes', triangles, 'triangles; table top', yard.tableTopY, 'long', long, 'sizeX', yard.tableSizeX);

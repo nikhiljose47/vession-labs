@@ -8,7 +8,7 @@
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { MAYA_SHA, PRIYA_SHA } from './cf035-delivery-plan.mjs';
-import { doorSegments, flapSegments } from './cf04-factory.mjs';
+import { doorSegments, doorSweepConflicts, flapSegments } from './cf04-factory.mjs';
 import { fitCamera } from './cf035-compile.mjs';
 
 export const BAKER_VERSION = 'cf035-motion@2026-12-12e';
@@ -235,7 +235,11 @@ export function lowerProduction(d, inv) {
   // articulated props (cf04-factory): the street door (frame fixed, leaf hinged) and an opening carton (body + four flaps)
   const propIds = [], propAssets = {};
   if (art.door) {
-    const dz = doorSegments({ at: art.door.at, yaw: PI / 2, hinge: 'left', opens: 'in', sequence: [[0, 0], [art.door.opensAt, art.door.angle]], t1: S + 1 });
+    const doorSpec = { at: art.door.at, yaw: PI / 2, hinge: 'left', opens: 'in', sequence: [[0, 0], [art.door.opensAt, art.door.angle]], t1: S + 1 };
+    // path validation: nobody may stand or walk in the leaf's sweep once it starts opening
+    const hit = doorSweepConflicts(doorSpec, Object.fromEntries(cast.map((c) => [c, tracks[c].move])));
+    if (hit.length) return { ok: false, reasons: hit.map((h) => `${h.actor} is in the door's swing at ${h.t.toFixed(1)} s (${h.at.join(', ')}); keep the door closed (scene.door) or move the action`) };
+    const dz = doorSegments(doorSpec);
     objects['door-frame'] = { box: { w: 1.13, d: 0.12, h: 2.29 }, segments: dz.frame }; objects['door-leaf'] = { box: { w: 0.95, d: 0.045, h: 2.2 }, segments: dz.leaf };
     propIds.push('door-frame', 'door-leaf'); Object.assign(propAssets, { 'door-frame': { asset: 'door-frame', alt: 'the front door frame' }, 'door-leaf': { asset: 'door-leaf', alt: 'the front door' } });
   }

@@ -137,3 +137,23 @@ export async function buildDefaults() {
 }
 
 if (import.meta.url === `file:///${process.argv[1]?.replace(/\\/g, '/')}`) console.log(Object.values(await buildDefaults()).map((m) => `${m.id} ${m.triangles} tris ${m.sha256.slice(0, 12)}`).join('\n'));
+
+/**
+ * Door-swing clearance (path validation): the leaf sweeps a quarter disc of radius `width` about the hinge on its opening side.
+ * Returns every actor stance or walk sample (x, z, t) that stands inside that sweep, plus a body margin, once the door starts
+ * opening. `moves`: {actor: [{t0,t1,kind:'stand',at}|{t0,t1,kind:'walk',path}]}; `door`: doorSegments() input.
+ */
+export function doorSweepConflicts(door, moves, { margin = 0.25 } = {}) {
+  const { at, yaw = 0, width = 0.95, hinge = 'left', opens = 'out', sequence = [[0, 0]] } = door;
+  const from = sequence.find(([, a]) => a > 0)?.[0]; if (from === undefined) return [];
+  const c = Math.cos(yaw), s = Math.sin(yaw), side = hinge === 'left' ? -1 : 1, hx = side * width / 2;
+  const inside = (x, z) => { const dx = x - at[0], dz = z - at[2], lx = dx * c - dz * s, lz = dx * s + dz * c; // world -> model
+    const onSide = opens === 'out' ? lz < margin : lz > -margin; return onSide && Math.hypot(lx - hx, lz) < width + margin && Math.abs(lz) < width + margin; };
+  const out = [];
+  for (const [actor, list] of Object.entries(moves)) for (const m of list) {
+    if (m.t1 <= from) continue;
+    const pts = m.kind === 'stand' ? [m.at] : m.path.flatMap((p, i) => (i ? Array.from({ length: 8 }, (_, k) => [m.path[i - 1][0] + (p[0] - m.path[i - 1][0]) * (k + 1) / 8, m.path[i - 1][1] + (p[1] - m.path[i - 1][1]) * (k + 1) / 8]) : [p]));
+    for (const p of pts) if (inside(p[0], p[1])) { out.push({ actor, t: Math.max(m.t0, from), at: p.map((v) => +v.toFixed(2)) }); break; }
+  }
+  return out;
+}

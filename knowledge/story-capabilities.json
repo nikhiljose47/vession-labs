@@ -351,11 +351,11 @@
   {
    "id": "curved-walk",
    "kind": "motion",
-   "tier": "experimental",
+   "tier": "implemented",
    "version": 2,
    "source": "baker walk segment curve:true (Catmull-Rom); scene.walkCurve bows the receiver arrival",
    "limits": [
-    "seen only at the end of one rendered clip",
+    "full arrival baked and sampled (bow 0.53 m of 0.6 asked, foot slip 0 mm); the film cameras follow the courier, so it is not on screen",
     "obstacle clearance assumes straight paths"
    ]
   },
@@ -367,7 +367,7 @@
    "source": "baker object segments kind:hinge (vertical hinge, keyframed angles) and kind:attached (part hinged to a parent object, Ry*Rx)",
    "limits": [
     "poses are model box centres",
-    "no collision proxy for a swinging leaf: actors are not kept out of its sweep"
+    "door sweep is checked by path validation (doorSweepConflicts): lowering refuses an actor inside the swing"
    ]
   },
   {
@@ -406,11 +406,12 @@
   {
    "id": "scene-prop-controls",
    "kind": "editing",
-   "tier": "implemented",
+   "tier": "visually-verified",
    "version": 1,
    "source": "typed edits scene.door, scene.doorAngle (10..110), scene.parcelOpens, scene.walkCurve (0..1.5 m) in cf035-core.mjs, controls in the Create page",
    "limits": [
-    "Create page controls not clicked in a browser"
+    "driven in Chrome over CDP on a project copy: preview, apply, saved values, out-of-range refused",
+    "values apply per street segment (last scene that sets one wins)"
    ]
   }
  ]

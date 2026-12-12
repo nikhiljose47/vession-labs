@@ -136,3 +136,14 @@ describe('CF04 articulated props and scene controls', () => {
     expect(applyEdit(d, { field: 'scene.doorAngle', target: street[0], value: 170 }).ok).toBe(false);
   });
 });
+
+describe('CF04 door-swing clearance', () => {
+  it('flags an actor standing in the sweep after opening, and not one outside it or before it opens', async () => {
+    const { doorSweepConflicts } = await import('../../../lessons/catalog/cf04-factory.mjs');
+    const door = { at: [6.2, 0.15, -1.5], yaw: Math.PI / 2, opens: 'in', sequence: [[0, 0], [10, 80]] };
+    expect(doorSweepConflicts(door, { a: [{ t0: 0, t1: 20, kind: 'stand', at: [5.75, -1.5] }] })).toEqual([]); // courier outside, door opens in
+    expect(doorSweepConflicts({ ...door, opens: 'out' }, { a: [{ t0: 0, t1: 20, kind: 'stand', at: [5.75, -1.5] }] }).length).toBe(1);
+    expect(doorSweepConflicts({ ...door, opens: 'out' }, { a: [{ t0: 0, t1: 9, kind: 'stand', at: [5.75, -1.5] }] })).toEqual([]); // gone before
+    expect(doorSweepConflicts({ ...door, opens: 'out' }, { a: [{ t0: 12, t1: 20, kind: 'walk', path: [[4, -5], [5.8, -1.4]] }] }).length).toBe(1);
+  });
+});

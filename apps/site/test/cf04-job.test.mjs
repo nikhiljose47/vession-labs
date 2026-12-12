@@ -144,6 +144,7 @@ describe('CF04 door-swing clearance', () => {
     expect(doorSweepConflicts(door, { a: [{ t0: 0, t1: 20, kind: 'stand', at: [5.75, -1.5] }] })).toEqual([]); // courier outside, door opens in
     expect(doorSweepConflicts({ ...door, opens: 'out' }, { a: [{ t0: 0, t1: 20, kind: 'stand', at: [5.75, -1.5] }] }).length).toBe(1);
     expect(doorSweepConflicts({ ...door, opens: 'out' }, { a: [{ t0: 0, t1: 9, kind: 'stand', at: [5.75, -1.5] }] })).toEqual([]); // gone before
-    expect(doorSweepConflicts({ ...door, opens: 'out' }, { a: [{ t0: 12, t1: 20, kind: 'walk', path: [[4, -5], [5.8, -1.4]] }] }).length).toBe(1);
+    expect(doorSweepConflicts({ ...door, opens: 'out' }, { a: [{ t0: 8, t1: 11, kind: 'walk', path: [[4, -5], [5.8, -1.4]] }] }).length).toBe(1);
+    expect(doorSweepConflicts({ ...door, opens: 'out' }, { a: [{ t0: 12, t1: 20, kind: 'walk', path: [[4, -5], [5.8, -1.4]] }] })).toEqual([]); // the leaf rests open: walkable
   });
 });

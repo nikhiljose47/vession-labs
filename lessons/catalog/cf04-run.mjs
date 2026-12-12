@@ -9,7 +9,7 @@ import { bake } from './cf035-motion.mjs';
 import { composeBaked, compileLesson, renderRange } from './cf035-assemble.mjs';
 import { composeProduction } from '../../apps/site/production.mjs';
 import { root } from './cf03-film.mjs';
-import { levelTo, mix, narrationCues, sha256, wavBytes } from './cf03-soundtrack.mjs';
+import { RATE, levelTo, mix, narrationCues, sha256, wavBytes } from './cf03-soundtrack.mjs';
 
 const FFMPEG = process.env.FFMPEG || (process.env.USERPROFILE && existsSync(`${process.env.USERPROFILE}/AppData/Local/Microsoft/WinGet/Links/ffmpeg.exe`) ? `${process.env.USERPROFILE}/AppData/Local/Microsoft/WinGet/Links/ffmpeg.exe` : 'ffmpeg');
 const [jobArg, mode] = process.argv.slice(2);
@@ -59,12 +59,25 @@ try {
   }
   if (snd && (snd.beds.length || snd.cues.length)) {
     const m = levelTo(mix({ seconds: spec.seconds, beds: snd.beds.map((b) => ({ file: SRC(b.src), level: b.level + 33, start: b.start, end: Math.min(spec.seconds, b.end), fadeIn: b.fadeIn, fadeOut: b.fadeOut })), cues: snd.cues.map((c) => ({ id: c.id, file: SRC(c.src), from: c.from, len: c.len, at: c.at, level: c.level, align: c.align })), duck: [] }), -16);
-    const wav = wavBytes(m.samples), sha = sha256(wav);
-    await writeFile(root(`local/cf03/assets/${sha}`), wav);
     const les = again.lesson;
-    les.assets.push({ id: 'film-sound', kind: 2, sha256: sha, sizeBytes: wav.length, mime: 'audio/wav', width: 0, height: 0, durationTicks: Math.round(spec.seconds * 10), alt: 'Recorded ambience and handling sounds (CC0), mixed' });
+    // the mix is split at scene boundaries into parts under the format's per-asset audio cap (10 MB = about 150 s of 16-bit
+    // mono at RATE); each scene's cue plays its own part from the scene's offset inside it
     let st = 0; const list = les.scenes.map((x) => { const q = { id: x.id, startTick: st, durationTicks: x.durationTicks }; st += x.durationTicks; return q; });
-    les.narration = narrationCues('film-sound', list).map((c, i) => ({ ...c, id: `snd${i + 1}` }));
+    const parts = []; for (const q of list) { const cur = parts.at(-1); if (cur && (q.startTick + q.durationTicks - cur.from) / 10 <= 140) cur.scenes.push(q); else parts.push({ from: q.startTick, scenes: [q] }); }
+    les.narration = [];
+    for (const [k, part] of parts.entries()) {
+      const to = part.scenes.at(-1).startTick + part.scenes.at(-1).durationTicks, id = parts.length === 1 ? 'film-sound' : `film-sound-${k + 1}`;
+      // AAC in MP4 (a player-supported type): a long film's sound stays far below the lesson's total asset budget
+      const wav = wavBytes(m.samples.slice(Math.round(part.from / 10 * RATE), Math.round(to / 10 * RATE))), tmpW = join(jobDir, `${id}.wav`), tmpA = join(jobDir, `${id}.m4a`);
+      await writeFile(tmpW, wav);
+      const enc = spawnSync(FFMPEG, ['-nostdin', '-v', 'error', '-y', '-i', tmpW, '-c:a', 'aac', '-b:a', '192k', '-movflags', '+faststart', '-f', 'mp4', tmpA], { encoding: 'utf8' });
+      if (enc.status !== 0 || !existsSync(tmpA)) throw new Error(`sound encode failed: ${(enc.stderr || '').slice(0, 200)}`);
+      const aac = readFileSync(tmpA), sha = sha256(aac); rmSync(tmpW, { force: true }); rmSync(tmpA, { force: true });
+      await writeFile(root(`local/cf03/assets/${sha}`), aac);
+      les.assets.push({ id, kind: 2, sha256: sha, sizeBytes: aac.length, mime: 'audio/mp4', width: 0, height: 0, durationTicks: to - part.from, alt: 'Recorded ambience and handling sounds (CC0), mixed' });
+      les.narration.push(...narrationCues(id, part.scenes.map((q) => ({ ...q, startTick: q.startTick - part.from }))));
+    }
+    les.narration = les.narration.map((c, i) => ({ ...c, id: `snd${i + 1}` }));
     les.scenes.forEach((x, i) => x.events.unshift({ tick: 0, op: 'NARRATE', cue: `snd${i + 1}` }));
     const steps = Object.values(baked.events ?? {}).flat().filter((e) => e.kind === 'footstep').length;
     audio = { beds: snd.beds.length, cues: snd.cues.length, loudnessLufs: m.loudnessLufs, peakDbfs: +(20 * Math.log10(m.peak)).toFixed(1), pending: [...new Set(snd.pending.map((p) => p.need))], footstepContacts: steps, footstepsSounded: sounded };

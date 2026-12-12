@@ -28,9 +28,9 @@ export const ANCHORS = {
   courtyard: { y: -0.5, gap: 8.5, after: 14.2, branch: { id: 'branch', x0: 10.94, x1: 11.06, z0: -1.6, z1: 0.6, h: 0.107, box: { w: 0.123, d: 2.2, h: 0.107 }, pos: [11, 0.0535, -0.5] } },
 };
 const ACTIONS = {
-  room: ['search', 'notice', 'look-around', 'pack-parcel', 'relief', 'carry-parcel', 'turn-and-leave'],
+  room: ['search', 'notice', 'look-around', 'reach', 'grasp', 'lift', 'pack-parcel', 'relief', 'carry-parcel', 'turn-and-leave'],
   courtyard: ['walk-with-notebook', 'carry-parcel', 'arrive', 'step-over'],
-  street: ['arrive', 'walk-with-notebook', 'carry-parcel', 'knock', 'hand-over', 'joy-reaction'],
+  street: ['arrive', 'walk-with-notebook', 'carry-parcel', 'knock', 'open-door', 'hand-over', 'joy-reaction', 'look-around'],
 };
 /** Recorded CC0 sources already in the repository (docs/creator/cf03-assets.json lists author, licence and page). Nothing synthetic. */
 const SOUND = {
@@ -86,7 +86,7 @@ function camera(h, world, who, moves) {
 export function lowerProduction(d, inv) {
   const R = [];
   if (!d.scenes.length) return { ok: false, reasons: ['No scenes: complete stages 1-3 first.'] };
-  let t = 0; const segs = []; const art = {};
+  let t = 0; const segs = []; const art = {}; const deskLifts = [];
   for (const s of d.scenes) {
     const w = ACTIONS[s.world] ? s.world : null;
     if (!w) { R.push(`scene ${s.id}: world ${s.world} cannot be built by Create yet (supported: ${Object.keys(ACTIONS).join(', ')})`); continue; }
@@ -140,6 +140,15 @@ export function lowerProduction(d, inv) {
       stand(courier, a + inT, pEnd, deskAt, 0, 1);
       if (P) { const p0 = Math.max(a + inT + 1, P[0]); tracks[courier].grips.push({ t0: p0, t1: Math.max(p0 + 2, Math.min(P[1], pEnd)), hand: 'L', object: 'parcel', mode: 'press', ramp: 0.8 }, { t0: p0 + 1.5, t1: Math.max(p0 + 3.5, Math.min(P[1], pEnd)), hand: 'R', object: 'parcel', mode: 'tape', ramp: 0.8 }); }
       parcelOnDesk = parcelOnDesk ?? { pos: A.deskTop };
+      // reach / grasp / lift: the verified desk pickup in phases. Reach = both hands ramp onto the box's sides, grasp = the grip
+      // holds, lift = the box rides with the hands (the carry offset) and is set back on the desk before anything else uses it
+      const RG = win(g.shots, ['reach', 'grasp', 'lift']), LF = win(g.shots, ['lift']);
+      if (RG) {
+        const r0 = Math.max(RG[0], a + inT + 0.3), g0 = win(g.shots, ['grasp'])?.[0] ?? r0 + 1, end = (LF ? LF[1] : RG[1]) - 0.3;
+        if (end - r0 < 2) R.push(`the reach/grasp/lift window is ${(end - r0).toFixed(1)} s after the walk to the desk; it needs at least 2 s`);
+        tracks[courier].grips.push({ t0: r0, t1: end, hand: 'both', object: 'parcel', mode: 'sides', ramp: Math.max(0.6, Math.min(1.5, g0 - r0)) });
+        if (LF) { const l0 = Math.max(LF[0], g0 + 0.3), l1 = Math.max(l0 + 1.6, end - 0.8); deskLifts.push([l0, l1]); cues.push({ id: `${g.key}-raise`, ...SOUND.lift, at: l0 + 0.4, align: 'peak' }); }
+      }
       beds.push({ id: `${g.key}-tone`, ...SOUND.room, level: SOUND.room.level + ambDb(g), start: a, end: b, fadeIn: 0.8, fadeOut: 3 });
       if (P) { const p0 = Math.max(a + inT + 1, P[0]); cues.push({ id: `${g.key}-cover`, ...SOUND.cover, at: p0 + 0.8, align: 'peak' }, { id: `${g.key}-paper`, ...SOUND.paper, at: p0 + 2.3, align: 'peak' }); }
       if (C) {
@@ -161,7 +170,9 @@ export function lowerProduction(d, inv) {
       if (!W && !SO) { R.push('courtyard segment needs a walk or step-over action'); continue; }
       const wk = W ? [W[0], SO ? Math.min(W[1], SO[0]) : W[1]] : null;
       if (SO) {
-        if (SO[1] - SO[0] < 4 || SO[1] - SO[0] > 11) R.push(`the step-over window is ${(SO[1] - SO[0]).toFixed(1)} s; use between 4 and 11 s`);
+        if (SO[1] - SO[0] < 4) R.push(`the step-over window is ${(SO[1] - SO[0]).toFixed(1)} s; it needs at least 4 s`);
+        // a long step-over window: she stops before the branch and looks at it, then steps over in the last 9 s (one action)
+        if (SO[1] - SO[0] > 11) { const s0 = SO[1] - 9; tracks[courier].looks.push({ t0: SO[0], t1: s0, at: [A.branch.pos[0], 0.1, y] }); SO[0] = s0; }
         obstacle = A.branch;
         const dur = wk ? wk[1] - wk[0] : 0, sx = A.gap - Math.min(14, dur);
         stand(courier, a, wk && dur > 1 ? wk[0] : SO[0], [wk && dur > 1 ? sx : 8.5, y], PI / 2, 0.01);
@@ -193,7 +204,12 @@ export function lowerProduction(d, inv) {
       beds.push({ id: `${g.key}-street`, ...SOUND.street, level: SOUND.street.level + ambDb(g), start: a, end: b + 1, fadeIn: 2, fadeOut: 2 });
       // one recorded knock phrase (three raps) on the knock gesture's first beat
       if (K) cues.push({ id: `${g.key}-knock`, ...SOUND.knock, at: +(kt0 + 0.5 + 0.5 * (kt1 - kt0 - 1) / 3).toFixed(2), align: 'peak' });
-      if (K && g.door !== 'closed') art.door = { at: [6.20, 0.15, -1.5], opensAt: kt1 - 0.3, angle: g.doorAngle ?? 80 };
+      // look-around: a gaze sweep (left, ahead, right along the street) by whoever is in the street; posture unchanged
+      const LA = win(g.shots, ['look-around']);
+      if (LA) for (const id of [courier, receiver].filter((c) => c && g.cast.has(c))) { const q = (LA[1] - LA[0]) / 3; [[4.0, 1.5, -6], [3.5, 1.5, -1.5], [4.0, 1.5, 3]].forEach((at, i) => tracks[id].looks.push({ t0: LA[0] + i * q, t1: LA[0] + (i + 1) * q, at })); }
+      const O = win(g.shots, ['open-door']);
+      if (O && g.door === 'closed') R.push('an open-door shot needs the door to open (scene.door = opens)');
+      if ((K || O) && g.door !== 'closed') art.door = { at: [6.20, 0.15, -1.5], opensAt: O ? Math.max(O[0], kt1) + 0.3 : kt1 - 0.3, angle: g.doorAngle ?? 80 };
       if (J && receiver && g.parcelOpens !== 'no') art.parcelOpenAt = J[0] + 0.6;
       if (K) tracks[courier].gestures.push({ kind: 'knock', t0: kt0 + 0.5, t1: kt1 - 0.5, hand: 'R', at: door, normal: [-1, 0, 0], count: 3 });
       tracks[courier].looks.push({ t0: Math.max(a, walkEnd - 1), t1: K ? kt1 : b, at: [door[0], 1.4, door[2]] });
@@ -204,9 +220,15 @@ export function lowerProduction(d, inv) {
         handoverAt = th;
         cues.push({ id: `${g.key}-take-handling`, ...SOUND.carry, from: 74.8, at: th - 0.3, align: 'peak' }, { id: `${g.key}-take-touch`, ...SOUND.cover, level: -14, at: th, align: 'peak' }, { id: `${g.key}-take-paper`, ...SOUND.paper, level: -14, at: th + 0.05, align: 'peak' });
         const rWalk0 = Math.max(a + 0.5, kt0 + 0.5 * (kt1 - kt0)), rWalk1 = Math.max(rWalk0 + 4, th - 1.5), rDur = rWalk1 - rWalk0, rStart = Math.min(14, 0.95 * rDur) + Math.abs(A.receiverStop);
-        stand(receiver, a, rWalk0, [A.receiverX, -rStart], 0, 0.01); walkBowed(receiver, rWalk0, rWalk1, [[A.receiverX, -rStart], [A.receiverX, A.receiverStop]], g.walkCurve); stand(receiver, rWalk1, b + 1, [A.receiverX, A.receiverStop], 0);
+        if (O && art.door) {
+          // open-door: the receiver opens it from inside and steps out (inside the building until the leaf has swung clear)
+          const out0 = art.door.opensAt + 1.3, out1 = Math.max(out0 + 3, th - 1.5), inside = [7.3, -1.75], stop = [5.65, -2.45];
+          if (out1 > th - 0.8) R.push('the hand-over comes too soon after the door opens; leave at least 4 s');
+          stand(receiver, a, out0, inside, -PI / 2, 0.01); tracks[receiver].move.push({ t0: out0, t1: out1, kind: 'walk', path: [inside, [6.0, -1.75], stop], curve: true }); stand(receiver, out1, b + 1, stop, 0.35);
+          show[receiver] = Math.max(a, out0 - 1);
+        } else { stand(receiver, a, rWalk0, [A.receiverX, -rStart], 0, 0.01); walkBowed(receiver, rWalk0, rWalk1, [[A.receiverX, -rStart], [A.receiverX, A.receiverStop]], g.walkCurve); stand(receiver, rWalk1, b + 1, [A.receiverX, A.receiverStop], 0); }
         tracks[receiver].grips.push({ t0: th - 1.5, t1: b + 1, hand: 'both', object: 'parcel', mode: 'support', ramp: 0.8 });
-        tracks[receiver].looks.push({ t0: rWalk1, t1: b, actor: courier }); show[receiver] = Math.max(a, rWalk0 - 0.2);
+        tracks[receiver].looks.push({ t0: rWalk1, t1: b, actor: courier }); show[receiver] ??= Math.max(a, rWalk0 - 0.2);
         tracks[courier].looks.push({ t0: kt1 + 0.5, t1: b, actor: receiver });
         if (J) for (const id of [courier, receiver]) tracks[id].gestures.push({ kind: 'emote', t0: J[0] + 0.3, t1: Math.min(b, J[1]), emotion: 'joy', strength: 0.9 });
       } else if (J) tracks[courier].gestures.push({ kind: 'emote', t0: J[0] + 0.3, t1: Math.min(b, J[1]), emotion: 'joy', strength: 0.9 });
@@ -226,9 +248,16 @@ export function lowerProduction(d, inv) {
 
   // the parcel: on the desk (room) until picked up, with the courier until the hand-over, then with the receiver
   const segments = [];
-  if (parcelOnDesk && parcelFrom) segments.push({ t0: 0, t1: parcelFrom, kind: 'fixed', pos: parcelOnDesk.pos, yaw: 0 });
+  // desk segments, split by any lifts (the box rides with the hands, then is set back on the same spot)
+  const deskTo = parcelOnDesk ? (parcelFrom ?? S + 1) : 0;
+  if (parcelOnDesk && (parcelFrom || deskLifts.length)) {
+    let from = 0;
+    for (const [l0, l1] of deskLifts.filter(([l0]) => l0 < deskTo)) { segments.push({ t0: from, t1: l0, kind: 'fixed', pos: parcelOnDesk.pos, yaw: 0, ...(from ? { blend: 1.0 } : {}) }, { t0: l0, t1: l1, kind: 'rel', actor: courier, offset: CARRY, blend: 1.0 }); from = l1; }
+    if (parcelFrom || deskLifts.length) segments.push({ t0: from, t1: deskTo, kind: 'fixed', pos: parcelOnDesk.pos, yaw: 0, ...(from ? { blend: 1.0 } : {}) });
+  }
   const carryFrom = segments.length ? parcelFrom : 0, carryTo = handoverAt === null ? S + 1 : handoverAt + 2;
-  if (parcelOnDesk && parcelFrom === null) segments.push({ t0: 0, t1: S + 1, kind: 'fixed', pos: parcelOnDesk.pos, yaw: 0 });
+  if (parcelOnDesk && parcelFrom === null && !deskLifts.length) segments.push({ t0: 0, t1: S + 1, kind: 'fixed', pos: parcelOnDesk.pos, yaw: 0 });
+  else if (parcelOnDesk && parcelFrom === null) { /* desk-only story with lifts: the desk segments above run to the end */ }
   else segments.push({ t0: carryFrom, t1: carryTo, kind: 'rel', actor: courier, offset: CARRY, ...(segments.length ? { blend: 1.2 } : {}) });
   if (handoverAt !== null) segments.push({ t0: carryTo, t1: S + 1, kind: 'rel', actor: receiver, offset: RECV, yaw: PI, blend: 2.4 });
   const objects = { parcel: { box: BOX, segments } };

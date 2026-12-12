@@ -145,15 +145,17 @@ if (import.meta.url === `file:///${process.argv[1]?.replace(/\\/g, '/')}`) conso
  */
 export function doorSweepConflicts(door, moves, { margin = 0.25 } = {}) {
   const { at, yaw = 0, width = 0.95, hinge = 'left', opens = 'out', sequence = [[0, 0]] } = door;
-  const from = sequence.find(([, a]) => a > 0)?.[0]; if (from === undefined) return [];
+  const k = sequence.findIndex(([, a]) => a > 0); if (k < 0) return [];
+  // only the swing itself is checked: once the leaf rests open, the doorway it leaves is walkable
+  const from = sequence[k][0], swingEnd = from + Math.max(0.6, Math.abs(sequence[k][1] - (sequence[k - 1]?.[1] ?? 0)) / 90 * 1.2) + 0.2;
   const c = Math.cos(yaw), s = Math.sin(yaw), side = hinge === 'left' ? -1 : 1, hx = side * width / 2;
   const inside = (x, z) => { const dx = x - at[0], dz = z - at[2], lx = dx * c - dz * s, lz = dx * s + dz * c; // world -> model
     const onSide = opens === 'out' ? lz < margin : lz > -margin; return onSide && Math.hypot(lx - hx, lz) < width + margin && Math.abs(lz) < width + margin; };
   const out = [];
   for (const [actor, list] of Object.entries(moves)) for (const m of list) {
-    if (m.t1 <= from) continue;
-    const pts = m.kind === 'stand' ? [m.at] : m.path.flatMap((p, i) => (i ? Array.from({ length: 8 }, (_, k) => [m.path[i - 1][0] + (p[0] - m.path[i - 1][0]) * (k + 1) / 8, m.path[i - 1][1] + (p[1] - m.path[i - 1][1]) * (k + 1) / 8]) : [p]));
-    for (const p of pts) if (inside(p[0], p[1])) { out.push({ actor, t: Math.max(m.t0, from), at: p.map((v) => +v.toFixed(2)) }); break; }
+    if (m.t1 <= from || m.t0 >= swingEnd) continue;
+    const pts = m.kind === 'stand' ? [[...m.at, Math.max(m.t0, from)]] : m.path.flatMap((p, i) => (i ? Array.from({ length: 8 }, (_, j) => { const u = (i - 1 + (j + 1) / 8) / (m.path.length - 1); return [m.path[i - 1][0] + (p[0] - m.path[i - 1][0]) * (j + 1) / 8, m.path[i - 1][1] + (p[1] - m.path[i - 1][1]) * (j + 1) / 8, m.t0 + u * (m.t1 - m.t0)]; }) : [[...p, m.t0]]));
+    for (const [x, z, t] of pts) if (t < swingEnd && t >= from - (m.kind === 'stand' ? 1e9 : 0) && inside(x, z)) { out.push({ actor, t: Math.max(t, from), at: [+x.toFixed(2), +z.toFixed(2)] }); break; }
   }
   return out;
 }

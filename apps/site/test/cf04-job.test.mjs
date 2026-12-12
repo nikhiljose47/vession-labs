@@ -48,8 +48,8 @@ describe('CF04 multi-world lowering', () => {
     expect(parcel.map((x) => x.kind)).toEqual(['fixed', 'rel', 'rel']); // desk, courier, receiver
     expect(parcel.every((x, i) => i === 0 || x.t0 === parcel[i - 1].t1)).toBe(true);
     expect(l.spec.plan.actors.priya.clips[0][0]).toBe(l.segments[2].t0); // the receiver is baked only where she appears
-    expect(l.spec.sound.beds.map((b) => b.src)).toEqual(['761024', '798842']);
-    expect(l.spec.sound.pending.some((p) => /knock/.test(p.need))).toBe(true); // no recording yet: listed, not faked
+    expect(l.spec.sound.beds.map((b) => b.src)).toEqual(['761024', '798842', '812416']);
+    expect(l.spec.sound.cues.some((c) => c.src === '865363')).toBe(true); // recorded knock (CC0) on the knock gesture
     expect(l.spec.plan.obstacles.length).toBe(1);
   });
   it('refuses a handover without a knock and a walk that is too fast', () => {
@@ -75,5 +75,64 @@ describe('CF04 job authorization and stale protection', () => {
     const r = startJob({ name: 'ok-proj', present: bad }, 'preview', inv);
     expect(r.ok).toBe(false);
     expect(r.reasons.join(' ')).toMatch(/cannot be built/);
+  });
+});
+
+describe('CF04 C/D reusable motion and sound', () => {
+  it('a curved walk passes through every authored point and ends exactly at the last', async () => {
+    const { catmull } = await import('../../../lessons/catalog/cf035-motion.mjs');
+    const pts = [[0, 0], [2, 1], [4, 0]], c = catmull(pts, 12);
+    expect(c[0]).toEqual([0, 0]); expect(c[12][0]).toBeCloseTo(2); expect(c[12][1]).toBeCloseTo(1); expect(c.at(-1)).toEqual([4, 0]);
+  });
+  it('a hinged part swings about its hinge: the centre stays at arm length', async () => {
+    const { objectPose } = await import('../../../lessons/catalog/cf035-motion.mjs');
+    const o = { segments: [{ t0: 0, t1: 2, kind: 'hinge', hinge: [1, 0, 2], arm: [0.45, 1, 0], yaw0: 0, yaw1: Math.PI / 2, open: [0, 1] }] };
+    for (const t of [0, 0.3, 0.7, 1, 1.5]) { const p = objectPose(o, t).p; expect(Math.hypot(p[0] - 1, p[2] - 2)).toBeCloseTo(0.45, 6); expect(p[1]).toBe(1); }
+    expect(objectPose(o, 1.5).yaw).toBeCloseTo(Math.PI / 2);
+  });
+  it('the leveller reaches the target loudness under a sparse loud transient and holds peaks at -1.5 dBFS', async () => {
+    const { levelTo, RATE } = await import('../../../lessons/catalog/cf03-soundtrack.mjs');
+    const n = RATE * 4, s = new Float32Array(n);
+    for (let i = 0; i < n; i++) s[i] = 0.02 * Math.sin(i * 0.07);
+    for (let i = RATE; i < RATE + 200; i++) s[i] = 0.9 * Math.sin(i * 0.5);
+    const r = levelTo({ samples: s }, -16);
+    expect(Math.abs(r.loudnessLufs + 16)).toBeLessThanOrEqual(2);
+    expect(20 * Math.log10(r.peak)).toBeLessThanOrEqual(-1.49);
+  });
+});
+
+describe('CF04 articulated props and scene controls', () => {
+  it('a factory door opens towards the side asked for and its leaf keeps the hinge edge fixed', async () => {
+    const { doorSegments } = await import('../../../lessons/catalog/cf04-factory.mjs');
+    const { objectPose } = await import('../../../lessons/catalog/cf035-motion.mjs');
+    for (const [opens, sign] of [['in', 1], ['out', -1]]) {
+      const d = doorSegments({ at: [6.2, 0.15, -1.5], yaw: Math.PI / 2, opens, sequence: [[0, 0], [5, 80]], t1: 20 });
+      const closed = objectPose({ segments: d.leaf }, 1), open = objectPose({ segments: d.leaf }, 10), h = d.leaf[0].hinge;
+      expect(closed.p[0]).toBeCloseTo(6.2); expect(Math.sign(open.p[0] - 6.2)).toBe(sign); // street is -x: 'in' goes +x
+      expect(Math.hypot(open.p[0] - h[0], open.p[2] - h[2])).toBeCloseTo(0.475, 3);
+      expect(closed.p[1]).toBeCloseTo(0.15 + 1.098, 3); // pose = box centre
+    }
+  });
+  it('carton flaps lie closed over the top, then fold outwards, following the carried body', async () => {
+    const { flapSegments } = await import('../../../lessons/catalog/cf04-factory.mjs');
+    const { objectPose } = await import('../../../lessons/catalog/cf035-motion.mjs');
+    const f = flapSegments({ parent: 'parcel', box: { w: 0.3, d: 0.22, h: 0.14 }, sequence: [[0, 0], [2, 215]], t1: 10 });
+    const body = { p: [1, 1, 1], yaw: 0 }, at = (k, t) => objectPose({ segments: f[k] }, t, null, () => body);
+    expect(at('front', 1).p[1]).toBeCloseTo(1.072, 3); expect(at('front', 1).p[2]).toBeCloseTo(1 - 0.11 + 0.055, 3); // on top, reaching inwards
+    expect(at('front', 6).p[2]).toBeLessThan(1 - 0.11); expect(at('front', 6).p[1]).toBeLessThan(1.07); // folded down outside
+    expect(at('left', 2.3).pitch).toBeLessThan(at('front', 2.3).pitch); // side flaps first
+  });
+  it('scene controls switch the door, the opening parcel and the curved arrival, and are refused outside their range', async () => {
+    const { applyEdit } = await import('../../../lessons/catalog/cf035-core.mjs');
+    let d = make();
+    const base = lowerProduction(d, inv);
+    expect(base.spec.objects['door-leaf']?.asset).toBe('door-leaf');
+    const street = d.scenes.filter((s) => s.world === 'street').map((s) => s.id);
+    for (const id of street) for (const [field, value] of [['scene.door', 'closed'], ['scene.parcelOpens', 'no'], ['scene.walkCurve', 0.8]]) { const r = applyEdit(d, { field, target: id, value }); expect(r.ok).toBe(true); d = r.next; }
+    const l = lowerProduction(d, inv);
+    expect(l.spec.objects['door-leaf']).toBeUndefined(); expect(l.spec.objects.parcel.asset).toBe('parcel-m');
+    expect(Object.values(l.spec.plan.tracks).flatMap((t) => t.move).some((m) => m.curve)).toBe(true);
+    expect(l.bakeKey).not.toBe(base.bakeKey);
+    expect(applyEdit(d, { field: 'scene.doorAngle', target: street[0], value: 170 }).ok).toBe(false);
   });
 });

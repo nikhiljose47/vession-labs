@@ -70,7 +70,7 @@ export async function composeBaked(spec) {
   for (const [id, o] of Object.entries(spec.objects ?? {})) {
     const m = await json(`local/cf035/assets/${o.asset}.json`);
     objAsset[id] = { id, kind: 3, sha256: m.sha256, sizeBytes: m.sizeBytes, mime: 'model/gltf-binary', width: 0, height: 0, durationTicks: 0, alt: o.alt ?? id };
-    objBase[id] = { triangles: m.triangles, min: [-m.dimensionsM.w / 2, 0, -m.dimensionsM.d / 2], max: [m.dimensionsM.w / 2, m.dimensionsM.h, m.dimensionsM.d / 2] };
+    objBase[id] = m.boundsM ? { triangles: m.triangles, min: m.boundsM.min, max: m.boundsM.max } : { triangles: m.triangles, min: [-m.dimensionsM.w / 2, 0, -m.dimensionsM.d / 2], max: [m.dimensionsM.w / 2, m.dimensionsM.h, m.dimensionsM.d / 2] };
   }
   const worldDefs = {};
   for (const w of spec.worlds) worldDefs[w.key] = await worldDef(w.id, w.variant);

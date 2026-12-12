@@ -302,6 +302,116 @@
    "kind": "rendering",
    "tier": "unsupported",
    "note": "not offered as a separate path in the story compiler"
+  },
+  {
+   "id": "second-character-quaternius",
+   "kind": "characters",
+   "tier": "experimental",
+   "version": 1,
+   "source": "Quaternius Universal Base Characters (CC0), converted by lessons/catalog/build-cf04-character.mjs",
+   "limits": [
+    "no outfit yet: base mesh with underwear (outfit pack awaited)",
+    "body-only rig: no facial expressions",
+    "stand and walk retargeted from Maya with rest-pose correction"
+   ]
+  },
+  {
+   "id": "footstep-sound",
+   "kind": "audio",
+   "tier": "experimental",
+   "version": 1,
+   "source": "freesound CC0 536770 (wood), 856190 (gravel)",
+   "limits": [
+    "one recorded step per baked foot contact, room and garden only",
+    "street pavement recording pending",
+    "not yet heard in a room or garden clip"
+   ]
+  },
+  {
+   "id": "street-ambience-and-knock",
+   "kind": "audio",
+   "tier": "implemented",
+   "version": 1,
+   "source": "freesound CC0 812416 (neighbourhood), 865363 (door knock)",
+   "limits": [
+    "one knock phrase on the knock gesture, not per rap"
+   ]
+  },
+  {
+   "id": "loudness-limiter",
+   "kind": "audio",
+   "tier": "implemented",
+   "version": 1,
+   "source": "levelTo in lessons/catalog/cf03-soundtrack.mjs",
+   "limits": [
+    "sample-peak limiter at -1.5 dBFS, true peak measured only by ffmpeg on export",
+    "-16 LUFS measured over the whole mix; a short clip can read lower"
+   ]
+  },
+  {
+   "id": "curved-walk",
+   "kind": "motion",
+   "tier": "experimental",
+   "version": 2,
+   "source": "baker walk segment curve:true (Catmull-Rom); scene.walkCurve bows the receiver arrival",
+   "limits": [
+    "seen only at the end of one rendered clip",
+    "obstacle clearance assumes straight paths"
+   ]
+  },
+  {
+   "id": "hinged-part",
+   "kind": "motion",
+   "tier": "visually-verified",
+   "version": 2,
+   "source": "baker object segments kind:hinge (vertical hinge, keyframed angles) and kind:attached (part hinged to a parent object, Ry*Rx)",
+   "limits": [
+    "poses are model box centres",
+    "no collision proxy for a swinging leaf: actors are not kept out of its sweep"
+   ]
+  },
+  {
+   "id": "wardrobe",
+   "kind": "characters",
+   "tier": "missing",
+   "version": 1,
+   "limits": [
+    "needs Quaternius Modular Character Outfits (download pending)"
+   ]
+  },
+  {
+   "id": "door-factory",
+   "kind": "objects",
+   "tier": "visually-verified",
+   "version": 1,
+   "source": "lessons/catalog/cf04-factory.mjs doorModels/doorSegments: frame + dark recess, leaf + handles; width, height, thickness, materials, hinge side, in/out, keyframed angle",
+   "limits": [
+    "street only, opens after the knock (scene.door, scene.doorAngle)",
+    "covers the street model's own door; an inward leaf disappears into the dark recess",
+    "procedural boxes, flat materials: no panels or texture"
+   ]
+  },
+  {
+   "id": "parcel-factory",
+   "kind": "objects",
+   "tier": "visually-verified",
+   "version": 1,
+   "source": "lessons/catalog/cf04-factory.mjs parcelModels/flapSegments: open-top carton body + four flaps; dimensions, materials, open/close keyframes, side flaps first",
+   "limits": [
+    "street joy reaction only (scene.parcelOpens)",
+    "no item inside the box yet",
+    "flaps have no contact with hands"
+   ]
+  },
+  {
+   "id": "scene-prop-controls",
+   "kind": "editing",
+   "tier": "implemented",
+   "version": 1,
+   "source": "typed edits scene.door, scene.doorAngle (10..110), scene.parcelOpens, scene.walkCurve (0..1.5 m) in cf035-core.mjs, controls in the Create page",
+   "limits": [
+    "Create page controls not clicked in a browser"
+   ]
   }
  ]
 }

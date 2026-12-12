@@ -30,7 +30,7 @@ try {
     const r = await bake(plan);
     mkdirSync(`${cache}.tmp`, { recursive: true });
     for (const [id, g] of Object.entries(r.glbs)) await writeFile(join(`${cache}.tmp`, `${id}.glb`), g);
-    baked = { fps: r.fps, starts: Object.fromEntries(Object.entries(r.actors).map(([k, a]) => [k, a.clipStarts])), objects: Object.fromEntries(Object.entries(r.objects).map(([k, o]) => [k, { id: o.id, box: o.box, poses: o.poses.map((p) => ({ p: p.p.map((v) => +v.toFixed(4)), yaw: +p.yaw.toFixed(4) })) }])), metrics: r.metrics, baker: job.baker, events: Object.fromEntries(Object.entries(r.actors).map(([k, a]) => [k, a.events ?? []])) };
+    baked = { fps: r.fps, starts: Object.fromEntries(Object.entries(r.actors).map(([k, a]) => [k, a.clipStarts])), objects: Object.fromEntries(Object.entries(r.objects).map(([k, o]) => [k, { id: o.id, box: o.box, poses: o.poses.map((p) => ({ p: p.p.map((v) => +v.toFixed(4)), yaw: +p.yaw.toFixed(4), ...(p.pitch ? { pitch: +p.pitch.toFixed(4) } : {}) })) }])), metrics: r.metrics, baker: job.baker, events: Object.fromEntries(Object.entries(r.actors).map(([k, a]) => [k, a.events ?? []])) };
     await writeFile(join(`${cache}.tmp`, 'objects.json'), JSON.stringify(baked));
     renameSync(`${cache}.tmp`, cache);
   }
@@ -46,6 +46,17 @@ try {
   // recorded sound (CC0 sources already in the library), placed on baked/authored events; what has no recording yet is listed, never faked
   let audio = null;
   const snd = spec.sound, SRC = (id) => root(`local/cf03/src/fs/${id}-hq.mp3`);
+  // footsteps: one recorded step per baked foot contact, by the surface of the world it falls in (room: wooden floor, garden:
+  // gravel); the street has no pavement recording yet, so its steps are listed as pending, never faked with another surface
+  const SURF = { room: { src: '536770', slices: [1.0, 2.1, 3.2, 4.3, 5.4, 6.5] }, courtyard: { src: '856190', slices: [0.6, 1.6, 2.6, 3.6, 4.6, 5.6] }, garden: { src: '856190', slices: [0.6, 1.6, 2.6, 3.6, 4.6, 5.6] } };
+  let sounded = 0;
+  if (snd) for (const [actor, evs] of Object.entries(baked.events ?? {})) for (const [i, e] of evs.entries()) {
+    if (e.kind !== 'footstep') continue;
+    const w = spec.worlds.find((x) => e.t >= x.t0 && e.t < x.t1 && x.actors.includes(actor)); if (!w) continue;
+    const S = SURF[w.id];
+    if (!S) { if (!snd.pending.some((p) => p.kind === 'steps' && p.world === w.id)) snd.pending.push({ kind: 'steps', world: w.id, need: `recorded footsteps on the ${w.id} surface (CC0)` }); continue; }
+    snd.cues.push({ id: `step-${actor}-${i}`, src: S.src, from: S.slices[i % S.slices.length], len: 0.45, at: e.t, level: -24, align: 'peak' }); sounded++;
+  }
   if (snd && (snd.beds.length || snd.cues.length)) {
     const m = levelTo(mix({ seconds: spec.seconds, beds: snd.beds.map((b) => ({ file: SRC(b.src), level: b.level + 33, start: b.start, end: Math.min(spec.seconds, b.end), fadeIn: b.fadeIn, fadeOut: b.fadeOut })), cues: snd.cues.map((c) => ({ id: c.id, file: SRC(c.src), from: c.from, len: c.len, at: c.at, level: c.level, align: c.align })), duck: [] }), -16);
     const wav = wavBytes(m.samples), sha = sha256(wav);
@@ -56,7 +67,7 @@ try {
     les.narration = narrationCues('film-sound', list).map((c, i) => ({ ...c, id: `snd${i + 1}` }));
     les.scenes.forEach((x, i) => x.events.unshift({ tick: 0, op: 'NARRATE', cue: `snd${i + 1}` }));
     const steps = Object.values(baked.events ?? {}).flat().filter((e) => e.kind === 'footstep').length;
-    audio = { beds: snd.beds.length, cues: snd.cues.length, loudnessLufs: m.loudnessLufs, peakDbfs: +(20 * Math.log10(m.peak)).toFixed(1), pending: [...new Set(snd.pending.map((p) => p.need))], footstepContacts: steps, footstepsSounded: 0 };
+    audio = { beds: snd.beds.length, cues: snd.cues.length, loudnessLufs: m.loudnessLufs, peakDbfs: +(20 * Math.log10(m.peak)).toFixed(1), pending: [...new Set(snd.pending.map((p) => p.need))], footstepContacts: steps, footstepsSounded: sounded };
   }
   status('compile', { audio });
   const base = rel(join(jobDir, 'film'));
@@ -74,6 +85,9 @@ try {
     const f0 = Math.max(w.t0, c0), f1 = Math.min(w.t1, c1); if (f1 - f0 < 0.5) continue;
     const part = join(jobDir, `part${i}.mp4`);
     status('export', { film: base, part: i + 1, parts: spec.worlds.length });
+    // only one video export runs on this machine (another job, possibly another person's, may hold the lock): wait for it instead of failing
+    const LOCK = root('local/video/.export.lock');
+    for (let w = 0; w < 120 && existsSync(LOCK); w++) { try { process.kill(Number(readFileSync(LOCK, 'utf8')), 0); } catch { break; } status('export', { film: base, part: i + 1, parts: spec.worlds.length, waiting: 'another video export is running' }); await new Promise((ok) => setTimeout(ok, 15000)); }
     const r = renderRange(base, rel(part), { from: f0, to: f1, surfaces: w.variant ? `local/cf03/garden-${w.variant}` : PROFILE[w.id] });
     if (!r.ok || !existsSync(part)) throw new Error(`export of ${w.id} failed: ${r.log}`);
     parts.push(part);

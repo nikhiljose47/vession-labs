@@ -6,18 +6,23 @@
 //   street    arrive, knock, hand-over, joy-reaction
 // One courier carries one parcel; the receiver (second character) is built in the street. Anything else is refused with a reason.
 import { createHash } from 'node:crypto';
+import { readFileSync } from 'node:fs';
 import { MAYA_SHA, PRIYA_SHA } from './cf035-delivery-plan.mjs';
 import { fitCamera } from './cf035-compile.mjs';
 
 export const BAKER_VERSION = 'cf035-motion@2026-12-12e';
 const PI = Math.PI;
-const SHAS = { maya: MAYA_SHA, priya: PRIYA_SHA };
+// Priya is the Quaternius-based second character once it has been built (build-cf04-character.mjs writes local/cf04/assets/priya.json);
+// until then the CF03.5 recolour variant is used and the catalogue entry says so.
+const distinct = (() => { try { return JSON.parse(readFileSync(new URL('../../local/cf04/assets/priya.json', import.meta.url), 'utf8')).sha256; } catch { return null; } })();
+export const PRIYA_IS_DISTINCT = Boolean(distinct);
+const SHAS = { maya: MAYA_SHA, priya: distinct ?? PRIYA_SHA };
 const ALT = { maya: 'Maya, a student', priya: 'Priya, her friend' };
 const SAFE = /^[a-z][a-z0-9-]{0,38}$/;
 const BOX = { w: 0.30, d: 0.22, h: 0.14 }, CARRY = [0, 0.2, 0.27], RECV = [0, 0.18, 0.40];
 /** Anchors per world, in that world's own coordinates (metres, +Y up), from the reviewed CF03.5 choreography. */
 export const ANCHORS = {
-  street: { door: [6.27, 1.35, -1.5], courier: { start: [5.1, -12.0], at: [5.75, -1.5] }, receiverX: 5.75, receiverStop: -2.2, camX: [1.2, 4.5], camZ: [-9, 0.7] },
+  street: { door: [6.27, 1.35, -1.5], courier: { start: [5.1, -12.0], at: [5.75, -1.5] }, receiverX: 5.15, receiverStop: -2.3, camX: [1.2, 4.5], camZ: [-9, 0.7] },
   room: { enter: [1.6, 2.0], desk: [0.05, -0.47], deskTop: [-0.12, 0.83, -0.1], exit: [[0.85, -0.5], [0.85, 1.9]] },
   courtyard: { y: -0.5, gap: 8.5, after: 14.2, branch: { id: 'branch', x0: 10.94, x1: 11.06, z0: -1.6, z1: 0.6, h: 0.107, box: { w: 0.123, d: 2.2, h: 0.107 }, pos: [11, 0.0535, -0.5] } },
 };
@@ -30,6 +35,7 @@ const ACTIONS = {
 const SOUND = {
   room: { src: '761024', level: -27 }, garden: { src: '798842', level: -24 },
   paper: { src: '749880', level: -9 }, cover: { src: '382231', from: 2.7, len: 1, level: -15 }, lift: { src: '382231', from: 4.1, len: 1, level: -12 }, carry: { src: '481077', from: 38.2, len: 1.4, level: -24 },
+  street: { src: '812416', level: -25 }, knock: { src: '865363', from: 0, len: 2, level: -10 },
 };
 /** Scene ambience trim (typed edit scene.ambienceDb, -12..+6 dB): the mean over the segment's scenes. */
 const ambDb = (g) => (g.amb?.length ? g.amb.reduce((a, b) => a + b, 0) / g.amb.length : 0);
@@ -179,8 +185,9 @@ export function lowerProduction(d, inv) {
       if (W) { stand(courier, a, walkStart, [sx, sz], 0, 0.01); walk(courier, walkStart, walkEnd, [[sx, sz], [cx, cz]]); } else stand(courier, a, a + 0.01, [cx, cz], PI / 2, 0.01);
       stand(courier, W ? walkEnd : a + 0.01, kt1, [cx, cz], PI / 2, 0.9);
       stand(courier, kt1, b + 1, [cx, cz], PI, 1);
-      pending.push({ kind: 'ambience', world: 'street', t0: a, t1: b, need: 'recorded street ambience (CC0)' });
-      if (K) for (let n = 0; n < 3; n++) pending.push({ kind: 'knock', at: +(kt0 + 0.5 + (n + 0.5) * (kt1 - kt0 - 1) / 3).toFixed(2), need: 'recorded door knock (CC0)' });
+      beds.push({ id: `${g.key}-street`, ...SOUND.street, level: SOUND.street.level + ambDb(g), start: a, end: b + 1, fadeIn: 2, fadeOut: 2 });
+      // one recorded knock phrase (three raps) on the knock gesture's first beat
+      if (K) cues.push({ id: `${g.key}-knock`, ...SOUND.knock, at: +(kt0 + 0.5 + 0.5 * (kt1 - kt0 - 1) / 3).toFixed(2), align: 'peak' });
       if (K) tracks[courier].gestures.push({ kind: 'knock', t0: kt0 + 0.5, t1: kt1 - 0.5, hand: 'R', at: door, normal: [-1, 0, 0], count: 3 });
       tracks[courier].looks.push({ t0: Math.max(a, walkEnd - 1), t1: K ? kt1 : b, at: [door[0], 1.4, door[2]] });
       const grip = (t0, t1, hand) => tracks[courier].grips.push({ t0, t1, hand, object: 'parcel', mode: 'sides', ramp: hand === 'L' ? 0.5 : 0.8 });

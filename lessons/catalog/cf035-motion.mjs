@@ -58,8 +58,9 @@ export async function openActor(path, fps = 30) {
   const cycle = { t0: peaks[1].t, period: (peaks.at(-1).t - peaks[1].t) / (peaks.length - 2), stride: (peaks.at(-1).x - peaks[1].x) / (peaks.length - 2), facing: Math.PI / 2 };
   const floor = Math.min(...[node('J_Bip_L_Foot'), node('J_Bip_R_Foot')].map((n) => standW.get(n).p[1]));
   const hipsStand = standW.get(hips);
-  const face = rig.document.getRoot().listNodes().find((n) => n.getMesh()?.listPrimitives()[0].listTargets().length);
-  const targets = face.getMesh().getExtras().targetNames;
+  // a rig without face morph targets (a body-only character) is allowed: it acts with posture and gaze, no facial expression
+  const face = rig.document.getRoot().listNodes().find((n) => n.getMesh()?.listPrimitives()[0]?.listTargets().length) ?? null;
+  const targets = face ? face.getMesh().getExtras().targetNames : [];
   const shadowY = standW.get(node('shadow')).p[1];
   const fingerSurface = Object.fromEntries(Object.entries(SIDES).map(([s, S]) => [s, rig.surface((owner) => [...S.fingers.flat(), ...S.thumb].includes(owner))]));
   const handSurface = Object.fromEntries(Object.entries(SIDES).map(([s, S]) => [s, rig.surface((owner) => owner === S.arm[2] || owner === S.arm[1])]));
@@ -124,6 +125,9 @@ export function clearPhase(actor, seg, obstacle) {
 export function objectPose(obj, t, poseOfActor) {
   const one = (s) => {
     if (s.kind === 'fixed') return { p: s.pos, yaw: s.yaw ?? 0 };
+    // hinged part (door leaf, parcel flap): turns about a vertical hinge from yaw0 to yaw1 over open:[ta,tb]; arm is the
+    // part's centre relative to the hinge when closed, so the centre swings on a circle and the hinge edge stays put
+    if (s.kind === 'hinge') { const [ta, tb] = s.open ?? [s.t0, s.t1], a = (s.yaw1 - s.yaw0) * smooth(t, ta, tb), c = Math.cos(a), sn = Math.sin(a), [ax, ay, az] = s.arm; return { p: [s.hinge[0] + c * ax + sn * az, s.hinge[1] + ay, s.hinge[2] - sn * ax + c * az], yaw: s.yaw0 + a }; }
     if (s.kind === 'rel') { const a = poseOfActor(s.actor, t); const lat = side(a.heading), f = dir(a.heading); return { p: add(add(add(a.hips0, mul(lat, s.offset[0])), [0, s.offset[1], 0]), mul(f, s.offset[2])), yaw: a.heading + (s.yaw ?? 0) }; }
     throw new Error(`unknown object segment ${s.kind}`);
   };
@@ -146,10 +150,17 @@ export function anchors(box, pose, mode) {
 }
 
 /** Bake every actor of a plan. Returns { glbs, objects (per-tick poses), metrics }. */
+export function catmull(pts, per = 12) {
+  const P = (i) => pts[Math.max(0, Math.min(pts.length - 1, i))], out = [];
+  for (let i = 0; i < pts.length - 1; i++) for (let k = 0; k < per; k++) { const t = k / per, t2 = t * t, t3 = t2 * t; out.push([0, 1].map((c) => 0.5 * (2 * P(i)[c] + (-P(i - 1)[c] + P(i + 1)[c]) * t + (2 * P(i - 1)[c] - 5 * P(i)[c] + 4 * P(i + 1)[c] - P(i + 2)[c]) * t2 + (-P(i - 1)[c] + 3 * P(i)[c] - 3 * P(i + 1)[c] + P(i + 2)[c]) * t3))); }
+  out.push([...pts.at(-1)]); return out;
+}
 export async function bake(plan, { out = {} } = {}) {
   const fps = plan.fps ?? 30, frames = Math.round(plan.seconds * fps) + 1;
   const actors = {};
   for (const [id, a] of Object.entries(plan.actors)) actors[id] = { ...a, name: id, ...(await openActor(a.rig, fps)) };
+  // curved walks: {kind:'walk', curve:true} turns the polyline into a Catmull-Rom curve (dense polyline, heading follows the tangent)
+  for (const tr of Object.values(plan.tracks)) for (const seg of tr.move) if (seg.kind === 'walk' && seg.curve && seg.path.length > 2 && !seg.curved) seg.path = catmull(seg.path), seg.curved = true;
   for (const [id, tr] of Object.entries(plan.tracks)) for (const seg of tr.move) if (seg.obstacle && seg.kind === 'walk' && seg.phase0 === undefined) Object.assign(seg, clearPhase(actors[id], seg, plan.obstacles.find((o) => o.id === seg.obstacle)));
   const metrics = { penetrationMm: { fingers: 0, hands: 0, body: 0 }, objectJumpMm: 0, handOffObjectMm: 0, footSlipMm: 0 };
   const ground = (x, z) => 0; void ground;
@@ -320,7 +331,7 @@ export async function bake(plan, { out = {} } = {}) {
     A.clipStarts = ranges.map((r) => r[0]);
     for (const [k, [ra, rb]] of ranges.entries()) {
       const fa = Math.round(ra * fps), fb = Math.min(poses.length - 1, Math.round(rb * fps));
-      glbs[id] = await rig.write(`${id}-clip${k}`, poses.slice(fa, fb + 1), k === ranges.length - 1 ? out[id] ?? null : null, { append: k > 0, prune: true, weights: new Map([[A.face, weights.slice(fa * nt, (fb + 1) * nt)]]) });
+      glbs[id] = await rig.write(`${id}-clip${k}`, poses.slice(fa, fb + 1), k === ranges.length - 1 ? out[id] ?? null : null, { append: k > 0, prune: true, ...(nt ? { weights: new Map([[A.face, weights.slice(fa * nt, (fb + 1) * nt)]]) } : {}) });
     }
     A.poses = poses;
   }

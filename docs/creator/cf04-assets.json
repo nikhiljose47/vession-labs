@@ -1,0 +1,56 @@
+{
+ "note": "CF04 C/D additions, 2026-12-12. CC0 per each source page (saved beside the file as <id>.html); Freesound files are HQ MP3 previews. Quaternius Universal Base Characters (Standard) is CC0 per its License_Standard.txt; the converted Priya model is built by lessons/catalog/build-cf04-character.mjs. Approval for production is a person's.",
+ "quaternius": [
+  {
+   "id": "priya",
+   "title": "Superhero_Female_FullBody + Hair_Buns",
+   "creator": "Quaternius",
+   "page": "https://quaternius.itch.io/universal-base-characters",
+   "licence": "CC0-1.0",
+   "file": "local/cf03/assets/30a9c5eb970b5224490a042a91d150be7f5634cfbc0d8997e4e3b756bd6e6fda",
+   "sha256": "30a9c5eb970b5224490a042a91d150be7f5634cfbc0d8997e4e3b756bd6e6fda"
+  }
+ ],
+ "freesound": [
+  {
+   "id": "snd-steps-wood",
+   "title": "Footsteps on a wooden floor.wav",
+   "creator": "doctorphil",
+   "page": "https://freesound.org/s/536770/",
+   "licence": "CC0-1.0",
+   "file": "local/cf03/src/fs/536770-hq.mp3",
+   "sha256": "48078a09cc17190b91629b171331f330fcec07fbbfe886517b737fbee20c077f",
+   "seconds": 43.1
+  },
+  {
+   "id": "snd-steps-gravel",
+   "title": "Footsteps on Gravel",
+   "creator": "Colonnades",
+   "page": "https://freesound.org/s/856190/",
+   "licence": "CC0-1.0",
+   "file": "local/cf03/src/fs/856190-hq.mp3",
+   "sha256": "dd0760a8232c00d5b4706b80c69690a007f31cc3a29dbd4ce38efc251c7a17a2",
+   "seconds": 12.5
+  },
+  {
+   "id": "snd-knock",
+   "title": "26.07.26- Knocking on Wooden Door 5",
+   "creator": "Valerie-Vivegnis",
+   "page": "https://freesound.org/s/865363/",
+   "licence": "CC0-1.0",
+   "file": "local/cf03/src/fs/865363-hq.mp3",
+   "sha256": "ac546788a85eacd44da741ffe8be5311453de336fb38cd7e97caeb8a6464cfdb",
+   "seconds": 2
+  },
+  {
+   "id": "snd-street",
+   "title": "Quiet Neighbourhood",
+   "creator": "Ultra-Edward",
+   "page": "https://freesound.org/s/812416/",
+   "licence": "CC0-1.0",
+   "file": "local/cf03/src/fs/812416-hq.mp3",
+   "sha256": "2c1015b95fdc8878e27dcf35f8fa0a0c210aee4e25c8aa33cea9e11ed10fcf65",
+   "seconds": 60
+  }
+ ]
+}

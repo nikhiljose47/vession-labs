@@ -102,9 +102,18 @@ export function lufs(samples) {
 export function levelTo(result, target) {
   const now = lufs(result.samples);
   if (now === null) return result;
-  let g = dB(target - now);
-  const peak = result.samples.reduce((m, v) => Math.max(m, Math.abs(v)), 0);
-  g = Math.min(g, dB(-1.5) / Math.max(peak, 1e-9));
-  const samples = result.samples.map((v) => v * g);
-  return { ...result, samples, peak: peak * g, loudnessLufs: +(now + 20 * Math.log10(g)).toFixed(1) };
+  // gain to the target, then a look-ahead peak limiter (5 ms attack, 80 ms release) holds sample peaks at -1.5 dBFS, so sparse
+  // loud transients (a knock) no longer cap the whole mix's loudness. Two passes: the limiter lowers loudness a little.
+  const ceil = dB(-1.5), sr = RATE, la = Math.round(0.005 * sr), rel = Math.exp(-1 / (0.08 * sr));
+  const limit = (x) => {
+    const n = x.length, need = new Float32Array(n);
+    for (let i = 0; i < n; i++) need[i] = Math.min(1, ceil / Math.max(Math.abs(x[i]), 1e-9));
+    const out = new Float32Array(n); let env = 1;
+    for (let i = 0; i < n; i++) { let m = 1; for (let k = i; k < Math.min(n, i + la); k += 8) m = Math.min(m, need[k]); m = Math.min(m, need[Math.min(n - 1, i + la - 1)]); env = m < env ? m : 1 - (1 - env) * rel; env = Math.min(env, need[i]); out[i] = x[i] * env; }
+    return out;
+  };
+  let samples = result.samples;
+  for (let pass = 0; pass < 2; pass++) { const l = lufs(samples); if (l === null) break; const g = dB(target - l); samples = limit(Float32Array.from(samples, (v) => v * g)); }
+  const peak = samples.reduce((m, v) => Math.max(m, Math.abs(v)), 0);
+  return { ...result, samples, peak, loudnessLufs: +(lufs(samples) ?? now).toFixed(1) };
 }

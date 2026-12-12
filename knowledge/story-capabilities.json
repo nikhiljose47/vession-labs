@@ -302,6 +302,81 @@
    "kind": "rendering",
    "tier": "unsupported",
    "note": "not offered as a separate path in the story compiler"
+  },
+  {
+   "id": "second-character-quaternius",
+   "kind": "characters",
+   "tier": "experimental",
+   "version": 1,
+   "source": "Quaternius Universal Base Characters (CC0), converted by lessons/catalog/build-cf04-character.mjs",
+   "limits": [
+    "no outfit yet: base mesh with underwear (outfit pack awaited)",
+    "body-only rig: no facial expressions",
+    "stand and walk retargeted from Maya with rest-pose correction"
+   ]
+  },
+  {
+   "id": "footstep-sound",
+   "kind": "audio",
+   "tier": "experimental",
+   "version": 1,
+   "source": "freesound CC0 536770 (wood), 856190 (gravel)",
+   "limits": [
+    "one recorded step per baked foot contact, room and garden only",
+    "street pavement recording pending",
+    "not yet heard in a room or garden clip"
+   ]
+  },
+  {
+   "id": "street-ambience-and-knock",
+   "kind": "audio",
+   "tier": "implemented",
+   "version": 1,
+   "source": "freesound CC0 812416 (neighbourhood), 865363 (door knock)",
+   "limits": [
+    "one knock phrase on the knock gesture, not per rap"
+   ]
+  },
+  {
+   "id": "loudness-limiter",
+   "kind": "audio",
+   "tier": "implemented",
+   "version": 1,
+   "source": "levelTo in lessons/catalog/cf03-soundtrack.mjs",
+   "limits": [
+    "sample-peak limiter at -1.5 dBFS, true peak measured only by ffmpeg on export",
+    "-16 LUFS measured over the whole mix; a short clip can read lower"
+   ]
+  },
+  {
+   "id": "curved-walk",
+   "kind": "motion",
+   "tier": "experimental",
+   "version": 1,
+   "source": "baker walk segment curve:true (Catmull-Rom)",
+   "limits": [
+    "not yet used by a production or seen in a clip",
+    "obstacle clearance assumes straight paths"
+   ]
+  },
+  {
+   "id": "hinged-part",
+   "kind": "motion",
+   "tier": "experimental",
+   "version": 1,
+   "source": "baker object segment kind:hinge (door leaf, box flap)",
+   "limits": [
+    "motion only: no separate door-leaf or parcel-flap model exists yet, so nothing visible opens"
+   ]
+  },
+  {
+   "id": "wardrobe",
+   "kind": "characters",
+   "tier": "missing",
+   "version": 1,
+   "limits": [
+    "needs Quaternius Modular Character Outfits (download pending)"
+   ]
   }
  ]
 }

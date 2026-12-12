@@ -1,0 +1,646 @@
+{
+ "schemaVersion": 1,
+ "kind": "vession.cf03.direction",
+ "productionId": "cf03-story",
+ "revision": 1,
+ "title": "The Notebook in the Garden",
+ "goal": "Maya wants to read in the garden, but first she has to find her notebook.",
+ "resolution": "She carries it to the picnic table and sets it down, ready to read.",
+ "renderingIntent": {
+  "requested": "full3d",
+  "note": "Maya, the notebook, the room, the courtyard ground, table, trees and plants are 3D geometry; HDRI is used only for light and sky."
+ },
+ "look": {
+  "room": "warm illustrated room (unlit painted surfaces)",
+  "yard": "overcast garden (PBR, quadrangle_cloudy HDRI, soft key light)"
+ },
+ "context": {
+  "character": {
+   "id": "maya",
+   "wardrobe": "school uniform",
+   "heightM": 1.61,
+   "asset": "maya-story"
+  },
+  "props": [
+   {
+    "id": "notebook",
+    "owner": "maya",
+    "start": "desk",
+    "end": "picnic table"
+   }
+  ],
+  "time": "late morning",
+  "weather": "overcast, dry"
+ },
+ "worlds": {
+  "room": {
+   "label": "Maya's room",
+   "origin": 0,
+   "assets": [
+    "room",
+    "maya-story"
+   ]
+  },
+  "yard": {
+   "label": "Garden courtyard",
+   "origin": 26.5,
+   "assets": [
+    "courtyard",
+    "maya-story"
+   ]
+  }
+ },
+ "holds": [],
+ "sound": {
+  "level": {
+   "ambience": 0,
+   "cues": 0
+  },
+  "beds": [
+   {
+    "id": "room-tone",
+    "src": "761024",
+    "level": -33,
+    "start": 0,
+    "end": 28.5,
+    "fadeIn": 0.8,
+    "fadeOut": 4
+   },
+   {
+    "id": "garden-birds",
+    "src": "798842",
+    "level": -30,
+    "start": 25,
+    "end": 66,
+    "fadeIn": 4,
+    "fadeOut": 3
+   }
+  ],
+  "cues": [
+   {
+    "id": "paper-contact",
+    "src": "749880",
+    "at": 13.5,
+    "level": -9,
+    "align": "peak",
+    "action": "grasp"
+   },
+   {
+    "id": "cover-touch",
+    "src": "382231",
+    "from": 2.7,
+    "len": 1,
+    "at": 13.45,
+    "level": -15,
+    "align": "peak",
+    "action": "grasp"
+   },
+   {
+    "id": "book-lift",
+    "src": "382231",
+    "from": 4.1,
+    "len": 1,
+    "at": 15.45,
+    "level": -12,
+    "align": "peak",
+    "action": "lift"
+   },
+   {
+    "id": "carry-handling",
+    "src": "481077",
+    "from": 38.2,
+    "len": 1.4,
+    "at": 18.2,
+    "level": -24,
+    "align": "peak",
+    "action": "carry"
+   },
+   {
+    "id": "set-down-touch",
+    "src": "382231",
+    "from": 2.7,
+    "len": 1,
+    "at": 49.6,
+    "level": -14,
+    "align": "peak",
+    "action": "release"
+   },
+   {
+    "id": "set-down-paper",
+    "src": "749880",
+    "at": 49.65,
+    "level": -14,
+    "align": "peak",
+    "action": "release"
+   },
+   {
+    "id": "set-down-handling",
+    "src": "481077",
+    "from": 74.8,
+    "len": 1.4,
+    "at": 47.2,
+    "level": -26,
+    "align": "peak",
+    "action": "lower"
+   }
+  ],
+  "duck": []
+ },
+ "scenes": [
+  {
+   "id": "s-room",
+   "world": "room",
+   "predecessor": null,
+   "time": "late morning",
+   "purpose": "Show what Maya wants and make her find the notebook",
+   "entry": {
+    "maya": "standing at the desk, notebook on the desk",
+    "notebook": "on the desk"
+   },
+   "exit": {
+    "maya": "walking out of frame toward the door, facing +X",
+    "notebook": "held to her chest"
+   },
+   "actions": [
+    "search",
+    "notice",
+    "reach",
+    "grasp",
+    "lift",
+    "relief",
+    "turn-and-leave"
+   ],
+   "continuity": [
+    "notebook leaves the desk with her",
+    "she walks screen-right and keeps walking screen-right in the garden"
+   ],
+   "shots": [
+    {
+     "id": "r1-wide",
+     "purpose": "Establish the room and her search",
+     "subject": "maya",
+     "framing": "wide",
+     "phase": "search",
+     "source": [
+      0,
+      5
+     ],
+     "text": "Maya wants to read in the garden. First, her notebook.",
+     "camera": {
+      "eye": [
+       0.55,
+       1.5,
+       2.55
+      ],
+      "target": [
+       0.35,
+       0.92,
+       -0.5
+      ],
+      "fov": 40,
+      "to": {
+       "eye": [
+        0.35,
+        1.48,
+        2.3
+       ],
+       "target": [
+        0.2,
+        0.95,
+        -0.5
+       ],
+       "fov": 39
+      }
+     },
+     "tall": {
+      "eye": [
+       0.55,
+       2.3,
+       2.55
+      ],
+      "target": [
+       0.35,
+       0.55,
+       -0.5
+      ],
+      "fov": 40,
+      "to": {
+       "eye": [
+        0.35,
+        2.25,
+        2.3
+       ],
+       "target": [
+        0.2,
+        0.55,
+        -0.5
+       ],
+       "fov": 39
+      }
+     }
+    },
+    {
+     "id": "r2-medium",
+     "purpose": "Her gaze settles on the notebook",
+     "subject": "maya",
+     "framing": "medium",
+     "phase": "notice",
+     "source": [
+      5,
+      11
+     ],
+     "camera": {
+      "eye": [
+       -0.42,
+       1.42,
+       1.15
+      ],
+      "target": [
+       0.02,
+       1.17,
+       -0.43
+      ],
+      "fov": 32,
+      "to": {
+       "eye": [
+        -0.36,
+        1.4,
+        1.05
+       ],
+       "target": [
+        0.02,
+        1.15,
+        -0.43
+       ],
+       "fov": 31
+      }
+     }
+    },
+    {
+     "id": "r3-insert",
+     "purpose": "Fingers reach the cover and lift it (contact visible)",
+     "subject": "notebook",
+     "framing": "insert",
+     "phase": "grasp",
+     "source": [
+      11,
+      17
+     ],
+     "anchor": 13.9,
+     "camera": {
+      "eye": [
+       -1.05,
+       1.42,
+       0.8
+      ],
+      "target": [
+       -0.05,
+       0.92,
+       -0.2
+      ],
+      "fov": 32,
+      "to": {
+       "eye": [
+        -0.9,
+        1.36,
+        0.72
+       ],
+       "target": [
+        -0.08,
+        0.92,
+        -0.18
+       ],
+       "fov": 30
+      }
+     }
+    },
+    {
+     "id": "r4-lift",
+     "purpose": "Cut on the lift, bring it to her chest",
+     "subject": "notebook",
+     "framing": "medium",
+     "phase": "lift",
+     "source": [
+      17,
+      20
+     ],
+     "camera": {
+      "eye": [
+       -0.8,
+       1.38,
+       0.95
+      ],
+      "target": [
+       -0.04,
+       1.08,
+       -0.3
+      ],
+      "fov": 32,
+      "to": {
+       "eye": [
+        -0.55,
+        1.36,
+        1
+       ],
+       "target": [
+        -0.02,
+        1.12,
+        -0.38
+       ],
+       "fov": 31
+      }
+     }
+    },
+    {
+     "id": "r5-relief",
+     "purpose": "Relief: she has it",
+     "subject": "maya",
+     "framing": "medium",
+     "phase": "relief",
+     "source": [
+      20,
+      22.5
+     ],
+     "camera": {
+      "eye": [
+       0.3,
+       1.36,
+       1.2
+      ],
+      "target": [
+       0.02,
+       1.12,
+       -0.42
+      ],
+      "fov": 30,
+      "to": {
+       "eye": [
+        0.16,
+        1.37,
+        0.72
+       ],
+       "target": [
+        0.02,
+        1.2,
+        -0.42
+       ],
+       "fov": 28
+      }
+     }
+    },
+    {
+     "id": "r6-leave",
+     "purpose": "She turns and walks out, screen right",
+     "subject": "maya",
+     "framing": "wide",
+     "phase": "turn-and-leave",
+     "source": [
+      22.5,
+      26.5
+     ],
+     "camera": {
+      "eye": [
+       0.55,
+       1.5,
+       2.55
+      ],
+      "target": [
+       0.35,
+       0.92,
+       -0.5
+      ],
+      "fov": 40
+     },
+     "tall": {
+      "eye": [
+       0.55,
+       2.3,
+       2.55
+      ],
+      "target": [
+       0.35,
+       0.55,
+       -0.5
+      ],
+      "fov": 40
+     }
+    }
+   ]
+  },
+  {
+   "id": "s-path",
+   "world": "yard",
+   "predecessor": "s-room",
+   "time": "late morning, a few minutes later (intentional place change)",
+   "purpose": "She brings the notebook outside and crosses the courtyard",
+   "entry": {
+    "maya": "on the garden path, walking screen-right",
+    "notebook": "held to her chest"
+   },
+   "exit": {
+    "maya": "arriving at the end of the path, stopped at the table",
+    "notebook": "held to her chest"
+   },
+   "actions": [
+    "walk-with-notebook"
+   ],
+   "continuity": [
+    "same Maya asset and clip",
+    "same notebook, same hold",
+    "overcast light, no change of time of day"
+   ],
+   "shots": [
+    {
+     "id": "y1-wide",
+     "purpose": "Establish the garden and the path",
+     "subject": "maya",
+     "framing": "wide",
+     "phase": "walk-with-notebook",
+     "source": [
+      26.5,
+      34
+     ],
+     "text": "The garden courtyard",
+     "camera": {
+      "eye": [
+       5.2,
+       1.55,
+       5.2
+      ],
+      "target": [
+       5.6,
+       1,
+       -0.5
+      ],
+      "fov": 46
+     }
+    },
+    {
+     "id": "y2-track",
+     "purpose": "Travel with her toward the table",
+     "subject": "maya",
+     "framing": "medium",
+     "phase": "walk-with-notebook",
+     "source": [
+      34,
+      43.2
+     ],
+     "camera": {
+      "eye": [
+       10.4,
+       1.3,
+       2.6
+      ],
+      "target": [
+       8.9,
+       1.15,
+       -0.5
+      ],
+      "fov": 38,
+      "to": {
+       "eye": [
+        17.2,
+        1.4,
+        2.8
+       ],
+       "target": [
+        15.9,
+        1.15,
+        -0.5
+       ],
+       "fov": 38
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "s-table",
+   "world": "yard",
+   "predecessor": "s-path",
+   "time": "same moment",
+   "purpose": "She reaches the destination and sets the notebook down",
+   "entry": {
+    "maya": "stopped at the end of the table",
+    "notebook": "held to her chest"
+   },
+   "exit": {
+    "maya": "standing at the table, hands off the notebook, looking around the garden",
+    "notebook": "on the picnic table"
+   },
+   "actions": [
+    "arrive",
+    "lean",
+    "set-down",
+    "release",
+    "look-around"
+   ],
+   "continuity": [
+    "the notebook lands on the table top where her hands are",
+    "screen direction unchanged"
+   ],
+   "shots": [
+    {
+     "id": "y3-profile",
+     "purpose": "She leans in and sets the notebook down",
+     "subject": "maya",
+     "framing": "medium",
+     "phase": "set-down",
+     "source": [
+      43.2,
+      50
+     ],
+     "camera": {
+      "eye": [
+       15,
+       1.25,
+       1.9
+      ],
+      "target": [
+       16,
+       0.95,
+       -0.5
+      ],
+      "fov": 36,
+      "to": {
+       "eye": [
+        15.4,
+        1.2,
+        1.7
+       ],
+       "target": [
+        16,
+        0.92,
+        -0.5
+       ],
+       "fov": 33
+      }
+     }
+    },
+    {
+     "id": "y4-insert",
+     "purpose": "The notebook rests on the table, hands lift away",
+     "subject": "notebook",
+     "framing": "insert",
+     "phase": "release",
+     "source": [
+      50,
+      56
+     ],
+     "anchor": 49.6,
+     "camera": {
+      "eye": [
+       15.7,
+       1,
+       0.7
+      ],
+      "target": [
+       16.05,
+       0.82,
+       -0.5
+      ],
+      "fov": 30
+     }
+    },
+    {
+     "id": "y5-close",
+     "purpose": "She looks around: the goal is met",
+     "subject": "maya",
+     "framing": "wide",
+     "phase": "look-around",
+     "source": [
+      56,
+      66
+     ],
+     "text": "The notebook is on the table. Time to read.",
+     "camera": {
+      "eye": [
+       14.4,
+       1.45,
+       1.8
+      ],
+      "target": [
+       15.8,
+       1.1,
+       -0.5
+      ],
+      "fov": 38,
+      "to": {
+       "eye": [
+        12.8,
+        1.9,
+        3.8
+       ],
+       "target": [
+        16.1,
+        0.95,
+        -0.5
+       ],
+       "fov": 42
+      }
+     }
+    }
+   ]
+  }
+ ]
+}

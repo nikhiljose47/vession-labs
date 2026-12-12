@@ -1,0 +1,386 @@
+{
+ "note": "CF03 additions, fetched 2026-12-12 at the owner's direction. All are CC0 per their source pages; the licence line was read from each page at download time. Poly Haven files are the 1K glTF/jpg/hdr packages; Freesound files are HQ MP3 previews (originals need a sign-in and are not held). Reused from CF02 without change of provenance: Maya (VRoid \"Sendagaya Shino\", CC0, record in cf02-assets.json), the Quaternius walk (CC0), the Poly Haven room props (cf02-assets.json). The notebook is an original object built in lessons/catalog/cf02-maya-blender.py. Approval for production is a person's.",
+ "polyhaven": [
+  {
+   "id": "tree_small_02",
+   "name": "Tree Small 02",
+   "kind": "model",
+   "creator": "Rico Cilliers",
+   "page": "https://polyhaven.com/a/tree_small_02",
+   "licence": "CC0 1.0 (https://polyhaven.com/license)",
+   "fetched": "2026-12-12",
+   "use": "trees in the courtyard",
+   "modifications": "about 2 million triangles reduced to a game-weight tree (share of leaves kept and enlarged, bark simplified); textures 1K then 512",
+   "files": [
+    {
+     "file": "textures/tree_small_02_arm_1k.jpg",
+     "sha256": "891c5a1bb124292984b01558e9f2b0302d27d2fa3ccf9dfc6c34f9ea4ca24e6c",
+     "sizeBytes": 708242
+    },
+    {
+     "file": "textures/tree_small_02_branch_arm_1k.jpg",
+     "sha256": "8968b46d76c67da09ebbf4eed04b8123c9e0ddf5b55d123968b35b32aa76d27a",
+     "sizeBytes": 375732
+    },
+    {
+     "file": "textures/tree_small_02_branch_diff_1k.jpg",
+     "sha256": "a71b768e330c0c6cca097e30314f6b4e842ef724a1370f6aab14b4434eec64cb",
+     "sizeBytes": 449977
+    },
+    {
+     "file": "textures/tree_small_02_branch_nor_gl_1k.jpg",
+     "sha256": "a2efae9e7fede259601188cd5cb7e561fc502bd87e04d862a9532b2d8e647a62",
+     "sizeBytes": 581596
+    },
+    {
+     "file": "textures/tree_small_02_diff_1k.jpg",
+     "sha256": "4e0093f407b3a1120a36de49a48ebe5a465a9a9b77e361c7a3e66866e115e404",
+     "sizeBytes": 863246
+    },
+    {
+     "file": "textures/tree_small_02_leaves_arm_1k.jpg",
+     "sha256": "71f81374daf5a8f3e6eb2c694264a1769fdb0bea508178e4105618eecea83c3e",
+     "sizeBytes": 633698
+    },
+    {
+     "file": "textures/tree_small_02_leaves_diff_1k.jpg",
+     "sha256": "261e7d7a5ac7d2e16ea8823ff8510be8f3f615999724232994039ad2885e5c36",
+     "sizeBytes": 340003
+    },
+    {
+     "file": "textures/tree_small_02_leaves_nor_gl_1k.jpg",
+     "sha256": "8c72e04fb23e16ae1df79c01385a638473d1dd4dede3d51e83d70153c129f09b",
+     "sizeBytes": 681604
+    },
+    {
+     "file": "textures/tree_small_02_nor_gl_1k.jpg",
+     "sha256": "9c83be074c950ea1b94c732c0c0291b53b9ba357f932d378bafe3ca3b4418871",
+     "sizeBytes": 1228646
+    },
+    {
+     "file": "tree_small_02.bin",
+     "sha256": "8da6c3c389ad8748286d1b7488cd827f75ebdad9d8f59ef7dfb0916df5edc634",
+     "sizeBytes": 95102324
+    },
+    {
+     "file": "tree_small_02_1k.gltf",
+     "sha256": "3062a709614c05b80fdc1e56583998bc3cb1027b0d52f956c8ecfb882ff8ca6d",
+     "sizeBytes": 9075
+    }
+   ]
+  },
+  {
+   "id": "wooden_picnic_table",
+   "name": "Wooden Picnic Table",
+   "kind": "model",
+   "creator": "Ulan Cabanilla",
+   "page": "https://polyhaven.com/a/wooden_picnic_table",
+   "licence": "CC0 1.0 (https://polyhaven.com/license)",
+   "fetched": "2026-12-12",
+   "use": "the destination",
+   "modifications": "placed as is; textures 512",
+   "files": [
+    {
+     "file": "textures/wooden_picnic_table_bottom_arm_1k.jpg",
+     "sha256": "555226136c1d754d4aa5da42385a9152a146c5175382c77cced611a6880efd35",
+     "sizeBytes": 699984
+    },
+    {
+     "file": "textures/wooden_picnic_table_bottom_diff_1k.jpg",
+     "sha256": "887b9a57213f87196fb090419e14d00095af8fa56c93ca6cd7d0d70ef4e5fd27",
+     "sizeBytes": 680087
+    },
+    {
+     "file": "textures/wooden_picnic_table_bottom_nor_gl_1k.jpg",
+     "sha256": "c5d6eb388eceb6d98e92ff31d3f3346d411b1bbcb15c05dc9da71e4a7e398539",
+     "sizeBytes": 548315
+    },
+    {
+     "file": "textures/wooden_picnic_table_top_arm_1k.jpg",
+     "sha256": "50d2b7a0b15c56bf82bc0c918e6eaa5f590a6fd61d32311c8da85c414ace297d",
+     "sizeBytes": 747432
+    },
+    {
+     "file": "textures/wooden_picnic_table_top_diff_1k.jpg",
+     "sha256": "4aefdef35bf343410dbebd8577dfc968f1d6420ccddc601b19912e84b2accc0a",
+     "sizeBytes": 722582
+    },
+    {
+     "file": "textures/wooden_picnic_table_top_nor_gl_1k.jpg",
+     "sha256": "1e65787457f9edfdd04f1ee3f777ac2d2a9d43bfbbd3cb40c1e086f939bba419",
+     "sizeBytes": 625681
+    },
+    {
+     "file": "wooden_picnic_table.bin",
+     "sha256": "1efd51c292843194fbd709452d56d06c9ddc770f43a013db57ca79bfc2731b01",
+     "sizeBytes": 279116
+    },
+    {
+     "file": "wooden_picnic_table_1k.gltf",
+     "sha256": "6b0dd9916fd87dba2e5baad06e20c0badf68bc68a5761a13854fa9a215c6bd50",
+     "sizeBytes": 5099
+    }
+   ]
+  },
+  {
+   "id": "fern_02",
+   "name": "Fern 02",
+   "kind": "model",
+   "creator": "Rob Tuytel, Rico Cilliers",
+   "page": "https://polyhaven.com/a/fern_02",
+   "licence": "CC0 1.0 (https://polyhaven.com/license)",
+   "fetched": "2026-12-12",
+   "use": "plants along the path",
+   "modifications": "placed as is; textures 512",
+   "files": [
+    {
+     "file": "fern_02.bin",
+     "sha256": "fe1abb762bcbbc7ad9e86925c8080437a62add257d9280e9142fdc85c226e64c",
+     "sizeBytes": 176176
+    },
+    {
+     "file": "fern_02_1k.gltf",
+     "sha256": "33974295ee19670af4877705fc7d91f33f42d6302f0d44a625e072271223031f",
+     "sizeBytes": 6899
+    },
+    {
+     "file": "textures/fern_02_arm_1k.jpg",
+     "sha256": "ebfb5d76ce9cbdaec20bcd22dce9b755f0b1b8650ef29ca13555e3e6961025d7",
+     "sizeBytes": 280359
+    },
+    {
+     "file": "textures/fern_02_diff_1k.jpg",
+     "sha256": "a828a6e7b4c01c826911e2eac4b3afc7457dab7b3b392a31c681ed88b7d50029",
+     "sizeBytes": 315705
+    },
+    {
+     "file": "textures/fern_02_nor_gl_1k.jpg",
+     "sha256": "45bce132c6e96a0864bc89ab5da51361ab3f4afa83a6669ae499ab5ca811f621",
+     "sizeBytes": 367222
+    }
+   ]
+  },
+  {
+   "id": "flower_gazania",
+   "name": "Flower Gazania",
+   "kind": "model",
+   "creator": "James Ray Cock, Jenelle van Heerden",
+   "page": "https://polyhaven.com/a/flower_gazania",
+   "licence": "CC0 1.0 (https://polyhaven.com/license)",
+   "fetched": "2026-12-12",
+   "use": "plants along the path",
+   "modifications": "simplified; textures 512",
+   "files": [
+    {
+     "file": "flower_gazania.bin",
+     "sha256": "a3864c51fce2dacb01629a0c364730e5988ac5a7a937acc0e2635c946d786797",
+     "sizeBytes": 848136
+    },
+    {
+     "file": "flower_gazania_1k.gltf",
+     "sha256": "73c7f4094f2ad78ddfbe6373f8372ddb736a5d9fc6485db08ae32301edc95a24",
+     "sizeBytes": 19686
+    },
+    {
+     "file": "textures/flower_gazania_arm_1k.jpg",
+     "sha256": "80800dca73ad66b8c51b089db771b7a15c9e57dfd959e0da5cde434b3d8151b4",
+     "sizeBytes": 670914
+    },
+    {
+     "file": "textures/flower_gazania_diff_1k.jpg",
+     "sha256": "9d3022ebe7bfe0493a3e46aad87ea4746ea51df8c8b3e19294f1bb718a3147bb",
+     "sizeBytes": 435784
+    },
+    {
+     "file": "textures/flower_gazania_nor_gl_1k.jpg",
+     "sha256": "802d0f9234ccd778c537b3b5ea3714f219d73a80ab794ea77271ab47dbbc9789",
+     "sizeBytes": 874324
+    }
+   ]
+  },
+  {
+   "id": "periwinkle_plant",
+   "name": "Periwinkle Plant",
+   "kind": "model",
+   "creator": "Amal Kumar",
+   "page": "https://polyhaven.com/a/periwinkle_plant",
+   "licence": "CC0 1.0 (https://polyhaven.com/license)",
+   "fetched": "2026-12-12",
+   "use": "plants along the path",
+   "modifications": "simplified; textures 512",
+   "files": [
+    {
+     "file": "periwinkle_plant.bin",
+     "sha256": "f039855d84d59f764838285c2b041a5cf255d103afc856e219a62482826d9655",
+     "sizeBytes": 1859752
+    },
+    {
+     "file": "periwinkle_plant_1k.gltf",
+     "sha256": "df781eea76123fc6eee97e6e8d466743e3a5fb08e1a2c3f5025a57e090d2cc55",
+     "sizeBytes": 15189
+    },
+    {
+     "file": "textures/periwinkle_plant_arm_1k.jpg",
+     "sha256": "d964e2e1118c2ca88c137b45590f48d83d3471fef48e913cbd57bf7122bbe4a3",
+     "sizeBytes": 281673
+    },
+    {
+     "file": "textures/periwinkle_plant_diff_1k.jpg",
+     "sha256": "32d61084e6c07fa3ca8e03b35b347a12717f971efc90e8fe1185931ee2298c56",
+     "sizeBytes": 349879
+    },
+    {
+     "file": "textures/periwinkle_plant_nor_gl_1k.jpg",
+     "sha256": "36d2464e7500f741500228b955c1fb0f26d954e869bd26f93dd25c0fafc5087d",
+     "sizeBytes": 418428
+    }
+   ]
+  },
+  {
+   "id": "grass_path_2",
+   "name": "Grass Path 2",
+   "kind": "texture",
+   "creator": "Rob Tuytel",
+   "page": "https://polyhaven.com/a/grass_path_2",
+   "licence": "CC0 1.0 (https://polyhaven.com/license)",
+   "fetched": "2026-12-12",
+   "use": "ground (tinted greener at build time)",
+   "modifications": "colour tint; 1K maps",
+   "files": [
+    {
+     "file": "grass_path_2_ao_1k.jpg",
+     "sha256": "68999a139ebefce85208a03fa4363f2da529f9c029bc95b2729d728ec99935bb",
+     "sizeBytes": 386167
+    },
+    {
+     "file": "grass_path_2_arm_1k.jpg",
+     "sha256": "0fd19818f13c18ef2c3621bc91a3aeda9262a964ffed0bb20611980fceb09fe3",
+     "sizeBytes": 201977
+    },
+    {
+     "file": "grass_path_2_diff_1k.jpg",
+     "sha256": "7f30b163739435c11f500f3818c7bb4922bab5f2734cc9ba6dd36817f0c9a8ab",
+     "sizeBytes": 716010
+    },
+    {
+     "file": "grass_path_2_nor_gl_1k.jpg",
+     "sha256": "4f6e911619d4c79a6bc340a64eac1e5fcbae8e54ea2674ed1892f6a9a1dfb5fa",
+     "sizeBytes": 831959
+    },
+    {
+     "file": "grass_path_2_rough_1k.jpg",
+     "sha256": "2aaf4400e7892d643a4f64d7347f2a0ca65051b5cb0c1b5d0ef383a65a5fa172",
+     "sizeBytes": 335245
+    }
+   ]
+  },
+  {
+   "id": "concrete_rock_path",
+   "name": "Concrete Rock Path",
+   "kind": "texture",
+   "creator": "Amal Kumar",
+   "page": "https://polyhaven.com/a/concrete_rock_path",
+   "licence": "CC0 1.0 (https://polyhaven.com/license)",
+   "fetched": "2026-12-12",
+   "use": "the path",
+   "modifications": "1K maps",
+   "files": [
+    {
+     "file": "concrete_rock_path_ao_1k.jpg",
+     "sha256": "bb8ad20c2d4063177c69b923683ffda412ccc7564eb47a91140f79b6b4f00a9b",
+     "sizeBytes": 763782
+    },
+    {
+     "file": "concrete_rock_path_arm_1k.jpg",
+     "sha256": "84c25da58a840cba592c1ad9ff0698fe51fd6bb25c8987513a23d14f10dbd916",
+     "sizeBytes": 726470
+    },
+    {
+     "file": "concrete_rock_path_diff_1k.jpg",
+     "sha256": "ea45bc98cf931ae5bdfd8bcb698e717607eea3ecdbb789a2b24eed2913b33c38",
+     "sizeBytes": 758156
+    },
+    {
+     "file": "concrete_rock_path_nor_gl_1k.jpg",
+     "sha256": "8581cd139686a01239ca1fe760d5cd0e55ca8ba64dfe89de498a8d41248c92c2",
+     "sizeBytes": 1112692
+    },
+    {
+     "file": "concrete_rock_path_rough_1k.jpg",
+     "sha256": "24202e7688ead74e5652c29d26fd9ab52c0e085ab5c189c8b85b144187b5087e",
+     "sizeBytes": 502588
+    }
+   ]
+  },
+  {
+   "id": "quadrangle_cloudy",
+   "name": "Quadrangle Cloudy",
+   "kind": "hdri",
+   "creator": "Savva Zakharov",
+   "page": "https://polyhaven.com/a/quadrangle_cloudy",
+   "licence": "CC0 1.0 (https://polyhaven.com/license)",
+   "fetched": "2026-12-12",
+   "use": "sky and light only (not the environment geometry)",
+   "modifications": "none; 1K HDR",
+   "files": [
+    {
+     "file": "quadrangle_cloudy_1k.hdr",
+     "sha256": "6b1f8153e612ebc6059fa28ec652f29b60df9ff6e7db4a401c653a09fd74c527",
+     "sizeBytes": 1671356
+    }
+   ]
+  }
+ ],
+ "freesound": [
+  {
+   "id": "snd-room-tone",
+   "title": "Very Quiet Indoor Roomtone",
+   "creator": "IENBA",
+   "page": "https://freesound.org/s/761024/",
+   "licence": "CC0-1.0",
+   "file": "local/cf03/src/fs/761024-hq.mp3",
+   "sha256": "ba517f3fcf462c9f5372548c06a46efb739dcd8b664853d56ab9d93e46a9dc4a",
+   "seconds": 27.49
+  },
+  {
+   "id": "snd-book-pickup",
+   "title": "Book Sounds",
+   "creator": "kevinpro",
+   "page": "https://freesound.org/s/382231/",
+   "licence": "CC0-1.0",
+   "file": "local/cf03/src/fs/382231-hq.mp3",
+   "sha256": "1defd09b5ffb8b73791b7ebdbc561ca877ae87a112d2d0470424f8ca50062cf7",
+   "seconds": 5.42
+  },
+  {
+   "id": "snd-book-handling",
+   "title": "Book - Handling and flipping through pages",
+   "creator": "khenshom",
+   "page": "https://freesound.org/s/481077/",
+   "licence": "CC0-1.0",
+   "file": "local/cf03/src/fs/481077-hq.mp3",
+   "sha256": "300183029c0ab3081140c3e085ffb002508472be5341e46c529def78d8f8223d",
+   "seconds": 102.45
+  },
+  {
+   "id": "snd-page",
+   "title": "Page turned",
+   "creator": "Beussa",
+   "page": "https://freesound.org/s/749880/",
+   "licence": "CC0-1.0",
+   "file": "local/cf03/src/fs/749880-hq.mp3",
+   "sha256": "4b38b5c58abb206d5b86b9d5b6a3acde8eea90c288ef194b4a67503fe659b4a9",
+   "seconds": 0.68
+  },
+  {
+   "id": "snd-garden-birds",
+   "title": "Morning Birds in a Quiet Urban Garden",
+   "creator": "WhisperingEarth",
+   "page": "https://freesound.org/s/798842/",
+   "licence": "CC0-1.0",
+   "file": "local/cf03/src/fs/798842-hq.mp3",
+   "sha256": "1839c3ffb2da81d02ae5bb354999f55b61515508c319e720a9b5c57d2e24bca9",
+   "seconds": 40.3
+  }
+ ]
+}

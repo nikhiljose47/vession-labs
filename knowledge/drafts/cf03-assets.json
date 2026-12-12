@@ -1,0 +1,306 @@
+[
+  {
+    "recordId": "cf03-garden-courtyard",
+    "revision": 1,
+    "schemaVersion": 1,
+    "kind": "environment",
+    "name": "Garden courtyard",
+    "aliases": [],
+    "tags": [
+      "garden",
+      "outdoor",
+      "courtyard"
+    ],
+    "domain": "physics",
+    "language": "en",
+    "provenanceRefs": [
+      "docs/creator/cf03-assets.json"
+    ],
+    "reviewState": "draft",
+    "authorId": "dev-contributor",
+    "reviewerIds": [],
+    "createdAt": "2026-12-12T00:00:00Z",
+    "factStatus": "illustrative",
+    "capabilities": [
+      "spatial3d",
+      "model3dpbr"
+    ],
+    "relations": [],
+    "parts": [],
+    "params": [
+      {
+        "name": "path-width",
+        "value": 2,
+        "unit": "m"
+      },
+      {
+        "name": "table-top-height",
+        "value": 0.746,
+        "unit": "m"
+      },
+      {
+        "name": "triangles",
+        "value": 428424,
+        "unit": "unitless"
+      }
+    ],
+    "body": {
+      "summary": "A path of concrete stones through grass with a picnic table at its end, five trees and ferns; sky and light from an overcast courtyard HDRI",
+      "causalEffect": "A path of concrete stones through grass with a picnic table at its end, five trees and ferns; sky and light from an overcast courtyard HDRI"
+    },
+    "sourceEvidence": [
+      "lessons/catalog/build-cf03-courtyard.mjs"
+    ]
+  },
+  {
+    "recordId": "cf03-picnic-table",
+    "revision": 1,
+    "schemaVersion": 1,
+    "kind": "object",
+    "name": "Wooden picnic table",
+    "aliases": [],
+    "tags": [
+      "table",
+      "park"
+    ],
+    "domain": "physics",
+    "language": "en",
+    "provenanceRefs": [
+      "docs/creator/cf03-assets.json"
+    ],
+    "reviewState": "draft",
+    "authorId": "dev-contributor",
+    "reviewerIds": [],
+    "createdAt": "2026-12-12T00:00:00Z",
+    "factStatus": "illustrative",
+    "capabilities": [
+      "spatial3d"
+    ],
+    "relations": [],
+    "parts": [],
+    "params": [
+      {
+        "name": "top-height",
+        "value": 0.746,
+        "unit": "m"
+      }
+    ],
+    "body": {
+      "summary": "Poly Haven CC0 table, top at 0.746 m; a person standing at its end can set an object on the top",
+      "causalEffect": "Poly Haven CC0 table, top at 0.746 m; a person standing at its end can set an object on the top"
+    },
+    "sourceEvidence": [
+      "docs/creator/cf03-assets.json"
+    ]
+  },
+  {
+    "recordId": "cf03-snd-room-tone",
+    "revision": 1,
+    "schemaVersion": 1,
+    "kind": "interaction",
+    "name": "Very Quiet Indoor Roomtone",
+    "aliases": [],
+    "tags": [
+      "sound",
+      "air",
+      "ambience"
+    ],
+    "domain": "physics",
+    "language": "en",
+    "provenanceRefs": [
+      "docs/creator/cf03-assets.json"
+    ],
+    "reviewState": "draft",
+    "authorId": "dev-contributor",
+    "reviewerIds": [],
+    "createdAt": "2026-12-12T00:00:00Z",
+    "factStatus": "illustrative",
+    "capabilities": [
+      "audio-recorded"
+    ],
+    "relations": [],
+    "parts": [],
+    "params": [
+      {
+        "name": "duration",
+        "value": 27.49,
+        "unit": "s"
+      }
+    ],
+    "body": {
+      "summary": "Recorded CC0 sound (IENBA); indoor bed, looped with a cross-fade. Not yet listened to by a person.",
+      "causalEffect": "Recorded CC0 sound (IENBA); indoor bed, looped with a cross-fade. Not yet listened to by a person."
+    },
+    "sourceEvidence": [
+      "https://freesound.org/s/761024/"
+    ]
+  },
+  {
+    "recordId": "cf03-snd-book-pickup",
+    "revision": 1,
+    "schemaVersion": 1,
+    "kind": "interaction",
+    "name": "Book Sounds",
+    "aliases": [],
+    "tags": [
+      "sound",
+      "paper-book",
+      "touch, lift"
+    ],
+    "domain": "physics",
+    "language": "en",
+    "provenanceRefs": [
+      "docs/creator/cf03-assets.json"
+    ],
+    "reviewState": "draft",
+    "authorId": "dev-contributor",
+    "reviewerIds": [],
+    "createdAt": "2026-12-12T00:00:00Z",
+    "factStatus": "illustrative",
+    "capabilities": [
+      "audio-recorded"
+    ],
+    "relations": [],
+    "parts": [],
+    "params": [
+      {
+        "name": "duration",
+        "value": 5.42,
+        "unit": "s"
+      }
+    ],
+    "body": {
+      "summary": "Recorded CC0 sound (kevinpro); contact and lift cues. Not yet listened to by a person.",
+      "causalEffect": "Recorded CC0 sound (kevinpro); contact and lift cues. Not yet listened to by a person."
+    },
+    "sourceEvidence": [
+      "https://freesound.org/s/382231/"
+    ]
+  },
+  {
+    "recordId": "cf03-snd-book-handling",
+    "revision": 1,
+    "schemaVersion": 1,
+    "kind": "interaction",
+    "name": "Book - Handling and flipping through pages",
+    "aliases": [],
+    "tags": [
+      "sound",
+      "paper-book",
+      "handling"
+    ],
+    "domain": "physics",
+    "language": "en",
+    "provenanceRefs": [
+      "docs/creator/cf03-assets.json"
+    ],
+    "reviewState": "draft",
+    "authorId": "dev-contributor",
+    "reviewerIds": [],
+    "createdAt": "2026-12-12T00:00:00Z",
+    "factStatus": "illustrative",
+    "capabilities": [
+      "audio-recorded"
+    ],
+    "relations": [],
+    "parts": [],
+    "params": [
+      {
+        "name": "duration",
+        "value": 102.45,
+        "unit": "s"
+      }
+    ],
+    "body": {
+      "summary": "Recorded CC0 sound (khenshom); short handling segments while carrying and opening. Not yet listened to by a person.",
+      "causalEffect": "Recorded CC0 sound (khenshom); short handling segments while carrying and opening. Not yet listened to by a person."
+    },
+    "sourceEvidence": [
+      "https://freesound.org/s/481077/"
+    ]
+  },
+  {
+    "recordId": "cf03-snd-page",
+    "revision": 1,
+    "schemaVersion": 1,
+    "kind": "interaction",
+    "name": "Page turned",
+    "aliases": [],
+    "tags": [
+      "sound",
+      "paper",
+      "page"
+    ],
+    "domain": "physics",
+    "language": "en",
+    "provenanceRefs": [
+      "docs/creator/cf03-assets.json"
+    ],
+    "reviewState": "draft",
+    "authorId": "dev-contributor",
+    "reviewerIds": [],
+    "createdAt": "2026-12-12T00:00:00Z",
+    "factStatus": "illustrative",
+    "capabilities": [
+      "audio-recorded"
+    ],
+    "relations": [],
+    "parts": [],
+    "params": [
+      {
+        "name": "duration",
+        "value": 0.68,
+        "unit": "s"
+      }
+    ],
+    "body": {
+      "summary": "Recorded CC0 sound (Beussa); paper contact cue. Not yet listened to by a person.",
+      "causalEffect": "Recorded CC0 sound (Beussa); paper contact cue. Not yet listened to by a person."
+    },
+    "sourceEvidence": [
+      "https://freesound.org/s/749880/"
+    ]
+  },
+  {
+    "recordId": "cf03-snd-garden-birds",
+    "revision": 1,
+    "schemaVersion": 1,
+    "kind": "interaction",
+    "name": "Morning Birds in a Quiet Urban Garden",
+    "aliases": [],
+    "tags": [
+      "sound",
+      "air",
+      "ambience"
+    ],
+    "domain": "physics",
+    "language": "en",
+    "provenanceRefs": [
+      "docs/creator/cf03-assets.json"
+    ],
+    "reviewState": "draft",
+    "authorId": "dev-contributor",
+    "reviewerIds": [],
+    "createdAt": "2026-12-12T00:00:00Z",
+    "factStatus": "illustrative",
+    "capabilities": [
+      "audio-recorded"
+    ],
+    "relations": [],
+    "parts": [],
+    "params": [
+      {
+        "name": "duration",
+        "value": 40.3,
+        "unit": "s"
+      }
+    ],
+    "body": {
+      "summary": "Recorded CC0 sound (WhisperingEarth); outdoor bed. Not yet listened to by a person.",
+      "causalEffect": "Recorded CC0 sound (WhisperingEarth); outdoor bed. Not yet listened to by a person."
+    },
+    "sourceEvidence": [
+      "https://freesound.org/s/798842/"
+    ]
+  }
+]

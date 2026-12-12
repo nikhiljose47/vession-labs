@@ -11,7 +11,7 @@ import { dedup, getBounds, prune } from '@gltf-transform/functions';
 import { inspectGlb } from '../../packages/runtime/dist/spatial/index.js';
 
 const root = fileURLToPath(new URL('../../local/cf02/', import.meta.url));
-const RAW = { maya: ['maya3d/maya-raw.glb', { skinned: true }, true], 'maya-faces': ['maya-faces/maya-raw.glb', { skinned: true }, true], room: ['room/room-raw.glb', { textured: true }, true], street: ['street/street-raw.glb', { textured: true }, false] };
+const RAW = { 'maya-story': ['../cf03/story/maya-raw.glb', { skinned: true }, true], 'maya-cf03': ['../cf03/maya/maya-raw.glb', { skinned: true }, true], maya: ['maya3d/maya-raw.glb', { skinned: true }, true], 'maya-faces': ['maya-faces/maya-raw.glb', { skinned: true }, true], room: ['room/room-raw.glb', { textured: true }, true], street: ['street/street-raw.glb', { textured: true }, false] };
 const io = new NodeIO().registerExtensions(ALL_EXTENSIONS);
 await mkdir(`${root}assets`, { recursive: true });
 const packed = existsSync(`${root}packed.json`) ? JSON.parse(await readFile(`${root}packed.json`, 'utf8')) : {};

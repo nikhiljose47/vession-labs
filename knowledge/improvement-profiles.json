@@ -1,43 +1,76 @@
 {
-  "note": "Typed parameters an owner may set when improving a capability group. They are RECORDED in a versioned, reviewed intelligence record. No engine reads them yet: the production 'profiles' field is empty and the motion baker is outside this task. Anything not expressible here becomes a structured engineering brief for a human and an external coding agent; no AI text is ever executed.",
-  "precedence": ["explicit edit or lock", "scoped override (this project)", "production choice", "approved reusable profile (pinned revision)", "template default"],
+  "note": "Dashboard groups. The typed parameters, their routes and implemented/recorded/planned status live in knowledge/profile-routing.json, which is checked against the production contract (PROFILE_PARAMS).",
+  "precedence": [
+    "explicit edit or lock",
+    "scoped override (this project)",
+    "production choice",
+    "approved reusable profile (pinned revision)",
+    "template default"
+  ],
   "groups": [
-    { "id": "characters", "name": "Characters", "categories": ["humans", "animals"],
-      "params": {
-        "silhouetteVariety": { "label": "Distinct silhouettes in one scene", "type": "enum", "values": ["single", "varied", "strongly-varied"] },
-        "wardrobeVariant": { "label": "Wardrobe variants", "type": "enum", "values": ["stock", "owner-supplied"] } } },
-    { "id": "objects", "name": "Objects", "categories": ["objects", "vehicles", "machines"],
-      "params": {
-        "edgeBevel": { "label": "Edge bevel (0 sharp to 1 soft)", "type": "number", "min": 0, "max": 1 },
-        "contactShadows": { "label": "Contact shadow under the object", "type": "boolean" } } },
-    { "id": "environments", "name": "Environments", "categories": ["environment", "nature", "space"],
-      "params": {
-        "groundCover": { "label": "Ground", "type": "enum", "values": ["natural-mixed", "lawn", "paved"] },
-        "plantingIrregularity": { "label": "Planting irregularity (0 regular to 1 natural)", "type": "number", "min": 0, "max": 1 },
-        "pathReadability": { "label": "Path readability (0 faint to 1 clear)", "type": "number", "min": 0, "max": 1 },
-        "contactShadows": { "label": "Contact shadows", "type": "boolean" } } },
-    { "id": "motion", "name": "Motion", "categories": ["humans", "effects"],
-      "params": {
-        "gaitCurve": { "label": "Walk path curvature (0 straight to 1 curved)", "type": "number", "min": 0, "max": 1 },
-        "graspStability": { "label": "Grasp", "type": "enum", "values": ["stable-grip", "light-touch"] },
-        "handover": { "label": "Handover", "type": "enum", "values": ["hand-to-hand", "place-then-take"] } } },
-    { "id": "physics", "name": "Physics", "categories": ["physics", "vehicles"],
-      "params": {
-        "maxSlipMm": { "label": "Maximum planted-foot slip (mm)", "type": "number", "min": 0, "max": 50 },
-        "maxGripPenetrationMm": { "label": "Maximum grip penetration (mm)", "type": "number", "min": 0, "max": 20 } } },
-    { "id": "rendering", "name": "Rendering", "categories": ["materials", "lighting"],
-      "params": {
-        "shadowSoftness": { "label": "Shadow softness (0 hard to 1 soft)", "type": "number", "min": 0, "max": 1 },
-        "materialLook": { "label": "Dominant material look", "type": "enum", "values": ["wood", "glass", "fabric", "metal", "plastic"] },
-        "contactShadows": { "label": "Grounded contact shadows", "type": "boolean" } } },
-    { "id": "cinematography", "name": "Cinematography", "categories": ["camera"],
-      "params": {
-        "framing": { "label": "Default framing", "type": "enum", "values": ["wide", "medium", "close-up", "insert"] },
-        "move": { "label": "Camera move", "type": "enum", "values": ["static", "push-in", "tracking"] },
-        "reactionCloseUp": { "label": "Reaction close-up after the key action", "type": "boolean" } } },
-    { "id": "audio", "name": "Audio", "categories": ["audio"],
-      "params": {
-        "footstepSurface": { "label": "Footstep surface", "type": "enum", "values": ["grass", "wood", "stone", "carpet"] },
-        "ambience": { "label": "Ambience", "type": "enum", "values": ["none", "garden", "room", "street"] } } }
+    {
+      "id": "characters",
+      "name": "Characters",
+      "categories": [
+        "humans",
+        "animals"
+      ]
+    },
+    {
+      "id": "objects",
+      "name": "Objects",
+      "categories": [
+        "objects",
+        "vehicles",
+        "machines"
+      ]
+    },
+    {
+      "id": "environments",
+      "name": "Environments",
+      "categories": [
+        "environment",
+        "nature",
+        "space"
+      ]
+    },
+    {
+      "id": "motion",
+      "name": "Motion",
+      "categories": [
+        "humans",
+        "effects"
+      ]
+    },
+    {
+      "id": "physics",
+      "name": "Physics",
+      "categories": [
+        "physics",
+        "vehicles"
+      ]
+    },
+    {
+      "id": "rendering",
+      "name": "Rendering",
+      "categories": [
+        "materials",
+        "lighting"
+      ]
+    },
+    {
+      "id": "cinematography",
+      "name": "Cinematography",
+      "categories": [
+        "camera"
+      ]
+    },
+    {
+      "id": "audio",
+      "name": "Audio",
+      "categories": [
+        "audio"
+      ]
+    }
   ]
 }

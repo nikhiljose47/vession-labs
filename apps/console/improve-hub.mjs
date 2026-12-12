@@ -1,8 +1,9 @@
 // F04F: improvement dashboard server side. It only reads tracked knowledge, lists project ids from local files, validates typed
 // profiles and writes project pins beside the existing intelligence store. Records, review, approval and revocation stay in IntelService.
 // Nothing here calls a model, runs AI text, or touches the baker, compiler, renderer or production job APIs.
-import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { REGISTRY, validateProfile } from './profile-resolve.mjs';
 
 const json = (path) => JSON.parse(readFileSync(path, 'utf8'));
 export const SCOPES = ['project', 'reusable', 'upgrade'];
@@ -25,25 +26,17 @@ export function listProjects(root) {
       const id = String(p?.productionId ?? '');
       if (!ID.test(id)) return [];
       return [{ id, title: String(p.title ?? id), mode: String(p.mode ?? ''), revision: Number(p.revision) || 0,
-        scenes: (p.scenes ?? []).map((s, i) => ({ id: `scene-${i + 1}`, world: String(s.world ?? ''), shots: (s.shots ?? []).map((x) => String(x.id)).slice(0, 40) })).slice(0, 40) }];
+        scenes: (p.scenes ?? []).filter((s) => ID.test(String(s.id))).map((s) => ({ id: String(s.id), world: String(s.world ?? ''), shots: (s.shots ?? []).map((x) => String(x.id)).slice(0, 40) })).slice(0, 40) }];
     } catch { return []; }
   });
 }
 
-/** Typed values are checked against the tracked schema; unknown names and out-of-range values are refused, never clamped. */
-export function checkProfile(cfg, groupId, values) {
-  const group = cfg.groups.find((g) => g.id === groupId);
-  if (!group) return { errors: ['unknown group'], clean: {} };
-  const errors = [], clean = {};
-  for (const [k, v] of Object.entries(values && typeof values === 'object' ? values : {})) {
-    const s = group.params[k];
-    if (!s) { errors.push(`${k}: not a ${group.name} parameter`); continue; }
-    if (s.type === 'boolean' && typeof v === 'boolean') clean[k] = v;
-    else if (s.type === 'number' && typeof v === 'number' && Number.isFinite(v) && v >= s.min && v <= s.max) clean[k] = v;
-    else if (s.type === 'enum' && s.values.includes(v)) clean[k] = v;
-    else errors.push(`${k}: ${s.type === 'number' ? `a number from ${s.min} to ${s.max}` : s.type === 'enum' ? `one of ${s.values.join(', ')}` : 'true or false'}`);
-  }
-  return { errors, clean };
+/** Typed values must belong to this group and pass the production contract; planned parameters are refused. */
+export function checkProfile(_cfg, groupId, values) {
+  const own = Object.fromEntries(Object.entries(values && typeof values === 'object' ? values : {}).filter(([k]) => !REGISTRY[k] || REGISTRY[k].group === groupId));
+  const foreign = Object.keys(values && typeof values === 'object' ? values : {}).filter((k) => REGISTRY[k] && REGISTRY[k].group !== groupId).map((k) => `${k}: belongs to ${REGISTRY[k].group}, not ${groupId}`);
+  const { errors, clean } = validateProfile(own);
+  return { errors: [...foreign, ...errors], clean };
 }
 
 /** The knowledge record for one improvement request. kind 'correction' with the existing body fields; a profile or a brief, never code. */
@@ -101,26 +94,19 @@ export function setPin(dir, project, group, key, by, reason) {
   return data;
 }
 
-const USABLE = ['approved', 'published'];
-/**
- * Precedence for one project and group, from rows of the existing /search view plus each row's body.
- * Order: scoped override (this project's own draft or approved request) > production choice (none recorded) > approved reusable (pinned) > template default.
- * Only an approved or published revision can win or be pinned; a pin on a revision that was later superseded keeps resolving, a revoked or rejected one does not.
- */
-export function resolveProfile(rows, pins, project, group, bodies, expired = new Set()) {
-  const mine = rows.filter((r) => r.tags.includes('improvement') && r.tags.includes('grp-' + group));
-  const layers = [];
-  const override = mine.filter((r) => r.tags.includes('proj-' + project) && r.tags.includes('scope-project') && Object.keys(typedOf(bodies[r.key])).length).sort((a, b) => b.key.localeCompare(a.key))[0];
-  if (override) layers.push({ layer: 'scoped override (this project)', key: override.key, state: override.state, active: USABLE.includes(override.state) && !expired.has(override.key), values: typedOf(bodies[override.key]) });
-  const pin = pins.pins[`${project}/${group}`];
-  if (pin) {
-    const row = rows.find((r) => r.key === pin.key);
-    const ok = !!row && [...USABLE, 'superseded'].includes(row.state) && !expired.has(pin.key);
-    layers.push({ layer: 'approved reusable profile (pinned revision)', key: pin.key, state: row?.state ?? 'missing', active: ok, values: ok ? typedOf(bodies[pin.key]) : {}, note: ok ? (row.state === 'superseded' ? 'pinned to an older revision; it still reproduces the original' : '') : expired.has(pin.key) ? 'rights expired' : 'pinned record is no longer usable (revoked, rejected or missing)' });
-  }
-  layers.push({ layer: 'template default', key: null, state: 'built-in', active: true, values: {} });
-  const winner = layers.find((l) => l.active);
-  const merged = {};
-  for (const l of [...layers].reverse()) if (l.active) Object.assign(merged, l.values);
-  return { layers, winner: winner?.layer ?? 'template default', effective: merged };
+
+/** Real generated films found in this checkout, newest first (names and sizes only; nothing is served from here). */
+export function listOutputs(root) {
+  const found = [];
+  const walk = (rel, depth) => {
+    const dir = join(root, rel);
+    if (!existsSync(dir) || depth > 3) return;
+    for (const e of readdirSync(dir, { withFileTypes: true })) {
+      const r = `${rel}/${e.name}`;
+      if (e.isDirectory()) walk(r, depth + 1);
+      else if (/\.mp4$/i.test(e.name)) { const st = statSync(join(root, r)); found.push({ path: r, mb: Math.round(st.size / 1e5) / 10, at: st.mtime.toISOString().slice(0, 10) }); }
+    }
+  };
+  for (const d of ['local/video', 'local/cf035', 'local/cf03', 'local/cf04']) walk(d, 0);
+  return found.sort((a, b) => b.at.localeCompare(a.at)).slice(0, 30);
 }

@@ -5,10 +5,10 @@ const $ = (id) => document.getElementById(id);
 const USABLE = ['approved', 'published'];
 const SCOPES = { project: 'This project only', reusable: 'Reusable profile candidate', upgrade: 'Upgrade selected scenes of a production' };
 const CLASSES = { preference: 'Preference (taste, not a defect)', physical: 'Physical defect (measurable)', factual: 'Factual error' };
-let cfg, projects = [], hub = [], items = [], pins = { pins: {}, history: [] }, approved = [];
-const sel = { group: '', scope: 'project', project: '', scenes: new Set() };
+let cfg, projects = [], hub = [], items = [], pins = { pins: {}, history: [] }, approved = [], roles = [], rubric = [], outputs = [], routes = {};
+const sel = { group: '', scope: 'project', project: '', scenes: new Set(), scene: '' };
 
-const actor = () => `${$('actor').value.trim() || 'contributor'}:contributor`;
+const actor = () => `${$('actor').value.trim() || 'contributor'}:${$('role').value}`; // local developer mode only; real identity comes from the server in production
 async function api(path, body) {
   const r = await fetch('/api/intel' + path, { method: body ? 'POST' : 'GET', headers: { [header]: token, 'x-dev-actor': actor(), 'content-type': 'application/json' }, body: body ? JSON.stringify(body) : undefined });
   const j = await r.json();
@@ -26,11 +26,11 @@ const b64 = async (file) => { const buf = new Uint8Array(await file.arrayBuffer(
 
 async function load() {
   const [c, hb, l, s] = await Promise.all([api('/improve/config'), api('/hub'), api('/improve/list'), api('/search?state=approved')]);
-  cfg = c.config; projects = c.projects; hub = hb.categories; items = l.rows; pins = l.pins; approved = s.rows;
+  cfg = c.config; projects = c.projects; roles = c.roles; rubric = c.rubric; outputs = c.outputs; routes = c.routes; hub = hb.categories; items = l.rows; pins = l.pins; approved = s.rows;
   const q = new URLSearchParams(window.location.search); // deep link from Create: ?project=<id>&group=<id>&scene=<id>
   if (!sel.group) sel.group = cfg.groups.some((g) => g.id === q.get('group')) ? q.get('group') : '';
   if (!sel.project) sel.project = projects.some((p) => p.id === q.get('project')) ? q.get('project') : projects[0]?.id ?? '';
-  if (q.get('scene') && !sel.scenes.size) sel.scenes.add(q.get('scene'));
+  if (q.get('scene') && !sel.scenes.size) { sel.scenes.add(q.get('scene')); sel.scene = q.get('scene'); }
 }
 const cats = (g) => g.categories.map((id) => hub.find((c) => c.id === id)).filter(Boolean);
 const typedOf = (body) => Object.fromEntries(Object.entries(body ?? {}).filter(([k]) => k.startsWith('p_')).map(([k, v]) => [k.slice(2), v]));
@@ -64,7 +64,14 @@ function demonstrations(g) {
     for (const b of tabs.children) b.ariaPressed = String(b.textContent === x.m.label);
   };
   media.forEach((x) => tabs.append(h('button', { type: 'button', ariaPressed: 'false', onclick: () => show(x) }, x.m.label)));
-  if (media[0]) show(media[0]); else stage.append(h('p', { className: 'muted' }, 'No render for this category yet. Ask the owner (via KAI) for real media; synthetic stand-ins are not used.'));
+  if (media[0]) show(media[0]);
+  else {
+    const registered = cats(g).flatMap((c) => c.media.map((m) => `${c.name}: ${m.label}`));
+    stage.append(h('div', { className: 'box', role: 'status' }, h('strong', {}, 'No demonstration is available for ' + g.name + ' in this checkout.'),
+      h('p', { className: 'muted' }, registered.length ? 'These renders are registered in the capability data but their files are not present here (renders are local and git-ignored):' : 'No render is registered for this category, so nothing is shown. Synthetic stand-ins are never used; real media comes from the owner or KAI.'),
+      registered.length ? list(registered, '') : null,
+      h('details', {}, h('summary', {}, `Generated films found in this checkout (${outputs.length})`), outputs.length ? list(outputs.map((o) => `${o.path} (${o.mb} MB, ${o.at})`), '') : h('p', { className: 'muted' }, 'None found under local/video, local/cf035, local/cf03 or local/cf04.'))));
+  }
   return section('Demonstrations that exist today', tabs, stage);
 }
 function capability(g) {
@@ -103,16 +110,20 @@ function form(g) {
   const note = h('p', { role: 'status' }), out = h('pre', {}, 'No prompt yet.');
   const say = (t, ok = true) => { note.className = ok ? 'ok' : 'err'; note.textContent = t; };
   const field = (label, el) => { el.ariaLabel = label; return h('div', {}, h('label', {}, label), el); };
-  const controls = Object.entries(g.params).map(([k, s]) => {
-    const on = h('input', { type: 'checkbox', ariaLabel: `Set ${s.label}` });
+  const live = g.params.filter((p) => p.status !== 'planned'), planned = g.params.filter((p) => p.status === 'planned');
+  const controls = live.map((s) => {
+    const k = s.name, on = h('input', { type: 'checkbox', ariaLabel: `Set ${s.label}` });
     let input;
     if (s.type === 'boolean') input = h('select', { ariaLabel: s.label }, h('option', { value: 'true' }, 'yes'), h('option', { value: 'false' }, 'no'));
     else if (s.type === 'enum') input = h('select', { ariaLabel: s.label }, s.values.map((v) => h('option', { value: v }, v)));
-    else input = h('input', { type: 'number', min: s.min, max: s.max, step: 'any', value: String((s.min + s.max) / 2), ariaLabel: s.label });
+    else if (s.type === 'text') input = h('input', { maxLength: s.maxLength, ariaLabel: s.label });
+    else input = h('input', { type: 'number', min: s.min, max: s.max, step: 'any', value: String(s.default ?? (s.min + s.max) / 2), ariaLabel: s.label });
     const read = () => { if (!on.checked) delete typed[k]; else typed[k] = s.type === 'boolean' ? input.value === 'true' : s.type === 'number' ? Number(input.value) : input.value; };
-    on.onchange = read; input.onchange = read;
-    return h('div', { className: 'row' }, on, h('span', { style: 'min-width:260px' }, s.label), input);
+    on.onchange = read; input.onchange = read; input.oninput = read;
+    return h('div', { className: 'row' }, on, h('span', { style: 'min-width:280px' }, s.label, ' ', h('span', { className: 'tag' }, s.status === 'implemented' ? 'implemented: ' + (routes[s.route]?.name ?? s.route) : 'recorded only'), s.note ? h('span', { className: 'muted' }, ' ' + s.note) : null), input);
   });
+  const plannedBox = planned.length ? h('details', {}, h('summary', {}, `Planned, not operational (${planned.length})`), h('p', { className: 'muted' }, 'No production contract or consumer reads these yet, so they cannot be set. Describe the wish in the request text and it is saved as an engineering brief.'),
+    list(planned.map((p) => `${p.label}: would go to ${routes[p.route]?.name ?? p.route}. ${p.note ?? ''}`), '')) : null;
   const fill = (t) => { request.value = t; request.focus(); };
   const upload = async (input, who, permit) => {
     const f = input.files[0];
@@ -152,7 +163,7 @@ function form(g) {
   const box = h('div', { className: 'box' },
     field('What should improve?', request), field('What looks wrong now?', symptom), field('Expected result', expected),
     h('div', { className: 'row' }, field('Kind of issue', klass), field('Severity', severity), field('Video time', time)),
-    h('h3', {}, 'Supported controls (typed profile)'), h('p', { className: 'muted' }, 'Tick a control to set it. Values are range-checked and recorded in a versioned draft. The engine does not read them yet (see Limits below).'), ...controls,
+    h('h3', {}, 'Supported controls (typed profile)'), h('p', { className: 'muted' }, 'Tick a control to set it. Values are checked against the production contract. "Implemented" means a build step reads it for the scene types shown; "recorded only" is stored but nothing reads it yet.'), ...controls, plannedBox,
     h('p', { className: 'muted' }, 'If you tick nothing, the request is saved as a structured engineering brief for a person and an external coding agent. Nothing is executed.'),
     h('details', {}, h('summary', {}, 'Before and after evidence'), field('Before (PNG, JPG, MP4 or WebM, up to 8 MB)', before), field('After', after), field('Who made it', creator), field('What permits its use', licence), field('Measurements', measures)),
     h('p', {}, h('button', { type: 'button', onclick: run(prompt) }, 'Preview targeted prompt'), ' ', h('button', { type: 'button', onclick: run(async () => { if (out.textContent.startsWith('No prompt')) await prompt(); await navigator.clipboard.writeText(out.textContent); say('Copied.'); }) }, 'Copy prompt'), ' ',
@@ -162,6 +173,17 @@ function form(g) {
 }
 
 /* ----- versions, approval state, rollback, pins, effective profile ----- */
+function ownerPanel(r, run) {
+  const reviewable = ['submitted', 'in_review'].includes(r.state), exportable = USABLE.includes(r.state) && r.body.scope === 'reusable';
+  if (!roles.includes('owner')) return reviewable ? h('p', { className: 'muted' }, 'Owner approval is required. Sign in as the owner to decide.') : null;
+  if (!reviewable && !exportable) return null;
+  const ticks = Object.fromEntries(rubric.map((k) => [k, h('input', { type: 'checkbox' })])), note = h('input', { maxLength: 300, placeholder: 'reason', ariaLabel: 'Decision note' });
+  const decide = (decision) => run(() => api('/improve/decide', { key: r.key, decision, note: note.value, evidenceKind: 'observed', rubric: Object.fromEntries(Object.entries(ticks).map(([k, el]) => [k, el.checked])) }));
+  if (exportable) return h('p', {}, h('button', { type: 'button', onclick: run(async () => { const x = await api('/improve/export', { key: r.key }); $('msg').textContent = `${x.note} (${x.profileId} v${x.version})`; }) }, 'Export as Create profile draft'), ' ', h('span', { className: 'muted' }, 'Writes a draft only; approving and pinning it stays in Create.'));
+  return h('details', { open: true }, h('summary', {}, 'Owner decision'), h('p', { className: 'muted' }, 'Tick each check only after you have looked at the evidence. The existing review rules still apply and may refuse.'),
+    h('div', {}, rubric.map((k) => h('label', { style: 'display:inline-block;margin-right:12px;font-weight:400' }, ticks[k], ' ' + k))), note,
+    h('p', {}, h('button', { type: 'button', className: 'main', onclick: decide('approve') }, 'Approve'), ' ', h('button', { type: 'button', onclick: decide('changes_requested') }, 'Request changes'), ' ', h('button', { type: 'button', onclick: decide('reject') }, 'Reject')));
+}
 const revisionsOf = (r) => items.filter((x) => x.recordId === r.recordId).sort((a, b) => a.revision - b.revision);
 function versions(g) {
   const rows = mine(g).filter((r) => revisionsOf(r).at(-1) === r);
@@ -184,25 +206,31 @@ function versions(g) {
         h('td', {}, x !== r && ['approved', 'published', 'superseded'].includes(x.state) && ['approved', 'published', 'superseded', 'rejected'].includes(r.state)
           ? h('button', { type: 'button', onclick: run(() => api('/improve/rollback', { key: x.key, fromKey: r.key, toRevision: x.revision, reason: 'restore the earlier approved wording' })) }, 'Roll back to this (new draft)') : '')
         , h('td', {}, sel.project && sel.scope !== 'reusable' && b.scope === 'reusable' && USABLE.includes(x.state) ? h('button', { type: 'button', ariaPressed: String(pinned === x.key), onclick: run(() => api('/improve/pin', { project: sel.project, group: g.id, key: pinned === x.key ? null : x.key, reason: 'project opt-in from the dashboard' })) }, pinned === x.key ? 'Unpin from project' : 'Pin to ' + sel.project) : ''))))),
-      r.state === 'draft' ? h('p', {}, h('button', { type: 'button', onclick: run(() => api('/improve/submit', { key: r.key })) }, 'Submit for review')) : h('p', { className: 'muted' }, USABLE.includes(r.state) ? 'Approved by a reviewer. It changes no existing film until a project pins it.' : r.state === 'submitted' || r.state === 'in_review' ? 'Waiting for a second person in Advanced tools.' : ''),
+      ownerPanel(r, run),
+      r.state === 'draft' ? h('p', {}, h('button', { type: 'button', onclick: run(() => api('/improve/submit', { key: r.key })) }, 'Submit for review')) : h('p', { className: 'muted' }, USABLE.includes(r.state) ? 'Approved by a reviewer. It changes no existing film until a project pins it.' : r.state === 'submitted' || r.state === 'in_review' ? 'Waiting for an owner decision.' : ''),
       r.audit.length ? h('details', {}, h('summary', {}, 'History'), list(r.audit.map((a) => `${a.at?.slice(0, 16) ?? ''} ${a.actor ?? ''}: ${a.from ?? ''} → ${a.to ?? ''} ${a.reason ?? ''}`), '')) : null);
   };
   return section('Versioned drafts, approval and rollback', rows.length ? rows.map(card) : h('p', { className: 'muted' }, 'No improvement saved for this category yet.'),
-    h('p', {}, h('a', { href: '/intelligence/studio' }, 'Review and approve in Advanced tools'), ' (a second person; approval is never done here).'));
+    h('p', { className: 'muted' }, 'Approval is an owner decision shown on each draft; the existing review, risk and rights rules decide whether it succeeds. ', h('a', { href: '/intelligence/studio' }, 'Advanced tools')));
 }
 async function effective(g) {
-  const wrap = h('div', {});
-  if (!sel.project) return section('Effective profile', h('p', { className: 'muted' }, 'Choose a project to see which profile applies.'));
-  const r = await api(`/improve/resolve?group=${g.id}&project=${sel.project}`);
-  wrap.append(h('p', {}, `For ${sel.project} the winning source is: `, h('strong', {}, r.winner), '.'),
-    h('table', {}, h('thead', {}, h('tr', {}, ['Precedence layer', 'Record', 'State', 'Used'].map((t) => h('th', {}, t)))), h('tbody', {}, r.layers.map((l) => h('tr', {}, h('td', {}, l.layer), h('td', {}, l.key ?? '—'), h('td', {}, l.state + (l.note ? ` — ${l.note}` : '')), h('td', {}, l.active ? 'yes' : 'no'))))),
-    h('p', { className: 'muted' }, 'Effective values: ' + (Object.keys(r.effective).length ? JSON.stringify(r.effective) : 'none; the template default applies.')));
-  return section('Effective profile for the project', wrap, h('details', {}, h('summary', {}, 'Precedence and pin history'),
-    list(cfg.precedence.map((p, i) => `${i + 1}. ${p}`), ''), h('p', { className: 'muted' }, 'Verified facts, rights and security always gate. Layers not yet recorded in this repository (explicit lock, production choice) are shown by the Create page, not here.'),
-    list(pins.history.filter((x) => x.project === sel.project && x.group === g.id).map((x) => `${x.at.slice(0, 16)} ${x.by}: ${x.from ?? 'none'} → ${x.to ?? 'none'}`), 'No pin change yet.')));
+  const p = projects.find((x) => x.id === sel.project);
+  if (!p) return section('Effective profile', h('p', { className: 'muted' }, 'Choose a project to see which values apply.'));
+  if (!p.scenes.some((x) => x.id === sel.scene)) sel.scene = p.scenes[0]?.id ?? '';
+  const r = await api(`/improve/resolve?project=${sel.project}&scene=${sel.scene}`);
+  const names = new Set(g.params.map((x) => x.name)), rows = Object.entries(r.effective).filter(([k]) => names.has(k));
+  const picker = h('select', { ariaLabel: 'Scene', onchange: (e) => { sel.scene = e.target.value; draw(); } }, p.scenes.map((x) => h('option', { value: x.id, selected: x.id === sel.scene }, `${x.id} (${x.world})`)));
+  const table = rows.length ? h('table', {}, h('thead', {}, h('tr', {}, ['Parameter', 'Value', 'Source layer', 'Reference', 'Goes to', 'Status'].map((t) => h('th', {}, t)))),
+    h('tbody', {}, rows.map(([k, e]) => h('tr', {}, h('td', {}, k), h('td', {}, String(e.value)), h('td', {}, e.layer + (e.overridden.length ? ` (beats ${e.overridden.map((o) => o.layer).join(', ')})` : '')), h('td', {}, e.ref ?? ''),
+      h('td', {}, e.applies ? routes[e.route]?.name ?? e.route : `not applied: ${routes[e.route]?.appliesToWorld} scenes only`), h('td', {}, e.status))))) : h('p', { className: 'muted' }, 'No value is set for this category in the selected scene.');
+  return section('Effective values for the scene', h('div', { className: 'row' }, h('div', {}, h('label', {}, 'Scene'), picker)), table,
+    r.excluded.length ? h('details', {}, h('summary', {}, `Excluded (${r.excluded.length})`), list(r.excluded.map((x) => `${x.key}: ${x.reason}`), '')) : null,
+    h('details', {}, h('summary', {}, 'Precedence and pin history'), list(cfg.layers.map((x, i) => `${i + 1}. ${x}`), ''),
+      h('p', { className: 'muted' }, 'A locked or hand-edited scene value always wins. Records that are not approved, are revoked, rejected or have expired rights never supply a value. Nothing here changes a production: values reach a build only through the route shown.'),
+      list(pins.history.filter((x) => x.project === sel.project && x.group === g.id).map((x) => `${x.at.slice(0, 16)} ${x.by}: ${x.from ?? 'none'} -> ${x.to ?? 'none'}`), 'No pin change yet.')));
 }
 
-const LIMITS = ['Typed values are recorded and reviewed, but no engine reads them yet: the production "profiles" field is empty and the motion baker, compiler and renderer are outside this change. Applying a profile to a film is DEFERRED until that integration is agreed.',
+const LIMITS = ['Only parameters marked implemented are read by a build step (courtyard scenes). Recorded-only values are stored in production metadata; planned ones cannot be set. Motion, physics, cinematography and audio parameters have no consumer yet, and nothing is sent to the motion baker.',
   'Nothing here runs a model, executes AI text or sends private records to an external AI. The prompt names approved records only.',
   'Before/after frames must be supplied or rendered by a person; this page never creates evidence. Cross-project render proof (F3) is NOT RUN.'];
 
@@ -219,5 +247,8 @@ async function draw() {
 }
 async function start() { try { await load(); await draw(); } catch (e) { $('msg').textContent = e.message; } }
 $('actor').value = window.localStorage.getItem('intel-actor') || '';
+{ const asked = new URLSearchParams(window.location.search).get('role'); if (asked === 'owner' || asked === 'contributor') window.localStorage.setItem('intel-role', asked); }
+$('role').value = window.localStorage.getItem('intel-role') || 'contributor';
+$('role').onchange = () => { window.localStorage.setItem('intel-role', $('role').value); start(); };
 $('actor').onchange = () => { window.localStorage.setItem('intel-actor', $('actor').value); start(); };
 start();

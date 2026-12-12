@@ -1,0 +1,39 @@
+{
+  "note": "Single routing table for typed improvement parameters. status: implemented = a build-time consumer reads it (verified in code); recorded = validated and stored in production metadata but no renderer or compiler consumer is verified; planned = not accepted by any production contract yet, shown for planning only and never offered as an operational control. implemented and recorded names MUST exist in PROFILE_PARAMS (lessons/catalog/cf035-profiles.mjs) with the same range; a test enforces it. Do not send a parameter to a route that does not consume it.",
+  "routes": {
+    "compiler-courtyard-builder": { "name": "Courtyard builder (build time)", "consumer": "lessons/catalog/cf035-compile.mjs -> build-cf03-courtyard.mjs", "appliesToWorld": "courtyard" },
+    "production-metadata": { "name": "Production scene metadata", "consumer": "lessons/catalog/cf035-core.mjs applyEdit (scene and shot fields)", "appliesToWorld": null },
+    "motion-baker": { "name": "Motion baker (build time)", "consumer": "lessons/catalog/cf035-motion.mjs (reads plan data, no profile input yet)", "appliesToWorld": null },
+    "direction": { "name": "Direction and camera", "consumer": "cf035-core shot.framing / shot.move edits (not profile-capable yet)", "appliesToWorld": null },
+    "audio": { "name": "Audio", "consumer": "none for cinematic productions (F04D not built)", "appliesToWorld": null },
+    "none": { "name": "No consumer", "consumer": "none", "appliesToWorld": null }
+  },
+  "params": {
+    "vegetationDensity": { "group": "environments", "label": "Vegetation density", "type": "number", "min": 0, "max": 1, "route": "compiler-courtyard-builder", "status": "implemented", "default": 0.5 },
+    "vegetationIrregularity": { "group": "environments", "label": "Planting irregularity (0 regular to 1 natural)", "type": "number", "min": 0, "max": 1, "route": "compiler-courtyard-builder", "status": "implemented", "default": 0.15 },
+    "characterClearance": { "group": "environments", "label": "Clear corridor beside the path (m)", "type": "number", "min": 0.3, "max": 3, "route": "compiler-courtyard-builder", "status": "implemented", "default": 1 },
+    "cameraSideClearance": { "group": "environments", "label": "Clearance on the camera side (m)", "type": "number", "min": 0.3, "max": 4, "route": "compiler-courtyard-builder", "status": "implemented", "default": 2.2 },
+    "foregroundScaleCap": { "group": "environments", "label": "Largest plant scale near the camera", "type": "number", "min": 0.2, "max": 1.5, "route": "compiler-courtyard-builder", "status": "implemented", "default": 0.75 },
+    "pathReadability": { "group": "environments", "label": "Path readability", "type": "number", "min": 0, "max": 1, "route": "compiler-courtyard-builder", "status": "recorded", "default": 0.5, "note": "Accepted by the profile contract but the courtyard builder does not read it yet." },
+    "shadowSoftness": { "group": "rendering", "label": "Shadow softness (0 hard to 1 soft)", "type": "number", "min": 0, "max": 1, "route": "compiler-courtyard-builder", "status": "implemented", "default": 0.5 },
+    "exposure": { "group": "rendering", "label": "Shot exposure (stops)", "type": "number", "min": -2, "max": 2, "route": "production-metadata", "status": "recorded", "note": "Stored on the shot; no renderer consumer is verified." },
+    "look": { "group": "rendering", "label": "Scene look", "type": "text", "maxLength": 40, "route": "production-metadata", "status": "recorded", "note": "Stored on the scene; no renderer consumer is verified." },
+    "time": { "group": "rendering", "label": "Time of day", "type": "text", "maxLength": 40, "route": "production-metadata", "status": "recorded", "note": "Stored on the scene; read by direction prompts only." },
+    "weather": { "group": "rendering", "label": "Weather", "type": "text", "maxLength": 40, "route": "production-metadata", "status": "recorded", "note": "Stored on the scene; read by direction prompts only." },
+    "ambience": { "group": "audio", "label": "Ambience note", "type": "text", "maxLength": 80, "route": "production-metadata", "status": "recorded", "note": "A note on the scene; no audio system plays it." },
+    "silhouetteVariety": { "group": "characters", "label": "Distinct silhouettes in one scene", "type": "enum", "values": ["single", "varied", "strongly-varied"], "route": "none", "status": "planned", "note": "No profile contract or character consumer exists." },
+    "wardrobeVariant": { "group": "characters", "label": "Wardrobe variant", "type": "enum", "values": ["stock", "owner-supplied"], "route": "none", "status": "planned", "note": "Needs owner-supplied rigged characters." },
+    "edgeBevel": { "group": "objects", "label": "Edge bevel (0 sharp to 1 soft)", "type": "number", "min": 0, "max": 1, "route": "none", "status": "planned" },
+    "gaitCurve": { "group": "motion", "label": "Walk path curvature", "type": "number", "min": 0, "max": 1, "route": "motion-baker", "status": "planned", "note": "The baker walks straight routes only." },
+    "graspStability": { "group": "motion", "label": "Grasp", "type": "enum", "values": ["stable-grip", "light-touch"], "route": "motion-baker", "status": "planned" },
+    "handover": { "group": "motion", "label": "Handover", "type": "enum", "values": ["hand-to-hand", "place-then-take"], "route": "motion-baker", "status": "planned" },
+    "maxSlipMm": { "group": "physics", "label": "Maximum planted-foot slip (mm)", "type": "number", "min": 0, "max": 50, "route": "motion-baker", "status": "planned" },
+    "maxGripPenetrationMm": { "group": "physics", "label": "Maximum grip penetration (mm)", "type": "number", "min": 0, "max": 20, "route": "motion-baker", "status": "planned" },
+    "materialLook": { "group": "rendering", "label": "Dominant material look", "type": "enum", "values": ["wood", "glass", "fabric", "metal", "plastic"], "route": "none", "status": "planned" },
+    "contactShadows": { "group": "rendering", "label": "Grounded contact shadows", "type": "boolean", "route": "none", "status": "planned" },
+    "framing": { "group": "cinematography", "label": "Default framing", "type": "enum", "values": ["wide", "medium", "insert"], "route": "direction", "status": "planned", "note": "Exists as a direct shot edit; profiles cannot set it until PROFILE_PARAMS is extended." },
+    "move": { "group": "cinematography", "label": "Camera move", "type": "enum", "values": ["static", "push-in", "track"], "route": "direction", "status": "planned", "note": "Exists as a direct shot edit; profiles cannot set it until PROFILE_PARAMS is extended." },
+    "reactionCloseUp": { "group": "cinematography", "label": "Reaction close-up after the key action", "type": "boolean", "route": "direction", "status": "planned" },
+    "footstepSurface": { "group": "audio", "label": "Footstep surface", "type": "enum", "values": ["grass", "wood", "stone", "carpet"], "route": "audio", "status": "planned" }
+  }
+}

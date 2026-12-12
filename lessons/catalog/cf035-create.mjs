@@ -251,9 +251,9 @@ async function handleC04(req, res, url, route, { json, send, readBody }) {
   if (!p) return json(res, 404, { error: 'unknown project' }), true;
   if (route === 'cancel') return json(res, 200, { ok: cancelJob(p.name) }), true;
   if (route === 'start') {
-    const kind = body.kind === 'export' ? 'export' : 'preview';
+    const kind = ['export', 'clip'].includes(body.kind) ? body.kind : 'preview';
     if (body.revision !== undefined && Number(body.revision) !== p.present.revision) return json(res, 200, { ok: false, reasons: [`The project is at revision ${p.present.revision}, not ${body.revision}. Reload and try again.`] }), true;
-    const r = startJob(p, kind, inventory());
+    const r = startJob(p, kind, inventory(), body.clip);
     if (r.ok) bindLive(p.name, () => load(p.name)?.present.revision);
     return json(res, 200, r), true;
   }

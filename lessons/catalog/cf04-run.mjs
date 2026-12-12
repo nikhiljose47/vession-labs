@@ -1,14 +1,17 @@
 // CF04 job runner (child process, started only by cf04-job.mjs with a job directory it created). Fixed stages, fixed arguments:
 //   bake (cached) -> compose -> compile -> [export]. Reads <job>/job.json written by trusted code; writes <job>/status.json after every stage.
 // Usage: node cf04-run.mjs <jobDir> <preview|export>
-import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
 import { readFile, writeFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import { bake } from './cf035-motion.mjs';
 import { composeBaked, compileLesson, renderRange } from './cf035-assemble.mjs';
 import { composeProduction } from '../../apps/site/production.mjs';
 import { root } from './cf03-film.mjs';
+import { levelTo, mix, narrationCues, sha256, wavBytes } from './cf03-soundtrack.mjs';
 
+const FFMPEG = process.env.FFMPEG || (process.env.USERPROFILE && existsSync(`${process.env.USERPROFILE}/AppData/Local/Microsoft/WinGet/Links/ffmpeg.exe`) ? `${process.env.USERPROFILE}/AppData/Local/Microsoft/WinGet/Links/ffmpeg.exe` : 'ffmpeg');
 const [jobArg, mode] = process.argv.slice(2);
 const jobDir = resolve(jobArg);
 if (!jobDir.startsWith(resolve(root('local/cf04/jobs')))) throw new Error('job directory outside local/cf04/jobs');
@@ -27,7 +30,7 @@ try {
     const r = await bake(plan);
     mkdirSync(`${cache}.tmp`, { recursive: true });
     for (const [id, g] of Object.entries(r.glbs)) await writeFile(join(`${cache}.tmp`, `${id}.glb`), g);
-    baked = { fps: r.fps, starts: Object.fromEntries(Object.entries(r.actors).map(([k, a]) => [k, a.clipStarts])), objects: Object.fromEntries(Object.entries(r.objects).map(([k, o]) => [k, { id: o.id, box: o.box, poses: o.poses.map((p) => ({ p: p.p.map((v) => +v.toFixed(4)), yaw: +p.yaw.toFixed(4) })) }])), metrics: r.metrics, baker: job.baker };
+    baked = { fps: r.fps, starts: Object.fromEntries(Object.entries(r.actors).map(([k, a]) => [k, a.clipStarts])), objects: Object.fromEntries(Object.entries(r.objects).map(([k, o]) => [k, { id: o.id, box: o.box, poses: o.poses.map((p) => ({ p: p.p.map((v) => +v.toFixed(4)), yaw: +p.yaw.toFixed(4) })) }])), metrics: r.metrics, baker: job.baker, events: Object.fromEntries(Object.entries(r.actors).map(([k, a]) => [k, a.events ?? []])) };
     await writeFile(join(`${cache}.tmp`, 'objects.json'), JSON.stringify(baked));
     renameSync(`${cache}.tmp`, cache);
   }
@@ -40,16 +43,49 @@ try {
   }
   const again = composeProduction(made.production);
   if (!again.ok) throw new Error(JSON.stringify(again.diagnostics).slice(0, 800));
-  status('compile');
+  // recorded sound (CC0 sources already in the library), placed on baked/authored events; what has no recording yet is listed, never faked
+  let audio = null;
+  const snd = spec.sound, SRC = (id) => root(`local/cf03/src/fs/${id}-hq.mp3`);
+  if (snd && (snd.beds.length || snd.cues.length)) {
+    const m = levelTo(mix({ seconds: spec.seconds, beds: snd.beds.map((b) => ({ file: SRC(b.src), level: b.level + 33, start: b.start, end: Math.min(spec.seconds, b.end), fadeIn: b.fadeIn, fadeOut: b.fadeOut })), cues: snd.cues.map((c) => ({ id: c.id, file: SRC(c.src), from: c.from, len: c.len, at: c.at, level: c.level, align: c.align })), duck: [] }), -16);
+    const wav = wavBytes(m.samples), sha = sha256(wav);
+    await writeFile(root(`local/cf03/assets/${sha}`), wav);
+    const les = again.lesson;
+    les.assets.push({ id: 'film-sound', kind: 2, sha256: sha, sizeBytes: wav.length, mime: 'audio/wav', width: 0, height: 0, durationTicks: Math.round(spec.seconds * 10), alt: 'Recorded ambience and handling sounds (CC0), mixed' });
+    let st = 0; const list = les.scenes.map((x) => { const q = { id: x.id, startTick: st, durationTicks: x.durationTicks }; st += x.durationTicks; return q; });
+    les.narration = narrationCues('film-sound', list).map((c, i) => ({ ...c, id: `snd${i + 1}` }));
+    les.scenes.forEach((x, i) => x.events.unshift({ tick: 0, op: 'NARRATE', cue: `snd${i + 1}` }));
+    const steps = Object.values(baked.events ?? {}).flat().filter((e) => e.kind === 'footstep').length;
+    audio = { beds: snd.beds.length, cues: snd.cues.length, loudnessLufs: m.loudnessLufs, peakDbfs: +(20 * Math.log10(m.peak)).toFixed(1), pending: [...new Set(snd.pending.map((p) => p.need))], footstepContacts: steps, footstepsSounded: 0 };
+  }
+  status('compile', { audio });
   const base = rel(join(jobDir, 'film'));
   await writeFile(root(`${base}.json`), JSON.stringify(again.lesson));
   await writeFile(root(`${base}.production.json`), JSON.stringify(made.production));
   compileLesson(base);
-  if (mode === 'preview') { status('preview-ready', { film: base, metrics: baked.metrics, done: true }); process.exit(0); }
+  if (mode === 'preview') { status('preview-ready', { film: base, metrics: baked.metrics, audio, done: true }); process.exit(0); }
   status('export', { film: base });
   const out = join(jobDir, 'video.tmp.mp4');
-  const r = renderRange(base, rel(out), { from: 0, to: spec.seconds, surfaces: 'local/cf02/surfaces' });
-  if (!r.ok || !existsSync(out)) throw new Error(`export failed: ${r.log}`);
-  renameSync(out, join(jobDir, 'video.mp4'));
-  status('finished', { film: base, video: 'video.mp4', done: true, metrics: baked.metrics });
+  // each world needs its own picture profile, so the film is rendered per world and joined (video is copied, not re-encoded)
+  const PROFILE = { room: 'local/cf02/flat', courtyard: 'local/cf03/garden', street: 'local/cf02/surfaces' };
+  const parts = [];
+  const [c0, c1] = spec.clip ?? [0, spec.seconds];
+  for (const [i, w] of spec.worlds.entries()) {
+    const f0 = Math.max(w.t0, c0), f1 = Math.min(w.t1, c1); if (f1 - f0 < 0.5) continue;
+    const part = join(jobDir, `part${i}.mp4`);
+    status('export', { film: base, part: i + 1, parts: spec.worlds.length });
+    const r = renderRange(base, rel(part), { from: f0, to: f1, surfaces: w.variant ? `local/cf03/garden-${w.variant}` : PROFILE[w.id] });
+    if (!r.ok || !existsSync(part)) throw new Error(`export of ${w.id} failed: ${r.log}`);
+    parts.push(part);
+  }
+  if (parts.length === 1) renameSync(parts[0], out);
+  else {
+    const list = join(jobDir, 'parts.txt');
+    writeFileSync(list, parts.map((q) => `file '${q.split(String.fromCharCode(92)).join('/')}'`).join(String.fromCharCode(10)));
+    const j = spawnSync(FFMPEG, ['-nostdin', '-v', 'error', '-f', 'concat', '-safe', '0', '-i', list, '-c:v', 'copy', '-c:a', 'aac', '-b:a', '160k', '-movflags', '+faststart', out], { encoding: 'utf8' });
+    if (j.status !== 0 || !existsSync(out)) throw new Error(`join failed: ${(j.stderr || j.error?.message || '').slice(0, 300)}`);
+    for (const q of parts) rmSync(q, { force: true });
+  }
+  renameSync(out, join(jobDir, spec.clip ? 'clip.mp4' : 'video.mp4'));
+  status('finished', { film: base, video: spec.clip ? 'clip.mp4' : 'video.mp4', done: true, metrics: baked.metrics, audio });
 } catch (e) { status('failed', { error: String(e.message ?? e).slice(0, 700), done: true }); process.exit(1); }

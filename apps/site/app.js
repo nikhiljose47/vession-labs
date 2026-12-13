@@ -32,7 +32,7 @@ const usesForExample = (bundle) => allUses().filter(({ use }) => (use.exampleIds
 // ---- shell -----------------------------------------------------------------------------------------------
 const NAV = [['Explore use cases', '/create'], ['Examples', '/#examples'], ['How it works', '/#how'], ['For teams', '/for/team']];
 // Everything that is not public marketing lives in one menu: workspace, developer and private tools (local server only).
-const TOOLS = [['Dev mode', '/dev', 'Full-tools layout'], ['Intelligence Studio', '/intelligence', 'Private knowledge workflow'],
+const TOOLS = [['Dev mode', '/dev', 'Full-tools layout'], ['Workshop', '/workshop', 'Improve components and review contributions'],
   ['Showcase', '/showcase/', 'Review page for built demonstrations'], ['Release log', '/about#log', 'What shipped and its limits'], ['About the engine', '/about', 'How Vession works']];
 function toolsMenu() {
   return h('details', { class: 'tools' }, h('summary', { class: 'btn sm quiet' }, 'Workspace'),

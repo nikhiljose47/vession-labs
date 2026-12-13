@@ -18,7 +18,7 @@ function history(root, files) {
   if (!historyCache.has(key)) {
     let rows = [];
     try {
-      rows = execFileSync('git', ['log', '-5', '--format=%h%x09%cs%x09%s', '--', ...files], { cwd: root, encoding: 'utf8', timeout: 10_000 })
+      rows = execFileSync('git', ['log', '-5', '--format=%h%x09%cs%x09%s', '--', ...files], { cwd: root, encoding: 'utf8', timeout: 10_000, stdio: ['ignore', 'pipe', 'ignore'] })
         .split('\n').filter(Boolean).map((l) => { const [commit, date, ...s] = l.split('\t'); return { commit, date, subject: s.join(' ') }; });
     } catch { /* no git: the card says no date recorded */ }
     historyCache.set(key, rows);

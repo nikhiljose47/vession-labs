@@ -5,9 +5,9 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { IntelService } from '../../../tools/build/dist/foundation/service.js';
 import { clone, defaultInventory } from '../../../lessons/catalog/cf035-core.mjs';
 import { toDirection } from '../../../lessons/catalog/cf035-compile.mjs';
-import { PROFILE_PARAMS, draftProfile, pinProfile } from '../../../lessons/catalog/cf035-profiles.mjs';
+import { PROFILE_PARAMS, draftProfile, getProfile, pinProfile } from '../../../lessons/catalog/cf035-profiles.mjs';
 import { buildImprovement } from '../improve-hub.mjs';
-import { RUBRIC, makeImproveRoute } from '../improve-routes.mjs';
+import { RUBRIC, makeWorkshopRoute } from '../workshop.mjs';
 import { LAYERS, REGISTRY, ROUTES, resolveEffective, routeProfile, validateProfile } from '../profile-resolve.mjs';
 
 const ROOT = join(import.meta.dirname, '..', '..', '..');
@@ -135,110 +135,65 @@ describe('precedence', () => {
   });
 });
 
-describe('versions, rollback, revocation and permissions over the real intelligence service', () => {
+describe('Workshop route over the real intelligence service: roles, evidence, review and projection', () => {
   let tmp, service, route;
-  const req = (who) => ({ method: 'POST', headers: { 'x-dev-actor': who } });
-  const A = 'sam:contributor', OWNER = 'kai:owner', REV = 'rita:reviewer';
-  const call = (who, name, body = {}, query = '') => route(name, { ...req(who), method: body && Object.keys(body).length ? 'POST' : 'GET' }, new URL('http://x/?' + query), body, { id: who.split(':')[0], roles: [who.split(':')[1]] }, { root: tmp, dir: join(tmp, 'store') });
+  const A = 'sam:contributor', B = 'bea:contributor', OWNER = 'kai:owner', REV = 'rita:reviewer';
+  const call = (who, name, body = {}, query = '') => route(name, { method: body && Object.keys(body).length ? 'POST' : 'GET', headers: { 'x-dev-actor': who } }, new URL('http://x/?' + query), body, { id: who.split(':')[0], roles: [who.split(':')[1]] }, { root: tmp, dir: join(tmp, 'store'), mode: 'local-developer' });
   beforeAll(() => {
-    tmp = mkdtempSync(join(tmpdir(), 'f04f-'));
+    tmp = mkdtempSync(join(tmpdir(), 'ws-'));
     mkdirSync(join(tmp, 'knowledge'), { recursive: true });
-    cpSync(join(ROOT, 'knowledge/improvement-profiles.json'), join(tmp, 'knowledge/improvement-profiles.json'));
+    for (const f of ['improvement-profiles.json', 'capability-categories.json', 'interaction-capabilities.json']) cpSync(join(ROOT, 'knowledge', f), join(tmp, 'knowledge', f));
     mkdirSync(join(tmp, 'local/cf035/project'), { recursive: true });
     writeFileSync(join(tmp, 'local/cf035/project/p1.json'), JSON.stringify({ present: production() }));
     service = new IntelService(join(tmp, 'store'));
-    route = makeImproveRoute(service);
+    route = makeWorkshopRoute(service);
   });
   afterAll(() => rmSync(tmp, { recursive: true, force: true }));
   const ticks = Object.fromEntries(RUBRIC.map((k) => [k, true]));
-  const newReusable = async (typed = { vegetationDensity: 0.7 }) => (await call(A, 'draft', { group: 'environments', scope: 'reusable', request: 'natural garden', typed, measurements: 'contact gap 3 mm at 00:04' })).key;
+  const adjust = async (who = A, typed = { vegetationDensity: 0.7 }) => (await call(who, 'draft', { component: 'environment', group: 'environments', method: 'adjust', problem: 'plants cover the path', expected: 'path visible', typed })).key;
+  const fakePreview = (key, params) => { // stands in for a finished preview job: the manifest format the real job writes
+    const id = 'a'.repeat(15) + String(Math.floor(Math.random() * 9)), d = join(tmp, 'store/previews', id);
+    mkdirSync(d, { recursive: true });
+    writeFileSync(join(d, 'manifest.json'), JSON.stringify({ record: key, project: 'p1', productionRevision: 1, clip: { from: 1, to: 4 }, params, diff: { meanAbsDiff: 3, changedPixelsPct: 20 } }));
+    return id;
+  };
 
-  it('only the owner can decide or export; a contributor and a reviewer are refused', async () => {
-    const key = await newReusable();
+  it('Adjust accepts only implemented settings; planned ones are refused and pointed at Develop', async () => {
+    await expect(call(A, 'draft', { component: 'materials', group: 'rendering', method: 'adjust', problem: 'flat look', typed: { materialQuality: 'high' } })).rejects.toThrow(/Develop/);
+    expect(await adjust()).toMatch(/@1$/);
+  });
+  it('an adjustment cannot be submitted without its preview, and a preview with other values is refused', async () => {
+    const key = await adjust();
+    await expect(call(A, 'submit', { key })).rejects.toThrow(/preview/);
+    await expect(call(A, 'evidence', { key, job: fakePreview(key, { vegetationDensity: 0.2 }) })).rejects.toThrow(/different values/);
+  });
+  it('roles come from the server actor; contributors cannot decide or project; nobody reviews their own work', async () => {
+    const key = await adjust(OWNER);
+    await call(OWNER, 'evidence', { key, job: fakePreview(key, { vegetationDensity: 0.7 }) });
+    await call(OWNER, 'submit', { key });
+    await expect(call(A, 'decide', { key, decision: 'approve', rubric: ticks, note: 'ok', roles: ['owner'] })).rejects.toMatchObject({ status: 403 });
+    await expect(call(OWNER, 'decide', { key, decision: 'approve', rubric: ticks, note: 'mine' })).rejects.toMatchObject({ status: 403 });
+    await expect(call(A, 'queue')).rejects.toMatchObject({ status: 403 });
+  });
+  it('approved record -> source-traced, idempotent approved Create profile; contributors cannot project', async () => {
+    const key = await adjust(B, { vegetationDensity: 0.8 });
+    await call(B, 'evidence', { key, job: fakePreview(key, { vegetationDensity: 0.8 }) });
+    await call(B, 'submit', { key });
+    await expect(call(OWNER, 'project', { key })).rejects.toThrow(/approved/);
+    await call(REV, 'decide', { key, decision: 'approve', rubric: ticks, note: 'path clearer in the after clip' });
+    await expect(call(B, 'project', { key })).rejects.toMatchObject({ status: 403 });
+    const first = await call(OWNER, 'project', { key, profileId: 'ws-garden' }), again = await call(OWNER, 'project', { key, profileId: 'ws-garden' });
+    expect(first.existing).toBe(false); expect(again).toMatchObject({ existing: true, version: first.version });
+    const v = getProfile(tmp, 'ws-garden').versions.at(-1);
+    expect(v).toMatchObject({ review: 'approved', params: { vegetationDensity: 0.8 }, source: { key } });
+  });
+  it('Develop makes a brief with real source paths, and approval of a brief never reaches production', async () => {
+    const key = (await call(A, 'draft', { component: 'humans', group: 'motion', method: 'develop', problem: 'feet slip on uneven ground', expected: 'planted feet' })).key;
+    const brief = (await call(A, 'brief', {}, 'key=' + encodeURIComponent(key))).markdown;
+    expect(brief).toMatch(/## Related source files/); expect(brief).toMatch(/gaitCurve/);
     await call(A, 'submit', { key });
-    await expect(call(A, 'decide', { key, decision: 'approve', rubric: ticks, note: 'ok' })).rejects.toMatchObject({ status: 403 });
-    await expect(call(REV, 'decide', { key, decision: 'approve', rubric: ticks, note: 'ok' })).rejects.toMatchObject({ status: 403 });
-    await expect(call(A, 'export', { key })).rejects.toMatchObject({ status: 403 });
-  });
-  it('the role comes from the server-verified actor: claims in the request body cannot elevate it', async () => {
-    const key = await newReusable();
-    await call(A, 'submit', { key });
-    await expect(call(A, 'decide', { key, decision: 'approve', rubric: ticks, note: 'x', roles: ['owner'], actor: 'kai:owner' })).rejects.toMatchObject({ status: 403 });
-    await expect(call(A, 'export', { key, roles: ['owner'] })).rejects.toMatchObject({ status: 403 });
-    expect((await call(A, 'config')).mode).toBe('local-developer');
-  });
-  it('owner approval still obeys the review rules: an unticked rubric is refused, a ticked one approves', async () => {
-    const key = await newReusable();
-    await call(A, 'submit', { key });
-    await expect(call(OWNER, 'decide', { key, decision: 'approve', rubric: {}, note: 'ok' })).rejects.toThrow(/rubric/);
-    const r = await call(OWNER, 'decide', { key, decision: 'approve', rubric: ticks, note: 'looked at the evidence' });
-    expect(r.version).toBeGreaterThan(0);
-  });
-  it('requires evidence before a reusable profile can be approved', async () => {
-    const d = await call(A, 'draft', { group: 'environments', scope: 'reusable', request: 'no evidence', typed: { vegetationDensity: 0.5 } });
-    await call(A, 'submit', { key: d.key });
-    await expect(call(OWNER, 'decide', { key: d.key, decision: 'approve', rubric: ticks, note: 'ok' })).rejects.toThrow(/evidence/);
-  });
-  it('pins only approved revisions; rollback creates a new reviewed draft revision; the pinned revision is unchanged', async () => {
-    const key = await newReusable({ vegetationDensity: 0.7 });
-    await expect(call(A, 'pin', { project: 'p1', group: 'environments', key })).rejects.toThrow(/approved or published/);
-    await call(A, 'submit', { key });
-    await call(OWNER, 'decide', { key, decision: 'approve', rubric: ticks, note: 'ok' });
-    await call(A, 'pin', { project: 'p1', group: 'environments', key });
-    const id = key.split('@')[0];
-    const r2 = await service.handleRequest('POST', '/revise', new URLSearchParams(), { key, reason: 'change' }, req(A).headers);
-    const body1 = (await service.handleRequest('GET', '/record', new URLSearchParams({ key }), {}, req(A).headers)).body.record.body;
-    await service.handleRequest('POST', '/update', new URLSearchParams(), { key: `${id}@2`, patch: { body: { ...body1, p_vegetationDensity: 0.2 } }, expectedVersion: r2.body.version }, req(A).headers);
-    await service.handleRequest('POST', '/risk', new URLSearchParams(), { key: `${id}@2`, application: 'decoration', consequence: 'cosmetic' }, req(A).headers);
-    await call(A, 'submit', { key: `${id}@2` });
-    await call(OWNER, 'decide', { key: `${id}@2`, decision: 'approve', rubric: ticks, note: 'ok' });
-    const back = await call(A, 'rollback', { key: `${id}@2`, fromKey: `${id}@2`, toRevision: 1, reason: 'first was better' });
-    expect(back.key).toBe(`${id}@3`);
-    const list = (await call(A, 'list')).rows.filter((x) => x.recordId === id);
-    expect(list.map((x) => [x.revision, x.state, x.body.p_vegetationDensity])).toEqual([[1, 'approved', 0.7], [2, 'approved', 0.2], [3, 'draft', 0.7]]);
-    // the project is still pinned to revision 1: the later revisions do not move it
-    const res = await call(A, 'resolve', {}, 'project=p1&scene=scene-1');
-    expect(res.effective.vegetationDensity).toMatchObject({ value: 0.7, layer: 'approved reusable profile' });
-    expect(res.effective.vegetationDensity.ref).toBe(key);
-  });
-  it('a rejected or revoked record is excluded and cannot be newly pinned', async () => {
-    const key = await newReusable({ vegetationDensity: 0.4 });
-    await call(A, 'submit', { key });
-    await call(OWNER, 'decide', { key, decision: 'reject', note: 'not good enough' });
-    await expect(call(A, 'pin', { project: 'p1', group: 'environments', key })).rejects.toThrow(/approved or published/);
-    // revoke through the existing store when a record has been published
-    const k2 = await newReusable({ vegetationDensity: 0.45 });
-    await call(A, 'submit', { key: k2 });
-    await call(OWNER, 'decide', { key: k2, decision: 'approve', rubric: ticks, note: 'ok' });
-    const cur = (await service.handleRequest('GET', '/record', new URLSearchParams({ key: k2 }), {}, req(OWNER).headers)).body;
-    const upd = await service.handleRequest('POST', '/update', new URLSearchParams(), { key: k2, patch: {}, expectedVersion: cur.version }, req(OWNER).headers);
-    expect(upd.status).toBeGreaterThanOrEqual(400); // approved records are immutable: nothing can quietly edit an approved profile
-  });
-  it('a project improvement can be promoted to a reusable candidate that starts review from the beginning', async () => {
-    const proj = await call(A, 'draft', { group: 'environments', scope: 'project', projectId: 'p1', scenes: ['scene-1'], request: 'wider path margin', typed: { characterClearance: 1.6 }, measurements: 'clearance 1.6 m' });
-    const up = await call(A, 'promote', { key: proj.key });
-    expect(up.key).not.toBe(proj.key);
-    const rows = (await call(A, 'list')).rows, from = rows.find((x) => x.key === proj.key), to = rows.find((x) => x.key === up.key);
-    expect(from.body.scope).toBe('project');
-    expect(to.body.scope).toBe('reusable');
-    expect(to.state).toBe('draft');
-    expect(to.body.promotedFrom).toBe(proj.key);
-    expect(to.body.p_characterClearance).toBe(1.6);
-    const brief = await call(A, 'draft', { group: 'motion', scope: 'project', projectId: 'p1', request: 'better handover' });
-    await expect(call(A, 'promote', { key: brief.key })).rejects.toThrow(/typed values/);
-  });
-  it('exports an approved reusable environment profile as a Create DRAFT only, and refuses groups with no consumer', async () => {
-    const key = await newReusable({ vegetationDensity: 0.65, shadowSoftness: 0.2 }).catch(() => null);
-    expect(key).toBeNull(); // a mixed-group profile is refused at draft time
-    const k = await newReusable({ vegetationDensity: 0.65 });
-    await call(A, 'submit', { key: k });
-    await call(OWNER, 'decide', { key: k, decision: 'approve', rubric: ticks, note: 'ok' });
-    const out = await call(OWNER, 'export', { key: k });
-    expect(out.review).toBe('draft');
-    const brief = await call(A, 'draft', { group: 'motion', scope: 'reusable', request: 'better handover' });
-    await call(A, 'submit', { key: brief.key });
-    await call(OWNER, 'decide', { key: brief.key, decision: 'approve', rubric: ticks, note: 'brief accepted' }).catch(() => {});
-    await expect(call(OWNER, 'export', { key: brief.key })).rejects.toThrow();
+    await call(REV, 'decide', { key, decision: 'approve', rubric: ticks, note: 'brief accepted' });
+    await expect(call(OWNER, 'project', { key })).rejects.toThrow(/integration needed/);
   });
 });
 

@@ -17,3 +17,10 @@ No wire, opcode, schema, golden or profile change. Routes `/create/<purpose>/<us
 - Native preview links of the review server are hidden in the embedded page.
 - Workspace items are listed for everyone; access is decided by the local server and the Console token. Role denial beyond token denial: NOT RUN.
 - Human beginner test, screen reader, touch, contrast measurement: NOT RUN.
+
+## Amendment 2026-12-13: roles and wording
+
+- The Workspace menu asks `/api/intel/workshop/me` for the role of the current identity and shows Improve Vession, Examples and Advanced tools only for permitted roles; with no answer it shows the public menu. Display only: the server still authorises every route (checked live: owner and reviewer read the queue, a contributor gets 403, an unknown name has no role).
+- Visible wording became plain language; routes, API names, ids and roles are unchanged.
+- The intermittent `audio.test` and `spatial-http.test` failures were a line-ending fault of mine: scripted edits turned `server.mjs` into CRLF, and Vitest cannot load a `#!` first line followed by CR. Restored to LF; both suites pass.
+- Not run: human beginner pilot, screen readers, touch, contrast measurement.

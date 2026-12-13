@@ -14,7 +14,7 @@ const store = createDraftStore(storage);
 const lastKey = (cat) => `vession.quick.last.${cat}`;
 const remember = (cat, id) => { try { storage.setItem(lastKey(cat), id); } catch { /* optional */ } };
 const recall = (cat) => { try { const id = storage.getItem(lastKey(cat)); const p = id ? store.get(id) : null; return p && p.templateId === findPurpose(cat)?.templateId ? p : null; } catch { return null; } };
-const FORMAT_CHOICES = [{ id: '16:9', label: 'Landscape', hint: 'Wide, for YouTube and screens' }, { id: '9:16', label: 'Vertical', hint: 'Tall, for Shorts and Reels' }];
+const FORMAT_CHOICES = [{ id: '16:9', label: 'Wide', hint: 'For YouTube or a computer screen.' }, { id: '9:16', label: 'Tall', hint: 'For Reels, Shorts or a phone.' }];
 
 export function viewQuick({ cat, go, announce }) {
   const purpose = findPurpose(cat);
@@ -34,27 +34,27 @@ export function viewQuick({ cat, go, announce }) {
   };
   const setScript = (script, title) => update({ script, title: title ?? project.title, originalScript: project.originalScript || script, blocks: reblock(script, project.blocks) });
 
-  const say = h('textarea', { id: 'say', class: 'big', maxlength: String(PROJECT_LIMITS.script), rows: '7', placeholder: 'Type or paste what you want your video to say.' });
+  const say = h('textarea', { id: 'say', class: 'big', maxlength: String(PROJECT_LIMITS.script), rows: '7', placeholder: 'Explain how a bicycle works.' });
   say.value = project.script;
   say.addEventListener('input', () => { setScript(say.value, project.title === purpose.exampleTitle ? '' : project.title); errors.replaceChildren(); });
   const example = h('button', { class: 'btn', type: 'button', id: 'try-example', onclick: () => {
     setScript(purpose.example, purpose.exampleTitle); say.value = purpose.example; errors.replaceChildren();
-    status.textContent = `Example loaded: “${purpose.exampleTitle}”. Change any words you like; the video uses what is in the box.`; say.focus();
+    status.textContent = `Start with this example. You can change its text and look. Example: “${purpose.exampleTitle}”.`; say.focus();
   } }, 'Try an example');
 
   const choices = (legend, name, list, value, onPick) => h('fieldset', { class: 'plain' }, h('legend', { text: legend }), h('div', { class: 'choices' }, list.map((o) =>
     h('label', {}, h('input', { type: 'radio', name, id: `${name}-${o.id}`, value: o.id, checked: o.id === value, onchange: () => onPick(o.id) }), h('span', {}, o.label, o.hint ? h('small', { text: o.hint }) : null)))));
   const looks = looksFor(purpose.templateId).filter((l) => l.ready);
   const lookBox = h('div', {});
-  const drawLooks = () => lookBox.replaceChildren(choices('Choose a look', 'look', looks.map((l) => ({ id: l.id, label: l.id === template.defaultThemeId ? `${l.displayName} (suggested)` : l.displayName, hint: l.why })), project.themeId, (id) => {
+  const drawLooks = () => lookBox.replaceChildren(choices('How would you like your video to look?', 'look', looks.map((l) => ({ id: l.id, label: l.id === template.defaultThemeId ? `${l.displayName} (recommended)` : l.displayName, hint: l.why })), project.themeId, (id) => {
     const next = findLook(id); update({ themeId: id, overrides: {}, aspect: next.supportedLayouts.includes(project.aspect) ? project.aspect : next.supportedLayouts[0] }); drawFormats();
   }));
   const formatBox = h('div', {});
-  const drawFormats = () => { const sup = findLook(project.themeId).supportedLayouts; formatBox.replaceChildren(choices('Shape', 'shape', FORMAT_CHOICES.filter((f) => sup.includes(f.id)), project.aspect, (id) => update({ aspect: id }))); };
+  const drawFormats = () => { const sup = findLook(project.themeId).supportedLayouts; formatBox.replaceChildren(choices('Where will you show your video?', 'shape', FORMAT_CHOICES.filter((f) => sup.includes(f.id)), project.aspect, (id) => update({ aspect: id }))); };
   drawLooks(); drawFormats();
 
   const directedKey = `vession.quick.directed.${cat}`;
-  const mode = h('select', { id: 'dmode' }, h('option', { value: 'illustrated', text: 'Illustrated 2D (recommended)' }), h('option', { value: 'hybrid', text: 'Hybrid 2D and 3D' }), h('option', { value: 'full3d', text: 'Full 3D' }));
+  const mode = h('select', { id: 'dmode' }, h('option', { value: 'illustrated', text: 'Illustrated (recommended)' }), h('option', { value: 'hybrid', text: 'Mixed styles' }), h('option', { value: 'full3d', text: '3D' }));
   const toDirected = async () => {
     if (!needScript()) return;
     let id = null; try { id = storage.getItem(directedKey); } catch { /* optional */ }
@@ -67,9 +67,9 @@ export function viewQuick({ cat, go, announce }) {
         await api('/api/c35/script', { id, text: project.script });
       }
       window.location.assign(`/create/directed?id=${encodeURIComponent(id)}#stage=1`); // a separate page, so a full load
-    } catch (error) { errors.replaceChildren(h('p', { class: 'note bad', text: `Directed Create could not start: ${error.message}` })); }
+    } catch (error) { errors.replaceChildren(h('p', { class: 'note bad', text: `We couldn’t open the customize view. Your work is saved. Details: ${error.message}` })); }
   };
-  const needScript = () => { if (project.script.trim()) return true; errors.replaceChildren(h('p', { class: 'note bad', text: 'Write what you want your video to say, or choose “Try an example”.' })); say.focus(); return false; };
+  const needScript = () => { if (project.script.trim()) return true; errors.replaceChildren(h('p', { class: 'note bad', text: 'Tell us what your video should be about.' })); say.focus(); return false; };
   const withProject = (step, extra = '') => () => {
     if (!needScript()) return;
     if (!saved) { const why = store.save(project); if (why) { errors.replaceChildren(h('p', { class: 'note bad', text: why })); return; } saved = true; remember(cat, project.id); }
@@ -77,22 +77,22 @@ export function viewQuick({ cat, go, announce }) {
   };
 
   return h('div', { class: 'page' }, h('div', { class: 'wrap quick' },
-    h('p', { class: 'selected' }, 'Making for: ', h('strong', { text: purpose.title }), ' ', h('a', { href: '/create', text: 'Change purpose' })),
-    h('h1', { text: purpose.make }),
+    h('p', { class: 'selected' }, 'Making for: ', h('strong', { text: purpose.title }), ' ', h('a', { href: '/create', text: 'Change' })),
+    h('h1', { text: 'What should your video be about?' }),
     h('p', { class: 'lead', text: `For example: ${purpose.exampleTitle}.` }),
     purpose.limit ? h('p', { class: 'note warn', text: purpose.limit }) : null,
-    h('label', { for: 'say', class: 'ask', text: 'What do you want your video to say?' }), say,
+    h('label', { for: 'say', class: 'ask', text: 'Your idea' }), h('p', { class: 'small', text: 'Write what you want to show, or start with an example.' }), say,
     h('div', { class: 'row' }, example),
     lookBox, formatBox,
-    h('p', { class: 'hint', id: 'mode', text: 'Visual style: 2D illustrated (recommended). Sound: none; this is a silent video with on-screen text. It is made at 720p for a fast first video; you can choose 1080p before exporting.' }),
+    h('p', { class: 'hint', id: 'mode', text: 'Style: Illustrated (recommended). No sound in this example; it uses on-screen text. It is made as Standard (720p); you can choose High quality (1080p) before you download. High quality takes longer to make.' }),
     status, errors,
     h('div', { class: 'actions' }, h('a', { class: 'btn', href: '/create', text: 'Back' }),
-      h('div', { class: 'row' }, h('button', { class: 'btn', type: 'button', id: 'customize', onclick: withProject(1) }, 'Customize more'),
-        h('button', { class: 'btn primary', type: 'button', id: 'make', onclick: withProject(3) }, 'Plan my video'))),
-    h('details', { class: 'adv directed' }, h('summary', { text: 'Direct it in four stages (story, look and sound, scenes, review)' }),
-      h('p', { class: 'small', text: 'Your words become the script of a story production. You copy each stage’s request into your own AI tool, paste the reply back and approve it. Honest limit: today the four-stage video builder can make one street scene with two characters (a parcel delivery); other stories can be planned but not yet built into a video.' }),
-      h('label', { for: 'dmode', text: 'Visual mode' }), mode,
-      h('div', { class: 'row' }, h('button', { class: 'btn', type: 'button', id: 'direct', onclick: toDirected }, 'Open Directed Create'))),
+      h('div', { class: 'row' }, h('button', { class: 'btn', type: 'button', id: 'customize', onclick: withProject(1) }, 'Edit step by step'),
+        h('button', { class: 'btn primary', type: 'button', id: 'make', onclick: withProject(3) }, 'Next'))),
+    h('details', { class: 'adv directed' }, h('summary', { text: 'Customize more' }), h('h2', { class: 'small-h', text: 'Make this video your way' }),
+      h('p', { class: 'small', text: 'Change the story, look, scenes or details. You can come back to the simple view without losing your work. You copy each part’s instructions into your own AI assistant, paste its answer back and check it. Limit today: the four-part video builder can make one street scene with two characters (a parcel delivery); other stories can be planned but not yet made into a video.' }),
+      h('label', { for: 'dmode', text: 'Style' }), mode,
+      h('div', { class: 'row' }, h('button', { class: 'btn', type: 'button', id: 'direct', onclick: toDirected }, 'Customize my video'))),
     machineSection(cat),
-    h('p', { class: 'small' }, h('a', { href: `/create/${cat}/templates`, text: 'Browse detailed templates for this purpose' }))));
+    h('p', { class: 'small' }, h('a', { href: `/create/${cat}/templates`, text: 'Templates & styles for this purpose' }))));
 }

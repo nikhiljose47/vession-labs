@@ -1,4 +1,4 @@
-/* global document, window, history, location, sessionStorage, navigator, queueMicrotask, URLSearchParams, Blob, URL */
+/* global document, window, history, location, sessionStorage, navigator, fetch, queueMicrotask, URLSearchParams, Blob, URL */
 // Vession public site: router, home, category and use-case pages, role pages and the guided creation wizard.
 // All content comes from registry.mjs; all visitor and AI text is written with textContent only.
 import { AUDIENCES, AUDIENCE_ENTRIES, CATEGORIES, DURATIONS, FAMILIES, LANGUAGES, NARRATIONS, OUTPUTS, ROLES, THEMES, allUses, findCategory, findUse, pathFor, templateForRoute } from './registry.mjs';
@@ -7,6 +7,7 @@ import { PROVIDERS, api, providerById } from './generation.js';
 import { playBundle, playBytes, stopPlayer } from './player.js';
 import { h, icon, mark, toast } from './ui.js';
 import { PURPOSE_CARDS } from './purposes.mjs';
+import { menuFor } from './workspace.mjs';
 import { viewQuick } from './quick.js';
 import { viewVideo } from './create.js';
 import { viewShots } from './shot-editor.js';
@@ -32,15 +33,22 @@ const usesForExample = (bundle) => allUses().filter(({ use }) => (use.exampleIds
 
 // ---- shell -----------------------------------------------------------------------------------------------
 // Everything that is not public marketing lives in one menu: workspace, developer and private tools (local server only).
-const TOOLS = [['Your projects', [['My projects', '/create/video', 'Saved drafts and finished videos on this device'], ['Templates & styles', '/create/brief', 'Every template and look']]],
-  ['Team', [['Workshop', '/workshop', 'Improve components and review contributions'], ['Reviews and showcases', '/showcase/', 'Review page for built demonstrations']]],
-  ['Advanced tools', [['Dev mode', '/dev', 'Full-tools layout'], ['Shot editor', '/create/shots', 'Edit shots in a video']]],
-  ['About', [['Release log', '/about#log', 'What shipped and its limits'], ['About Vession', '/about', 'How Vession works']]]];
+// Everything that is not public marketing lives in one menu. Team and advanced entries appear only for a role the server reports.
+async function workspaceRoles() {
+  try {
+    const headers = { 'x-console-token': document.querySelector('meta[name="vession-api-token"]')?.getAttribute('content') ?? '' };
+    let who = ''; try { who = window.localStorage.getItem('ws-identity') || ''; } catch { /* optional */ }
+    if (who) headers['x-dev-actor'] = `${who}:owner,contributor,reviewer,publisher,evaluator`; // the server roster decides the real roles
+    const r = await fetch('/api/intel/workshop/me', { headers });
+    return r.ok ? ((await r.json()).roles ?? []) : [];
+  } catch { return []; }
+}
 function toolsMenu() {
-  const menu = h('details', { class: 'tools' }, h('summary', { class: 'btn sm quiet', 'aria-haspopup': 'true' }, 'Workspace'),
-    h('div', { class: 'tools-pop', role: 'group', 'aria-label': 'Workspace' },
-      TOOLS.map(([group, items]) => h('div', { class: 'tools-group' }, h('p', { class: 'tools-head', text: group }), items.map(([t, href, d]) => h('a', { href }, h('strong', { text: t }), h('span', { text: d }))))),
-      h('p', { class: 'small muted', text: 'Team and advanced tools open only on the computer running Vession, and that computer decides who may use them.' })));
+  const pop = h('div', { class: 'tools-pop', role: 'group', 'aria-label': 'Workspace' });
+  const draw = (roles) => pop.replaceChildren(...menuFor(roles).map(([t, href]) => h('a', { href }, h('strong', { text: t }))));
+  draw([]);
+  workspaceRoles().then(draw);
+  const menu = h('details', { class: 'tools' }, h('summary', { class: 'btn sm quiet', 'aria-haspopup': 'true' }, 'Workspace'), pop);
   const close = (focus) => { if (menu.open) { menu.open = false; if (focus) menu.querySelector('summary').focus(); } };
   menu.addEventListener('keydown', (e) => { if (e.key === 'Escape') close(true); });
   document.addEventListener('click', (e) => { if (!menu.contains(e.target)) close(false); });
@@ -168,18 +176,19 @@ function examplesSection({ filterable = true, limit = 6, use = null } = {}) {
 
 // ---- views -----------------------------------------------------------------------------------------------
 function viewHome() {
-  announce('What would you like to create?', { focus: false });
+  announce('What would you like to make?', { focus: false });
   return h('div', { class: 'page home' }, h('div', { class: 'wrap' },
-    h('h1', { class: 'ask-main', text: 'What would you like to create?' }),
+    h('h1', { class: 'ask-main', text: 'What would you like to make?' }),
+    h('p', { class: 'lead', text: 'Choose what your video is about to get started.' }),
     h('ul', { class: 'purposes' }, PURPOSE_CARDS.map((p) => h('li', {}, h('div', { class: 'card purpose' }, icon(findCategory(p.id).icon),
       h('h2', {}, h('a', { href: `/create/${p.id}`, text: p.title })), h('p', { text: p.card }))))),
-    h('p', { class: 'blank' }, h('a', { class: 'btn', href: '/create/brief', text: 'Start from a blank brief' }))));
+    h('p', { class: 'blank' }, h('a', { class: 'btn', href: '/create/brief', text: 'Start with my own idea' }))));
 }
 
 function viewPicker() {
-  announce('Start from a blank brief');
-  return h('div', { class: 'page' }, h('div', { class: 'wrap' }, crumbs([{ text: 'Home', href: '/' }, { text: 'Use cases', href: '/create' }, { text: 'Blank brief' }]),
-    pageHead('Start from a blank brief', 'Pick the closest starting point. Every field stays editable, so nothing is locked in.'),
+  announce('Templates & styles');
+  return h('div', { class: 'page' }, h('div', { class: 'wrap' }, crumbs([{ text: 'Home', href: '/' }, { text: 'Use cases', href: '/create' }, { text: 'Templates & styles' }]),
+    pageHead('Templates & styles', 'Start with an example or a look you like. You can change everything afterwards.'),
     CATEGORIES.map((c) => h('section', { class: 'panel', 'aria-labelledby': `h-${c.id}` }, h('h3', { id: `h-${c.id}`, text: c.title }),
       h('ul', { class: 'switcher' }, c.uses.map((u) => h('li', {}, h('a', { href: `${pathFor(c.id, u.id)}/brief`, text: u.title }))))))));
 }

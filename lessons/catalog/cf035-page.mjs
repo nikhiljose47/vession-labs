@@ -21,7 +21,7 @@ details summary{cursor:pointer}table{border-collapse:collapse;width:100%;font-si
 </style>
 <header><h1>Vession Create · story production</h1><label class="small">Project <select id="proj" style="width:auto"></select></label><button id="new">New project…</button>
 <span class="small mut" id="save" role="status" aria-live="polite"></span><span style="flex:1"></span>
-<button id="undo">Undo</button><button id="redo">Redo</button>${opts.embedded ? '<a href="/create" class="small">Back to Create</a>' : '<a href="/" class="small">Review page (CF03 films)</a>'}</header>
+<button id="undo">Undo</button><button id="redo">Redo</button>${opts.embedded ? '<a href="/create" class="small">Back</a>' : '<a href="/" class="small">Review page (CF03 films)</a>'}</header>
 <main><section id="left" aria-label="Stage workflow"></section><section id="right" aria-label="Scenes and inspector"></section></main><div id="toast" role="status"></div>
 <script type="module">
 const HDR = ${JSON.stringify(opts.token ? { 'x-console-token': opts.token } : {})}, EMBED = ${opts.embedded === true}, TOKEN = ${JSON.stringify(opts.token ?? '')};
@@ -53,27 +53,27 @@ function draw() {
 
 function stagePanel() {
   const n = stage, st = S.stages[n];
-  const card = el('div', { class: 'card' }, el('h2', {}, 'Stage ' + n + ': ' + st.name + ' '), badge(st.status));
-  const help = { 1: 'Idea, script and scene outline. Fill the brief, copy the prompt into an external AI tool you trust, paste its reply. Or write the script and outline yourself.', 2: 'Worlds, characters, props and actions for each scene. Local software decides what actually exists; the AI cannot certify it.', 3: 'Shots and timing for every scene, within the approved design.', 4: 'Review of the shot manifest. Optional: you may skip it.' };
+  const card = el('div', { class: 'card' }, el('h2', {}, ['Tell your story', 'Choose how it looks and sounds', 'Plan your scenes', 'Watch your video and make changes'][n - 1] + ' '), el('p', { class: 'small mut' }, 'Stage ' + n + ' of 4: ' + st.name), badge(st.status));
+  const help = { 1: 'Describe what happens or add the words you want to use.', 2: 'Choose the places, people, objects and style of your video. Local software decides what actually exists; the AI cannot certify it.', 3: 'Choose what happens in each part of the video and how it is shown.', 4: 'Select the part you want to improve, or download your video. This stage is optional.' };
   card.append(el('p', { class: 'mut small' }, help[n]));
-  if (n > 1 && S.stages[n - 1].status === 'todo') { card.append(el('p', { class: 'diag warn' }, 'Accept stage ' + (n - 1) + ' first.')); return card; }
+  if (n > 1 && S.stages[n - 1].status === 'todo') { card.append(el('p', { class: 'diag warn' }, 'Finish stage ' + (n - 1) + ' first.')); return card; }
   if (n === 1) card.append(briefForm());
   const notes = el('input', { type: 'text', id: 'notes', maxlength: '600', placeholder: 'Optional notes for the prompt (pacing, camera style, preferences)', 'aria-label': 'Prompt notes' });
-  const promptBox = el('textarea', { id: 'prompt', readonly: true, 'aria-label': 'Prompt to copy', placeholder: 'Click "Generate prompt" to build the exact text for stage ' + n + '.' });
+  const promptBox = el('textarea', { id: 'prompt', readonly: true, 'aria-label': 'Prompt to copy', placeholder: 'Choose "Prepare instructions" to build the instructions for this part of your video.' });
   const info = el('div', { class: 'small mut', id: 'pinfo' });
-  const paste = el('textarea', { id: 'reply', 'aria-label': 'Reply from the external AI', placeholder: 'Paste the JSON reply here.' });
+  const paste = el('textarea', { id: 'reply', 'aria-label': 'Reply from the external AI', placeholder: 'Paste the answer from your AI assistant here.' });
   const out = el('div', { id: 'out', 'aria-live': 'polite' });
-  if (S.stages[n].status === 'rejected' && last.rejected?.[n]) out.append(el('div', { class: 'small' }, 'Last paste was rejected:'), diags(last.rejected[n]));
+  if (S.stages[n].status === 'rejected' && last.rejected?.[n]) out.append(el('div', { class: 'small' }, 'This answer needs changing before Vession can use it:'), diags(last.rejected[n]));
   let batch = 0;
   const gen = async () => { const r = await api('prompt', { id, stage: n, notes: notes.value, batch }); if (r.ok === false) { toast(r.reason); return; } S = r.state; promptBox.value = r.text; info.textContent = r.chars + ' characters, revision ' + r.revision + ', ' + r.targetIds.length + ' scenes' + (r.batches > 1 ? ', batch ' + (batch + 1) + ' of ' + r.batches : ''); if (r.batches > 1) card.dataset.batches = r.batches; refreshBadges(); };
   const refreshBadges = () => { $('#left ol.steps').replaceWith(el('ol', { class: 'steps', 'aria-label': 'Stages' }, [1, 2, 3, 4].map((k) => el('li', {}, el('button', { 'aria-current': k === stage ? 'step' : false, onclick: () => setStage(k) }, el('strong', {}, k + '. ' + S.stages[k].name), el('br'), badge(S.stages[k].status)))))); };
-  card.append(el('div', { class: 'row' }, notes), el('div', { class: 'row' }, el('button', { class: 'primary', onclick: gen }, 'Generate prompt'),
-    el('button', { onclick: async () => { if (!promptBox.value) await gen(); try { await navigator.clipboard.writeText(promptBox.value); toast('Prompt copied'); } catch { promptBox.select(); toast('Select and copy the text (clipboard blocked)'); } } }, 'Copy prompt'),
+  card.append(el('h3', { style: 'font-size:1rem;margin:10px 0 4px' }, 'Make a plan with your AI assistant'), el('p', { class: 'small mut' }, 'Copy the instructions, paste them into your AI assistant, then paste its answer here. Vession checks it before using it. Nothing is sent for you.'), el('div', { class: 'row' }, notes), el('div', { class: 'row' }, el('button', { class: 'primary', onclick: gen }, 'Prepare instructions'),
+    el('button', { onclick: async () => { if (!promptBox.value) await gen(); try { await navigator.clipboard.writeText(promptBox.value); toast('Instructions copied. Open your AI assistant and paste them there.'); } catch { promptBox.select(); toast('Select and copy the text (clipboard blocked)'); } } }, 'Copy instructions'),
     n === 3 ? el('label', { class: 'small' }, 'Batch ', el('input', { type: 'number', min: '0', max: '2', value: '0', style: 'width:60px', onchange: (e) => { batch = Number(e.target.value) || 0; } })) : null), promptBox, info,
-    el('h3', { style: 'font-size:.95rem;margin:10px 0 4px' }, 'Paste the reply'), paste, out,
-    el('div', { class: 'row' }, el('button', { onclick: async () => { const r = await api('check', { id, stage: n, text: paste.value }); out.replaceChildren(...(r.ok ? [el('div', { class: 'small' }, 'Looks valid. Preview: ' + JSON.stringify(r.preview))] : diags(r.diagnostics))); } }, 'Check'),
-      el('button', { class: 'primary', onclick: async () => { const r = await api('apply', { id, stage: n, text: paste.value, fixture: card.dataset.fx === '1' }); if (r.state) { S = r.state; if (!r.ok) (last.rejected ??= {})[n] = r.diagnostics; else if (last.rejected) delete last.rejected[n]; } if (r.ok) { toast('Stage ' + n + ' accepted (revision ' + S.revision + ')'); draw(); } else { draw(); setTimeout(() => { $('#out')?.replaceChildren(...diags(r.diagnostics)); }, 0); } } }, 'Accept and apply'),
-      el('button', { onclick: async () => { const r = await api('fixture', { id, stage: n }); if (r.ok === false) { toast(r.reason); return; } paste.value = r.text; card.dataset.fx = '1'; out.replaceChildren(el('div', { class: 'fx' }, r.label)); } }, 'Load labelled fixture reply')));
+    el('h3', { style: 'font-size:.95rem;margin:10px 0 4px' }, 'Paste the answer here'), paste, out,
+    el('div', { class: 'row' }, el('button', { onclick: async () => { const r = await api('check', { id, stage: n, text: paste.value }); out.replaceChildren(...(r.ok ? [el('div', { class: 'small' }, 'Vession can use this answer. Preview: ' + JSON.stringify(r.preview))] : diags(r.diagnostics))); } }, 'Check answer'),
+      el('button', { class: 'primary', onclick: async () => { const r = await api('apply', { id, stage: n, text: paste.value, fixture: card.dataset.fx === '1' }); if (r.state) { S = r.state; if (!r.ok) (last.rejected ??= {})[n] = r.diagnostics; else if (last.rejected) delete last.rejected[n]; } if (r.ok) { toast('Stage ' + n + ' accepted (revision ' + S.revision + ')'); draw(); } else { draw(); setTimeout(() => { $('#out')?.replaceChildren(...diags(r.diagnostics)); }, 0); } } }, 'Use this plan'),
+      el('button', { onclick: async () => { const r = await api('fixture', { id, stage: n }); if (r.ok === false) { toast(r.reason); return; } paste.value = r.text; card.dataset.fx = '1'; out.replaceChildren(el('div', { class: 'fx' }, r.label)); } }, 'Sample answer (example only)')));
   if (n === 4 && S.findings.length) card.append(el('h3', { style: 'font-size:.95rem' }, 'Findings'), S.findings.map((f) => el('div', { class: 'diag warn' }, el('strong', {}, f.severity + ' · ' + f.target), ' ' + f.rationale, f.patch ? el('div', { class: 'row' }, el('button', { onclick: async () => { const p = f.patch; if (p.op === 'set-shot' && p.framing) await act('edit/apply', { field: 'shot.framing', target: p.shot, value: p.framing }, 'Patch applied'); else toast('This patch needs a manual edit'); } }, 'Apply this patch (undoable)')) : null)));
   return card;
 }

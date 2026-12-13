@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { createPage } from '../../../lessons/catalog/cf035-page.mjs';
 import { CATEGORIES, findTemplate } from '../registry.mjs';
+import { menuFor } from '../workspace.mjs';
 import { MACHINE_STARTERS, PURPOSE_CARDS, soundOf, startersFor } from '../purposes.mjs';
 
 describe('Create UX V1 purposes', () => {
@@ -37,5 +38,19 @@ describe('Directed Create page inside the Console', () => {
     const page = createPage();
     expect(page).toContain('EMBED = false');
     expect(page).toContain('Review page (CF03 films)');
+  });
+});
+
+describe('Workspace menu by role (display only; the server authorises every request)', () => {
+  const names = (roles) => menuFor(roles).map((i) => i[0]);
+  it('shows no Team or Dev entries without a role, and fails closed on bad input', () => {
+    for (const r of [[], ['public'], undefined, null, 'owner']) {
+      expect(names(r)).not.toContain('Improve Vession'); expect(names(r)).not.toContain('Advanced tools'); expect(names(r)).toContain('My videos');
+    }
+  });
+  it('contributor sees Workshop only; reviewer adds reviews; owner adds Advanced tools', () => {
+    expect(names(['contributor'])).toContain('Improve Vession'); expect(names(['contributor'])).not.toContain('Examples'); expect(names(['contributor'])).not.toContain('Advanced tools');
+    expect(names(['reviewer'])).toEqual(expect.arrayContaining(['Improve Vession', 'Examples'])); expect(names(['reviewer'])).not.toContain('Advanced tools');
+    expect(names(['owner'])).toEqual(expect.arrayContaining(['Improve Vession', 'Examples', 'Advanced tools']));
   });
 });

@@ -67,13 +67,13 @@ try {
     result.directed.id = await read(`new URLSearchParams(location.search).get('id')`);
     // an invalid reply is refused with a reason, then the labelled fixture is accepted
     await read(`(() => { const r = document.querySelector('#reply'); r.value = '{"not":"a stage reply"}'; })()`);
-    await clickText('Accept and apply'); await until(`!!document.querySelector('#out .diag')`, 'a diagnostic for the invalid reply');
+    await clickText('Use this plan'); await until(`!!document.querySelector('#out .diag')`, 'a diagnostic for the invalid reply');
     result.directed.invalidReplyRefused = await read(`document.querySelector('#out .diag').textContent.slice(0, 160)`);
     await shot('08-directed-invalid-reply');
     for (let n = 1; n <= 4; n++) {
       await read(`document.querySelectorAll('ol.steps button')[${n - 1}].click()`); await delay(300);
-      await clickText('Load labelled fixture reply'); await until(`document.querySelector('#reply').value.length > 20`, `fixture ${n}`);
-      await clickText('Accept and apply'); await until(`document.querySelectorAll('ol.steps button')[${n - 1}].textContent.includes('accepted')`, `stage ${n} accepted`, 90_000);
+      await clickText('Sample answer (example only)'); await until(`document.querySelector('#reply').value.length > 20`, `fixture ${n}`);
+      await clickText('Use this plan'); await until(`document.querySelectorAll('ol.steps button')[${n - 1}].textContent.includes('accepted')`, `stage ${n} accepted`, 90_000);
     }
     result.directed.stages = await read(`[...document.querySelectorAll('ol.steps button')].map((b) => b.textContent)`);
     await shot('09-directed-stages');

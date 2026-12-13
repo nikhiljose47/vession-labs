@@ -23,7 +23,7 @@ export function videoStep(ctx) {
   const state = h('p', { role: 'status', 'aria-live': 'polite' });
   const errors = h('div', { role: 'alert' });
   const buttons = h('div', { class: 'row' });
-  const quality = h('select', { id: 'quality' }, h('option', { value: '720p', text: 'Standard (720p, faster)' }), h('option', { value: '1080p', text: 'Full quality (1080p)' }));
+  const quality = h('select', { id: 'quality' }, h('option', { value: '720p', text: 'Standard (720p)' }), h('option', { value: '1080p', text: 'High quality (1080p)' }));
   const player = h('div', { class: 'made' });
   const showPlayer = async (file) => {
     try {
@@ -33,34 +33,38 @@ export function videoStep(ctx) {
     } catch (e) { player.replaceChildren(h('p', { class: 'note bad', text: `The finished video could not be opened here: ${e.message}. Try Download video.` })); }
   };
 
+  const heading = h('h1', { style: 'font-size:2rem', text: 'Your video' });
   const idle = () => {
     const last = memory[project.id];
     const current = last?.file && last.revision === ctx.project().revision;
     if (current && !player.firstChild) showPlayer(last.file);
-    state.textContent = current ? 'Your video is ready. Play it above or download it.' : last?.file ? 'Your last video is out of date. Export again.' : 'Not exported yet.';
+    state.textContent = current ? 'Watch your video and save a copy if you like it. Saved in My videos.' : last?.file ? 'Your last video is out of date. Make it again to include your changes.' : 'You have not made this video yet.';
+    heading.textContent = current ? 'You made a video!' : 'Your video';
     buttons.replaceChildren(
       current ? h('button', { class: 'btn primary', type: 'button', id: 'download', onclick: () => download(last.file).catch((e) => errors.replaceChildren(h('p', { class: 'note bad', text: e.message }))) }, 'Download video') : '',
-      h('button', { class: `btn${current ? '' : ' primary'}`, type: 'button', id: 'export', onclick: start }, current ? 'Make it again' : 'Make video'),
+      h('button', { class: `btn${current ? '' : ' primary'}`, type: 'button', id: 'export', onclick: start }, current ? 'Make it again' : 'Make my video'),
+      current ? h('a', { class: 'btn', href: ctx.url(project.id, 4), text: 'Make changes' }) : '',
       current ? h('a', { class: 'btn', href: '/create', text: 'Make another video' }) : '');
   };
 
   async function follow(id) {
-    buttons.replaceChildren(h('button', { class: 'btn', type: 'button', onclick: () => api('/api/cancel', {}).catch(() => {}) }, 'Cancel export'));
+    buttons.replaceChildren(h('button', { class: 'btn', type: 'button', onclick: () => api('/api/cancel', {}).catch(() => {}) }, 'Cancel'), h('a', { class: 'btn', href: '/create/video', text: 'Go to My videos' }));
+    heading.textContent = 'Your video is being made';
     let job;
     try {
       do {
         await wait(800);
         job = await api(`/api/job?id=${encodeURIComponent(id)}`);
         const percent = [...job.output.matchAll(/progress\s+(\d+)%/g)].pop()?.[1];
-        state.textContent = job.status === 'running' ? (percent ? `Rendering: ${percent}% of frames.` : 'Preparing…') : state.textContent;
+        state.textContent = job.status === 'running' ? (percent ? `Making your video: ${percent}% of frames done.` : 'Preparing your scenes.') : state.textContent;
         if (!state.isConnected) return; // the job keeps running; coming back follows it again
       } while (job.status === 'running');
-    } catch (error) { delete memory[project.id]; remember(); errors.replaceChildren(h('p', { class: 'note bad', text: `The export was lost: ${error.message}` })); idle(); return; }
+    } catch (error) { delete memory[project.id]; remember(); errors.replaceChildren(h('p', { class: 'note bad', text: `We couldn’t finish your video. ${error.message}` })); idle(); return; }
     if (job.exitCode === 0 && job.file) { memory[project.id] = { revision: memory[project.id].revision, file: job.file }; player.replaceChildren(); }
     else {
       delete memory[project.id];
-      errors.replaceChildren(h('p', { class: 'note bad', text: 'The video was not made. Your draft is safe.' }), h('pre', { class: 'out', text: job.output.trim().split('\n').slice(-8).join('\n') }),
-        h('p', { class: 'small', text: 'Export needs FFmpeg and Chrome or Edge on this computer.' }));
+      errors.replaceChildren(h('p', { class: 'note bad', text: 'We couldn’t finish your video. Your work is saved.' }), h('details', {}, h('summary', { text: 'See details' }), h('pre', { class: 'out', text: job.output.trim().split('\n').slice(-8).join('\n') })),
+        h('p', { class: 'small', text: 'Making a video needs FFmpeg and Chrome or Edge on this computer.' }));
     }
     remember(); idle();
   }
@@ -81,11 +85,11 @@ export function videoStep(ctx) {
     window.history.replaceState({}, '', ctx.url(project.id, 5)); setTimeout(start, 0);
   }
   const seconds = Math.round(project.scenes.reduce((n, s) => n + s.durationMs, 0) / 1000);
-  return [h('h1', { style: 'font-size:2rem', text: 'Your video' }), player, preview.node,
-    h('ul', { class: 'list' }, [`Format: ${project.aspect === '9:16' ? 'vertical 9:16' : 'wide 16:9'} MP4`, `Length: about ${seconds} s`, 'Audio: none. This is a silent video with on-screen text, not a narrated one.'].map((t) => h('li', { text: t }))),
+  return [heading, player, preview.node,
+    h('ul', { class: 'list' }, [`Format: ${project.aspect === '9:16' ? 'vertical 9:16' : 'wide 16:9'} MP4`, `Length: about ${seconds} s`, 'Sound: no sound in this video. It uses on-screen text.'].map((t) => h('li', { text: t }))),
     planProblems(project).map((t) => h('p', { class: 'note warn', text: t })),
-    h('p', { class: 'small', text: 'Watch the whole preview and check every fact before you publish. Export runs on this computer.' }),
-    h('label', { for: 'quality', text: 'Quality' }), quality, state, errors, buttons,
+    h('p', { class: 'small', text: 'Watch the whole preview and check every fact before you publish. Your video is made on this computer.' }),
+    h('label', { for: 'quality', text: 'Quality' }), quality, h('p', { class: 'small', text: 'High quality takes longer to make.' }), state, errors, buttons,
     savePanel(ctx),
-    h('div', { class: 'actions' }, h('a', { class: 'btn', href: ctx.url(project.id, 4), text: 'Back to edit' }), h('a', { class: 'btn', href: '/create/video', text: 'All drafts' }))];
+    h('div', { class: 'actions' }, h('a', { class: 'btn', href: ctx.url(project.id, 4), text: 'Back' }), h('a', { class: 'btn', href: '/create/video', text: 'My videos' }))];
 }

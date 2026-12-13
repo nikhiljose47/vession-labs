@@ -24,3 +24,12 @@ No wire, opcode, schema, golden or profile change. Routes `/create/<purpose>/<us
 - Visible wording became plain language; routes, API names, ids and roles are unchanged.
 - The intermittent `audio.test` and `spatial-http.test` failures were a line-ending fault of mine: scripted edits turned `server.mjs` into CRLF, and Vitest cannot load a `#!` first line followed by CR. Restored to LF; both suites pass.
 - Not run: human beginner pilot, screen readers, touch, contrast measurement.
+
+## Amendment 2026-12-13: one journey with a choice at each stage
+
+- Quick and Directed are no longer presented as two products. A purpose page is one journey (Story, Look & sound, Scenes, Review). Each stage offers "Use Vession's suggestions" (default) or "Use my AI assistant", and the two can be mixed.
+- The AI exchange is copy instructions, paste the answer, check, use. Contracts live in `apps/site/assist.mjs`: story (title and script), look (a real compatible look and shape; sound other than none is reported, not applied), scenes (the existing scene contract), review (the same contract limited to one chosen scene). Replies are JSON parsed as data, checked field by field, refused when stale, and never executed. The wire format, prompt contract of the four-part story production and renderer are unchanged.
+- Changing a stage keeps unaffected work; AI work that depends on it is marked "Needs updating" and can be kept. Undo and Redo (ten steps) restore the project fields. Provenance (stage, source, fields) is stored locally; raw replies are not stored.
+- "You made a video!" appears only after a real render that can be played and downloaded.
+- Browser proof (`tools/creator/create-journey-demo.mjs`): fixture AI answers for story, scenes and one reviewed scene plus suggestions for the look, exported at 720p. NOT RUN: a real AI assistant, a first-time user, screen readers.
+- The separate four-part story production remains available as Advanced and still builds only one street scene.

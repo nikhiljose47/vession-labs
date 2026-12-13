@@ -47,8 +47,7 @@ try {
   await until(`!!document.querySelector('#try-example')`, 'quick page'); await click('#try-example'); clicks++;
   const words = 'Pythagoras’ theorem, my own version. In a right triangle with short sides 6 and 8, the squares are 36 and 64. Together they make 100, so the longest side is 10.';
   await read(`(() => { const el = document.querySelector('#say'); el.value = ${q(words)}; el.dispatchEvent(new Event('input')); })()`);
-  await shot('05-quick-desktop'); await click('#make'); clicks++;
-  await until(`!!document.querySelector('#make-video')`, 'plan'); await shot('06-plan'); await click('#make-video'); clicks++;
+  await shot('05-quick-desktop'); await click('#stage-4'); clicks++; await shot('06-review'); await click('#make'); clicks++;
   await until(`!!document.querySelector('.made video')`, 'finished video', 600_000);
   result.firstVideo = await read(`(async () => { const v = document.querySelector('.made video'); await new Promise((r) => (v.readyState >= 1 ? r() : v.addEventListener('loadedmetadata', r)));
     const m = JSON.parse(sessionStorage.getItem('vession.create.exports.v1'))[new URLSearchParams(location.search).get('id')];
@@ -92,7 +91,7 @@ try {
     // back to Quick: the draft is still there
     await browser.navigate(`${origin}/create/education`); await until(`!!document.querySelector('#say')`, 'quick again');
     result.directed.quickDraftKept = (await read(`document.querySelector('#say').value`)) === kept && kept.length > 20;
-    await browser.navigate(`${origin}/create/education`); await click('#customize'); await until(`location.pathname === '/create/video'`, 'script-video flow');
+    await browser.navigate(`${origin}/create/education`); await click('#stage-4'); await click('#customize'); await until(`location.pathname === '/create/video'`, 'script-video flow');
     result.directed.customizeKeepsScript = (await read(`document.querySelector('#script')?.value ?? ''`)) === kept;
   });
 
@@ -102,8 +101,14 @@ try {
     result.machine.starters = await read(`[...document.querySelectorAll('.starter')].map((l) => l.textContent.replace(/Open this demonstration/, '').trim())`);
     await read(`[...document.querySelectorAll('.starter button')].find((b) => b.closest('.starter').textContent.includes('Crank and slider')).click()`);
     await until(`!!document.querySelector('#make-machine')`, 'machine stage'); await shot('11-machine-starter');
-    await click('#make-machine'); const t = Date.now();
-    await until(`!!document.querySelector('.machine-stage video')`, 'machine video', 900_000);
+    const t = Date.now();
+    for (let attempt = 0; attempt < 24; attempt++) { // the console runs one command at a time: wait out any job still finishing from an earlier step
+      await click('#make-machine');
+      await until(`!!document.querySelector('.machine-stage video') || /Another command/.test(document.querySelector('.machine-stage .note.bad')?.textContent ?? '')`, 'machine result', 900_000);
+      if (await read(`!!document.querySelector('.machine-stage video')`)) break;
+      await delay(5000);
+    }
+    await until(`!!document.querySelector('.machine-stage video')`, 'machine video', 60_000);
     result.machine.exportSeconds = Math.round((Date.now() - t) / 1000);
     result.machine.video = await read(`(async () => { const v = document.querySelector('.machine-stage video'); await new Promise((r) => (v.readyState >= 1 ? r() : v.addEventListener('loadedmetadata', r))); return { duration: v.duration, width: v.videoWidth, height: v.videoHeight }; })()`);
     await shot('12-machine-ready');

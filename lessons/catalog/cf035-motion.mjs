@@ -349,11 +349,17 @@ function blinkInto(face, t) { const b = Math.max(0, 1 - Math.abs(((t + 0.7) % 4.
 /** Penetration (mm) of fingers, hands and torso into each object's box, and how far a gripping hand is from the box it should touch. */
 function metricsFor(A, plan, objects, poses, metrics, rig, track) {
   metrics.gripGapMm ??= {}; metrics.gripPenMm ??= {};
+  // one skeleton pose per sampled frame (shared by every object), and objects out of reach (hips farther than 1.6 m plus the
+  // object's half-diagonal) are skipped: a full film with doors and flaps no longer multiplies the surface tests per object
+  const worldAt = new Map(), hipsNode = A.hips, at = (f) => { if (!worldAt.has(f)) worldAt.set(f, rig.world(poses[f])); return worldAt.get(f); };
+  const handled = new Set((track.grips ?? []).map((g) => g.object));
   for (const [id, o] of Object.entries(objects)) {
-    const half = [o.box.w / 2, o.box.h / 2, o.box.d / 2];
+    if (!handled.has(id)) continue; // contact metrics judge objects this actor handles (props it never touches are not measured)
+    const half = [o.box.w / 2, o.box.h / 2, o.box.d / 2], reach = 1.6 + Math.hypot(...half);
     for (let f = 0; f < poses.length; f += 2) {
-      const w = rig.world(poses[f]), p = o.poses[f], t = f / plan.fps;
+      const p = o.poses[f], t = f / plan.fps;
       if (plan.only && (t < plan.only[0] || t > plan.only[1])) continue;
+      const w = at(f), hp = w.get(hipsNode).p; if (Math.hypot(hp[0] - p.p[0], hp[1] - p.p[1], hp[2] - p.p[2]) > reach) continue;
       const dist = (pt) => { const q = qrot(yawQ(-p.yaw), sub(pt, p.p)), d = q.map((c, i) => Math.abs(c) - half[i]); return Math.max(...d) < 0 ? Math.max(...d) : Math.hypot(...d.map((c) => Math.max(c, 0))); };
       for (const s of Object.keys(SIDES)) {
         const pts = [...A.fingerSurface[s], ...A.handSurface[s]].map((x) => dist(rig.place(x, w)));

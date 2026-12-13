@@ -148,3 +148,27 @@ describe('CF04 door-swing clearance', () => {
     expect(doorSweepConflicts({ ...door, opens: 'out' }, { a: [{ t0: 12, t1: 20, kind: 'walk', path: [[4, -5], [5.8, -1.4]] }] })).toEqual([]); // the leaf rests open: walkable
   });
 });
+
+describe('CF04 F04G Special Delivery recipes', () => {
+  const sd = async () => { const { readFileSync, existsSync } = await import('node:fs'); const p = 'local/cf035/project/a-special-delivery.json'; return existsSync(p) ? JSON.parse(readFileSync(p, 'utf8')).present : null; };
+  it('scene.cast accepts only story-bible characters', async () => {
+    const { applyEdit } = await import('../../../lessons/catalog/cf035-core.mjs');
+    const d = make(), sid = d.scenes[0].id, known = Object.keys(d.bible?.characters ?? {});
+    expect(applyEdit(d, { field: 'scene.cast', target: sid, value: 'nobody' }).ok).toBe(false);
+    if (known.length) expect(applyEdit(d, { field: 'scene.cast', target: sid, value: known[0] }).ok).toBe(true);
+  });
+  it('reach/grasp/lift lowers to the desk pickup: a sides grip, the box rides with the hands and returns to the desk', async () => {
+    const d = await sd(); if (!d) return; // local owner project (git-ignored); NOT RUN in a clean checkout
+    const l = lowerProduction(d, inv); expect(l.ok).toBe(true);
+    const segs = l.spec.plan.objects.parcel.segments, rel = segs.findIndex((s) => s.kind === 'rel');
+    expect(segs[rel - 1].kind).toBe('fixed'); expect(segs[rel + 1].kind).toBe('fixed'); expect(segs[rel + 1].pos).toEqual(segs[rel - 1].pos);
+    expect(l.spec.plan.tracks.maya.grips.some((g) => g.mode === 'sides' && g.t0 < segs[rel].t0)).toBe(true);
+  });
+  it('open-door: the receiver steps out after the leaf has swung and ends face to face with the courier, clear of the sweep', async () => {
+    const d = await sd(); if (!d) return;
+    const l = lowerProduction(d, inv), leaf = l.spec.plan.objects['door-leaf'].segments.find((s) => s.angle1 !== s.angle0);
+    const walk = l.spec.plan.tracks.priya.move.find((m) => m.kind === 'walk'), stop = walk.path.at(-1);
+    expect(walk.t0).toBeGreaterThan(leaf.open[1]);
+    expect(Math.hypot(stop[0] - 5.75, stop[1] + 1.5)).toBeCloseTo(1.0, 1);
+  });
+});

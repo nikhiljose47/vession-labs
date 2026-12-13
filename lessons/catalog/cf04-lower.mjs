@@ -222,9 +222,9 @@ export function lowerProduction(d, inv) {
         const rWalk0 = Math.max(a + 0.5, kt0 + 0.5 * (kt1 - kt0)), rWalk1 = Math.max(rWalk0 + 4, th - 1.5), rDur = rWalk1 - rWalk0, rStart = Math.min(14, 0.95 * rDur) + Math.abs(A.receiverStop);
         if (O && art.door) {
           // open-door: the receiver opens it from inside and steps out (inside the building until the leaf has swung clear)
-          const out0 = art.door.opensAt + 1.3, out1 = Math.max(out0 + 3, th - 1.5), inside = [7.3, -1.75], stop = [5.65, -2.45];
-          if (out1 > th - 0.8) R.push('the hand-over comes too soon after the door opens; leave at least 4 s');
-          stand(receiver, a, out0, inside, -PI / 2, 0.01); tracks[receiver].move.push({ t0: out0, t1: out1, kind: 'walk', path: [inside, [6.0, -1.75], stop], curve: true }); stand(receiver, out1, b + 1, stop, 0.35);
+          const out0 = art.door.opensAt + 1.3, out1 = out0 + 5, inside = [7.3, -1.75], stop = [cx, cz - 1.0]; // face to face with the courier, 1 m apart
+          if (out1 > th - 2.2) R.push('the hand-over comes too soon after the door opens; leave at least 6 s');
+          stand(receiver, a, out0, inside, -PI / 2, 0.01); tracks[receiver].move.push({ t0: out0, t1: out1, kind: 'walk', path: [inside, [6.05, -2.3], [stop[0] + 0.1, stop[1] - 0.45], stop], curve: true }); // around the held box, arriving face on stand(receiver, out1, b + 1, stop, 0, 1.2);
           show[receiver] = Math.max(a, out0 - 1);
         } else { stand(receiver, a, rWalk0, [A.receiverX, -rStart], 0, 0.01); walkBowed(receiver, rWalk0, rWalk1, [[A.receiverX, -rStart], [A.receiverX, A.receiverStop]], g.walkCurve); stand(receiver, rWalk1, b + 1, [A.receiverX, A.receiverStop], 0); }
         tracks[receiver].grips.push({ t0: th - 1.5, t1: b + 1, hand: 'both', object: 'parcel', mode: 'support', ramp: 0.8 });

@@ -102,9 +102,9 @@ export function lufs(samples) {
 export function levelTo(result, target) {
   const now = lufs(result.samples);
   if (now === null) return result;
-  // gain to the target, then a look-ahead peak limiter (5 ms attack, 80 ms release) holds sample peaks at -1.5 dBFS, so sparse
+  // gain to the target, then a look-ahead peak limiter (5 ms attack, 80 ms release) holds sample peaks at -2 dBFS (AAC encoding adds up to ~0.6 dB), so sparse
   // loud transients (a knock) no longer cap the whole mix's loudness. Two passes: the limiter lowers loudness a little.
-  const ceil = dB(-1.5), sr = RATE, la = Math.round(0.005 * sr), rel = Math.exp(-1 / (0.08 * sr));
+  const ceil = dB(-2), sr = RATE, la = Math.round(0.005 * sr), rel = Math.exp(-1 / (0.08 * sr));
   const limit = (x) => {
     const n = x.length, need = new Float32Array(n);
     for (let i = 0; i < n; i++) need[i] = Math.min(1, ceil / Math.max(Math.abs(x[i]), 1e-9));

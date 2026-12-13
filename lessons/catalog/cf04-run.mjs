@@ -95,7 +95,7 @@ try {
   const parts = [];
   const [c0, c1] = spec.clip ?? [0, spec.seconds];
   for (const [i, w] of spec.worlds.entries()) {
-    const f0 = Math.max(w.t0, c0), f1 = Math.min(w.t1, c1); if (f1 - f0 < 0.5) continue;
+    const f0 = Math.max(w.t0, c0), f1 = Math.min(w.t1, c1, spec.seconds - 0.01); if (f1 - f0 < 0.5) continue; // the player measures the film end with float error: never ask past it
     const part = join(jobDir, `part${i}.mp4`);
     status('export', { film: base, part: i + 1, parts: spec.worlds.length });
     // only one video export runs on this machine (another job, possibly another person's, may hold the lock): wait for it instead of failing

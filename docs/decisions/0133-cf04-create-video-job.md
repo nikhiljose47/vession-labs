@@ -33,3 +33,13 @@ Status: accepted for experimental use, 2026-12-12. No wire, opcode, palette, gol
 **Verified.** Rendered clips of the parcel film (18-23 s and 30-34 s), looked at by the author: the door is full size and swings into the dark recess, and the flaps go from closed to folded outside. A copy of the project with a curve set, rendered 22-30 s: the curved arrival bakes, but only its end was in frame. Focused tests cover door direction and hinge radius, flap fold and order, and the scene edits.
 
 **Limits / NOT RUN.** Receiver palms do not touch the box (an existing support-grip gap). No collision proxy for a swinging leaf. The wardrobe and pavement footsteps are still pending downloads. The Create controls were not clicked in a browser; the full film and human review are NOT RUN.
+
+## Addendum F04G-1: A Special Delivery 180 s through Create (2026-12-13, experimental)
+
+**What changed.** Room actions reach/grasp/lift lower to the verified desk pickup (no new physical meaning). Street gains open-door (receiver exits through the factory door, routed round the held box), look-around (gaze sweep), and long step-over windows (look, then step). New typed edit `scene.cast` (bible characters only). Film sound is split at scene boundaries into AAC/MP4 parts (the format caps audio at 10 MB and total assets at 60 MB; protocol limits unchanged). Limiter ceiling -2 dBFS because AAC adds up to ~0.6 dB. Baker contact metrics skip objects an actor never grips and frames out of reach (a 180 s bake went from >2 h to ~19 min). The last export part is clamped inside the film's measured end.
+
+**Measured (full export, job 4cf918540a3738c4-r11).** 180.02 s, 1920x1080, 30 fps, H.264 + AAC; -16.2 LUFS integrated, -1.2 dBTP; penetration fingers 29.9 mm (Maya, 128.4 s), hands 2 mm, body 0 mm; foot slip 0; receiver right-hand support gap 738 mm; 53 of 78 footstep contacts sounded (street pending a pavement recording).
+
+**Data edits (owner fixture project, through Create, undoable).** sc-door, sc-handover, sc-joy: world street; cast maya, priya.
+
+**NOT RUN.** Portrait export, human watch/listen review, the three proof films (news, extended cartoon, technical documentary).

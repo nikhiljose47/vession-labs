@@ -413,6 +413,56 @@
     "driven in Chrome over CDP on a project copy: preview, apply, saved values, out-of-range refused",
     "values apply per street segment (last scene that sets one wins)"
    ]
+  },
+  {
+   "id": "reach-grasp-lift",
+   "kind": "actions",
+   "tier": "visually-verified",
+   "version": 1,
+   "source": "room actions reach/grasp/lift lower to the verified desk pickup (sides grip ramp, carry offset, set back on the desk)",
+   "limits": [
+    "the desk parcel only",
+    "hands sit near the front corners during the reach (watch the clip)"
+   ]
+  },
+  {
+   "id": "open-door-exit",
+   "kind": "actions",
+   "tier": "visually-verified",
+   "version": 1,
+   "source": "street action open-door: factory door opens from inside, the receiver steps out around the held box and ends face to face 1 m from the courier",
+   "limits": [
+    "street door only",
+    "receiver right hand does not reach the box (support grip gap)"
+   ]
+  },
+  {
+   "id": "street-look-around",
+   "kind": "actions",
+   "tier": "implemented",
+   "version": 1,
+   "source": "street look-around: gaze sweep left, ahead, right",
+   "limits": [
+    "gaze only, no body turn"
+   ]
+  },
+  {
+   "id": "long-step-over",
+   "kind": "actions",
+   "tier": "implemented",
+   "version": 1,
+   "source": "step-over windows over 11 s: stop and look at the branch, step over in the last 9 s",
+   "limits": []
+  },
+  {
+   "id": "long-film-sound",
+   "kind": "audio",
+   "tier": "implemented",
+   "version": 1,
+   "source": "film mix split at scene boundaries into AAC/MP4 parts under the 10 MB audio cap; limiter ceiling -2 dBFS",
+   "limits": [
+    "AAC encoder delay of about 45 ms not compensated"
+   ]
   }
  ]
 }

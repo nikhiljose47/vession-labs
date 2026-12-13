@@ -9,6 +9,7 @@ import { bake } from './cf035-motion.mjs';
 import { composeBaked, compileLesson, renderRange } from './cf035-assemble.mjs';
 import { composeProduction } from '../../apps/site/production.mjs';
 import { root } from './cf03-film.mjs';
+import { MECHANISMS, addLabel } from './cf04-route.mjs';
 import { RATE, levelTo, mix, narrationCues, sha256, wavBytes } from './cf03-soundtrack.mjs';
 
 const FFMPEG = process.env.FFMPEG || (process.env.USERPROFILE && existsSync(`${process.env.USERPROFILE}/AppData/Local/Microsoft/WinGet/Links/ffmpeg.exe`) ? `${process.env.USERPROFILE}/AppData/Local/Microsoft/WinGet/Links/ffmpeg.exe` : 'ffmpeg');
@@ -20,6 +21,19 @@ const fwd = (p) => p.split(String.fromCharCode(92)).join('/');
 const rel = (p) => fwd(p).replace(fwd(resolve(root('.'))) + '/', '');
 const status = (stage, extra = {}) => writeFileSync(join(jobDir, 'status.json'), JSON.stringify({ stage, at: new Date().toISOString(), mode, ...extra }));
 try {
+  const { spec } = job, cache = root(`local/cf04/cache/${job.bakeKey}`);
+  let again, baked;
+  if (spec.route === 'mechanism') {
+    // capability routing: the existing mechanism lesson is reused unchanged (no bake, no compose); only the label and sound are added
+    status('resolve', { reused: spec.mechanism });
+    again = { lesson: JSON.parse(await readFile(root(`${MECHANISMS[spec.mechanism].lesson}.json`), 'utf8')) };
+    baked = { events: {}, metrics: null };
+  } else ({ again, baked } = await characterFilm());
+  addLabel(again.lesson, spec.label);
+  await finish(spec, again, baked);
+} catch (e) { status('failed', { error: String(e.message ?? e).slice(0, 700), done: true }); process.exit(1); }
+
+async function characterFilm() {
   const { spec } = job, cache = root(`local/cf04/cache/${job.bakeKey}`);
   const plan = structuredClone(spec.plan);
   for (const a of Object.values(plan.actors)) a.rig = root(`local/cf03/assets/${a.rigSha}`);
@@ -43,6 +57,11 @@ try {
   }
   const again = composeProduction(made.production);
   if (!again.ok) throw new Error(JSON.stringify(again.diagnostics).slice(0, 800));
+  await writeFile(join(jobDir, 'film.production.json'), JSON.stringify(made.production));
+  return { again, baked };
+}
+
+async function finish(spec, again, baked) {
   // recorded sound (CC0 sources already in the library), placed on baked/authored events; what has no recording yet is listed, never faked
   let audio = null;
   const snd = spec.sound, SRC = (id) => root(`local/cf03/src/fs/${id}-hq.mp3`);
@@ -85,7 +104,6 @@ try {
   status('compile', { audio });
   const base = rel(join(jobDir, 'film'));
   await writeFile(root(`${base}.json`), JSON.stringify(again.lesson));
-  await writeFile(root(`${base}.production.json`), JSON.stringify(made.production));
   compileLesson(base);
   if (mode === 'preview') { status('preview-ready', { film: base, metrics: baked.metrics, audio, done: true }); process.exit(0); }
   status('export', { film: base });
@@ -101,7 +119,8 @@ try {
     // only one video export runs on this machine (another job, possibly another person's, may hold the lock): wait for it instead of failing
     const LOCK = root('local/video/.export.lock');
     for (let w = 0; w < 120 && existsSync(LOCK); w++) { try { process.kill(Number(readFileSync(LOCK, 'utf8')), 0); } catch { break; } status('export', { film: base, part: i + 1, parts: spec.worlds.length, waiting: 'another video export is running' }); await new Promise((ok) => setTimeout(ok, 15000)); }
-    const r = renderRange(base, rel(part), { from: f0, to: f1, surfaces: w.variant ? `local/cf03/garden-${w.variant}` : PROFILE[w.id] });
+    // the lock can be taken between the check above and the exporter's start: wait and retry instead of failing
+    let r; for (let k = 0; k < 120; k++) { r = renderRange(base, rel(part), { from: f0, to: f1, aspect: spec.aspect ?? '16:9', surfaces: w.surfaces ?? (w.variant ? `local/cf03/garden-${w.variant}` : PROFILE[w.id]) }); if (!/another video export is running/.test(r.log)) break; status('export', { film: base, part: i + 1, parts: spec.worlds.length, waiting: 'another video export is running' }); await new Promise((ok) => setTimeout(ok, 15000)); }
     if (!r.ok || !existsSync(part)) throw new Error(`export of ${w.id} failed: ${r.log}`);
     parts.push(part);
   }
@@ -115,4 +134,4 @@ try {
   }
   renameSync(out, join(jobDir, spec.clip ? 'clip.mp4' : 'video.mp4'));
   status('finished', { film: base, video: spec.clip ? 'clip.mp4' : 'video.mp4', done: true, metrics: baked.metrics, audio });
-} catch (e) { status('failed', { error: String(e.message ?? e).slice(0, 700), done: true }); process.exit(1); }
+}

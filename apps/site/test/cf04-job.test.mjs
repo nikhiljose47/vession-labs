@@ -172,3 +172,32 @@ describe('CF04 F04G Special Delivery recipes', () => {
     expect(Math.hypot(stop[0] - 5.75, stop[1] + 1.5)).toBeCloseTo(1.0, 1);
   });
 });
+
+describe('F04G capability routing', async () => {
+  const { routeOf, lowerMechanism, addLabel, labelFor, MECHANISMS } = await import('../../../lessons/catalog/cf04-route.mjs');
+  const { existsSync } = await import('node:fs');
+  it('routes by a fixed table and refuses unknown mechanisms', () => {
+    expect(routeOf(make()).route).toBe('character');
+    expect(routeOf({ reuse: { mechanism: 'compressor' } })).toEqual({ route: 'mechanism', id: 'compressor' });
+    const bad = routeOf({ reuse: { mechanism: '../../etc' } });
+    expect(bad.route).toBe('invalid');
+    expect(Object.keys(MECHANISMS)).toEqual(['compressor', 'workstation']);
+  });
+  it('labels news as a fictional reconstruction in every scene', () => {
+    expect(labelFor({ brief: { genre: 'news' } })).toMatch(/FICTIONAL RECONSTRUCTION/);
+    expect(labelFor({ brief: { genre: 'drama' } })).toBeNull();
+    const les = { scenes: [{ view: [1280, 720], events: [] }, { view: [1920, 1080], events: [] }] };
+    addLabel(les, 'X');
+    expect(les.scenes.map((s) => s.events.find((e) => e.id === 'f04-label').geom[2])).toEqual(['X', 'X']);
+    expect(les.scenes[1].events[0].geom[2]).toBe(600);
+  });
+  it.skipIf(!existsSync('local/lessons/compressor-demo.json'))('lowers a mechanism production to the existing lesson, no bake', () => {
+    const d = { ...make(), reuse: { mechanism: 'compressor' }, brief: { genre: 'technical-documentary' } };
+    const l = lowerMechanism(d, 'compressor');
+    expect(l.ok).toBe(true);
+    expect(l.spec.route).toBe('mechanism');
+    expect(l.spec.plan).toBeUndefined();
+    expect(l.seconds).toBe(58);
+    expect(l.spec.sound.pending.length).toBe(1);
+  });
+});

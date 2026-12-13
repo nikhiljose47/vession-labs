@@ -43,3 +43,11 @@ Status: accepted for experimental use, 2026-12-12. No wire, opcode, palette, gol
 **Data edits (owner fixture project, through Create, undoable).** sc-door, sc-handover, sc-joy: world street; cast maya, priya.
 
 **NOT RUN.** Portrait export, human watch/listen review, the three proof films (news, extended cartoon, technical documentary).
+
+## Addendum F04G-2: capability routing, proof films and portrait (2026-12-13, experimental)
+
+**What changed.** `lessons/catalog/cf04-route.mjs` chooses, per production, which existing pipeline makes the film. A production with `reuse.mechanism` (fixed table: `compressor`, `workstation`) reuses the existing B02 mechanism lesson unchanged (crank-slider, gears, belt, workspace environment, lighting); the job adds only the on-screen label and recorded room tone, then compiles and exports through the same CF04 runner. Every other production lowers to the character baker as before. Genre `news` puts a FICTIONAL RECONSTRUCTION label in every scene; `technical-documentary` labels its idealisation. Clip jobs accept 3-30 s (20-30 s previews). Jobs accept `aspect: '9:16'` for a portrait export of the same film (no reframing). Three fixture projects (`lessons/catalog/build-f04g-fixtures.mjs`) and a review page builder (`lessons/catalog/build-f04h-review.mjs`).
+
+**Wire / version.** No protocol, opcode, clock or renderer change. Mechanism lessons are reused byte-for-byte apart from the added label and audio asset.
+
+**Limits.** Two mechanisms only; Create scene edits do not apply to a mechanism film (its camera and timing are the original lesson's). No recorded machine sound exists, so the documentary is silent under room tone. Portrait uses the 16:9 camera. The baker caps character films at 230 s, so the briefs' 300 s cartoon and documentary and 180 s news film are shorter (see the F04H gates log).

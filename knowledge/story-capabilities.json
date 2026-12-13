@@ -463,6 +463,56 @@
    "limits": [
     "AAC encoder delay of about 45 ms not compensated"
    ]
+  },
+  {
+   "id": "route-mechanism-reuse",
+   "kind": "routing",
+   "tier": "implemented",
+   "version": 1,
+   "source": "cf04-route.mjs: a production with reuse.mechanism (compressor | workstation) is made by the existing B02 mechanism lesson, unchanged, plus label and recorded room tone",
+   "limits": [
+    "two mechanisms only",
+    "no recorded machine sound in the library",
+    "camera and timing are the original lesson's; Create scene edits do not apply"
+   ]
+  },
+  {
+   "id": "route-character-baker",
+   "kind": "routing",
+   "tier": "implemented",
+   "version": 1,
+   "source": "cf04-route.mjs: every other production lowers to the CF03.5/CF04 baker (characters, room/courtyard/street worlds, door and parcel parts)",
+   "limits": [
+    "20-230 s films"
+   ]
+  },
+  {
+   "id": "fiction-label",
+   "kind": "presentation",
+   "tier": "implemented",
+   "version": 1,
+   "source": "cf04-route.mjs LABELS: genre news shows FICTIONAL RECONSTRUCTION in every scene; technical-documentary shows its idealisation note",
+   "limits": [
+    "fixed English wording"
+   ]
+  },
+  {
+   "id": "preview-clip-30s",
+   "kind": "job",
+   "tier": "implemented",
+   "version": 1,
+   "source": "cf04-job.mjs clip jobs of 3-30 s inside the film",
+   "limits": []
+  },
+  {
+   "id": "portrait-export",
+   "kind": "job",
+   "tier": "implemented",
+   "version": 1,
+   "source": "cf04-run.mjs spec.aspect 9:16 passed to the existing exporter (1080x1920)",
+   "limits": [
+    "the camera is the 16:9 framing; no portrait reframing"
+   ]
   }
  ]
 }

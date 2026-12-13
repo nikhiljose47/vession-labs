@@ -6,6 +6,7 @@ import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node
 import { join } from 'node:path';
 import { lowerProduction, digest, BAKER_VERSION } from './cf04-lower.mjs';
 import { root } from './cf03-film.mjs';
+import { routeOf, lowerMechanism, labelFor } from './cf04-route.mjs';
 
 const ID = /^[a-z][a-z0-9-]{0,38}$/;
 const jobs = new Map(); // projectId -> { id, revision, kind, child, status, ... }
@@ -19,17 +20,21 @@ function publicView(j) {
 const readStatus = (j) => { try { return JSON.parse(readFileSync(join(j.dir, 'status.json'), 'utf8')); } catch { return { stage: j.stage }; } };
 
 /** `current()` returns the live project revision so a stale job can never publish over a newer project. */
-export function startJob(p, kind, inv, clip = null) {
+export function startJob(p, kind, inv, clip = null, aspect = '16:9') {
   const d = p.present;
   if (!ID.test(p.name) || !['preview', 'export', 'clip'].includes(kind)) return { ok: false, reasons: ['bad request'] };
   const live = jobs.get(p.name);
   if (live?.running) return { ok: false, reasons: [`A ${live.kind} job is already running for revision ${live.revision} (stage: ${readStatus(live).stage}). Cancel it or wait.`] };
-  const low = lowerProduction(d, inv);
+  // capability routing: reuse an existing mechanism lesson, or lower to the character baker
+  const rt = routeOf(d);
+  const low = rt.route === 'invalid' ? { ok: false, reasons: rt.reasons } : rt.route === 'mechanism' ? lowerMechanism(d, rt.id) : lowerProduction(d, inv);
+  if (low.ok && rt.route === 'character') low.spec.label = labelFor(d);
   if (!low.ok) { jobs.set(p.name, { project: p.name, revision: d.revision, kind, running: false, ok: false, stage: 'validate', diagnostics: low.reasons, id: 'none', startedAt: new Date().toISOString(), dir: '' }); return { ok: false, reasons: low.reasons }; }
+  if (aspect === '9:16') { low.spec.aspect = '9:16'; low.specKey = digest({ k: low.specKey, aspect }); } // portrait export of the same film
   if (kind === 'clip') {
     const a = Number(clip?.from), b = Number(clip?.to);
-    if (!(a >= 0 && b <= low.seconds && b - a >= 3 && b - a <= 10)) return { ok: false, reasons: [`A clip is 3-10 s inside the film (0-${low.seconds} s).`] };
-    low.spec.plan.only = [a, b]; low.spec.clip = [a, b]; low.bakeKey = digest({ k: low.bakeKey, only: [a, b] }); low.specKey = digest({ k: low.specKey, clip: [a, b] });
+    if (!(a >= 0 && b <= low.seconds && b - a >= 3 && b - a <= 30)) return { ok: false, reasons: [`A clip is 3-30 s inside the film (0-${low.seconds} s).`] };
+    if (low.spec.plan) low.spec.plan.only = [a, b]; low.spec.clip = [a, b]; low.bakeKey = digest({ k: low.bakeKey, only: [a, b] }); low.specKey = digest({ k: low.specKey, clip: [a, b] });
   }
   const id = `${low.specKey}-r${d.revision}`;
   const dir = root(`local/cf04/jobs/${p.name}/${id}`);

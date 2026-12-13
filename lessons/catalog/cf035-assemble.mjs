@@ -106,6 +106,6 @@ export function compileLesson(base) {
 export function renderRange(base, out, { from, to, surfaces = 'local/cf03/garden', aspect = '16:9' }) {
   const npm = process.platform === 'win32' ? 'npm.cmd' : 'npm';
   const r = spawnSync(npm, ['run', '-s', 'video', '--', `${base}.ves`, '--assets', 'local/cf03/assets', '--surfaces', surfaces, '--aspect', aspect, '--renderer', 'gpu', '--no-captions', '--no-normalize', '--resolution', '1080p', '--fps', '30', '--from', String(from), '--to', String(to), '--overwrite', '--out', out], { cwd: root('.'), encoding: 'utf8', shell: true });
-  return { ok: r.status === 0, log: (r.stdout + r.stderr).split('\n').filter((l) => /^written|error|Error/.test(l)).join(' ').slice(0, 400) };
+  return { ok: r.status === 0, log: (r.stdout + r.stderr).split('\n').filter((l) => /^written|error|Error|video export:/.test(l)).join(' ').slice(0, 400) };
 }
 export { writeFile };

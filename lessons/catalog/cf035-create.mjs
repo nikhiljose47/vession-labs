@@ -255,7 +255,7 @@ async function handleC04(req, res, url, route, { json, send, readBody }) {
   if (route === 'start') {
     const kind = ['export', 'clip'].includes(body.kind) ? body.kind : 'preview';
     if (body.revision !== undefined && Number(body.revision) !== p.present.revision) return json(res, 200, { ok: false, reasons: [`The project is at revision ${p.present.revision}, not ${body.revision}. Reload and try again.`] }), true;
-    const r = startJob(p, kind, inventory(), body.clip);
+    const r = startJob(p, kind, inventory(), body.clip, body.aspect === '9:16' ? '9:16' : '16:9');
     if (r.ok) bindLive(p.name, () => load(p.name)?.present.revision);
     return json(res, 200, r), true;
   }

@@ -187,7 +187,11 @@ export async function openRig(path, fps = 30) {
         if (previous && previous.reduce((s, c, i) => s + c * q[i], 0) < 0) q = q.map((c) => -c);
         previous = q; rotations.push(...q);
       }
-      channel(node, 'rotation', 'VEC4', rotations);
+      // `prune` (F04G): a joint that never leaves its rest rotation needs no rotation channel either (long films reach the
+      // per-model keyframe budget); the joint then simply stays at rest, which is what the channel said
+      const r0 = node.getRotation();
+      const still = extra.prune && poses.every((pose) => Math.abs(pose.get(node).q.reduce((s, c, i) => s + c * r0[i], 0)) > 1 - 1e-9);
+      if (!still) channel(node, 'rotation', 'VEC4', rotations);
       // `prune` (CF03.5): a joint whose translation never leaves its rest value needs no translation channel (the keyframe budget is per model).
       const rest = node.getTranslation();
       if (extra.prune && poses.every((pose) => pose.get(node).p.every((c, i) => Math.abs(c - rest[i]) < 1e-5))) continue;

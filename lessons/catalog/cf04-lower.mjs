@@ -11,7 +11,7 @@ import { MAYA_SHA, PRIYA_SHA } from './cf035-delivery-plan.mjs';
 import { doorSegments, doorSweepConflicts, flapSegments } from './cf04-factory.mjs';
 import { courtyardTag, fitCamera } from './cf035-compile.mjs';
 
-export const BAKER_VERSION = 'cf035-motion@2026-12-12e';
+export const BAKER_VERSION = 'cf035-motion@2026-12-13a';
 const PI = Math.PI;
 // Priya is the Quaternius-based second character once it has been built (build-cf04-character.mjs writes local/cf04/assets/priya.json);
 // until then the CF03.5 recolour variant is used and the catalogue entry says so.

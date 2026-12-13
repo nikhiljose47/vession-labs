@@ -22,6 +22,7 @@ import { decodeLessonStrict } from '../../packages/codec/dist/index.js';
 import { buildReviewRequest, buildRevisionPrompt, buildSpatialPrompt, spatialExample, validateSpatialImport, VARIANTS } from './spatial.mjs';
 import { gzipSync } from 'node:zlib';
 import { handleIntel } from './intel-mount.mjs';
+import { handleDirected } from './directed-mount.mjs';
 import { convertImage, importIntoLesson } from '../../lessons/catalog/image-to-vession.mjs';
 import { acceptPlan, acceptedBrief, checkPlan, flowConfig, generationPrompt, intentErrors, planPrompt, repairPrompt, supported } from './flow.mjs';
 import { buildReport, compareReports, snapshotOf } from './scoring.mjs';
@@ -58,7 +59,7 @@ const importMap = /<script type="importmap">([\s\S]*?)<\/script>/.exec(devHtml)?
 // Public site (apps/site): static shell + modules, deployable separately from this workspace. It shares the import map so the CSP hash matches.
 const siteHtml = readFileSync(join(ROOT, 'apps/site/index.html'), 'utf8').replace('__IMPORTMAP__', () => importMap);
 const SITE_ROUTE = /^\/(?:create(?:\/[a-z0-9-]{1,41}){0,2}(?:\/brief)?|for\/[a-z]{1,20})\/?$/;
-const SITE_FILE = /^\/apps\/site\/(?:site\.css|app\.js|brief\.mjs|registry\.mjs|looks\.mjs|drafts\.mjs|create\.js|project\.mjs|storyboard\.mjs|recipes\.mjs|shots\.mjs|production\.mjs|shot-editor\.js|data\.mjs|land\.mjs|templates\.mjs|kits\.mjs|reuse\.js|art-vector\.mjs|library\.mjs|editor\.js|video\.js|generation\.js|player\.js|showcase\.js|ui\.js)$/;
+const SITE_FILE = /^\/apps\/site\/(?:site\.css|app\.js|purposes\.mjs|quick\.js|machine\.js|brief\.mjs|registry\.mjs|looks\.mjs|drafts\.mjs|create\.js|project\.mjs|storyboard\.mjs|recipes\.mjs|shots\.mjs|production\.mjs|shot-editor\.js|data\.mjs|land\.mjs|templates\.mjs|kits\.mjs|reuse\.js|art-vector\.mjs|library\.mjs|editor\.js|video\.js|generation\.js|player\.js|showcase\.js|ui\.js)$/;
 const CSP = [
   "default-src 'none'", `script-src 'self' 'wasm-unsafe-eval' 'sha256-${createHash('sha256').update(importMap.replace(/\r\n?/g, '\n')).digest('base64')}'`,
   "style-src 'self' 'unsafe-inline'", "img-src 'self' data: blob:", "media-src 'self' blob:", "connect-src 'self' blob:", // blob: lets the 3D adapter read textures embedded in a verified model
@@ -656,6 +657,7 @@ const server = createServer(async (req, res) => {
     if (req.method === 'GET' && pathname === '/' && (url.searchParams.has('demo') || url.searchParams.has('bundle'))) {
       res.writeHead(302, { Location: `/dev${url.search}` }); return res.end();
     }
+    if (await handleDirected(req, res, url, { token: TOKEN, authorised, fail, readBody })) return;
     if (req.method === 'GET' && (pathname === '/' || SITE_ROUTE.test(pathname))) {
       return send(res, 200, siteHtml.replace('__API_TOKEN__', TOKEN), MIME['.html']);
     }

@@ -1,0 +1,19 @@
+# ADR 0135: Create UX V1 (purpose-first Create, Quick Create, Directed Create in the Console)
+
+Status: accepted for experimental use, 2026-12-13. Owner approval of scope: "Continue UX03-UX05" message, same day.
+
+## What changed
+- `/` and `/create` show nine purpose cards (the existing `/create/<category>` routes) and one grouped **Workspace** dropdown. Old header links were removed; the earlier category pages moved to `/create/<purpose>/templates`.
+- `/create/<purpose>` is **Quick Create** (`apps/site/quick.js`, `purposes.mjs`): words, look, shape, then the existing script-video steps and exporter (720p default, 1080p optional). It writes the ordinary video project, so "Customize more" and My projects open the same draft.
+- Engineering and Industrial list three finished 3D demonstrations (crank-slider, compressor, workstation) that are played and exported unchanged through existing Console jobs (`machine.js`). Each states whether it has sound (from the source). A starter is offered only if its source file exists locally.
+- **Directed Create** (the CF03.5/CF04 four-stage production page) is mounted at `/create/directed` by `apps/console/directed-mount.mjs`. Production code is unchanged. Every `/api/c35` and `/api/c04` call needs the Console token; `GET /api/c04/file` also accepts `?token=` because a download link cannot send a header. Quick hands its words to a new production (`/api/c35/new`, `script`); Quick drafts are never modified.
+
+## Compatibility
+No wire, opcode, schema, golden or profile change. Routes `/create/<purpose>/<use>`, `/brief`, `/create/video`, `/create/shots` unchanged. The standalone review server (`npm run create`) still serves its own page; `createPage()` with no options is unchanged.
+
+## Limits (not done, stated plainly)
+- No 2.5D or Hybrid starter exists that compiles; none is offered. Quick Create is 2D by default.
+- The four-stage video builder renders only the parcel-delivery street scene; other stories can be planned, not built.
+- Native preview links of the review server are hidden in the embedded page.
+- Workspace items are listed for everyone; access is decided by the local server and the Console token. Role denial beyond token denial: NOT RUN.
+- Human beginner test, screen reader, touch, contrast measurement: NOT RUN.

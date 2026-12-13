@@ -193,7 +193,7 @@ export function planStep(ctx) {
         ctx.textField(`v-${scene.id}`, 'Visual note (for you and your AI tool)', scene.visualNote, PROJECT_LIMITS.text, (v) => ctx.update({ scenes: ctx.project().scenes.map((s) => (s.id === scene.id ? { ...s, visualNote: v } : s)) })),
         sceneOps(ctx, i, project.scenes.length, scene)))),
     problems, assistant(ctx),
-    h('div', { class: 'actions' }, h('a', { class: 'btn', href: ctx.url(project.id, 2), text: 'Back' }), h('button', { class: 'btn primary', type: 'button', onclick: () => ctx.go(ctx.url(project.id, 4)) }, 'Preview & edit'))];
+    h('div', { class: 'actions' }, h('a', { class: 'btn', href: ctx.url(project.id, 2), text: 'Back' }), h('div', { class: 'row' }, h('button', { class: 'btn', type: 'button', onclick: () => ctx.go(ctx.url(project.id, 4)) }, 'Fine-tune scenes'), h('button', { class: 'btn primary', type: 'button', id: 'make-video', onclick: () => ctx.go(`${ctx.url(project.id, 5)}&make=1`) }, 'Make video')))];
 }
 
 /** The player for the current compiled video, with an honest "out of date" state. */

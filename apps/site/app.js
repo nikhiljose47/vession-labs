@@ -1,12 +1,13 @@
 /* global document, window, history, location, sessionStorage, navigator, queueMicrotask, URLSearchParams, Blob, URL */
 // Vession public site: router, home, category and use-case pages, role pages and the guided creation wizard.
 // All content comes from registry.mjs; all visitor and AI text is written with textContent only.
-import { AUDIENCES, AUDIENCE_ENTRIES, CATEGORIES, DURATIONS, FAMILIES, LANGUAGES, NARRATIONS, OUTPUTS, ROLES, THEMES, allUses, findCategory, findUse, pathFor, searchCategories, templateForRoute } from './registry.mjs';
+import { AUDIENCES, AUDIENCE_ENTRIES, CATEGORIES, DURATIONS, FAMILIES, LANGUAGES, NARRATIONS, OUTPUTS, ROLES, THEMES, allUses, findCategory, findUse, pathFor, templateForRoute } from './registry.mjs';
 import { LIMITS, SOURCE_FILE_MAX_BYTES, SOURCE_FILE_TYPES, newDraft, outlineChecks, outlineIsReady, outlineTotal, sanitizeDraft, sanitizeOutline, starterOutline, stepErrors } from './brief.mjs';
 import { PROVIDERS, api, providerById } from './generation.js';
 import { playBundle, playBytes, stopPlayer } from './player.js';
-import { chordIllustration, h, icon, mark, toast } from './ui.js';
-import { showcaseSection } from './showcase.js';
+import { h, icon, mark, toast } from './ui.js';
+import { PURPOSE_CARDS } from './purposes.mjs';
+import { viewQuick } from './quick.js';
 import { viewVideo } from './create.js';
 import { viewShots } from './shot-editor.js';
 
@@ -30,25 +31,25 @@ const loadExamples = () => (examplesPromise ??= api('/api/showcase').then((r) =>
 const usesForExample = (bundle) => allUses().filter(({ use }) => (use.exampleIds ?? []).includes(bundle));
 
 // ---- shell -----------------------------------------------------------------------------------------------
-const NAV = [['Explore use cases', '/create'], ['Examples', '/#examples'], ['How it works', '/#how'], ['For teams', '/for/team']];
 // Everything that is not public marketing lives in one menu: workspace, developer and private tools (local server only).
-const TOOLS = [['Dev mode', '/dev', 'Full-tools layout'], ['Workshop', '/workshop', 'Improve components and review contributions'],
-  ['Showcase', '/showcase/', 'Review page for built demonstrations'], ['Release log', '/about#log', 'What shipped and its limits'], ['About the engine', '/about', 'How Vession works']];
+const TOOLS = [['Your projects', [['My projects', '/create/video', 'Saved drafts and finished videos on this device'], ['Templates & styles', '/create/brief', 'Every template and look']]],
+  ['Team', [['Workshop', '/workshop', 'Improve components and review contributions'], ['Reviews and showcases', '/showcase/', 'Review page for built demonstrations']]],
+  ['Advanced tools', [['Dev mode', '/dev', 'Full-tools layout'], ['Shot editor', '/create/shots', 'Edit shots in a video']]],
+  ['About', [['Release log', '/about#log', 'What shipped and its limits'], ['About Vession', '/about', 'How Vession works']]]];
 function toolsMenu() {
-  return h('details', { class: 'tools' }, h('summary', { class: 'btn sm quiet' }, 'Workspace'),
-    h('div', { class: 'tools-pop', role: 'group', 'aria-label': 'Workspace and developer tools' },
-      TOOLS.map(([t, href, d]) => h('a', { href }, h('strong', { text: t }), h('span', { text: d }))),
-      h('p', { class: 'small muted', text: 'Local tools: they open only on the computer running Vession and are access-controlled by it.' })));
+  const menu = h('details', { class: 'tools' }, h('summary', { class: 'btn sm quiet', 'aria-haspopup': 'true' }, 'Workspace'),
+    h('div', { class: 'tools-pop', role: 'group', 'aria-label': 'Workspace' },
+      TOOLS.map(([group, items]) => h('div', { class: 'tools-group' }, h('p', { class: 'tools-head', text: group }), items.map(([t, href, d]) => h('a', { href }, h('strong', { text: t }), h('span', { text: d }))))),
+      h('p', { class: 'small muted', text: 'Team and advanced tools open only on the computer running Vession, and that computer decides who may use them.' })));
+  const close = (focus) => { if (menu.open) { menu.open = false; if (focus) menu.querySelector('summary').focus(); } };
+  menu.addEventListener('keydown', (e) => { if (e.key === 'Escape') close(true); });
+  document.addEventListener('click', (e) => { if (!menu.contains(e.target)) close(false); });
+  menu.addEventListener('click', (e) => { if (e.target.closest('a')) close(false); });
+  return menu;
 }
 function renderShell() {
-  const nav = h('nav', { class: 'nav', id: 'nav', 'aria-label': 'Primary' }, NAV.map(([t, href]) => h('a', { href, text: t })));
-  $('top').replaceChildren(h('div', { class: 'wrap' },
-    h('a', { class: 'brand', href: '/', 'aria-label': 'Vession home' }, mark(), 'Vession'), nav,
-    toolsMenu(),
-    h('button', { class: 'btn sm menu-btn', type: 'button', 'aria-expanded': 'false', 'aria-controls': 'nav', onclick: (e) => { const open = nav.classList.toggle('open'); e.currentTarget.setAttribute('aria-expanded', String(open)); } }, 'Menu')));
-  $('foot').replaceChildren(h('div', { class: 'wrap' }, h('div', { class: 'row' },
-    h('div', {}, h('strong', { text: 'Vession' }), h('p', { class: 'small', text: 'A visual creation engine for lessons, explainers, stories and demonstrations.' })),
-    h('ul', {}, [['Use cases', '/create'], ['Examples', '/#examples'], ['How it works', '/#how'], ['Dev mode', '/dev'], ['About the engine', '/about']].map(([t, href]) => h('li', {}, h('a', { href, text: t })))))));
+  $('top').replaceChildren(h('div', { class: 'wrap' }, h('a', { class: 'brand', href: '/', 'aria-label': 'Vession home' }, mark(), 'Vession'), h('span', { class: 'grow' }), toolsMenu()));
+  $('foot').replaceChildren(h('div', { class: 'wrap' }, h('p', { class: 'small', text: 'Vession: make a real video from your own words. Everything you type stays on this computer unless you copy it somewhere yourself.' })));
 }
 
 // ---- router ----------------------------------------------------------------------------------------------
@@ -62,7 +63,8 @@ function parse(path) {
     if (m[1] === 'video' && m.length === 2) return { view: 'video' };
     if (m[1] === 'shots' && m.length === 2) return { view: 'shots' };
     if (m[1] === 'brief' && m.length === 2) return { view: 'picker' };
-    if (m.length === 2) return { view: 'category', cat: m[1] };
+    if (m.length === 2) return { view: 'quick', cat: m[1] };
+    if (m.length === 3 && m[2] === 'templates') return { view: 'category', cat: m[1] };
     if (m.length === 3) return { view: 'use', cat: m[1], use: m[2] };
     if (m.length === 4 && m[3] === 'brief') return { view: 'wizard', cat: m[1], use: m[2] };
   }
@@ -79,7 +81,7 @@ document.addEventListener('click', (e) => {
   if (!a || e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || a.target) return;
   const u = new URL(a.href, location.origin);
   if (u.origin !== location.origin || !SHELL_PATHS.test(u.pathname)) return;
-  e.preventDefault(); $('nav')?.classList.remove('open');
+  e.preventDefault();
   go(u.pathname + u.search + u.hash);
 });
 window.addEventListener('popstate', () => render({ keepScroll: true }));
@@ -94,7 +96,7 @@ async function render({ keepScroll = false } = {}) {
   const token = ++renderToken; stopPlayer();
   const route = parse(location.pathname);
   main.replaceChildren();
-  const views = { home: viewHome, index: viewIndex, picker: viewPicker, category: viewCategory, use: viewUse, role: viewRole, wizard: viewWizard, video: () => viewVideo({ go, announce }), shots: () => viewShots({ announce }), notfound: viewNotFound };
+  const views = { home: viewHome, index: viewHome, quick: (r) => viewQuick({ cat: r.cat, go, announce }) ?? viewNotFound({}, 0, `There is no purpose called “${r.cat.slice(0, 40)}”.`), picker: viewPicker, category: viewCategory, use: viewUse, role: viewRole, wizard: viewWizard, video: () => viewVideo({ go, announce }), shots: () => viewShots({ announce }), notfound: viewNotFound };
   const node = await views[route.view](route, token);
   if (token !== renderToken || !node) return;
   main.replaceChildren(node);
@@ -166,60 +168,12 @@ function examplesSection({ filterable = true, limit = 6, use = null } = {}) {
 
 // ---- views -----------------------------------------------------------------------------------------------
 function viewHome() {
-  announce('Make a visual explainer', { focus: false });
-  const intent = h('input', { type: 'search', id: 'intent', placeholder: 'Try “math lesson” or “product demo”', maxlength: '160', autocomplete: 'off' });
-  const hero = h('section', { class: 'hero' }, h('div', { class: 'wrap grid' },
-    h('div', {}, h('h1', { text: 'What would you like to explain?' }),
-      h('p', { class: 'lead', text: 'Turn a topic from class, work or everyday life into a visual lesson your audience can follow.' }),
-      h('form', { class: 'intent', role: 'search', onsubmit: (e) => {
-        e.preventDefault();
-        const query = intent.value.trim();
-        go(query ? '/create?q=' + encodeURIComponent(query) : '/create');
-      } }, h('label', { class: 'sr', for: 'intent', text: 'Search lesson and explainer templates' }), intent,
-      h('button', { class: 'btn primary', type: 'submit' }, 'Find templates')),
-      h('a', { class: 'blank-link', href: '/create/brief', text: 'Start with your own idea →' }), ' ',
-      h('a', { class: 'blank-link', href: '/create/video', text: 'Make a video from your script →' })),
-    h('figure', { class: 'stage' }, h('div', { class: 'stage-body' }, chordIllustration()),
-      h('figcaption', { class: 'stage-foot' }, h('span', {}, h('strong', { text: 'Inside a circle' }), ' · Finding the midpoint of a chord'),
-        h('a', { href: '/#examples', text: 'Watch examples ↓' })))));
-  const starters = [
-    ['education', 'concept-explainer', 'Why do the squares add up?', 'Use the sides of a right triangle to show how the Pythagorean theorem works.'],
-    ['content', 'reel-short', 'How do metro trains work?', 'Plan a 45-second visual story for someone who rides the train every day.'],
-    ['business', 'saas-walkthrough', 'What happens after sign-up?', 'Walk a new customer from their first screen to their first useful action.'],
-  ];
-  const ideas = h('section', { class: 'block', id: 'categories' }, h('div', { class: 'wrap' },
-    h('div', { class: 'home-heading' }, h('h2', { text: 'Pick an idea to start with' }), h('a', { href: '/create', text: 'Browse all templates →' })),
-    h('ul', { class: 'cards starters' }, starters.map(([cat, use, title, excerpt]) => h('li', {}, h('div', { class: 'card' },
-      icon(findCategory(cat).icon), h('h3', {}, h('a', { href: pathFor(cat, use) + '/brief', text: title })), h('p', { text: excerpt })))))));
-  const examples = h('section', { class: 'block', id: 'examples' }, h('div', { class: 'wrap' },
-    h('div', { class: 'section-head' }, h('h2', { text: 'Watch a visual lesson' })),
-    showcaseSection(loadExamples(), (bundle) => usesForExample(bundle)[0]?.category.title ?? null)));
-  const how = h('section', { class: 'block', id: 'how' }, h('div', { class: 'wrap' },
-    h('h2', { text: 'From idea to playback' }),
-    h('ol', { class: 'steps' }, [
-      ['Write your brief', 'Choose a topic and tell us who you’re explaining it to.'],
-      ['Plan the scenes', 'Edit what viewers see and how long each scene lasts.'],
-      ['Play your lesson', 'Copy the request into your AI assistant, then paste its reply into Vession to check and preview it.'],
-    ].map(([title, detail]) => h('li', {}, h('strong', { text: title }), h('span', { class: 'muted', text: detail }))))));
-  return h('div', { class: 'home' }, hero, ideas, examples, how);
-}
-
-function viewIndex() {
-  const q = new URLSearchParams(location.search).get('q') ?? '';
-  announce('Choose a use case');
-  const list = h('ul', { class: 'cards' }); const info = h('p', { class: 'muted', role: 'status' });
-  const input = h('input', { type: 'search', id: 'q', value: q, maxlength: '160', placeholder: 'Search use cases, e.g. “reel”, “circuit”, “onboarding”' });
-  const draw = () => {
-    const hits = searchCategories(input.value); const none = input.value.trim() && hits.length === 0;
-    list.replaceChildren(...(none ? CATEGORIES : hits).map(categoryCard));
-    info.textContent = none ? `No use case matches “${input.value.trim().slice(0, 60)}”. Here is every category, or start from a blank brief.` : input.value.trim() ? `${hits.length} matching categor${hits.length === 1 ? 'y' : 'ies'}.` : '';
-  };
-  input.addEventListener('input', () => { history.replaceState({}, '', input.value.trim() ? `/create?q=${encodeURIComponent(input.value.trim())}` : '/create'); draw(); });
-  draw();
-  return h('div', { class: 'page' }, h('div', { class: 'wrap' }, crumbs([{ text: 'Home', href: '/' }, { text: 'Use cases' }]), pageHead('What are you creating today?', 'Choose a use case. We’ll guide you through the details.'),
-    h('div', { class: 'note' }, h('p', { style: 'margin:0' }, 'Have a script or an idea for a video? ', h('a', { href: '/create/video', text: 'Start with your script' }), '.')),
-    h('label', { for: 'q', class: 'sr', text: 'Search use cases' }), input, info, h('div', { style: 'height:20px' }), list,
-    h('p', { style: 'margin-top:28px' }, h('a', { class: 'btn', href: '/create/brief', text: 'Start from a blank brief' }))));
+  announce('What would you like to create?', { focus: false });
+  return h('div', { class: 'page home' }, h('div', { class: 'wrap' },
+    h('h1', { class: 'ask-main', text: 'What would you like to create?' }),
+    h('ul', { class: 'purposes' }, PURPOSE_CARDS.map((p) => h('li', {}, h('div', { class: 'card purpose' }, icon(findCategory(p.id).icon),
+      h('h2', {}, h('a', { href: `/create/${p.id}`, text: p.title })), h('p', { text: p.card }))))),
+    h('p', { class: 'blank' }, h('a', { class: 'btn', href: '/create/brief', text: 'Start from a blank brief' }))));
 }
 
 function viewPicker() {

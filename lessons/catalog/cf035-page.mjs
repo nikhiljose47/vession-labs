@@ -1,12 +1,13 @@
 // The /create page. Plain DOM, no framework; every piece of project, reply or author text is written with textContent / value only.
-export const createPage = () => `<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Vession Create: story production</title>
+/** opts.token: the Console API token (sent as a header; the page then runs inside the Console). opts.embedded hides links that only the review server can serve. */
+export const createPage = (opts = {}) => `<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Vession Create: story production</title>
 <style>
 :root{--bg:#f6f4ef;--ink:#1d1d1f;--mut:#666;--line:#d9d4c8;--card:#fff;--acc:#1f5f8b;--ok:#1b7a3a;--bad:#b3261e;--warn:#9a6a00}
-*{box-sizing:border-box}body{margin:0;font:15px/1.45 system-ui,sans-serif;background:var(--bg);color:var(--ink)}
+*{box-sizing:border-box}body{margin:0;font:16px/1.5 system-ui,sans-serif;background:var(--bg);color:var(--ink)}
 header{display:flex;gap:12px;align-items:center;flex-wrap:wrap;padding:10px 16px;background:#fff;border-bottom:1px solid var(--line)}
 header h1{font-size:1.05rem;margin:0}a{color:var(--acc)}button,select,input,textarea{font:inherit}
-button{padding:6px 12px;border:1px solid var(--line);background:#fff;border-radius:6px;cursor:pointer}button.primary{background:var(--acc);color:#fff;border-color:var(--acc)}button:disabled{opacity:.5;cursor:default}button:focus-visible,a:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-visible{outline:3px solid #f0b400;outline-offset:1px}
-textarea,input[type=text],input[type=number],select{width:100%;padding:6px 8px;border:1px solid var(--line);border-radius:6px;background:#fff}textarea{min-height:110px;font:13px/1.4 ui-monospace,Consolas,monospace}
+button{min-height:44px;padding:6px 14px;border:1px solid var(--line);background:#fff;border-radius:6px;cursor:pointer}button.primary{background:var(--acc);color:#fff;border-color:var(--acc)}button:disabled{opacity:.5;cursor:default}button:focus-visible,a:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-visible{outline:3px solid #f0b400;outline-offset:1px}
+textarea,input[type=text],input[type=number],select{width:100%;min-height:44px;padding:8px 10px;border:1px solid var(--line);border-radius:6px;background:#fff}textarea{min-height:110px;font:13px/1.4 ui-monospace,Consolas,monospace}
 main{display:grid;grid-template-columns:minmax(380px,1.15fr) minmax(320px,1fr);gap:14px;padding:14px 16px;max-width:1400px;margin:0 auto}@media(max-width:900px){main{grid-template-columns:1fr}}
 .card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px 14px;margin-bottom:12px}.card h2{font-size:1rem;margin:0 0 8px}.mut{color:var(--mut)}.small{font-size:.85rem}
 ol.steps{display:flex;gap:8px;list-style:none;padding:0;margin:0 0 12px;flex-wrap:wrap}ol.steps li{flex:1;min-width:130px}ol.steps button{width:100%;text-align:left;padding:8px}ol.steps button[aria-current=step]{border-color:var(--acc);box-shadow:inset 0 0 0 2px var(--acc)}
@@ -20,12 +21,13 @@ details summary{cursor:pointer}table{border-collapse:collapse;width:100%;font-si
 </style>
 <header><h1>Vession Create · story production</h1><label class="small">Project <select id="proj" style="width:auto"></select></label><button id="new">New project…</button>
 <span class="small mut" id="save" role="status" aria-live="polite"></span><span style="flex:1"></span>
-<button id="undo">Undo</button><button id="redo">Redo</button><a href="/" class="small">Review page (CF03 films)</a></header>
+<button id="undo">Undo</button><button id="redo">Redo</button>${opts.embedded ? '<a href="/create" class="small">Back to Create</a>' : '<a href="/" class="small">Review page (CF03 films)</a>'}</header>
 <main><section id="left" aria-label="Stage workflow"></section><section id="right" aria-label="Scenes and inspector"></section></main><div id="toast" role="status"></div>
 <script type="module">
+const HDR = ${JSON.stringify(opts.token ? { 'x-console-token': opts.token } : {})}, EMBED = ${opts.embedded === true}, TOKEN = ${JSON.stringify(opts.token ?? '')};
 const $ = (s, r = document) => r.querySelector(s);
 const el = (tag, attrs = {}, ...kids) => { const n = document.createElement(tag); for (const [k, v] of Object.entries(attrs)) { if (k === 'class') n.className = v; else if (k.startsWith('on')) n.addEventListener(k.slice(2), v); else if (v === true) n.setAttribute(k, ''); else if (v !== false && v != null) n.setAttribute(k, v); } for (const c of kids.flat()) if (c != null && c !== false) n.append(c.nodeType ? c : document.createTextNode(String(c))); return n; };
-const api = async (path, body) => { const r = await fetch('/api/c35/' + path, body ? { method: 'POST', body: JSON.stringify(body) } : {}); return r.json(); };
+const api = async (path, body) => { const r = await fetch('/api/c35/' + path, { headers: HDR, ...(body ? { method: 'POST', body: JSON.stringify(body) } : {}) }); return r.json(); };
 let S = null, id = new URLSearchParams(location.search).get('id'), stage = Number((location.hash.match(/stage=(\\d)/) || [])[1]) || 1, sel = null, last = {};
 const toast = (t) => { const n = $('#toast'); n.textContent = t; n.style.display = 'block'; clearTimeout(toast.t); toast.t = setTimeout(() => { n.style.display = 'none'; }, 4000); };
 const setStage = (n) => { stage = n; location.hash = 'stage=' + n; draw(); };
@@ -95,7 +97,7 @@ function overview() {
   return el('div', { class: 'card' }, el('h2', {}, 'Coverage and checks'), S.coverage.total ? covLine() : el('div', { class: 'small mut' }, 'No shots yet (stage 3).'),
     S.coverage.missing.length ? el('div', { class: 'small MISSING' }, 'Missing: ' + S.coverage.missing.join(', ') + '. These shots cannot be compiled; choose an approved alternative or supply the asset. The mode is not downgraded silently.') : null,
     errs.length || warns.length ? el('details', {}, el('summary', {}, errs.length + ' errors, ' + warns.length + ' warnings'), diags(errs), warns.map((w) => el('div', { class: 'diag warn' }, el('strong', {}, w.code + ' '), el('code', {}, w.path), ' ' + w.message))) : el('div', { class: 'small READY' }, 'No validation problems.'),
-    el('div', { class: 'small' }, 'Native preview: ', S.native ? [el('a', { href: '/native.html?film=' + S.native.film + '&profile=' + (S.native.profile || 'garden'), target: '_blank' }, 'open (' + S.native.seconds + ' s, revision ' + S.native.revision + (S.native.revision !== S.revision ? ', STALE: compile again' : '') + ')')] : 'not compiled yet.'), el('div', { class: 'row' }, el('button', { onclick: async () => { const r = await act('compile', {}); if (r.ok) toast('Compiled to a native lesson'); else if (r.reasons) { const o = $('#cres'); o.replaceChildren(...r.reasons.map((x) => el('div', { class: 'diag' }, x))); } } }, 'Compile native lesson'), el('button', { disabled: !S.native, onclick: async () => { await act('export', { tag: '16x9' }, 'Export started'); poll(); } }, 'Export 1080p MP4'), el('span', { class: 'small', id: 'estate' })), el('div', { id: 'cres' }), el('details', {}, el('summary', {}, 'What exists locally'), el('table', {}, ['worlds', 'characters', 'props', 'actions'].map((k) => el('tr', {}, el('th', {}, k), el('td', {}, Object.entries(S.inventory[k]).map(([a, b]) => el('span', { class: b === 'READY' ? 'READY' : 'MISSING', style: 'margin-right:8px' }, a + ' (' + b + ')'))))))));
+    el('div', { class: 'small' }, EMBED ? 'Native preview opens in the review server (npm run create).' : 'Native preview: ', EMBED ? null : S.native ? [el('a', { href: '/native.html?film=' + S.native.film + '&profile=' + (S.native.profile || 'garden'), target: '_blank' }, 'open (' + S.native.seconds + ' s, revision ' + S.native.revision + (S.native.revision !== S.revision ? ', STALE: compile again' : '') + ')')] : 'not compiled yet.'), el('div', { class: 'row' }, el('button', { onclick: async () => { const r = await act('compile', {}); if (r.ok) toast('Compiled to a native lesson'); else if (r.reasons) { const o = $('#cres'); o.replaceChildren(...r.reasons.map((x) => el('div', { class: 'diag' }, x))); } } }, 'Compile native lesson'), el('button', { disabled: !S.native, onclick: async () => { await act('export', { tag: '16x9' }, 'Export started'); poll(); } }, 'Export 1080p MP4'), el('span', { class: 'small', id: 'estate' })), el('div', { id: 'cres' }), el('details', {}, el('summary', {}, 'What exists locally'), el('table', {}, ['worlds', 'characters', 'props', 'actions'].map((k) => el('tr', {}, el('th', {}, k), el('td', {}, Object.entries(S.inventory[k]).map(([a, b]) => el('span', { class: b === 'READY' ? 'READY' : 'MISSING', style: 'margin-right:8px' }, a + ' (' + b + ')'))))))));
 }
 function tree() {
   const ul = el('ul', { class: 'tree' });
@@ -145,7 +147,8 @@ function exchangesPanel() {
 }
 
 let JOB = null, jobTimer = null;
-const c04 = async (path, body) => { const r = await fetch('/api/c04/' + path, body ? { method: 'POST', body: JSON.stringify(body) } : {}); return r.json(); };
+const c04 = async (path, body) => { const r = await fetch('/api/c04/' + path, { headers: HDR, ...(body ? { method: 'POST', body: JSON.stringify(body) } : {}) }); return r.json(); };
+const withToken = (u) => (TOKEN ? u + (u.includes('?') ? '&' : '?') + 'token=' + encodeURIComponent(TOKEN) : u);
 async function jobPoll() { JOB = await c04('status?id=' + encodeURIComponent(id)); const box = $('#jobbox'); if (box) fillJob(box); clearTimeout(jobTimer); if (JOB && JOB.running) jobTimer = setTimeout(jobPoll, 3000); }
 function fillJob(box) {
   if (!JOB || JOB.none) { box.textContent = 'No video job yet for this project.'; return; }
@@ -154,8 +157,8 @@ function fillJob(box) {
   if (JOB.running) rows.push(el('div', { class: 'small' }, 'Running: ' + JOB.stage + (JOB.frames ? ' (' + JOB.frames + ' frames to bake)' : '') + '. ' + JOB.note));
   if (JOB.error) rows.push(el('div', { class: 'diag' }, JOB.error));
   if (JOB.diagnostics) JOB.diagnostics.forEach((x) => rows.push(el('div', { class: 'diag' }, x)));
-  if (JOB.done && JOB.ok && JOB.previewName) rows.push(el('div', { class: 'small' }, el('a', { href: '/native.html?film=' + JOB.previewName + '&profile=street', target: '_blank' }, 'Open native preview (play, seek, restart)')));
-  if (JOB.video) rows.push(el('div', { class: 'small' }, el('a', { href: JOB.video, target: '_blank' }, 'Open 1080p MP4'), ' · ', el('a', { href: JOB.video, download: id + '.mp4' }, 'download')));
+  if (JOB.done && JOB.ok && JOB.previewName && !EMBED) rows.push(el('div', { class: 'small' }, el('a', { href: '/native.html?film=' + JOB.previewName + '&profile=street', target: '_blank' }, 'Open native preview (play, seek, restart)')));
+  if (JOB.video) rows.push(el('div', { class: 'small' }, el('a', { href: withToken(JOB.video), target: '_blank' }, 'Open 1080p MP4'), ' · ', el('a', { href: withToken(JOB.video), download: id + '.mp4' }, 'download')));
   if (JOB.metrics) rows.push(el('div', { class: 'small mut' }, 'Measured in the baker: ' + JSON.stringify(JOB.metrics.penetrationMm) + ' mm penetration, foot slip ' + JOB.metrics.footSlipMm + ' mm.'));
   if (JOB.audio) rows.push(el('div', { class: 'small mut' }, 'Audio: ' + JOB.audio.beds + ' ambience beds, ' + JOB.audio.cues + ' handling cues, ' + JOB.audio.loudnessLufs + ' LUFS, peak ' + JOB.audio.peakDbfs + ' dBFS. Not yet sounded (no recording in the library): ' + (JOB.audio.pending.join(', ') || 'none') + '; footsteps (' + JOB.audio.footstepContacts + ' baked contacts, none sounded). Listening review NOT RUN.'));
   if (JOB.running && JOB.part) rows.push(el('div', { class: 'small' }, 'Rendering world ' + JOB.part + ' of ' + JOB.parts));
@@ -165,9 +168,9 @@ function videoPanel() {
   const start = async (kind) => { const r = await c04('start', { id, kind, revision: S.revision }); if (!r.ok) { JOB = { diagnostics: r.reasons, stages: [], none: false, jobId: '-', revision: S.revision, kind }; fillJob($('#jobbox')); return; } jobPoll(); };
   const box = el('div', { id: 'jobbox', class: 'small mut' }, 'Checking…');
   setTimeout(jobPoll, 0);
-  return el('div', { class: 'card' }, el('h2', {}, 'Get video'), el('p', { class: 'small mut' }, 'Local authoring only. Runs the motion baker, composes and compiles the native lesson, then exports 1080p H.264. Supported today: one street world, two characters, a parcel delivery (arrive, knock, hand-over, joy). Anything else is refused with the reason; nothing is substituted. Silent: no audio yet.'),
+  return el('div', { class: 'card' }, el('h2', {}, 'Get video'), el('p', { class: 'small mut' }, 'Local authoring only. Runs the motion baker, composes and compiles the native lesson, then exports 1080p H.264. Supported today: one street world, two characters, a parcel delivery (arrive, knock, hand-over, joy). Anything else is refused with the reason; nothing is substituted. Sound: ambience beds and handling sounds are added where a scene has them, and the audio line below reports exactly which; there is no narration.'),
     el('div', { class: 'row' }, el('button', { onclick: () => start('preview') }, 'Build native preview'), el('button', { onclick: () => start('export') }, 'Export 1080p MP4'), el('button', { onclick: async () => { await c04('cancel', { id }); jobPoll(); } }, 'Cancel')), box);
 }
-async function poll() { const r = await api('export-state'); $('#estate') && ($('#estate').textContent = r.text); if (r.running) setTimeout(poll, 4000); else if (r.file && r.ok) $('#estate')?.replaceChildren(el('a', { href: r.file, target: '_blank' }, 'Download 1080p MP4')); }
+async function poll() { const r = await api('export-state'); $('#estate') && ($('#estate').textContent = r.text); if (r.running) setTimeout(poll, 4000); else if (r.file && r.ok) $('#estate')?.replaceChildren(el('a', { href: withToken(r.file), target: '_blank' }, 'Download 1080p MP4')); }
 refresh();
 </script></html>`;

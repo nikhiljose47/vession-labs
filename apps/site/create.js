@@ -12,7 +12,7 @@ import { h, toast } from './ui.js';
 import { customizePanel, lookPicker, savedTemplates } from './reuse.js';
 import { applyComposition } from './templates.mjs';
 
-const STEPS = ['Idea & script', 'Choose a look', 'Scene plan', 'Edit video', 'Get video'];
+const STEPS = ['Your words', 'Choose a look', 'Your video plan', 'Fine-tune', 'Your video'];
 const storage = (() => { try { return window.localStorage; } catch { return null; } })() ?? { getItem: () => null, setItem: () => { throw new Error('no storage'); } };
 const store = createDraftStore(storage);
 const open = new Map(); // projects in use in this tab, including ones too empty to save

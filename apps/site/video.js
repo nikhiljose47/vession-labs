@@ -1,4 +1,4 @@
-/* global document, window, setTimeout, Blob, URL */
+/* global document, window, location, URLSearchParams, setTimeout, Blob, URL */
 // Step 5: export an MP4 with the existing local exporter and download it. Local only; nothing is uploaded.
 import { compiled, previewPanel } from './editor.js';
 import { api } from './generation.js';
@@ -23,15 +23,25 @@ export function videoStep(ctx) {
   const state = h('p', { role: 'status', 'aria-live': 'polite' });
   const errors = h('div', { role: 'alert' });
   const buttons = h('div', { class: 'row' });
-  const quality = h('select', { id: 'quality' }, h('option', { value: '1080p', text: 'Full quality (1080p)' }), h('option', { value: '720p', text: 'Fast check (720p)' }));
+  const quality = h('select', { id: 'quality' }, h('option', { value: '720p', text: 'Standard (720p, faster)' }), h('option', { value: '1080p', text: 'Full quality (1080p)' }));
+  const player = h('div', { class: 'made' });
+  const showPlayer = async (file) => {
+    try {
+      const bytes = await api(`/api/video?name=${encodeURIComponent(file)}`);
+      const src = URL.createObjectURL(new Blob([bytes], { type: 'video/mp4' }));
+      player.replaceChildren(h('video', { controls: true, preload: 'metadata', src, 'aria-label': 'Your finished video' }));
+    } catch (e) { player.replaceChildren(h('p', { class: 'note bad', text: `The finished video could not be opened here: ${e.message}. Try Download video.` })); }
+  };
 
   const idle = () => {
     const last = memory[project.id];
     const current = last?.file && last.revision === ctx.project().revision;
-    state.textContent = current ? 'Download ready.' : last?.file ? 'Your last video is out of date. Export again.' : 'Not exported yet.';
+    if (current && !player.firstChild) showPlayer(last.file);
+    state.textContent = current ? 'Your video is ready. Play it above or download it.' : last?.file ? 'Your last video is out of date. Export again.' : 'Not exported yet.';
     buttons.replaceChildren(
-      h('button', { class: `btn${current ? '' : ' primary'}`, type: 'button', id: 'export', onclick: start }, 'Export MP4'),
-      current ? h('button', { class: 'btn primary', type: 'button', id: 'download', onclick: () => download(last.file).catch((e) => errors.replaceChildren(h('p', { class: 'note bad', text: e.message }))) }, 'Download video') : '');
+      current ? h('button', { class: 'btn primary', type: 'button', id: 'download', onclick: () => download(last.file).catch((e) => errors.replaceChildren(h('p', { class: 'note bad', text: e.message }))) }, 'Download video') : '',
+      h('button', { class: `btn${current ? '' : ' primary'}`, type: 'button', id: 'export', onclick: start }, current ? 'Make it again' : 'Make video'),
+      current ? h('a', { class: 'btn', href: '/create', text: 'Make another video' }) : '');
   };
 
   async function follow(id) {
@@ -46,7 +56,7 @@ export function videoStep(ctx) {
         if (!state.isConnected) return; // the job keeps running; coming back follows it again
       } while (job.status === 'running');
     } catch (error) { delete memory[project.id]; remember(); errors.replaceChildren(h('p', { class: 'note bad', text: `The export was lost: ${error.message}` })); idle(); return; }
-    if (job.exitCode === 0 && job.file) memory[project.id] = { revision: memory[project.id].revision, file: job.file };
+    if (job.exitCode === 0 && job.file) { memory[project.id] = { revision: memory[project.id].revision, file: job.file }; player.replaceChildren(); }
     else {
       delete memory[project.id];
       errors.replaceChildren(h('p', { class: 'note bad', text: 'The video was not made. Your draft is safe.' }), h('pre', { class: 'out', text: job.output.trim().split('\n').slice(-8).join('\n') }),
@@ -67,9 +77,12 @@ export function videoStep(ctx) {
 
   idle();
   if (memory[project.id]?.job) setTimeout(() => follow(memory[project.id].job), 0);
+  else if (new URLSearchParams(location.search).get('make') === '1' && !(memory[project.id]?.file && memory[project.id].revision === project.revision)) {
+    window.history.replaceState({}, '', ctx.url(project.id, 5)); setTimeout(start, 0);
+  }
   const seconds = Math.round(project.scenes.reduce((n, s) => n + s.durationMs, 0) / 1000);
-  return [h('h1', { style: 'font-size:2rem', text: 'Your video' }), preview.node,
-    h('ul', { class: 'list' }, [`Format: ${project.aspect === '9:16' ? 'vertical 9:16' : 'wide 16:9'} MP4`, `Length: about ${seconds} s`, 'Audio: none. This is a silent video with captions, not a narrated one.'].map((t) => h('li', { text: t }))),
+  return [h('h1', { style: 'font-size:2rem', text: 'Your video' }), player, preview.node,
+    h('ul', { class: 'list' }, [`Format: ${project.aspect === '9:16' ? 'vertical 9:16' : 'wide 16:9'} MP4`, `Length: about ${seconds} s`, 'Audio: none. This is a silent video with on-screen text, not a narrated one.'].map((t) => h('li', { text: t }))),
     planProblems(project).map((t) => h('p', { class: 'note warn', text: t })),
     h('p', { class: 'small', text: 'Watch the whole preview and check every fact before you publish. Export runs on this computer.' }),
     h('label', { for: 'quality', text: 'Quality' }), quality, state, errors, buttons,

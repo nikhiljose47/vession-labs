@@ -11,6 +11,6 @@ export function menuFor(roles) {
   if (has(...STAFF)) out.push(['Improve Vession', '/workshop']);
   if (has('owner', 'reviewer', 'publisher', 'evaluator')) out.push(['Examples', '/showcase/']);
   if (has('owner')) out.push(['Advanced tools', '/dev']);
-  out.push(['Shot editor', '/create/shots'], ['Release log', '/about#log'], ['About', '/about']);
+  out.push(['Story production (street scene)', '/create/directed'], ['Shot editor', '/create/shots'], ['Release log', '/about#log'], ['About', '/about']);
   return out;
 }

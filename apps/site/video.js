@@ -5,6 +5,7 @@ import { api } from './generation.js';
 import { planProblems } from './storyboard.mjs';
 import { h } from './ui.js';
 import { savePanel } from './reuse.js';
+import { PURPOSE_CARDS } from './purposes.mjs';
 
 const KEY = 'vession.create.exports.v1';
 const memory = (() => { try { return JSON.parse(window.sessionStorage.getItem(KEY) ?? '{}'); } catch { return {}; } })(); // project id -> {job, revision, file}
@@ -33,6 +34,8 @@ export function videoStep(ctx) {
     } catch (e) { player.replaceChildren(h('p', { class: 'note bad', text: `The finished video could not be opened here: ${e.message}. Try Download video.` })); }
   };
 
+  const purposeOf = PURPOSE_CARDS.find((p) => p.templateId === project.templateId);
+  const changesHref = () => (purposeOf ? `/create/${purposeOf.id}?id=${encodeURIComponent(project.id)}&stage=4` : ctx.url(project.id, 4));
   const heading = h('h1', { style: 'font-size:2rem', text: 'Your video' });
   const idle = () => {
     const last = memory[project.id];
@@ -43,7 +46,7 @@ export function videoStep(ctx) {
     buttons.replaceChildren(
       current ? h('button', { class: 'btn primary', type: 'button', id: 'download', onclick: () => download(last.file).catch((e) => errors.replaceChildren(h('p', { class: 'note bad', text: e.message }))) }, 'Download video') : '',
       h('button', { class: `btn${current ? '' : ' primary'}`, type: 'button', id: 'export', onclick: start }, current ? 'Make it again' : 'Make my video'),
-      current ? h('a', { class: 'btn', href: ctx.url(project.id, 4), text: 'Make changes' }) : '',
+      current ? h('a', { class: 'btn', href: changesHref(), text: 'Make changes' }) : '',
       current ? h('a', { class: 'btn', href: '/create', text: 'Make another video' }) : '');
   };
 

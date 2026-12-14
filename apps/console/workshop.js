@@ -49,7 +49,7 @@ async function route() {
   const v = $('view'); v.replaceChildren(h('p', { className: 'muted', textContent: 'Loading…' }));
   try {
     if (!me.roles.some((r) => r !== 'public')) { v.replaceChildren(h('p', { textContent: 'Choose an identity that has a Workshop role to continue.' })); return; }
-    const out = await ({ explore, component, improve, work, review, record, library }[view] ?? explore)(rest.join('/'));
+    const out = await ({ explore, component, improve, work, review, record, library, assets }[view] ?? explore)(rest.join('/'));
     v.replaceChildren(...[out].flat()); v.focus();
   } catch (e) { v.replaceChildren(h('p', { className: 'err', textContent: e.message })); }
 }
@@ -186,6 +186,71 @@ async function improve(id) {
   }
   draw();
   return [h('p', {}, h('a', { href: `#component/${id}`, textContent: `← ${c.name}` })), h('h2', { textContent: `Improve: ${c.name}` }), box];
+}
+
+/* ---------------- 3D Assets: awaiting review ---------------- */
+const kb = (n) => (n >= 1e6 ? `${(n / 1e6).toFixed(1)} MB` : `${Math.max(1, Math.round(n / 1000))} KB`);
+const SOURCE = { 'Vession project': 'Vession' };
+/** Draws one still of the model in the browser. Returns false when this browser cannot draw WebGL, so the card says so instead of showing nothing. */
+async function previewModel(canvas, digest) {
+  try {
+    const [THREE, { GLTFLoader }] = await Promise.all([import('/node_modules/three/build/three.module.js'), import('/node_modules/three/examples/jsm/loaders/GLTFLoader.js')]);
+    const content = await ws('asset-model?digest=' + digest);
+    const bin = Uint8Array.from(atob(content.base64), (c) => c.charCodeAt(0));
+    const gltf = await new Promise((ok, no) => new GLTFLoader().parse(bin.buffer, '', ok, no));
+    const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: false });
+    renderer.setPixelRatio(1); renderer.setSize(canvas.width, canvas.height, false); renderer.setClearColor(0xeef1f6);
+    const scene = new THREE.Scene(); scene.add(new THREE.HemisphereLight(0xffffff, 0x8a8f98, 1.6)); const sun = new THREE.DirectionalLight(0xffffff, 2); sun.position.set(2, 4, 3); scene.add(sun);
+    scene.add(gltf.scene);
+    const box = new THREE.Box3().setFromObject(gltf.scene), size = box.getSize(new THREE.Vector3()), mid = box.getCenter(new THREE.Vector3());
+    const cam = new THREE.PerspectiveCamera(35, canvas.width / canvas.height, 0.01, 10000), r = Math.max(size.x, size.y, size.z) * 1.6 || 1;
+    const draw = (turn) => { cam.position.set(mid.x + r * Math.sin(turn), mid.y + r * 0.25, mid.z + r * Math.cos(turn)); cam.lookAt(mid); renderer.render(scene, cam); };
+    draw(0.6); canvas.dataset.draw = '1';
+    let turn = 0.6; canvas.onclick = () => { turn += Math.PI / 4; draw(turn); };
+    return true;
+  } catch (e) { canvas.dataset.error = e.message.slice(0, 120); return false; }
+}
+async function assets() {
+  const data = await ws('assets');
+  const STATUS = { awaiting: 'Awaiting review', approved: 'Approved', published: 'Published', rejected: 'Rejected', 'not-imported': 'Not imported' };
+  const decide = (a, decision) => guard(async () => {
+    const reason = decision === 'reject' ? window.prompt('Why is this version rejected? (it stays unusable)') : '';
+    if (decision === 'reject' && !reason) return;
+    await ws('asset-decision', { digest: a.sha256, decision, reason }); say(decision === 'approve' ? `${a.name} version ${a.revision} approved: Create can now use it.` : `${a.name} version ${a.revision} rejected.`); route();
+  });
+  const card = (a) => {
+    const canvas = h('canvas', { width: 360, height: 220, role: 'img', 'aria-label': `${a.name} version ${a.revision} preview. Click to turn it.`, style: 'width:100%;background:#eef1f6;border-radius:8px;cursor:pointer' });
+    const note = h('p', { className: 'muted', textContent: 'Loading the model preview…' });
+    previewModel(canvas, a.sha256).then((ok) => { note.textContent = ok ? 'Click the picture to turn the model.' : 'This browser could not draw the model. Details below are still correct.'; });
+    const details = h('div', { hidden: true }, h('ul', {}, [
+      `Source: ${a.upstream}`, `Rights evidence: ${a.evidenceRef}`, `Allowed uses: ${a.permittedUses.join(', ')}`, `Triangles: ${a.triangles.toLocaleString()}${a.clips?.length ? `, ${a.clips.length} animations (${a.clips.join(', ')})` : ''}`,
+      `Known limits: ${a.knownLimits.join('; ') || 'none recorded'}`, `File fingerprint: ${a.sha256.slice(0, 16)}…`,
+    ].map((t) => h('li', { textContent: t }))));
+    const more = h('button', { type: 'button', textContent: 'Review details', onclick: () => { details.hidden = !details.hidden; more.setAttribute('aria-expanded', String(!details.hidden)); } });
+    more.setAttribute('aria-expanded', 'false');
+    const waiting = a.status === 'awaiting';
+    const blocked = data.mayReview ? (a.ownSubmission ? 'You submitted this asset, so you cannot approve it.' : '') : 'Only a reviewer or the owner can decide.';
+    return h('div', { className: 'card' }, h('h3', { textContent: `Version ${a.revision}` }), h('span', { className: 'tag', textContent: STATUS[a.status] ?? a.status }), canvas, note,
+      h('div', {}, h('div', { textContent: `Source: ${SOURCE[a.creator] ?? a.creator}` }), h('div', { textContent: `Licence: ${a.license}` }), h('div', { textContent: `Size: ${kb(a.bytes)}` }), a.rejectedReason ? h('div', { className: 'err', textContent: `Rejected: ${a.rejectedReason}` }) : ''),
+      h('div', { className: 'bar' }, more,
+        waiting ? h('button', { className: 'main', type: 'button', textContent: 'Approve', disabled: Boolean(blocked), title: blocked, onclick: decide(a, 'approve') }) : '',
+        waiting ? h('button', { type: 'button', textContent: 'Reject', disabled: Boolean(blocked), title: blocked, onclick: decide(a, 'reject') }) : ''),
+      blocked && waiting ? h('p', { className: 'muted', textContent: blocked }) : '', details);
+  };
+  const families = [...new Set(data.assets.map((a) => a.assetId))];
+  const waitingCount = data.assets.filter((a) => a.status === 'awaiting').length;
+  const KIND = { character: 'Characters', object: 'Objects', environment: 'Environments', material: 'Materials', motion: 'Motion' };
+  const blocks = families.map((id) => {
+    const versions = data.assets.filter((a) => a.assetId === id).sort((x, y) => x.revision - y.revision);
+    const cmp = data.compare?.[id];
+    const delta = cmp && versions.length > 1 ? h('p', { className: 'muted', textContent: `Version ${versions[0].revision} to ${versions.at(-1).revision}: ${cmp.compatible ? 'compatible (no parts, anchors or clips lost)' : `NOT compatible: ${cmp.issues.join('; ')}`}. Triangles ${versions[0].triangles.toLocaleString()} to ${versions.at(-1).triangles.toLocaleString()}, size ${kb(versions[0].bytes)} to ${kb(versions.at(-1).bytes)}. Same camera and light for each picture.` }) : '';
+    return h('section', {}, h('h3', { textContent: `${versions[0].name}${versions.length > 1 ? ` (${versions.length} versions)` : ''}` }), delta, h('div', { className: 'grid' }, versions.map(card)));
+  });
+  const byKind = Object.entries(KIND).map(([kind, title]) => {
+    const inKind = families.filter((id) => data.assets.find((a) => a.assetId === id).kind === kind);
+    return inKind.length ? [h('h2', { textContent: `${title} (${data.assets.filter((a) => a.kind === kind).length})` }), ...inKind.map((id) => blocks[families.indexOf(id)])] : [];
+  }).flat();
+  return [h('h2', { textContent: '3D Assets' }), h('p', { className: 'muted', textContent: `Awaiting review: ${waitingCount} of ${data.assets.length} versions. Only approved versions can be used in a production. Nothing here is approved automatically.` }), ...byKind];
 }
 
 /* ---------------- My Work, Review, record, Library ---------------- */

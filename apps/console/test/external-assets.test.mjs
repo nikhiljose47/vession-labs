@@ -6,8 +6,8 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { composeProduction, validateProduction } from '../../site/production.mjs';
 import { IntelService } from '../../../tools/build/dist/foundation/service.js';
-import { importCandidates, listExternalAssets, resolveExternal, validateManifest } from '../../../tools/assets/external-library.mjs';
-import { pinApprovedAsset, resolveProductionAssets } from '../../../tools/assets/external-production.mjs';
+import { importCandidates, listExternalAssets, readManifests, resolveExternal, validateManifest } from '../../../tools/assets/external-library.mjs';
+import { changePinRevision, pinApprovedAsset, resolveProductionAssets } from '../../../tools/assets/external-production.mjs';
 
 const sha = (b) => createHash('sha256').update(b).digest('hex');
 const SOURCE = new Uint8Array(readFileSync(new URL('../../../assets/models/piston-rod.glb', import.meta.url)));
@@ -106,5 +106,38 @@ describe('production seam and mode isolation', () => {
     expect(done.production.assets[0]).toMatchObject({ kind: 3, sha256: choice.sha256 });
     expect(composeProduction(done.production).ok).toBe(true);
     expect(sha(new Uint8Array(readFileSync(join(assetsDir, choice.sha256))))).toBe(choice.sha256);
+  });
+});
+
+describe('pinned versions: upgrade and rollback', () => {
+  it('keeps v1 until asked, upgrades only to an approved compatible v2, and rolls back exactly', async () => {
+    const w = world();
+    const v2bytes = new Uint8Array(SOURCE); v2bytes[v2bytes.length - 1] ^= 1; // different bytes, same structure: a new revision
+    w.put(v2bytes, { ...manifest(v2bytes), revision: 2 });
+    const v3bytes = new Uint8Array(SOURCE); v3bytes[v3bytes.length - 2] ^= 1;
+    w.put(v3bytes, { ...manifest(v3bytes), revision: 3, compatibility: { requiredCapabilities: ['model-asset'], rigFamily: 'other-rig', clips: [] } });
+    await importCandidates(w.opts);
+    const [d1, d2, d3] = [SOURCE, v2bytes, v3bytes].map(sha);
+    const assetsDir = join(w.store, '..', 'assets');
+    await approve(w.intel, d1);
+    let listing = await listExternalAssets(w.opts);
+    const manifests = readManifests(w.repo).map((x) => x.manifest);
+    const pinned = await pinApprovedAsset(production(), { assetId: 'object-test-rod', revision: 1, sha256: d1 }, { ...w.opts, assetsDir, listing });
+    expect(pinned.production.externalPins[0].sha256).toBe(d1);
+    // v2 exists but is unapproved: the project stays on v1 and the upgrade is refused
+    expect((await changePinRevision(pinned.production, 'ext-1', 2, { ...w.opts, assetsDir, listing, manifests })).diagnostics[0].code).toBe('NOT_APPROVED');
+    await approve(w.intel, d2); await approve(w.intel, d3);
+    listing = await listExternalAssets(w.opts);
+    expect((await changePinRevision(pinned.production, 'ext-1', 3, { ...w.opts, assetsDir, listing, manifests })).diagnostics[0].code).toBe('INCOMPATIBLE');
+    const up = await changePinRevision(pinned.production, 'ext-1', 2, { ...w.opts, assetsDir, listing, manifests });
+    expect(up.ok).toBe(true);
+    expect(up.production.externalPins[0]).toMatchObject({ revision: 2, sha256: d2 });
+    expect(up.production.assets[0].sha256).toBe(d2);
+    expect(up.previous).toEqual({ revision: 1, sha256: d1 });
+    expect(composeProduction(up.production).ok).toBe(true);
+    const back = await changePinRevision(up.production, 'ext-1', up.previous.revision, { ...w.opts, assetsDir, listing, manifests });
+    expect(back.production.externalPins).toEqual(pinned.production.externalPins);
+    expect(back.production.assets).toEqual(pinned.production.assets);
+    expect(pinned.production.externalPins[0].sha256).toBe(d1); // the original project object was never changed
   });
 });

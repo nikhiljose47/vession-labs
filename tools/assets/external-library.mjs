@@ -5,7 +5,7 @@
 // Approval/rights authority stays in IntelService/Workshop: this file never approves, publishes or revokes anything.
 import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, readdirSync, renameSync, writeFileSync } from 'node:fs';
-import { dirname, join, resolve } from 'node:path';
+import { dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { IntelService } from '../build/dist/foundation/service.js';
 
@@ -53,13 +53,17 @@ export function validateManifest(m) {
 }
 
 export function readManifests(repo = DEFAULTS.repo) {
-  const out = [], base = join(repo, 'catalog');
-  if (!existsSync(base)) return out;
-  for (const kind of readdirSync(base, { withFileTypes: true })) if (kind.isDirectory()) for (const asset of readdirSync(join(base, kind.name), { withFileTypes: true }))
-    if (asset.isDirectory()) for (const f of readdirSync(join(base, kind.name, asset.name))) if (f.endsWith('.manifest.json')) {
-      const path = join(base, kind.name, asset.name, f);
-      out.push({ path, manifest: JSON.parse(readFileSync(path, 'utf8')) });
+  // `catalog/` holds stable manifests; `candidates/` holds factory output not yet promoted. Both are candidates to Vession; neither is approval.
+  const out = [];
+  const walk = (dir, depth) => {
+    if (!existsSync(dir) || depth > 4) return;
+    for (const e of readdirSync(dir, { withFileTypes: true })) {
+      const path = join(dir, e.name);
+      if (e.isDirectory()) walk(path, depth + 1);
+      else if (e.name.endsWith('.manifest.json')) out.push({ path, rel: relative(repo, path).replaceAll('\\', '/'), manifest: JSON.parse(readFileSync(path, 'utf8')) });
     }
+  };
+  for (const root of ['catalog', 'candidates']) walk(join(repo, root), 0);
   return out;
 }
 
@@ -79,7 +83,7 @@ function writePins(dir, pins) { mkdirSync(dir, { recursive: true }); writeFileSy
 /** Submit candidates to IntelService (always quarantined). Idempotent per assetId@revision; same revision with different bytes is rejected. */
 export async function importCandidates({ repo = DEFAULTS.repo, store = DEFAULTS.store, candidates = DEFAULTS.candidates, intel: dir = DEFAULTS.intel } = {}) {
   const pins = readPins(candidates), report = [];
-  for (const { path, manifest: m } of readManifests(repo)) {
+  for (const { rel, manifest: m } of readManifests(repo)) {
     const label = `${m.assetId}@r${m.revision}`;
     try {
       const problems = validateManifest(m);
@@ -95,7 +99,7 @@ export async function importCandidates({ repo = DEFAULTS.repo, store = DEFAULTS.
         if (r.status !== 200) throw fail('submit-refused', `IntelService refused ${a.variant}: ${r.body?.error ?? r.status}`);
         states[a.variant] = r.body.state;
       }
-      pins.pins[label] = { artifacts: digests, kind: m.kind, manifest: path.replaceAll('\\', '/').split('/catalog/')[1] };
+      pins.pins[label] = { artifacts: digests, kind: m.kind, manifest: rel };
       report.push({ label, ok: true, status: `${prior ? 'unchanged (idempotent); ' : 'submitted; '}state ${Object.values(states).join('/')}` });
     } catch (e) { report.push({ label, ok: false, code: e.code ?? 'error', problem: e.message }); }
   }
@@ -119,7 +123,7 @@ export async function resolveExternal({ assetId, revision, sha256, variant }, { 
   if (manifest.state === 'revoked') throw fail('revoked', `${assetId}@r${revision} was revoked and cannot be used`);
   if (!['approved', 'published'].includes(manifest.state) && !allowCandidate) throw fail('not-approved', `${assetId}@r${revision} is a ${manifest.state} candidate; approve it in Workshop before a production may use it`);
   const bytes = readBlob(store, art);
-  return { assetId, revision, variant: art.variant, sha256, bytes, size: bytes.length, state: manifest.state, license: hit.manifest.rights.license, manifestRef: `catalog/${hit.path.replace(/\\/g, '/').split('/catalog/')[1]}` };
+  return { assetId, revision, variant: art.variant, sha256, bytes, size: bytes.length, state: manifest.state, license: hit.manifest.rights.license, manifestRef: hit.rel };
 }
 
 /** Compatibility between two revisions of one family: a lost part, clip or rig change blocks a silent upgrade. */
@@ -154,7 +158,9 @@ export async function listExternalAssets({ repo = DEFAULTS.repo, intel: dir = DE
     const a = m.artifacts[0];
     let state = 'not-imported';
     try { const r = await call(dir, 'GET', '/asset', { digest: a.sha256 }); if (r.status === 200) state = r.body.state; } catch { /* unreadable store: stays not-imported */ }
-    out.push({ assetId: m.assetId, revision: m.revision, kind: m.kind, variant: a.variant, sha256: a.sha256, bytes: a.bytes, triangles: m.geometry.triangles, fitMetres: m.geometry.fitMetres ?? null, joints: m.compatibility.joints ?? null, bounds: m.geometry.bounds ?? null, tags: m.semantic.tags, rigFamily: m.compatibility.rigFamily, clips: m.compatibility.clips, knownLimits: m.quality.knownLimits, license: m.rights.license, state, selectable: ['approved', 'published'].includes(state) });
+    const NAMES = { 'character-ubc-female-dressed': 'Female character, dressed', 'character-ubc-male-dressed': 'Male character, dressed', 'character-ubc-male-mobile': 'Male character, lightweight', 'character-vession-robot': 'Robot', 'environment-road-rural': 'Rural road', 'object-piston-rod': 'Piston rod' };
+    const name = NAMES[m.assetId] ?? m.assetId.replace(/^(object|character|environment|material|motion)-/, '').replaceAll('-', ' ').replace(/^./, (c) => c.toUpperCase());
+    out.push({ name, creator: m.rights.creator, upstream: m.source.upstreamRef, evidenceRef: m.rights.evidenceRef, permittedUses: m.rights.permittedUses, submittedBy: null, assetId: m.assetId, revision: m.revision, kind: m.kind, variant: a.variant, sha256: a.sha256, bytes: a.bytes, triangles: m.geometry.triangles, fitMetres: m.geometry.fitMetres ?? null, joints: m.compatibility.joints ?? null, bounds: m.geometry.bounds ?? null, tags: m.semantic.tags, rigFamily: m.compatibility.rigFamily, clips: m.compatibility.clips, knownLimits: m.quality.knownLimits, license: m.rights.license, state, selectable: ['approved', 'published'].includes(state) });
   }
   return out;
 }

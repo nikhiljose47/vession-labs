@@ -3,7 +3,7 @@
 // A production without `externalPins` is returned untouched and nothing external is loaded (native 2D / 2.5D unaffected).
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { resolveExternal } from './external-library.mjs';
+import { compareRevisions, resolveExternal } from './external-library.mjs';
 
 /** Returns { ok, production, externalManifest } or { ok:false, diagnostics } with one actionable message per failing pin. */
 export async function resolveProductionAssets(production, { assetsDir, allowCandidate = false, ...options } = {}) {
@@ -49,4 +49,28 @@ export async function pinApprovedAsset(production, choice, { assetsDir, listing,
   const object = { tick: 0, op: 'SPATIAL_OBJECT', id, generator: 'MODEL', version: asset.joints ? 3 : 2, params: asset.joints ? [index, um(fit), asset.triangles, asset.joints] : [index, um(fit), asset.triangles], parent: null, transform: [0, um(fit / 2), 0, 0, 0, 0, 1000, 1000, 1000] };
   const worlds = r.production.worlds.map((w) => (w === world || w.id === world.id ? { ...w, events: [...w.events.filter((e) => e.id !== id), object] } : w));
   return { ok: true, production: { ...r.production, worlds }, externalManifest: r.externalManifest };
+}
+
+/**
+ * Move one pin of a production to another revision of the same family (upgrade, or rollback by naming the old revision).
+ * Refused when the target is not approved or lost a part/anchor/clip/rig. The old pin comes back in `previous`, so a rollback is exact.
+ */
+export async function changePinRevision(production, pinId, toRevision, { assetsDir, listing, manifests, ...options } = {}) {
+  const refuse = (code, message) => ({ ok: false, diagnostics: [{ code, path: '/externalPins', severity: 'error', message }] });
+  const pin = (production?.externalPins ?? []).find((p) => p.id === pinId);
+  if (!pin) return refuse('UNKNOWN_PIN', `No pinned asset called ${pinId} in this production.`);
+  const to = (listing ?? []).find((a) => a.assetId === pin.assetId && a.revision === toRevision);
+  if (!to) return refuse('UNKNOWN_REVISION', `${pin.assetId} has no version ${toRevision}.`);
+  if (!to.selectable) return refuse('NOT_APPROVED', `${pin.assetId} version ${toRevision} is ${to.state}; only approved versions can be used.`);
+  const from = (manifests ?? []).find((m) => m.assetId === pin.assetId && m.revision === pin.revision);
+  const next = (manifests ?? []).find((m) => m.assetId === pin.assetId && m.revision === toRevision);
+  if (!from || !next) return refuse('UNKNOWN_REVISION', 'The catalog manifest for one of the two versions is missing.');
+  const fit = compareRevisions(from, next);
+  if (!fit.compatible) return refuse('INCOMPATIBLE', `${pin.assetId} version ${toRevision} is not a drop-in change: ${fit.issues.join('; ')}.`);
+  const moved = { ...production, externalPins: production.externalPins.map((p) => (p.id === pinId ? { ...p, revision: toRevision, sha256: to.sha256 } : p)) };
+  const r = await resolveProductionAssets(moved, { assetsDir, ...options });
+  if (!r.ok) return r;
+  const index = r.production.assets.findIndex((a) => a.id === pinId) + 1;
+  const worlds = r.production.worlds.map((w) => ({ ...w, events: w.events.map((e) => (e.id === pinId && e.generator === 'MODEL' ? { ...e, params: [index, e.params[1], to.triangles, ...e.params.slice(3)] } : e)) }));
+  return { ok: true, production: { ...r.production, worlds }, externalManifest: r.externalManifest, previous: { revision: pin.revision, sha256: pin.sha256 } };
 }

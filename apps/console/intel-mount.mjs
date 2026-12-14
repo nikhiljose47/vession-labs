@@ -34,7 +34,9 @@ export async function handleIntel(req, res, url, ctx) {
   }
   const pages = { '/workshop': 'workshop.html', '/intelligence/studio': 'intelligence.html' };
   if (req.method === 'GET' && pages[p]) {
-    const html = readFileSync(new URL(pages[p], HERE), 'utf8').replace('__TOKEN__', ctx.token).replace('__HEADER__', ctx.tokenHeader);
+    // The import map is the Console page's own text, so the page CSP hash (computed from it) allows it; 3D previews need it for 'three'.
+    const importMap = /<script type="importmap">([\s\S]*?)<\/script>/.exec(readFileSync(new URL('index.html', HERE), 'utf8'))?.[1] ?? '{}';
+    const html = readFileSync(new URL(pages[p], HERE), 'utf8').replace('__IMPORTMAP__', () => importMap).replace('__TOKEN__', ctx.token).replace('__HEADER__', ctx.tokenHeader);
     ctx.send(res, 200, html, 'text/html; charset=utf-8');
     return true;
   }

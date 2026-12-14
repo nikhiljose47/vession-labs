@@ -49,6 +49,13 @@ export function makeWorkshopRoute(service) {
   const projectionLog = (dir) => join(dir, 'workshop-projections.jsonl');
   const projections = (dir) => (existsSync(projectionLog(dir)) ? readFileSync(projectionLog(dir), 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l)) : []);
 
+  const decisionLog = (root) => join(root, 'local', 'external-candidates', 'decisions.jsonl');
+  const decisions = (root) => {
+    const out = {};
+    if (existsSync(decisionLog(root))) for (const l of readFileSync(decisionLog(root), 'utf8').split(String.fromCharCode(10)).filter(Boolean)) { const d = JSON.parse(l); if (d.decision === 'reject') out[d.sha256] = d; else delete out[d.sha256]; }
+    return out;
+  };
+
   return async function workshopRoute(name, req, url, body, actor, { root, dir, mode }) {
     const q = (k) => String(url.searchParams.get(k) ?? body[k] ?? '');
     const key = q('key');
@@ -57,6 +64,25 @@ export function makeWorkshopRoute(service) {
         let roster = [];
         if (mode === 'local-developer' && existsSync(join(dir, 'users.json'))) roster = Object.keys(JSON.parse(readFileSync(join(dir, 'users.json'), 'utf8')));
         return { actor: actor.id, roles: actor.roles, mode, roster, notice: mode === 'local-developer' ? 'Local test identities: roles come from the server roster, the name is chosen here. This is NOT employee authentication (NOT DEPLOYED).' : '' };
+      }
+      if (name === 'assets' || name === 'asset-model') { // 3D Assets: the external library as the owner sees it; every decision below still goes through IntelService
+        if (name === 'asset-model') {
+          const digest = q('digest');
+          if (!/^[0-9a-f]{64}$/.test(digest)) throw fail('bad digest', 400);
+          return call(req, 'GET', '/asset/content', {}, new URLSearchParams({ digest }));
+        }
+        const { listExternalAssets } = await import('../../tools/assets/external-library.mjs');
+        const decided = decisions(root), list = await listExternalAssets({ intel: dir });
+        const mayReview = actor.roles.some((r) => r === 'owner' || r === 'reviewer');
+        const { compareRevisions, readManifests } = await import('../../tools/assets/external-library.mjs');
+        const compare = {};
+        for (const id of new Set(list.map((x) => x.assetId))) { const ms = readManifests().map((x) => x.manifest).filter((m) => m.assetId === id).sort((x, y) => x.revision - y.revision); if (ms.length > 1) compare[id] = compareRevisions(ms[0], ms.at(-1)); }
+        return { mayReview, compare, assets: await Promise.all(list.map(async (a) => {
+          const detail = a.state === 'not-imported' ? null : await call(req, 'GET', '/asset', {}, new URLSearchParams({ digest: a.sha256 })).catch(() => null);
+          const no = decided[a.sha256];
+          const status = a.state === 'quarantined' ? (no ? 'rejected' : 'awaiting') : a.state;
+          return { ...a, status, rejectedReason: no?.reason ?? null, submittedBy: detail?.submittedBy ?? null, ownSubmission: detail?.submittedBy === actor.id };
+        })) };
       }
       if (name === 'explore') {
         const cards = hubData(root).categories, cfg = profileConfig(root), rows = await workshopRows(req);
@@ -120,6 +146,16 @@ export function makeWorkshopRoute(service) {
     }
 
     // ---- writes ----
+    if (name === 'asset-decision') { // approve or reject a 3D asset: IntelService decides (reviewer role, no self-approval); this route never overrides it
+      const digest = q('digest'), decision = q('decision'), reason = q('reason').trim().slice(0, 300);
+      if (!/^[0-9a-f]{64}$/.test(digest) || !['approve', 'reject'].includes(decision)) throw fail('bad request', 400);
+      if (decision === 'reject' && !reason) throw fail('say why the asset is rejected', 400);
+      const r = await call(req, 'POST', '/asset/review', { digest, to: decision === 'approve' ? 'approved' : 'quarantined', reason: reason || 'approved in Workshop' });
+      mkdirSync(join(root, 'local', 'external-candidates'), { recursive: true });
+      appendFileSync(decisionLog(root), `${JSON.stringify({ at: new Date().toISOString(), actor: actor.id, sha256: digest, decision, reason })}
+`);
+      return { state: r.state, decision };
+    }
     if (name === 'draft') {
       if (!can(actor, 'owner', 'contributor')) throw fail('contributors only', 403);
       const method = METHODS.includes(body.method) ? body.method : 'develop';

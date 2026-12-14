@@ -8,6 +8,7 @@ import { api, compileLessonText } from './generation.js';
 import { playBytes } from './player.js';
 import { composeProduction } from './production.mjs';
 import { OBJECT_LOOKS, OBJECT_MOVES, OBJECT_VIEWS, blenderEligibility, buildObjectPlanPrompt, checkObjectPlanReply, fit2D, localObjectPlan, objectProduction, storyTo2D, keepUnchanged, storyDigests } from './story.mjs';
+import { planParts } from './film.js';
 import { h, toast } from './ui.js';
 
 const storage = (() => { try { return window.localStorage; } catch { return null; } })();
@@ -155,29 +156,37 @@ export function createJourney(ctx) {
     const r = await c35('execution', { route }); if (!r.ok) throw new Error(r.reason); S.story = r.state; keep({ route, design: null, plan: null, built: null, exported: null });
   }
   /** Native 2D: derive the Create project from the story (whole story, or an explicitly accepted shorter part). */
-  function derive2D(only) {
+  function derive2D(only, { film = false } = {}) {
     const r = storyTo2D(storyForAdapters(), ctx.project(), { only });
     if (!r.ok) throw new Error(r.reasons.join(' '));
     const digests = storyDigests(storyForAdapters());
     const k = keepUnchanged(r.patch.scenes, r.map, ctx.project().scenes, rec.derived?.map, rec.derived?.digests, digests);
     ctx.commit2D({ ...r.patch, scenes: k.scenes }, { summary: `Story “${S.story.title}” (${r.patch.scenes.length} scenes${k.kept.length ? `, ${k.kept.length} unchanged kept as they were` : ''})` });
-    keep({ derived: { storyRevision: S.story.revision, map: r.map, digests, scope: r.scope, notes: r.notes, kept: k.kept } });
+    keep({ film, derived: { storyRevision: S.story.revision, map: r.map, digests, scope: r.scope, notes: r.notes, kept: k.kept } });
     api('/api/c35/link', { id: rec.storyId, linked: id() }).catch(() => {});
   }
-  function routeCard(r, total) {
-    const budget = r.seconds ? `${fmt(r.seconds[0])} to ${fmt(r.seconds[1])}` : '';
-    const over = r.seconds && total > r.seconds[1];
-    return h('label', { class: r.available ? '' : 'muted' }, h('input', { type: 'radio', name: 'route', value: r.id, disabled: !r.available, checked: rec.route === r.id, onchange: () => busy(async () => { await chooseRoute(r.id); }) }),
-      h('span', {}, r.label, h('small', { text: r.available ? `${budget ? `Length ${budget}. ` : ''}${over ? (r.id === 'native2d' ? `Your story is ${fmt(total)}: only a shorter part can be made this way. ` : `Your story is ${fmt(total)}: too long for this kind; shorten the story first. `) : ''}Sound: ${r.sound ?? 'none'}.` : `Not available: ${r.reasons.join(' ')}` }),
+  /** Stage 2: three kinds of picture as visual cards. Only what this computer can make is selectable; the rest say why. Nothing is substituted. */
+  function modeCards(total) {
+    const R = S.caps.routes, un = (S.caps.unavailable ?? []).find((u) => /2\.5D/.test(u.label)), hybrid = (S.caps.unavailable ?? []).find((u) => /Hybrid/i.test(u.label));
+    const looks = (ctx.looks?.() ?? []).slice(0, 3).map((l) => l.displayName).join(', ');
+    const sub = (r, note) => h('label', { class: r.available ? '' : 'muted' }, h('input', { type: 'radio', name: 'route', value: r.id, disabled: !r.available, checked: rec.route === r.id, onchange: () => busy(async () => { await chooseRoute(r.id); }) }),
+      h('span', {}, r.label, h('small', { text: r.available ? `${r.seconds ? `Length ${fmt(r.seconds[0])} to ${fmt(r.seconds[1])}. ` : ''}${note ?? ''} Sound: ${r.sound ?? 'none'}.${r.seconds && total > r.seconds[1] ? (r.id === 'native2d' ? ` Your story is ${fmt(total)}: it is made in parts, one after another, and joined.` : ` Your story is ${fmt(total)}: too long for this kind; shorten the story first.`) : ''}` : `Not available: ${r.reasons.join(' ')}` }),
         r.detail ? h('details', {}, h('summary', { class: 'small', text: 'Technical detail' }), h('small', { style: 'overflow-wrap:anywhere', text: r.detail })) : null));
+    const card = (id, title, blurb, img, styles, body, off) => h('section', { class: `kind-card${off ? ' muted' : ''}`, 'aria-labelledby': `k-${id}` },
+      img ? h('img', { src: img, alt: `A real frame made with ${title}`, width: '320', height: '180' }) : h('div', { class: 'kind-none', role: 'img', 'aria-label': 'No sample available' }, 'No sample'),
+      h('div', {}, h('h2', { id: `k-${id}`, text: title }), h('p', { text: blurb }), styles ? h('p', { class: 'small', text: `Styles: ${styles}` }) : null, ...body));
+    const three = [R.object3d, R.character3d, R.mechanism].filter(Boolean);
+    return [
+      card('2d', '2D', 'Flat illustrations and animation. Your words become on-screen text over drawn scenes.', '/apps/site/samples/mode-2d.jpg', looks || 'recommended for your purpose', [sub(R.native2d, 'Drawn scenes with text.')], !R.native2d.available),
+      card('25d', '2.5D (upcoming)', 'Illustrations with depth and layered movement.', null, null, [h('p', { class: 'note warn', text: `Upcoming capability, not available yet: ${un?.reason ?? 'no recipe turns a story into layered 2.5D yet.'} Nothing is made in its place.` })], true),
+      card('3d', '3D', 'Three-dimensional characters, objects and environments.', '/apps/site/samples/mode-3d.jpg', 'Studio, Technical, Explainer lighting', three.map((r) => sub(r, r.id === 'character3d' ? 'People in rooms, a garden or a street.' : r.id === 'object3d' ? 'One approved object, moving camera.' : '')), three.every((r) => !r.available)),
+      card('hybrid', 'Hybrid 2D and 3D (upcoming)', 'Drawn and 3D scenes in one film.', null, null, [h('p', { class: 'note warn', text: `Upcoming capability, not available yet: ${hybrid?.reason ?? 'one film cannot mix the 2D and 3D pipelines yet.'} Nothing is made in its place.` })], true)];
   }
   function appearanceIntro() {
     const total = S.story?.seconds ?? 0;
     if (!S.caps) { caps().then(() => ctx.redraw(), (e) => err(e.message)); return [h('h1', { id: 'stage-h', text: 'How should your video look and sound?' }), h('p', { role: 'status', text: 'Checking what this computer can make…' })]; }
-    const routes = S.caps.routes;
     return [h('h1', { id: 'stage-h', text: 'How should your video look and sound?' }), h('p', { class: 'lead', text: 'Choose the kind of picture. Only kinds this computer can really make are offered; the rest say why.' }),
-      h('fieldset', { class: 'plain' }, h('legend', { text: 'Kind of picture' }), h('div', { class: 'choices' }, [routes.native2d, routes.object3d, routes.character3d, routes.mechanism].map((r) => routeCard(r, total)),
-        S.caps.unavailable.map((u) => h('label', { class: 'muted' }, h('input', { type: 'radio', name: 'route', disabled: true }), h('span', {}, u.label, h('small', { text: `Not available: ${u.reason}` })))))),
+      ...modeCards(total),
       errorBox(), loading()];
   }
   /** The part of stage 2 that comes after the route; quick.js draws the native 2D look itself. */
@@ -190,6 +199,7 @@ export function createJourney(ctx) {
       if (current) return null; // quick.js shows the 2D look choices for the derived project
       return [...head, f.ok ? h('p', { class: 'note', text: `Your ${S.story.scenes.length} scenes become an illustrated 2D video of ${fmt(f.total)}. Your words stay as written.` })
         : h('div', { class: 'note warn' }, h('p', { text: `Your story is ${fmt(f.total)}; an illustrated 2D video can be at most ${fmt(f.max)}. Nothing is cut without your say.` }),
+          h('button', { class: 'btn primary', type: 'button', id: 'make-film', onclick: () => { try { const parts = planParts({ ...storyForAdapters(), sequences: S.story.sequences }); derive2D(parts[0].sceneIds, { film: true }); ctx.redraw(); } catch (e) { err(e.message); } } }, `Make the whole film (${planParts({ ...storyForAdapters(), sequences: S.story.sequences }).length} parts, ${fmt(f.total)})`),
           f.fits.length ? h('button', { class: 'btn', type: 'button', id: 'accept-part', onclick: () => { try { derive2D(f.fits); ctx.redraw(); } catch (e) { err(e.message); } } }, `Make the first ${f.fits.length} scenes (${fmt(f.fitsSeconds)}) and keep the rest for later`) : null),
         h('div', { class: 'actions' }, h('button', { class: 'btn', type: 'button', id: 'back', onclick: () => ctx.goStage(1) }, 'Back'), f.ok ? h('button', { class: 'btn primary', type: 'button', id: 'use-2d', onclick: () => { try { derive2D(null); ctx.redraw(); } catch (e) { err(e.message); } } }, 'Continue with illustrated 2D →') : null)];
     }
@@ -322,7 +332,9 @@ export function createJourney(ctx) {
     if (rec.route === 'character3d') return { 1: one, 2: d?.stages?.[2]?.status === 'accepted', 3: d?.stages?.[3]?.status === 'accepted', 4: !!S.job?.ok && !S.job.stale };
     return { 1: one };
   }
-  const routeLine = () => h('p', { class: 'small' }, `Kind of picture: ${S.caps?.routes?.[rec.route]?.label ?? rec.route}${rec.derived?.scope ? ` · a shorter part: ${rec.derived.scope.scenes.length} scenes, ${fmt(rec.derived.scope.seconds)} of ${fmt(rec.derived.scope.of)}` : ''} · `,
+  const routeLine = () => h('p', { class: 'small' }, `Kind of picture: ${S.caps?.routes?.[rec.route]?.label ?? rec.route}${rec.film ? ' · the whole film, made in parts' : rec.derived?.scope ? ` · a shorter part: ${rec.derived.scope.scenes.length} scenes, ${fmt(rec.derived.scope.seconds)} of ${fmt(rec.derived.scope.of)}` : ''} · `,
     h('button', { class: 'btn link', type: 'button', id: 'change-route', onclick: () => busy(async () => { await chooseRoute(null); }) }, 'Change'), ...(rec.derived?.notes ?? []).map((t) => h('span', { class: 'note warn', text: ` ${t}` })));
-  return { routeLine, record: () => rec, story: () => S.story, storyStage, appearanceStage, objectScenes, objectReview, characterScenes, characterReview, progress, refresh, derived2DCurrent: () => rec.route === 'native2d' && rec.derived?.storyRevision === S.story?.revision };
+  /** The approved story and live capability report, for the structured Stage 2 request (null for drafts that have no story). */
+  const lookContext = () => (rec.storyId && S.story && S.caps ? { story: S.story, caps: S.caps, route: rec.route } : null);
+  return { lookContext, routeLine, record: () => rec, story: () => S.story, storyStage, appearanceStage, objectScenes, objectReview, characterScenes, characterReview, progress, refresh, derived2DCurrent: () => rec.route === 'native2d' && rec.derived?.storyRevision === S.story?.revision };
 }

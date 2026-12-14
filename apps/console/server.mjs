@@ -59,7 +59,7 @@ const importMap = /<script type="importmap">([\s\S]*?)<\/script>/.exec(devHtml)?
 // Public site (apps/site): static shell + modules, deployable separately from this workspace. It shares the import map so the CSP hash matches.
 const siteHtml = readFileSync(join(ROOT, 'apps/site/index.html'), 'utf8').replace('__IMPORTMAP__', () => importMap);
 const SITE_ROUTE = /^\/(?:create(?:\/[a-z0-9-]{1,41}){0,2}(?:\/brief)?|for\/[a-z]{1,20})\/?$/;
-const SITE_FILE = /^\/apps\/site\/(?:site\.css|app\.js|purposes\.mjs|assist\.mjs|progress\.mjs|story\.mjs|journey\.js|workspace\.mjs|quick\.js|machine\.js|brief\.mjs|registry\.mjs|looks\.mjs|drafts\.mjs|create\.js|project\.mjs|storyboard\.mjs|recipes\.mjs|shots\.mjs|production\.mjs|shot-editor\.js|data\.mjs|land\.mjs|templates\.mjs|kits\.mjs|reuse\.js|art-vector\.mjs|library\.mjs|editor\.js|video\.js|generation\.js|player\.js|showcase\.js|ui\.js)$/;
+const SITE_FILE = /^\/apps\/site\/(?:site\.css|app\.js|purposes\.mjs|assist\.mjs|progress\.mjs|story\.mjs|journey\.js|film\.js|workspace\.mjs|quick\.js|machine\.js|brief\.mjs|registry\.mjs|looks\.mjs|drafts\.mjs|create\.js|project\.mjs|storyboard\.mjs|recipes\.mjs|shots\.mjs|production\.mjs|shot-editor\.js|data\.mjs|land\.mjs|templates\.mjs|kits\.mjs|reuse\.js|art-vector\.mjs|library\.mjs|editor\.js|video\.js|generation\.js|player\.js|showcase\.js|ui\.js)$/;
 const CSP = [
   "default-src 'none'", `script-src 'self' 'wasm-unsafe-eval' 'sha256-${createHash('sha256').update(importMap.replace(/\r\n?/g, '\n')).digest('base64')}'`,
   "style-src 'self' 'unsafe-inline'", "img-src 'self' data: blob:", "media-src 'self' blob:", "connect-src 'self' blob:", // blob: lets the 3D adapter read textures embedded in a verified model
@@ -332,6 +332,37 @@ function imageUpload(body) {
 const jobs = new Map();
 let running = null;
 
+/**
+ * Sequence-wise film (tools/film/film-run.mjs). The browser has already compiled one lesson per story part; this builds ONE fixed job from them:
+ * for every part the SAME argument list a single export would use (so look, size and renderer are identical across parts), written to a spec the
+ * runner reads. State lives in local/film/<id>/state.json so a stopped run resumes and one part can be made again alone.
+ */
+function filmSpec(body) {
+  const id = String(body.filmId ?? '');
+  if (!/^[a-z0-9][a-z0-9-]{0,60}$/i.test(id)) return { error: 'Unknown film id.' };
+  const parts = Array.isArray(body.parts) ? body.parts : [];
+  if (!parts.length || parts.length > 200) return { error: 'A film needs 1 to 200 parts.' };
+  const sequences = [];
+  for (const [i, p] of parts.entries()) {
+    const sid = /^[a-z0-9][a-z0-9_-]{0,40}$/i.test(String(p?.id ?? '')) ? String(p.id) : null, seconds = Number(p?.seconds);
+    if (!sid || !(seconds > 0 && seconds <= 3600)) return { error: `Part ${i + 1} is not valid.` };
+    const made = argvFor('export-video', { ...body, action: 'export-video', ref: p.ref, scenes: '', parts: undefined, purpose: 'preview' });
+    if (made.error) return { error: `Part ${i + 1}: ${made.error}` };
+    const o = made.args.indexOf('--out'), st = made.args.indexOf('--subtitles'), args = made.args.filter((_, k) => ![o, o + 1, st, st + 1].includes(k));
+    const ves = args[1], manifestPath = ves.slice(0, -4) + '.manifest.json';
+    let assets = {}; try { for (const x of JSON.parse(readFileSync(manifestPath, 'utf8')).assets ?? []) if (x?.id && x?.sha256) assets[String(x.id)] = String(x.sha256); } catch { /* no manifest: nothing to compare */ }
+    const carry = p.carry && typeof p.carry === 'object' ? { enter: sanitizeCarry(p.carry.enter), exit: sanitizeCarry(p.carry.exit) } : undefined;
+    sequences.push({ id: sid, label: String(p.label ?? sid).slice(0, 80), seconds, inputSha256: sha256File(ves), args, assets, look: String(body.look ?? ''), ...(carry ? { carry } : {}) });
+  }
+  const res = ['1080p', '720p'].includes(body.resolution) ? body.resolution : '720p', file = `film-${id}-${res}.mp4`.slice(0, 120);
+  const redo = (Array.isArray(body.redo) ? body.redo : []).map(String).filter((x) => sequences.some((q) => q.id === x));
+  const spec = { schema: 'vession.film-spec', version: 1, filmId: id, title: String(body.title ?? id).slice(0, 120), out: `local/video/${file}`, backend: body.backend === 'blender' ? 'blender' : 'native', sequences, redo };
+  mkdirSync(join(ROOT, 'local/film', id), { recursive: true });
+  writeFileSync(join(ROOT, 'local/film', id, 'spec.json'), JSON.stringify(spec));
+  return { args: [join(ROOT, 'tools/film/film-run.mjs'), `local/film/${id}/spec.json`], label: `Make film ${spec.title}`, file };
+}
+const sanitizeCarry = (c) => Object.fromEntries(Object.entries(c && typeof c === 'object' ? c : {}).slice(0, 40).map(([k, v]) => [String(k).slice(0, 40), String(v).slice(0, 80)]));
+
 function argvFor(action, body) {
   if (action === 'doctor') return { args: [CARETAKER_CLI, 'doctor'], label: 'Check setup' };
   if (action === 'create') {
@@ -360,6 +391,7 @@ function argvFor(action, body) {
     }
     return { args: [CARETAKER_CLI, 'improve', '--feedback', id], label: 'Improve lesson (proposal only, no AI)' };
   }
+  if (action === 'export-film') return filmSpec(body);
   const ref = parseRef(body.ref);
   if (!ref || !existsSync(join(ROOT, ref.rel))) return { error: 'Choose a lesson first.' };
   const ap = audioPaths(ref);
@@ -492,11 +524,11 @@ function startJob(action, body) {
   // process.execPath + a fixed script path + a validated id: no shell, so nothing is interpreted.
   const child = spawn(process.execPath, made.args, { cwd: ROOT, windowsHide: true, env: process.env });
   const add = (chunk) => { if (job.output.length < MAX_OUTPUT) job.output += chunk.toString('utf8'); };
-  if (action === 'export-video' || action === 'inspect-frame') job.cancel = () => child.stdin.write('cancel\n');
+  if (action === 'export-video' || action === 'inspect-frame' || action === 'export-film') job.cancel = () => child.stdin.write('cancel\n');
   child.stdin.on('error', () => { /* the command already ended */ });
   child.stdout.on('data', add);
   child.stderr.on('data', add);
-  const limit = action === 'export-video' ? 4 * 60 * 60 * 1000 : JOB_TIMEOUT_MS; // one browser capture per frame is slow
+  const limit = action === 'export-film' ? 24 * 60 * 60 * 1000 : action === 'export-video' ? 4 * 60 * 60 * 1000 : JOB_TIMEOUT_MS; // a film's state is on disk: a timeout only pauses it // one browser capture per frame is slow
   const timer = setTimeout(() => { child.kill(); finish(124, `Stopped: the command ran for more than ${limit / 60_000} minutes.`); }, limit);
   child.on('error', (error) => finish(2, `Could not start: ${error.message}`));
   child.on('close', (code) => {
@@ -593,6 +625,7 @@ function aboutMeta() {
 
 function allowedStatic(pathname) {
   if (SITE_FILE.test(pathname)) return pathname.slice(1);
+  if (/^\/apps\/site\/samples\/mode-(?:2d|3d)\.jpg$/.test(pathname)) return pathname.slice(1); // real frames shown on the Stage 2 kind cards
   if (pathname === '/node_modules/katex/dist/katex.mjs') return pathname.slice(1);
   // Loaded only by lessons that declare physics (ADR 0120) or compressed models (ADR 0113).
   if (['/node_modules/@dimforge/rapier3d-deterministic-compat/dist/rapier.mjs', '/node_modules/meshoptimizer/meshopt_decoder.module.js'].includes(pathname)) return pathname.slice(1);
@@ -801,6 +834,15 @@ const server = createServer(async (req, res) => {
       if (pathname === '/api/image-asset') {
         const path = /^[0-9a-f]{64}$/.test(q('sha')) ? findAsset(q('sha')) : null;
         return path ? send(res, 200, readFileSync(path), 'application/octet-stream') : fail(res, 404, 'unknown image asset');
+      }
+      if (pathname === '/api/film-status') { // read-only: per-part state of a film (survives a restart; the job output does not)
+        const id = q('id');
+        if (!/^[a-z0-9][a-z0-9-]{0,60}$/i.test(id)) return fail(res, 400, 'bad film id');
+        const read = (n) => { try { return JSON.parse(readFileSync(join(ROOT, 'local/film', id, n), 'utf8')); } catch { return null; } };
+        const spec = read('spec.json'), state = read('state.json');
+        if (!spec) return send(res, 200, { none: true });
+        const parts = spec.sequences.map((x) => { const r = state?.sequences?.[x.id]; return { id: x.id, label: x.label, seconds: x.seconds, state: r?.state ?? 'pending', attempts: r?.attempts ?? 0, error: r?.error ?? null, renderSeconds: r?.renderSeconds ?? null }; });
+        return send(res, 200, { filmId: id, title: spec.title, parts, warnings: state?.warnings ?? [], assembled: state?.assembled ? { file: state.assembled.file.slice('local/video/'.length), seconds: state.assembled.seconds, audio: state.assembled.audio } : null });
       }
       if (pathname === '/api/job') {
         const job = jobs.get(q('id'));

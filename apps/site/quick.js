@@ -63,7 +63,9 @@ export function viewQuick({ cat, go, announce }) {
     3: { noun: 'scene plan', helper: 'Describe the order of events and what viewers should see.', ideas: SCENE_IDEAS, label: 'Your scene instructions', required: false, confirm: 'Make my video', check: 'Check and preview scenes', result: 'Here is your scene plan' },
     4: { noun: 'change', helper: 'Pick the part to change and say what you want. Only changes Vession can check are used.', ideas: CHANGE_IDEAS, label: 'Your change instructions', required: true, confirm: 'Use this change', check: 'Check and preview change', result: 'Here is your change' },
   };
-  const first = Number(params.get('stage')) === 4 ? 4 : (prog.active >= 1 && prog.active <= 3 ? prog.active : 1);
+  // the stage is part of the address, so reload, Back and a shared link return to the same stage (never past the stages already open)
+  const asked = Number(params.get('stage')), furthest = Math.min(4, Math.max(1, prog.active || 1));
+  const first = asked === 4 ? 4 : asked >= 1 && asked <= 3 ? Math.min(asked, Math.max(furthest, 1)) : (prog.active >= 1 && prog.active <= 3 ? prog.active : 1);
   const enter = (n) => (meta.stages[n] || (n === 1 && project.script.trim()) || (n === 3 && typeof J !== 'undefined' && J.derived2DCurrent()) ? 'result' : 'question');
   let stage = first; let view = first === 4 ? 'question' : enter(first);
   const notes = { 1: '', 2: '', 3: '', 4: '', ...prog.notes }; const exch = {}; let pending = null; let sceneFor = null;
@@ -104,12 +106,14 @@ export function viewQuick({ cat, go, announce }) {
     saveMeta();
     go(`/create/video?id=${encodeURIComponent(project.id)}&step=${step}${extra}`);
   };
-  const goTo = (n) => { stage = n; prog = { ...prog, active: n }; saveProg(); pending = null; view = enter(n); errors.replaceChildren(); draw(); };
+  const stageUrl = (n) => { const u = new window.URL(window.location.href); u.searchParams.set('id', project.id); u.searchParams.set('stage', String(n)); return `${u.pathname}${u.search}`; };
+  const goTo = (n, { push = true } = {}) => { stage = n; prog = { ...prog, active: n }; saveProg(); pending = null; view = enter(n); errors.replaceChildren(); if (push && n !== 4) { try { window.history.pushState({ stage: n }, '', stageUrl(n)); } catch { /* address is optional */ } } draw(); };
+  window.addEventListener('popstate', () => { const n = Number(new URLSearchParams(window.location.search).get('stage')); if (n >= 1 && n <= 3 && n !== stage && body.isConnected) goTo(n, { push: false }); });
   // Unified journey (journey.js): Stage 1 develops ONE structured story on the server; the route chosen in Stage 2 decides who makes the
   // video. Native 2D derives this Create project from the story and then uses the steps below unchanged. An older draft without a
   // story keeps opening and working as before ("legacy").
   let legacy = !loadRecord(project.id).storyId && !!project.script.trim() && params.get('story') !== '1';
-  const J = createJourney({ project: () => project, purpose, cat, ideas: IDEAS[cat] ?? IDEAS.education, go, redraw: () => draw(), goStage: (n) => goTo(n), toVideo, say,
+  const J = createJourney({ project: () => project, looks: () => looksFor(project.templateId).filter((l) => l.ready), purpose, cat, ideas: IDEAS[cat] ?? IDEAS.education, go, redraw: () => draw(), goStage: (n) => goTo(n), toVideo, say,
     legacy: () => { legacy = true; view = 'result'; draw(); },
     // the accepted story's title and words become this draft's, so it is saved, listed in My videos and found again after a reload
     shell: (title, script) => { if (script.trim() && script !== project.script) update({ title: title || project.title, script, originalScript: project.originalScript || script, blocks: reblock(script, project.blocks) }); if (!saved) { const why = store.save(project); saved = !why; } remember(cat, project.id); saveMeta(); },
@@ -137,7 +141,7 @@ export function viewQuick({ cat, go, announce }) {
   const ai = {
     1: { prompt: (note) => buildStoryPrompt(project, note), check: (t) => checkStoryReply(project, t), apply: (r) => commit(1, { ...r.patch, originalScript: r.patch.script, blocks: reblock(r.patch.script, project.blocks) }, { source: 'ai', summary: r.summary, fields: r.fields }),
       sample: () => sampleAnswer(1, project, { example: { title: purpose.exampleTitle, text: purpose.example } }) },
-    2: { prompt: (note) => withNote(buildLookPrompt(project), note), check: (t) => checkLookReply(project, t), apply: (r) => commit(2, r.patch, { source: 'ai', summary: r.summary, fields: r.fields }), sample: () => sampleAnswer(2, project) },
+    2: { prompt: (note) => withNote(buildLookPrompt(project, J.lookContext()), note), check: (t) => checkLookReply(project, t, J.lookContext()), apply: (r) => commit(2, r.patch, { source: 'ai', summary: r.summary, fields: r.fields }), sample: () => sampleAnswer(2, project, { ctx: J.lookContext() }) },
     3: { prompt: (note) => withNote(buildScenesPrompt(project), note), check: (t) => checkScenesReply(project, t), apply: (r) => commit(3, r.patch, { source: 'ai', summary: r.summary, fields: r.fields }), sample: () => sampleAnswer(3, project) },
     4: { prompt: (note) => buildReviewPrompt(project, sceneFor ?? project.scenes[0]?.id, note), check: (t) => checkReviewReply(project, sceneFor ?? project.scenes[0]?.id, t), apply: (r) => commit(4, r.patch, { source: 'ai', summary: r.summary, fields: r.fields }),
       sample: () => sampleAnswer(4, project, { sceneId: sceneFor ?? project.scenes[0]?.id }) },
@@ -283,8 +287,11 @@ export function viewQuick({ cat, go, announce }) {
     const own = journeyNodes();
     const native = own && !(stage === 2 && own.length === 1) ? null : view === 'done' ? doneView() : view === 'exchange' ? exchangeView(stage) : view === 'result' ? resultView(stage) : questionView(stage);
     const nodes = own && native ? [...own, ...native] : own ?? native;
-    body.replaceChildren(progress(), errors, h('section', { 'aria-labelledby': 'stage-h' }, nodes), status);
+    // an older draft (written before the story step) keeps working; one button brings its words into the four-step workflow, nothing is lost
+    const migrate = legacy && view !== 'done' ? h('div', { class: 'note' }, h('p', { text: 'This draft was made with the earlier steps. You can keep working as before, or bring it into the new four-step workflow: your words become the start of the story.' }), h('button', { class: 'btn', type: 'button', id: 'migrate', onclick: () => { legacy = false; stage = 1; view = 'question'; prog = { ...prog, active: 1 }; saveProg(); draw(); } }, 'Bring it into the new workflow')) : null;
+    body.replaceChildren(progress(), ...(migrate ? [migrate] : []), errors, h('section', { 'aria-labelledby': 'stage-h' }, nodes), status);
   }
+  if (stage <= 3) { try { window.history.replaceState({ stage }, '', stageUrl(stage)); } catch { /* optional */ } }
   draw();
   return h('div', { class: 'page' }, h('div', { class: 'wrap quick' }, purpose.limit ? h('p', { class: 'note warn', text: purpose.limit }) : null, body));
 }

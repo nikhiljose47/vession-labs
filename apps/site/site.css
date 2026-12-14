@@ -302,3 +302,12 @@ fieldset.plain { border: 0; padding: 0; margin: 0; min-width: 0; } fieldset.plai
 .quick .stack .btn.link{align-self:center}
 .quick textarea{width:100%}
 .quick .mode-line{margin:12px 0 0;color:#333;font-size:1rem}.quick .mode-line .btn.link{display:inline-flex;align-items:center}
+
+/* Stage 2: the three kinds of picture as visual cards (2D, 2.5D, 3D) */
+.kind-card { display: grid; grid-template-columns: minmax(0, 240px) minmax(0, 1fr); gap: 1rem; padding: 1rem; margin: 0 0 .75rem; border: 1px solid var(--line, #d0d0d0); border-radius: 12px; background: var(--card, #fff); }
+.kind-card img, .kind-card .kind-none { width: 100%; height: auto; aspect-ratio: 16 / 9; object-fit: cover; border-radius: 8px; background: #eee; display: grid; place-items: center; color: #555; }
+.kind-card h2 { margin: 0 0 .25rem; font-size: 1.25rem; }
+.kind-card.muted { opacity: .75; }
+.kind-card label { display: block; margin: .4rem 0; }
+@media (max-width: 560px) { .kind-card { grid-template-columns: 1fr; } }
+.kind-card label span small { display: block; font-size: .85rem; margin-top: .15rem; }

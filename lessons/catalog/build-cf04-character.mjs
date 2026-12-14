@@ -19,7 +19,9 @@ import { root } from './cf03-film.mjs';
 
 const [pack, outName = 'quat-female', sex = 'female', hairFile = 'Hair_Buns'] = process.argv.slice(2);
 const io = new NodeIO().registerExtensions(ALL_EXTENSIONS);
-const BASE = join(pack, 'Base Characters', 'Godot - UE', `Superhero_${sex === 'male' ? 'Male' : 'Female'}_FullBody.gltf`);
+// `pack` may also be a dressed UBC humanoid .glb (local/assets-prepared/character-ubc-female-dressed, CC0 Quaternius outfit already on the 65-joint skeleton): then the clothing and hair it carries are kept and no hair is added (hair file 'none')
+const DRESSED = pack.toLowerCase().endsWith('.glb');
+const BASE = DRESSED ? pack : join(pack, 'Base Characters', 'Godot - UE', `Superhero_${sex === 'male' ? 'Male' : 'Female'}_FullBody.gltf`);
 const HAIR = join(pack, 'Hairstyles', 'Origin at 0', 'glTF (Godot)', `${hairFile}.gltf`);
 
 const NAMES = { pelvis: 'J_Bip_C_Hips', spine_01: 'J_Bip_C_Spine', spine_02: 'J_Bip_C_Chest', spine_03: 'J_Bip_C_UpperChest', neck_01: 'J_Bip_C_Neck', Head: 'J_Bip_C_Head' };
@@ -122,8 +124,7 @@ for (const n of nodes) {
 
 // 4. hair: skinned rigidly to the head joint in rest world space (like Maya's Hair001), so raw vertex bounds equal placed
 // bounds: the composer measures raw POSITION bounds, the renderer measures placed ones, and they must agree
-const hairDoc = await io.read(HAIR);
-mergeDocuments(doc, hairDoc);
+if (!DRESSED) mergeDocuments(doc, await io.read(HAIR)); // a dressed base already carries its hair
 const head = J('J_Bip_C_Head');
 const skin = rootNode.listSkins()[0], headIdx = skin.listJoints().indexOf(head);
 const hairNodes = rootNode.listNodes().filter((n) => n.getName() === hairFile && n.getMesh() && !n.getSkin());
@@ -154,5 +155,5 @@ const glb = await io.writeBinary(doc);
 const sha = createHash('sha256').update(glb).digest('hex');
 mkdirSync(root('local/cf03/assets'), { recursive: true }); mkdirSync(root('local/cf04/assets'), { recursive: true });
 writeFileSync(root(`local/cf03/assets/${sha}`), glb);
-writeFileSync(root(`local/cf04/assets/${outName}.json`), JSON.stringify({ sha256: sha, sizeBytes: glb.length, name: outName, source: 'Quaternius Universal Base Characters (Standard), CC0 1.0', pack: 'https://quaternius.itch.io/universal-base-characters', ratio, joints: nodes.length }, null, 1));
+writeFileSync(root(`local/cf04/assets/${outName}.json`), JSON.stringify({ sha256: sha, sizeBytes: glb.length, name: outName, source: 'Quaternius Universal Base Characters (Standard), CC0 1.0', pack: 'https://quaternius.itch.io/universal-base-characters', ...(DRESSED ? { dressed: true, outfit: { name: 'Female_Peasant', licence: 'CC0-1.0', author: 'Quaternius', page: 'https://quaternius.itch.io/modular-character-outfits-fantasy', via: 'local/assets-prepared/character-ubc-female-dressed (tools/assets/build-character-family.mjs)' } } : { dressed: false }), ratio, joints: nodes.length }, null, 1));
 console.log('written', outName, sha, glb.length, 'bytes');

@@ -17,7 +17,8 @@ export const CHARACTER_SECONDS = Object.freeze([20, 230]);
 const PI = Math.PI;
 // Priya is the Quaternius-based second character once it has been built (build-cf04-character.mjs writes local/cf04/assets/priya.json);
 // until then the CF03.5 recolour variant is used and the catalogue entry says so.
-const distinct = (() => { try { return JSON.parse(readFileSync(new URL('../../local/cf04/assets/priya.json', import.meta.url), 'utf8')).sha256; } catch { return null; } })();
+// only a DRESSED build is accepted: the undressed Quaternius base body is never offered, Create falls back to the clothed CF03.5 variant
+const distinct = (() => { try { const j = JSON.parse(readFileSync(new URL('../../local/cf04/assets/priya.json', import.meta.url), 'utf8')); return j.dressed === true ? j.sha256 : null; } catch { return null; } })();
 export const PRIYA_IS_DISTINCT = Boolean(distinct);
 /** The rig digest the baker uses per character (also read by Create's capability report, so both agree). */
 export const SHAS = Object.freeze({ maya: MAYA_SHA, priya: distinct ?? PRIYA_SHA });

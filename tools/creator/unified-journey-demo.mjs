@@ -92,7 +92,7 @@ try {
     await until(`location.pathname.startsWith('/create/video')`, 'video page', 30_000).catch(() => {});
     const before = await proj();
     // upstream change: edit the words of story scene 3 only, then re-derive
-    await browser.navigate(`${origin}/create/education?id=${before.id}`);
+    await browser.navigate(`${origin}/create/education?id=${before.id}&stage=1`);
     await until(`!!document.querySelector('#use-1')`, 'story again');
     await read(`document.querySelectorAll('details')[1] && [...document.querySelectorAll('details')].forEach((d) => d.open = true)`);
     await type('#say-sc-sum', 'Water, light and good soil: give a seed all three and it grows.');

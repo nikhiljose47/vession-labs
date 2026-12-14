@@ -6,6 +6,8 @@ import { planProblems } from './storyboard.mjs';
 import { h } from './ui.js';
 import { savePanel } from './reuse.js';
 import { PURPOSE_CARDS } from './purposes.mjs';
+import { STATE_TEXT, filmIdOf, makeFilm, planParts } from './film.js';
+import { loadRecord } from './journey.js';
 
 const KEY = 'vession.create.exports.v1';
 const memory = (() => { try { return JSON.parse(window.sessionStorage.getItem(KEY) ?? '{}'); } catch { return {}; } })(); // project id -> {job, revision, file}
@@ -43,6 +45,28 @@ export function videoStep(ctx) {
       frameOut.replaceChildren(h('img', { alt: `Professional frame of scene ${Number(sceneSel.value) + 1}, middle moment`, style: 'max-width:100%', src: URL.createObjectURL(new Blob([bytes], { type: 'image/png' })) }), h('p', { class: 'note', text: 'One frame from the professional renderer. Sound and on-screen text are not shown. Change the scene wording or look, then check again.' }));
     } catch (e) { frameOut.replaceChildren(h('p', { class: 'note bad', text: e.message })); }
   } }, 'Check one frame'), frameOut);
+  // A long story (more than one 2D video can hold) is made in parts behind this same button: saved state, resume, one part again, simple progress.
+  const rec = loadRecord(project.id), film = rec.film === true && Boolean(rec.storyId);
+  const partsBox = h('div', { class: 'film-parts', role: 'status', 'aria-live': 'polite' });
+  const bar = h('progress', { max: '100', value: '0', hidden: true, 'aria-label': 'Progress of your film' });
+  let filmRunning = false;
+  const showParts = (parts = [], warnings = []) => partsBox.replaceChildren(
+    h('ol', { class: 'scene-list' }, parts.map((p) => h('li', {}, `${p.label} · ${Math.round(p.seconds)} s · ${STATE_TEXT[p.state] ?? p.state}`, p.error ? h('span', { class: 'note bad', text: ` ${p.error}` }) : null,
+      !filmRunning && (p.state === 'done' || p.state === 'failed') ? h('button', { class: 'btn sm', type: 'button', id: `again-${p.id}`, onclick: () => startFilm([p.id]) }, 'Make this part again') : null))),
+    ...(warnings.length ? [h('ul', { class: 'list' }, warnings.map((t) => h('li', { class: 'note warn', text: t })))] : []));
+  async function startFilm(redo = []) {
+    errors.replaceChildren(); buttons.replaceChildren(h('button', { class: 'btn', type: 'button', id: 'cancel-film', onclick: () => api('/api/cancel', {}).catch(() => {}) }, 'Pause')); heading.textContent = 'Your film is being made';
+    filmRunning = true; bar.hidden = false;
+    try {
+      const story = await api(`/api/c35/state?id=${encodeURIComponent(rec.storyId)}`);
+      const res = await makeFilm({ story, base: ctx.project(), redo, settings: { resolution: quality.value, aspect: project.aspect, fps: '30', ...(quality.value === '720p' ? { preset: 'preview' } : {}) },
+        on: (u) => { state.textContent = u.text; bar.value = String(u.percent ?? 0); showParts(u.parts ?? planParts(story).map((p) => ({ ...p, state: 'pending' })), u.warnings ?? []); } });
+      filmRunning = false; bar.hidden = true; showParts(res.parts, res.warnings);
+      if (res.ok) { memory[project.id] = { revision: ctx.project().revision, file: res.file }; remember(); player.replaceChildren(); }
+      else errors.replaceChildren(h('p', { class: 'note bad', text: `Not finished: ${res.error} Your finished parts are kept; press Make my video to continue.` }));
+    } catch (error) { filmRunning = false; bar.hidden = true; errors.replaceChildren(h('p', { class: 'note bad', text: `We couldn’t make your film. ${error.message}` })); }
+    idle();
+  }
   const player = h('div', { class: 'made' });
   const showPlayer = async (file) => {
     try {
@@ -91,6 +115,7 @@ export function videoStep(ctx) {
   }
 
   async function start() {
+    if (film) return startFilm();
     errors.replaceChildren(); state.textContent = 'Preparing…'; buttons.replaceChildren();
     try {
       const made = await compiled(ctx);
@@ -106,11 +131,12 @@ export function videoStep(ctx) {
     window.history.replaceState({}, '', ctx.url(project.id, 5)); setTimeout(start, 0);
   }
   const seconds = Math.round(project.scenes.reduce((n, s) => n + s.durationMs, 0) / 1000);
+  if (film) api(`/api/film-status?id=${filmIdOf(rec.storyId)}`).then((st) => { if (st?.parts) showParts(st.parts, st.warnings); }).catch(() => {});
   return [heading, player, preview.node, backendRow, frameRow,
-    h('ul', { class: 'list' }, [`Format: ${project.aspect === '9:16' ? 'vertical 9:16' : 'wide 16:9'} MP4`, `Length: about ${seconds} s`, 'Sound: no sound in this video. It uses on-screen text.'].map((t) => h('li', { text: t }))),
+    h('ul', { class: 'list' }, [`Format: ${project.aspect === '9:16' ? 'vertical 9:16' : 'wide 16:9'} MP4`, `Length: about ${film ? 'the whole story, made in parts' : `${seconds} s`}`, 'Sound: no sound in this video. It uses on-screen text.'].map((t) => h('li', { text: t }))),
     planProblems(project).map((t) => h('p', { class: 'note warn', text: t })),
     h('p', { class: 'small', text: 'Watch the whole preview and check every fact before you publish. Your video is made on this computer.' }),
-    h('label', { for: 'quality', text: 'Quality' }), quality, h('p', { class: 'small', text: 'High quality takes longer to make.' }), state, errors, buttons,
+    h('label', { for: 'quality', text: 'Quality' }), quality, h('p', { class: 'small', text: 'High quality takes longer to make.' }), state, bar, partsBox, errors, buttons,
     savePanel(ctx),
     h('div', { class: 'actions' }, h('a', { class: 'btn', href: ctx.url(project.id, 4), text: 'Back' }), h('a', { class: 'btn', href: '/create/video', text: 'My videos' }))];
 }

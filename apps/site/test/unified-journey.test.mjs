@@ -1,3 +1,4 @@
+/* global URL, process */
 // Unified Create journey: the structured story on the CF03.5 production, its compatibility with older productions, honest length
 // handling, and the adapters from one accepted story to native 2D and to a 3D object production.
 import { rmSync } from 'node:fs';
@@ -30,7 +31,7 @@ describe('unified Story stage on the CF03.5 production', () => {
     expect(b.brief.original).toBe(idea);
     expect(b.brief.requestedSeconds).toBe(600);
     expect(b.brief.seconds).toBe(600);
-    expect(unifiedBrief({ original: idea, requestedSeconds: 5000 }).error).toMatch(/up to 20 minutes/);
+    expect(unifiedBrief({ original: idea, requestedSeconds: 5000 }).error).toMatch(/up to 60 minutes/);
     expect(unifiedBrief({ original: idea, requestedSeconds: 5 }).error).toMatch(/at least 10/);
     expect(unifiedBrief({ original: ' ', requestedSeconds: 60 }).error).toMatch(/idea/);
   });
@@ -178,6 +179,6 @@ describe('story adapters', () => {
     expect(e.reasons.join(' ')).toMatch(/57 s/);
     expect(e.reasons.join(' ')).toMatch(/caption/);
     expect(blenderEligibility({ ...p, scenes: [{ ...p.scenes[0], shots: p.scenes[0].shots.map((h) => ({ ...h, text: undefined })) }] }, be).ok).toBe(true);
-    expect(LIMITS.planSeconds).toBe(1200);
+    expect(LIMITS.planSeconds).toBe(3600);
   });
 });

@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+/* global structuredClone */
 // Proof of the ONE Create journey in a real browser (Chrome/Edge via CDP), from the normal nine-purpose page:
 //   2d       Education: idea -> structured story (labelled FIXTURE reply) -> Illustrated 2D -> look -> scenes -> real MP4 (native)
 //   object   Product demo: idea -> story -> 3D object route -> approved pinned spacer -> shots -> preview -> camera edit + undo
@@ -28,7 +29,6 @@ const click = async (s, timeout) => { await until(`!!document.querySelector(${q(
 const type = async (s, text) => { await until(`!!document.querySelector(${q(s)})`, s); await read(`(() => { const t = document.querySelector(${q(s)}); t.value = ${q(text)}; t.dispatchEvent(new Event('input')); t.dispatchEvent(new Event('change')); })()`); };
 const choose = async (s, value) => { await until(`!!document.querySelector(${q(s)})`, s); await read(`(() => { const t = document.querySelector(${q(s)}); t.value = ${q(value)}; t.dispatchEvent(new Event('change')); })()`); };
 const text = () => read(`document.querySelector('main')?.innerText ?? ''`);
-const token = () => read(`document.querySelector('meta[name="vession-api-token"]').content`);
 const apiGet = (path) => read(`fetch(${q(path)}, { headers: { 'x-console-token': document.querySelector('meta[name="vession-api-token"]').content } }).then((r) => r.json())`);
 const record = existsSync(`${out}/record.json`) ? JSON.parse(readFileSync(`${out}/record.json`, 'utf8')) : {};
 const saveRecord = () => writeFileSync(`${out}/record.json`, JSON.stringify(record, null, 1));
@@ -114,7 +114,7 @@ try {
   }
 
   if (want.has('object')) {
-    const r = result.object = {}; const rec = record.object = {};
+    result.object = {}; const rec = record.object = {};
     await start('industrial', 'Show our M10 flanged spacer to a new technician: what it is, where the flange sits and why the bore matters.', 26, { fictional: false });
     const ex = await pasteStory(() => ({ title: 'The M10 flanged spacer', logline: 'A close look at one small part: its flange and its bore.', objective: 'A new technician can recognise the spacer and name its flange and bore.', synopsis: 'Three short shots of the part.', script: 'This is an M10 flanged spacer. The wide flange is the part that rests against the surface. The bore in the middle lets an M10 bolt pass through.',
       characters: [], locations: [{ id: 'bench', name: 'Inspection bench', description: 'plain grey surface' }], beats: [], claims: [{ text: 'The bore lets an M10 bolt pass through.', source: 'asset name object-flanged-spacer-m10', status: 'needs-verification' }],
@@ -161,7 +161,7 @@ try {
   if (want.has('rocket')) {
     const r = result.rocket = {};
     await start('storytelling', 'In a small village, a girl and her grandfather build a toy rocket from scrap. After two failed tries in the paddy field, it finally flies at the village fair while the whole village cheers. A friendly robot helps carry the parts.', 600, { fictional: true });
-    const ex = await pasteStory(() => ({ title: 'The village rocket', logline: 'A girl and her grandfather build a rocket from scrap and learn that failing is part of flying.', objective: 'A warm story about persistence and family.', synopsis: 'Ten scenes across the village, the field and the fair.', script: 'Anu loved watching the sky.',
+    await pasteStory(() => ({ title: 'The village rocket', logline: 'A girl and her grandfather build a rocket from scrap and learn that failing is part of flying.', objective: 'A warm story about persistence and family.', synopsis: 'Ten scenes across the village, the field and the fair.', script: 'Anu loved watching the sky.',
       characters: [{ id: 'anu', name: 'Anu', role: 'girl, inventor', identity: 'ten years old, red scarf, curious' }, { id: 'thatha', name: 'Thatha', role: 'grandfather', identity: 'white beard, walking stick, patient' }, { id: 'bolt', name: 'Bolt', role: 'robot helper', identity: 'small round robot with one blue eye' }],
       locations: [{ id: 'workshop', name: 'Thatha’s workshop', description: 'shed full of scrap' }, { id: 'paddy', name: 'Paddy field', description: 'flooded green field' }, { id: 'fair', name: 'Village fair', description: 'stalls, lights, crowd' }, { id: 'lane', name: 'Village lane', description: 'mud lane between houses' }],
       beats: ['dream', 'build', 'fail', 'fail', 'fly'],
@@ -223,6 +223,50 @@ try {
     r.job = await apiGet(`/api/c04/status?id=${encodeURIComponent(await read(`JSON.parse(localStorage.getItem('vession.journey.v1.' + localStorage.getItem('vession.quick.last.storytelling')) ?? '{}').storyId ?? ''`))}`);
     await shot('char-6-video'); saveRecord();
     if (!r.job?.ok || !r.job?.video) throw new Error(`character video not made: ${JSON.stringify(r.job?.diagnostics ?? r.job?.error)}`);
+  }
+  if (want.has('long15')) {
+    // a 15-minute story plan through the journey: outline, then one part per sequence (five by the assistant exchange, one by Vession's suggestion),
+    // the honest route limits, and a representative section made through the explicit 2D "first part" offer. Replies are FIXTURES.
+    const r = record.long15 = {};
+    await start('storytelling', 'A girl in a fishing village builds a water rocket with her grandfather for the fair.', 900, { fictional: true });
+    const PL = ['harbour', 'market', 'workshop', 'hill', 'school', 'river'];
+    const line = (i) => ['Anu checks the notebook again and counts the parts.', 'Ravi points to the clouds and says to wait for the wind.', 'Mira tightens the last bolt and wipes her hands.', 'The village children gather and whisper about the rocket.', 'A gust lifts the paper wings and everyone holds their breath.', 'Mr Das asks why the bottle needs water as well as air.'][i % 6];
+    const ex = await pasteStory(() => ({ title: 'The Paper Rocket of Kallur', logline: 'A girl and her grandfather build a water rocket for the village fair.', objective: 'Patience, teamwork and why a water rocket flies.',
+      synopsis: 'Anu plans, builds, fails, learns and launches.', script: 'A treatment: Anu plans, builds, fails, learns and launches; the scene words come in the parts.',
+      characters: [{ id: 'anu', name: 'Anu', role: 'a girl of twelve', identity: 'red scarf, quick, curious' }, { id: 'ravi', name: 'Ravi', role: 'her grandfather', identity: 'white beard, slow and kind' }, { id: 'mira', name: 'Mira', role: 'a mechanic', identity: 'blue overalls' }],
+      locations: PL.map((id) => ({ id, name: `The ${id}`, description: `the village ${id}` })), beats: ['plan', 'build', 'fail', 'learn', 'launch'], claims: [],
+      sequences: Array.from({ length: 6 }, (_, k) => ({ id: `seq-${k + 1}`, goal: ['The idea', 'Gathering parts', 'The first build', 'The failure', 'Learning why', 'The launch'][k], transition: k ? 'cut' : '',
+        scenes: Array.from({ length: 5 }, (_, j) => { const n = k * 5 + j; return { id: `sc-${n + 1}`, purpose: line(n).replace('.', ''), seconds: 30, location: PL[n % 6], participants: n % 2 ? ['anu', 'ravi'] : ['anu', 'mira'] }; }) })) }));
+    r.outlinePromptMentionsParts = ex.prompt.includes('PLANNED IN PARTS'); r.promptHasLimits = ex.prompt.includes('FIELD LIMITS');
+    await until(`!!document.querySelector('#accept')`, 'outline preview'); await click('#accept');
+    await until(`!!document.querySelector('#part-ai')`, 'parts panel'); await shot('long-1-outline');
+    r.parts = [];
+    for (let k = 0; k < 6; k++) {
+      if (k === 3) { await click('#part-local'); await until(`document.querySelector('main').innerText.includes('${k + 1} of 6 have their words')`, 'local part'); r.parts.push('suggestion'); continue; }
+      await click('#part-ai'); await until(`!!document.querySelector('#reply')`, `part ${k + 1} exchange`);
+      const prompt = await read(`document.querySelector('pre.out').textContent`);
+      const shape = JSON.parse(prompt.slice(prompt.indexOf('REPLY SHAPE:') + 12));
+      const seq = shape.proposals[0].sequence;
+      seq.scenes = seq.scenes.map((x, j) => ({ id: x.id, events: [line(k * 5 + j)], narration: `${line(k * 5 + j)} ${line(k * 5 + j + 1)} ${line(k * 5 + j + 2)}`.repeat(3).trim(), caption: line(k * 5 + j).slice(0, 40), entry: { notebook: 'held by anu' }, exit: { notebook: 'held by anu' }, continuity: ['Anu wears the red scarf'] }));
+      if (k === 1) { // one over-long field first: refused exactly, correction offered, earlier parts kept
+        const bad = structuredClone(shape); bad.proposals[0].sequence = structuredClone(seq); bad.proposals[0].sequence.scenes[0].narration = 'word '.repeat(700);
+        await type('#reply', JSON.stringify(bad)); await click('#check'); await until(`!!document.querySelector('.note.bad')`, 'part refused');
+        r.refused = await read(`[...document.querySelectorAll('details[open] li')].map((l) => l.textContent)`); r.correctionOffered = await read(`!!document.querySelector('#copy-fix')`); await shot('long-2-refused');
+      }
+      await type('#reply', JSON.stringify(shape)); await click('#check'); await until(`!!document.querySelector('#accept')`, `part ${k + 1} ok`); await click('#accept');
+      await until(`document.querySelector('main').innerText.includes('${k + 1} of 6 have their words') || document.querySelector('main').innerText.includes('All 6 parts')`, `part ${k + 1} kept`); r.parts.push('assistant');
+    }
+    await shot('long-3-parts-done'); r.story = (await text()).slice(0, 900);
+    await click('#use-1'); await until(`!!document.querySelector('input[name=route]')`, 'long routes'); await shot('long-4-routes');
+    r.routes = await read(`[...document.querySelectorAll('input[name=route]')].map((i) => ({ value: i.value, disabled: i.disabled, label: i.closest('label').innerText.split(String.fromCharCode(10)).slice(0, 2).join(' | ') }))`);
+    await click('input[name=route][value=native2d]'); await until(`!!document.querySelector('#accept-part')`, 'shorter part offer');
+    r.offer = await read(`document.querySelector('main .note.warn').innerText`);
+    await click('#accept-part'); await until(`!!document.querySelector('#change-route')`, 'part derived'); await shot('long-5-part');
+    await click('#recommended-look'); await until(`!!document.querySelector('.scene-list')`, 'part scenes');
+    await click('#use-3'); const t0 = Date.now();
+    await until(`!!document.querySelector('.made video')`, 'part video', 1_800_000);
+    r.video = await read(`(async () => { const v = document.querySelector('.made video'); await new Promise((r) => (v.readyState >= 1 ? r() : v.addEventListener('loadedmetadata', r))); return { duration: v.duration, width: v.videoWidth, height: v.videoHeight }; })()`);
+    r.wallSeconds = Math.round((Date.now() - t0) / 1000); await shot('long-6-video'); saveRecord();
   }
   if (want.has('ui')) {
     const r = record.ui = {};

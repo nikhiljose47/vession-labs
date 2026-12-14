@@ -8,7 +8,7 @@ import { spawn } from 'node:child_process';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { BrowserSession, findBrowser } from '../caretaker/dist/cdp.js';
 
-const port = 4394; const origin = `http://127.0.0.1:${port}`; const out = 'local/creator/ux';
+const port = 4394; const origin = `http://127.0.0.1:${port}`; const out = 'local/creator/ux-v21';
 mkdirSync(out, { recursive: true });
 const delay = (ms) => new Promise((r) => setTimeout(r, ms));
 const server = spawn(process.execPath, ['apps/console/server.mjs'], { env: { ...process.env, VESSION_CONSOLE_PORT: String(port) }, stdio: 'ignore', windowsHide: true });
@@ -38,24 +38,24 @@ try {
   await click('a[href="/create/education"]');
   await until(`!!document.querySelector('#prepare')`, 'journey page');
   result.start = await read(`({ h1: document.querySelector('main h1')?.textContent, ideas: document.querySelectorAll('.chip').length, how: document.querySelectorAll('[name^=how]').length, details: document.querySelectorAll('details.directed').length, progress: document.querySelector('#progress')?.textContent, replyBox: !!document.querySelector('#reply') })`);
-  assert.equal(result.start.h1, 'What would you like your video to teach?'); assert.equal(result.start.ideas, 3); assert.equal(result.start.how, 0); assert.equal(result.start.replyBox, false); await shot('v2-01-story-question');
+  assert.equal(result.start.h1, 'What would you like your video to teach?'); assert.equal(result.start.ideas, 3); assert.equal(result.start.how, 0); assert.equal(await read(`document.querySelectorAll('.selected').length`), 0); assert.ok((await read(`document.querySelector('#progress').textContent`)).startsWith('Step 1 of 4 · 0 of 4 accepted')); assert.equal(result.start.replyBox, false); await shot('v21-01-story-question');
   // 1 Story: AI exchange (labelled fixture reply); an invalid answer is rejected first
   await click('#idea-1-0'); await click('#prepare'); await until(`!!document.querySelector('#reply')`, 'exchange');
   await read(`(() => { const t = document.querySelector('#reply'); t.value = 'not json'; t.dispatchEvent(new Event('input')); })()`); await click('#check');
-  await until(`!!document.querySelector('.note.bad')`, 'invalid rejected'); result.invalidRejected = true; await shot('v2-02-story-exchange');
+  await until(`!!document.querySelector('.note.bad')`, 'invalid rejected'); result.invalidRejected = true; await shot('v21-02-story-exchange');
   await paste(1, (a) => ({ ...a, title: 'How a bicycle works', script: 'A bicycle turns the push of your legs into motion. The pedals turn a chain. The chain turns the back wheel. The wheel pushes on the road, so the bicycle moves forward.' }), false);
-  await until(`!!document.querySelector('#use-1')`, 'story result'); await shot('v2-03-story-result'); await click('#use-1');
+  await until(`!!document.querySelector('#use-1')`, 'story result'); await shot('v21-03-story-result'); await click('#use-1');
   // 2 Appearance: local
-  await until(`document.querySelector('main h1')?.textContent.startsWith('How would you like')`, 'appearance'); await shot('v2-04-appearance'); await click('#recommended-look');
+  await until(`document.querySelector('main h1')?.textContent.startsWith('How would you like')`, 'appearance'); await shot('v21-04-appearance'); await click('#recommended-look');
   // 3 Scenes: local suggestion first
-  await until(`!!document.querySelector('#suggest-scenes')`, 'scenes'); await shot('v2-05-scenes'); await click('#suggest-scenes'); await until(`!!document.querySelector('.scene-list')`, 'scene result'); await shot('v2-06-scenes-result');
+  await until(`!!document.querySelector('#suggest-scenes')`, 'scenes'); await shot('v21-05-scenes'); await click('#suggest-scenes'); await until(`!!document.querySelector('.scene-list')`, 'scene result'); await shot('v21-06-scenes-result');
   // go back and change the story by hand: the local scene plan is kept (only AI-made work is marked Needs updating, covered by assist.test.mjs)
   await click('#stage-1'); await read(`(() => { const el = document.querySelector('#say'); el.value += ' That is how a bicycle works.'; el.dispatchEvent(new Event('input')); })()`);
   await click('#use-1'); await click('#use-2'); await until(`!!document.querySelector('.scene-list')`, 'scenes kept'); result.scenesKept = (await project()).scenes.length; assert.ok(result.scenesKept >= 2);
   // mixed: now my AI assistant edits two headlines
   await click('#edit-instructions'); const first = (await project()).scenes;
   await paste(3, edit({ [first[0].id]: 'Pedals turn the chain', [first[1].id]: 'The chain turns the wheel' }));
-  await until(`!!document.querySelector('#use-3')`, 'scenes AI result'); await shot('v2-08-scenes-ai-result');
+  await until(`!!document.querySelector('#use-3')`, 'scenes AI result'); await shot('v21-08-scenes-ai-result');
   // make: through the existing exporter
   const t0 = Date.now(); await click('#use-3');
   await until(`!!document.querySelector('.made video')`, 'finished video', 600_000);
@@ -65,7 +65,7 @@ try {
   assert.equal(result.video.heading, 'You made a video!'); assert.ok(result.video.duration > 3 && result.video.download);
   const final = await project(); assert.equal(final.scenes[0].onScreenText, 'Pedals turn the chain'); assert.equal(final.scenes[1].onScreenText, 'The chain turns the wheel');
   assert.ok(final.script.includes('That is how a bicycle works.') && final.title === 'How a bicycle works');
-  await shot('v2-09-review-video'); await click('a.btn[href*="stage=4"]'); await until(`document.querySelector('main h1')?.textContent === 'What would you like to change?'`, 'change question'); await shot('v2-10-change-question'); result.ok = true;
+  result.progressAfter = await read(`document.querySelector('#progress')?.textContent ?? null`); await shot('v21-09-review-video'); await click('a.btn[href*="stage=4"]'); await until(`document.querySelector('main h1')?.textContent === 'What would you like to change?'`, 'change question'); await shot('v21-10-change-question'); result.ok = true;
 } catch (error) { result.error = String(error.message ?? error).slice(0, 400); }
 finally { writeFileSync(`${out}/journey.json`, JSON.stringify(result, null, 2)); await browser.close().catch(() => {}); server.kill(); }
 console.log(JSON.stringify(result, null, 2)); process.exitCode = result.ok ? 0 : 1;

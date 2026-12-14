@@ -291,3 +291,14 @@ fieldset.plain { border: 0; padding: 0; margin: 0; min-width: 0; } fieldset.plai
 .quick input[type=text],.quick select{min-height:48px;font-size:1.125rem;width:100%}
 .quick .actions{display:flex;flex-wrap:wrap;gap:12px;justify-content:space-between}
 @media (max-width:640px){.quick .actions .btn{flex:1 1 100%}}
+
+/* Create UX V2.1: quiet single-column layout, one progress component */
+.quick{max-width:720px}
+.quick .pstages{display:flex;flex-wrap:wrap;gap:2px 18px;list-style:none;padding:0;margin:8px 0 0}
+.quick .step{min-height:44px;text-decoration:none;font-weight:500}.quick .step.active{font-weight:700;text-decoration:underline}.quick .step.pending{color:#555}.quick .step[aria-disabled=true]{opacity:.65}
+.quick .meta-row{justify-content:space-between;align-items:center;margin:0 0 8px;border-bottom:1px solid var(--line,#d9d4c8)}.quick .meta-row .progress{margin:0}
+.quick .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+.quick .stack{display:flex;flex-direction:column;align-items:stretch;gap:8px;margin-top:20px}.quick .stack .btn.primary.block{width:100%;min-height:52px}
+.quick .stack .btn.link{align-self:center}
+.quick textarea{width:100%}
+.quick .mode-line{margin:12px 0 0;color:#333;font-size:1rem}.quick .mode-line .btn.link{display:inline-flex;align-items:center}

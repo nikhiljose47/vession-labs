@@ -71,7 +71,7 @@ export function createJourney(ctx) {
     const need = () => { if (form.idea.trim().length < 10) { err('Tell us your idea in a sentence or two.'); idea.focus(); return false; } if (!(form.seconds >= 10 && form.seconds <= 1200)) { err('Choose a length between 10 seconds and 20 minutes.'); return false; } return true; };
     const startAI = () => need() && busy(async () => { await ensureStory(); const r = await c35('prompt', { stage: 1 }); if (!r.ok) throw new Error(r.reason); S.ex[1] = { prompt: r.text, reply: '' }; S.view1 = 'exchange'; keep({ form }); });
     const local = () => need() && busy(async () => { await ensureStory(); const r = await c35('local-story', {}); if (!r.ok) throw new Error((r.diagnostics ?? []).map((d) => d.message).join(' ') || r.reason); S.story = r.state; S.view1 = 'result'; keep({ form, storySource: 'local' }); });
-    return [h('h1', { id: 'stage-h', text: ctx.cat === 'education' ? 'What would you like to teach?' : 'What would you like your video to be about?' }),
+    return [h('h1', { id: 'stage-h', text: ctx.cat === 'education' ? 'What would you like to teach?' : 'What would you like to show?' }),
       h('p', { class: 'lead', text: 'Describe your idea. Vession keeps your words exactly as you wrote them and develops them into scenes you can check.' }),
       h('div', { class: 'suggest' }, h('h2', { class: 'mini', text: 'Suggestions' }), h('div', { class: 'row chips' }, ctx.ideas.map((t, i) => h('button', { class: 'btn chip', type: 'button', id: `idea-1-${i}`, onclick: () => { form.idea = form.idea.trim() ? `${form.idea.trimEnd()}\n${t}` : t; ctx.redraw(); } }, t)))),
       h('label', { for: 'idea', class: 'ask', text: 'Your idea' }), idea,
@@ -226,7 +226,7 @@ export function createJourney(ctx) {
   function objectScenes() {
     if (!S.caps) { caps().then(() => ctx.redraw()); return [h('p', { role: 'status', text: 'Loading…' })]; }
     const asset = assetOf(); const story = storyForAdapters();
-    if (!asset || rec.design?.confirmed === undefined) return [h('h1', { id: 'stage-h', text: 'What should happen in each part of your video?' }), h('p', { class: 'note warn', text: 'Choose the object and look first.' }), h('button', { class: 'btn', type: 'button', onclick: () => ctx.goStage(2) }, 'Back to appearance')];
+    if (!asset || rec.design?.confirmed === undefined) return [h('h1', { id: 'stage-h', text: 'What should happen in each scene?' }), h('p', { class: 'note warn', text: 'Choose the object and look first.' }), h('button', { class: 'btn', type: 'button', onclick: () => ctx.goStage(2) }, 'Back to appearance')];
     const stale = rec.plan && rec.plan.storyRevision !== story.revision;
     if (S.objView === 'exchange') {
       const ex = S.ex.obj ??= { prompt: buildObjectPlanPrompt(story, asset), reply: '' }; const instr = h('div', {});
@@ -240,7 +240,7 @@ export function createJourney(ctx) {
     const plan = rec.plan;
     const setScene = (i, k, v) => { const next = structuredClone(plan); next.scenes[i][k] = v; keep({ plan: next, built: null }); ctx.redraw(); };
     const sel = (idv, opts, value, on, label) => h('select', { id: idv, 'aria-label': label, onchange: (e) => on(e.target.value) }, Object.entries(opts).map(([v, t]) => h('option', { value: v, selected: v === value, text: t })));
-    return [h('h1', { id: 'stage-h', text: 'What should happen in each part of your video?' }),
+    return [h('h1', { id: 'stage-h', text: 'What should happen in each scene?' }),
       h('p', { class: 'lead', text: `Each scene of your story becomes a shot of ${asset.title}. Choose how it is seen.` }),
       stale ? h('p', { class: 'note warn', text: 'Needs updating: your story changed after these shots were planned. Plan them again; nothing was thrown away until you do.' }) : null,
       plan && !stale ? h('ol', { class: 'scene-list' }, plan.scenes.map((p, i) => { const s = story.scenes[i]; return h('li', {}, h('strong', { text: `Scene ${i + 1} · ${fmt(s.seconds)} · ` }), s.purpose,
@@ -271,7 +271,7 @@ export function createJourney(ctx) {
     if (!S.caps) { caps().then(() => ctx.redraw()); return [h('p', { role: 'status', text: 'Loading…' })]; }
     const host = h('div', { class: 'player-host', role: 'region', 'aria-label': 'Video preview' });
     const out = h('div', { role: 'status', 'aria-live': 'polite' });
-    if (!builtCurrent()) return [h('h1', { id: 'stage-h', text: 'Watch your video and make changes' }), h('p', { class: 'note warn', text: rec.built ? 'Your plan changed since the last preview. Make the preview again.' : 'There is no preview yet.' }), errorBox(), loading(),
+    if (!builtCurrent()) return [h('h1', { id: 'stage-h', text: 'Are you happy with your video?' }), h('p', { class: 'note warn', text: rec.built ? 'Your plan changed since the last preview. Make the preview again.' : 'There is no preview yet.' }), errorBox(), loading(),
       h('div', { class: 'actions' }, h('button', { class: 'btn', type: 'button', id: 'back', onclick: () => ctx.goStage(3) }, 'Back'), h('button', { class: 'btn primary', type: 'button', id: 'rebuild', onclick: () => busy(buildObject) }, 'Make my preview'))];
     (async () => { try { const bytes = S.bytes ?? new Uint8Array(await api(`/api/output?ref=${encodeURIComponent(rec.built.ref)}&kind=ves`)); S.bytes = bytes; await playBytes(host, bytes, { lighting: rec.design.look }); } catch (e) { host.replaceChildren(h('p', { class: 'note bad', text: `The preview could not be shown: ${e.message}` })); } })();
     const be = S.caps.backends.blender, elig = blenderEligibility(rec.built.production, be, { acceptSilentNoCaptions: !!rec.noCaptionsOk });
@@ -285,7 +285,7 @@ export function createJourney(ctx) {
     const ex = rec.exported, exCurrent = ex && ex.digest === rec.built.digest;
     const scenes = rec.plan.scenes;
     const undo = () => { const prev = (rec.history ?? []).at(-2); if (!prev) return; keep({ plan: prev, history: rec.history.slice(0, -2), built: null }); S.bytes = null; busy(buildObject); };
-    return [h('h1', { id: 'stage-h', text: 'Watch your video and make changes' }), host,
+    return [h('h1', { id: 'stage-h', text: 'Are you happy with your video?' }), host,
       h('p', { class: 'small', text: `Preview of story revision ${S.story.revision}: ${rec.built.seconds} s, ${scenes.length} shots of ${assetOf().title}. Silent.` }),
       h('details', { class: 'adv' }, h('summary', { text: 'Change a shot' }), h('ol', { class: 'scene-list' }, scenes.map((p, i) => h('li', {}, `Scene ${i + 1}: ${OBJECT_VIEWS[p.view]}, ${OBJECT_MOVES[p.move]}`,
         h('button', { class: 'btn sm', type: 'button', id: `closer-${i}`, onclick: () => { const next = structuredClone(rec.plan); next.scenes[i].view = p.view === 'close' ? 'three-quarter' : 'close'; keep({ plan: next }); S.bytes = null; busy(buildObject); } }, p.view === 'close' ? 'Show the whole object' : 'Move the camera closer'))))),
@@ -300,14 +300,18 @@ export function createJourney(ctx) {
   }
 
   // ---------------------------------------------------------------- character route, stage 3/4 (CF04 jobs)
-  function characterScenes() { return [h('h1', { id: 'stage-h', text: 'What should happen in each part of your video?' }), ...serverStage(3, 'Let’s direct your scenes')]; }
+  function characterScenes() { return [h('h1', { id: 'stage-h', text: 'What should happen in each scene?' }), ...serverStage(3, 'Let’s direct your scenes')]; }
   function characterReview() {
     const poll = async () => { const j = await api(`/api/c04/status?id=${encodeURIComponent(rec.storyId)}`); S.job = j; ctx.redraw(); if (j.running) setTimeout(poll, 2000); };
-    const start = (kind) => busy(async () => { const r = await api('/api/c04/start', { id: rec.storyId, kind, revision: S.story.revision }); if (!r.ok) throw new Error((r.reasons ?? []).join(' ')); poll(); });
+    const start = (kind, clip) => busy(async () => { const r = await api('/api/c04/start', { id: rec.storyId, kind, revision: S.story.revision, ...(clip ? { clip } : {}) }); if (!r.ok) throw new Error((r.reasons ?? []).join(' ')); poll(); });
+    // one scene at a time: a clip job (3-30 s) bakes and renders only that stretch, so a changed scene is checked without rebuilding the film
+    let t = 0; const scenes = (S.story?.scenes ?? []).map((s) => { const from = t; t += s.seconds; return { s, from, to: Math.min(t, from + 30) }; });
     const j = S.job;
-    return [h('h1', { id: 'stage-h', text: 'Watch your video and make changes' }), j ? h('p', { class: j.ok === false ? 'note bad' : 'note', text: j.none ? 'No preview has been made yet.' : `Stage: ${j.stage}${j.stale ? ' (made for an older revision: not current)' : ''}${j.error ? `. ${j.error}` : ''}${(j.diagnostics ?? []).length ? `. ${j.diagnostics.join(' ')}` : ''}` }) : null,
+    return [h('h1', { id: 'stage-h', text: 'Are you happy with your video?' }), j ? h('p', { class: j.ok === false ? 'note bad' : 'note', text: j.none ? 'No preview has been made yet.' : `Stage: ${j.stage}${j.stale ? ' (made for an older revision: not current)' : ''}${j.error ? `. ${j.error}` : ''}${(j.diagnostics ?? []).length ? `. ${j.diagnostics.join(' ')}` : ''}` }) : null,
       j?.video && !j.stale ? h('video', { controls: true, src: `${j.video}&token=${encodeURIComponent(document.querySelector('meta[name="vession-api-token"]')?.content ?? '')}`, 'aria-label': 'Your video' }) : null, errorBox(), loading(),
-      h('div', { class: 'actions' }, h('button', { class: 'btn', type: 'button', id: 'back', onclick: () => ctx.goStage(3) }, 'Back'), h('button', { class: 'btn primary', type: 'button', id: 'preview', onclick: () => start('preview') }, 'Make a preview'), h('button', { class: 'btn', type: 'button', id: 'export', onclick: () => start('export') }, 'Make my video'))];
+      h('div', { class: 'actions' }, h('button', { class: 'btn', type: 'button', id: 'back', onclick: () => ctx.goStage(3) }, 'Back'), h('button', { class: 'btn primary', type: 'button', id: 'preview', onclick: () => start('preview') }, 'Make a preview'), h('button', { class: 'btn', type: 'button', id: 'export', onclick: () => start('export') }, 'Make my video')),
+      h('details', {}, h('summary', { text: 'Check one scene' }), h('ol', { class: 'scene-list' }, scenes.map(({ s, from, to }, i) => h('li', {}, h('strong', { text: `Scene ${i + 1} · ${fmt(s.seconds)} · ` }), s.purpose, ' ',
+        to - from >= 3 ? h('button', { class: 'btn sm', type: 'button', id: `clip-${s.id}`, onclick: () => start('clip', { from, to }) }, s.seconds > 30 ? 'Preview its first 30 s' : 'Preview this scene') : null))))];
   }
 
   /** Progress for the 3D routes (native 2D keeps quick.js's own bookkeeping after stage 1). */

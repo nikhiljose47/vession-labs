@@ -6,7 +6,9 @@ const PI = Math.PI, DESK_B = [-0.12, 0.83, -0.1], DESK_A = [0.05, 0.83, -0.1];
 const MAYA_ROOM = [0.05, -0.47];
 const CARRY = [0, 0.2, 0.27];
 
-export const MAYA_SHA = '7d10a7105fa39f6a38ae1caa923c0b8ac278522f4d4162942d78a83dd02b083b';
+// Rebuilt 2026-12-14 from the same CC0 sources and scripts (cf03-story-blender.py, then build-cf02-pack.mjs maya-story) after the
+// local file of the earlier build (7d10a7105fa39f6a38ae1caa923c0b8ac278522f4d4162942d78a83dd02b083b) was lost; bytes differ, rig contract is the same.
+export const MAYA_SHA = 'd5ef83579d0371f0026d44d095666d529d2d1a0861918c336e85b783f0c5feb1';
 export const PRIYA_SHA = '788a01843bac491264a59674fcb4e77a0c7537556c08ec5a326f9e770346b26b';
 export const SECONDS = 180;
 export const ID = 'a-special-delivery', TITLE = 'A Special Delivery';

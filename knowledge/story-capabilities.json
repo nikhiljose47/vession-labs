@@ -513,6 +513,31 @@
    "limits": [
     "the camera is the 16:9 framing; no portrait reframing"
    ]
+  },
+  {
+   "id": "route-native2d-from-story",
+   "kind": "routing",
+   "tier": "experimental",
+   "version": 1,
+   "source": "apps/site/story.mjs storyTo2D + journey.js: an accepted Create story becomes an ordinary Create 2D video project (one 2D scene per story scene, longer scenes split into parts of at most 30 s), then the existing look, scene and export steps",
+   "limits": [
+    "at most 300 s; a longer story needs an explicitly accepted shorter part",
+    "silent: on-screen text only",
+    "2D choices of unchanged story scenes are kept on re-derivation; changed scenes are rebuilt"
+   ]
+  },
+  {
+   "id": "route-object3d-from-story",
+   "kind": "routing",
+   "tier": "experimental",
+   "version": 1,
+   "source": "apps/site/story.mjs objectProduction + journey.js: an accepted Create story becomes a Production with one approved pinned 3D object (external-pin), one shot per story scene (view, hold/push/orbit/turntable, caption), compiled and exported by the existing jobs; Blender only for an eligible subset",
+   "limits": [
+    "one object, no characters, no assembly motion",
+    "silent",
+    "Blender: at most 30 s and only without caption cards",
+    "the local shot suggestion cycles views without reading the scene's meaning"
+   ]
   }
  ]
 }

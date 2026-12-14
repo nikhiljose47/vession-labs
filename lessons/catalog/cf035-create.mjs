@@ -2,7 +2,7 @@
 // The production logic lives in cf035-core.mjs / cf035-profiles.mjs and knows nothing about HTTP or the DOM.
 import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { dependencyMarkdown, dependencyReport, applyEdit, buildPatchPrompt, buildStagePrompt, checkPatchReply, checkStageReply, commit, coverage, defaultInventory, EDIT_FIELDS, impacted, lock, newProduction, open, redo, refreshStale, STAGES, totalSeconds, undo, validate, allShots, clone, LIMITS } from './cf035-core.mjs';
+import { ROUTES, localPartReply, partsPending, outlineMode, correctionPrompt, storyNotes, richStory, depDigest, dependencyMarkdown, dependencyReport, applyEdit, buildPatchPrompt, buildStagePrompt, checkPatchReply, checkStageReply, commit, coverage, defaultInventory, EDIT_FIELDS, impacted, lock, newProduction, open, redo, refreshStale, STAGES, totalSeconds, undo, validate, allShots, clone, LIMITS } from './cf035-core.mjs';
 import { draftProfile, eligible, getProfile, listProfiles, pinProfile, PROFILE_PARAMS, reviewProfile, attachEvidence } from './cf035-profiles.mjs';
 import { spawn } from 'node:child_process';
 import { compileNative } from './cf035-compile.mjs';
@@ -33,13 +33,16 @@ const inventory = () => defaultInventory(existsSync(ROOT('local/cf035/inventory.
 function view(p) {
   const d = p.present, inv = inventory(), cov = coverage(d, inv), val = validate(d, inv);
   return {
-    id: p.name, title: d.title, revision: d.revision, mode: d.mode, brief: d.brief, script: d.script, synopsis: d.synopsis ?? '', beats: d.beats ?? [], seconds: totalSeconds(d), fixture: Boolean(p.meta?.fixture),
+    id: p.name, title: d.title, revision: d.revision, mode: d.mode, brief: d.brief, script: d.script, synopsis: d.synopsis ?? '', beats: d.beats ?? [], seconds: totalSeconds(d), fixture: Boolean(p.meta?.fixture), outline: outlineMode(d), partsLeft: partsPending(d),
     stages: Object.fromEntries([1, 2, 3, 4].map((n) => [n, { name: STAGES[n], ...d.stages[n], status: displayStatus(p, n) }])), impacted: impacted(d), locks: d.locks, profiles: d.profiles,
     bible: d.bible, sequences: d.sequences, findings: d.findings, canUndo: p.past.length > 0, canRedo: p.future.length > 0, log: p.log.slice(-10), exchanges: p.meta?.exchanges ?? [],
     scenes: d.scenes.map((s) => ({ ...s, shots: s.shots.map((h) => ({ ...h, status: cov.shots.find((r) => r.shot === h.id)?.status ?? 'READY' })) })),
     coverage: { requested: cov.requested, effective: cov.effective, ready: cov.ready, total: cov.total, missing: cov.missing }, validation: val,
     inventory: { worlds: Object.fromEntries(Object.entries(inv.worlds).map(([k, v]) => [k, v.status])), characters: Object.fromEntries(Object.entries(inv.characters).map(([k, v]) => [k, v.status])), props: Object.fromEntries(Object.entries(inv.props).map(([k, v]) => [k, v.status])), actions: Object.fromEntries(Object.entries(inv.actions).map(([k, v]) => [k, v.status])) },
     editFields: EDIT_FIELDS, limits: LIMITS, native: p.meta?.native ?? null,
+    // unified Create journey (absent on older productions, which keep working unchanged)
+    execution: d.execution ?? null, logline: d.logline ?? '', objective: d.objective ?? '', claims: d.claims ?? [], rich: richStory(d), notes: storyNotes(d),
+    requestedSeconds: d.brief.requestedSeconds ?? d.brief.seconds, scriptLocked: d.locks.includes('/script'), linked: p.meta?.linked ?? null,
   };
 }
 function displayStatus(p, n) {
@@ -54,10 +57,11 @@ const note = (p, entry) => { meta(p).exchanges.push({ ...entry, at: new Date().t
 
 export function newId(title) { return String(title).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').replace(/^[^a-z]+/, '').slice(0, 30) || 'story'; }
 
-export function createProject({ title, brief, mode, fixture = false }) {
+export function createProject({ title, brief, mode, fixture = false, script = '', scriptLocked = false }) {
   let id = newId(title); let n = 1;
   while (load(id)) id = `${newId(title).slice(0, 26)}-${++n}`;
   const present = newProduction({ id, title: String(title).slice(0, 80), brief, mode });
+  if (script) { if (String(script).length > LIMITS.script) throw new Error(`Your script is ${String(script).length} characters; the limit is ${LIMITS.script}.`); present.script = { text: String(script), revision: 1, locked: false }; present.brief = { ...present.brief, scriptSupplied: true }; if (scriptLocked) present.locks = ['/script']; }
   const p = { ...open(present), meta: { exchanges: [], awaiting: {}, rejected: {}, fixture } };
   save(p);
   return p;
@@ -73,6 +77,7 @@ export async function handleCreate(req, res, url, helpers) {
   const route = path.slice('/api/c35/'.length);
   if (req.method === 'GET') {
     if (route === 'projects') return json(res, 200, { projects: list() }), true;
+    if (route === 'capabilities') { const { capabilityReport } = await import('./create-capabilities.mjs'); return json(res, 200, await capabilityReport(inventory())), true; }
     if (route === 'state') { const p = load(url.searchParams.get('id')); return json(res, p ? 200 : 404, p ? view(p) : { error: 'unknown project' }), true; }
     if (route === 'dependencies') { const p = load(url.searchParams.get('id')); if (!p) return json(res, 404, { error: 'unknown project' }), true; const rep = dependencyReport(p.present, inventory()); mkdirSync(ROOT('local/cf035/reports'), { recursive: true }); writeFileSync(ROOT(`local/cf035/reports/${p.name}-dependencies.md`), dependencyMarkdown(p.present, rep)); writeFileSync(ROOT(`local/cf035/reports/${p.name}-dependencies.json`), JSON.stringify(rep, null, 1)); return json(res, 200, rep), true; }
     if (route === 'export-state') return json(res, 200, exporting), true;
@@ -85,6 +90,13 @@ export async function handleCreate(req, res, url, helpers) {
   const inv = inventory();
   if (route === 'new') {
     if (!String(body.title ?? '').trim()) return json(res, 400, { error: 'A title is required.' }), true;
+    if (body.journey) { // unified Create: the person's idea is kept verbatim; requested length is stored as asked (never clamped)
+      const b = unifiedBrief(body.brief ?? {});
+      if (b.error) return json(res, 200, { ok: false, reason: b.error }), true;
+      const p = createProject({ title: body.title, brief: b.brief, mode: 'full3d', script: String(body.script ?? '').trim(), scriptLocked: body.scriptLocked === true });
+      meta(p).linked = body.linked && /^[A-Za-z0-9_-]{1,40}$/.test(String(body.linked)) ? String(body.linked) : null; save(p);
+      return json(res, 200, { ok: true, id: p.name, state: view(p) }), true;
+    }
     const p = createProject({ title: body.title, brief: body.brief ?? {}, mode: ['full3d', 'hybrid', 'illustrated'].includes(body.mode) ? body.mode : 'full3d' });
     return json(res, 200, { ok: true, id: p.name }), true;
   }
@@ -99,6 +111,12 @@ export async function handleCreate(req, res, url, helpers) {
     case 'brief': {
       const b = body.brief ?? {};
       const next = clone(d);
+      if (d.brief.original !== undefined) { // unified journey: refuse an impossible length instead of clamping it
+        const u = unifiedBrief({ ...d.brief, ...b, original: d.brief.original });
+        if (u.error) return refuse(u.error);
+        next.brief = { ...u.brief, original: d.brief.original };
+        next.revision = d.revision + 1; swap(refreshStale(next), 'brief edited'); return done();
+      }
       next.brief = { ...next.brief, topic: String(b.topic ?? next.brief.topic).slice(0, 400), audience: String(b.audience ?? next.brief.audience).slice(0, 80), seconds: Math.max(30, Math.min(LIMITS.seconds, Number(b.seconds) || next.brief.seconds)), genre: String(b.genre ?? next.brief.genre).slice(0, 60), language: String(b.language ?? next.brief.language).slice(0, 20), ending: String(b.ending ?? next.brief.ending).slice(0, 300), sources: (Array.isArray(b.sources) ? b.sources : next.brief.sources).slice(0, 10).map((s) => String(s).slice(0, 200)), fictional: b.fictional !== false };
       if (['full3d', 'hybrid', 'illustrated'].includes(body.mode)) next.mode = body.mode;
       next.revision = d.revision + 1;
@@ -110,6 +128,12 @@ export async function handleCreate(req, res, url, helpers) {
       if (![1, 2, 3, 4].includes(stage)) return refuse('stage must be 1, 2, 3 or 4');
       if (stage > 1 && d.stages[stage - 1].status === 'todo') return refuse(`Stage ${stage - 1} (${STAGES[stage - 1]}) must be accepted first.`);
       let sceneIds = Array.isArray(body.sceneIds) && body.sceneIds.length ? body.sceneIds.filter((x) => d.scenes.some((s) => s.id === x)) : null;
+      if (stage === 1 && body.sequence) {
+        if (!d.sequences.some((q) => q.id === body.sequence)) return refuse(`Unknown part ${String(body.sequence).slice(0, 40)}.`);
+        const text = buildStagePrompt(d, inv, 1, { notes: body.notes, sequence: body.sequence });
+        meta(p).awaiting[1] = { revision: d.revision, at: new Date().toISOString(), ids: null, sequence: body.sequence }; delete meta(p).rejected[1]; save(p);
+        return json(res, 200, { ok: true, text, revision: d.revision, chars: text.length, bytes: Buffer.byteLength(text), sequence: body.sequence, partsLeft: partsPending(d), state: view(p) }), true;
+      }
       const text0 = (ids) => buildStagePrompt(d, inv, stage, { notes: body.notes, sceneIds: ids });
       let batches = null;
       if (stage === 3 && !sceneIds) {
@@ -129,11 +153,18 @@ export async function handleCreate(req, res, url, helpers) {
       save(p);
       return json(res, 200, { ok: true, text, revision: d.revision, chars: text.length, bytes: Buffer.byteLength(text), targetIds: ids ?? d.scenes.map((s) => s.id), batches: batches ? batches.length : 1, state: view(p) }), true;
     }
+    case 'local-part': {
+      if (!d.sequences.some((q) => q.id === body.sequence)) return refuse('Unknown part.');
+      const r = checkStageReply(d, inv, JSON.stringify(localPartReply(d, String(body.sequence))), { stage: 1, sequence: String(body.sequence) });
+      if (!r.ok) return json(res, 200, { ok: false, diagnostics: r.diagnostics }), true;
+      swap(r.next, `part ${body.sequence} from Vession's suggestion`); note(p, { kind: 'accepted', stage: 1, part: body.sequence, source: 'local' });
+      return done({ applied: true, preview: r.preview });
+    }
     case 'check': case 'apply': {
       const stage = Number(body.stage);
       if (![1, 2, 3, 4].includes(stage)) return refuse('stage must be 1, 2, 3 or 4');
-      const r = checkStageReply(d, inv, body.text, { stage, targetIds: meta(p).awaiting[stage]?.ids ?? undefined });
-      if (!r.ok) { if (route === 'apply') { meta(p).rejected[stage] = r.diagnostics.slice(0, 12); note(p, { kind: 'rejected', stage, count: r.diagnostics.length }); save(p); } return json(res, 200, { ok: false, diagnostics: r.diagnostics, applied: false, state: route === 'apply' ? view(p) : undefined }), true; }
+      const r = checkStageReply(d, inv, body.text, { stage, targetIds: meta(p).awaiting[stage]?.ids ?? undefined, sequence: stage === 1 && body.sequence ? String(body.sequence) : undefined });
+      if (!r.ok) { if (route === 'apply') { meta(p).rejected[stage] = r.diagnostics.slice(0, 12); note(p, { kind: 'rejected', stage, count: r.diagnostics.length }); save(p); } return json(res, 200, { ok: false, diagnostics: r.diagnostics, correction: body.prompt ? correctionPrompt(String(body.prompt).slice(0, 400_000), r.diagnostics) : undefined, applied: false, state: route === 'apply' ? view(p) : undefined }), true; }
       if (route === 'check') return json(res, 200, { ok: true, diagnostics: [], preview: r.preview }), true;
       swap(r.next, `stage ${stage} accepted`);
       delete meta(p).rejected[stage]; delete meta(p).awaiting[stage]; note(p, { kind: 'accepted', stage, fixture: Boolean(body.fixture) }); if (body.fixture) meta(p).fixture = true;
@@ -143,6 +174,27 @@ export async function handleCreate(req, res, url, helpers) {
       const stage = Number(body.stage);
       const text = fixtureReply(d, inv, stage);
       return text ? (json(res, 200, { ok: true, text, label: 'FIXTURE: a deterministic sample reply written by the test author, not an external AI response.' }), true) : refuse('No fixture for this stage yet.');
+    }
+    case 'local-story': { // Vession's own outline (no AI): the person's words split into scenes. Same envelope, same checker, labelled.
+      if (d.brief.original === undefined) return refuse('This production was not started from the Create journey.');
+      const reply = localStoryReply(d);
+      const r = checkStageReply(d, inv, JSON.stringify(reply), { stage: 1 });
+      if (!r.ok) return json(res, 200, { ok: false, diagnostics: r.diagnostics }), true;
+      if (body.preview) return json(res, 200, { ok: true, preview: r.preview, text: JSON.stringify(reply) }), true;
+      swap(r.next, 'stage 1 accepted from Vession\'s local outline'); delete meta(p).rejected[1]; note(p, { kind: 'local', stage: 1 });
+      return done({ applied: true, preview: r.preview });
+    }
+    case 'execution': { // the route that will make the film; checked against the live capability report, never substituted
+      const want = body.route;
+      if (want !== null && !ROUTES.includes(want)) return refuse(`route must be one of: ${ROUTES.join(', ')}`);
+      if (want) { const { capabilityReport } = await import('./create-capabilities.mjs'); const rep = await capabilityReport(inv); const r0 = rep.routes[want]; if (!r0?.available && body.allowUnavailable !== true) return refuse(`${r0?.label ?? want} is not available here: ${(r0?.reasons ?? []).join(' ')}`); }
+      const next = clone(d); next.execution = want; next.revision = d.revision + 1;
+      swap(refreshStale(next), `route: ${want ?? 'none'}`); return done();
+    }
+    case 'link': { // the browser-side native 2D or object 3D draft derived from this story (id only; its content stays in that draft)
+      const id = String(body.linked ?? '');
+      if (!/^[A-Za-z0-9_-]{1,40}$/.test(id)) return refuse('bad draft id');
+      meta(p).linked = id; save(p); return json(res, 200, { ok: true }), true;
     }
     case 'script': {
       if (d.locks.includes('/script')) return refuse('The script is locked.');
@@ -253,6 +305,7 @@ async function handleC04(req, res, url, route, { json, send, readBody }) {
   if (!p) return json(res, 404, { error: 'unknown project' }), true;
   if (route === 'cancel') return json(res, 200, { ok: cancelJob(p.name) }), true;
   if (route === 'start') {
+    if (['native2d', 'object3d'].includes(p.present.execution)) return json(res, 200, { ok: false, reasons: [`This production is set to the ${p.present.execution === 'native2d' ? 'illustrated 2D' : '3D object'} route; its video is made by Create's own exporter, not the character baker.`] }), true;
     const kind = ['export', 'clip'].includes(body.kind) ? body.kind : 'preview';
     if (body.revision !== undefined && Number(body.revision) !== p.present.revision) return json(res, 200, { ok: false, reasons: [`The project is at revision ${p.present.revision}, not ${body.revision}. Reload and try again.`] }), true;
     const r = startJob(p, kind, inventory(), body.clip, body.aspect === '9:16' ? '9:16' : '16:9');
@@ -260,4 +313,35 @@ async function handleC04(req, res, url, route, { json, send, readBody }) {
     return json(res, 200, r), true;
   }
   return json(res, 404, { error: 'unknown endpoint' }), true;
+}
+
+/** Requested length is kept as asked; the planning target is the same number. Out-of-range requests are refused with a reason. */
+export function unifiedBrief(b) {
+  const want = Math.round(Number(b.requestedSeconds ?? b.seconds));
+  if (!Number.isFinite(want) || want < 10) return { error: 'Choose a length of at least 10 seconds.' };
+  if (want > LIMITS.planSeconds) return { error: `Vession can plan up to ${LIMITS.planSeconds / 60} minutes in one story; you asked for ${want} s. Split it into parts or choose a shorter length.` };
+  const original = String(b.original ?? b.topic ?? '').replace(/\r\n?/g, '\n').slice(0, 4000);
+  if (!original.trim()) return { error: 'Tell us your idea first.' };
+  return { brief: { topic: original.trim().slice(0, 400), original, purpose: String(b.purpose ?? '').slice(0, 30), audience: String(b.audience ?? 'general').slice(0, 80) || 'general', seconds: want, requestedSeconds: want,
+    genre: String(b.genre ?? (b.fictional === false ? 'explainer' : 'story')).slice(0, 60), language: String(b.language ?? 'en').slice(0, 20), ending: String(b.ending ?? '').slice(0, 300),
+    sources: (Array.isArray(b.sources) ? b.sources : []).slice(0, 10).map((x) => String(x).slice(0, 200)).filter(Boolean), fictional: b.fictional !== false } };
+}
+
+/** Vession's local outline: the supplied script (or the idea) split at sentences into scenes, one sequence, lengths shared by word count.
+ *  It never invents a character, place or event; it says so in the synopsis. */
+export function localStoryReply(d) {
+  const text = (d.script.text.trim() || d.brief.original).replace(/\s+/g, ' ').trim();
+  const sentences = text.split(/(?<=[.!?।])\s+/).map((x) => x.trim()).filter(Boolean);
+  const want = d.brief.seconds, count = Math.max(1, Math.min(sentences.length, LIMITS.scenes, Math.max(1, Math.round(want / 8))));
+  const groups = Array.from({ length: count }, () => []);
+  sentences.forEach((x, i) => groups[Math.min(count - 1, Math.floor((i * count) / sentences.length))].push(x));
+  const words = groups.map((g) => g.join(' ').split(/\s+/).length), total = words.reduce((a, b) => a + b, 0);
+  let left = want;
+  const secs = words.map((w, i) => { const v = i === count - 1 ? left : Math.max(3, Math.min(90, Math.round((want * w) / total))); left -= v; return v; });
+  // keep every scene inside 3..90 s; if the last share fell outside, spread it (the total stays the requested length when possible)
+  if (secs[count - 1] < 3 || secs[count - 1] > 90) { const even = Math.max(3, Math.min(90, Math.round(want / count))); secs.fill(even); }
+  const scenes = groups.map((g, i) => { const say = g.join(' ').slice(0, LIMITS.narration); return { id: `sc-${i + 1}`, purpose: say.slice(0, 160), seconds: secs[i], location: 'main', events: [say.slice(0, 200)], narration: say, caption: say.split(/\s+/).slice(0, 12).join(' ') }; });
+  return { schemaVersion: 1, productionId: d.productionId, baseRevision: d.revision, stage: 1, targetIds: [], dependencyDigest: depDigest(d, 1),
+    proposals: [{ title: d.title, logline: text.slice(0, 160), objective: '', synopsis: 'Vession local outline: your own words in order, split into scenes. No characters, places or events were added.', script: d.script.text.trim() ? d.script.text : text.slice(0, LIMITS.script),
+      characters: [], locations: [{ id: 'main', name: 'Main setting', description: '' }], beats: [], sequences: [{ id: 'seq-1', goal: text.slice(0, 200), scenes }] }] };
 }

@@ -46,7 +46,10 @@ export async function pinApprovedAsset(production, choice, { assetsDir, listing,
   const index = r.production.assets.findIndex((a) => a.id === id) + 1;
   const b = asset.bounds, extent = b ? Math.max(...b.max.map((v, i) => v - b.min[i])) : 1;
   const fit = asset.fitMetres ?? extent;
-  const object = { tick: 0, op: 'SPATIAL_OBJECT', id, generator: 'MODEL', version: asset.joints ? 3 : 2, params: asset.joints ? [index, um(fit), asset.triangles, asset.joints] : [index, um(fit), asset.triangles], parent: null, transform: [0, um(fit / 2), 0, 0, 0, 0, 1000, 1000, 1000] };
+  // Both renderers centre the fitted model on its transform, so lift by half its fitted HEIGHT (Y extent) to rest it on y = 0;
+  // half the largest extent floated wide, short parts (an M10 spacer by (diameter - height) / 2).
+  const lift = b ? fit * ((b.max[1] - b.min[1]) / extent) / 2 : fit / 2;
+  const object = { tick: 0, op: 'SPATIAL_OBJECT', id, generator: 'MODEL', version: asset.joints ? 3 : 2, params: asset.joints ? [index, um(fit), asset.triangles, asset.joints] : [index, um(fit), asset.triangles], parent: null, transform: [0, um(lift), 0, 0, 0, 0, 1000, 1000, 1000] };
   const worlds = r.production.worlds.map((w) => (w === world || w.id === world.id ? { ...w, events: [...w.events.filter((e) => e.id !== id), object] } : w));
   return { ok: true, production: { ...r.production, worlds }, externalManifest: r.externalManifest };
 }

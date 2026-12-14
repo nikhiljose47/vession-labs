@@ -11,6 +11,7 @@ import { planProblems, planStoryboard, sceneText, syncScenes } from './storyboar
 import { STAGES, SAMPLE_LABEL, buildLookPrompt, buildReviewPrompt, buildScenesPrompt, buildStoryPrompt, checkLookReply, checkReviewReply, checkScenesReply, checkStoryReply,
   emptyMeta, keepStage, recordStage, restore, sampleAnswer, sanitizeMeta, snapshotOf, stageStatus } from './assist.mjs';
 import { machineSection } from './machine.js';
+import { createJourney, loadRecord } from './journey.js';
 import { h, toast } from './ui.js';
 
 const storage = (() => { try { return window.localStorage; } catch { return null; } })() ?? { getItem: () => null, setItem: () => { throw new Error('no storage'); } };
@@ -57,7 +58,7 @@ export function viewQuick({ cat, go, announce }) {
     4: { noun: 'change', helper: 'Pick the part to change and say what you want. Only changes Vession can check are used.', ideas: CHANGE_IDEAS, label: 'Your change instructions', required: true, confirm: 'Use this change', check: 'Check and preview change', result: 'Here is your change' },
   };
   const first = Number(params.get('stage')) === 4 ? 4 : 1;
-  const enter = (n) => (meta.stages[n] || (n === 1 && project.script.trim()) ? 'result' : 'question');
+  const enter = (n) => (meta.stages[n] || (n === 1 && project.script.trim()) || (n === 3 && typeof J !== 'undefined' && J.derived2DCurrent()) ? 'result' : 'question');
   let stage = first; let view = first === 4 ? 'question' : enter(1);
   const notes = { 1: '', 2: '', 3: '', 4: '' }; const exch = {}; let pending = null; let sceneFor = null;
   const status = h('p', { class: 'small muted', role: 'status', 'aria-live': 'polite' });
@@ -98,6 +99,16 @@ export function viewQuick({ cat, go, announce }) {
     go(`/create/video?id=${encodeURIComponent(project.id)}&step=${step}${extra}`);
   };
   const goTo = (n) => { stage = n; pending = null; view = enter(n); errors.replaceChildren(); draw(); };
+  // Unified journey (journey.js): Stage 1 develops ONE structured story on the server; the route chosen in Stage 2 decides who makes the
+  // video. Native 2D derives this Create project from the story and then uses the steps below unchanged. An older draft without a
+  // story keeps opening and working as before ("legacy").
+  let legacy = !loadRecord(project.id).storyId && !!project.script.trim() && params.get('story') !== '1';
+  const J = createJourney({ project: () => project, purpose, cat, ideas: IDEAS[cat] ?? IDEAS.education, go, redraw: () => draw(), goStage: (n) => goTo(n), toVideo, say,
+    legacy: () => { legacy = true; view = 'result'; draw(); },
+    // the accepted story's title and words become this draft's, so it is saved, listed in My videos and found again after a reload
+    shell: (title, script) => { if (script.trim() && script !== project.script) update({ title: title || project.title, script, originalScript: project.originalScript || script, blocks: reblock(script, project.blocks) }); if (!saved) { const why = store.save(project); saved = !why; } remember(cat, project.id); saveMeta(); },
+    commit2D: (patch, info) => { commit(1, { ...patch }, { source: J.record().storySource === 'ai' ? 'ai' : 'suggestion', summary: info.summary, fields: ['title', 'script', 'scenes'] }); } });
+  const route = () => (legacy ? 'native2d' : J.record().route);
   const confirm = (n) => {
     meta = recordStage(meta, n, { source: meta.stages[n]?.source ?? 'manual', summary: meta.stages[n]?.summary ?? 'Confirmed by you', fields: meta.stages[n]?.fields ?? [] }); saveMeta();
     if (n === 3) { toVideo(5, '&make=1'); return; }
@@ -147,7 +158,7 @@ export function viewQuick({ cat, go, announce }) {
       out.push(choices('Style', 'look', looks.map((l) => ({ id: l.id, label: l.id === template.defaultThemeId ? `${l.displayName} (recommended)` : l.displayName, hint: l.why })), project.themeId, (id) => {
         const next = findLook(id); pick({ themeId: id, overrides: {}, aspect: next.supportedLayouts.includes(project.aspect) ? project.aspect : next.supportedLayouts[0] }, `Look: ${next.displayName}`); draw();
       }), choices('Shape', 'shape', FORMAT_CHOICES.filter((c) => sup.includes(c.id)), project.aspect, (id) => { pick({ aspect: id }, `Shape: ${id === '9:16' ? 'tall' : 'wide'}`); draw(); }),
-      h('p', { class: 'small muted', text: 'Sound: no sound in this example; it uses on-screen text. Depth, 3D and mixed styles are not available for this video yet.' }));
+      h('p', { class: 'small muted', text: 'Sound: illustrated 2D videos have no sound; on-screen text carries the words.' }));
     }
     if (n === 4) {
       out.push(h('label', { for: 'review-scene', text: 'Which part?' }), h('select', { id: 'review-scene', onchange: (e) => { sceneFor = e.target.value; } }, project.scenes.map((s, i) =>
@@ -159,7 +170,7 @@ export function viewQuick({ cat, go, announce }) {
       view = 'result'; draw();
     } }, 'Start with a ready-made example')
       : n === 2 ? h('button', { class: 'btn', type: 'button', id: 'recommended-look', onclick: () => { commit(2, {}, { source: 'suggestion', summary: `Look: ${findLook(project.themeId).displayName}`, fields: ['themeId', 'aspect'] }); goTo(3); } }, 'Use this look and continue')
-        : n === 3 ? h('button', { class: 'btn', type: 'button', id: 'suggest-scenes', onclick: () => { if (!needScript()) return; commit(3, { scenes: planStoryboard(project) }, { source: 'suggestion', summary: 'Suggested scenes', fields: ['scenes'] }); view = 'result'; draw(); } }, 'Use suggested scenes')
+        : n === 3 && J.derived2DCurrent() ? null : n === 3 ? h('button', { class: 'btn', type: 'button', id: 'suggest-scenes', onclick: () => { if (!needScript()) return; commit(3, { scenes: planStoryboard(project) }, { source: 'suggestion', summary: 'Suggested scenes', fields: ['scenes'] }); view = 'result'; draw(); } }, 'Use suggested scenes')
           : h('button', { class: 'btn', type: 'button', id: 'customize', onclick: () => toVideo(4) }, 'Edit scenes by hand');
     out.push(h('div', { class: 'actions' }, h('button', { class: 'btn', type: 'button', id: 'back', onclick: () => (n === 1 || n === 4 ? (n === 1 ? go('/create') : toVideo(5)) : goTo(n - 1)) }, 'Back'),
       h('button', { class: 'btn primary', type: 'button', id: 'prepare', onclick: prepare }, 'Prepare AI instructions →')), h('div', { class: 'row' }, secondary));
@@ -216,7 +227,7 @@ export function viewQuick({ cat, go, announce }) {
     }
     if (n === 2) {
       const current = findLook(project.themeId);
-      return [...head, undoRow(), h('ul', { class: 'list' }, [`Style: ${current.displayName} (illustrated, 2D)`, `Shape: ${project.aspect === '9:16' ? 'tall' : 'wide'}`, 'Sound: no sound in this example; it uses on-screen text.', 'Previews of the look are not available yet; watch the video preview later.'].map((t) => h('li', { text: t }))),
+      return [...head, undoRow(), h('ul', { class: 'list' }, [`Style: ${current.displayName} (illustrated, 2D)`, `Shape: ${project.aspect === '9:16' ? 'tall' : 'wide'}`, 'Sound: none; on-screen text carries the words.', 'Previews of the look are not available yet; watch the video preview later.'].map((t) => h('li', { text: t }))),
         h('div', { class: 'actions' }, back, use(f.confirm, () => confirm(2))), h('div', { class: 'row' }, edit)];
     }
     if (n === 3) {
@@ -237,10 +248,25 @@ export function viewQuick({ cat, go, announce }) {
 
   // ---- the page -----------------------------------------------------------------------------------------------
   const progress = () => h('div', { class: 'progress-bar' }, h('p', { class: 'progress', id: 'progress', text: `${STAGES[stage - 1].name} · ${stage} of 4` }),
-    h('nav', { 'aria-label': 'Stages' }, STAGES.filter((s) => s.id !== stage).map((s) => { const st = stageStatus(meta, s.id); return h('button', { class: 'btn link', type: 'button', id: `stage-${s.id}`,
-      onclick: () => (s.id === 4 ? toVideo(5) : goTo(s.id)) }, s.name, st === 'Needs updating' ? ' (needs updating)' : ''); })));
+    h('nav', { 'aria-label': 'Stages' }, STAGES.filter((s) => s.id !== stage).map((s) => {
+      const three = ['object3d', 'character3d'].includes(route()); const jp = J.progress();
+      const st = three || (s.id === 1 && !legacy) ? (jp[s.id] ? 'Done' : 'Not done') : stageStatus(meta, s.id);
+      return h('button', { class: 'btn link', type: 'button', id: `stage-${s.id}`,
+        onclick: () => (s.id === 4 && !three ? toVideo(5) : goTo(s.id)) }, s.name, st === 'Needs updating' ? ' (needs updating)' : st === 'Done' ? ' (done)' : ''); })));
+  function journeyNodes() {
+    if (legacy || view === 'done') return null;
+    const r = route();
+    if (stage === 1) return J.storyStage();
+    if (stage === 2) { const own = J.appearanceStage(); return own ?? [J.routeLine()]; }
+    if (r === 'native2d' && J.derived2DCurrent()) return null;
+    if (r === 'object3d') return stage === 3 ? J.objectScenes() : J.objectReview();
+    if (r === 'character3d') return stage === 3 ? J.characterScenes() : J.characterReview();
+    return J.appearanceStage() ?? null;
+  }
   function draw() {
-    const nodes = view === 'done' ? doneView() : view === 'exchange' ? exchangeView(stage) : view === 'result' ? resultView(stage) : questionView(stage);
+    const own = journeyNodes();
+    const native = own && !(stage === 2 && own.length === 1) ? null : view === 'done' ? doneView() : view === 'exchange' ? exchangeView(stage) : view === 'result' ? resultView(stage) : questionView(stage);
+    const nodes = own && native ? [...own, ...native] : own ?? native;
     body.replaceChildren(progress(), h('section', { 'aria-labelledby': 'stage-h' }, nodes), status, errors);
   }
   draw();

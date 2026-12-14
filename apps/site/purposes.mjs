@@ -19,7 +19,7 @@ export const PURPOSE_CARDS = Object.freeze([
   { id: 'engineering', title: 'Engineering & Technology', card: 'Show how machines and technology work.', make: 'Let’s explain how something works', templateId: 'course-explainer',
     exampleTitle: 'Crank-slider movement',
     example: 'A crank is an arm that turns around a fixed point. A rod joins the end of the crank to a slider. As the crank turns in a circle, the slider is pushed forward and pulled back along a straight line. This changes round motion into back-and-forth motion, as in a piston engine.',
-    limit: 'Your own words become an illustrated 2D video. For a moving 3D machine, use the finished demonstrations further down this page.' },
+    limit: 'Your story can become an illustrated 2D video or a 3D video of one approved part. A moving multi-part 3D machine is not made from your words yet; finished demonstrations are further down this page.' },
   { id: 'science', title: 'Science & Healthcare', card: 'Explain science, the human body and how things work.', make: 'Let’s explain some science', templateId: 'data-explainer',
     exampleTitle: 'What happens when water boils',
     example: 'Heat makes water molecules move faster. At sea level, water boils at 100 degrees Celsius. Bubbles of vapour form inside the liquid and rise to the surface. The water changes from liquid to gas and escapes into the air.',
@@ -34,7 +34,7 @@ export const PURPOSE_CARDS = Object.freeze([
   { id: 'industrial', title: 'Product & Industrial Demos', card: 'Show how a product, machine or assembly works.', make: 'Let’s show how a product works', templateId: 'course-explainer',
     exampleTitle: 'Assemble a simple gear mechanism',
     example: 'Place the first gear on the left shaft. Place the second gear on the right shaft so that their teeth mesh. Turn the first gear clockwise and the second gear turns anticlockwise. A small gear driving a larger gear turns it more slowly but with more force.',
-    limit: 'Quick Create makes an illustrated 2D video. A moving 3D assembly is not part of it yet.' },
+    limit: 'Your story can become an illustrated 2D video or a 3D video of one approved part. A moving 3D assembly is not made from your words yet.' },
 ]);
 
 export const findPurpose = (id) => PURPOSE_CARDS.find((p) => p.id === id) ?? null;

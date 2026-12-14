@@ -12,12 +12,15 @@ import { doorSegments, doorSweepConflicts, flapSegments } from './cf04-factory.m
 import { courtyardTag, fitCamera } from './cf035-compile.mjs';
 
 export const BAKER_VERSION = 'cf035-motion@2026-12-13a';
+/** The film lengths the character baker can bake (one clip per character for the whole film). Shown early by Create's capability report. */
+export const CHARACTER_SECONDS = Object.freeze([20, 230]);
 const PI = Math.PI;
 // Priya is the Quaternius-based second character once it has been built (build-cf04-character.mjs writes local/cf04/assets/priya.json);
 // until then the CF03.5 recolour variant is used and the catalogue entry says so.
 const distinct = (() => { try { return JSON.parse(readFileSync(new URL('../../local/cf04/assets/priya.json', import.meta.url), 'utf8')).sha256; } catch { return null; } })();
 export const PRIYA_IS_DISTINCT = Boolean(distinct);
-const SHAS = { maya: MAYA_SHA, priya: distinct ?? PRIYA_SHA };
+/** The rig digest the baker uses per character (also read by Create's capability report, so both agree). */
+export const SHAS = Object.freeze({ maya: MAYA_SHA, priya: distinct ?? PRIYA_SHA });
 const ALT = { maya: 'Maya, a student', priya: 'Priya, her friend' };
 const SAFE = /^[a-z][a-z0-9-]{0,38}$/;
 const BOX = { w: 0.30, d: 0.22, h: 0.14 }, CARRY = [0, 0.2, 0.27], RECV = [0, 0.18, 0.40];
@@ -110,7 +113,7 @@ export function lowerProduction(d, inv) {
   const props = [...new Set(d.scenes.flatMap((s) => s.props ?? []))].filter((p) => p !== 'notebook');
   if (props.some((p) => p !== 'parcel')) R.push(`prop ${props.find((p) => p !== 'parcel')} has no baked object yet (ready: parcel)`);
   if (!cast.length || cast.length > 2) R.push(`one or two characters are supported (cast: ${cast.join(', ') || 'none'})`);
-  if (S < 20 || S > 230) R.push(`duration ${S} s is outside the 20-230 s this builder bakes`);
+  if (S < CHARACTER_SECONDS[0] || S > CHARACTER_SECONDS[1]) R.push(`duration ${S} s is outside the ${CHARACTER_SECONDS[0]}-${CHARACTER_SECONDS[1]} s this builder bakes`);
   if (segs.some((g) => g.t1 - g.t0 > 112)) R.push('one world lasts more than 112 s; the baked clip limit is 120 s per world');
   if (R.length) return { ok: false, reasons: R };
 
@@ -298,3 +301,5 @@ function pinnedVariant(d, g) {
   const sc = d.scenes.find((s) => g.scenes.some((x) => x.id === s.id) && s.profile && Object.keys(s.worldParams ?? {}).length);
   return sc ? courtyardTag(sc) : undefined;
 }
+
+export const LOWERED_ACTIONS = ACTIONS;

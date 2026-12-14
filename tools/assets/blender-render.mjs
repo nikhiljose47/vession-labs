@@ -69,7 +69,7 @@ export async function runBlenderRender(o, onProgress = () => {}) {
   if (o.frames && !o.video) { for (const f of pngs) { const dst = join(out, `${o.name}-${f}`); renameSync(join(stage, 'png', f), dst); res.files.push(dst); } }
   else {
     onProgress({ stage: 'encode', done: 0, total: 1 });
-    execFileSync('ffmpeg', ['-y', '-loglevel', 'error', '-framerate', String(o.fps), '-start_number', String(o.frames ? o.frames[0] : 0), '-i', join(stage, 'png', 'f%05d.png'), '-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-crf', '16', '-preset', 'medium', '-movflags', '+faststart', join(stage, `${o.name}.mp4`)], { stdio: 'inherit' });
+    execFileSync('ffmpeg', ['-nostdin', '-y', '-loglevel', 'error', '-framerate', String(o.fps), '-start_number', String(o.frames ? o.frames[0] : 0), '-i', join(stage, 'png', 'f%05d.png'), '-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-crf', '16', '-preset', 'medium', '-movflags', '+faststart', join(stage, `${o.name}.mp4`)], { stdio: 'inherit' });
     const dst = join(out, `${o.name}.mp4`); renameSync(join(stage, `${o.name}.mp4`), dst); res.files.push(dst);
     renameSync(join(stage, 'png', `f${String(o.frames ? o.frames[0] : 0).padStart(5, '0')}.png`), join(out, `${o.name}-first.png`)); res.files.push(join(out, `${o.name}-first.png`));
   }

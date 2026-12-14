@@ -36,6 +36,16 @@ export function validateProduction(p) {
     if (!ID.test(id ?? '') || ids.has(id)) bad('DUPLICATE_ID', path, `id ${String(id).slice(0, 40)} is missing, repeated or not plain.`);
     ids.add(id);
   };
+  // External 3D pins (Pack 01): exact assetId + revision + digest. Never "latest", never a 2D fallback, never unresolved.
+  const pins = array(p.externalPins);
+  if (pins.length) {
+    if (!array(p.worlds).some((w) => w?.mode === '3d')) bad('EXTERNAL_IN_2D', '/externalPins', 'External 3D assets need a 3D world; a 2D production never uses them and does not fall back.');
+    pins.forEach((x, i) => {
+      const at = `/externalPins/${i}`;
+      if (!ID.test(x?.id ?? '') || !/^[a-z][a-z0-9-]{2,63}$/.test(x?.assetId ?? '') || !Number.isInteger(x?.revision) || x.revision < 1 || !/^[0-9a-f]{64}$/.test(x?.sha256 ?? '')) return bad('INVALID_PIN', at, 'A pin needs a plain id, assetId, whole revision and the artifact sha256.');
+      if (!array(p.assets).some((a) => a?.id === x.id && a.sha256 === x.sha256)) bad('UNRESOLVED_EXTERNAL', at, `${x.assetId}@r${x.revision} has not been resolved into this production's assets; resolve it before compiling (a required missing asset blocks final-ready status).`);
+    });
+  }
   if (!array(p.worlds).length || p.worlds.length > PRODUCTION_LIMITS.worlds) bad('LIMIT', '/worlds', `1 to ${PRODUCTION_LIMITS.worlds} worlds.`);
   array(p.worlds).forEach((w, i) => {
     const path = `/worlds/${i}`;

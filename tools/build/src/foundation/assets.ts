@@ -8,6 +8,11 @@ export const MAX_ASSET_BYTES = 2 * 1024 * 1024;
 export const MAX_GLB_BYTES = 5_000_000;
 /** The most a host may raise one store's model budget to, for rich authoring assets (CF02). */
 export const MAX_RICH_GLB_BYTES = 64_000_000;
+/** Tenant model ingestion limit: 20 MiB by default, set VESSION_MODEL_LIMIT_BYTES to change it (never below 5 MB, never above the rich-asset ceiling). GLB only; PNG and every other check are unchanged. */
+export const modelLimitBytes = (env: Record<string, string | undefined> = process.env): number => {
+  const v = Number(env.VESSION_MODEL_LIMIT_BYTES);
+  return Math.min(MAX_RICH_GLB_BYTES, Math.max(MAX_GLB_BYTES, Number.isFinite(v) && v > 0 ? Math.floor(v) : 20 * 1024 * 1024));
+};
 export const MAX_DIM = 4096;
 export const GLB_BUDGET = { jsonBytes: 1_000_000, nodes: 512, meshes: 128, materials: 64, images: 16, animations: 32 } as const;
 export type MediaType = 'image/png' | 'model/gltf-binary';

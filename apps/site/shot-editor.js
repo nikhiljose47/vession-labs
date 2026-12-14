@@ -1,7 +1,7 @@
 /* global document, Blob, URL */
 // Essential 3D shot editing for a production (ADR 0128): camera position, target, angle, lens, movement, length, lighting and
 // preview. The picture comes from the ordinary compiler and player. The complete editor belongs to CF04.
-import { compileLessonText } from './generation.js';
+import { api, compileLessonText } from './generation.js';
 import { playBytes } from './player.js';
 import { composeProduction, editShot, validateProduction } from './production.mjs';
 import { h, toast } from './ui.js';
@@ -117,6 +117,25 @@ export function viewShots({ announce }) {
     showMove();
   }
 
+  // Choose a licensed 3D asset (Pack 01). Only approved assets are offered for production; others are listed with their state.
+  const assets = h('div', { class: 'panel', 'aria-label': 'Licensed 3D assets' });
+  const mb = (n) => `${(n / 1e6).toFixed(1)} MB`;
+  async function drawAssets() {
+    let list = [];
+    try { ({ assets: list } = await api('/api/external-assets')); } catch (error) { assets.replaceChildren(h('p', { class: 'muted', text: `The asset library is not available: ${error.message}` })); return; }
+    const rows = list.filter((a) => a.kind !== 'motion' && a.kind !== 'material').map((a) => h('li', {},
+      h('strong', { text: a.assetId.replaceAll('-', ' ') }), h('span', { class: 'muted', text: ` · ${a.kind}, ${a.triangles.toLocaleString()} triangles, ${mb(a.bytes)}${a.clips?.length ? `, ${a.clips.length} clips` : ''} · ${a.license} · ${a.selectable ? 'approved' : `not usable yet (${a.state})`}` }),
+      a.knownLimits?.length ? h('div', { class: 'small muted', text: `Limits: ${a.knownLimits.join('; ')}` }) : '',
+      h('button', { class: 'btn sm', type: 'button', disabled: !a.selectable || !state.production, onclick: async () => {
+        try {
+          const r = await api('/api/external-pin', { production: state.production, choice: { assetId: a.assetId, revision: a.revision, sha256: a.sha256 } });
+          state.history.push(state.production); state.production = r.production; draw(); preview(); toast(`Added ${a.assetId}.`);
+        } catch (error) { toast(error.message); }
+      } }, 'Add to this production')));
+    assets.replaceChildren(h('h2', { text: 'Licensed 3D assets' }), rows.length ? h('ul', {}, rows) : h('p', { class: 'muted', text: 'No assets yet.' }),
+      h('p', { class: 'small muted', text: 'A production uses only approved assets. Approval is decided by the owner in Workshop, not here.' }));
+  }
+  drawAssets();
   const file = h('input', { type: 'file', id: 'production-file', accept: 'application/json,.json' });
   file.addEventListener('change', async () => {
     try {
@@ -131,7 +150,7 @@ export function viewShots({ announce }) {
     } catch (error) { toast(`That file could not be opened: ${error.message}`); }
   });
   root.append(h('h1', { text: '3D shots' }), h('p', { class: 'muted', text: 'Open a production file, adjust one shot at a time, and preview it. Your file stays on this computer.' }),
-    h('label', { for: 'production-file', text: 'Production file (.json)' }), file, status, h('div', { class: 'editor' }, h('div', {}, host), form));
+    h('label', { for: 'production-file', text: 'Production file (.json)' }), file, status, h('div', { class: 'editor' }, h('div', {}, host), form), assets);
   draw();
   if (state.production) preview();
   announce('3D shots', { focus: false });

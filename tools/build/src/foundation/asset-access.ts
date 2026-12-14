@@ -1,6 +1,6 @@
 /** F07 x F09 — authorization, tenant isolation and distribution rules around BlobStore/S3. Reuses F09 `assetUsable`; does not change F02/F06/F08/F09 contracts. A service (F08) mounts these methods; identity comes from F09 `resolveIdentity`. */
 import { join } from 'node:path';
-import { AssetError, BlobStore, type AssetManifest, type AssetRepresentation, type IngestMeta } from './assets.js';
+import { AssetError, BlobStore, modelLimitBytes, type AssetManifest, type AssetRepresentation, type IngestMeta } from './assets.js';
 import { assetUsable } from './security.js';
 import { type S3Adapter, syncToCloud } from './s3-adapter.js';
 import type { Actor, Role } from './store.js';
@@ -21,7 +21,7 @@ export class AssetAccess {
   /** One store per tenant: same bytes in two tenants are two independent objects, so dedup never reveals another tenant's content. */
   private store(tenant: string): BlobStore {
     if (!TENANT.test(tenant)) throw new AssetError('tenant', 'bad tenant id');
-    let s = this.stores.get(tenant); if (!s) { s = new BlobStore(this.dirFor(tenant)); this.stores.set(tenant, s); } return s;
+    let s = this.stores.get(tenant); if (!s) { s = new BlobStore(this.dirFor(tenant), { maxGlbBytes: modelLimitBytes() }); this.stores.set(tenant, s); } return s;
   }
   private log(a: Actor, tenant: string, action: string, digest: string, ok: boolean, detail: string): void { this.audit.push({ at: this.now(), actor: a.id, tenant, action, digest, ok, detail }); }
   private deny(a: Actor, tenant: string, action: string, digest: string, code: string, msg: string): never { this.log(a, tenant, action, digest, false, msg); throw new AssetError(code, msg); }

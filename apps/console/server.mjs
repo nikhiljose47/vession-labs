@@ -688,6 +688,9 @@ const server = createServer(async (req, res) => {
         const example = file && spatialExample(readFileSync(file, 'utf8'));
         return example ? send(res, 200, { text: example }) : fail(res, 503, 'The spatial example is unavailable.');
       }
+      if (pathname === '/api/external-assets') { // Pack 01: authoring-only choices; loaded lazily so the Console boots without the asset repo
+        try { const { listExternalAssets } = await import('../../tools/assets/external-library.mjs'); return send(res, 200, { assets: await listExternalAssets() }); } catch (e) { return send(res, 200, { assets: [], unavailable: String(e.message).split(ROOT).join('.').slice(0, 200) }); }
+      }
       if (pathname === '/api/flow-config') return send(res, 200, flowConfig());
       if (pathname === '/api/about') return send(res, 200, aboutMeta());
       if (pathname === '/api/audio-status') {
@@ -900,6 +903,13 @@ const server = createServer(async (req, res) => {
       const text = JSON.stringify(result.source, null, 2);
       saveLesson(id, text);
       return send(res, 200, { ...summary, id, ref: `local/${id}`, text });
+    }
+    if (pathname === '/api/external-pin') { // Pack 01 picker: approved + compatible assets only; bytes go to a hash-named folder the player already serves
+      try {
+        const lib = await import('../../tools/assets/external-library.mjs'), prod = await import('../../tools/assets/external-production.mjs');
+        const r = await prod.pinApprovedAsset(body?.production, body?.choice, { assetsDir: join(ROOT, 'local/3d-ecosystem/assets'), listing: await lib.listExternalAssets() });
+        return r.ok ? send(res, 200, r) : fail(res, 422, r.diagnostics.map((d) => d.message).join(' '));
+      } catch (error) { return fail(res, 400, String(error.message).split(ROOT).join('.').slice(0, 300)); }
     }
     if (pathname === '/api/image-upload') {
       try { return send(res, 200, imageUpload(body)); }

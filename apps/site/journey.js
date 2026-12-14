@@ -268,13 +268,13 @@ export function createJourney(ctx) {
   function objectDesign() {
     const listing = S.caps.routes.object3d.assets, total = S.story.seconds, max = S.caps.routes.object3d.seconds[1];
     const d = rec.design ?? { aspect: '16:9', look: 'studio' };
-    if (S.ex.design) return inlineAI('design', { title: 'Choose the 3D assets', prompt: () => buildSceneDesignPrompt(S.story, listing), check: (t) => checkSceneDesignReply(S.story, listing, t),
+    if (S.ex.design) return inlineAI('design', { title: 'Choose the 3D assets', prompt: () => buildSceneDesignPrompt(S.story, listing, { intel: S.intelBlock }), check: (t) => checkSceneDesignReply(S.story, listing, t),
       apply: (r) => { keep({ design: { ...d, ...r.design, aspect: d.aspect, confirmed: S.story.revision }, plan: null, built: null }); ctx.goStage(3); } });
     const done = rec.design?.assets?.length ? h('p', { class: 'note ok', text: `Chosen: ${rec.design.assets.map((a) => a.title).join(', ')}. Lighting: ${OBJECT_LOOKS[rec.design.look]}. ${rec.design.assets.some((a) => a.kind === 'environment') ? 'Environment from the library.' : `Floor: ${rec.design.floor.colour} ${rec.design.floor.material.toLowerCase()}.`}` }) : null;
     return [h('fieldset', { class: 'plain' }, h('legend', { text: 'Shape' }), h('div', { class: 'choices' }, [['16:9', 'Wide'], ['9:16', 'Tall']].map(([v, t]) => h('label', {}, h('input', { type: 'radio', name: 'shape', checked: d.aspect === v, onchange: () => keep({ design: { ...d, aspect: v }, built: null }) }), h('span', { text: t }))))),
       h('p', { class: 'small muted', text: `Object videos are silent; captions from your story can be shown on the picture.${total > max ? ` Your story is ${fmt(total)}; this route makes at most ${fmt(max)}.` : ''}` }), done,
       h('div', { class: 'actions' }, h('button', { class: 'btn link', type: 'button', id: 'back', onclick: () => ctx.goStage(1) }, '← Back'),
-        h('button', { class: 'btn primary', type: 'button', id: 'prepare', disabled: total > max, onclick: () => { keep({ design: { ...d } }); S.ex.design = { prompt: buildSceneDesignPrompt(S.story, listing), reply: '' }; ctx.redraw(); } }, 'Prepare AI instructions'),
+        h('button', { class: 'btn primary', type: 'button', id: 'prepare', disabled: total > max, onclick: () => busy(async () => { S.intelBlock = (await c35('intel', {})).block ?? ''; keep({ design: { ...d } }); S.ex.design = { prompt: buildSceneDesignPrompt(S.story, listing, { intel: S.intelBlock }), reply: '' }; }) }, 'Prepare AI instructions'),
         rec.design?.confirmed === S.story.revision ? h('button', { class: 'btn', type: 'button', id: 'use-2', onclick: () => ctx.goStage(3) }, 'Continue →') : null)];
   }
 
@@ -297,7 +297,7 @@ export function createJourney(ctx) {
     const story = S.story;
     if (!designAssets().length || rec.design?.confirmed === undefined) return [h('h1', { id: 'stage-h', text: 'What should happen in each scene?' }), h('p', { class: 'note warn', text: 'Choose the assets and look first.' }), h('button', { class: 'btn', type: 'button', onclick: () => ctx.goStage(2) }, 'Back to appearance')];
     const stale = rec.plan && rec.plan.storyRevision !== story.revision;
-    if (S.objView === 'exchange') return inlineAI('obj', { title: 'Plan your scenes', prompt: () => buildScenePlanPrompt(story, rec.design), check: (t) => checkScenePlanReply(story, rec.design, t),
+    if (S.objView === 'exchange') return inlineAI('obj', { title: 'Plan your scenes', prompt: () => buildScenePlanPrompt(story, rec.design, { intel: S.intelBlock }), check: (t) => checkScenePlanReply(story, rec.design, t),
       apply: (r) => { keep({ plan: { ...r.plan, storyRevision: story.revision, source: 'ai' }, built: null }); S.objView = 'plan'; busy(buildObject).then(() => { if (!S.error) ctx.goStage(4); }); } });
     const plan = rec.plan;
     return [h('h1', { id: 'stage-h', text: 'What should happen in each scene?' }),
@@ -307,7 +307,7 @@ export function createJourney(ctx) {
         h('p', { class: 'small muted', text: `${OBJECT_VIEWS[p.view]} · ${OBJECT_MOVES[p.move]} · on screen: ${p.actors.map((x) => `${designAssets().find((a) => a.assetId === x.assetId)?.title ?? x.assetId} (${x.at}${x.clip ? `, ${x.clip}` : ''})`).join('; ')}${p.caption ? ` · caption: ${p.caption}` : ''}` })); })) : null,
       errorBox(), loading(),
       h('div', { class: 'actions' }, h('button', { class: 'btn link', type: 'button', id: 'back', onclick: () => ctx.goStage(2) }, '← Back'),
-        h('button', { class: 'btn primary', type: 'button', id: 'prepare', onclick: () => { S.ex.obj = null; S.objView = 'exchange'; ctx.redraw(); } }, 'Prepare AI instructions'),
+        h('button', { class: 'btn primary', type: 'button', id: 'prepare', onclick: () => busy(async () => { S.intelBlock = (await c35('intel', {})).block ?? ''; S.ex.obj = null; S.objView = 'exchange'; }) }, 'Prepare AI instructions'),
         plan && !stale ? h('button', { class: 'btn', type: 'button', id: 'use-3', onclick: () => busy(async () => { await buildObject(); ctx.goStage(4); }) }, 'Make my preview →') : null)];
   }
   /** Story + plan -> Production -> pin every chosen approved asset on the server (in design order) -> compile. Stored by content digest so stale output is refused. */

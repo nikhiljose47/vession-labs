@@ -1,4 +1,4 @@
-/* global document, fetch, setTimeout */
+/* global document, fetch, setTimeout, window */
 // The ONE generation interface for guided creation. The UI talks only to a provider through three calls:
 //   describe()                       what this provider is and whether it can be used right now
 //   request(draft)  -> {kind:'prompt', text, warnings}   build what the author takes to an AI
@@ -15,6 +15,8 @@ const TOKEN = meta('vession-api-token');
 
 export async function api(path, body) {
   const headers = { 'x-console-token': TOKEN };
+  // the workspace identity the site already uses (the server's roster decides the real roles); none is invented here
+  try { const who = window.localStorage.getItem('ws-identity'); if (who) headers['x-dev-actor'] = `${who}:owner,contributor,reviewer,publisher,evaluator`; } catch { /* optional */ }
   const init = body === undefined ? { headers } : { method: 'POST', headers: { ...headers, 'content-type': 'application/json' }, body: JSON.stringify(body) };
   const response = await fetch(`${API_BASE}${path}`, init);
   if (!response.ok) {

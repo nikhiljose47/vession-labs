@@ -17,6 +17,22 @@ function storeDir(root) {
   if (!dir.startsWith(local + sep)) throw new Error('VESSION_INTEL_DIR must be inside local/');
   return dir;
 }
+function openService(root) {
+  return new IntelService(storeDir(root), process.env.VESSION_AUTH === 'firebase' ? { auth: new FirebaseAuthProvider(String(process.env.FIREBASE_PROJECT_ID ?? '')), bootstrapOwnerEmail: process.env.VESSION_BOOTSTRAP_OWNER_EMAIL } : {});
+}
+/**
+ * Create's READ-ONLY view of approved intelligence. It reuses the one IntelService and the caller's own identity headers (the same x-dev-actor or
+ * bearer token the workspace uses), asks only the existing /ground route (purpose local-generation, approved and cleared records only) and returns a
+ * short summary. It never lists drafts, never writes a record, never approves, and an identity with no workspace role simply gets nothing.
+ */
+export async function approvedForCreate(root, headers, { text, mode = 'auto' }) {
+  service ??= openService(root);
+  const r = await service.handleRequest('POST', '/ground', new URLSearchParams(), { text: String(text ?? '').slice(0, 1500), mode, purpose: 'local-generation' }, headers ?? {});
+  if (r.status === 403) return { available: false, reason: 'This identity has no role in the workspace, so approved intelligence is not used.' };
+  if (r.status !== 200) return { available: false, reason: `Approved intelligence could not be read (${r.status}).` };
+  const g = r.body, items = (g.items ?? []).slice(0, 8).map((i) => ({ id: String(i.recordId ?? i.key ?? i.id ?? '').slice(0, 60), name: String(i.name ?? '').slice(0, 80), kind: String(i.kind ?? '').slice(0, 20), why: String(i.reason ?? i.why ?? '').slice(0, 120) }));
+  return { available: true, decision: g.decision, reason: String(g.reason ?? '').slice(0, 200), records: items, facts: (g.grounding?.facts ?? []).slice(0, 8).map((x) => String(typeof x === 'string' ? x : JSON.stringify(x)).slice(0, 200)), approximations: (g.grounding?.approximations ?? []).slice(0, 6).map((x) => String(typeof x === 'string' ? x : JSON.stringify(x)).slice(0, 160)) };
+}
 /** Returns true when the request was handled. ctx: { root, token, tokenHeader, send, fail, readBody, authorised }. */
 export async function handleIntel(req, res, url, ctx) {
   const p = url.pathname;
@@ -48,7 +64,7 @@ export async function handleIntel(req, res, url, ctx) {
   if (!p.startsWith('/api/intel/')) return false;
   if (!ctx.authorised(req)) { ctx.fail(res, 403, 'missing or wrong token'); return true; }
   // VESSION_AUTH=firebase + FIREBASE_PROJECT_ID selects server-verified identity; otherwise local developer mode (refused when VESSION_ENV=production).
-  service ??= new IntelService(storeDir(ctx.root), process.env.VESSION_AUTH === 'firebase' ? { auth: new FirebaseAuthProvider(String(process.env.FIREBASE_PROJECT_ID ?? '')), bootstrapOwnerEmail: process.env.VESSION_BOOTSTRAP_OWNER_EMAIL } : {});
+  service ??= openService(ctx.root);
   let body = {};
   if (req.method === 'POST') {
     try { body = JSON.parse((await ctx.readBody(req)) || '{}'); } catch { ctx.fail(res, 400, 'bad JSON'); return true; }

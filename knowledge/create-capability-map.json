@@ -229,11 +229,11 @@
     {
       "capability": "Approved intelligence (IntelService /ground)",
       "stage": "-",
-      "instruction": "not given to Create prompts",
+      "instruction": "Stages 2 and 3 prompts get an APPROVED INTELLIGENCE block (character route: built on the server; 3D route: fetched from /api/c35/intel)",
       "field": "-",
-      "consumer": "service needs an authenticated actor; the approved store has no selectable records yet (retrieval log: selected [])",
-      "demonstrated": "none",
-      "status": "DISCONNECTED: needs a KAI decision on actor and purpose for Create"
+      "consumer": "IntelService /ground (purpose local-generation) called read-only with the caller's own identity headers; approved and cleared records only; an identity with no workspace role gets nothing",
+      "demonstrated": "2026-12-14 endpoint probe: no identity -> refused; authorised identity -> 0 records (nothing is approved)",
+      "status": "CONNECTED (read-only). The store has 11 draft action records made by an automated agent on 2026-12-07 and no approved record, so nothing is included yet; approving records is a human review step"
     },
     {
       "capability": "Physics, particles (EMIT), cloth, vehicles",

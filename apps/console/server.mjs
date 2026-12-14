@@ -911,6 +911,12 @@ const server = createServer(async (req, res) => {
         return r.ok ? send(res, 200, r) : fail(res, 422, r.diagnostics.map((d) => d.message).join(' '));
       } catch (error) { return fail(res, 400, String(error.message).split(ROOT).join('.').slice(0, 300)); }
     }
+    if (pathname === '/api/external-variant') { // Pack 02B: bounded custom size of a trusted recipe; result is a quarantined candidate, never usable until approved in Workshop
+      try {
+        const r = await (await import('../../tools/assets/external-variant.mjs')).requestVariant(body);
+        return r.ok ? send(res, 200, r) : fail(res, 422, r.message);
+      } catch (error) { return fail(res, 400, String(error.message).split(ROOT).join('.').slice(0, 300)); }
+    }
     if (pathname === '/api/image-upload') {
       try { return send(res, 200, imageUpload(body)); }
       catch (error) { return fail(res, 400, error.message); }

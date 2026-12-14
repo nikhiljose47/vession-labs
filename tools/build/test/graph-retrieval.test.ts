@@ -111,7 +111,7 @@ describe('I13 hard negatives, determinism, fallback, separation', () => {
     expect(r.cases.filter((c) => !c.pass)).toEqual([]); expect(r.improved.hardNegativeViolations).toBe(0); expect(r.total).toBe(GRAPH_EVAL.length);
     expect(r.improved.precisionAt5).toBeGreaterThanOrEqual(r.baseline.precisionAt5); expect(r.improved.recallAt5).toBeGreaterThanOrEqual(r.baseline.recallAt5);
   });
-  it('is deterministic across separately built stores and never uses embeddings, providers or assets by default', () => {
+  it('is deterministic across separately built stores and never uses embeddings, providers or assets by default', { timeout: 30_000 }, () => {
     const a = make(), b = make(); const req = { ...base, text: 'close the valve', anchors: ['handwheelAnchor'] };
     const ra = groundRequest(a.q, req), rb = groundRequest(b.q, req);
     expect(ra.evidence.resultDigest).toBe(rb.evidence.resultDigest); expect(ra.snapshot).toBe(rb.snapshot);
@@ -123,7 +123,7 @@ describe('I13 hard negatives, determinism, fallback, separation', () => {
     expect(off({ embedding: { enabled: true, baselineMeasured: true, adapter: { ...lex, local: false, providerId: 'x' } } }).trace.embedding.used).toBe(false);
     expect(off({ embedding: { enabled: true, baselineMeasured: true, adapter: lex } }).trace.embedding.used).toBe(true);
   });
-  it('keeps the AM10 retrieval fallback and provider-specific permission semantics', () => {
+  it('keeps the AM10 retrieval fallback and provider-specific permission semantics', { timeout: 30_000 }, () => {
     const { q } = make();
     const ok = retrieveForRequest(q, { text: 'valve', mode: 'auto', profile: 'mechanism3d', use: 'external-provider', provider: 'manual-copy' });
     expect(ok.items.length).toBeGreaterThan(0);

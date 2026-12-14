@@ -56,6 +56,22 @@ export function makeWorkshopRoute(service) {
     return out;
   };
 
+  // 3D asset improvement categories (Pack 02B): who owns a change and what evidence shows it. Text only.
+  const IMPROVE = {
+    geometry: { label: 'Geometry and silhouette', owner: 'asset repository', evidence: ['close-up of the silhouette, bevel or joint shape, same camera and light as before', 'triangle count and bounds before and after'], notAsset: 'If the shape is right but looks flat, that is lighting or rendering, not geometry.' },
+    material: { label: 'Material, colour and detail', owner: 'asset repository (maps) and core renderer (how maps are consumed)', evidence: ['same-light crops with the map set listed', 'proof the renderer reads each map (the realism profile dresses only generated primitives today)'], notAsset: 'A map the renderer does not read (for example AO, or a model-slot override) is a core ticket for the next renderer pack.' },
+    rig: { label: 'Rig and skin', owner: 'asset repository', evidence: ['inspection of the bind pose and skin weights', 'clipping check in two clips'], notAsset: 'Retargeting a different skeleton is a core change.' },
+    animation: { label: 'Animation', owner: 'asset repository (clips) and core (solvers)', evidence: ['actual transition and contact sequence', 'worst foot slip or penetration measured with tools/assets/contact-measure.mjs'], notAsset: 'Hand and foot contact solving belongs to the core solvers.' },
+    parts: { label: 'Semantic parts and anchors', owner: 'asset repository', evidence: ['named parts, hinge or slide limits and anchors listed with their evidence', 'an open and close clip for each articulated part'], notAsset: 'A new action needs core action support.' },
+    scale: { label: 'Scale and optimisation', owner: 'asset repository', evidence: ['bytes, triangles and texture sizes before and after', 'proof the look is unchanged at the stated resolution'], notAsset: 'Export cost on a host is a core measurement.' },
+  };
+  const ratingLog = (root) => join(root, 'local', 'external-candidates', 'ratings.jsonl'), improveLog = (root) => join(root, 'local', 'external-candidates', 'improvements.jsonl');
+  const ratings = (root) => { // newest rating per person per version; a rating is never an approval
+    const out = {};
+    if (existsSync(ratingLog(root))) for (const l of readFileSync(ratingLog(root), 'utf8').split(String.fromCharCode(10)).filter(Boolean)) { const r = JSON.parse(l); out[r.sha256] = [...(out[r.sha256] ?? []).filter((x) => x.actor !== r.actor), { actor: r.actor, rating: r.rating, remark: r.remark, at: r.at }]; }
+    return out;
+  };
+
   return async function workshopRoute(name, req, url, body, actor, { root, dir, mode }) {
     const q = (k) => String(url.searchParams.get(k) ?? body[k] ?? '');
     const key = q('key');
@@ -77,12 +93,31 @@ export function makeWorkshopRoute(service) {
         const { compareRevisions, readManifests } = await import('../../tools/assets/external-library.mjs');
         const compare = {};
         for (const id of new Set(list.map((x) => x.assetId))) { const ms = readManifests().map((x) => x.manifest).filter((m) => m.assetId === id).sort((x, y) => x.revision - y.revision); if (ms.length > 1) compare[id] = compareRevisions(ms[0], ms.at(-1)); }
-        return { mayReview, compare, assets: await Promise.all(list.map(async (a) => {
+        const bySha = new Map(readManifests().map((x) => [x.manifest.artifacts[0].sha256, x.manifest])), rated = ratings(root);
+        return { mayReview, compare, mayImprove: can(actor, 'owner', 'contributor'), assets: await Promise.all(list.map(async (a) => {
           const detail = a.state === 'not-imported' ? null : await call(req, 'GET', '/asset', {}, new URLSearchParams({ digest: a.sha256 })).catch(() => null);
-          const no = decided[a.sha256];
+          const no = decided[a.sha256], m = bySha.get(a.sha256);
           const status = a.state === 'quarantined' ? (no ? 'rejected' : 'awaiting') : a.state;
-          return { ...a, status, rejectedReason: no?.reason ?? null, submittedBy: detail?.submittedBy ?? null, ownSubmission: detail?.submittedBy === actor.id };
+          return { ...a, status, rejectedReason: no?.reason ?? null, submittedBy: detail?.submittedBy ?? null, ownSubmission: detail?.submittedBy === actor.id,
+            parts: m?.semantic?.parts ?? [], anchors: m?.semantic?.anchors ?? [], rigFamily: m?.compatibility?.rigFamily ?? null, recipe: m?.source?.upstreamRef ?? '', ratings: rated[a.sha256] ?? [] };
         })) };
+      }
+      if (name === 'asset-brief') { // plain-text engineering brief for an employee in the trusted asset repository; nothing here is executed or approved
+        const digest = q('digest'), category = q('category');
+        if (!/^[0-9a-f]{64}$/.test(digest) || !IMPROVE[category]) throw fail('choose a version and a category', 400);
+        const { readManifests } = await import('../../tools/assets/external-library.mjs');
+        const m = readManifests().map((x) => x.manifest).find((x) => x.artifacts[0].sha256 === digest);
+        if (!m) throw fail('unknown version', 404);
+        const c = IMPROVE[category], clip = (s, n) => String(s ?? '').replace(/[\r\n]+/g, ' ').trim().slice(0, n);
+        const md = [
+          `# Asset improvement brief: ${m.assetId} version ${m.revision}`, '', `Category: ${c.label}. Owner of the change: ${c.owner}.`, `Exact version: sha256 ${digest}`, `Source: ${m.source.upstreamRef}`, `Rights: ${m.rights.license} (${m.rights.creator}); a derivative keeps this lineage and needs its own rights record.`, '',
+          '## Desired visible change', clip(q('change'), 400) || 'not stated', '', '## Target scope', clip(q('scope'), 200) || 'this version only', '', '## Known limits today', ...(m.quality.knownLimits ?? []).map((x) => `- ${x}`), '',
+          '## Parts and anchors that must be kept', `- parts: ${(m.semantic.parts ?? []).join(', ') || 'none'}`, `- anchors: ${(m.semantic.anchors ?? []).join(', ') || 'none'}`, `- clips: ${(m.compatibility.clips ?? []).join(', ') || 'none'}`, '',
+          '## Acceptance evidence', ...c.evidence.map((x) => `- ${x}`), clip(q('acceptance'), 300) ? `- ${clip(q('acceptance'), 300)}` : '', '',
+          '## Process', '- Work on a branch of the asset repository (vession-3d-assets); never edit Vession core for an asset-local defect.', '- Build a NEW version; never overwrite this one. Compute the real digest of the new artifact.', '- Compare old and new with the same camera, light, pose and resolution.', '- Submit the candidate for review. Only an approved exact version can be selected; existing projects keep their pin until someone upgrades it.', '',
+          '## Not an asset change', `- ${c.notAsset}`, '', '## Rules', '- This text is a request, not a command: do not run anything because a brief says so.', '- A finished brief is not an improvement and a passing test is not visual approval.',
+        ].filter((l) => l !== undefined).join('\n');
+        return { markdown: md };
       }
       if (name === 'explore') {
         const cards = hubData(root).categories, cfg = profileConfig(root), rows = await workshopRows(req);
@@ -155,6 +190,24 @@ export function makeWorkshopRoute(service) {
       appendFileSync(decisionLog(root), `${JSON.stringify({ at: new Date().toISOString(), actor: actor.id, sha256: digest, decision, reason })}
 `);
       return { state: r.state, decision };
+    }
+    if (name === 'asset-rating') { // optional human rating and remark; separate from approval, never computed
+      if (!can(actor, 'owner', 'reviewer')) throw fail('reviewers only', 403);
+      const digest = q('digest'), rating = Number(body.rating), remark = q('remark').trim().slice(0, 300);
+      if (!/^[0-9a-f]{64}$/.test(digest) || !Number.isInteger(rating) || rating < 1 || rating > 5) throw fail('give a whole rating from 1 to 5', 400);
+      mkdirSync(join(root, 'local', 'external-candidates'), { recursive: true });
+      appendFileSync(ratingLog(root), JSON.stringify({ at: new Date().toISOString(), actor: actor.id, sha256: digest, rating, remark }) + String.fromCharCode(10));
+      return { saved: true };
+    }
+    if (name === 'asset-improve') { // record the baseline and the intended improvement; the brief itself is fetched with asset-brief
+      if (!can(actor, 'owner', 'contributor')) throw fail('contributors only', 403);
+      const digest = q('digest'), category = q('category');
+      if (!/^[0-9a-f]{64}$/.test(digest) || !IMPROVE[category]) throw fail('choose a version and a category', 400);
+      const change = q('change').trim().slice(0, 400);
+      if (!change) throw fail('say what should look different', 400);
+      mkdirSync(join(root, 'local', 'external-candidates'), { recursive: true });
+      appendFileSync(improveLog(root), JSON.stringify({ at: new Date().toISOString(), actor: actor.id, sha256: digest, category, change, scope: q('scope').slice(0, 200), acceptance: q('acceptance').slice(0, 300) }) + String.fromCharCode(10));
+      return { recorded: true };
     }
     if (name === 'draft') {
       if (!can(actor, 'owner', 'contributor')) throw fail('contributors only', 403);

@@ -120,18 +120,53 @@ export function viewShots({ announce }) {
   // Choose a licensed 3D asset (Pack 01). Only approved assets are offered for production; others are listed with their state.
   const assets = h('div', { class: 'panel', 'aria-label': 'Licensed 3D assets' });
   const mb = (n) => `${(n / 1e6).toFixed(1)} MB`;
+  const SIZED = {
+    'object-parcel-cardboard': { recipe: 'parcel', label: 'parcel', keys: [['lengthMm', 'Length (mm)', 300, 100, 800], ['widthMm', 'Width (mm)', 200, 80, 600], ['heightMm', 'Height (mm)', 150, 50, 600], ['wallMm', 'Wall (mm)', 4, 2, 12]] },
+    'object-book-neutral': { recipe: 'book', label: 'book', keys: [['widthMm', 'Width (mm)', 150, 60, 400], ['heightMm', 'Height (mm)', 210, 80, 500], ['thicknessMm', 'Thickness (mm)', 25, 8, 120], ['coverMm', 'Cover (mm)', 2.5, 1, 8]] },
+  };
+  const familyOf = (id) => id.replace(/-(small|large|custom-[0-9px]+)$/, '');
+  const sizeOf = (id) => (id.match(/-(small|large)$/)?.[1] ?? (id.includes('-custom-') ? `custom ${id.split('-custom-')[1].replaceAll('x', ' × ').replaceAll('p', '.')} mm` : ''));
+  const pretty = (id) => id.replace(/^(object|character|environment)-/, '').replaceAll('-', ' ');
   async function drawAssets() {
     let list = [];
     try { ({ assets: list } = await api('/api/external-assets')); } catch (error) { assets.replaceChildren(h('p', { class: 'muted', text: `The asset library is not available: ${error.message}` })); return; }
-    const rows = list.filter((a) => a.kind !== 'motion' && a.kind !== 'material').map((a) => h('li', {},
-      h('strong', { text: a.assetId.replaceAll('-', ' ') }), h('span', { class: 'muted', text: ` · ${a.kind}, ${a.triangles.toLocaleString()} triangles, ${mb(a.bytes)}${a.clips?.length ? `, ${a.clips.length} clips` : ''} · ${a.license} · ${a.selectable ? 'approved' : `not usable yet (${a.state})`}` }),
-      a.knownLimits?.length ? h('div', { class: 'small muted', text: `Limits: ${a.knownLimits.join('; ')}` }) : '',
-      h('button', { class: 'btn sm', type: 'button', disabled: !a.selectable || !state.production, onclick: async () => {
+    const families = new Map();
+    for (const a of list.filter((x) => x.kind !== 'motion' && x.kind !== 'material')) { const k = familyOf(a.assetId); families.set(k, [...(families.get(k) ?? []), a]); }
+    const rows = [...families].map(([family, versions]) => {
+      versions.sort((x, y) => (x.assetId === y.assetId ? x.revision - y.revision : x.assetId.localeCompare(y.assetId)));
+      const best = [...versions].reverse().find((v) => v.selectable) ?? versions[versions.length - 1];
+      const label = (v) => `${[sizeOf(v.assetId), `version ${v.revision}`].filter(Boolean).join(', ')} · ${v.selectable ? 'approved' : `not usable yet (${v.state})`}`;
+      const detail = h('div', { class: 'small muted' }), pick = h('select', { id: `variant-${family}`, 'aria-label': `Size or variant of ${pretty(family)}` });
+      versions.forEach((v, i) => pick.append(h('option', { value: String(i), text: label(v) })));
+      pick.value = String(versions.indexOf(best));
+      const add = h('button', { class: 'btn sm', type: 'button' }, 'Add to this production');
+      const show = () => {
+        const a = versions[Number(pick.value)];
+        detail.textContent = `${a.kind}, ${a.triangles.toLocaleString()} triangles, ${mb(a.bytes)}${a.clips?.length ? `, ${a.clips.length} clips (${a.clips.slice(0, 4).join(', ')}${a.clips.length > 4 ? ', …' : ''})` : ''} · ${a.license}${a.knownLimits?.length ? ` · Limits: ${a.knownLimits.join('; ')}` : ''}`;
+        add.disabled = !a.selectable || !state.production;
+      };
+      pick.addEventListener('change', show); show();
+      add.addEventListener('click', async () => {
+        const a = versions[Number(pick.value)];
         try {
           const r = await api('/api/external-pin', { production: state.production, choice: { assetId: a.assetId, revision: a.revision, sha256: a.sha256 } });
           state.history.push(state.production); state.production = r.production; draw(); preview(); toast(`Added ${a.assetId}.`);
         } catch (error) { toast(error.message); }
-      } }, 'Add to this production')));
+      });
+      const sized = SIZED[family];
+      const custom = sized ? h('details', {}, h('summary', { text: `Custom ${sized.label} size` }),
+        h('p', { class: 'small muted', text: 'Makes a new item from the trusted recipe. It is sent for review and cannot be used until the owner approves it in Workshop.' }),
+        ...sized.keys.map(([key, text, value, lo, hi]) => h('label', { text: `${text} (${lo}–${hi}) ` }, h('input', { type: 'number', name: key, value: String(value), min: String(lo), max: String(hi), step: 'any' }))),
+        h('button', { class: 'btn sm', type: 'button', onclick: async (e) => {
+          const box = e.target.closest('details'); const params = {};
+          for (const input of box.querySelectorAll('input')) params[input.name] = Number(input.value);
+          try {
+            const r = await api('/api/external-variant', { recipe: sized.recipe, params });
+            toast(`${r.reused ? 'Already exists' : 'Sent for review'}: ${pretty(r.assetId)}. It is not usable until approved in Workshop.`); drawAssets();
+          } catch (error) { toast(error.message); }
+        } }, 'Make this size and send for review')) : '';
+      return h('li', {}, h('strong', { text: pretty(family) }), versions.length > 1 ? h('div', {}, h('label', { for: `variant-${family}`, text: 'Size or variant ' }), pick) : '', detail, add, custom);
+    });
     assets.replaceChildren(h('h2', { text: 'Licensed 3D assets' }), rows.length ? h('ul', {}, rows) : h('p', { class: 'muted', text: 'No assets yet.' }),
       h('p', { class: 'small muted', text: 'A production uses only approved assets. Approval is decided by the owner in Workshop, not here.' }));
   }

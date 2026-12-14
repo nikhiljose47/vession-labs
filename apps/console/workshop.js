@@ -191,6 +191,7 @@ async function improve(id) {
 /* ---------------- 3D Assets: awaiting review ---------------- */
 const kb = (n) => (n >= 1e6 ? `${(n / 1e6).toFixed(1)} MB` : `${Math.max(1, Math.round(n / 1000))} KB`);
 const SOURCE = { 'Vession project': 'Vession' };
+const IMPROVE_KINDS = { geometry: 'Geometry and silhouette', material: 'Material, colour and detail', rig: 'Rig and skin', animation: 'Animation', parts: 'Semantic parts and anchors', scale: 'Scale and optimisation' };
 /** Draws one still of the model in the browser. Returns false when this browser cannot draw WebGL, so the card says so instead of showing nothing. */
 async function previewModel(canvas, digest) {
   try {
@@ -218,12 +219,28 @@ async function assets() {
     if (decision === 'reject' && !reason) return;
     await ws('asset-decision', { digest: a.sha256, decision, reason }); say(decision === 'approve' ? `${a.name} version ${a.revision} approved: Create can now use it.` : `${a.name} version ${a.revision} rejected.`); route();
   });
+  const ratingBox = (a) => {
+    const pick = h('select', { 'aria-label': 'Rating from 1 to 5' }, [1, 2, 3, 4, 5].map((n) => h('option', { value: String(n), textContent: `${n}` }))), remark = h('input', { type: 'text', maxLength: 300, placeholder: 'Remark (optional)', 'aria-label': 'Remark' });
+    return h('div', { className: 'bar' }, h('span', { textContent: 'Your rating (visual quality, separate from approval):' }), pick, remark, h('button', { type: 'button', textContent: 'Save rating', onclick: guard(async () => { await ws('asset-rating', { digest: a.sha256, rating: Number(pick.value), remark: remark.value }); say(`Rating saved for ${a.name} version ${a.revision}.`); route(); }) }));
+  };
+  const improveBox = (a) => {
+    const category = h('select', { 'aria-label': 'What kind of improvement' }, Object.entries(IMPROVE_KINDS).map(([k, t]) => h('option', { value: k, textContent: t }))), change = h('textarea', { rows: 2, maxLength: 400, placeholder: 'What should look or work differently?', 'aria-label': 'Desired change' }), scope = h('input', { type: 'text', maxLength: 200, placeholder: 'Scope (default: this version only)', 'aria-label': 'Scope' }), accept = h('input', { type: 'text', maxLength: 300, placeholder: 'Acceptance evidence you will attach', 'aria-label': 'Acceptance evidence' }), out = h('pre', { hidden: true, style: 'white-space:pre-wrap' }), panel = h('div', { hidden: true }, h('p', { className: 'muted', textContent: 'Creates a plain-text brief for an employee working in the asset repository. Nothing is run, changed or approved here.' }), category, change, scope, accept,
+      h('button', { type: 'button', textContent: 'Create brief', onclick: guard(async () => {
+        await ws('asset-improve', { digest: a.sha256, category: category.value, change: change.value, scope: scope.value, acceptance: accept.value });
+        const q = new window.URLSearchParams({ digest: a.sha256, category: category.value, change: change.value, scope: scope.value, acceptance: accept.value });
+        out.textContent = (await ws(`asset-brief?${q}`)).markdown; out.hidden = false; say('Improvement recorded and brief created.');
+      }) }), h('button', { type: 'button', textContent: 'Copy brief', onclick: () => { if (out.textContent) navigator.clipboard?.writeText(out.textContent); } }), out);
+    const open = h('button', { type: 'button', textContent: 'Improve this version', onclick: () => { panel.hidden = !panel.hidden; open.setAttribute('aria-expanded', String(!panel.hidden)); } });
+    open.setAttribute('aria-expanded', 'false');
+    return h('div', {}, open, panel);
+  };
   const card = (a) => {
     const canvas = h('canvas', { width: 360, height: 220, role: 'img', 'aria-label': `${a.name} version ${a.revision} preview. Click to turn it.`, style: 'width:100%;background:#eef1f6;border-radius:8px;cursor:pointer' });
     const note = h('p', { className: 'muted', textContent: 'Loading the model preview…' });
     previewModel(canvas, a.sha256).then((ok) => { note.textContent = ok ? 'Click the picture to turn the model.' : 'This browser could not draw the model. Details below are still correct.'; });
     const details = h('div', { hidden: true }, h('ul', {}, [
       `Source: ${a.upstream}`, `Rights evidence: ${a.evidenceRef}`, `Allowed uses: ${a.permittedUses.join(', ')}`, `Triangles: ${a.triangles.toLocaleString()}${a.clips?.length ? `, ${a.clips.length} animations (${a.clips.join(', ')})` : ''}`,
+      `Parts: ${a.parts.join(', ') || 'none'}. Anchors: ${a.anchors.join(', ') || 'none'}. Rig: ${a.rigFamily ?? 'none (rigid)'}`, `How it was made: ${a.recipe || 'not recorded'}`,
       `Known limits: ${a.knownLimits.join('; ') || 'none recorded'}`, `File fingerprint: ${a.sha256.slice(0, 16)}…`,
     ].map((t) => h('li', { textContent: t }))));
     const more = h('button', { type: 'button', textContent: 'Review details', onclick: () => { details.hidden = !details.hidden; more.setAttribute('aria-expanded', String(!details.hidden)); } });
@@ -235,7 +252,9 @@ async function assets() {
       h('div', { className: 'bar' }, more,
         waiting ? h('button', { className: 'main', type: 'button', textContent: 'Approve', disabled: Boolean(blocked), title: blocked, onclick: decide(a, 'approve') }) : '',
         waiting ? h('button', { type: 'button', textContent: 'Reject', disabled: Boolean(blocked), title: blocked, onclick: decide(a, 'reject') }) : ''),
-      blocked && waiting ? h('p', { className: 'muted', textContent: blocked }) : '', details);
+      h('p', { className: 'muted', textContent: a.clips?.length ? `Can do: ${a.clips.join(', ')}.` : 'Static: no animation.' }),
+      h('p', { className: 'muted', textContent: a.ratings.length ? `Human ratings: ${a.ratings.map((r) => `${r.rating}/5 by ${r.actor}${r.remark ? ': ' + r.remark : ''}`).join('; ')}` : 'No human rating yet (optional; a rating is not an approval).' }),
+      blocked && waiting ? h('p', { className: 'muted', textContent: blocked }) : '', details, data.mayReview ? ratingBox(a) : '', data.mayImprove ? improveBox(a) : '');
   };
   const families = [...new Set(data.assets.map((a) => a.assetId))];
   const waitingCount = data.assets.filter((a) => a.status === 'awaiting').length;
@@ -246,11 +265,19 @@ async function assets() {
     const delta = cmp && versions.length > 1 ? h('p', { className: 'muted', textContent: `Version ${versions[0].revision} to ${versions.at(-1).revision}: ${cmp.compatible ? 'compatible (no parts, anchors or clips lost)' : `NOT compatible: ${cmp.issues.join('; ')}`}. Triangles ${versions[0].triangles.toLocaleString()} to ${versions.at(-1).triangles.toLocaleString()}, size ${kb(versions[0].bytes)} to ${kb(versions.at(-1).bytes)}. Same camera and light for each picture.` }) : '';
     return h('section', {}, h('h3', { textContent: `${versions[0].name}${versions.length > 1 ? ` (${versions.length} versions)` : ''}` }), delta, h('div', { className: 'grid' }, versions.map(card)));
   });
-  const byKind = Object.entries(KIND).map(([kind, title]) => {
-    const inKind = families.filter((id) => data.assets.find((a) => a.assetId === id).kind === kind);
-    return inKind.length ? [h('h2', { textContent: `${title} (${data.assets.filter((a) => a.kind === kind).length})` }), ...inKind.map((id) => blocks[families.indexOf(id)])] : [];
-  }).flat();
-  return [h('h2', { textContent: '3D Assets' }), h('p', { className: 'muted', textContent: `Awaiting review: ${waitingCount} of ${data.assets.length} versions. Only approved versions can be used in a production. Nothing here is approved automatically.` }), ...byKind];
+  const movable = (id) => data.assets.some((x) => x.assetId === id && x.clips?.length);
+  const body = h('div', {});
+  const kindFilter = h('select', { 'aria-label': 'Show kind' }, [['all', 'All kinds'], ...Object.entries(KIND)].map(([k, t]) => h('option', { value: k, textContent: t })));
+  const moveFilter = h('input', { type: 'checkbox', id: 'only-movable' });
+  const draw = () => body.replaceChildren(...Object.entries(KIND).map(([kind, title]) => {
+    if (kindFilter.value !== 'all' && kindFilter.value !== kind) return [];
+    const inKind = families.filter((id) => data.assets.find((a) => a.assetId === id).kind === kind && (!moveFilter.checked || movable(id)));
+    return inKind.length ? [h('h2', { textContent: `${title} (${data.assets.filter((a) => a.kind === kind && inKind.includes(a.assetId)).length})` }), ...inKind.map((id) => blocks[families.indexOf(id)])] : [];
+  }).flat());
+  kindFilter.onchange = draw; moveFilter.onchange = draw; draw();
+  const count = (st) => data.assets.filter((a) => a.status === st).length;
+  return [h('h2', { textContent: '3D Assets' }), h('p', { className: 'muted', textContent: `${families.length} families, ${data.assets.length} versions: ${waitingCount} awaiting review, ${count('approved') + count('published')} approved, ${count('rejected')} rejected; ${families.filter(movable).length} families can open or move. Only approved versions can be used in a production. Nothing here is approved automatically.` }),
+    h('div', { className: 'bar' }, h('label', { textContent: 'Kind ' }, kindFilter), h('label', { textContent: ' Can open or move ' }, moveFilter)), body];
 }
 
 /* ---------------- My Work, Review, record, Library ---------------- */

@@ -25,6 +25,24 @@ export function videoStep(ctx) {
   const errors = h('div', { role: 'alert' });
   const buttons = h('div', { class: 'row' });
   const quality = h('select', { id: 'quality' }, h('option', { value: '720p', text: 'Standard (720p)' }), h('option', { value: '1080p', text: 'High quality (1080p)' }));
+  // Pack 03: optional professional renderer (Blender). Shown only when the local worker is configured; native stays the default and nothing switches silently.
+  const backend = h('select', { id: 'backend', 'aria-label': 'Rendering' }, h('option', { value: 'native', text: 'Standard (built in)' }));
+  const backendRow = h('p', { class: 'note', hidden: true }, 'Rendering: ', backend, ' Professional is slower, has no sound or on-screen text yet, and only suits 3D scenes with approved assets.');
+  api('/api/blender-status').then((s) => { if (s?.available) { backend.append(h('option', { value: 'blender', text: `Professional (Blender ${s.version})` })); backendRow.hidden = false; frameRow.hidden = false; project.scenes.forEach((sc, i) => sceneSel.append(h('option', { value: String(i), text: `Scene ${i + 1}` }))); } }).catch(() => {});
+  // Pack 03: look at ONE professional frame of the chosen scene (same revision, same backend) before making the whole video.
+  const sceneSel = h('select', { id: 'inspect-scene', 'aria-label': 'Scene to check' });
+  const frameOut = h('div', { role: 'status', 'aria-live': 'polite' });
+  const frameRow = h('div', { class: 'note', hidden: true }, 'Check one frame before making the video: ', sceneSel, h('button', { class: 'btn', type: 'button', id: 'inspect-frame', onclick: async () => {
+    frameOut.textContent = 'Drawing one professional frame…';
+    try {
+      const made = await compiled(ctx), at = ctx.project().scenes.slice(0, Number(sceneSel.value)).reduce((n, s) => n + s.durationMs, 0) / 1000 + ctx.project().scenes[Number(sceneSel.value)].durationMs / 2000;
+      const job = await api('/api/run', { action: 'inspect-frame', ref: made.ref, seconds: at, aspect: project.aspect });
+      let j; do { await wait(800); j = await api(`/api/job?id=${encodeURIComponent(job.id)}`); } while (j.status === 'running');
+      if (j.exitCode !== 0 || !j.file) { frameOut.replaceChildren(h('p', { class: 'note bad', text: `This frame could not be drawn. ${String(j.output).split(String.fromCharCode(10)).filter((l) => /REFUSED|FAILED/.test(l)).pop() ?? ''}` })); return; }
+      const bytes = await api(`/api/video?name=${encodeURIComponent(j.file)}`);
+      frameOut.replaceChildren(h('img', { alt: `Professional frame of scene ${Number(sceneSel.value) + 1}, middle moment`, style: 'max-width:100%', src: URL.createObjectURL(new Blob([bytes], { type: 'image/png' })) }), h('p', { class: 'note', text: 'One frame from the professional renderer. Sound and on-screen text are not shown. Change the scene wording or look, then check again.' }));
+    } catch (e) { frameOut.replaceChildren(h('p', { class: 'note bad', text: e.message })); }
+  } }, 'Check one frame'), frameOut);
   const player = h('div', { class: 'made' });
   const showPlayer = async (file) => {
     try {
@@ -76,7 +94,7 @@ export function videoStep(ctx) {
     errors.replaceChildren(); state.textContent = 'Preparing…'; buttons.replaceChildren();
     try {
       const made = await compiled(ctx);
-      const job = await api('/api/run', { action: 'export-video', ref: made.ref, aspect: project.aspect, resolution: quality.value, fps: '30', ...(quality.value === '720p' ? { preset: 'preview' } : {}) });
+      const job = await api('/api/run', { action: 'export-video', ref: made.ref, aspect: project.aspect, resolution: quality.value, fps: '30', ...(backend.value === 'blender' ? { backend: 'blender' } : {}), ...(quality.value === '720p' ? { preset: 'preview' } : {}) });
       memory[project.id] = { job: job.id, revision: made.revision }; remember();
       await follow(job.id);
     } catch (error) { errors.replaceChildren(h('p', { class: 'note bad', text: error.message })); idle(); }
@@ -88,7 +106,7 @@ export function videoStep(ctx) {
     window.history.replaceState({}, '', ctx.url(project.id, 5)); setTimeout(start, 0);
   }
   const seconds = Math.round(project.scenes.reduce((n, s) => n + s.durationMs, 0) / 1000);
-  return [heading, player, preview.node,
+  return [heading, player, preview.node, backendRow, frameRow,
     h('ul', { class: 'list' }, [`Format: ${project.aspect === '9:16' ? 'vertical 9:16' : 'wide 16:9'} MP4`, `Length: about ${seconds} s`, 'Sound: no sound in this video. It uses on-screen text.'].map((t) => h('li', { text: t }))),
     planProblems(project).map((t) => h('p', { class: 'note warn', text: t })),
     h('p', { class: 'small', text: 'Watch the whole preview and check every fact before you publish. Your video is made on this computer.' }),

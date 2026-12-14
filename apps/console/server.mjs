@@ -410,6 +410,13 @@ function argvFor(action, body) {
     if (bundle && !current) {
       try { current = JSON.parse(readFileSync(join(ROOT, audioDir, 'bundle-binding.json'), 'utf8')).source === sha256File(join(ROOT, ref.rel)); } catch { /* stale or unreadable: use the compiled lesson */ }
     }
+    if (body.backend === 'blender') { // Pack 03: opt-in professional render, never a silent fallback; silent output, no native overlays (stated in the job output)
+      if (!['720p', '1080p'].includes(resolution)) return { error: 'Professional export supports 720p or 1080p only.' };
+      const ves = compiledOutput(ref, 'ves');
+      if (!ves) return { error: 'Compile this version of the lesson first.' };
+      const stampB = new Date().toISOString().replace(/[-:]/g, '').slice(0, 15), fileB = `${ref.id}-pro-${resolution}-${stampB}.mp4`;
+      return { args: [join(ROOT, 'tools/assets/blender-export.mjs'), ves, '--out', `local/video/${fileB}`, '--resolution', resolution === '1080p' ? '1080p' : '720p', '--aspect', oneOf(body.aspect, ['16:9', '9:16', '1:1']), '--fps', '30', '--look', oneOf(body.look, ['studio', 'indoor']), '--stdin-cancel'], label: `Professional (Blender) export of ${ref.id}`, file: fileB };
+    }
     const path = current ? bundle : compiledOutput(ref, 'ves');
     if (!path) return { error: 'Compile this version of the lesson first.' };
     if (body.purpose === 'distribution') {
@@ -430,6 +437,13 @@ function argvFor(action, body) {
       extra.push('--assets', store);
     }
     return { args: [join(ROOT, 'tools/video/export.mjs'), path, '--resolution', resolution, ...extra, '--out', `local/video/${file}`], label: `Export MP4 of ${ref.id}`, file };
+  }
+  if (action === 'inspect-frame') { // Pack 03: render ONE frame of this revision with the professional backend, so a person can judge before a full export
+    const ves = compiledOutput(ref, 'ves'), sec = Number(body.seconds);
+    if (!ves) return { error: 'Compile this version of the lesson first.' };
+    if (!(sec >= 0 && sec <= 3600)) return { error: 'Choose a time inside the video.' };
+    const fileF = `${ref.id}-frame-${Math.round(sec * 10)}-${new Date().toISOString().replace(/[-:]/g, '').slice(0, 15)}.png`;
+    return { args: [join(ROOT, 'tools/assets/blender-export.mjs'), ves, '--out', `local/video/${fileF}`, '--resolution', '720p', '--aspect', ['16:9', '9:16', '1:1'].includes(body.aspect) ? body.aspect : '16:9', '--fps', '30', '--look', body.look === 'indoor' ? 'indoor' : 'studio', '--still', String(sec), '--stdin-cancel'], label: `Professional frame of ${ref.id} at ${sec}s`, file: fileF };
   }
   if (action === 'validate') return { args: [VESSION_CLI, 'validate', ref.rel], label: `Validate ${ref.id}` };
   if (action === 'audio-plan') {
@@ -475,7 +489,7 @@ function startJob(action, body) {
   // process.execPath + a fixed script path + a validated id: no shell, so nothing is interpreted.
   const child = spawn(process.execPath, made.args, { cwd: ROOT, windowsHide: true, env: process.env });
   const add = (chunk) => { if (job.output.length < MAX_OUTPUT) job.output += chunk.toString('utf8'); };
-  if (action === 'export-video') job.cancel = () => child.stdin.write('cancel\n');
+  if (action === 'export-video' || action === 'inspect-frame') job.cancel = () => child.stdin.write('cancel\n');
   child.stdin.on('error', () => { /* the command already ended */ });
   child.stdout.on('data', add);
   child.stderr.on('data', add);
@@ -691,6 +705,9 @@ const server = createServer(async (req, res) => {
       if (pathname === '/api/external-assets') { // Pack 01: authoring-only choices; loaded lazily so the Console boots without the asset repo
         try { const { listExternalAssets } = await import('../../tools/assets/external-library.mjs'); return send(res, 200, { assets: await listExternalAssets() }); } catch (e) { return send(res, 200, { assets: [], unavailable: String(e.message).split(ROOT).join('.').slice(0, 200) }); }
       }
+      if (pathname === '/api/blender-status') { // Pack 03: is the optional professional (Blender) renderer configured? Read-only; no process is started.
+        try { const { findBlender } = await import('../../tools/assets/blender-render.mjs'); const p = findBlender(); return send(res, 200, { available: !!p, version: p ? (/Blender (\d+\.\d+)/.exec(p)?.[1] ?? 'installed') : null }); } catch { return send(res, 200, { available: false, version: null }); }
+      }
       if (pathname === '/api/flow-config') return send(res, 200, flowConfig());
       if (pathname === '/api/about') return send(res, 200, aboutMeta());
       if (pathname === '/api/audio-status') {
@@ -815,9 +832,9 @@ const server = createServer(async (req, res) => {
       }
       if (pathname === '/api/video') {
         // A bare file name in the export folder only; never a path from the browser.
-        const path = /^[A-Za-z0-9_-]{1,120}\.mp4$/.test(q('name')) ? inside(`local/video/${q('name')}`) : null;
+        const path = /^[A-Za-z0-9_-]{1,120}\.(?:mp4|png)$/.test(q('name')) ? inside(`local/video/${q('name')}`) : null;
         if (!path) return fail(res, 404, 'That video is no longer here. Export it again.');
-        res.writeHead(200, { 'Content-Type': 'video/mp4', 'Content-Length': statSync(path).size, 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' });
+        res.writeHead(200, { 'Content-Type': path.endsWith('.png') ? 'image/png' : 'video/mp4', 'Content-Length': statSync(path).size, 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' });
         return createReadStream(path).pipe(res);
       }
       if (pathname === '/api/authoring-bundle') {

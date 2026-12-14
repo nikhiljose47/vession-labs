@@ -163,7 +163,7 @@ export async function handleCreate(req, res, url, helpers) {
     case 'check': case 'apply': {
       const stage = Number(body.stage);
       if (![1, 2, 3, 4].includes(stage)) return refuse('stage must be 1, 2, 3 or 4');
-      const r = checkStageReply(d, inv, body.text, { stage, targetIds: meta(p).awaiting[stage]?.ids ?? undefined, sequence: stage === 1 && body.sequence ? String(body.sequence) : undefined });
+      const r = checkStageReply(d, inv, body.text, { stage, targetIds: meta(p).awaiting[stage]?.ids ?? undefined, sequence: stage === 1 && body.sequence ? String(body.sequence) : undefined, strict: stage === 1 && !body.fixture });
       if (!r.ok) { if (route === 'apply') { meta(p).rejected[stage] = r.diagnostics.slice(0, 12); note(p, { kind: 'rejected', stage, count: r.diagnostics.length }); save(p); } return json(res, 200, { ok: false, diagnostics: r.diagnostics, correction: body.prompt ? correctionPrompt(String(body.prompt).slice(0, 400_000), r.diagnostics) : undefined, applied: false, state: route === 'apply' ? view(p) : undefined }), true; }
       if (route === 'check') return json(res, 200, { ok: true, diagnostics: [], preview: r.preview }), true;
       swap(r.next, `stage ${stage} accepted`);

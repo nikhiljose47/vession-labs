@@ -311,3 +311,12 @@ fieldset.plain { border: 0; padding: 0; margin: 0; min-width: 0; } fieldset.plai
 .kind-card label { display: block; margin: .4rem 0; }
 @media (max-width: 560px) { .kind-card { grid-template-columns: 1fr; } }
 .kind-card label span small { display: block; font-size: .85rem; margin-top: .15rem; }
+
+/* Stage 1: the inline AI step and the saved confirmation */
+.quick .idea-row { align-items: center; gap: 10px; margin-top: 8px; } .quick .idea-row label.inline { font-weight: 600; } .quick .idea-row select { width: auto; min-width: 9rem; } .quick .idea-row .btn.link { margin-left: auto; font-size: .9rem; opacity: .85; }
+.quick .ai-panel { margin-top: 18px; padding: 14px 16px; border: 1.5px solid var(--line); border-radius: var(--radius); } .quick .ai-panel textarea { width: 100%; margin-top: 10px; }
+.quick .actions .btn.link { margin-left: 6px; }
+.story-ok { display: flex; align-items: center; gap: 12px; margin-top: 18px; padding: 16px; border-radius: var(--radius); background: var(--soft); font-weight: 600; animation: story-in .35s ease-out both; }
+.story-ok .tick { display: inline-grid; place-items: center; width: 34px; height: 34px; border-radius: 50%; background: #1b7f3b; color: #fff; animation: story-pop .5s ease-out both; }
+@keyframes story-in { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } } @keyframes story-pop { 0% { transform: scale(.4); } 70% { transform: scale(1.15); } 100% { transform: scale(1); } }
+@media (prefers-reduced-motion: reduce) { .story-ok, .story-ok .tick { animation: none; } }

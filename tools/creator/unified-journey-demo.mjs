@@ -14,7 +14,8 @@ import { BrowserSession, findBrowser } from '../caretaker/dist/cdp.js';
 
 const port = Number(process.env.DEMO_PORT ?? 4396); const origin = `http://127.0.0.1:${port}`; const out = 'local/creator/unified';
 mkdirSync(out, { recursive: true });
-const want = new Set(process.argv.slice(2).length ? process.argv.slice(2) : ['2d', 'object', 'rocket', 'ui']);
+// Only '2d' (Stage 1 in the AI-only flow) is updated; object/rocket/char/long/ui still drive the removed buttons and need the same change.
+const want = new Set(process.argv.slice(2).length ? process.argv.slice(2) : ['2d']);
 const delay = (ms) => new Promise((r) => setTimeout(r, ms));
 const server = process.env.DEMO_EXTERNAL ? null : spawn(process.execPath, ['apps/console/server.mjs'], { env: { ...process.env, VESSION_CONSOLE_PORT: String(port) }, stdio: 'ignore', windowsHide: true });
 const browser = new BrowserSession(findBrowser());
@@ -35,13 +36,15 @@ const saveRecord = () => writeFileSync(`${out}/record.json`, JSON.stringify(reco
 
 /** The structured Stage 1 reply a person would paste: built here from the live prompt's envelope (FIXTURE, written by this script). */
 async function pasteStory(build) {
+  await read(`navigator.clipboard.writeText = async (t) => { window.__copied = t; }`);
   await click('#prepare');
-  await until(`!!document.querySelector('#reply')`, 'exchange');
-  const prompt = await read(`document.querySelector('pre.out').textContent`);
+  await until(`!!document.querySelector('#reply')`, 'ai panel');
+  await click('#copy');
+  const prompt = await read('window.__copied');
   const env = JSON.parse(prompt.slice(prompt.indexOf('REPLY SHAPE:') + 12).trim().split('\nOWNER NOTES')[0]);
   const reply = { ...env, proposals: [build()] };
   await type('#reply', JSON.stringify(reply));
-  await click('#check');
+  await until(`/Step 2 of 4/.test(document.body.innerText)`, 'automatic Stage 2', 30_000);
   return { prompt, reply };
 }
 async function start(purpose, idea, seconds, opts = {}) {
@@ -59,57 +62,20 @@ try {
   await browser.start(); await browser.resize(1280, 900);
 
   if (want.has('2d')) {
+    // Stage 1 in the AI-only flow: copy the instructions, paste a complete answer (a FIXTURE written by this script), and Vession saves it and opens Stage 2 by itself.
     const r = result.native2d = {};
     await start('education', 'Explain to 10-year-olds how a seed becomes a plant: it needs water, light and soil.', 60, { fictional: false });
     await shot('2d-1-question');
-    const ex = await pasteStory(() => ({ title: 'From seed to plant', logline: 'A seed wakes up and grows into a plant when it gets water, light and good soil.', objective: 'Children can name the three things a seed needs to grow.', synopsis: 'Three short scenes follow one seed from soil to leaf.', script: 'A seed sleeps in the soil. When rain soaks the soil, the seed swells and a tiny root pushes down. A green shoot climbs toward the light. Its first leaves open and catch the sunlight. Water, light and good soil: that is what a seed needs to grow.',
-      characters: [], locations: [{ id: 'garden-bed', name: 'A garden bed', description: 'dark soil in sunlight' }], beats: ['seed sleeps', 'water wakes it', 'light helps it grow'], claims: [{ text: 'A seed needs water, light and soil to grow.', source: 'the person’s idea', status: 'needs-verification' }],
+    const ex = await pasteStory(() => ({ title: 'From seed to plant', logline: 'A seed wakes up and grows into a plant when it gets water, light and good soil.', objective: 'Children can name the three things a seed needs to grow.', synopsis: 'Three short scenes: sleep, shoot, summary.', script: 'A seed sleeps in the soil. Rain wakes it. A shoot climbs toward the light. Water, light and good soil are what a seed needs to grow.',
+      characters: [], locations: [{ id: 'garden-bed', name: 'A garden bed', description: 'dark soil in sunlight' }], beats: ['seed sleeps', 'water wakes it', 'light helps it grow'], claims: [{ text: 'A seed needs water, light and soil to grow.', source: 'the person’s idea', status: 'sourced' }],
       sequences: [{ id: 'seq-grow', goal: 'Show the three needs', scenes: [
-        { id: 'sc-sleep', purpose: 'A seed rests in the soil', seconds: 18, location: 'garden-bed', events: ['a seed lies in dark soil'], narration: 'A seed sleeps in the soil. When rain soaks the soil, the seed swells and a tiny root pushes down.', caption: 'Water wakes the seed', entry: { seed: 'dry' }, exit: { seed: 'sprouting' } },
-        { id: 'sc-shoot', purpose: 'The shoot grows toward the light', seconds: 22, location: 'garden-bed', events: ['a shoot rises', 'two leaves open'], narration: 'A green shoot climbs toward the light. Its first leaves open and catch the sunlight.', caption: 'Light helps it grow', entry: { seed: 'sprouting' }, exit: { plant: 'two leaves' } },
-        { id: 'sc-sum', purpose: 'Name the three needs', seconds: 20, location: 'garden-bed', events: ['water, sun and soil appear side by side'], narration: 'Water, light and good soil: that is what a seed needs to grow.', caption: 'Water, light and soil' }] }] }));
+        { id: 'sc-sleep', purpose: 'A seed rests in the soil', seconds: 18, location: 'garden-bed', events: ['a seed lies in dark soil', 'rain soaks the soil'], narration: 'A seed sleeps in the soil. When rain soaks the soil, the seed swells and a tiny root pushes down.', caption: 'A seed sleeps', propsNeeded: ['seed'], actionsNeeded: [], entry: {}, exit: { seed: 'swollen' }, continuity: ['same garden bed'] },
+        { id: 'sc-shoot', purpose: 'The shoot grows toward the light', seconds: 22, location: 'garden-bed', events: ['a shoot rises', 'two leaves open'], narration: 'A green shoot climbs toward the light. Its first leaves open and catch the sunlight.', caption: 'Toward the light', propsNeeded: ['shoot'], actionsNeeded: [], entry: { seed: 'swollen' }, exit: { shoot: 'two leaves' }, continuity: ['same garden bed'] },
+        { id: 'sc-sum', purpose: 'Name the three needs', seconds: 20, location: 'garden-bed', events: ['water, sun and soil appear side by side', 'the plant stands tall'], narration: 'Water, light and good soil: that is what a seed needs to grow.', caption: 'Water, light and soil', propsNeeded: [], actionsNeeded: [], entry: { shoot: 'two leaves' }, exit: { plant: 'standing' }, continuity: ['same garden bed'] }] }] }));
     r.stage1Prompt = ex.prompt.slice(0, 1500); r.stage1Reply = ex.reply;
-    await until(`!!document.querySelector('#accept')`, 'story preview'); await shot('2d-2-checked'); await click('#accept');
-    await until(`!!document.querySelector('#use-1')`, 'story result'); await shot('2d-3-story');
-    r.story = await text();
-    await click('#use-1');
-    await until(`!!document.querySelector('input[name=route][value=native2d]')`, 'routes'); await shot('2d-4-routes');
-    r.routes = await read(`[...document.querySelectorAll('input[name=route]')].map((i) => ({ value: i.value, disabled: i.disabled, label: i.closest('label').innerText }))`);
-    await click('input[name=route][value=native2d]');
-    await click('#use-2d');
-    await until(`!!document.querySelector('#change-route')`, '2d look'); await shot('2d-5-look');
-    r.project = await read(`(() => { const all = JSON.parse(localStorage.getItem('vession.create.projects.v1')); const id = localStorage.getItem('vession.quick.last.education'); return all[id].project; })()`);
-    const proj = () => read(`(() => { const all = JSON.parse(localStorage.getItem('vession.create.projects.v1')); const id = localStorage.getItem('vession.quick.last.education'); return all[id].project; })()`);
-    record.native2d = { storyId: JSON.parse(await read(`localStorage.getItem('vession.journey.v1.' + localStorage.getItem('vession.quick.last.education'))`)).storyId, derived: r.project.scenes.map((s) => ({ id: s.id, ms: s.durationMs, text: s.onScreenText, recipe: s.recipeId })), script: r.project.script };
-    // Stage 2 (2D look, existing) -> Stage 3 opens on the story's scenes
-    await click('#recommended-look');
-    await until(`!!document.querySelector('.scene-list') && !document.querySelector('#suggest-scenes')`, '2d scenes'); await shot('2d-6-scenes');
-    // a 2D change through the existing scene exchange (FIXTURE reply): headline of scene 1 only
-    await click('#edit-instructions'); await click('#prepare'); await click('#sample');
-    const sample = JSON.parse(await read(`document.querySelector('#reply').value`));
-    sample.scenes = sample.scenes.filter((x) => x.id === 'sc1').map((x) => ({ ...x, onScreenText: 'Rain wakes the seed' }));
-    await type('#reply', JSON.stringify(sample)); await click('#check'); await click('#use-3');
-    await until(`location.pathname.startsWith('/create/video')`, 'video page', 30_000).catch(() => {});
-    const before = await proj();
-    // upstream change: edit the words of story scene 3 only, then re-derive
-    await browser.navigate(`${origin}/create/education?id=${before.id}&stage=1`);
-    await until(`!!document.querySelector('#use-1')`, 'story again');
-    await read(`document.querySelectorAll('details')[1] && [...document.querySelectorAll('details')].forEach((d) => d.open = true)`);
-    await type('#say-sc-sum', 'Water, light and good soil: give a seed all three and it grows.');
-    await until(`document.querySelector('#say-sc-sum').value.includes('all three') && !document.querySelector('[role=status]')?.textContent.includes('Working')`, 'edit saved');
-    await delay(1500); await click('#use-1');
-    await until(`!!document.querySelector('#use-2d')`, 'needs re-derive'); await shot('2d-7-rederive');
-    await click('#use-2d'); await until(`!!document.querySelector('#change-route')`, 'rederived');
-    const after = await proj();
-    record.native2d.isolation = { beforeStory: before.scenes.map((x) => [x.id, x.onScreenText]), afterStory: after.scenes.map((x) => [x.id, x.onScreenText]), kept: JSON.parse(await read(`localStorage.getItem('vession.journey.v1.${before.id}')`)).derived.kept };
-    // make the video with the existing exporter
-    await click('#use-2'); await until(`!!document.querySelector('#use-3')`, 'scenes 2'); await shot('2d-7b-scenes-after');
-    const t0 = Date.now(); await click('#use-3');
-    await until(`!!document.querySelector('.made video')`, 'finished 2d video', 900_000);
-    record.native2d.video = await read(`(async () => { const v = document.querySelector('.made video'); await new Promise((r) => (v.readyState >= 1 ? r() : v.addEventListener('loadedmetadata', r))); return { duration: v.duration, width: v.videoWidth, height: v.videoHeight }; })()`);
-    record.native2d.video.wallSeconds = Math.round((Date.now() - t0) / 1000);
-    record.native2d.files = await apiGet('/api/runs').catch(() => null) && null;
-    await shot('2d-8-video');
+    await shot('2d-2-saved-then-stage2');
+    r.stage2 = await text();
+    record.native2d = { ...(record.native2d ?? {}), stage1: 'saved and Stage 2 opened automatically' };
     saveRecord();
   }
 

@@ -1,4 +1,4 @@
-/* global window, navigator, URLSearchParams */
+/* global window, navigator, URLSearchParams, setTimeout, clearTimeout */
 // One creation journey, one question at a time: Story, Appearance, Scenes, Review. Each planning stage shows only its current view:
 // question -> (optional) AI exchange -> result. Vession's own suggestions or the person's AI assistant can be used at any stage and
 // mixed. It writes an ordinary Create video project (same store, same steps, same exporter), so "Edit by hand" and "My videos" open
@@ -7,8 +7,8 @@ import { createDraftStore, newProjectId } from './drafts.mjs';
 import { PROJECT_LIMITS, newProject, reblock, sanitizeProject } from './project.mjs';
 import { findLook, findTemplate, looksFor } from './registry.mjs';
 import { findPurpose } from './purposes.mjs';
-import { planProblems, planStoryboard, sceneText, syncScenes } from './storyboard.mjs';
-import { SAMPLE_LABEL, buildLookPrompt, buildReviewPrompt, buildScenesPrompt, buildStoryPrompt, checkLookReply, checkReviewReply, checkScenesReply, checkStoryReply,
+import { planProblems, sceneText, syncScenes } from './storyboard.mjs';
+import { buildLookPrompt, buildReviewPrompt, buildScenesPrompt, buildStoryPrompt, checkLookReply, checkReviewReply, checkScenesReply, checkStoryReply,
   emptyMeta, keepStage, recordStage, restore, sampleAnswer, sanitizeMeta, snapshotOf } from './assist.mjs';
 import { machineSection } from './machine.js';
 import { createJourney, loadRecord } from './journey.js';
@@ -158,7 +158,7 @@ export function viewQuick({ cat, go, announce }) {
       if (f.required && !notes[n].trim() && !(n === 1 && project.script.trim())) { say(n === 1 ? 'Tell us what your video should teach or be about.' : 'Tell us what you would like to change.'); input.focus(); return; }
       if (n === 4 && !project.scenes.length) { say('There are no scenes to change yet.'); return; }
       exch[n] = exch[n]?.note === notes[n] && exch[n].rev === project.revision ? exch[n] : { note: notes[n], rev: project.revision, prompt: ai[n].prompt(notes[n] || project.script), reply: exch[n]?.reply ?? '' };
-      view = 'exchange'; errors.replaceChildren(); draw(); window.document.querySelector('#reply')?.focus();
+      view = 'question'; errors.replaceChildren(); draw(); window.document.querySelector('#reply')?.focus();
     };
     const out = [];
     out.push(h('h1', { id: 'stage-h', text: question(n) }), h('p', { class: 'lead', text: f.helper }), outdated(n));
@@ -177,39 +177,31 @@ export function viewQuick({ cat, go, announce }) {
     out.push(h('label', { for: `note-${n}`, class: 'ask', text: f.label }), input);
     out.push(h('div', { class: 'suggest' }, h('h2', { class: 'mini', text: 'Try an example' }), h('div', { class: 'row chips' }, f.ideas.map((t, i) => h('button', { class: 'btn chip', type: 'button', id: `idea-${n}-${i}`, onclick: () => suggest(t) }, t)))));
 
-    const secondary = n === 1 ? h('button', { class: 'btn link', type: 'button', id: 'try-example', onclick: () => {
-      commit(1, { script: purpose.example, title: purpose.exampleTitle, originalScript: purpose.example, blocks: reblock(purpose.example, project.blocks) }, { source: 'suggestion', summary: `Example: “${purpose.exampleTitle}”`, fields: ['title', 'script'] });
-      view = 'result'; draw();
-    } }, "Use Vession’s suggestions")
-      : n === 2 ? h('button', { class: 'btn', type: 'button', id: 'recommended-look', onclick: () => { commit(2, {}, { source: 'suggestion', summary: `Look: ${findLook(project.themeId).displayName}`, fields: ['themeId', 'aspect'] }); prog = { ...prog, done: { ...prog.done, 2: true }, stale: { ...prog.stale, 2: false } }; saveProg(); goTo(3); } }, "Use Vession’s suggestions")
-        : n === 3 && J.derived2DCurrent() ? null : n === 3 ? h('button', { class: 'btn', type: 'button', id: 'suggest-scenes', onclick: () => { if (!needScript()) return; commit(3, { scenes: planStoryboard(project) }, { source: 'suggestion', summary: 'Suggested scenes', fields: ['scenes'] }); view = 'result'; draw(); } }, "Use Vession’s suggestions")
-          : h('button', { class: 'btn', type: 'button', id: 'customize', onclick: () => toVideo(4) }, 'Edit scenes by hand');
+    const secondary = n === 4 ? h('button', { class: 'btn', type: 'button', id: 'customize', onclick: () => toVideo(4) }, 'Edit scenes by hand') : null;
     out.push(h('div', { class: 'stack' }, h('button', { class: 'btn primary block', type: 'button', id: 'prepare', onclick: prepare }, 'Prepare AI instructions'), secondary,
       h('button', { class: 'btn link', type: 'button', id: 'back', onclick: () => (n === 1 ? go('/create') : n === 4 ? toVideo(5) : goTo(n - 1)) }, '← Back')));
+    if (exch[n]) out.push(aiPanel(n));
     if (n === 1 && (cat === 'engineering' || cat === 'industrial')) out.push(h('details', { class: 'adv' }, h('summary', { text: 'Watch finished 3D examples' }), machineSection(cat)));
     return out;
   }
 
   // ---- exchange view ----------------------------------------------------------------------------------------
-  function exchangeView(n) {
-    const f = FLOW[n]; const ex = exch[n]; const result = h('div', { 'aria-live': 'polite' }); const instr = h('div', {});
-    const reply = h('textarea', { id: 'reply', class: 'mono', rows: '7', maxlength: '30000', 'aria-label': 'Paste the answer here', placeholder: 'Paste the answer from your AI assistant here.' });
-    reply.value = ex.reply; reply.addEventListener('input', () => { ex.reply = reply.value; });
-    const check = () => {
+  function aiPanel(n) {
+    const ex = exch[n]; const note = h('div', { 'aria-live': 'polite' });
+    if (ex.saved) return h('div', { class: 'story-ok', role: 'status' }, h('span', { class: 'tick', 'aria-hidden': 'true', text: '✓' }), h('span', { text: 'Saved' }));
+    const reply = h('textarea', { id: 'reply', class: 'mono', rows: '4', maxlength: '30000', 'aria-label': 'Paste the AI’s whole answer here', placeholder: 'Paste the AI’s whole answer here' }); reply.value = ex.reply;
+    const run = () => {
       const r = ai[n].check(reply.value);
-      if (!r.ok) {
-        result.replaceChildren(h('p', { class: 'note bad', text: 'This answer needs changing before Vession can use it.' }), h('details', { open: true }, h('summary', { text: 'See what needs changing' }), h('ul', { class: 'list' }, r.errors.map((t) => h('li', { text: t })))),
-          h('button', { class: 'btn sm', type: 'button', onclick: () => copy(r.repair, 'Correction request copied', result) }, 'Copy a correction request'));
-        return;
-      }
-      pending = r; view = 'result'; draw();
+      if (!r.ok) { ex.errors = r.errors; ex.repair = r.repair; draw(); return; }
+      ex.errors = null; ex.saved = true; draw();
+      setTimeout(() => { ex.saved = false; delete exch[n]; ai[n].apply(r); if (n === 4) { view = 'done'; draw(); } else confirm(n); }, 900);
     };
-    return [h('p', { class: 'mode-line', text: 'You are working with your AI assistant.' }), h('h1', { id: 'stage-h', text: `Let’s prepare your ${f.noun}` }), h('p', { class: 'lead', text: 'Copy the instructions into your AI assistant, then paste its answer here.' }),
-      h('div', { class: 'row' }, h('button', { class: 'btn', type: 'button', id: 'copy', onclick: () => copy(ex.prompt, 'Copied', instr) }, 'Copy instructions'),
-        h('button', { class: 'btn sm', type: 'button', id: 'sample', onclick: () => { reply.value = ai[n].sample(); ex.reply = reply.value; result.replaceChildren(h('p', { class: 'small', text: `${SAMPLE_LABEL}. It shows the shape of an answer; it is not written for your video.` })); } }, SAMPLE_LABEL)),
-      instr, h('details', {}, h('summary', { text: 'View instructions' }), h('pre', { class: 'out', text: ex.prompt })),
-      h('label', { for: 'reply', class: 'ask', text: 'Paste the answer here' }), reply,
-      result, h('div', { class: 'stack' }, h('button', { class: 'btn primary block', type: 'button', id: 'check', onclick: check }, f.check), h('button', { class: 'btn link', type: 'button', id: 'back', onclick: () => { view = 'question'; draw(); } }, '← Back'))];
+    reply.addEventListener('input', () => { ex.reply = reply.value; clearTimeout(ex.timer); if (ex.errors) { ex.errors = null; ex.repair = null; window.document.querySelector('.ai-panel .note.bad')?.remove(); }
+      ex.timer = setTimeout(() => { const t = ex.reply.trim().replace(/^```(?:json)?/i, '').replace(/```$/, '').trim(); if (t.length < 20) return; let whole = false; try { JSON.parse(t); whole = true; } catch { whole = /[}\]]$/.test(t); } if (whole) run(); }, 600); });
+    return h('div', { class: 'ai-panel', id: 'ai-panel' }, h('p', { class: 'small', text: 'Copy the instructions into your AI assistant, then paste its whole answer below. We check it for you.' }),
+      h('div', { class: 'row' }, h('button', { class: 'btn', type: 'button', id: 'copy', onclick: () => copy(ex.prompt, 'Copied', note) }, 'Copy AI instructions')), note, reply,
+      ex.errors ? h('div', { class: 'note bad', role: 'alert' }, h('p', { text: ex.errors.length === 1 ? 'One thing needs fixing before we can use this answer:' : 'Some things need fixing before we can use this answer:' }), h('ul', { class: 'list' }, ex.errors.slice(0, 6).map((t) => h('li', { text: t }))),
+        h('div', { class: 'row' }, h('button', { class: 'btn', type: 'button', id: 'copy-fix', onclick: () => copy(ex.repair, 'Correction request copied', note) }, 'Copy correction request for my AI'))) : null);
   }
 
   // ---- result view ------------------------------------------------------------------------------------------
@@ -285,7 +277,7 @@ export function viewQuick({ cat, go, announce }) {
   }
   function draw() {
     const own = journeyNodes();
-    const native = own && !(stage === 2 && own.length === 1) ? null : view === 'done' ? doneView() : view === 'exchange' ? exchangeView(stage) : view === 'result' ? resultView(stage) : questionView(stage);
+    const native = own && !(stage === 2 && own.length === 1) ? null : view === 'done' ? doneView() : view === 'result' ? resultView(stage) : questionView(stage);
     const nodes = own && native ? [...own, ...native] : own ?? native;
     // an older draft (written before the story step) keeps working; one button brings its words into the four-step workflow, nothing is lost
     const migrate = legacy && view !== 'done' ? h('div', { class: 'note' }, h('p', { text: 'This draft was made with the earlier steps. You can keep working as before, or bring it into the new four-step workflow: your words become the start of the story.' }), h('button', { class: 'btn', type: 'button', id: 'migrate', onclick: () => { legacy = false; stage = 1; view = 'question'; prog = { ...prog, active: 1 }; saveProg(); draw(); } }, 'Bring it into the new workflow')) : null;

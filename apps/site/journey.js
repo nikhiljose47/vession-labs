@@ -1,4 +1,4 @@
-/* global window, navigator, Blob, URL, document, setTimeout, structuredClone */
+/* global window, navigator, Blob, URL, document, setTimeout, clearTimeout, structuredClone */
 // Unified Create journey: the parts of the four stages that use the ONE accepted story (served by /api/c35, the CF03.5 production store)
 // and the route that makes the video. Rendered inside the Quick Create page (quick.js), so the purpose card, the progress line and the
 // one-question-at-a-time layout stay as they are. Native 2D keeps using the Create project and its own look/scene/export steps; the
@@ -7,7 +7,7 @@
 import { api, compileLessonText } from './generation.js';
 import { playBytes } from './player.js';
 import { composeProduction } from './production.mjs';
-import { OBJECT_LOOKS, OBJECT_MOVES, OBJECT_VIEWS, blenderEligibility, buildObjectPlanPrompt, checkObjectPlanReply, fit2D, localObjectPlan, objectProduction, storyTo2D, keepUnchanged, storyDigests } from './story.mjs';
+import { OBJECT_LOOKS, OBJECT_MOVES, OBJECT_VIEWS, blenderEligibility, buildObjectPlanPrompt, checkObjectPlanReply, fit2D, objectProduction, storyTo2D, keepUnchanged, storyDigests } from './story.mjs';
 import { planParts } from './film.js';
 import { h, toast } from './ui.js';
 
@@ -15,6 +15,11 @@ const storage = (() => { try { return window.localStorage; } catch { return null
 const recKey = (id) => `vession.journey.v1.${id}`;
 export const loadRecord = (id) => { try { const v = JSON.parse(storage?.getItem(recKey(id)) ?? 'null'); return v && typeof v === 'object' ? v : {}; } catch { return {}; } };
 const saveRecord = (id, rec) => { try { storage?.setItem(recKey(id), JSON.stringify(rec)); } catch { /* optional */ } };
+/** What is typed before a story exists is kept per purpose, so a reload or a visit to another page does not lose it. Cleared once the story is saved. */
+const draftKey = (cat) => `vession.journey.v1.draft.${cat}`;
+const loadDraft = (cat) => { try { const v = JSON.parse(storage?.getItem(draftKey(cat)) ?? 'null'); return v && typeof v === 'object' ? v : null; } catch { return null; } };
+const saveDraft = (cat, form) => { try { storage?.setItem(draftKey(cat), JSON.stringify(form)); } catch { /* optional */ } };
+const clearDraft = (cat) => { try { storage?.removeItem(draftKey(cat)); } catch { /* optional */ } };
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 const LENGTHS = [[30, '30 seconds'], [60, '1 minute'], [120, '2 minutes'], [300, '5 minutes'], [600, '10 minutes']];
 const FICTION = new Set(['storytelling', 'content']);
@@ -38,11 +43,10 @@ export function createJourney(ctx) {
   const errorBox = () => (S.error ? h('p', { class: 'note bad', role: 'alert', text: S.error }) : null);
   const loading = () => (S.loading ? h('p', { class: 'small muted', role: 'status', text: 'Working…' }) : null);
   const copy = async (text, host) => { try { await navigator.clipboard.writeText(text); toast('Copied'); } catch { host.replaceChildren(h('p', { class: 'small', text: 'Select and copy this:' }), h('pre', { class: 'out', text })); } };
-  const diagList = (list) => h('details', { open: true }, h('summary', { text: 'See what needs changing' }), h('ul', { class: 'list' }, list.slice(0, 12).map((d) => h('li', { text: typeof d === 'string' ? d : `${d.message}${d.fix ? ` (${d.fix})` : ''}` }))));
   if (rec.storyId && !S.story) refresh().then(() => ctx.redraw(), () => { S.error = 'Your saved story could not be opened. Is Vession running?'; ctx.redraw(); });
 
   // ---------------------------------------------------------------- Stage 1: Story
-  const form = { idea: '', audience: '', seconds: 60, language: 'en', fictional: FICTION.has(ctx.cat), sources: '', script: '', lockScript: false, ...(rec.form ?? {}) };
+  const form = { idea: '', audience: '', seconds: 60, language: 'en', fictional: FICTION.has(ctx.cat), sources: '', script: '', lockScript: false, ...(rec.form ?? (rec.storyId ? null : loadDraft(ctx.cat)) ?? {}) };
   if (!form.idea && ctx.project().script.trim() && !rec.storyId) { form.script = ctx.project().script; form.idea = ctx.project().title || ''; }
   async function ensureStory() {
     const brief = { original: form.idea, purpose: ctx.cat, audience: form.audience || 'general', requestedSeconds: Number(form.seconds), language: form.language, fictional: form.fictional, sources: form.sources.split('\n').map((x) => x.trim()).filter(Boolean) };
@@ -55,58 +59,96 @@ export function createJourney(ctx) {
     if (!r.ok) throw new Error(r.reason);
     keep({ storyId: r.id, form, route: null, derived: null }); S.story = r.state;
   }
+  /** A refused answer in plain words: where it is (scene 2 of part 1), what is wrong, what to do. Raw field paths never reach the person. */
+  const placeOf = (path) => {
+    const parts = String(path).replace(/^\/proposals\/\d+/, '').split('/').filter(Boolean), out = [];
+    for (let i = 0; i < parts.length; i++) { const k = parts[i], n = Number(parts[i + 1]); const num = Number.isInteger(n) && parts[i + 1] !== undefined && /^\d+$/.test(parts[i + 1]);
+      const word = { sequences: 'part', scenes: 'scene', characters: 'character', locations: 'place', events: 'event', claims: 'fact' }[k];
+      if (word && num) { out.unshift(`${word} ${n + 1}`); i++; } else if (!/^\d+$/.test(k)) out.push(k); }
+    return out.length ? out.join(' › ') : '';
+  };
+  const FORMAT_CODES = { NOT_JSON: 'The answer is not in the expected format. Paste only the story data the AI gave you, with no sentences before or after it.', NOT_OBJECT: 'The answer is not in the expected format. Paste the whole answer, starting with its first bracket.',
+    BAD_VERSION: 'These instructions look out of date. Copy fresh instructions and ask again.', WRONG_PRODUCTION: 'This answer belongs to a different story. Copy fresh instructions and ask again.', STALE_REVISION: 'You changed something after copying the instructions. Copy fresh instructions and ask again.', STALE_DEPENDENCY: 'You changed something after copying the instructions. Copy fresh instructions and ask again.', WRONG_STAGE: 'This answer is for a different step. Copy fresh instructions and ask again.', TOO_LARGE: 'The answer is too long to check in one go. Ask the AI for a shorter version, or for one part at a time.' };
+  const plainProblem = (d) => { if (FORMAT_CODES[d.code]) return FORMAT_CODES[d.code]; const where = placeOf(d.path); const msg = String(d.message).split(d.path || '\u0000').join('this text').replace(/\/proposals\/\d+\//g, '');
+    return `${where ? `${where[0].toUpperCase()}${where.slice(1)}: ` : ''}${msg}${d.fix ? ` To fix: ${d.fix}.` : ''}`; };
   function storyQuestion() {
-    const idea = h('textarea', { id: 'idea', class: 'big', rows: '5', maxlength: '4000', 'aria-label': 'Your idea' }); idea.value = form.idea;
-    idea.addEventListener('input', () => { form.idea = idea.value; });
+    const idea = h('textarea', { id: 'idea', class: 'big', rows: '5', maxlength: '4000', 'aria-label': 'Your idea', placeholder: ctx.purpose.example }); idea.value = form.idea;
+    const closeAI = () => { if (S.ex[1] && !S.ex[1].sequence) { S.ex[1] = null; const p = document.getElementById('ai-panel'); if (p) p.hidden = true; } };
+    const edited = () => { if (rec.storyId) keep({ form }); else saveDraft(ctx.cat, form); closeAI(); };
+    idea.addEventListener('input', () => { form.idea = idea.value; edited(); });
     const field = (label, el) => h('label', {}, label, el);
-    const audience = h('input', { type: 'text', id: 'audience', maxlength: '80', value: form.audience, placeholder: 'for example: 10-year-olds, new staff' }); audience.addEventListener('input', () => { form.audience = audience.value; });
+    const audience = h('input', { type: 'text', id: 'audience', maxlength: '80', value: form.audience, placeholder: 'for example: 10-year-olds, new staff' }); audience.addEventListener('input', () => { form.audience = audience.value; edited(); });
     const length = h('select', { id: 'length' }, LENGTHS.map(([v, t]) => h('option', { value: String(v), text: t, selected: Number(form.seconds) === v })), h('option', { value: 'other', text: 'Other…', selected: !LENGTHS.some(([v]) => v === Number(form.seconds)) }));
     const other = h('input', { type: 'number', id: 'length-other', min: '10', max: '1200', value: String(form.seconds), hidden: LENGTHS.some(([v]) => v === Number(form.seconds)), 'aria-label': 'Length in seconds' });
-    length.addEventListener('change', () => { other.hidden = length.value !== 'other'; if (length.value !== 'other') form.seconds = Number(length.value); });
-    other.addEventListener('input', () => { form.seconds = Number(other.value); });
+    length.addEventListener('change', () => { other.hidden = length.value !== 'other'; if (length.value !== 'other') form.seconds = Number(length.value); edited(); });
+    other.addEventListener('input', () => { form.seconds = Number(other.value); edited(); });
     const kind = h('fieldset', { class: 'plain' }, h('legend', { text: 'Is it a made-up story or about real facts?' }), h('div', { class: 'choices' },
-      [[true, 'Made-up story', 'Vession may develop new characters and events.'], [false, 'Real facts', 'Nothing is invented; claims are listed for checking.']].map(([v, t, hint]) => h('label', {}, h('input', { type: 'radio', name: 'kind', checked: form.fictional === v, onchange: () => { form.fictional = v; ctx.redraw(); } }), h('span', {}, t, h('small', { text: hint }))))));
-    const sources = h('textarea', { id: 'sources', rows: '3', maxlength: '2000', 'aria-label': 'Sources, one per line' }); sources.value = form.sources; sources.addEventListener('input', () => { form.sources = sources.value; });
-    const script = h('textarea', { id: 'script-in', rows: '5', maxlength: '12000', 'aria-label': 'Your script (optional)' }); script.value = form.script; script.addEventListener('input', () => { form.script = script.value; });
-    const lock = h('input', { type: 'checkbox', id: 'lock-script', checked: form.lockScript, onchange: (e) => { form.lockScript = e.target.checked; } });
+      [[true, 'Made-up story', 'New characters and events may be invented.'], [false, 'Real facts', 'Nothing is invented; claims are listed for checking.']].map(([v, t, hint]) => h('label', {}, h('input', { type: 'radio', name: 'kind', checked: form.fictional === v, onchange: () => { form.fictional = v; edited(); ctx.redraw(); } }), h('span', {}, t, h('small', { text: hint }))))));
+    const sources = h('textarea', { id: 'sources', rows: '3', maxlength: '2000', 'aria-label': 'Sources, one per line' }); sources.value = form.sources; sources.addEventListener('input', () => { form.sources = sources.value; edited(); });
+    const script = h('textarea', { id: 'script-in', rows: '5', maxlength: '12000', 'aria-label': 'Your script (optional)' }); script.value = form.script; script.addEventListener('input', () => { form.script = script.value; edited(); });
+    const lock = h('input', { type: 'checkbox', id: 'lock-script', checked: form.lockScript, onchange: (e) => { form.lockScript = e.target.checked; edited(); } });
     const need = () => { if (form.idea.trim().length < 10) { err('Tell us your idea in a sentence or two.'); idea.focus(); return false; } if (!(form.seconds >= 10 && form.seconds <= 1200)) { err('Choose a length between 10 seconds and 20 minutes.'); return false; } return true; };
-    const startAI = () => need() && busy(async () => { await ensureStory(); const r = await c35('prompt', { stage: 1 }); if (!r.ok) throw new Error(r.reason); S.ex[1] = { prompt: r.text, reply: '' }; S.view1 = 'exchange'; keep({ form }); });
-    const local = () => need() && busy(async () => { await ensureStory(); const r = await c35('local-story', {}); if (!r.ok) throw new Error((r.diagnostics ?? []).map((d) => d.message).join(' ') || r.reason); S.story = r.state; S.view1 = 'result'; keep({ form, storySource: 'local' }); });
+    const startAI = () => need() && busy(async () => { await ensureStory(); const r = await c35('prompt', { stage: 1 }); if (!r.ok) throw new Error(r.reason); S.ex[1] = { prompt: r.text, reply: '' }; keep({ form }); });
+    // After the main button: copy the instructions, paste the whole answer. A complete answer is checked by itself and, if it is good, saved and followed by Stage 2.
+    const aiPanel = () => {
+      const ex = S.ex[1]; if (!ex || ex.sequence) return null;
+      if (S.saved) return h('div', { class: 'story-ok', id: 'ai-panel', role: 'status' }, h('span', { class: 'tick', 'aria-hidden': 'true', text: '✓' }), h('span', { text: 'Story saved' }));
+      const note = h('div', { 'aria-live': 'polite' });
+      const reply = h('textarea', { id: 'reply', class: 'mono', rows: '4', maxlength: '400000', 'aria-label': 'Paste the AI’s whole answer here', placeholder: 'Paste the AI’s whole answer here' }); reply.value = ex.reply;
+      const submit = () => busy(async () => {
+        const r = await c35('apply', { stage: 1, text: ex.reply, prompt: ex.prompt });
+        if (!r.ok) { ex.diag = r.diagnostics; ex.correction = r.correction; return; }
+        ex.diag = null; ex.correction = null; S.story = r.state; S.ex[1] = null; keep({ storySource: 'ai' });
+        if (r.state.partsLeft?.length) { S.view1 = 'result'; return; } // a long film is finished part by part before Stage 2
+        clearDraft(ctx.cat); S.saved = true; ctx.redraw(); await wait(1000); S.saved = false; ctx.shell(r.state.title, r.state.script.text); keep({ storyAcceptedRevision: r.state.revision }); ctx.goStage(2);
+      });
+      reply.addEventListener('input', () => { ex.reply = reply.value; clearTimeout(ex.timer); if (ex.diag) { ex.diag = null; ex.correction = null; document.querySelector('.ai-panel .note.bad')?.remove(); }
+        ex.timer = setTimeout(() => { const t = ex.reply.trim().replace(/^```(?:json)?/i, '').replace(/```$/, '').trim(); if (t.length < 40) return; let whole = false; try { JSON.parse(t); whole = true; } catch { whole = /[}\]]$/.test(t); } if (whole) submit(); }, 600); });
+      return h('div', { class: 'ai-panel', id: 'ai-panel' },
+        h('p', { class: 'small', text: 'Copy the instructions into your AI assistant, then paste its whole answer below. We check it for you.' }),
+        h('div', { class: 'row' }, h('button', { class: 'btn', type: 'button', id: 'copy', onclick: () => copy(ex.prompt, note) }, 'Copy AI instructions')), note,
+        reply,
+        S.loading ? h('p', { class: 'small muted', role: 'status', text: 'Checking your answer…' }) : null,
+        ex.diag ? h('div', { class: 'note bad', role: 'alert' }, h('p', { text: ex.diag.length === 1 ? 'One thing needs fixing before we can use this answer:' : `${Math.min(ex.diag.length, 6)}${ex.diag.length > 6 ? ' of the first' : ''} things need fixing before we can use this answer:` }),
+          h('ul', { class: 'list' }, ex.diag.slice(0, 6).map((d) => h('li', { text: plainProblem(d) }))), ex.diag.length > 6 ? h('p', { class: 'small', text: `${ex.diag.length - 6} more are in the correction request.` }) : null,
+          ex.correction ? h('div', { class: 'row' }, h('button', { class: 'btn', type: 'button', id: 'copy-fix', onclick: (e) => copy(ex.correction, e.target.parentNode) }, 'Copy correction request for my AI'), h('span', { class: 'small muted', text: 'Paste it to the same AI, then paste its new answer above.' })) : null) : null);
+    };
+    const hasStory = Boolean(rec.storyId);
     return [h('h1', { id: 'stage-h', text: ctx.cat === 'education' ? 'What would you like to teach?' : 'What would you like to show?' }),
-      h('p', { class: 'lead', text: 'Describe your idea. Vession keeps your words exactly as you wrote them and develops them into scenes you can check.' }),
-      h('div', { class: 'suggest' }, h('h2', { class: 'mini', text: 'Suggestions' }), h('div', { class: 'row chips' }, ctx.ideas.map((t, i) => h('button', { class: 'btn chip', type: 'button', id: `idea-1-${i}`, onclick: () => { form.idea = form.idea.trim() ? `${form.idea.trimEnd()}\n${t}` : t; ctx.redraw(); } }, t)))),
-      h('label', { for: 'idea', class: 'ask', text: 'Your idea' }), idea,
-      h('label', { for: 'length', text: 'How long should the video be?' }), length, other,
-      h('details', { class: 'adv' }, h('summary', { text: 'More options (audience, facts, your own script)' }), field('Who is it for? ', audience), kind,
+      idea,
+      h('div', { class: 'row small idea-row' }, h('label', { for: 'length', class: 'inline', text: 'Length ' }), length, other, h('button', { class: 'btn link', type: 'button', id: 'try-example', onclick: () => { form.idea = ctx.purpose.example; form.fictional = FICTION.has(ctx.cat); edited(); ctx.redraw(); } }, 'Try an example')),
+      h('details', { class: 'adv' }, h('summary', { text: 'Options' }), field('Who is it for? ', audience), kind,
         form.fictional ? null : h('div', {}, h('label', { for: 'sources', text: 'Sources you trust (one per line; optional)' }), sources),
         h('label', { for: 'script-in', text: 'Already have a script? Paste it here (optional)' }), script, h('label', { class: 'row small' }, lock, ' Keep my script word for word')),
-      errorBox(), loading(),
-      h('div', { class: 'actions' }, h('button', { class: 'btn', type: 'button', id: 'back', onclick: () => ctx.go('/create') }, 'Back'), h('button', { class: 'btn primary', type: 'button', id: 'prepare', disabled: S.loading, onclick: startAI }, 'Develop my story with my AI assistant →')),
-      h('div', { class: 'row' }, h('button', { class: 'btn', type: 'button', id: 'local-outline', disabled: S.loading, onclick: local }, 'Make a simple outline from my own words'),
-        h('button', { class: 'btn link', type: 'button', id: 'try-example', onclick: () => { form.idea = ctx.purpose.example; form.fictional = FICTION.has(ctx.cat); ctx.redraw(); } }, 'Start with a ready-made example')),
-      rec.storyId ? h('p', { class: 'small' }, h('button', { class: 'btn link', type: 'button', id: 'to-story', onclick: () => { S.view1 = 'result'; ctx.redraw(); } }, 'Back to my story')) : null,
-      !rec.storyId && ctx.project().script.trim() ? h('p', { class: 'small' }, h('button', { class: 'btn link', type: 'button', id: 'keep-legacy', onclick: () => ctx.legacy() }, 'Keep my earlier version as it is (illustrated 2D, no structured story)')) : null];
+      errorBox(),
+      S.ex[1] && !S.ex[1].sequence ? null : loading(),
+      h('div', { class: 'actions' }, h('button', { class: 'btn', type: 'button', id: 'back', onclick: () => ctx.go('/create') }, 'Back'),
+        h('button', { class: 'btn primary', type: 'button', id: 'prepare', disabled: S.loading, onclick: startAI }, 'Develop my story with AI')),
+      aiPanel(),
+      hasStory ? h('p', { class: 'small' }, h('button', { class: 'btn link', type: 'button', id: 'to-story', onclick: () => { S.view1 = 'result'; ctx.redraw(); } }, 'Back to my story')) : null,
+      !hasStory && ctx.project().script.trim() ? h('p', { class: 'small' }, h('button', { class: 'btn link', type: 'button', id: 'keep-legacy', onclick: () => ctx.legacy() }, 'Keep my earlier version as it is (illustrated 2D, no structured story)')) : null];
   }
-  /** One external exchange for a server stage (1 story, 2 design, 3 direction): copy, paste, check, accept. */
+  /** One external exchange for a server stage (2 design, 3 direction, or one part of a long story): copy, paste; a complete answer is checked and saved by itself. */
   function exchange(stage, title, after) {
-    const ex = S.ex[stage]; const out = h('div', { 'aria-live': 'polite' }); const instr = h('div', {});
-    const reply = h('textarea', { id: 'reply', class: 'mono', rows: '8', maxlength: '400000', 'aria-label': 'Paste the answer here' }); reply.value = ex.reply; reply.addEventListener('input', () => { ex.reply = reply.value; });
-    const check = () => busy(async () => {
-      const r = await c35('check', { stage, text: reply.value, sequence: ex.sequence, prompt: ex.prompt });
-      if (!r.ok) { ex.diag = r.diagnostics; ex.correction = r.correction; ex.preview = null; return; }
-      ex.diag = null; ex.preview = r.preview;
+    const ex = S.ex[stage]; const note = h('div', { 'aria-live': 'polite' });
+    if (S.saved) return [h('h1', { id: 'stage-h', text: title }), h('div', { class: 'story-ok', role: 'status' }, h('span', { class: 'tick', 'aria-hidden': 'true', text: '✓' }), h('span', { text: 'Saved' }))];
+    const reply = h('textarea', { id: 'reply', class: 'mono', rows: '4', maxlength: '400000', 'aria-label': 'Paste the AI’s whole answer here', placeholder: 'Paste the AI’s whole answer here' }); reply.value = ex.reply;
+    const submit = () => busy(async () => {
+      const r = await c35('apply', { stage, text: ex.reply, sequence: ex.sequence, prompt: ex.prompt });
+      if (!r.ok) { ex.diag = r.diagnostics; ex.correction = r.correction; return; }
+      S.story = r.state; S.ex[stage] = null; keep({ storySource: stage === 1 ? 'ai' : rec.storySource });
+      S.saved = true; ctx.redraw(); await wait(900); S.saved = false; after();
     });
-    const accept = () => busy(async () => { const r = await c35('apply', { stage, text: reply.value, sequence: ex.sequence, prompt: ex.prompt }); if (!r.ok) { ex.diag = r.diagnostics; ex.correction = r.correction; return; } S.story = r.state; S.ex[stage] = null; keep({ storySource: stage === 1 ? 'ai' : rec.storySource }); after(); });
-    const sample = async () => { const r = await c35('local-story', { preview: true }); if (r.ok) { reply.value = r.text; ex.reply = r.text; out.replaceChildren(h('p', { class: 'small', text: 'Sample answer (example only): Vession’s own outline of your words in the reply format. It is not an AI answer.' })); } };
-    return [h('h1', { id: 'stage-h', text: title }), h('p', { class: 'lead', text: 'Copy the instructions into your AI assistant, then paste its answer here. Your idea, length and earlier choices are already in them.' }),
-      h('div', { class: 'row' }, h('button', { class: 'btn', type: 'button', id: 'copy', onclick: () => copy(ex.prompt, instr) }, 'Copy instructions'), stage === 1 ? h('button', { class: 'btn sm', type: 'button', id: 'sample', onclick: sample }, 'Sample answer (example only)') : null),
-      instr, h('details', {}, h('summary', { text: 'View instructions' }), h('pre', { class: 'out', text: ex.prompt })),
-      h('label', { for: 'reply', class: 'ask', text: 'Paste the answer here' }), reply, errorBox(), loading(),
-      ex.diag ? [h('p', { class: 'note bad', text: `This answer needs changing before Vession can use it. Nothing was changed${ex.sequence ? '; the parts you already accepted are kept' : ''}.` }), diagList(ex.diag),
-        ex.correction ? h('div', { class: 'row' }, h('button', { class: 'btn', type: 'button', id: 'copy-fix', onclick: (e) => copy(ex.correction, e.target.parentNode) }, 'Copy a correction request for my AI assistant')) : null] : null,
-      ex.preview ? [h('p', { class: 'note ok', text: `Vession can use this answer${ex.preview.part ? ` for part “${ex.preview.part}”${ex.preview.partsLeft?.length ? ` (${ex.preview.partsLeft.length} part${ex.preview.partsLeft.length > 1 ? 's' : ''} to go)` : ' (the last part)'}` : ''}: ${ex.preview.scenes} scenes, ${fmt(ex.preview.seconds)}${ex.preview.requested ? ` (you asked for ${fmt(ex.preview.requested)})` : ''}.` }), ...(ex.preview.notes ?? []).map((t) => h('p', { class: 'note warn', text: t }))] : null,
-      h('div', { class: 'actions' }, h('button', { class: 'btn', type: 'button', id: 'back', onclick: () => { S.ex[stage] = null; if (stage === 1) S.view1 = 'question'; ctx.redraw(); } }, 'Back'),
-        ex.preview ? h('button', { class: 'btn primary', type: 'button', id: 'accept', onclick: accept }, 'Use this →') : h('button', { class: 'btn primary', type: 'button', id: 'check', onclick: check }, 'Check the answer →')), out];
+    reply.addEventListener('input', () => { ex.reply = reply.value; clearTimeout(ex.timer); if (ex.diag) { ex.diag = null; ex.correction = null; document.querySelector('.ai-panel .note.bad')?.remove(); }
+      ex.timer = setTimeout(() => { const t = ex.reply.trim().replace(/^```(?:json)?/i, '').replace(/```$/, '').trim(); if (t.length < 40) return; let whole = false; try { JSON.parse(t); whole = true; } catch { whole = /[}\]]$/.test(t); } if (whole) submit(); }, 600); });
+    return [h('h1', { id: 'stage-h', text: title }),
+      h('div', { class: 'ai-panel' }, h('p', { class: 'small', text: 'Copy the instructions into your AI assistant, then paste its whole answer below. We check it for you.' }),
+        h('div', { class: 'row' }, h('button', { class: 'btn', type: 'button', id: 'copy', onclick: () => copy(ex.prompt, note) }, 'Copy AI instructions')), note, reply,
+        S.loading ? h('p', { class: 'small muted', role: 'status', text: 'Checking your answer…' }) : null,
+        ex.diag ? h('div', { class: 'note bad', role: 'alert' }, h('p', { text: ex.diag.length === 1 ? 'One thing needs fixing before we can use this answer:' : `${Math.min(ex.diag.length, 6)} things need fixing before we can use this answer:` }),
+          h('ul', { class: 'list' }, ex.diag.slice(0, 6).map((d) => h('li', { text: plainProblem(d) }))),
+          ex.correction ? h('div', { class: 'row' }, h('button', { class: 'btn', type: 'button', id: 'copy-fix', onclick: (e) => copy(ex.correction, e.target.parentNode) }, 'Copy correction request for my AI')) : null) : null),
+      errorBox(), h('div', { class: 'actions' }, h('button', { class: 'btn link', type: 'button', id: 'back', onclick: () => { S.ex[stage] = null; if (stage === 1) S.view1 = 'question'; ctx.redraw(); } }, '← Back'))];
   }
   function storyResult() {
     const d = S.story;
@@ -141,14 +183,13 @@ export function createJourney(ctx) {
     if (!d.outline || !d.sequences?.length) return [];
     const left = d.partsLeft ?? [], seq = left[0], q = d.sequences.find((x) => x.id === seq), n = d.sequences.findIndex((x) => x.id === seq) + 1;
     const ai = () => busy(async () => { const r = await c35('prompt', { stage: 1, sequence: seq }); if (!r.ok) throw new Error(r.reason); S.ex[1] = { prompt: r.text, reply: '', sequence: seq }; S.view1 = 'exchange'; });
-    const local = () => busy(async () => { const r = await c35('local-part', { sequence: seq }); if (!r.ok) throw new Error((r.diagnostics ?? []).map((x) => x.message).join(' ') || r.reason); S.story = r.state; });
     return [h('div', { class: left.length ? 'note warn' : 'note ok' },
       h('p', { text: left.length ? `Your ${fmt(d.seconds)} story is planned in ${d.sequences.length} parts. ${d.sequences.length - left.length} of ${d.sequences.length} have their words.` : `All ${d.sequences.length} parts have their words.` }),
       h('ol', { class: 'small' }, d.sequences.map((x) => h('li', { text: `${x.goal || x.id} — ${left.includes(x.id) ? 'outline only' : 'words written'}` }))),
       seq ? h('p', { text: `Next: part ${n}, “${q?.goal || seq}”.` }) : null,
-      seq ? h('div', { class: 'row' }, h('button', { class: 'btn primary', type: 'button', id: 'part-ai', onclick: ai }, `Write part ${n} with my AI assistant`), h('button', { class: 'btn', type: 'button', id: 'part-local', onclick: local }, 'Use Vession’s suggestions for this part')) : null)];
+      seq ? h('div', { class: 'row' }, h('button', { class: 'btn primary', type: 'button', id: 'part-ai', onclick: ai }, `Write part ${n} with my AI assistant`)) : null)];
   }
-  const storyStage = () => (S.view1 === 'exchange' && S.ex[1] ? exchange(1, 'Let’s develop your story', () => { S.view1 = 'result'; }) : S.view1 === 'result' && rec.storyId ? storyResult() : storyQuestion());
+  const storyStage = () => (S.view1 === 'exchange' && S.ex[1]?.sequence ? exchange(1, 'Let’s develop your story', () => { S.view1 = 'result'; }) : S.view1 === 'result' && rec.storyId ? storyResult() : storyQuestion());
 
   // ---------------------------------------------------------------- Stage 2: route + appearance
   const storyForAdapters = () => ({ id: S.story.id, revision: S.story.revision, title: S.story.title, scenes: S.story.scenes });
@@ -240,12 +281,13 @@ export function createJourney(ctx) {
     const stale = rec.plan && rec.plan.storyRevision !== story.revision;
     if (S.objView === 'exchange') {
       const ex = S.ex.obj ??= { prompt: buildObjectPlanPrompt(story, asset), reply: '' }; const instr = h('div', {});
-      const reply = h('textarea', { id: 'reply', class: 'mono', rows: '8', 'aria-label': 'Paste the answer here' }); reply.value = ex.reply; reply.addEventListener('input', () => { ex.reply = reply.value; });
-      return [h('h1', { id: 'stage-h', text: 'Let’s plan your shots' }), h('button', { class: 'btn', type: 'button', id: 'copy', onclick: () => copy(ex.prompt, instr) }, 'Copy instructions'), instr,
-        h('details', {}, h('summary', { text: 'View instructions' }), h('pre', { class: 'out', text: ex.prompt })), h('label', { for: 'reply', class: 'ask', text: 'Paste the answer here' }), reply, errorBox(),
-        ex.errors ? [h('p', { class: 'note bad', text: 'This answer needs changing before Vession can use it. Nothing was changed.' }), diagList(ex.errors)] : null,
+      const reply = h('textarea', { id: 'reply', class: 'mono', rows: '8', 'aria-label': 'Paste the answer here' }); reply.value = ex.reply; const run = () => { const r = checkObjectPlanReply(story, reply.value); if (!r.ok) { ex.errors = r.errors; ctx.redraw(); return; } S.ex.obj = null; keep({ plan: { ...r.plan, storyRevision: story.revision, source: 'ai' }, built: null }); S.objView = 'plan'; ctx.redraw(); };
+      reply.addEventListener('input', () => { ex.reply = reply.value; clearTimeout(ex.timer); ex.timer = setTimeout(() => { const t = ex.reply.trim().replace(/^```(?:json)?/i, '').replace(/```$/, '').trim(); if (t.length < 40) return; let whole = false; try { JSON.parse(t); whole = true; } catch { whole = /[}\]]$/.test(t); } if (whole) run(); }, 600); });
+      return [h('h1', { id: 'stage-h', text: 'Let’s plan your shots' }), h('button', { class: 'btn', type: 'button', id: 'copy', onclick: () => copy(ex.prompt, instr) }, 'Copy AI instructions'), instr,
+        reply, errorBox(),
+        ex.errors ? [h('p', { class: 'note bad', text: 'This answer needs fixing before we can use it:' }), h('ul', { class: 'list' }, ex.errors.slice(0, 6).map((t) => h('li', { text: String(t) }))), h('button', { class: 'btn', type: 'button', id: 'copy-fix', onclick: (e) => copy(['Your previous answer was refused. Fix ONLY these problems and send the whole corrected answer again:', ...ex.errors.slice(0, 20).map((t, i) => `${i + 1}. ${t}`), '', 'ORIGINAL INSTRUCTIONS:', ex.prompt].join('\n'), e.target.parentNode) }, 'Copy correction request for my AI')] : null,
         h('div', { class: 'actions' }, h('button', { class: 'btn', type: 'button', id: 'back', onclick: () => { S.objView = 'plan'; ctx.redraw(); } }, 'Back'),
-          h('button', { class: 'btn primary', type: 'button', id: 'check', onclick: () => { const r = checkObjectPlanReply(story, reply.value); if (!r.ok) { ex.errors = r.errors; ctx.redraw(); return; } S.ex.obj = null; keep({ plan: { ...r.plan, storyRevision: story.revision, source: 'ai' }, built: null }); S.objView = 'plan'; ctx.redraw(); } }, 'Check the answer →'))];
+          h('span', { class: 'small muted', text: 'Paste the whole answer; it is checked automatically.' }))];
     }
     const plan = rec.plan;
     const setScene = (i, k, v) => { const next = structuredClone(plan); next.scenes[i][k] = v; keep({ plan: next, built: null }); ctx.redraw(); };
@@ -257,8 +299,7 @@ export function createJourney(ctx) {
         h('div', { class: 'row' }, sel(`view-${i}`, OBJECT_VIEWS, p.view, (v) => setScene(i, 'view', v), `Camera view for scene ${i + 1}`), sel(`move-${i}`, OBJECT_MOVES, p.move, (v) => setScene(i, 'move', v), `Movement for scene ${i + 1}`)),
         h('label', {}, 'Caption ', h('input', { type: 'text', id: `cap-${i}`, maxlength: '90', value: p.caption, onchange: (e) => setScene(i, 'caption', e.target.value) }))); })) : null,
       errorBox(), loading(),
-      h('div', { class: 'row' }, h('button', { class: 'btn', type: 'button', id: 'suggest-shots', onclick: () => { keep({ plan: { ...localObjectPlan(story), look: rec.design.look, storyRevision: story.revision, source: 'suggestion' }, built: null }); ctx.redraw(); } }, 'Use suggested shots'),
-        h('button', { class: 'btn', type: 'button', id: 'prepare', onclick: () => { S.ex.obj = null; S.objView = 'exchange'; ctx.redraw(); } }, 'Plan with my AI assistant')),
+      h('div', { class: 'row' }, h('button', { class: 'btn primary', type: 'button', id: 'prepare', onclick: () => { S.ex.obj = null; S.objView = 'exchange'; ctx.redraw(); } }, 'Prepare AI instructions')),
       h('div', { class: 'actions' }, h('button', { class: 'btn', type: 'button', id: 'back', onclick: () => ctx.goStage(2) }, 'Back'),
         h('button', { class: 'btn primary', type: 'button', id: 'use-3', disabled: !plan || stale, onclick: () => busy(async () => { await buildObject(); ctx.goStage(4); }) }, 'Make my preview →'))];
   }

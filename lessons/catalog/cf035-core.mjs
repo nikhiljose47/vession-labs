@@ -18,13 +18,13 @@ export const FIELD_LIMITS = {
   1: [['title', { max: 160 }], ['logline', { max: 500 }], ['objective', { max: 800 }], ['synopsis', { max: 4000 }], ['script', { max: 60_000 }],
     ['beats', { items: 80 }], ['beats.*', { max: 400 }],
     ['characters', { items: 24 }], ['characters.*.id', { max: 40 }], ['characters.*.name', { max: 80 }], ['characters.*.role', { max: 400 }], ['characters.*.identity', { max: 800 }],
-    ['locations', { items: 20 }], ['locations.*.id', { max: 40 }], ['locations.*.name', { max: 100 }], ['locations.*.description', { max: 800 }],
+    ['locations', { items: 20 }], ['locations.*.near', { items: 8 }], ['locations.*.near.*', { max: 40 }], ['locations.*.id', { max: 40 }], ['locations.*.name', { max: 100 }], ['locations.*.description', { max: 800 }],
     ['claims', { items: 80 }], ['claims.*.text', { max: 600 }], ['claims.*.source', { max: 400 }],
     ['sequences', { items: 30 }], ['sequences.*.id', { max: 40 }], ['sequences.*.goal', { max: 600 }], ['sequences.*.transition', { max: 600 }], ['sequences.*.scenes', { items: 60 }],
     [`${SCENE}.id`, { max: 40 }], [`${SCENE}.purpose`, { max: 600 }], [`${SCENE}.location`, { max: 40 }], [`${SCENE}.participants`, { items: 16 }],
     [`${SCENE}.events`, { items: 24 }], [`${SCENE}.events.*`, { max: 500 }], [`${SCENE}.narration`, { max: 2500 }], [`${SCENE}.caption`, { max: 140 }],
     [`${SCENE}.entry`, { items: 16 }], [`${SCENE}.entry.*`, { max: 240 }], [`${SCENE}.exit`, { items: 16 }], [`${SCENE}.exit.*`, { max: 240 }],
-    [`${SCENE}.continuity`, { items: 16 }], [`${SCENE}.continuity.*`, { max: 400 }]],
+    [`${SCENE}.propsNeeded`, { items: 12 }], [`${SCENE}.propsNeeded.*`, { max: 80 }], [`${SCENE}.actionsNeeded`, { items: 12 }], [`${SCENE}.actionsNeeded.*`, { max: 80 }], [`${SCENE}.continuity`, { items: 16 }], [`${SCENE}.continuity.*`, { max: 400 }]],
   2: [['sceneId', { max: 40 }], ['world', { max: 40 }], ['cast', { items: 16 }], ['props', { items: 24 }], ['actions', { items: 24 }],
     ['wardrobe', { items: 16 }], ['wardrobe.*', { max: 200 }], ['holds', { items: 16 }], ['holds.*', { max: 60 }], ['look', { max: 120 }], ['ambience', { max: 300 }],
     ['unmet', { items: 30 }], ['unmet.*', { max: 400 }], ['notes', { max: 1500 }]],
@@ -97,6 +97,7 @@ export function stageDigest(d, n) {
     const base = { script: d.script.text, brief: d.brief, sequences: d.sequences.map((q) => [q.id, q.goal]), scenes: d.scenes.map((s) => [s.id, s.seq, s.purpose, s.seconds]) };
     // Unified Create fields join the digest only when present, so productions saved before them keep their digests (nothing goes stale on load).
     if (richStory(d)) base.rich = { logline: d.logline ?? '', objective: d.objective ?? '', locations: d.bible.locations, scenes: d.scenes.map((s) => [s.id, s.location ?? '', s.narration ?? '', s.caption ?? '', s.events ?? [], s.participants ?? []]) };
+    if (d.scenes.some((s) => s.needs)) (base.rich ??= {}).needs = d.scenes.map((s) => s.needs ?? null);
     if (d.execution) base.execution = d.execution;
     return sha(base);
   }
@@ -200,7 +201,41 @@ export const OUTLINE_FROM_SECONDS = 300;
 export const outlineMode = (d) => d.brief.original !== undefined && (d.brief.requestedSeconds ?? d.brief.seconds) > OUTLINE_FROM_SECONDS;
 /** Sequences of an accepted outline that still need their detailed part (events, words, states). */
 export const partsPending = (d) => (d.parts ? d.sequences.filter((q) => !d.parts.done?.includes(q.id)).map((q) => q.id) : []);
-const DETAIL = ['events', 'narration', 'caption', 'entry', 'exit', 'continuity'];
+const DETAIL = ['events', 'narration', 'caption', 'entry', 'exit', 'continuity', 'needs'];
+
+
+/** The part of the catalogue a story can use, instead of all of it: every world, character and rendering mode (few), plus the props and actions the story
+ *  mentions (events, needs, narration, idea) and enough READY ones to fill ten places. Anything left out is counted and the AI is told to report a need it
+ *  cannot find as "unmet", so a missing capability is stated, never invented. Older (non-unified) stories keep the full list. */
+export function relevantCatalogue(d, inv) {
+  const full = catalogueFor(inv);
+  if (!richStory(d)) return full;
+  const text = [d.brief.original, d.logline, d.objective, ...d.scenes.flatMap((s) => [s.purpose, s.narration, ...(s.events ?? []), ...(s.needs?.props ?? []), ...(s.needs?.actions ?? [])])].join(' ').toLowerCase();
+  const hit = (id) => id.split('-').some((w) => w.length > 3 && text.includes(w.slice(0, 5)));
+  const omitted = {};
+  for (const kind of ['props', 'actions']) {
+    const entries = Object.entries(full[kind] ?? {}); const ready = (id) => inv[kind]?.[id]?.status === 'READY';
+    const keep = new Set(entries.filter(([id]) => hit(id)).map(([id]) => id));
+    for (const [id] of entries) if (keep.size < 10 && ready(id)) keep.add(id);
+    omitted[kind] = entries.length - keep.size; full[kind] = Object.fromEntries(entries.filter(([id]) => keep.has(id)));
+  }
+  return { ...full, omitted, retrieval: 'Only the props and actions relevant to this story are listed. If the story needs one that is not listed, put it in "unmet"; never invent one.' };
+}
+
+/** What an approved unified story tells the later stages (empty for older stories, so their prompts do not change). */
+const storyContext = (d) => (richStory(d) ? { logline: d.logline, objective: d.objective, characters: Object.entries(d.bible.characters ?? {}).map(([id, c]) => ({ id, name: c.name, role: c.role, identity: c.identity })), locations: Object.entries(d.bible.locations ?? {}).map(([id, l]) => ({ id, name: l.name, description: l.description, near: l.near })) } : {});
+const sceneContext = (s) => Object.fromEntries(['participants', 'events', 'needs', 'entry', 'exit', 'continuity'].filter((k) => s[k] !== undefined && (!Array.isArray(s[k]) || s[k].length)).map((k) => [k, s[k]]));
+
+/** The craft rules of the unified Stage 1 prompt (kept in one place so the validator's strict checks and the wording stay in step). */
+function storyCraft(d) {
+  const b = d.brief, long = outlineMode(d);
+  const need = b.fictional ? 'a made-up story with at least one character' : 'real facts, with no invented people or events';
+  return [`WRITE A REAL STORY, NOT A REWRITTEN PARAGRAPH. This is ${need}. Give it a shape: a beginning that sets up who and where, a turning point or key idea, and an ending that resolves it (for teaching: a hook, the idea, one worked example, a recap). Every scene must change something: what the audience knows, or what a character has, wants or does.`,
+    'REQUIRED, in this reply: title; logline (one sentence); objective (what the audience feels, learns or does by the end); synopsis; script (the whole narration/dialogue in order); characters (stable id, name, role in the story, identity = look, age, manner that must not change); locations (stable id, name, description, and near = ids of locations next to or reachable from it); chronological sequences, each with a goal and scenes.',
+    long ? 'EVERY SCENE (outline now): id, purpose (the scene objective: what must be true by its end), seconds, location, participants.'
+      : 'EVERY SCENE: id; purpose (the scene objective: what must be true by its end); seconds; location (a location id); participants (character ids); events (2–5 things that happen, in order, as plain actions); narration (the exact words spoken in this scene by the narrator or characters; for a character line write NAME: words); caption (at most 12 words, optional); propsNeeded (list of objects that must be visible) and actionsNeeded (list of what people do, in simple verbs such as walk, knock, carry, open, wave); entry and exit (state of the important things at the start and end, e.g. {"parcel": "held by maya"}; the entry of a scene must equal the exit of the scene before it); continuity (things that must stay the same, such as clothes, time of day, injuries).',
+    'CONSISTENCY: use only ids you defined. A character keeps the same identity and clothes in every scene unless an event changes them. A thing a character holds in one scene is not in their hands in the next unless an event moved it. Give a transition for every sequence after the first.'].join(' ');
+}
 
 export function buildStagePrompt(d, inv, stage, { notes = '', sceneIds, sequence } = {}) {
   if (stage === 1 && sequence) return buildPartPrompt(d, sequence, notes);
@@ -220,26 +255,28 @@ export function buildStagePrompt(d, inv, stage, { notes = '', sceneIds, sequence
         `SCRIPT ${supplied}${d.script.text.trim() ? ` ${JSON.stringify(d.script.text)}` : ''}`,
         b.fictional ? 'This is FICTION: you may develop new characters, events and dialogue that serve the idea. Keep it consistent with the idea and suitable for the audience.'
           : `This is FACTUAL: do not invent facts, numbers, names, quotations or real events. Use only the idea and these sources: ${JSON.stringify(b.sources)}. List every factual claim in "claims" with its source, or status "needs-verification" when no source given here supports it.`,
-        `Develop a real story, not a paraphrase: a logline, a narrative or teaching objective, characters with a stable id and a short identity (look, age, manner) that must stay the same in every scene, a list of locations with stable ids, and chronological sequences of scenes. For each scene give: id, purpose (its goal), seconds, location (a location id), participants (character ids), events (what happens, in order), narration (the words spoken or shown in that scene), caption (at most 12 words for the screen, optional), entry and exit (state at start and end, e.g. {"parcel": "held by maya"}), continuity (things that must stay consistent). Give a transition for every sequence after the first.`,
+        storyCraft(d),
         ...(outlineMode(d) ? [`THIS IS A LONG FILM (${Math.round(b.seconds / 60)} min), PLANNED IN PARTS. Reply now with the OUTLINE ONLY: title, logline, objective, synopsis, script (a treatment of at most a few paragraphs; scene words come later), characters, locations, beats, claims, and every sequence with every scene's id, purpose, seconds, location and participants. Leave events, narration, caption, entry, exit and continuity OUT: Vession then asks for each sequence in turn, with this outline attached. Cover the WHOLE requested length now; never shorten it.`] : []),
-        `Scene seconds must add up to about ${b.seconds} (each 3–90 s, at most ${LIMITS.planScenes} scenes). Do not name files, 3D models or software features: the story states intent; later stages decide what can be shown.`,
+        `LENGTH: the scene seconds MUST add up to EXACTLY ${b.requestedSeconds ?? b.seconds} seconds. Add them up before you answer. Each scene is 3–90 s; about ${Math.max(2, Math.round((b.requestedSeconds ?? b.seconds) / 20))}–${Math.max(3, Math.round((b.requestedSeconds ?? b.seconds) / 6))} scenes suits this length (never more than ${LIMITS.planScenes}). Do not pad or cut to reach it: shape the story to fit. Do not name files, 3D models or software features: the story states intent; later stages decide what can be shown.`,
         ...cap({ maxScenes: LIMITS.planScenes, maxPlanSeconds: LIMITS.planSeconds }),
-        limits, 'REPLY SHAPE:', JSON.stringify(envelope(d, 1, [], [{ title: '…', logline: '…', objective: '…', synopsis: '…', script: '…', characters: [{ id: 'maya', name: '…', role: '…', identity: '…' }], locations: [{ id: 'home', name: '…', description: '…' }], beats: ['…'], claims: b.fictional ? [] : [{ text: '…', source: '…', status: 'sourced' }], sequences: [{ id: 'seq-1', goal: '…', transition: '', scenes: [{ id: 'sc-1', purpose: '…', seconds: 20, location: 'home', participants: ['maya'], events: ['…'], narration: '…', caption: '…', entry: {}, exit: {}, continuity: ['…'] }] }] }]), null, 1)];
+        limits, 'REPLY SHAPE:', JSON.stringify(envelope(d, 1, [], [{ title: '…', logline: '…', objective: '…', synopsis: '…', script: '…', characters: [{ id: 'maya', name: '…', role: '…', identity: '…' }], locations: [{ id: 'home', name: '…', description: '…', near: ['street'] }], beats: ['…'], claims: b.fictional ? [] : [{ text: '…', source: '…', status: 'sourced' }], sequences: [{ id: 'seq-1', goal: '…', transition: '', scenes: [{ id: 'sc-1', purpose: '…', seconds: 20, location: 'home', participants: ['maya'], events: ['…'], narration: '…', caption: '…', propsNeeded: ['…'], actionsNeeded: ['…'], entry: { parcel: 'held by maya' }, exit: { parcel: 'on the table' }, continuity: ['…'] }] }] }]), null, 1)];
     } else
     body = [`BRIEF: ${JSON.stringify({ topic: b.topic, audience: b.audience, seconds: b.seconds, genre: b.genre, language: b.language, ending: b.ending, fictional: b.fictional, sources: b.sources })}`,
       `Write the story for about ${b.seconds} seconds of film (at most ${LIMITS.scenes} scenes). Give title, synopsis, the full narration/dialogue script, characters, beats, and sequences each with ordered scenes (id, purpose, seconds, location name). Scene seconds must add up to about ${b.seconds}.`,
       ...cap({ maxScenes: LIMITS.scenes, maxSeconds: LIMITS.seconds }),
       limits, 'REPLY SHAPE:', JSON.stringify(envelope(d, 1, [], [{ title: '…', synopsis: '…', script: '…', characters: [{ id: 'maya', name: '…', role: '…' }], beats: ['…'], sequences: [{ id: 'seq-1', goal: '…', scenes: [{ id: 'sc-1', purpose: '…', seconds: 20, location: 'home' }] }] }]), null, 1)];
   } else if (stage === 2) {
-    body = [`APPROVED STORY (read-only): ${JSON.stringify({ title: d.title, script: d.script.text, sequences: d.sequences, scenes: d.scenes.map((s) => ({ id: s.id, purpose: s.purpose, seconds: s.seconds, location: s.location })) })}`,
+    body = [`APPROVED STORY (read-only): ${JSON.stringify({ title: d.title, script: d.script.text, sequences: d.sequences, ...storyContext(d), scenes: d.scenes.map((s) => ({ id: s.id, purpose: s.purpose, seconds: s.seconds, location: s.location, ...sceneContext(s) })) })}`,
+      'OPTIONAL SCENE CONTROLS (each really changes the film; add one only when the scene needs it): door "opens"|"closed" and doorAngle 10–110 degrees (a door in the scene); parcelOpens "yes"|"no" (only if a parcel is opened); walkCurve 0–1.5 metres of sideways bow in a walk; ambienceDb −12 to 6 (loudness of the room or street sound); look and ambience are short plain words.',
+      'Use the characters of the approved story (and their identities), locations, events, needs (props and actions) and entry/exit states: the cast of a scene is its participants, its props and actions come from its needs and events, and what a person holds at the start of a scene is what they held at the end of the one before.',
       'For each scene choose a world, the characters, props and actions it needs, and the visual/sound profile. Mention anything you need that CAPABILITIES lacks in "unmet": local software, not you, decides what exists.',
-      ...cap(catalogueFor(inv)),
+      ...cap(relevantCatalogue(d, inv)),
       limits, 'REPLY SHAPE:', JSON.stringify(envelope(d, 2, d.scenes.map((s) => s.id), [{ sceneId: d.scenes[0]?.id ?? 'sc-1', world: 'room', cast: ['maya'], props: ['notebook'], actions: ['search'], wardrobe: { maya: 'student-default' }, holds: { notebook: 'maya' }, look: 'warm-illustrated', ambience: 'room tone', unmet: [] }]), null, 1)];
   } else if (stage === 3) {
     const ids = sceneIds?.length ? sceneIds : d.scenes.map((s) => s.id);
-    body = [`APPROVED DESIGN (scenes ${ids.join(', ')}): ${JSON.stringify(d.scenes.filter((s) => ids.includes(s.id)).map((s) => ({ id: s.id, seq: s.seq, world: s.world, purpose: s.purpose, seconds: s.seconds, cast: s.cast, props: s.props, actions: s.actionList ?? s.actions, entry: s.entry, exit: s.exit, wardrobe: s.wardrobe, holds: s.holds })))}`,
-      `Propose ordered shots for each scene. Shots of one scene must tile 0..scene seconds exactly (no gap), each at least 1.0 s. Vary shots with purpose ${SHOT_PURPOSES.join('/')}; do not repeat a composition without a story reason. Each shot: id, purpose, subject, framing, action, camera {side,move}, start, end, cast, props.`,
-      ...cap({ framings: FRAMINGS, sides: SIDES, moves: MOVES, purposes: SHOT_PURPOSES, ...catalogueFor(inv), subjects: [...Object.keys(inv.characters), ...Object.keys(inv.props)] }),
+    body = [`APPROVED DESIGN (scenes ${ids.join(', ')}): ${JSON.stringify(d.scenes.filter((s) => ids.includes(s.id)).map((s) => ({ id: s.id, seq: s.seq, world: s.world, purpose: s.purpose, seconds: s.seconds, cast: s.cast, props: s.props, actions: s.actionList ?? s.actions, entry: s.entry, exit: s.exit, wardrobe: s.wardrobe, holds: s.holds, events: s.events, narration: s.narration, caption: s.caption, continuity: s.continuity })))}`,
+      `Propose ordered shots for each scene. Shots of one scene must tile 0..scene seconds exactly (no gap), each at least 1.0 s. Vary shots with purpose ${SHOT_PURPOSES.join('/')}; do not repeat a composition without a story reason. Each shot: id, purpose, subject, framing, action, camera {side,move}, start, end, cast, props. Time the shots to the scene's narration (about 2.5 words a second): a shot should be on screen while its words are spoken, and an action named in the events should happen in a shot of that scene.`,
+      ...cap({ framings: FRAMINGS, sides: SIDES, moves: MOVES, purposes: SHOT_PURPOSES, ...relevantCatalogue(d, inv), subjects: [...Object.keys(inv.characters), ...Object.keys(inv.props)] }),
       limits, 'REPLY SHAPE:', JSON.stringify(envelope(d, 3, ids, [{ sceneId: ids[0], shots: [{ id: 'sh-1', purpose: 'establishing', subject: 'maya', framing: 'wide', action: 'search', camera: { side: 'side', move: 'static' }, start: 0, end: 4, cast: ['maya'], props: [] }] }]), null, 1)];
   } else {
     const rows = coverage(d, inv);
@@ -273,7 +310,7 @@ function scan(v, path, out, stage = 0, depth = 0) {
 const str = (v, n) => String(v ?? '').replace(/[<>]/g, '');
 
 /** Parse and check a pasted reply. Never throws; returns diagnostics with paths, or {ok, next, preview} with nothing applied. */
-export function checkStageReply(d, inv, rawText, { stage, targetIds, sequence } = {}) {
+export function checkStageReply(d, inv, rawText, { stage, targetIds, sequence, strict = false } = {}) {
   const out = [];
   const text = String(rawText ?? '');
   if (Buffer.byteLength(text) > MAX_REPLY[stage]) return { ok: false, diagnostics: [diag('', 'TOO_LARGE', `The reply is larger than ${MAX_REPLY[stage]} bytes. Ask for fewer scenes per batch.`)] };
@@ -306,6 +343,7 @@ export function checkStageReply(d, inv, rawText, { stage, targetIds, sequence } 
     const locIds = new Set();
     locs.slice(0, LIMITS.locations).forEach((l, i) => { if (!ID.test(String(l?.id ?? '')) || locIds.has(l.id)) E(`/proposals/0/locations/${i}/id`, 'BAD_ID', 'Location ids must be unique lowercase ids.'); else locIds.add(l.id); });
     const stateMap = (v) => (v && typeof v === 'object' && !Array.isArray(v) ? Object.fromEntries(Object.entries(v).map(([a, b]) => [str(a), str(b)])) : undefined);
+    if (strict) locs.forEach((l, i) => { for (const [k, n] of (Array.isArray(l?.near) ? l.near : []).entries()) if (!locs.some((x) => x?.id === n) || n === l.id) E(`/proposals/0/locations/${i}/near/${k}`, 'UNKNOWN_ID', `"${n}" is not another location in this story.`, `choose one of: ${locs.map((x) => x?.id).filter((x) => x && x !== l.id).join(', ') || 'none (leave near empty)'}`); });
     seqs.forEach((q, i) => {
       if (!ID.test(String(q.id ?? ''))) E(`/proposals/0/sequences/${i}/id`, 'BAD_ID', 'Sequence ids are lowercase letters, digits and hyphens.');
       (Array.isArray(q.scenes) ? q.scenes : []).forEach((s, j) => {
@@ -324,6 +362,7 @@ export function checkStageReply(d, inv, rawText, { stage, targetIds, sequence } 
         if (typeof s.caption === 'string' && s.caption.trim()) scene.caption = str(s.caption, 90).trim();
         if (stateMap(s.entry)) scene.entry = stateMap(s.entry);
         if (stateMap(s.exit)) scene.exit = stateMap(s.exit);
+        { const list = (v) => (Array.isArray(v) ? v.map((x) => str(x)).filter(Boolean) : []); const n = { props: list(s.propsNeeded), actions: list(s.actionsNeeded) }; if (n.props.length || n.actions.length) scene.needs = n; }
         if (Array.isArray(s.continuity)) scene.continuity = s.continuity.map((x) => str(x)).filter(Boolean);
         if (j === 0 && i > 0 && typeof q.transition === 'string' && q.transition.trim()) scene.transition = str(q.transition, 200).trim();
         scenes.push(scene);
@@ -335,6 +374,7 @@ export function checkStageReply(d, inv, rawText, { stage, targetIds, sequence } 
     const budget = d.brief.original !== undefined ? LIMITS.planSeconds : LIMITS.seconds; // the unified journey plans the whole requested story; rendering is checked later
     if (sum > budget) E('/proposals/0/sequences', 'BUDGET', `Scene seconds total ${sum}; the budget is ${budget}.`);
     if (typeof p0.script !== 'string' || p0.script.trim().length < 20) E('/proposals/0/script', 'MISSING', 'The script is required (at least 20 characters).');
+    if (strict && d.brief.original !== undefined) storyQuality(d, p0, seqs, chars, locs, scenes, sum, E);
     const claims = Array.isArray(p0.claims) ? p0.claims : [];
     claims.forEach((c, i) => { if (!['sourced', 'needs-verification'].includes(c?.status)) E(`/proposals/0/claims/${i}/status`, 'BAD_ENUM', 'status must be sourced or needs-verification.'); });
     if (!out.length) {
@@ -343,14 +383,14 @@ export function checkStageReply(d, inv, rawText, { stage, targetIds, sequence } 
       next.synopsis = str(p0.synopsis, 600);
       next.beats = (Array.isArray(p0.beats) ? p0.beats : []).map((b) => str(b));
       for (const c of chars) if (ID.test(String(c.id ?? ''))) next.bible.characters[c.id] = { ...(next.bible.characters[c.id] ?? {}), name: str(c.name, 60), role: str(c.role, 120), ...(c.identity ? { identity: str(c.identity, 200) } : {}) };
-      for (const l of locs.slice(0, LIMITS.locations)) if (ID.test(String(l?.id ?? ''))) next.bible.locations[l.id] = { ...(next.bible.locations[l.id] ?? {}), name: str(l.name, 60) || l.id, description: str(l.description, 200) };
+      for (const l of locs.slice(0, LIMITS.locations)) if (ID.test(String(l?.id ?? ''))) next.bible.locations[l.id] = { ...(next.bible.locations[l.id] ?? {}), name: str(l.name, 60) || l.id, description: str(l.description, 200), ...(Array.isArray(l.near) && l.near.length ? { near: l.near.map(String).filter((x) => locIds.has(x) && x !== l.id) } : {}) };
       if (typeof p0.logline === 'string') next.logline = str(p0.logline, 200);
       if (typeof p0.objective === 'string') next.objective = str(p0.objective, 300);
       if (claims.length) next.claims = claims.map((c) => ({ text: str(c.text, 200), source: str(c.source, 200), status: c.status }));
       next.sequences = seqs.map((q) => ({ id: String(q.id), goal: str(q.goal), scenes: (q.scenes ?? []).map((s) => String(s.id)) }));
       if (outlineMode(d)) next.parts = { done: seqs.filter((q) => (q.scenes ?? []).every((x) => DETAIL.some((k) => x[k] !== undefined && x[k] !== ''))).map((q) => String(q.id)) }; else delete next.parts;
       const old = new Map(d.scenes.map((s) => [s.id, s]));
-      const RICH = ['participants', 'events', 'narration', 'caption', 'entry', 'exit', 'continuity', 'transition'];
+      const RICH = ['participants', 'events', 'narration', 'caption', 'entry', 'exit', 'continuity', 'transition', 'needs'];
       next.scenes = scenes.map((s) => { const o = { ...(old.get(s.id) ?? { world: null, cast: [], props: [], actions: [], shots: [] }) }; if (richStory({ scenes: [s] })) for (const k of RICH) delete o[k]; return { ...o, ...s, shots: old.get(s.id)?.shots ?? [] }; });
     }
   } else if (stage === 2) {
@@ -362,8 +402,11 @@ export function checkStageReply(d, inv, rawText, { stage, targetIds, sequence } 
       if (locked(`/scenes/${s.id}`)) return E(`${at}/sceneId`, 'LOCKED', `Scene ${s.id} is locked.`);
       if (!inv.worlds[p.world]) E(`${at}/world`, 'UNSUPPORTED_WORLD', `World "${p.world}" does not exist locally.`, `choose one of: ${Object.keys(inv.worlds).join(', ')}`);
       for (const [k, kind] of [['cast', 'characters'], ['props', 'props']]) for (const [j, v] of (Array.isArray(p[k]) ? p[k] : []).entries()) if (!inv[kind][v]) E(`${at}/${k}/${j}`, 'UNKNOWN_ID', `"${v}" is not a known ${kind.slice(0, -1)} here.`, `choose one of: ${Object.keys(inv[kind]).join(', ')}`);
+      for (const [k, [lo, hi]] of Object.entries({ doorAngle: [10, 110], walkCurve: [0, 1.5], ambienceDb: [-12, 6] })) if (p[k] !== undefined && !(typeof p[k] === 'number' && p[k] >= lo && p[k] <= hi)) E(`${at}/${k}`, 'BAD_RANGE', `${k} must be a number from ${lo} to ${hi}.`);
+      if (p.door !== undefined && !['opens', 'closed'].includes(p.door)) E(`${at}/door`, 'BAD_ENUM', 'door must be "opens" or "closed".');
+      if (p.parcelOpens !== undefined && !['yes', 'no'].includes(p.parcelOpens)) E(`${at}/parcelOpens`, 'BAD_ENUM', 'parcelOpens must be "yes" or "no".');
       for (const [j, v] of (Array.isArray(p.actions) ? p.actions : []).entries()) if (!inv.actions[v]) E(`${at}/actions/${j}`, 'UNSUPPORTED_ACTION', `Action "${v}" does not exist locally.`, `choose one of: ${Object.keys(inv.actions).join(', ')}`);
-      if (!out.length) { Object.assign(s, { world: p.world, cast: (p.cast ?? []).map(String), props: (p.props ?? []).map(String), actionList: (p.actions ?? []).map(String), wardrobe: Object.fromEntries(Object.entries(p.wardrobe ?? {}).map(([a, b]) => [str(a, 40), str(b, 60)])), holds: Object.fromEntries(Object.entries(p.holds ?? {}).slice(0, 8).map(([a, b]) => [str(a, 40), str(b, 60)])), changes: (Array.isArray(p.changes) ? p.changes : []).slice(0, 6).map((c) => ({ kind: ['wardrobe', 'ownership'].includes(c.kind) ? c.kind : 'other', who: str(c.who, 40), what: str(c.what, 40), to: str(c.to, 60) })), look: str(p.look, 40), ambience: str(p.ambience, 80), requires: { unmet: (p.unmet ?? []).slice(0, 8).map((u) => str(u, 120)) } }); next.bible.locations[s.location || s.id] = { world: p.world, name: s.location || s.id }; }
+      if (!out.length) { Object.assign(s, { world: p.world, cast: (p.cast ?? []).map(String), props: (p.props ?? []).map(String), actionList: (p.actions ?? []).map(String), wardrobe: Object.fromEntries(Object.entries(p.wardrobe ?? {}).map(([a, b]) => [str(a, 40), str(b, 60)])), holds: Object.fromEntries(Object.entries(p.holds ?? {}).slice(0, 8).map(([a, b]) => [str(a, 40), str(b, 60)])), changes: (Array.isArray(p.changes) ? p.changes : []).slice(0, 6).map((c) => ({ kind: ['wardrobe', 'ownership'].includes(c.kind) ? c.kind : 'other', who: str(c.who, 40), what: str(c.what, 40), to: str(c.to, 60) })), look: str(p.look, 40), ambience: str(p.ambience, 80), ...(p.door ? { door: p.door } : {}), ...(typeof p.doorAngle === 'number' ? { doorAngle: Math.round(p.doorAngle) } : {}), ...(p.parcelOpens ? { parcelOpens: p.parcelOpens } : {}), ...(typeof p.walkCurve === 'number' ? { walkCurve: Math.round(p.walkCurve * 10) / 10 } : {}), ...(typeof p.ambienceDb === 'number' ? { ambienceDb: Math.round(p.ambienceDb * 2) / 2 } : {}), requires: { unmet: (p.unmet ?? []).slice(0, 8).map((u) => str(u, 120)) } }); next.bible.locations[s.location || s.id] = { world: p.world, name: s.location || s.id }; }
     });
     if (!out.length && r.proposals.length !== d.scenes.length) E('/proposals', 'SCOPE', `Stage 2 must cover all ${d.scenes.length} scenes.`);
   } else if (stage === 3) {
@@ -417,11 +460,37 @@ export function checkStageReply(d, inv, rawText, { stage, targetIds, sequence } 
   return { ok: true, diagnostics: [], next: settled, preview: { stage, scenes: settled.scenes.length, shots: allShots(settled).length, seconds: totalSeconds(settled), requested: d.brief.requestedSeconds ?? d.brief.seconds, notes: storyNotes(settled), stale: impacted(settled), revision: { from: d.revision, to: settled.revision } } };
 }
 
+/** Extra checks for a reply pasted from an outside AI (never for Vession's own outline or fixtures): the answer must be a developed story of the exact
+ *  requested length, not a reworded paragraph. Each problem names the exact place and says what to do, in plain words. */
+function storyQuality(d, p0, seqs, chars, locs, scenes, sum, E) {
+  const want = d.brief.requestedSeconds ?? d.brief.seconds, at = '/proposals/0', long = outlineMode(d);
+  if (Math.abs(sum - want) > 0.5) E(`${at}/sequences`, 'DURATION', `The scenes add up to ${round(sum)} seconds, but the video must be ${want} seconds.`, `${sum < want ? 'add' : 'remove'} ${round(Math.abs(want - sum))} seconds across the scenes so they total exactly ${want}`);
+  for (const [k, what] of [['title', 'a title'], ['logline', 'a one-sentence logline'], ['objective', 'an objective (what the audience gets from it)'], ['synopsis', 'a synopsis']]) if (typeof p0[k] !== 'string' || p0[k].trim().length < 3) E(`${at}/${k}`, 'MISSING', `The story needs ${what}.`);
+  if (!locs.length) E(`${at}/locations`, 'MISSING', 'The story needs at least one location, with an id, a name and a description.');
+  locs.forEach((l, i) => { if (!String(l?.name ?? '').trim() || !String(l?.description ?? '').trim()) E(`${at}/locations/${i}`, 'MISSING', `Location ${i + 1} needs a name and a description.`); });
+  if (d.brief.fictional) {
+    if (!chars.length) E(`${at}/characters`, 'MISSING', 'A made-up story needs at least one character, with an id, name, role and identity.');
+    chars.forEach((c, i) => { for (const k of ['name', 'role', 'identity']) if (!String(c?.[k] ?? '').trim()) E(`${at}/characters/${i}/${k}`, 'MISSING', `Character ${i + 1} needs a ${k}${k === 'identity' ? ' (look, age and manner that stay the same in every scene)' : ''}.`); });
+  }
+  if (scenes.length < 2 && want >= 20) E(`${at}/sequences`, 'MISSING', `A ${want}-second story needs more than one scene.`);
+  if (long) return;
+  const flat = seqs.flatMap((q) => (Array.isArray(q.scenes) ? q.scenes : []));
+  flat.forEach((s, i) => {
+    const where = (k) => `${at}/sequences/${seqs.findIndex((q) => (q.scenes ?? []).includes(s))}/scenes/${(seqs.find((q) => (q.scenes ?? []).includes(s))?.scenes ?? []).indexOf(s)}/${k}`;
+    if (!Array.isArray(s.events) || !s.events.length) E(where('events'), 'MISSING', `Scene ${i + 1} (${s.id}) needs events: what happens, in order.`);
+    if (typeof s.narration !== 'string' || !s.narration.trim()) E(where('narration'), 'MISSING', `Scene ${i + 1} (${s.id}) needs narration or dialogue: the words spoken.`);
+    if (d.brief.fictional && !(Array.isArray(s.participants) && s.participants.length)) E(where('participants'), 'MISSING', `Scene ${i + 1} (${s.id}) needs participants: which characters are in it.`);
+  });
+}
+
 /** Plain warnings shown with an accepted or previewed story (never block): length against the request, reading speed, unverified claims. */
 export function storyNotes(d) {
   const out = [], want = d.brief.requestedSeconds ?? d.brief.seconds, have = totalSeconds(d);
   if (want && Math.abs(have - want) > want * 0.15) out.push(`The scenes add up to ${have} s; you asked for ${want} s. Nothing was padded or cut: change scene lengths or the requested length.`);
   for (const s of d.scenes) { const w = String(s.narration ?? '').trim().split(/\s+/).filter(Boolean).length; if (w && w / (s.seconds || 1) > 3.2) out.push(`Scene ${s.id}: ${w} words in ${s.seconds} s is faster than comfortable reading or speaking (about 2.5 words a second).`); }
+  const rich = d.scenes.filter((s) => s.events?.length || s.narration);
+  const noState = rich.filter((s) => !Object.keys(s.entry ?? {}).length && !Object.keys(s.exit ?? {}).length).length;
+  if (noState) out.push(`${noState} scene(s) have no entry or exit state. The film still works, but later steps cannot check that objects and people stay consistent between those scenes.`);
   const open = (d.claims ?? []).filter((c) => c.status === 'needs-verification').length;
   if (open) out.push(`${open} factual claim(s) need verification before the video is shared.`);
   return out.slice(0, 12);
@@ -536,7 +605,7 @@ function buildPartPrompt(d, seqId, notes) {
   if (!q) throw new Error(`unknown sequence ${seqId}`);
   const prev = i > 0 ? d.scenes.filter((s) => d.sequences[i - 1].scenes.includes(s.id)).at(-1) : null;
   const shape = { schemaVersion: SCHEMA, productionId: d.productionId, baseRevision: d.revision, stage: 1, targetIds: [seqId], dependencyDigest: depDigest(d, 1),
-    proposals: [{ sequence: { id: seqId, transition: i ? '…' : '', scenes: q.scenes.map((id) => ({ id, events: ['…'], narration: '…', caption: '…', entry: {}, exit: {}, continuity: ['…'] })) } }] };
+    proposals: [{ sequence: { id: seqId, transition: i ? '…' : '', scenes: q.scenes.map((id) => ({ id, events: ['…'], narration: '…', caption: '…', propsNeeded: ['…'], actionsNeeded: ['…'], entry: {}, exit: {}, continuity: ['…'] })) } }] };
   return [`You are writing PART ${i + 1} of ${d.sequences.length} of a ${Math.round(totalSeconds(d) / 60)}-minute film: sequence "${seqId}". Stage 1 of 4: Story. ${REPLY_NOTES}`,
     `Production ${d.productionId}, revision ${d.revision}. The outline below is APPROVED: keep every scene id, its order, purpose, location, participants and length. Write only the detail of THIS sequence's scenes.`,
     `THE PERSON'S IDEA (verbatim): ${JSON.stringify(String(d.brief.original ?? d.brief.topic))}`,
@@ -544,7 +613,7 @@ function buildPartPrompt(d, seqId, notes) {
     `WHOLE OUTLINE (read-only, for continuity): ${JSON.stringify(d.sequences.map((x) => ({ id: x.id, goal: x.goal, scenes: d.scenes.filter((s) => x.scenes.includes(s.id)).map((s) => ({ id: s.id, purpose: s.purpose, seconds: s.seconds, location: s.location, participants: s.participants })) })))}`,
     prev?.exit ? `STATE AT THE END OF THE PREVIOUS PART (your first scene's entry must agree): ${JSON.stringify(prev.exit)}` : 'This is the first part.',
     d.brief.fictional === false ? 'FACTUAL: do not invent facts; any factual sentence must already be supported by the claims in the story bible.' : 'FICTION: new detail may be invented if it fits the outline and the characters.',
-    'For each scene: events (what happens, in order), narration (the words spoken or shown; about 2.5 words a second of its length), caption (optional, short), entry and exit (state of people and objects, e.g. {"parcel": "held by maya"}), continuity (what must stay the same).',
+    'For each scene: events (2–5 things that happen, in order), narration (the exact words spoken or shown; about 2.5 words a second of its length; for a character line write NAME: words), caption (optional, short), propsNeeded (objects that must be visible), actionsNeeded (what people do, in simple verbs), entry and exit (state of people and objects, e.g. {"parcel": "held by maya"}), continuity (what must stay the same).',
     ...(String(notes).trim() ? [`OWNER NOTES (data): ${JSON.stringify(String(notes).slice(0, LIMITS.notes))}`] : []),
     limitsText(1).replace(/sequences\.\*\.scenes\.\*\./g, 'sequence.scenes.*.'), 'REPLY SHAPE:', JSON.stringify(shape, null, 1)].join('\n');
 }
@@ -577,6 +646,7 @@ function checkPart(d, r, seqId, out, next) {
     if (typeof x.caption === 'string' && x.caption.trim()) s.caption = str(x.caption).trim();
     for (const k of ['entry', 'exit']) if (x[k] && Object.keys(x[k]).length) s[k] = Object.fromEntries(Object.entries(x[k]).map(([a, b]) => [str(a), str(b)]));
     if (Array.isArray(x.continuity)) s.continuity = x.continuity.map((c) => str(c)).filter(Boolean);
+    { const list = (v) => (Array.isArray(v) ? v.map((c) => str(c)).filter(Boolean) : []); const n = { props: list(x.propsNeeded), actions: list(x.actionsNeeded) }; if (n.props.length || n.actions.length) s.needs = n; }
   }
   const first = next.scenes.find((y) => y.id === q.scenes[0]);
   if (typeof part.transition === 'string' && part.transition.trim() && d.sequences[0].id !== seqId) first.transition = str(part.transition).trim(); else delete first.transition;

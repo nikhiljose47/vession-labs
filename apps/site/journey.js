@@ -7,7 +7,8 @@
 import { api, compileLessonText } from './generation.js';
 import { playBytes } from './player.js';
 import { composeProduction } from './production.mjs';
-import { OBJECT_LOOKS, OBJECT_MOVES, OBJECT_VIEWS, blenderEligibility, buildObjectPlanPrompt, checkObjectPlanReply, fit2D, objectProduction, storyTo2D, keepUnchanged, storyDigests } from './story.mjs';
+import { OBJECT_LOOKS, OBJECT_MOVES, OBJECT_VIEWS, blenderEligibility, fit2D, storyTo2D, keepUnchanged, storyDigests } from './story.mjs';
+import { buildSceneDesignPrompt, buildScenePlanPrompt, checkSceneDesignReply, checkScenePlanReply, sceneProduction } from './scene3d.mjs';
 import { planParts } from './film.js';
 import { h, toast } from './ui.js';
 
@@ -248,18 +249,33 @@ export function createJourney(ctx) {
     if (rec.route === 'character3d') return [...head, ...serverStage(2, 'Choose the places, people and things for each scene')];
     return [...head, h('p', { class: 'note warn', text: S.caps.routes.mechanism.note })];
   }
+  /** One AI exchange kept in the page: copy the instructions, paste a complete answer; a complete answer is checked by itself and, if good, applied. */
+  function inlineAI(key, { prompt, check, apply, title }) {
+    const ex = S.ex[key] ??= { prompt: prompt(), reply: '' }; const note = h('div', { 'aria-live': 'polite' });
+    if (S.saved) return [h('h1', { id: 'stage-h', text: title }), h('div', { class: 'story-ok', role: 'status' }, h('span', { class: 'tick', 'aria-hidden': 'true', text: '✓' }), h('span', { text: 'Saved' }))];
+    const reply = h('textarea', { id: 'reply', class: 'mono', rows: '4', maxlength: '60000', 'aria-label': 'Paste the AI’s whole answer here', placeholder: 'Paste the AI’s whole answer here' }); reply.value = ex.reply;
+    const run = async () => { const r = check(reply.value); if (!r.ok) { ex.errors = r.errors; ctx.redraw(); return; } ex.errors = null; S.saved = true; ctx.redraw(); await wait(900); S.saved = false; S.ex[key] = null; apply(r); };
+    reply.addEventListener('input', () => { ex.reply = reply.value; clearTimeout(ex.timer); if (ex.errors) { ex.errors = null; document.querySelector('.ai-panel .note.bad')?.remove(); }
+      ex.timer = setTimeout(() => { const t = ex.reply.trim().replace(/^```(?:json)?/i, '').replace(/```$/, '').trim(); if (t.length < 40) return; let whole = false; try { JSON.parse(t); whole = true; } catch { whole = /[}\]]$/.test(t); } if (whole) run(); }, 600); });
+    const fix = () => ['Your previous answer was refused. Fix ONLY these problems and send the whole corrected answer again:', ...ex.errors.slice(0, 20).map((t, i) => `${i + 1}. ${t}`), '', 'ORIGINAL INSTRUCTIONS:', ex.prompt].join('\n');
+    return [h('h1', { id: 'stage-h', text: title }), h('div', { class: 'ai-panel' }, h('p', { class: 'small', text: 'Copy the instructions into your AI assistant, then paste its whole answer below. We check it for you.' }),
+      h('div', { class: 'row' }, h('button', { class: 'btn', type: 'button', id: 'copy', onclick: () => copy(ex.prompt, note) }, 'Copy AI instructions')), note, reply,
+      ex.errors ? h('div', { class: 'note bad', role: 'alert' }, h('p', { text: 'This answer needs fixing before we can use it:' }), h('ul', { class: 'list' }, ex.errors.slice(0, 6).map((t) => h('li', { text: String(t) }))),
+        h('div', { class: 'row' }, h('button', { class: 'btn', type: 'button', id: 'copy-fix', onclick: (e) => copy(fix(), e.target.parentNode) }, 'Copy correction request for my AI'))) : null),
+    errorBox(), h('div', { class: 'actions' }, h('button', { class: 'btn link', type: 'button', id: 'back', onclick: () => { S.ex[key] = null; ctx.redraw(); } }, '← Back'))];
+  }
+  /** Stage 2 of the 3D route: the AI chooses approved assets, lighting and floor from the few that match the story. Shape is a preference of the person. */
   function objectDesign() {
-    const assets = S.caps.routes.object3d.assets.filter((a) => a.kind === 'object');
-    const d = rec.design ?? { assetKey: assets[0] ? `${assets[0].assetId}@${assets[0].revision}` : '', aspect: '16:9', look: 'studio', silent: false };
-    const set = (k, v) => { keep({ design: { ...d, [k]: v }, plan: rec.plan ? { ...rec.plan, look: k === 'look' ? v : rec.plan.look } : null, built: null }); ctx.redraw(); };
-    const total = S.story.seconds, max = S.caps.routes.object3d.seconds[1];
-    return [h('label', { for: 'asset', text: 'Which object? (approved 3D objects only)' }), h('select', { id: 'asset', onchange: (e) => set('assetKey', e.target.value) }, assets.map((a) => h('option', { value: `${a.assetId}@${a.revision}`, selected: d.assetKey === `${a.assetId}@${a.revision}`, text: `${a.title} (version ${a.revision})` }))),
-      h('fieldset', { class: 'plain' }, h('legend', { text: 'Shape' }), h('div', { class: 'choices' }, [['16:9', 'Wide'], ['9:16', 'Tall']].map(([v, t]) => h('label', {}, h('input', { type: 'radio', name: 'shape', checked: d.aspect === v, onchange: () => set('aspect', v) }), h('span', { text: t }))))),
-      h('fieldset', { class: 'plain' }, h('legend', { text: 'Lighting' }), h('div', { class: 'choices' }, Object.entries(OBJECT_LOOKS).map(([v, t]) => h('label', {}, h('input', { type: 'radio', name: 'light', checked: d.look === v, onchange: () => set('look', v) }), h('span', { text: t }))))),
-      h('p', { class: 'note warn', text: `Sound: object videos are silent (no narration or music on this route). Captions from your story can be shown on the picture.${total > max ? ` Your story is ${fmt(total)}; this route makes at most ${fmt(max)}.` : ''}` }),
-      h('label', { class: 'row' }, h('input', { type: 'checkbox', id: 'accept-silent', checked: d.silent, onchange: (e) => set('silent', e.target.checked) }), ' I understand the video will be silent'),
-      h('div', { class: 'actions' }, h('button', { class: 'btn', type: 'button', id: 'back', onclick: () => ctx.goStage(1) }, 'Back'),
-        h('button', { class: 'btn primary', type: 'button', id: 'use-2', disabled: !d.silent || !d.assetKey || total > max, onclick: () => { keep({ design: { ...d, confirmed: S.story.revision } }); ctx.goStage(3); } }, 'Use this look →'))];
+    const listing = S.caps.routes.object3d.assets, total = S.story.seconds, max = S.caps.routes.object3d.seconds[1];
+    const d = rec.design ?? { aspect: '16:9', look: 'studio' };
+    if (S.ex.design) return inlineAI('design', { title: 'Choose the 3D assets', prompt: () => buildSceneDesignPrompt(S.story, listing), check: (t) => checkSceneDesignReply(S.story, listing, t),
+      apply: (r) => { keep({ design: { ...d, ...r.design, aspect: d.aspect, confirmed: S.story.revision }, plan: null, built: null }); ctx.goStage(3); } });
+    const done = rec.design?.assets?.length ? h('p', { class: 'note ok', text: `Chosen: ${rec.design.assets.map((a) => a.title).join(', ')}. Lighting: ${OBJECT_LOOKS[rec.design.look]}. ${rec.design.assets.some((a) => a.kind === 'environment') ? 'Environment from the library.' : `Floor: ${rec.design.floor.colour} ${rec.design.floor.material.toLowerCase()}.`}` }) : null;
+    return [h('fieldset', { class: 'plain' }, h('legend', { text: 'Shape' }), h('div', { class: 'choices' }, [['16:9', 'Wide'], ['9:16', 'Tall']].map(([v, t]) => h('label', {}, h('input', { type: 'radio', name: 'shape', checked: d.aspect === v, onchange: () => keep({ design: { ...d, aspect: v }, built: null }) }), h('span', { text: t }))))),
+      h('p', { class: 'small muted', text: `Object videos are silent; captions from your story can be shown on the picture.${total > max ? ` Your story is ${fmt(total)}; this route makes at most ${fmt(max)}.` : ''}` }), done,
+      h('div', { class: 'actions' }, h('button', { class: 'btn link', type: 'button', id: 'back', onclick: () => ctx.goStage(1) }, '← Back'),
+        h('button', { class: 'btn primary', type: 'button', id: 'prepare', disabled: total > max, onclick: () => { keep({ design: { ...d } }); S.ex.design = { prompt: buildSceneDesignPrompt(S.story, listing), reply: '' }; ctx.redraw(); } }, 'Prepare AI instructions'),
+        rec.design?.confirmed === S.story.revision ? h('button', { class: 'btn', type: 'button', id: 'use-2', onclick: () => ctx.goStage(3) }, 'Continue →') : null)];
   }
 
   // ---------------------------------------------------------------- Stages 2/3 on the server (character route): design and direction
@@ -273,51 +289,45 @@ export function createJourney(ctx) {
   }
 
   // ---------------------------------------------------------------- Stage 3/4: 3D object route
-  const assetOf = () => S.caps?.routes.object3d.assets.find((a) => `${a.assetId}@${a.revision}` === rec.design?.assetKey);
+  const designAssets = () => rec.design?.assets ?? [];
+  const assetOf = () => designAssets().find((a) => a.kind !== 'environment') ?? designAssets()[0];
+  const designKey = () => designAssets().map((a) => `${a.assetId}@${a.revision}:${a.sha256}`).join(',');
   function objectScenes() {
     if (!S.caps) { caps().then(() => ctx.redraw()); return [h('p', { role: 'status', text: 'Loading…' })]; }
-    const asset = assetOf(); const story = storyForAdapters();
-    if (!asset || rec.design?.confirmed === undefined) return [h('h1', { id: 'stage-h', text: 'What should happen in each scene?' }), h('p', { class: 'note warn', text: 'Choose the object and look first.' }), h('button', { class: 'btn', type: 'button', onclick: () => ctx.goStage(2) }, 'Back to appearance')];
+    const story = S.story;
+    if (!designAssets().length || rec.design?.confirmed === undefined) return [h('h1', { id: 'stage-h', text: 'What should happen in each scene?' }), h('p', { class: 'note warn', text: 'Choose the assets and look first.' }), h('button', { class: 'btn', type: 'button', onclick: () => ctx.goStage(2) }, 'Back to appearance')];
     const stale = rec.plan && rec.plan.storyRevision !== story.revision;
-    if (S.objView === 'exchange') {
-      const ex = S.ex.obj ??= { prompt: buildObjectPlanPrompt(story, asset), reply: '' }; const instr = h('div', {});
-      const reply = h('textarea', { id: 'reply', class: 'mono', rows: '8', 'aria-label': 'Paste the answer here' }); reply.value = ex.reply; const run = () => { const r = checkObjectPlanReply(story, reply.value); if (!r.ok) { ex.errors = r.errors; ctx.redraw(); return; } S.ex.obj = null; keep({ plan: { ...r.plan, storyRevision: story.revision, source: 'ai' }, built: null }); S.objView = 'plan'; ctx.redraw(); };
-      reply.addEventListener('input', () => { ex.reply = reply.value; clearTimeout(ex.timer); ex.timer = setTimeout(() => { const t = ex.reply.trim().replace(/^```(?:json)?/i, '').replace(/```$/, '').trim(); if (t.length < 40) return; let whole = false; try { JSON.parse(t); whole = true; } catch { whole = /[}\]]$/.test(t); } if (whole) run(); }, 600); });
-      return [h('h1', { id: 'stage-h', text: 'Let’s plan your shots' }), h('button', { class: 'btn', type: 'button', id: 'copy', onclick: () => copy(ex.prompt, instr) }, 'Copy AI instructions'), instr,
-        reply, errorBox(),
-        ex.errors ? [h('p', { class: 'note bad', text: 'This answer needs fixing before we can use it:' }), h('ul', { class: 'list' }, ex.errors.slice(0, 6).map((t) => h('li', { text: String(t) }))), h('button', { class: 'btn', type: 'button', id: 'copy-fix', onclick: (e) => copy(['Your previous answer was refused. Fix ONLY these problems and send the whole corrected answer again:', ...ex.errors.slice(0, 20).map((t, i) => `${i + 1}. ${t}`), '', 'ORIGINAL INSTRUCTIONS:', ex.prompt].join('\n'), e.target.parentNode) }, 'Copy correction request for my AI')] : null,
-        h('div', { class: 'actions' }, h('button', { class: 'btn', type: 'button', id: 'back', onclick: () => { S.objView = 'plan'; ctx.redraw(); } }, 'Back'),
-          h('span', { class: 'small muted', text: 'Paste the whole answer; it is checked automatically.' }))];
-    }
+    if (S.objView === 'exchange') return inlineAI('obj', { title: 'Plan your scenes', prompt: () => buildScenePlanPrompt(story, rec.design), check: (t) => checkScenePlanReply(story, rec.design, t),
+      apply: (r) => { keep({ plan: { ...r.plan, storyRevision: story.revision, source: 'ai' }, built: null }); S.objView = 'plan'; busy(buildObject).then(() => { if (!S.error) ctx.goStage(4); }); } });
     const plan = rec.plan;
-    const setScene = (i, k, v) => { const next = structuredClone(plan); next.scenes[i][k] = v; keep({ plan: next, built: null }); ctx.redraw(); };
-    const sel = (idv, opts, value, on, label) => h('select', { id: idv, 'aria-label': label, onchange: (e) => on(e.target.value) }, Object.entries(opts).map(([v, t]) => h('option', { value: v, selected: v === value, text: t })));
     return [h('h1', { id: 'stage-h', text: 'What should happen in each scene?' }),
-      h('p', { class: 'lead', text: `Each scene of your story becomes a shot of ${asset.title}. Choose how it is seen.` }),
-      stale ? h('p', { class: 'note warn', text: 'Needs updating: your story changed after these shots were planned. Plan them again; nothing was thrown away until you do.' }) : null,
+      h('p', { class: 'lead', text: `Each scene of your story is shot with ${designAssets().map((a) => a.title).join(', ')}.` }),
+      stale ? h('p', { class: 'note warn', text: 'Needs updating: your story changed after these scenes were planned. Plan them again.' }) : null,
       plan && !stale ? h('ol', { class: 'scene-list' }, plan.scenes.map((p, i) => { const s = story.scenes[i]; return h('li', {}, h('strong', { text: `Scene ${i + 1} · ${fmt(s.seconds)} · ` }), s.purpose,
-        h('div', { class: 'row' }, sel(`view-${i}`, OBJECT_VIEWS, p.view, (v) => setScene(i, 'view', v), `Camera view for scene ${i + 1}`), sel(`move-${i}`, OBJECT_MOVES, p.move, (v) => setScene(i, 'move', v), `Movement for scene ${i + 1}`)),
-        h('label', {}, 'Caption ', h('input', { type: 'text', id: `cap-${i}`, maxlength: '90', value: p.caption, onchange: (e) => setScene(i, 'caption', e.target.value) }))); })) : null,
+        h('p', { class: 'small muted', text: `${OBJECT_VIEWS[p.view]} · ${OBJECT_MOVES[p.move]} · on screen: ${p.actors.map((x) => `${designAssets().find((a) => a.assetId === x.assetId)?.title ?? x.assetId} (${x.at}${x.clip ? `, ${x.clip}` : ''})`).join('; ')}${p.caption ? ` · caption: ${p.caption}` : ''}` })); })) : null,
       errorBox(), loading(),
-      h('div', { class: 'row' }, h('button', { class: 'btn primary', type: 'button', id: 'prepare', onclick: () => { S.ex.obj = null; S.objView = 'exchange'; ctx.redraw(); } }, 'Prepare AI instructions')),
-      h('div', { class: 'actions' }, h('button', { class: 'btn', type: 'button', id: 'back', onclick: () => ctx.goStage(2) }, 'Back'),
-        h('button', { class: 'btn primary', type: 'button', id: 'use-3', disabled: !plan || stale, onclick: () => busy(async () => { await buildObject(); ctx.goStage(4); }) }, 'Make my preview →'))];
+      h('div', { class: 'actions' }, h('button', { class: 'btn link', type: 'button', id: 'back', onclick: () => ctx.goStage(2) }, '← Back'),
+        h('button', { class: 'btn primary', type: 'button', id: 'prepare', onclick: () => { S.ex.obj = null; S.objView = 'exchange'; ctx.redraw(); } }, 'Prepare AI instructions'),
+        plan && !stale ? h('button', { class: 'btn', type: 'button', id: 'use-3', onclick: () => busy(async () => { await buildObject(); ctx.goStage(4); }) }, 'Make my preview →') : null)];
   }
-  /** Story + plan -> Production -> pin the approved asset on the server -> compile. Stored by content digest so stale output is refused. */
+  /** Story + plan -> Production -> pin every chosen approved asset on the server (in design order) -> compile. Stored by content digest so stale output is refused. */
   async function buildObject() {
-    const asset = assetOf(); const story = storyForAdapters();
-    const base = objectProduction(story, asset, rec.plan, { aspect: rec.design.aspect, id: `cj-${rec.storyId}`.slice(0, 40) });
-    const pinned = await api('/api/external-pin', { production: base, choice: { assetId: asset.assetId, revision: asset.revision, sha256: asset.sha256 } });
-    const prod = { ...pinned.production, worlds: pinned.production.worlds.map((w) => ({ ...w, motion: base.worlds.find((x) => x.id === w.id)?.motion ?? [] })) };
+    const story = S.story;
+    const base = sceneProduction(story, rec.design, rec.plan, { aspect: rec.design.aspect, id: `cj-${rec.storyId}`.slice(0, 40) });
+    let prod = base;
+    for (const a of designAssets()) {
+      const pinned = await api('/api/external-pin', { production: prod, choice: { assetId: a.assetId, revision: a.revision, sha256: a.sha256 } });
+      prod = { ...pinned.production, worlds: pinned.production.worlds.map((w) => ({ ...w, motion: base.worlds.find((x) => x.id === w.id)?.motion ?? [] })) };
+    }
     const made = composeProduction(prod);
     if (!made.ok) throw new Error(made.diagnostics.map((d) => d.message).join(' '));
     const compiled = await compileLessonText(JSON.stringify(made.lesson));
     if (!compiled.ok) throw new Error(compiled.errors.slice(0, 3).join(' '));
-    const digest = JSON.stringify([rec.plan, rec.design, story.revision, asset.sha256]);
+    const digest = JSON.stringify([rec.plan, rec.design, story.revision, designKey()]);
     keep({ built: { ref: compiled.ref, digest, seconds: made.lesson.scenes.reduce((n, s) => n + s.durationTicks, 0) / 10, sourceMap: made.sourceMap, production: prod }, history: [...(rec.history ?? []), rec.plan].slice(-10) });
     S.bytes = compiled.bytes;
   }
-  const builtCurrent = () => rec.built && rec.built.digest === JSON.stringify([rec.plan, rec.design, S.story?.revision, assetOf()?.sha256]);
+  const builtCurrent = () => rec.built && rec.built.digest === JSON.stringify([rec.plan, rec.design, S.story?.revision, designKey()]);
   function objectReview() {
     if (!S.caps) { caps().then(() => ctx.redraw()); return [h('p', { role: 'status', text: 'Loading…' })]; }
     const host = h('div', { class: 'player-host', role: 'region', 'aria-label': 'Video preview' });

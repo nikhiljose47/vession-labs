@@ -50,7 +50,7 @@ export async function objectRoute() {
   const usable = assets.filter((a) => a.selectable && !['motion', 'material'].includes(a.kind));
   return { id: 'object3d', label: '3D object or technical shot', available: usable.length > 0, reasons: usable.length ? [] : [why ?? 'No approved 3D object is in the library yet (approve one in Workshop).'],
     seconds: [2, PRODUCTION_LIMITS.ticks / 10], maxScenes: PRODUCTION_LIMITS.scenes,
-    assets: usable.slice(0, 60).map((a) => ({ assetId: a.assetId, revision: a.revision, sha256: a.sha256, kind: a.kind, title: a.name ?? a.assetId, license: a.license ?? null, fitMetres: a.fitMetres ?? null, bounds: a.bounds ?? null, clips: Array.isArray(a.clips) ? a.clips.length : 0 })),
+    assets: usable.slice(0, 60).map((a) => ({ assetId: a.assetId, revision: a.revision, sha256: a.sha256, kind: a.kind, title: a.name ?? a.assetId, license: a.license ?? null, fitMetres: a.fitMetres ?? null, bounds: a.bounds ?? null, clips: Array.isArray(a.clips) ? a.clips : [], joints: a.joints ?? 0, tags: Array.isArray(a.tags) ? a.tags.slice(0, 12) : [] })),
     motion: ['hold', 'turntable (the object turns once)', 'camera push in', 'camera orbit'],
     sound: 'none: object shots are silent', captions: 'one caption card per shot (native export only)' };
 }

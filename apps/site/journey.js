@@ -29,6 +29,8 @@ export const clearDraft = (cat) => { try { storage?.removeItem(draftKey(cat)); }
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 const LENGTHS = [[30, '30 seconds'], [60, '1 minute'], [120, '2 minutes'], [300, '5 minutes'], [600, '10 minutes']];
 const FICTION = new Set(['storytelling', 'content']);
+/** Mathematics, science, engineering and school lessons explain with a persistent canvas; Step 3 is "How should we explain it?", not a list of scenes. */
+export const EXPLAIN = new Set(['education', 'science', 'engineering', 'finance', 'training']);
 const fmt = (s) => (s >= 60 ? `${Math.floor(s / 60)} min${s % 60 ? ` ${Math.round(s % 60)} s` : ''}` : `${Math.round(s)} s`);
 
 /**
@@ -248,9 +250,9 @@ export function createJourney(ctx) {
       h('div', {}, h('h2', { id: `k-${id}`, text: title }), h('p', { text: blurb }), styles ? h('p', { class: 'small', text: `Styles: ${styles}` }) : null, ...body));
     const three = [R.object3d, R.character3d, R.mechanism].filter(Boolean);
     return [
-      card('2d', '2D', 'Flat illustrations and animation. Your words become on-screen text over drawn scenes.', '/apps/site/samples/mode-2d.jpg', looks || 'recommended for your purpose', [sub(R.native2d, 'Drawn scenes with text.')], !R.native2d.available),
-      card('25d', '2D or 2.5D scene plan', 'Animated scenes from supported recipes: diagrams, graphs, equations, drawn places with depth, a cutout person. Choose flat 2D or layered 2.5D.', null, 'garden, classroom, mountain path', [sub(R.native25d, 'You paste one AI plan; it is checked, then drawn.')], !R.native25d?.available),
-      card('3d', '3D', 'Three-dimensional characters, objects and environments.', '/apps/site/samples/mode-3d.jpg', 'Studio, Technical, Explainer lighting', three.map((r) => sub(r, r.id === 'character3d' ? 'People in rooms, a garden or a street.' : r.id === 'object3d' ? 'One approved object, moving camera.' : '')), three.every((r) => !r.available)),
+      card('2d', 'Simple 2D slides', 'Flat illustrations with your words as on-screen text over drawn scenes.', '/apps/site/samples/mode-2d.jpg', looks || 'recommended for your purpose', [sub(R.native2d, 'Drawn scenes with text.')], !R.native2d.available),
+      card('25d', 'Animated diagrams · Illustrated videos · Layered 2.5D', 'Animated diagrams: mathematics, science, engineering and school lessons drawn step by step on one canvas, with graphs, geometry, equations and linear-programming regions computed by Vession. Illustrated videos: stories and cartoons from drawn parts or your own pictures. Layered 2.5D: the same scenes with depth and camera movement (choose it under Picture style).', null, 'math-plane, function-plot, circle-geometry, lever, graphs, circuits', [sub(R.native25d, 'You paste one AI plan; it is checked, then drawn.')], !R.native25d?.available),
+      card('3d', 'Existing 3D', 'Supported technical demonstrations: three-dimensional characters, objects and environments.', '/apps/site/samples/mode-3d.jpg', 'Studio, Technical, Explainer lighting', three.map((r) => sub(r, r.id === 'character3d' ? 'People in rooms, a garden or a street.' : r.id === 'object3d' ? 'One approved object, moving camera.' : '')), three.every((r) => !r.available)),
       card('hybrid', 'Hybrid 2D and 3D (upcoming)', 'Drawn and 3D scenes in one film.', null, null, [h('p', { class: 'note warn', text: `Upcoming capability, not available yet: ${hybrid?.reason ?? 'one film cannot mix the 2D and 3D pipelines yet.'} Nothing is made in its place.` })], true)];
   }
   function appearanceIntro() {
@@ -400,10 +402,10 @@ export function createJourney(ctx) {
       const i = all.indexOf(todo), carry = all.slice(0, i).map((x) => `${x.part.label}: ${x.e.plan.scenes.map((q) => q.id).join(', ')}`).join('\n');
       return [...(all.length > 1 ? [h('p', { class: 'small', text: `Part ${i + 1} of ${all.length}: ${todo.part.label}` })] : []),
         h('details', { class: 'adv' }, h('summary', { text: 'Fine controls' }), h('label', { class: 'row' }, h('input', { type: 'checkbox', id: 'narr', checked: !!rec.narr, onchange: (e) => { keep({ narr: e.target.checked }); S.ex['scene-' + todo.part.id] = null; ctx.redraw(); } }), ' Plan narration cues from the story words (recordings are added separately)')),
-        ...inlineAI('scene-' + todo.part.id, { title: 'Plan your scenes', prompt: () => buildPlanPrompt(storyPart(story, todo.part.sceneIds), mode, { outline: carry, narration: !!rec.narr, assets: assetsNow(), plainPlaces: !!rec.plainPlaces, matches: sceneNeeds(S.story, { plainPlaces: !!rec.plainPlaces, assets: assetsNow(), stills: !!rec.stills }).matches, needs: sceneNeeds(S.story, { plainPlaces: !!rec.plainPlaces, assets: assetsNow(), stills: !!rec.stills }), aspect: planAspect() }), check: (t) => checkPlanReply(storyPart(story, todo.part.sceneIds), mode, t, { assets: assetsNow(), aspect: planAspect() }),
+        ...inlineAI('scene-' + todo.part.id, { title: EXPLAIN.has(ctx.cat) ? 'How should we explain it?' : 'Plan your scenes', prompt: () => buildPlanPrompt(storyPart(story, todo.part.sceneIds), mode, { outline: carry, narration: !!rec.narr, assets: assetsNow(), plainPlaces: !!rec.plainPlaces, matches: sceneNeeds(S.story, { plainPlaces: !!rec.plainPlaces, assets: assetsNow(), stills: !!rec.stills }).matches, needs: sceneNeeds(S.story, { plainPlaces: !!rec.plainPlaces, assets: assetsNow(), stills: !!rec.stills }), aspect: planAspect() }), check: (t) => checkPlanReply(storyPart(story, todo.part.sceneIds), mode, t, { assets: assetsNow(), aspect: planAspect() }),
           apply: (r) => { keep({ plans: { ...(rec.plans ?? {}), [todo.part.id]: { plan: r.plan, pins: r.pins, storyRevision: story.revision, mode, source: 'ai' } }, built: null }); logReply(r.record); ctx.redraw(); } })];
     }
-    return [h('h1', { id: 'stage-h', text: 'Your scenes' }), h('p', { class: 'small', text: `${all.length} part${all.length > 1 ? 's' : ''}, ${all.reduce((n, x) => n + x.e.plan.scenes.length, 0)} scenes, ${all.reduce((n, x) => n + x.e.plan.durationFrames / 30, 0)} s.` }), errorBox(), loading(),
+    return [h('h1', { id: 'stage-h', text: EXPLAIN.has(ctx.cat) ? 'Your teaching steps' : 'Your scenes' }), h('p', { class: 'small', text: `${all.length} part${all.length > 1 ? 's' : ''}, ${all.reduce((n, x) => n + x.e.plan.scenes.length, 0)} scenes, ${all.reduce((n, x) => n + x.e.plan.durationFrames / 30, 0)} s.` }), errorBox(), loading(),
       h('div', { class: 'actions' }, h('button', { class: 'btn link', type: 'button', id: 'back', onclick: () => ctx.goStage(2) }, '← Back'), h('button', { class: 'btn', type: 'button', id: 'again', onclick: () => { keep({ plans: null, built: null }); ctx.redraw(); } }, picturesOn() ? 'Change my pictures' : 'Paste different plans'),
         h('button', { class: 'btn primary', type: 'button', id: 'use-scene-plan', onclick: () => busy(async () => { await buildScene(); ctx.goStage(4); }) }, 'Make my preview →'))];
   }
@@ -418,14 +420,14 @@ export function createJourney(ctx) {
   function sceneFixPage() {
     const f = S.fixScene, owner = plansNow().find((x) => x.e?.plan.scenes.some((q) => q.id === f.id)); if (!owner) { S.fixScene = null; return null; }
     const assets = assetsNow(), needs = sceneNeeds(S.story, { plainPlaces: !!rec.plainPlaces, assets, stills: !!rec.stills }), plan = owner.e.plan;
-    return inlineAI('fix-' + f.id, { title: `Improve scene ${plan.scenes.findIndex((q) => q.id === f.id) + 1}`, onBack: () => { S.fixScene = null; },
+    return inlineAI('fix-' + f.id, { title: `Improve ${EXPLAIN.has(ctx.cat) ? 'step' : 'scene'} ${plan.scenes.findIndex((q) => q.id === f.id) + 1}`, onBack: () => { S.fixScene = null; },
       prompt: () => buildSceneFixPrompt(S.story, plan, f.id, f.choice, f.note, { assets, needs }), check: (t) => checkSceneFixReply(S.story, plan, f.id, t, { assets }),
       apply: (r) => { keep({ plans: { ...(rec.plans ?? {}), [owner.part.id]: { ...owner.e, plan: r.plan, pins: r.pins, source: 'ai-scene-fix' } }, built: null }); S.fixed = { id: f.id, changed: r.changed, unchanged: r.unchanged, text: r.summary }; S.fixScene = null; ctx.redraw(); } });
   }
   function sceneFixer() {
     const rows = plansNow().flatMap(({ part, e }) => (e?.plan.scenes ?? []).map((sc) => ({ part, sc }))), f = S.fixScene, secs = (n) => `${Math.floor(n / 60)}:${String(Math.round(n % 60)).padStart(2, '0')}`;
     const purpose = (id) => S.story.scenes.find((x) => x.id === id)?.purpose ?? '';
-    return h('details', { class: 'adv', id: 'improve', open: !!S.fixed }, h('summary', { text: 'Improve this scene' }),
+    return h('details', { class: 'adv', id: 'improve', open: !!S.fixed }, h('summary', { text: EXPLAIN.has(ctx.cat) ? 'Improve this step' : 'Improve this scene' }),
       S.fixed ? h('p', { class: 'note ok', role: 'status', text: `${S.fixed.text} Make the preview again to see it. Your earlier video file is kept until a new one is made.` }) : null,
       h('ol', { class: 'scene-list' }, rows.map(({ sc }, i) => h('li', {}, `Scene ${i + 1} · ${secs(sc.start / 30)}–${secs(sc.end / 30)} · ${purpose(sc.id).slice(0, 70)} `,
         h('button', { class: 'btn sm', type: 'button', id: `fix-${sc.id}`, onclick: () => { S.fixed = null; S.fixScene = { id: sc.id, choice: f?.id === sc.id ? f.choice : 'object', note: '', open: true }; ctx.redraw(); } }, 'Improve this scene')))),

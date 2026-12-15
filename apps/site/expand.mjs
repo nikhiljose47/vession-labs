@@ -4,13 +4,14 @@
 import { FORMATS } from './registry.mjs';
 import { DIAGRAM_RECIPES } from './diagrams.mjs';
 import { SCIENCE_RECIPES } from './science.mjs';
+import { MATH_RECIPES } from './math.mjs';
 import { LAYER_RECIPES, LAYER_LIMITS, lowerLayeredScene } from './layers.mjs';
 import { RIG_RECIPES, RIG } from './rig2d.mjs';
 import { COMPOSE_RECIPES } from './compose.mjs';
 import { ANCHOR_POINTS, resolveAttachments } from './attach.mjs';
 import { PROMO_RECIPES, STYLE_CONTROLS, applyTransitions, applyShadows } from './promo.mjs';
 
-const RECIPES = Object.freeze({ ...DIAGRAM_RECIPES, ...SCIENCE_RECIPES, ...LAYER_RECIPES, ...COMPOSE_RECIPES, ...PROMO_RECIPES, ...RIG_RECIPES });
+const RECIPES = Object.freeze({ ...DIAGRAM_RECIPES, ...SCIENCE_RECIPES, ...MATH_RECIPES, ...LAYER_RECIPES, ...COMPOSE_RECIPES, ...PROMO_RECIPES, ...RIG_RECIPES });
 const REC_ID = /^[a-z][a-z0-9-]{0,11}$/;
 export const EXPANDER_CAPABILITIES = () => ({
   recipes: Object.fromEntries(Object.entries(RECIPES).map(([id, r]) => [id, { title: r.title, params: r.params.map((p) => ({ ...p })), example: JSON.parse(JSON.stringify(r.example)) }])),

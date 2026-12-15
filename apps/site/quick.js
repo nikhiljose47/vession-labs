@@ -11,7 +11,7 @@ import { planProblems, sceneText, syncScenes } from './storyboard.mjs';
 import { buildLookPrompt, buildReviewPrompt, buildScenesPrompt, buildStoryPrompt, checkLookReply, checkReviewReply, checkScenesReply, checkStoryReply,
   emptyMeta, keepStage, recordStage, restore, sampleAnswer, sanitizeMeta, snapshotOf } from './assist.mjs';
 import { machineSection } from './machine.js';
-import { clearDraft, createJourney, loadRecord } from './journey.js';
+import { EXPLAIN, clearDraft, createJourney, loadRecord } from './journey.js';
 import { blankProgress, progressOf, sanitizeProgress, touchStage } from './progress.mjs';
 import { h, toast } from './ui.js';
 
@@ -60,7 +60,7 @@ export function viewQuick({ cat, go, announce }) {
   let prog = loadProg(project.id);
   const saveProg = () => { try { storage.setItem(progKey(project.id), JSON.stringify(prog)); } catch { /* optional */ } };
   const question = (n) => (n === 1 ? (cat === 'education' ? 'What would you like your video to teach?' : 'What would you like to show?')
-    : n === 2 ? 'How would you like your video to look and sound?' : n === 3 ? 'What should happen in each scene?' : 'Are you happy with your video?');
+    : n === 2 ? 'How would you like your video to look and sound?' : n === 3 ? (EXPLAIN.has(cat) ? 'How should we explain it?' : 'What should happen in each scene?') : 'Are you happy with your video?');
   const FLOW = {
     1: { noun: 'story', helper: 'Tell us the topic, who it is for and what they should understand.', ideas: IDEAS[cat] ?? IDEAS.education, label: 'Your idea and instructions', required: true, confirm: 'Use this story', check: 'Check and preview story', result: 'Here is your story' },
     2: { noun: 'look', helper: 'Describe the style, places, people and sound you want.', ideas: LOOK_IDEAS, label: 'Your appearance instructions (optional)', required: false, confirm: 'Use this look', check: 'Check and preview look', result: 'Here is the look for your video' },
@@ -263,7 +263,7 @@ export function viewQuick({ cat, go, announce }) {
     const mark = { active: '●', accepted: '✓', stale: '!', pending: '○' }; const word = { active: 'current', accepted: 'accepted', stale: 'needs review', pending: 'not done yet' };
     const open = (s) => { if (s.id === stage && view !== 'done') return; const why = canOpen(s.id) ? '' : (three ? 'Finish the earlier steps first.' : pr.reason(s.id)); if (why) { say(why); return; } if (s.id === 4 && !three) toVideo(5); else goTo(s.id); };
     return h('div', { class: 'progress-bar' }, h('ol', { class: 'pstages', 'aria-label': 'Stages' }, steps.map((s) => h('li', {}, h('button', { class: `btn link step ${s.state}`, type: 'button', id: `stage-${s.id}`, 'aria-current': s.state === 'active' ? 'step' : false,
-      'aria-disabled': !canOpen(s.id) ? 'true' : false, onclick: () => open(s) }, h('span', { 'aria-hidden': 'true', text: `${mark[s.state]} ` }), s.name, h('span', { class: 'sr', text: ` (${word[s.state]})` }))))),
+      'aria-disabled': !canOpen(s.id) ? 'true' : false, onclick: () => open(s) }, h('span', { 'aria-hidden': 'true', text: `${mark[s.state]} ` }), s.id === 3 && EXPLAIN.has(cat) ? 'How to explain' : s.name, h('span', { class: 'sr', text: ` (${word[s.state]})` }))))),
     h('p', { class: 'progress', id: 'progress', text: `Step ${stage} of 4` }));
   };
   function journeyNodes() {

@@ -360,6 +360,15 @@
       "consumer": "science.mjs lever; moments computed from the four numbers; beam tilts only once the load is shown",
       "demonstrated": "30 s 16:9 lever film (2 N at 3 m balances 6 N at 1 m)",
       "status": "CONNECTED (experimental)"
+    },
+    {
+      "capability": "Animated diagrams: math-plane (linear constraints, feasible region, corner points, objective values, optimum), function-plot (linear/quadratic, intercepts, vertex, intersections), circle-geometry (chord, perpendicular, Pythagoras); scene objects circle, polygon, arc, arrow and dash",
+      "stage": 3,
+      "instruction": "listed automatically from EXPANDER_CAPABILITIES in buildPlanPrompt(), plus a TEACHING rule: one persistent canvas, same recipe and parameters each step, change only stage; Vession computes every result",
+      "field": "scene.recipes[].recipeId + params (stage, claim) and scene.objects[] types circle | polygon | arc | arrow",
+      "consumer": "math.mjs via expandPlan -> checkScenePlan -> planToLesson (circle, polygon, arc, arrow kinds already in the runtime); a stated claim is compared with the computed optimum and refused if it differs",
+      "demonstrated": "17 focused tests (hand-checked numbers); a 30 s linear-programming film (minimise Z = -3x + 4y, minimum -12 at (4,0)) and a 30 s circle-chord film (r 5, chord 8, OM 3) exported through the Create page in a real browser with replies written by the coding assistant, NOT a provider",
+      "status": "CONNECTED (experimental)"
     }
   ]
 }

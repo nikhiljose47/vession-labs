@@ -23,7 +23,11 @@ const INTERPOLATIONS = Object.freeze(['hold', 'linear', 'ease-in-out']);
 const OBJECT_TYPES = Object.freeze({
   rect: { required: ['x', 'y', 'w', 'h'], optional: ['anchor', 'fill', 'color', 'radius', 'opacity', 'depth', 'strokeWidth'] },
   ellipse: { required: ['x', 'y', 'w', 'h'], optional: ['anchor', 'fill', 'color', 'opacity', 'depth', 'strokeWidth'] },
-  line: { required: ['points'], optional: ['x', 'y', 'color', 'opacity', 'depth', 'strokeWidth'] },
+  line: { required: ['points'], optional: ['x', 'y', 'color', 'opacity', 'depth', 'strokeWidth', 'dash'] },
+  circle: { required: ['x', 'y', 'r'], optional: ['fill', 'color', 'opacity', 'depth', 'strokeWidth', 'dash'] },
+  polygon: { required: ['points'], optional: ['x', 'y', 'fill', 'color', 'opacity', 'depth', 'strokeWidth', 'dash'] },
+  arc: { required: ['x', 'y', 'r', 'start', 'sweep'], optional: ['sector', 'fill', 'color', 'opacity', 'depth', 'strokeWidth', 'dash'] },
+  arrow: { required: ['points'], optional: ['x', 'y', 'color', 'opacity', 'depth', 'strokeWidth'] },
   text: { required: ['text', 'x', 'y', 'w', 'h'], optional: ['anchor', 'color', 'opacity', 'depth'] },
   image: { required: ['assetId', 'x', 'y', 'w', 'h'], optional: ['anchor', 'opacity', 'depth'] },
 });
@@ -102,6 +106,17 @@ export function checkScenePlan(plan0, { assets = {} } = {}) {
         const p = o.points;
         if (!Array.isArray(p) || p.length < 2 || p.length > SCENE_LIMITS.points || !p.every((q) => Array.isArray(q) && q.length === 2 && q.every((v) => finite(v) && v >= SCENE_LIMITS.coordMin && v <= SCENE_LIMITS.coordMax))) bad(sid, oid, 'points', `2-${SCENE_LIMITS.points} [x,y] pairs`, Array.isArray(p) ? p.length : typeof p, 'Give bounded point pairs.');
       }
+      if (o.dash !== undefined && typeof o.dash !== 'boolean') bad(sid, oid, 'dash', 'true | false', o.dash, 'Use a boolean; true draws a dashed stroke.');
+      if (o.type === 'circle' || o.type === 'arc') { if (!(finite(o.r) && o.r > 0 && o.r <= 1)) bad(sid, oid, 'r', 'number >0..1 (a fraction of the shorter side)', o.r, 'Use a fraction of the shorter side of the canvas.'); }
+      if (o.type === 'arc') {
+        if (!(finite(o.start) && o.start >= -360 && o.start <= 360)) bad(sid, oid, 'start', 'degrees -360..360 (0 = right, clockwise is positive)', o.start, 'Use degrees.');
+        if (!(finite(o.sweep) && o.sweep !== 0 && Math.abs(o.sweep) <= 360)) bad(sid, oid, 'sweep', 'degrees, not 0, at most 360 either way', o.sweep, 'Use degrees; positive sweeps clockwise.');
+        if (o.sector !== undefined && typeof o.sector !== 'boolean') bad(sid, oid, 'sector', 'true | false', o.sector, 'Use a boolean.');
+      }
+      if (o.type === 'polygon' || o.type === 'arrow') {
+        const p = o.points, lo = o.type === 'arrow' ? 2 : 3, hi = o.type === 'arrow' ? 2 : SCENE_LIMITS.points;
+        if (!Array.isArray(p) || p.length < lo || p.length > hi || !p.every((q) => Array.isArray(q) && q.length === 2 && q.every((v) => finite(v) && v >= SCENE_LIMITS.coordMin && v <= SCENE_LIMITS.coordMax))) bad(sid, oid, 'points', o.type === 'arrow' ? 'exactly 2 [x, y] points (tail, head)' : `${lo}-${hi} [x, y] points`, Array.isArray(p) ? p.length : typeof p, 'Give normalized points near the canvas.');
+      }
       if (o.type === 'text') {
         if (typeof o.text !== 'string' || !o.text.trim() || o.text.length > SCENE_LIMITS.text || /[<>]/.test(o.text)) bad(sid, oid, 'text', `1-${SCENE_LIMITS.text} characters, no < or >`, o.text?.length, 'Shorten the text.');
         else if (finite(o.w) && finite(o.h) && textPx(o, viewOf(plan.aspect)) < 12) bad(sid, oid, 'text', 'text that fits its box at 12 px or larger', `${o.text.length} characters`, 'Shorten the text or make the box wider or taller.');
@@ -128,7 +143,7 @@ export function checkScenePlan(plan0, { assets = {} } = {}) {
         if (t.property === 'visible') { if (typeof k?.value !== 'boolean') bad(sid, o.id, `visible.keys[${ki}].value`, 'true | false', k?.value, 'Use a boolean.'); }
         else if (!(finite(k?.value) && k.value >= RANGE[t.property][0] && k.value <= RANGE[t.property][1])) bad(sid, o.id, `${t.property}.keys[${ki}].value`, `number ${RANGE[t.property][0]}..${RANGE[t.property][1]}`, k?.value, 'Keep the value in range.');
       });
-      if (o.type === 'line' && (t.property === 'rotation' || t.property === 'scale')) bad(sid, o.id, 'property', 'x | y | opacity | visible for a line', t.property, 'Rotate or scale a line by changing its points.');
+      if ((o.type === 'line' || o.type === 'polygon' || o.type === 'arrow') && (t.property === 'rotation' || t.property === 'scale')) bad(sid, o.id, 'property', `x | y | opacity | visible for a ${o.type}`, t.property, 'Change its points instead of rotating or scaling it.');
     });
     for (const o of byId.values()) {
       const tx = tracks.find((t) => t.target === o.id && t.property === 'x'), ty = tracks.find((t) => t.target === o.id && t.property === 'y');
@@ -187,8 +202,19 @@ export function planToLesson(plan0, { assets = {} } = {}) {
       else if (o.type === 'ellipse') ADD(o.id, 'ellipse', [Math.round(px(o.x, o.w, ax) + (o.w * W) / 2), Math.round(py(o.y, o.h, ay) + (o.h * H) / 2), Math.round((o.w * W) / 2), Math.round((o.h * H) / 2)], { ...style, fill: o.fill ?? '#CCCCCC', color: o.color ?? o.fill ?? '#CCCCCC', width: o.strokeWidth ?? 1 });
       else if (o.type === 'line') {
         const pts = o.points.map(([x, y]) => [Math.round((x + (o.x ?? 0)) * W), Math.round((y + (o.y ?? 0)) * H)]);
-        if (pts.length === 2) ADD(o.id, 'line', [pts[0][0], pts[0][1], pts[1][0], pts[1][1]], { ...style, color: o.color ?? '#555555', width: o.strokeWidth ?? 3 });
-        else ADD(o.id, 'path', [[[0, ...pts[0]], ...pts.slice(1).map((p) => [1, ...p])]], { ...style, color: o.color ?? '#555555', width: o.strokeWidth ?? 3 });
+        if (pts.length === 2) ADD(o.id, 'line', [pts[0][0], pts[0][1], pts[1][0], pts[1][1]], { ...style, color: o.color ?? '#555555', width: o.strokeWidth ?? 3, ...(o.dash ? { dash: [10, 8] } : {}) });
+        else ADD(o.id, 'path', [[[0, ...pts[0]], ...pts.slice(1).map((p) => [1, ...p])]], { ...style, color: o.color ?? '#555555', width: o.strokeWidth ?? 3, ...(o.dash ? { dash: [10, 8] } : {}) });
+        base.set(o.id, [o.x ?? 0, o.y ?? 0]);
+      } else if (o.type === 'circle') {
+        ADD(o.id, 'circle', [Math.round(o.x * W), Math.round(o.y * H), Math.max(1, Math.round(o.r * Math.min(W, H)))], { ...style, ...(o.fill ? { fill: o.fill } : {}), color: o.color ?? o.fill ?? '#555555', width: o.strokeWidth ?? 3, ...(o.dash ? { dash: [10, 8] } : {}) });
+      } else if (o.type === 'polygon') {
+        ADD(o.id, 'polygon', [o.points.map(([x, y]) => [Math.round((x + (o.x ?? 0)) * W), Math.round((y + (o.y ?? 0)) * H)]), true], { ...style, ...(o.fill ? { fill: o.fill } : {}), color: o.color ?? o.fill ?? '#555555', width: o.strokeWidth ?? 3, ...(o.dash ? { dash: [10, 8] } : {}) });
+        base.set(o.id, [o.x ?? 0, o.y ?? 0]);
+      } else if (o.type === 'arc') {
+        ADD(o.id, 'arc', [Math.round(o.x * W), Math.round(o.y * H), Math.max(1, Math.round(o.r * Math.min(W, H))), Math.round(o.start * 10), Math.round(o.sweep * 10), o.sector === true], { ...style, ...(o.fill ? { fill: o.fill } : {}), color: o.color ?? o.fill ?? '#555555', width: o.strokeWidth ?? 3, ...(o.dash ? { dash: [10, 8] } : {}) });
+      } else if (o.type === 'arrow') {
+        const [a, b] = o.points.map(([x, y]) => [Math.round((x + (o.x ?? 0)) * W), Math.round((y + (o.y ?? 0)) * H)]);
+        ADD(o.id, 'arrow', [a[0], a[1], b[0], b[1], 14], { ...style, color: o.color ?? '#555555', width: o.strokeWidth ?? 3 });
         base.set(o.id, [o.x ?? 0, o.y ?? 0]);
       } else if (o.type === 'text') {
         const size = textPx(o, [W, H]);

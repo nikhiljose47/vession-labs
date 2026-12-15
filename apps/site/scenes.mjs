@@ -8,6 +8,8 @@
 // Not supported (reported by sceneCapabilities, never silently dropped): group, actor, equation, chart/diagram recipes (P03/P04),
 // audio cues other than "none" (P07), transitions (P06), layered depth planes (P05).
 import { FORMATS } from './registry.mjs';
+import { valueAt } from './motion.mjs';
+import { expandPlan, EXPANDER_CAPABILITIES } from './expand.mjs';
 
 export const SCENE_PLAN_VERSION = 1;
 export const SCENE_LIMITS = Object.freeze({ scenes: 60, objects: 40, tracks: 60, keys: 24, points: 32, text: 300, fpsMin: 24, fpsMax: 60, sceneMinMs: 2000, sceneMaxMs: 30_000, totalMaxMs: 300_000, coordMin: -0.5, coordMax: 1.5, sizeMax: 2 });
@@ -16,7 +18,6 @@ const finite = (v) => typeof v === 'number' && Number.isFinite(v);
 const clean = (v, n) => String(v ?? '').replace(/[<>]/g, '').replace(/\s+/g, ' ').trim().slice(0, n);
 const EASE = Object.freeze({ linear: 0, 'ease-in-out': 3 }); // protocol Easing: LINEAR 0, EASE_IN_OUT 3
 const INTERPOLATIONS = Object.freeze(['hold', 'linear', 'ease-in-out']);
-const easeInOut = (t) => (t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2);
 
 /** Per type: the plan fields it accepts. A field outside this table is refused, not ignored. */
 const OBJECT_TYPES = Object.freeze({
@@ -32,17 +33,16 @@ const TRACK_PROPS = Object.freeze({ x: 'translation', y: 'translation', opacity:
 const RANGE = Object.freeze({ x: [SCENE_LIMITS.coordMin, SCENE_LIMITS.coordMax], y: [SCENE_LIMITS.coordMin, SCENE_LIMITS.coordMax], opacity: [0, 1], rotation: [-3600, 3600], scale: [0.05, 10] });
 const UNSUPPORTED = Object.freeze([
   { id: 'group', reason: 'No grouped transform path in this adapter; give each object its own track.' },
-  { id: 'actor', reason: 'Approved rigs, poses and actions arrive with P04; none is connected here.' },
-  { id: 'equation', reason: 'No typeset formulas; write the formula as plain words in a text object (P03).' },
-  { id: 'chart-or-diagram-recipe', reason: 'Educational recipes arrive with P03; existing chart data is only reachable through the older recipes.' },
+  { id: 'actor', reason: 'Approved rigs, poses and actions arrive with P04; the layered "walker" recipe is a simple original figure only.' },
+  { id: 'general-equation', reason: 'No LaTeX. The equation recipe accepts a small typed grammar (plain text, one fraction, short superscripts and subscripts).' },
   { id: 'audio-cues', reason: 'Only audio.mode "none" is connected (P07).' },
   { id: 'transitions', reason: 'Hard cuts only until P06.' },
-  { id: 'depth-planes-2.5d', reason: 'depth orders objects only; parallax planes arrive with P05.' },
+  { id: 'camera-rotation-or-perspective', reason: '2.5D is pan and bounded zoom of flat planes; no rotation around objects, depth blur or view synthesis.' },
 ]);
 
 /** What this adapter can really do, derived from the consumer tables above (the integrator mounts this in the capability endpoint). */
 export function sceneCapabilities({ assets = {} } = {}) {
-  return { version: SCENE_PLAN_VERSION, mode: '2d', clock: { fps: [SCENE_LIMITS.fpsMin, SCENE_LIMITS.fpsMax], nativeTickMs: 100, rule: 'scene lengths must be a whole number of 100 ms ticks; keyframes snap to the nearest tick' },
+  return { version: SCENE_PLAN_VERSION, mode: '2d', modes: ['2d', '2.5d'], ...EXPANDER_CAPABILITIES(), clock: { fps: [SCENE_LIMITS.fpsMin, SCENE_LIMITS.fpsMax], nativeTickMs: 100, rule: 'scene lengths must be a whole number of 100 ms ticks; keyframes snap to the nearest tick' },
     objects: Object.fromEntries(Object.entries(OBJECT_TYPES).map(([k, v]) => [k, [...COMMON, ...v.required, ...v.optional]])), properties: Object.keys(TRACK_PROPS), interpolation: [...INTERPOLATIONS],
     limits: { ...SCENE_LIMITS }, imageAssets: Object.keys(assets).length, unsupported: UNSUPPORTED.map((u) => ({ ...u })), status: 'partial' };
 }
@@ -54,7 +54,9 @@ const ticksOf = (frames, fps) => (frames * 10) / fps;
  * Check a plan. Returns { ok, errors } where each error names scene, object, field, expected, actual and remedy. Nothing is repaired or defaulted
  * for a required field; an unknown field is an error, never ignored.
  */
-export function checkScenePlan(plan, { assets = {} } = {}) {
+export function checkScenePlan(plan0, { assets = {} } = {}) {
+  const ex = expandPlan(plan0, { assets }); if (!ex.ok) return { ok: false, errors: ex.errors };
+  const plan = ex.plan; // recipes (P03) and the layered camera (P05) are expanded to plain P01 objects and tracks first
   const errors = [], bad = (scene, object, field, expected, actual, remedy) => { if (errors.length < 40) errors.push({ scene, object, field, expected, actual: typeof actual === 'string' ? clean(actual, 60) : actual, remedy }); };
   if (!plan || typeof plan !== 'object') return { ok: false, errors: [{ scene: null, object: null, field: 'plan', expected: 'an object', actual: typeof plan, remedy: 'Send one JSON object.' }] };
   if (plan.mode !== '2d') bad(null, null, 'mode', '"2d"', plan.mode, 'Only illustrated 2D is connected to this adapter; 2.5D needs P05.');
@@ -141,22 +143,11 @@ export function checkScenePlan(plan, { assets = {} } = {}) {
 function gcd(a, b) { return b ? gcd(b, a % b) : a; }
 const textPx = (o, view) => (view ? Math.floor(Math.min(o.h * view[1] * 0.72, (o.w * view[0] * 1.92) / Math.max(1, o.text.length))) : 0);
 
-/** The value of one track at `frame` (hold before the first and after the last key). */
-function valueAt(track, frame) {
-  const k = track.keys, interp = track.interpolation ?? 'linear';
-  if (frame <= k[0].frame) return k[0].value;
-  if (frame >= k[k.length - 1].frame) return k[k.length - 1].value;
-  let i = 0; while (k[i + 1].frame <= frame) i += 1;
-  if (interp === 'hold' || typeof k[i].value === 'boolean') return k[i].value;
-  const t = (frame - k[i].frame) / (k[i + 1].frame - k[i].frame), e = interp === 'ease-in-out' ? easeInOut(t) : t;
-  return k[i].value + (k[i + 1].value - k[i].value) * e;
-}
-
 /** A checked plan -> an ordinary schemaVersion 1 lesson. Throws with every error if the plan is not valid. */
-export function planToLesson(plan, { assets = {} } = {}) {
-  const checked = checkScenePlan(plan, { assets });
+export function planToLesson(plan0, { assets = {} } = {}) {
+  const checked = checkScenePlan(plan0, { assets });
   if (!checked.ok) throw new Error(`The scene plan is not valid: ${checked.errors.slice(0, 6).map((e) => `${e.scene ?? 'plan'}${e.object ? `/${e.object}` : ''} ${e.field}: expected ${e.expected}, got ${e.actual}. ${e.remedy}`).join(' | ')}`);
-  const [W, H] = viewOf(plan.aspect), fps = plan.fps, used = new Set(), credits = new Set();
+  const plan = expandPlan(plan0, { assets }).plan, [W, H] = viewOf(plan.aspect), fps = plan.fps, used = new Set(), credits = new Set();
   const px = (nx, nw, ax) => nx * W - ax * nw * W, py = (ny, nh, ay) => ny * H - ay * nh * H;
   const lessonScenes = plan.scenes.map((sc) => {
     const ticks = ticksOf(sc.end - sc.start, fps), T = (frame) => Math.round(ticksOf(frame - sc.start, fps)), events = [];
@@ -233,8 +224,17 @@ const PATCHABLE = Object.freeze(['x', 'y', 'w', 'h', 'fill', 'color', 'text', 'o
 export function applyScenePatch(plan, patch, { assets = {} } = {}) {
   const fail = (field, expected, actual, remedy) => ({ ok: false, errors: [{ scene: patch?.scene ?? null, object: patch?.object ?? null, field, expected, actual, remedy }] });
   if (!patch || patch.baseRevision !== (plan.revision ?? 1)) return fail('baseRevision', String(plan.revision ?? 1), patch?.baseRevision, 'The plan changed after you copied it. Read the current revision and send the edit again.');
-  const next = JSON.parse(JSON.stringify(plan)), sc = next.scenes?.find((s) => s.id === patch.scene), o = sc?.objects?.find((x) => x.id === patch.object);
+  const next = JSON.parse(JSON.stringify(plan)), sc = next.scenes?.find((s) => s.id === patch.scene);
   if (!sc) return fail('scene', 'an existing scene id', patch.scene, 'Use a scene id from the plan.');
+  if (patch.recipe) { // change a typed recipe input (numbers, labels, colours); the recipe re-expands, nothing else is recomputed
+    const rec = (sc.recipes ?? []).find((r) => r.id === patch.recipe);
+    if (!rec) return fail('recipe', 'a recipe id of that scene', patch.recipe, 'Use a recipe id from the scene.');
+    if ((plan.locks ?? []).includes(`${sc.id}/${rec.id}/params`)) return fail('params', 'an unlocked recipe', 'locked', 'Unlock the recipe first.');
+    rec.params = { ...rec.params, ...(patch.params ?? {}) }; next.revision = (plan.revision ?? 1) + 1;
+    const c = checkScenePlan(next, { assets });
+    return c.ok ? { ok: true, plan: next, errors: [] } : { ok: false, errors: c.errors };
+  }
+  const o = sc.objects?.find((x) => x.id === patch.object);
   if (!o) return fail('object', 'an existing object id', patch.object, 'Use an object id from that scene.');
   for (const [k, v] of Object.entries(patch.set ?? {})) {
     if (!PATCHABLE.includes(k)) return fail(k, PATCHABLE.join(', '), k, 'Only these fields can be edited.');

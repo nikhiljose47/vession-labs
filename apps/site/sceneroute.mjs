@@ -162,7 +162,10 @@ ${scenes.map((s) => `${s.id} (${(s.end - s.start) / FPS} s): ${s.purpose}`).join
 
 const fail = (...errors) => ({ ok: false, errors, repair: `Your reply could not be used. Fix these and reply again with ONE JSON object only:\n${errors.map((e) => `- ${e}`).join('\n')}` });
 function parse(text) {
-  try { const v = JSON.parse(String(text ?? '').trim().replace(/^```(?:json)?\s*|\s*```$/g, '').slice(0, 200_000)); return v && typeof v === 'object' && !Array.isArray(v) ? v : null; } catch { return null; }
+  // Tolerates a code fence and a sentence before or after the object: the first "{" to the last "}" is tried when the whole text is not JSON.
+  const t = String(text ?? '').trim().replace(/^```(?:json)?\s*|\s*```$/g, '').slice(0, 400_000);
+  for (const s of [t, t.slice(t.indexOf('{'), t.lastIndexOf('}') + 1)]) { try { const v = JSON.parse(s); if (v && typeof v === 'object' && !Array.isArray(v)) return v; } catch { /* next */ } }
+  return null;
 }
 /** Check a pasted plan against the story and the real scene-plan checker. Stale, wrong-mode or wrong-length replies are refused. */
 export function checkPlanReply(story, mode, text, { assets, aspect = '16:9' } = {}) {

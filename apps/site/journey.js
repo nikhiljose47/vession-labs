@@ -52,6 +52,18 @@ export function createJourney(ctx) {
   const caps = async () => { S.caps ??= await api('/api/c35/capabilities'); S.approved2d ??= (await api('/api/assets2d').catch(() => ({ assets: {} }))).assets ?? {}; return S.caps; };
   const accepted = () => S.story?.stages?.[1]?.status === 'accepted';
   const errorBox = () => (S.error ? h('p', { class: 'note bad', role: 'alert', text: S.error }) : null);
+  /** A real progress bar for one export: the percent comes from the exporter's own "progress NN%" lines, never from elapsed time. */
+  const progressView = () => S.prog ?? (S.prog = makeProgress());
+  const makeProgress = () => { const bar = h('progress', { max: '100', value: '0', 'aria-label': 'Video progress' }), txt = h('p', { class: 'small', text: '' }), el = h('div', { role: 'status', 'aria-live': 'polite', class: 'export-progress' }, bar, txt); bar.style.width = '100%'; bar.hidden = true;
+    el.set = ({ text, percent }) => { txt.textContent = text ?? ''; bar.hidden = !text; bar.value = Number.isFinite(percent) ? percent : 0; }; return el; };
+  /** Start one video export and follow it. The console runs one command at a time, so wait for the slot instead of failing with a 409. */
+  async function exportVideo(out, body) {
+    out.set({ text: 'Starting…', percent: 0 });
+    let j; for (let k = 0; ; k++) { try { j = await api('/api/run', body); break; } catch (e) { if (!/still running|Wait for the current/i.test(e.message) || k > 90) throw e; out.set({ text: 'Waiting for the previous step to finish…', percent: 0 }); await wait(2000); } }
+    while (j.status === 'running') { await wait(1500); j = await api(`/api/job?id=${encodeURIComponent(j.id)}`); const o = String(j.output ?? ''), pct = [...o.matchAll(/progress\s+(\d+)%/g)].pop()?.[1]; out.set({ text: pct ? `Making your video: ${pct}%` : (o.trim().split('\n').pop() || 'Preparing…'), percent: pct ? Number(pct) : 0 }); }
+    out.set({ text: j.exitCode === 0 ? 'Done.' : 'Stopped.', percent: j.exitCode === 0 ? 100 : 0 });
+    return j;
+  }
   const loading = () => (S.loading ? h('p', { class: 'small muted', role: 'status', text: 'Working…' }) : null);
   const copy = async (text, host) => { try { await navigator.clipboard.writeText(text); toast('Copied'); } catch { host.replaceChildren(h('p', { class: 'small', text: 'Select and copy this:' }), h('pre', { class: 'out', text })); } };
   if (rec.storyId && !S.story) refresh().then(() => ctx.redraw(), () => { S.error = 'Your saved story could not be opened. Is Vession running?'; ctx.redraw(); });
@@ -274,16 +286,19 @@ export function createJourney(ctx) {
   }
   /** One AI exchange kept in the page: copy the instructions, paste a complete answer; a complete answer is checked by itself and, if good, applied. */
   function inlineAI(key, { prompt, check, apply, title, onBack }) {
-    const ex = S.ex[key] ??= { prompt: prompt(), reply: '' }; const note = h('div', { 'aria-live': 'polite' });
+    // The instructions are rebuilt on every draw: a cached copy went stale when the story or settings changed, so a correct answer to it was refused round after round.
+    const fresh = prompt(); if (S.ex[key] && S.ex[key].prompt !== fresh) S.ex[key] = null;
+    const ex = S.ex[key] ??= { prompt: fresh, reply: '' }; const note = h('div', { 'aria-live': 'polite' });
     if (S.saved) return [h('h1', { id: 'stage-h', text: title }), h('div', { class: 'story-ok', role: 'status' }, h('span', { class: 'tick', 'aria-hidden': 'true', text: '✓' }), h('span', { text: 'Saved' }))];
-    const reply = h('textarea', { id: 'reply', class: 'mono', rows: '4', maxlength: '60000', 'aria-label': 'Paste the AI’s whole answer here', placeholder: 'Paste the AI’s whole answer here' }); reply.value = ex.reply;
+    // A whole scene plan is often longer than 60 000 characters; the old limit cut the pasted answer silently, so it could never be valid JSON.
+    const reply = h('textarea', { id: 'reply', class: 'mono', rows: '4', maxlength: '400000', 'aria-label': 'Paste the AI’s whole answer here', placeholder: 'Paste the AI’s whole answer here' }); reply.value = ex.reply;
     const run = async () => { const r = check(reply.value); if (!r.ok) { ex.errors = r.errors; ctx.redraw(); return; } ex.errors = null; S.saved = true; ctx.redraw(); await wait(900); S.saved = false; S.ex[key] = null; apply(r); };
     reply.addEventListener('input', () => { ex.reply = reply.value; clearTimeout(ex.timer); if (ex.errors) { ex.errors = null; document.querySelector('.ai-panel .note.bad')?.remove(); }
       ex.timer = setTimeout(() => { const t = ex.reply.trim().replace(/^```(?:json)?/i, '').replace(/```$/, '').trim(); if (t.length < 40) return; let whole = false; try { JSON.parse(t); whole = true; } catch { whole = /[}\]]$/.test(t); } if (whole) run(); }, 600); });
     const fix = () => ['Your previous answer was refused. Fix ONLY these problems and send the whole corrected answer again:', ...ex.errors.slice(0, 20).map((t, i) => `${i + 1}. ${t}`), '', 'ORIGINAL INSTRUCTIONS:', ex.prompt].join('\n');
     return [h('h1', { id: 'stage-h', text: title }), h('div', { class: 'ai-panel' }, h('p', { class: 'small', text: 'Copy the instructions into your AI assistant, then paste its whole answer below. We check it for you.' }),
       h('div', { class: 'row' }, h('button', { class: 'btn', type: 'button', id: 'copy', onclick: () => copy(ex.prompt, note) }, 'Copy AI instructions')), note, reply,
-      ex.errors ? h('div', { class: 'note bad', role: 'alert' }, h('p', { text: 'This answer needs fixing before we can use it:' }), h('ul', { class: 'list' }, ex.errors.slice(0, 6).map((t) => h('li', { text: String(t) }))),
+      ex.errors ? h('div', { class: 'note bad', role: 'alert' }, h('p', { text: 'This answer needs fixing before we can use it:' }), h('ul', { class: 'list' }, ex.errors.slice(0, 12).map((t) => h('li', { text: String(t) }))),
         h('div', { class: 'row' }, h('button', { class: 'btn', type: 'button', id: 'copy-fix', onclick: (e) => copy(fix(), e.target.parentNode) }, 'Copy correction request for my AI'))) : null),
     errorBox(), h('div', { class: 'actions' }, h('button', { class: 'btn link', type: 'button', id: 'back', onclick: () => { S.ex[key] = null; if (onBack) onBack(); ctx.redraw(); } }, '← Back'))];
   }
@@ -426,17 +441,16 @@ export function createJourney(ctx) {
     const cur = rec.built && rec.built.digest === sceneDigest() && plansNow().every((x) => planOk(x.e));
     if (!cur) return [h('h1', { id: 'stage-h', text: 'Are you happy with your video?' }), h('p', { class: 'note warn', text: rec.built ? 'Your plan, story or a picture changed since the last preview. Make the preview again (or plan again).' : 'There is no preview yet.' }), plansNow().every((x) => x.e) ? sceneFixer() : null, errorBox(), loading(),
       h('div', { class: 'actions' }, h('button', { class: 'btn', type: 'button', id: 'back', onclick: () => ctx.goStage(3) }, 'Back'), h('button', { class: 'btn primary', type: 'button', id: 'rebuild', disabled: !plansNow().every((x) => planOk(x.e)), onclick: () => busy(buildScene) }, 'Make my preview'))];
-    const host = h('div', { class: 'player-host', role: 'region', 'aria-label': 'Video preview' }), out = h('div', { role: 'status', 'aria-live': 'polite' }), many = rec.built.parts.length > 1;
+    const host = h('div', { class: 'player-host', role: 'region', 'aria-label': 'Video preview' }), out = progressView(), many = rec.built.parts.length > 1;
     (async () => { try { const bytes = S.bytes ?? new Uint8Array(await api(`/api/output?ref=${encodeURIComponent(rec.built.ref)}&kind=ves`)); S.bytes = bytes; await playBytes(host, bytes, {}); } catch (e) { host.replaceChildren(h('p', { class: 'note bad', text: `The preview could not be shown: ${e.message}` })); } })();
     const planned = plansNow().reduce((n, x) => n + x.e.plan.durationFrames / 30, 0), facts = reviewFacts({ requestedSeconds: S.story.brief?.requestedSeconds ?? null, story: S.story, plan: { durationFrames: planned * 30 }, renderedSeconds: rec.built.seconds }), ex = rec.exported, exCurrent = ex && ex.digest === rec.built.digest;
     const exportRun = (redo = []) => busy(async () => {
       const digest = rec.built.digest, settings = { resolution: '720p', aspect: planAspect(), fps: '30', preset: 'preview' };
       if (many) {
-        const r = await runFilmJob({ story: S.story, built: rec.built.parts, settings, redo, on: (p) => { out.textContent = p.text ?? ''; } });
+        const r = await runFilmJob({ story: S.story, built: rec.built.parts, settings, redo, on: (p) => { out.set({ text: p.text ?? '', percent: p.percent }); } });
         if (!r.ok) throw new Error(r.error); keep({ exported: { file: r.file, digest, parts: r.parts } }); return;
       }
-      let j = await api('/api/run', { action: 'export-video', ref: rec.built.ref, resolution: '720p', aspect: planAspect(), fps: 30 });
-      while (j.status === 'running') { await wait(1500); j = await api(`/api/job?id=${encodeURIComponent(j.id)}`); out.textContent = String(j.output ?? '').trim().split('\n').pop() ?? ''; }
+      const j = await exportVideo(out, { action: 'export-video', ref: rec.built.ref, resolution: '720p', aspect: planAspect(), fps: 30 });
       if (j.exitCode !== 0 || !j.file) throw new Error(`The video could not be made. ${String(j.output).split('\n').filter((l) => /REFUSED|FAILED|rror/.test(l)).pop() ?? ''}`);
       keep({ exported: { file: j.file, digest } });
     });
@@ -493,15 +507,14 @@ export function createJourney(ctx) {
   function objectReview() {
     if (!S.caps) { caps().then(() => ctx.redraw()); return [h('p', { role: 'status', text: 'Loading…' })]; }
     const host = h('div', { class: 'player-host', role: 'region', 'aria-label': 'Video preview' });
-    const out = h('div', { role: 'status', 'aria-live': 'polite' });
+    const out = progressView();
     if (!builtCurrent()) return [h('h1', { id: 'stage-h', text: 'Are you happy with your video?' }), h('p', { class: 'note warn', text: rec.built ? 'Your plan changed since the last preview. Make the preview again.' : 'There is no preview yet.' }), errorBox(), loading(),
       h('div', { class: 'actions' }, h('button', { class: 'btn', type: 'button', id: 'back', onclick: () => ctx.goStage(3) }, 'Back'), h('button', { class: 'btn primary', type: 'button', id: 'rebuild', onclick: () => busy(buildObject) }, 'Make my preview'))];
     (async () => { try { const bytes = S.bytes ?? new Uint8Array(await api(`/api/output?ref=${encodeURIComponent(rec.built.ref)}&kind=ves`)); S.bytes = bytes; await playBytes(host, bytes, { lighting: rec.design.look }); } catch (e) { host.replaceChildren(h('p', { class: 'note bad', text: `The preview could not be shown: ${e.message}` })); } })();
     const be = S.caps.backends.blender, elig = blenderEligibility(rec.built.production, be, { acceptSilentNoCaptions: !!rec.noCaptionsOk });
     const exportRun = (backend) => busy(async () => {
       const digest = rec.built.digest;
-      let j = await api('/api/run', { action: 'export-video', ref: rec.built.ref, resolution: '720p', aspect: rec.design.aspect, fps: 30, ...(backend === 'blender' ? { backend: 'blender', look: 'studio' } : {}) });
-      while (j.status === 'running') { await wait(1500); j = await api(`/api/job?id=${encodeURIComponent(j.id)}`); out.textContent = String(j.output ?? '').trim().split('\n').pop() ?? ''; }
+      const j = await exportVideo(out, { action: 'export-video', ref: rec.built.ref, resolution: '720p', aspect: rec.design.aspect, fps: 30, ...(backend === 'blender' ? { backend: 'blender', look: 'studio' } : {}) });
       if (j.exitCode !== 0 || !j.file) throw new Error(`The video could not be made. ${String(j.output).split('\n').filter((l) => /REFUSED|FAILED|rror/.test(l)).pop() ?? ''}`);
       keep({ exported: { file: j.file, digest, backend } });
     });

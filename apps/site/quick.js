@@ -72,7 +72,7 @@ export function viewQuick({ cat, go, announce }) {
   const notes = { 1: '', 2: '', 3: '', 4: '', ...prog.notes }; const exch = {}; let pending = null; let sceneFor = null;
   const status = h('p', { class: 'small muted', role: 'status', 'aria-live': 'polite' });
   const errors = h('div', { role: 'alert' });
-  const body = h('div', {});
+  const body = h('div', { class: 'create-layout' });
 
   const saveMeta = () => { try { storage.setItem(metaKey(project.id), JSON.stringify(meta)); } catch { /* history is optional */ } };
   const update = (changes) => {
@@ -260,8 +260,7 @@ export function viewQuick({ cat, go, announce }) {
     const open = (s) => { if (s.id === stage && view !== 'done') return; const why = canOpen(s.id) ? '' : (three ? 'Finish the earlier steps first.' : pr.reason(s.id)); if (why) { say(why); return; } if (s.id === 4 && !three) toVideo(5); else goTo(s.id); };
     return h('div', { class: 'progress-bar' }, h('ol', { class: 'pstages', 'aria-label': 'Stages' }, steps.map((s) => h('li', {}, h('button', { class: `btn link step ${s.state}`, type: 'button', id: `stage-${s.id}`, 'aria-current': s.state === 'active' ? 'step' : false,
       'aria-disabled': !canOpen(s.id) ? 'true' : false, onclick: () => open(s) }, h('span', { 'aria-hidden': 'true', text: `${mark[s.state]} ` }), s.name, h('span', { class: 'sr', text: ` (${word[s.state]})` }))))),
-    h('div', { class: 'row meta-row' }, h('p', { class: 'progress', id: 'progress', text: `Step ${stage} of 4` }),
-      stage === 1 ? null : h('button', { class: 'btn link small', type: 'button', id: 'change-purpose', onclick: () => { if (!Object.values(prog.done).some(Boolean) || window.confirm('Your draft is kept in My videos. Choose a different purpose?')) go('/create'); } }, 'Change purpose')));
+    h('p', { class: 'progress', id: 'progress', text: `Step ${stage} of 4` }));
   };
   function journeyNodes() {
     if (legacy || view === 'done') return null;
@@ -280,7 +279,7 @@ export function viewQuick({ cat, go, announce }) {
     const nodes = own && native ? [...own, ...native] : own ?? native;
     // an older draft (written before the story step) keeps working; one button brings its words into the four-step workflow, nothing is lost
     const migrate = legacy && view !== 'done' ? h('div', { class: 'note' }, h('p', { text: 'This draft was made with the earlier steps. You can keep working as before, or bring it into the new four-step workflow: your words become the start of the story.' }), h('button', { class: 'btn', type: 'button', id: 'migrate', onclick: () => { legacy = false; stage = 1; view = 'question'; prog = { ...prog, active: 1 }; saveProg(); draw(); } }, 'Bring it into the new workflow')) : null;
-    body.replaceChildren(progress(), ...(migrate ? [migrate] : []), errors, h('section', { 'aria-labelledby': 'stage-h' }, nodes), status);
+    body.replaceChildren(h('aside', { class: 'side' }, progress()), h('div', { class: 'main' }, ...(migrate ? [migrate] : []), errors, h('section', { 'aria-labelledby': 'stage-h' }, nodes), status));
   }
   if (stage <= 3) { try { window.history.replaceState({ stage }, '', stageUrl(stage)); } catch { /* optional */ } }
   draw();

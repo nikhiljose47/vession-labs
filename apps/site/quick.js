@@ -220,7 +220,7 @@ export function viewQuick({ cat, go, announce }) {
         h('div', { class: 'stack' }, use(f.confirm, accept)), h('div', { class: 'row' }, back)];
     }
     if (n === 1) {
-      const title = h('input', { type: 'text', id: 'story-title', maxlength: '80', 'aria-label': 'Title', value: project.title || purpose.exampleTitle });
+      const title = h('input', { type: 'text', id: 'story-title', maxlength: '80', 'aria-label': 'Title', placeholder: purpose.exampleTitle, value: project.title || '' });
       const script = h('textarea', { id: 'say', class: 'big', rows: '8', maxlength: String(PROJECT_LIMITS.script), 'aria-label': 'Story' }); script.value = project.script;
       const edited = () => { setScript(script.value, title.value); meta = recordStage(meta, 1, { source: meta.stages[1]?.source === 'ai' ? 'ai' : 'manual', summary: 'Written by you', fields: ['title', 'script'] }); saveMeta(); prog = touchStage(prog, 1); saveProg(); };
       script.addEventListener('input', edited); title.addEventListener('input', edited);

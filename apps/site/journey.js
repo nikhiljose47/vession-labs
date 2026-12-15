@@ -243,6 +243,11 @@ export function createJourney(ctx) {
     const head = appearanceIntro();
     if (!S.caps || !rec.route) return [...head, h('div', { class: 'actions' }, h('button', { class: 'btn', type: 'button', id: 'back', onclick: () => ctx.goStage(1) }, 'Back'))];
     if (rec.route === 'native2d') {
+      // The illustrated 2D recipes draw generic people and rooms. A story whose characters are something else (an animal, a robot) is reported, never drawn as a person.
+      const stop = sceneNeeds(S.story).gaps.filter((g) => g.kind === 'character');
+      if (stop.length) return [...head, h('div', { class: 'note warn', role: 'alert' }, h('p', { text: 'Illustrated 2D cannot show these characters, and nothing will be drawn in their place:' }), h('ul', { class: 'list' }, stop.map((g) => h('li', { text: `${g.need}: ${g.why}` }))),
+        h('button', { class: 'btn', type: 'button', id: 'copy-request', onclick: (e) => copy(JSON.stringify(workshopDraft(S.story, stop), null, 1), e.target.parentNode) }, 'Copy a Workshop request (a draft; nothing is sent)')),
+        h('div', { class: 'actions' }, h('button', { class: 'btn', type: 'button', id: 'back', onclick: () => ctx.goStage(1) }, 'Back'))];
       const f = fit2D(storyForAdapters());
       const current = rec.derived?.storyRevision === S.story.revision;
       if (current) return null; // quick.js shows the 2D look choices for the derived project

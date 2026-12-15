@@ -8,6 +8,7 @@ import { formatValue, parseData } from './data.mjs';
 import { L, M, Q, VECTOR_ASSETS, Z, path, poly, rect } from './art-vector.mjs';
 import { LIBRARY } from './library.mjs';
 import { shotEvents } from './shots.mjs';
+import { planToLesson } from './scenes.mjs';
 
 /** The pictures an author or a plan can choose, with the place each one takes in a scene. */
 export const ASSETS = Object.freeze({
@@ -340,6 +341,7 @@ function whiteboard(s, scene, tokens, index, text) {
 
 /** The compiled-lesson source for a project with a scene plan. */
 export function buildLesson(project, { land = null } = {}) {
+  if (project.scenePlan) return planToLesson(project.scenePlan, { assets: ASSETS }); // P01: typed scene plans lower through the same native events
   const sel = resolveSelection({ templateId: project.templateId, themeId: project.themeId, aspect: project.aspect, overrides: project.overrides });
   if (!sel.ok) throw new Error(sel.diagnostics.join(' '));
   if (!project.scenes.length) throw new Error('Make a scene plan first.');

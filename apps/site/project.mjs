@@ -174,6 +174,8 @@ export function sanitizeProject(input) {
     shape: sanitizeShape(p.shape),
     templateRef: slug(p.templateRef?.id, null) ? { id: p.templateRef.id, version: clamp(p.templateRef.version, 1, 1e6, 1), title: clean(p.templateRef.title, 80) } : null,
     brand: sanitizeBrand(p.brand),
+    // P01: an accepted typed scene plan (checked and lowered by scenes.mjs when the lesson is built); absent on every older project
+    ...(p.scenePlan && typeof p.scenePlan === 'object' && !Array.isArray(p.scenePlan) && JSON.stringify(p.scenePlan).length <= 200_000 ? { scenePlan: JSON.parse(JSON.stringify(p.scenePlan)) } : {}),
     scenes: array(p.scenes).slice(0, PROJECT_LIMITS.scenes).map(sanitizeScene),
     compiled: p.compiled && Number.isInteger(p.compiled.revision) && typeof p.compiled.ref === 'string' ? { ref: p.compiled.ref.slice(0, 120), revision: p.compiled.revision } : null,
   };

@@ -25,7 +25,7 @@ const saveRecord = (id, rec) => { try { storage?.setItem(recKey(id), JSON.string
 const draftKey = (cat) => `vession.journey.v1.draft.${cat}`;
 const loadDraft = (cat) => { try { const v = JSON.parse(storage?.getItem(draftKey(cat)) ?? 'null'); return v && typeof v === 'object' ? v : null; } catch { return null; } };
 const saveDraft = (cat, form) => { try { storage?.setItem(draftKey(cat), JSON.stringify(form)); } catch { /* optional */ } };
-const clearDraft = (cat) => { try { storage?.removeItem(draftKey(cat)); } catch { /* optional */ } };
+export const clearDraft = (cat) => { try { storage?.removeItem(draftKey(cat)); } catch { /* optional */ } };
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 const LENGTHS = [[30, '30 seconds'], [60, '1 minute'], [120, '2 minutes'], [300, '5 minutes'], [600, '10 minutes']];
 const FICTION = new Set(['storytelling', 'content']);
@@ -448,11 +448,11 @@ export function createJourney(ctx) {
       const digest = rec.built.digest, settings = { resolution: '720p', aspect: planAspect(), fps: '30', preset: 'preview' };
       if (many) {
         const r = await runFilmJob({ story: S.story, built: rec.built.parts, settings, redo, on: (p) => { out.set({ text: p.text ?? '', percent: p.percent }); } });
-        if (!r.ok) throw new Error(r.error); keep({ exported: { file: r.file, digest, parts: r.parts } }); return;
+        if (!r.ok) throw new Error(r.error); keep({ exported: { file: r.file, digest, parts: r.parts } }); ctx.shell(S.story?.title ?? '', S.story?.script?.text ?? ''); return;
       }
       const j = await exportVideo(out, { action: 'export-video', ref: rec.built.ref, resolution: '720p', aspect: planAspect(), fps: 30 });
       if (j.exitCode !== 0 || !j.file) throw new Error(`The video could not be made. ${String(j.output).split('\n').filter((l) => /REFUSED|FAILED|rror/.test(l)).pop() ?? ''}`);
-      keep({ exported: { file: j.file, digest } });
+      keep({ exported: { file: j.file, digest } }); ctx.shell(S.story?.title ?? '', S.story?.script?.text ?? '');
     });
     const edit = () => { const parts = rec.built.parts; return h('details', { class: 'adv' }, h('summary', { text: 'Change one part' }), h('ol', { class: 'scene-list' }, parts.map((p) => h('li', {}, `${p.label} (${fmt(p.seconds)}) `,
       h('button', { class: 'btn sm', type: 'button', id: `replan-${p.id}`, onclick: () => { const next = { ...rec.plans }; delete next[p.id]; keep({ plans: next, built: null, exported: null }); S.ex['scene-' + p.id] = null; ctx.goStage(3); } }, 'Plan this part again'),
@@ -460,6 +460,7 @@ export function createJourney(ctx) {
     return [h('h1', { id: 'stage-h', text: 'Are you happy with your video?' }), host, many ? h('p', { class: 'small', text: 'The preview shows part 1; the finished film joins every part.' }) : null,
       h('p', { class: 'small', text: `Length: requested ${facts.requestedSeconds ?? 'not given'}${facts.requestedSeconds ? ' s' : ''} · approved story ${facts.approvedSeconds} s · planned ${facts.plannedSeconds} s · parts built ${facts.renderedSeconds} s. Plan source: ${facts.promptSource}. ${MODES[planMode()]}.` }), sceneFixer(), edit(),
       errorBox(), loading(), out, ex ? h('p', { class: exCurrent ? 'note ok' : 'note warn', text: exCurrent ? `Your video is ready: ${ex.file}` : 'Your last video is out of date. Make it again; the old file is not offered as current.' }) : null,
+      exCurrent ? h('a', { class: 'btn link', href: '/create/video', id: 'my-videos', text: 'Go to My videos (saved here)' }) : null,
       exCurrent ? h('button', { class: 'btn', type: 'button', id: 'download', onclick: async () => { const bytes = await api(`/api/video?name=${encodeURIComponent(ex.file)}`); const a = h('a', { href: URL.createObjectURL(new Blob([bytes], { type: 'video/mp4' })), download: ex.file }); document.body.append(a); a.click(); a.remove(); } }, 'Download video') : null,
       h('div', { class: 'actions' }, h('button', { class: 'btn', type: 'button', id: 'back', onclick: () => ctx.goStage(3) }, 'Back'), h('button', { class: 'btn primary', type: 'button', id: 'export', onclick: () => exportRun() }, many ? 'Make my film' : 'Make my video'))];
   }
@@ -516,7 +517,7 @@ export function createJourney(ctx) {
       const digest = rec.built.digest;
       const j = await exportVideo(out, { action: 'export-video', ref: rec.built.ref, resolution: '720p', aspect: rec.design.aspect, fps: 30, ...(backend === 'blender' ? { backend: 'blender', look: 'studio' } : {}) });
       if (j.exitCode !== 0 || !j.file) throw new Error(`The video could not be made. ${String(j.output).split('\n').filter((l) => /REFUSED|FAILED|rror/.test(l)).pop() ?? ''}`);
-      keep({ exported: { file: j.file, digest, backend } });
+      keep({ exported: { file: j.file, digest, backend } }); ctx.shell(S.story?.title ?? '', S.story?.script?.text ?? '');
     });
     const ex = rec.exported, exCurrent = ex && ex.digest === rec.built.digest;
     const scenes = rec.plan.scenes;

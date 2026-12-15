@@ -11,7 +11,7 @@ import { planProblems, sceneText, syncScenes } from './storyboard.mjs';
 import { buildLookPrompt, buildReviewPrompt, buildScenesPrompt, buildStoryPrompt, checkLookReply, checkReviewReply, checkScenesReply, checkStoryReply,
   emptyMeta, keepStage, recordStage, restore, sampleAnswer, sanitizeMeta, snapshotOf } from './assist.mjs';
 import { machineSection } from './machine.js';
-import { createJourney, loadRecord } from './journey.js';
+import { clearDraft, createJourney, loadRecord } from './journey.js';
 import { blankProgress, progressOf, sanitizeProgress, touchStage } from './progress.mjs';
 import { h, toast } from './ui.js';
 
@@ -20,7 +20,6 @@ const store = createDraftStore(storage);
 const lastKey = (cat) => `vession.quick.last.${cat}`;
 const metaKey = (id) => `vession.assist.v1.${id}`;
 const remember = (cat, id) => { try { storage.setItem(lastKey(cat), id); } catch { /* optional */ } };
-const recall = (cat) => { try { const id = storage.getItem(lastKey(cat)); const p = id ? store.get(id) : null; return p && p.templateId === findPurpose(cat)?.templateId ? p : null; } catch { return null; } };
 const progKey = (id) => `vession.progress.v1.${id}`;
 const loadProg = (id) => { try { const raw = storage.getItem(progKey(id)); return raw ? sanitizeProgress(JSON.parse(raw)) : blankProgress(); } catch { return blankProgress(); } };
 const exportOf = (id) => { try { return JSON.parse(window.sessionStorage.getItem('vession.create.exports.v1') ?? '{}')[id] ?? null; } catch { return null; } };
@@ -50,7 +49,12 @@ export function viewQuick({ cat, go, announce }) {
   const template = findTemplate(purpose.templateId);
   const params = new URLSearchParams(window.location.search);
   const wanted = params.get('id') ? store.get(params.get('id')) : null;
-  let project = (wanted && wanted.templateId === purpose.templateId ? wanted : null) ?? recall(cat) ?? sanitizeProject({ ...newProject(purpose.templateId, newProjectId()) });
+  // Opening a purpose from the home page (no ?id= in the address) always starts from the defaults: no earlier idea, story, look, scenes or progress comes back.
+  // A reload or Back inside a project keeps its ?id=, so work in progress is still found again there.
+  const fresh = !wanted || wanted.templateId !== purpose.templateId;
+  if (fresh) { try { storage.removeItem(lastKey(cat)); } catch { /* optional */ } clearDraft(cat); }
+  let project = (wanted && wanted.templateId === purpose.templateId ? wanted : null) ?? sanitizeProject({ ...newProject(purpose.templateId, newProjectId()) });
+  if (fresh) { try { const u = new window.URL(window.location.href); u.searchParams.set('id', project.id); window.history.replaceState(window.history.state, '', `${u.pathname}${u.search}`); } catch { /* address is optional */ } }
   let saved = !!store.get(project.id);
   let meta = loadMeta(project.id);
   let prog = loadProg(project.id);

@@ -1,4 +1,4 @@
-/* global document, window, location, navigator, history, URLSearchParams */
+/* global document, window, location, navigator, history, URLSearchParams, Blob, URL */
 // Script-first video Create. Steps 1-2 are here; the scene plan and editor are in editor.js, export in video.js.
 // All author and AI text is written with textContent or form values only.
 import { createDraftStore, newProjectId } from './drafts.mjs';
@@ -11,6 +11,7 @@ import { DURATIONS, FORMATS, LANGUAGES, PURPOSES, findLook, findTemplate, looksF
 import { h, toast } from './ui.js';
 import { customizePanel, lookPicker, savedTemplates } from './reuse.js';
 import { applyComposition } from './templates.mjs';
+import { loadRecord } from './journey.js';
 
 const STEPS = ['Your words', 'Choose a look', 'Your video plan', 'Fine-tune', 'Your video'];
 const storage = (() => { try { return window.localStorage; } catch { return null; } })() ?? { getItem: () => null, setItem: () => { throw new Error('no storage'); } };
@@ -86,10 +87,25 @@ function page({ go, announce, project: initial, step }) {
 
   // ---- step 1: what, and the script --------------------------------------------------------------------------
   let purpose = project ? findTemplate(project.templateId).purposeIds[0] : null;
+  /** Finished videos: a project whose Create journey has made an MP4 is listed here, with a way to watch and download it (the file stays in the local export folder). */
+  function createdVideos(rows) {
+    const made = rows.map((r) => ({ ...r, ex: loadRecord(r.project.id).exported })).filter((r) => r.ex?.file);
+    if (!made.length) return null;
+    const get = async (file) => { const bytes = await api(`/api/video?name=${encodeURIComponent(file)}`); return new Blob([bytes], { type: 'video/mp4' }); };
+    return h('section', { 'aria-labelledby': 'created' }, h('h2', { id: 'created', style: 'font-size:1.2rem', text: 'Your created videos' }),
+      h('ul', { class: 'drafts' }, made.map(({ project: p, updatedAt, ex }) => {
+        const slot = h('div', { class: 'player-host' }), note = h('p', { class: 'small', role: 'status' });
+        const watch = async () => { try { const v = h('video', { controls: '', src: URL.createObjectURL(await get(ex.file)), 'aria-label': `Video: ${titleOf(p)}` }); v.style.maxWidth = '100%'; slot.replaceChildren(v); } catch (e) { note.textContent = `This video is no longer here. Make it again. (${e.message})`; } };
+        const save = async () => { try { const a = h('a', { href: URL.createObjectURL(await get(ex.file)), download: ex.file }); document.body.append(a); a.click(); a.remove(); } catch (e) { note.textContent = `This video is no longer here. Make it again. (${e.message})`; } };
+        return h('li', {}, h('div', {}, h('strong', { text: titleOf(p) }), h('div', { class: 'small muted', text: `${findTemplate(p.templateId).displayName} · ${new Date(updatedAt).toLocaleString()} · ${ex.file}` })),
+          h('button', { class: 'btn sm primary', type: 'button', onclick: watch }, 'Watch'), h('button', { class: 'btn sm', type: 'button', onclick: save }, 'Download video'),
+          h('a', { class: 'btn sm', href: url(p.id, 1), text: 'Open project' }), slot, note);
+      })));
+  }
   function savedDrafts() {
     const rows = store.list();
     if (project || rows.length === 0) return null;
-    return h('section', { 'aria-labelledby': 'resume' }, h('h2', { id: 'resume', style: 'font-size:1.2rem', text: 'Continue a draft on this device' }),
+    return h('div', {}, createdVideos(rows), h('section', { 'aria-labelledby': 'resume' }, h('h2', { id: 'resume', style: 'font-size:1.2rem', text: 'Continue a draft on this device' }),
       h('ul', { class: 'drafts' }, rows.map(({ project: p, updatedAt }) => {
         let armed = false;
         return h('li', {}, h('div', {}, h('strong', { text: titleOf(p) }), h('div', { class: 'small muted', text: `${findTemplate(p.templateId).displayName} · ${new Date(updatedAt).toLocaleString()}` })),
@@ -100,7 +116,7 @@ function page({ go, announce, project: initial, step }) {
             store.remove(p.id); open.delete(p.id); draw();
             api('/api/video-forget', { id: p.id }).catch(() => toast('Draft deleted. Its working files on this computer could not be removed.'));
           } }, 'Delete'));
-      })));
+      }))));
   }
 
   function improvePanel() {

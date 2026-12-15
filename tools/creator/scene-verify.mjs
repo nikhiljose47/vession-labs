@@ -56,7 +56,7 @@ async function finishExport(label, purpose) {
 const lever = (title, stage) => [R('lv', 'lever', { effort: 2, effortArm: 3, load: 6, loadArm: 1, title, stage })];
 const stories = () => pasteStory(() => ({ title: 'Why a lever helps', logline: 'A small effort far from the pivot can balance a large load close to it.', objective: 'Students can show that 2 N at 3 m balances 6 N at 1 m, because both moments are 6 NÂ·m.', synopsis: 'Five short scenes on one lever diagram.',
   script: 'A lever turns about a fulcrum. The effort is 2 newtons at 3 metres. The load is 6 newtons at 1 metre. Both turning effects are 6 newton metres, so the lever balances.',
-  characters: [], locations: [{ id: 'board', name: 'Teaching board', description: 'a plain page for diagrams' }], beats: [], claims: [{ text: 'Moment = force x distance from the fulcrum; a lever balances when the moments are equal.', source: 'the person’s idea', status: 'sourced' }],
+  characters: [], locations: [{ id: 'board', name: 'Teaching board', description: 'a plain page for diagrams' }], beats: [], claims: [{ text: 'Moment = force x distance from the fulcrum; a lever balances when the moments are equal.', source: 'the personï¿½s idea', status: 'sourced' }],
   sequences: [{ id: 'seq-lever', goal: 'Show the balance', scenes: ['What a lever is', 'The effort side: 2 N at 3 m', 'The load side: 6 N at 1 m', 'Equal moments: 6 = 6', 'Recap'].map((purpose, i) => ({ id: `sc-${i + 1}`, purpose, seconds: 6, location: 'board', participants: [], events: ['the lever diagram is shown'], narration: purpose, caption: purpose, propsNeeded: [], actionsNeeded: [], entry: {}, exit: {}, continuity: ['same board'] })) }] }));
 const png = (name) => { const dir = 'local/assets2d/quarantine', hit = readdirSync(dir).find((d) => existsSync(`${dir}/${d}/manifest.json`) && JSON.parse(readFileSync(`${dir}/${d}/manifest.json`, 'utf8')).file === name && existsSync(`${dir}/${d}/art.png`)); return readFileSync(`${dir}/${hit}/art.png`).toString('base64'); };
 const upload = (sel, b64, name) => read(`(() => { const b = Uint8Array.from(atob(${q(b64)}), (c) => c.charCodeAt(0)); const dt = new DataTransfer(); dt.items.add(new File([b], ${q(name)}, { type: 'image/png' })); const i = document.querySelector(${q(sel)}); i.files = dt.files; })()`);
@@ -93,11 +93,16 @@ try {
     await reload(); const after = await J();
     rec.reloadKeptFix = JSON.stringify(after.plans?.p01?.plan?.scenes?.map((s) => s.recipes[0].params.title)) === JSON.stringify(rec.fixTitles);
     rec.reloadKeptEarlierVideo = !!after.exported?.file; rec.pageAfterReload = (await text()).slice(0, 200).replace(/\n+/g, ' / ');
+    await browser.navigate(`${origin}/create/video`); await until(`document.querySelector('main')?.innerText.length > 20`, 'my videos');
+    rec.createdListed = await read(`/Your created videos/.test(document.body.innerText) && /video-plan-720p/.test(document.body.innerText)`);
+    await shot('lever-my-videos');
+    await browser.navigate(`${origin}/`); await until(`document.querySelectorAll('.purpose').length === 9`, 'home'); await click('a[href="/create/education"]'); await until(`!!document.querySelector('#idea')`, 'fresh story question');
+    rec.freshIdea = await read(`document.querySelector('#idea').value`); rec.freshStep = await read(`/Step 1 of 4/.test(document.body.innerText)`);
     save(); await shot('lever-fix-reload');
   }
   if (want.has('pictures')) {
     const rec = record.pictures = {};
-    await start('education', 'Explain to a class why a lever makes lifting easier: 2 N pushed 3 m from the fulcrum balances 6 N at 1 m, because both turning effects are 6 NÂÂ·m.', 30, false);
+    await start('education', 'Explain to a class why a lever makes lifting easier: 2 N pushed 3 m from the fulcrum balances 6 N at 1 m, because both turning effects are 6 Nï¿½Â·m.', 30, false);
     await stories();
     await click('input[name=route][value=native25d]'); await until(`!!document.querySelector('#pic-source')`, 'scene design');
     await read(`document.querySelectorAll('#pic-source input[type=radio]')[1].click()`); await delay(500);

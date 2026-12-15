@@ -51,10 +51,14 @@ describe('2D/2.5D route', () => {
       recipes: [{ id: 'env', recipeId: 'layered-environment', params: { kind: 'garden' } }, { id: 'kid', recipeId: 'cutout-actor', params: { from: 0.15, depth: 0.55, script: [{ action: 'walk', to: 0.55, seconds: 3.5 }] } }] }] };
     expect(checkScenePlan(walk, { assets: ASSETS }).ok).toBe(true);
   });
-  it('reports a monkey chase as unsupported characters, a forest and actions (never a person)', () => {
-    const chase = { id: 'm', revision: 1, title: 'Chase', bible: { characters: { monkey: { name: 'Monkey', identity: 'a brown monkey' }, squirrel: { name: 'Squirrel', identity: 'a grey squirrel' } }, props: {}, locations: { forest: { name: 'Forest', description: 'tall trees' } } },
-      scenes: [{ id: 'sc-1', seconds: 6, purpose: 'The monkey chases and climbs', location: 'forest', participants: ['monkey', 'squirrel'], needs: { actions: ['run', 'climb'] } }] };
-    const kinds = sceneNeeds(chase).gaps.map((g) => g.kind);
-    expect(kinds).toContain('character'); expect(kinds).toContain('environment'); expect(kinds).toContain('action');
+  it('reports a monkey chase as missing animal pictures and actions, composes the forest, and never draws a person', () => {
+    const chase = { id: 'm', revision: 1, title: 'Chase', bible: { characters: { monkey: { name: 'Monkey', identity: 'a brown monkey' }, squirrel: { name: 'Squirrel', identity: 'a grey squirrel' } }, props: {}, locations: { forest: { name: 'Forest', description: 'tall trees' }, lab: { name: 'Moon laboratory', description: 'a sealed chamber' } } },
+      scenes: [{ id: 'sc-1', seconds: 6, purpose: 'The monkey chases and climbs', location: 'forest', participants: ['monkey', 'squirrel'], needs: { actions: ['run', 'climb'] } }, { id: 'sc-2', seconds: 6, purpose: 'inside', location: 'lab', participants: ['monkey'] }] };
+    const n = sceneNeeds(chase), kinds = n.gaps.map((g) => g.kind);
+    expect(kinds).toContain('character'); expect(kinds).toContain('action'); expect(kinds).toContain('environment');
+    expect(n.gaps.find((g) => g.kind === 'environment').need).toBe('Moon laboratory'); // the forest is composed, only the unrecognised place stays a gap
+    expect(n.composed.some((c) => c.place === 'Forest' && c.parts.includes('tree'))).toBe(true);
+    expect(n.gaps.find((g) => g.kind === 'character').scenes).toContain('sc-1'); // grouped by scene
+    expect(n.cast.every((c) => c.via !== 'cutout')).toBe(true);
   });
 });

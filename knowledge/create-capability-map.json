@@ -261,6 +261,105 @@
       "consumer": "checkPlanReply -> checkScenePlan -> planToLesson -> compile -> existing renderer/exporter (route native25d)",
       "demonstrated": "local/p08/s2.mp4 (8 s, fixture reply, not an AI answer); browser UI run NOT RUN",
       "status": "CONNECTED (experimental)"
+    },
+    {
+      "capability": "Science recipes: line-graph, circuit-solved, displacement-path, key-points",
+      "stage": 3,
+      "instruction": "listed automatically from EXPANDER_CAPABILITIES in buildPlanPrompt()",
+      "field": "scene.recipes[].recipeId + params",
+      "consumer": "science.mjs via expandPlan -> checkScenePlan -> planToLesson (numbers computed from the stated inputs)",
+      "demonstrated": "12 focused tests (hand-checked numbers); scripted A1 900 s and A2 300 s films; lever lesson through the Create page in a browser with replies written by the coding assistant, NOT a provider (not live-AI verification)",
+      "status": "CONNECTED (experimental)"
+    },
+    {
+      "capability": "Own shapes (rect, ellipse, line, text) and keyframes in a scene plan, for procedural illustration",
+      "stage": 3,
+      "instruction": "\"Your own shapes\" rule in buildPlanPrompt(), generated from sceneCapabilities()",
+      "field": "plan.scenes[].objects[] and tracks[]",
+      "consumer": "checkScenePlan (fractions, hex colours, in-scene absolute frames) -> planToLesson",
+      "demonstrated": "lever lesson in a browser (assistant-written replies); geometry is not machine-checked, a person must review it",
+      "status": "CONNECTED (experimental)"
+    },
+    {
+      "capability": "Explicit simple drawings for places and props with no approved picture",
+      "stage": 2,
+      "instruction": "checkbox \"Draw these with simple original shapes\" (journey.js); prompt rule in buildPlanPrompt()",
+      "field": "rec.plainPlaces",
+      "consumer": "sceneNeeds({plainPlaces}) lifts only place and prop gaps; character and action gaps still stop the route",
+      "demonstrated": "browser run, kite and lever stories (assistant-written replies)",
+      "status": "PARTIAL"
+    },
+    {
+      "capability": "Approved library pictures for named places (conservative whole-label match)",
+      "stage": 2,
+      "instruction": "placePicture() and the places line in buildPlanPrompt(); ranked pictureList()",
+      "field": "image objects with an approved assetId",
+      "consumer": "sceneNeeds -> matches; checkScenePlan accepts only approved ids; stalePins marks changed pictures",
+      "demonstrated": "unit-level and Stage 2 report in a browser (\"Country path\" resolved); an AI choosing and combining library assets in a plan is NOT RUN with a real provider",
+      "status": "PARTIAL"
+    },
+    {
+      "capability": "My own pictures: one picture per scene, rights and \"shows this scene\" by the person, brief for an outside image tool, per-scene replace",
+      "stage": "2,3",
+      "instruction": "pictureBrief() (copied by the person); no AI call",
+      "field": "rec.pictures[]",
+      "consumer": "pictures.mjs illustratedPlan (slow camera, fades, caption cues) -> checkScenePlan -> planToLesson; uploads use /api/image-upload",
+      "demonstrated": "browser run: 5 uploads, thumbnails, rights and confirm, scoped replace, preview, page export 900 frames (stand-in pictures)",
+      "status": "PARTIAL (experimental)"
+    },
+    {
+      "capability": "Asset packs in quarantine (Kenney animals, backgrounds, platformer; Bioicons)",
+      "stage": "-",
+      "instruction": "local/prod/ext/import-all.mjs (scratch) using apps/site/assets2d-import.mjs checks",
+      "field": "local/assets2d/quarantine/<sha>/manifest.json status pending-approval",
+      "consumer": "tools/assets2d-sheet.mjs (review sheet) -> a person runs tools/assets2d-approve.mjs -> local/assets2d/approved.json -> GET /api/assets2d -> assetsNow() in Create",
+      "demonstrated": "3,004 files quarantined with their own licences; the review sheet is generated (532 tiles); NOTHING is approved yet, so no quarantined picture reaches Create except as a project-local own picture",
+      "status": "CONNECTED after a human approval step (nothing approved yet)"
+    },
+    {
+      "capability": "Composed places and props: landscape, road, building, tree, stall, fruit-basket, fountain, balloon, kite, gate, bridge, bench, foliage",
+      "stage": "3 (and 2 for coverage)",
+      "instruction": "listed automatically from EXPANDER_CAPABILITIES in buildPlanPrompt(); the place/prop words that map to them are in place.mjs",
+      "field": "scene.recipes[].recipeId + params (typed, bounded; unknown fields refused)",
+      "consumer": "compose.mjs via expandPlan -> checkScenePlan -> planToLesson; layered 2.5D lowering keeps wide planes as spans",
+      "demonstrated": "Pip fair (5 scenes, 2.5D, 900 frames), kite 9:16 and lever 16:9 films through the Create page in a browser; replies written by the coding assistant, NOT a real AI",
+      "status": "CONNECTED (experimental)"
+    },
+    {
+      "capability": "Generic attachment (attach) and enter/leave (show) on any component or object",
+      "stage": "3",
+      "instruction": "`attach` and `show` rows in the recipe parameter lists and the capabilities `attach` entry",
+      "field": "recipe params / object field attach: { to, anchor, dx, dy, from, until }; show: { from, until }",
+      "consumer": "attach.mjs resolveAttachments in expandPlan (position-follow only; cycles, missing parents, scaled/rotated parents and undeclared picture anchors refused)",
+      "demonstrated": "kite string follows a walking figure's hand; the hand-over is a cut between two hands (not a physical hand-over animation)",
+      "status": "CONNECTED (experimental)"
+    },
+    {
+      "capability": "Semantic coverage of a story: composed / picture / illustrated still / gap",
+      "stage": "2",
+      "instruction": "sceneNeeds() in sceneroute.mjs reads place and prop words by meaning; a person is never drawn for an animal; an action needs the explicit stills choice",
+      "field": "story scenes -> { composed, cast, gaps, notes }",
+      "consumer": "Stage 2 list grouped by scene with Add picture and Copy image instructions; per-scene hints in the Stage 3 prompt",
+      "demonstrated": "unit tests (dog covered by a dog picture, not by a cat or a person; unknown place stays a gap)",
+      "status": "CONNECTED (experimental)"
+    },
+    {
+      "capability": "Improve this scene: a scoped correction that replaces one scene",
+      "stage": "3-4",
+      "instruction": "buildSceneFixPrompt() with a fixed choice list and the person's note as data",
+      "field": "one scene object; every other scene is compared by digest and must be unchanged",
+      "consumer": "checkSceneFixReply -> checkScenePlan; refuses another scene id, shifted frames or a stale story",
+      "demonstrated": "unit tests; the browser run did not use it",
+      "status": "CONNECTED (experimental)"
+    },
+    {
+      "capability": "Lever stages (setup, effort, load, balance, full)",
+      "stage": "3",
+      "instruction": "`stage` row of the lever recipe",
+      "field": "lever params stage",
+      "consumer": "science.mjs lever; moments computed from the four numbers; beam tilts only once the load is shown",
+      "demonstrated": "30 s 16:9 lever film (2 N at 3 m balances 6 N at 1 m)",
+      "status": "CONNECTED (experimental)"
     }
   ]
 }

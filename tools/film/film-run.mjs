@@ -133,7 +133,8 @@ export function assemble(spec, state, save, log) {
     const lst = join(dir, 'audio.txt'); writeFileSync(lst, wavs.map((w) => `file '${fwd(w)}'`).join('\n'));
     const joined = join(dir, 'audio.wav'), r = spawnSync(FFMPEG, ['-nostdin', '-v', 'error', '-y', '-f', 'concat', '-safe', '0', '-i', lst, '-c:a', 'pcm_s16le', joined], { encoding: 'utf8' });
     if (r.status !== 0) throw new Error(`audio join failed: ${r.stderr.slice(0, 200)}`);
-    args.push('-i', joined, '-map', '0:v:0', '-map', '1:a:0', '-c:v', 'copy', '-c:a', 'aac', '-b:a', '192k', '-shortest');
+    args.push('-i', joined, '-map', '0:v:0', '-map', '1:a:0', '-c:v', 'copy', '-c:a', 'aac', '-b:a', '192k');
+    // no -shortest: the sound is already padded to the exact length of the parts, and -shortest clipped the last picture frame of the film
     for (const w of wavs) rmSync(w, { force: true });
   } else args.push('-c:v', 'copy');
   args.push('-movflags', '+faststart', '-f', 'mp4', part);
@@ -141,6 +142,8 @@ export function assemble(spec, state, save, log) {
   if (j.status !== 0 || !existsSync(part)) { rmSync(part, { force: true }); return { ok: false, errors: [`join failed: ${(j.stderr || j.error?.message || '').slice(0, 300)}`], state }; }
   const pr = probe(part), want = files.reduce((n, f) => n + f.probe.seconds, 0), tol = 2 / (files[0].probe.fps || 30);
   if (Math.abs(pr.seconds - want) > tol + 0.05) { rmSync(part, { force: true }); return { ok: false, errors: [`the joined film is ${pr.seconds.toFixed(2)} s but its parts add up to ${want.toFixed(2)} s`], state }; }
+  const wantFrames = files.every((f) => f.probe.frames != null) ? files.reduce((n, f) => n + f.probe.frames, 0) : null;
+  if (wantFrames != null && pr.frames != null && pr.frames !== wantFrames) { rmSync(part, { force: true }); return { ok: false, errors: [`the joined film has ${pr.frames} frames but its parts have ${wantFrames}: a join must never drop or add a frame`], state }; }
   renameSync(part, out); for (const t of ['concat.txt', 'audio.txt', 'audio.wav']) rmSync(join(dir, t), { force: true });
   state.assembled = { file: spec.out, bytes: statSync(out).size, sha256: fileSha(out), seconds: pr.seconds, partsSeconds: want, audio: !!pr.audio, audioParts: withAudio, probe: pr, at: new Date().toISOString() }; save();
   log(`progress 100%`); log(`DONE ${spec.out} - ${pr.seconds.toFixed(2)} s, ${spec.sequences.length} sequences, ${pr.audio ? `sound from ${withAudio} sequences` : 'no sound track'}`);

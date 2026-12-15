@@ -66,6 +66,7 @@ export function viewQuick({ cat, go, announce }) {
   // the stage is part of the address, so reload, Back and a shared link return to the same stage (never past the stages already open)
   const asked = Number(params.get('stage')), furthest = Math.min(4, Math.max(1, prog.active || 1));
   const first = asked === 4 ? 4 : asked >= 1 && asked <= 3 ? Math.min(asked, Math.max(furthest, 1)) : (prog.active >= 1 && prog.active <= 3 ? prog.active : 1);
+  let J; // assigned below; declared first so enter() can ask whether the journey exists without touching a not-yet-initialised const
   const enter = (n) => (meta.stages[n] || (n === 1 && project.script.trim()) || (n === 3 && typeof J !== 'undefined' && J.derived2DCurrent()) ? 'result' : 'question');
   let stage = first; let view = first === 4 ? 'question' : enter(first);
   const notes = { 1: '', 2: '', 3: '', 4: '', ...prog.notes }; const exch = {}; let pending = null; let sceneFor = null;
@@ -113,7 +114,7 @@ export function viewQuick({ cat, go, announce }) {
   // video. Native 2D derives this Create project from the story and then uses the steps below unchanged. An older draft without a
   // story keeps opening and working as before ("legacy").
   let legacy = !loadRecord(project.id).storyId && !!project.script.trim() && params.get('story') !== '1';
-  const J = createJourney({ project: () => project, looks: () => looksFor(project.templateId).filter((l) => l.ready), purpose, cat, ideas: IDEAS[cat] ?? IDEAS.education, go, redraw: () => draw(), goStage: (n) => goTo(n), toVideo, say,
+  J = createJourney({ project: () => project, looks: () => looksFor(project.templateId).filter((l) => l.ready), purpose, cat, ideas: IDEAS[cat] ?? IDEAS.education, go, redraw: () => draw(), goStage: (n) => goTo(n), toVideo, say,
     legacy: () => { legacy = true; view = 'result'; draw(); },
     // the accepted story's title and words become this draft's, so it is saved, listed in My videos and found again after a reload
     shell: (title, script) => { if (script.trim() && script !== project.script) update({ title: title || project.title, script, originalScript: project.originalScript || script, blocks: reblock(script, project.blocks) }); if (!saved) { const why = store.save(project); saved = !why; } remember(cat, project.id); saveMeta(); },
@@ -152,10 +153,9 @@ export function viewQuick({ cat, go, announce }) {
   function questionView(n) {
     const f = FLOW[n];
     const input = h('textarea', { id: `note-${n}`, class: 'big', rows: '5', maxlength: '1500', 'aria-label': f.label, placeholder: '' });
-    input.value = notes[n]; input.addEventListener('input', () => { notes[n] = input.value; prog = { ...prog, notes: { ...prog.notes, [n]: input.value.slice(0, 1500) } }; saveProg(); errors.replaceChildren(); });
-    const suggest = (text) => { notes[n] = notes[n].trim() ? `${notes[n].trimEnd()}\n${text}` : text; input.value = notes[n]; input.focus(); };
+    input.value = notes[n]; input.addEventListener('input', () => { notes[n] = input.value; const pb = window.document.getElementById('prepare'); if (pb) pb.textContent = prepareLabel(); prog = { ...prog, notes: { ...prog.notes, [n]: input.value.slice(0, 1500) } }; saveProg(); errors.replaceChildren(); });
+    const prepareLabel = () => (notes[n].trim() ? (n === 1 ? `Improve the above “${notes[n].trim().replace(/\s+/g, ' ').slice(0, 24)}” story with AI` : 'Improve the above with AI') : 'Have script/AI prompt ready?');
     const prepare = () => {
-      if (f.required && !notes[n].trim() && !(n === 1 && project.script.trim())) { say(n === 1 ? 'Tell us what your video should teach or be about.' : 'Tell us what you would like to change.'); input.focus(); return; }
       if (n === 4 && !project.scenes.length) { say('There are no scenes to change yet.'); return; }
       exch[n] = exch[n]?.note === notes[n] && exch[n].rev === project.revision ? exch[n] : { note: notes[n], rev: project.revision, prompt: ai[n].prompt(notes[n] || project.script), reply: exch[n]?.reply ?? '' };
       view = 'question'; errors.replaceChildren(); draw(); window.document.querySelector('#reply')?.focus();
@@ -175,10 +175,9 @@ export function viewQuick({ cat, go, announce }) {
         h('option', { value: s.id, selected: s.id === (sceneFor ?? project.scenes[0]?.id), text: `Scene ${i + 1} — ${(s.onScreenText || sceneText(project, s)).trim().slice(0, 40)}` }))));
     }
     out.push(h('label', { for: `note-${n}`, class: 'ask', text: f.label }), input);
-    out.push(h('div', { class: 'suggest' }, h('h2', { class: 'mini', text: 'Try an example' }), h('div', { class: 'row chips' }, f.ideas.map((t, i) => h('button', { class: 'btn chip', type: 'button', id: `idea-${n}-${i}`, onclick: () => suggest(t) }, t)))));
 
     const secondary = n === 4 ? h('button', { class: 'btn', type: 'button', id: 'customize', onclick: () => toVideo(4) }, 'Edit scenes by hand') : null;
-    out.push(h('div', { class: 'stack' }, h('button', { class: 'btn primary block', type: 'button', id: 'prepare', onclick: prepare }, 'Prepare AI instructions'), secondary,
+    out.push(h('div', { class: 'stack' }, h('button', { class: 'btn primary block', type: 'button', id: 'prepare', onclick: prepare }, prepareLabel()), secondary,
       h('button', { class: 'btn link', type: 'button', id: 'back', onclick: () => (n === 1 ? go('/create') : n === 4 ? toVideo(5) : goTo(n - 1)) }, '← Back')));
     if (exch[n]) out.push(aiPanel(n));
     if (n === 1 && (cat === 'engineering' || cat === 'industrial')) out.push(h('details', { class: 'adv' }, h('summary', { text: 'Watch finished 3D examples' }), machineSection(cat)));
@@ -256,14 +255,13 @@ export function viewQuick({ cat, go, announce }) {
     // journey stages the server knows (the story, and every stage of a 3D route) report their own acceptance
     const three = ['object3d', 'character3d', 'native25d'].includes(route()); const jp = legacy ? null : J.progress();
     const steps = pr.steps.map((s) => (jp && (three || s.id === 1) ? { ...s, state: s.id === stage ? 'active' : jp[s.id] ? 'accepted' : 'pending' } : s));
-    const accepted = steps.filter((s) => s.state === 'accepted' || (s.id === stage && (jp && (three || s.id === 1) ? jp[s.id] : pr.steps.find((x) => x.id === s.id)?.state === 'accepted'))).length;
     const canOpen = (id) => (three ? id <= stage || Boolean(jp[id - 1]) : pr.canOpen(id));
     const mark = { active: '●', accepted: '✓', stale: '!', pending: '○' }; const word = { active: 'current', accepted: 'accepted', stale: 'needs review', pending: 'not done yet' };
     const open = (s) => { if (s.id === stage && view !== 'done') return; const why = canOpen(s.id) ? '' : (three ? 'Finish the earlier steps first.' : pr.reason(s.id)); if (why) { say(why); return; } if (s.id === 4 && !three) toVideo(5); else goTo(s.id); };
     return h('div', { class: 'progress-bar' }, h('ol', { class: 'pstages', 'aria-label': 'Stages' }, steps.map((s) => h('li', {}, h('button', { class: `btn link step ${s.state}`, type: 'button', id: `stage-${s.id}`, 'aria-current': s.state === 'active' ? 'step' : false,
       'aria-disabled': !canOpen(s.id) ? 'true' : false, onclick: () => open(s) }, h('span', { 'aria-hidden': 'true', text: `${mark[s.state]} ` }), s.name, h('span', { class: 'sr', text: ` (${word[s.state]})` }))))),
-    h('div', { class: 'row meta-row' }, h('p', { class: 'progress', id: 'progress', text: `Step ${stage} of 4 · ${accepted} of 4 accepted` }),
-      h('button', { class: 'btn link small', type: 'button', id: 'change-purpose', onclick: () => { if (!Object.values(prog.done).some(Boolean) || window.confirm('Your draft is kept in My videos. Choose a different purpose?')) go('/create'); } }, 'Change purpose')));
+    h('div', { class: 'row meta-row' }, h('p', { class: 'progress', id: 'progress', text: `Step ${stage} of 4` }),
+      stage === 1 ? null : h('button', { class: 'btn link small', type: 'button', id: 'change-purpose', onclick: () => { if (!Object.values(prog.done).some(Boolean) || window.confirm('Your draft is kept in My videos. Choose a different purpose?')) go('/create'); } }, 'Change purpose')));
   };
   function journeyNodes() {
     if (legacy || view === 'done') return null;

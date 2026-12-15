@@ -59,7 +59,7 @@ const importMap = /<script type="importmap">([\s\S]*?)<\/script>/.exec(devHtml)?
 // Public site (apps/site): static shell + modules, deployable separately from this workspace. It shares the import map so the CSP hash matches.
 const siteHtml = readFileSync(join(ROOT, 'apps/site/index.html'), 'utf8').replace('__IMPORTMAP__', () => importMap);
 const SITE_ROUTE = /^\/(?:create(?:\/[a-z0-9-]{1,41}){0,2}(?:\/brief)?|for\/[a-z]{1,20})\/?$/;
-const SITE_FILE = /^\/apps\/site\/(?:site\.css|app\.js|purposes\.mjs|assist\.mjs|progress\.mjs|story\.mjs|scene3d\.mjs|journey\.js|film\.js|scenes\.mjs|expand\.mjs|diagrams\.mjs|layers\.mjs|promo\.mjs|rig2d\.mjs|motion\.mjs|assets2d\.mjs|sceneroute\.mjs|workspace\.mjs|quick\.js|machine\.js|brief\.mjs|registry\.mjs|looks\.mjs|drafts\.mjs|create\.js|project\.mjs|storyboard\.mjs|recipes\.mjs|shots\.mjs|production\.mjs|shot-editor\.js|data\.mjs|land\.mjs|templates\.mjs|kits\.mjs|reuse\.js|art-vector\.mjs|library\.mjs|editor\.js|video\.js|generation\.js|player\.js|showcase\.js|ui\.js)$/;
+const SITE_FILE = /^\/apps\/site\/(?:site\.css|app\.js|purposes\.mjs|assist\.mjs|progress\.mjs|story\.mjs|scene3d\.mjs|journey\.js|film\.js|scenes\.mjs|expand\.mjs|diagrams\.mjs|science\.mjs|pictures\.mjs|compose\.mjs|attach\.mjs|place\.mjs|layers\.mjs|promo\.mjs|rig2d\.mjs|motion\.mjs|assets2d\.mjs|sceneroute\.mjs|workspace\.mjs|quick\.js|machine\.js|brief\.mjs|registry\.mjs|looks\.mjs|drafts\.mjs|create\.js|project\.mjs|storyboard\.mjs|recipes\.mjs|shots\.mjs|production\.mjs|shot-editor\.js|data\.mjs|land\.mjs|templates\.mjs|kits\.mjs|reuse\.js|art-vector\.mjs|library\.mjs|editor\.js|video\.js|generation\.js|player\.js|showcase\.js|ui\.js)$/;
 const CSP = [
   "default-src 'none'", `script-src 'self' 'wasm-unsafe-eval' 'sha256-${createHash('sha256').update(importMap.replace(/\r\n?/g, '\n')).digest('base64')}'`,
   "style-src 'self' 'unsafe-inline'", "img-src 'self' data: blob:", "media-src 'self' blob:", "connect-src 'self' blob:", // blob: lets the 3D adapter read textures embedded in a verified model
@@ -874,6 +874,14 @@ const server = createServer(async (req, res) => {
         const ref = parseRef(q('ref'));
         const path = ref ? compiledOutput(ref, q('kind')) : null;
         return path ? send(res, 200, readFileSync(path), 'application/octet-stream') : fail(res, 404, 'not compiled yet');
+      }
+      if (pathname === '/api/assets2d') {
+        // Pictures a person approved in the 2D review (tools/assets2d-approve.mjs): only entries whose exact bytes are still in the hash store.
+        const path = inside('local/assets2d/approved.json'); let db = { assets: {} };
+        try { if (path && existsSync(path)) db = JSON.parse(readFileSync(path, 'utf8')); } catch { db = { assets: {} }; }
+        const out = {};
+        for (const [id, a] of Object.entries(db.assets ?? {})) if (/^[a-z][a-z0-9-]{1,40}$/.test(id) && /^[0-9a-f]{64}$/.test(a?.sha ?? '') && existsSync(join(ROOT, 'local/console/image-assets', a.sha))) out[id] = { sha: a.sha, bytes: a.bytes, mime: a.mime, w: a.w, h: a.h, label: a.label, credit: a.credit, kind: a.kind, subtype: a.subtype, style: a.style, pose: a.pose, anchors: a.anchors, approved: true };
+        return send(res, 200, { assets: out });
       }
       if (pathname === '/api/video') {
         // A bare file name in the export folder only; never a path from the browser.

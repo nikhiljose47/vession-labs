@@ -10,11 +10,11 @@ const words = (s) => String(s).toLowerCase().split(/[^a-z0-9]+/).filter(Boolean)
 /** One record per asset id, derived only from the asset's own fields. Static art lists no actions. */
 export function describe2d(id, a, status = 'approved') {
   const w = new Set([...words(id), ...words(a.label ?? '')]), person = a.group?.includes('characters') || id.startsWith('person-') || PEOPLE.some((p) => w.has(p) && /^(person|hum|peep)/.test(id));
-  const subtypes = Object.entries(SUBTYPES).filter(([, al]) => al.some((x) => w.has(x))).map(([k]) => k);
-  const kind = person ? 'person' : a.layers ? 'environment-layers' : a.role === 'midground' || /place|background|scenery/i.test(a.group ?? '') ? 'environment' : 'object';
+  const subtypes = [...new Set([...Object.entries(SUBTYPES).filter(([, al]) => al.some((x) => w.has(x))).map(([k]) => k), ...(a.subtype ? [String(a.subtype).toLowerCase()] : [])])];
+  const kind = a.kind === 'person' || a.kind === 'object' || a.kind === 'environment' ? a.kind : person ? 'person' : a.layers ? 'environment-layers' : a.role === 'midground' || /place|background|scenery/i.test(a.group ?? '') ? 'environment' : 'object';
   const credit = a.credit ?? 'Vession original drawing', licence = /CC0/i.test(credit) ? 'CC0' : a.sha ? 'see credit' : 'original (Vession)';
   return { id, label: a.label ?? id, kind, subtypes, group: a.group ?? '', role: a.role ?? 'foreground', representation: a.layers ? 'layered-planes' : a.sha ? 'raster' : 'vector-parts', size: a.size ?? (a.w ? [a.w, a.h] : null), digest: a.sha ?? null,
-    pose: person ? (a.label ?? null) : null, actions: [], planes: a.layers ? a.layers.map(([layer, speed]) => ({ id: layer, depthHint: speed })) : null, source: credit, licence, status, pivot: person ? 'bottom-centre' : 'centre' };
+    pose: a.pose ?? (person ? (a.label ?? null) : null), style: a.style ?? null, view: a.view ?? null, anchors: a.anchors ?? null, actions: [], planes: a.layers ? a.layers.map(([layer, speed]) => ({ id: layer, depthHint: speed })) : null, source: credit, licence, status, pivot: person ? 'bottom-centre' : 'centre' };
 }
 export const projectCatalog2d = (assets) => Object.entries(assets).map(([id, a]) => describe2d(id, a));
 

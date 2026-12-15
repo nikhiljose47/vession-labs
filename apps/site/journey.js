@@ -10,7 +10,9 @@ import { composeProduction } from './production.mjs';
 import { OBJECT_LOOKS, OBJECT_MOVES, OBJECT_VIEWS, blenderEligibility, fit2D, storyTo2D, keepUnchanged, storyDigests } from './story.mjs';
 import { buildSceneDesignPrompt, buildScenePlanPrompt, capabilityReport, checkSceneDesignReply, checkScenePlanReply, sceneProduction } from './scene3d.mjs';
 import { buildPlanPart, planParts, runFilmJob } from './film.js';
-import { MODES, buildPlanPrompt, checkPlanReply, lessonOf, reviewFacts, sceneNeeds, stalePins, storyPart, workshopDraft } from './sceneroute.mjs';
+import { FIX_CHOICES, MODES, buildPlanPrompt, buildSceneFixPrompt, checkPlanReply, checkSceneFixReply, lessonOf, pinsOf, reviewFacts, sceneNeeds, stalePins, storyPart, workshopDraft } from './sceneroute.mjs';
+import { addCutout, assignPicture, coverage, cutoutAssets, illustratedPlan, pictureAssets, pictureBrief, sanitizeCutouts, sanitizePictures, subjectBrief } from './pictures.mjs';
+import { uploadPhoto } from './editor.js';
 import { ASSETS } from './recipes.mjs';
 import { PURPOSE_CARDS } from './purposes.mjs';
 import { h, toast } from './ui.js';
@@ -37,6 +39,9 @@ export function createJourney(ctx) {
   const id = () => ctx.project().id;
   let rec = loadRecord(id());
   const keep = (patch) => { rec = { ...rec, ...patch }; saveRecord(id(), rec); };
+  const thumbs = new Map();
+  /** A picture the person uploaded, shown through the same token-carrying fetch the editor uses (an <img src> cannot send the token). */
+  const thumb = (p) => { const img = h('img', { alt: `Picture for ${p.label || 'this scene'}`, width: '180' }); const set = (u) => { img.src = u; }; if (thumbs.has(p.sha)) set(thumbs.get(p.sha)); else api(`/api/image-asset?sha=${p.sha}`).then((b) => { const u = URL.createObjectURL(new Blob([b], { type: p.mime })); thumbs.set(p.sha, u); set(u); }, () => { img.alt = 'The picture could not be loaded'; }); return img; };
   const S = { story: null, caps: null, loading: false, view1: rec.storyId ? 'result' : 'question', ex: {}, error: '', objView: 'plan', job: null, prodNote: '' };
   const err = (t) => { S.error = t; ctx.redraw(); };
   const busy = async (fn) => { S.error = ''; S.loading = true; ctx.redraw(); try { await fn(); } catch (e) { S.error = e.message; } finally { S.loading = false; ctx.redraw(); } };
@@ -44,7 +49,7 @@ export function createJourney(ctx) {
   /** Keep the accepted AI reply for debugging (server file under local/). A failure is recorded, never silent, and never blocks the person. */
   const logReply = async (record) => { try { const r = await c35('reply-log', { stage: record.stage, record }); if (!r.ok) throw new Error(r.reason ?? 'not saved'); keep({ replyLog: { ...(rec.replyLog ?? {}), [record.stage]: r.file } }); } catch (e) { keep({ replyLog: { ...(rec.replyLog ?? {}), [record.stage]: `NOT SAVED: ${String(e.message).slice(0, 120)}` } }); } };
   const refresh = async () => { if (!rec.storyId) return; const v = await api(`/api/c35/state?id=${encodeURIComponent(rec.storyId)}`); S.story = v; if (v.execution && v.execution !== rec.route) keep({ route: v.execution }); };
-  const caps = async () => { S.caps ??= await api('/api/c35/capabilities'); return S.caps; };
+  const caps = async () => { S.caps ??= await api('/api/c35/capabilities'); S.approved2d ??= (await api('/api/assets2d').catch(() => ({ assets: {} }))).assets ?? {}; return S.caps; };
   const accepted = () => S.story?.stages?.[1]?.status === 'accepted';
   const errorBox = () => (S.error ? h('p', { class: 'note bad', role: 'alert', text: S.error }) : null);
   const loading = () => (S.loading ? h('p', { class: 'small muted', role: 'status', text: 'Working…' }) : null);
@@ -83,7 +88,7 @@ export function createJourney(ctx) {
     const idea = h('textarea', { id: 'idea', class: 'big', rows: '5', maxlength: '4000', 'aria-label': 'Your idea', placeholder: ctx.purpose.example }); idea.value = form.idea;
     const closeAI = () => { if (S.ex[1] && !S.ex[1].sequence) { S.ex[1] = null; const p = document.getElementById('ai-panel'); if (p) p.hidden = true; } };
     const edited = () => { if (rec.storyId) keep({ form }); else saveDraft(ctx.cat, form); closeAI(); };
-    idea.addEventListener('input', () => { form.idea = idea.value; if (adopted) { adopted = false; form.script = ''; form.lockScript = false; const sc = document.getElementById('script-in'); if (sc) sc.value = ''; } edited(); });
+    idea.addEventListener('input', () => { form.idea = idea.value; const pb = document.getElementById('prepare'); if (pb) pb.textContent = aiLabel(); if (adopted) { adopted = false; form.script = ''; form.lockScript = false; const sc = document.getElementById('script-in'); if (sc) sc.value = ''; } edited(); });
     const field = (label, el) => h('label', {}, label, el);
     const audience = h('input', { type: 'text', id: 'audience', maxlength: '80', value: form.audience, placeholder: 'for example: 10-year-olds, new staff' }); audience.addEventListener('input', () => { form.audience = audience.value; edited(); });
     const length = h('select', { id: 'length' }, LENGTHS.map(([v, t]) => h('option', { value: String(v), text: t, selected: Number(form.seconds) === v })), h('option', { value: 'other', text: 'Other…', selected: !LENGTHS.some(([v]) => v === Number(form.seconds)) }));
@@ -96,7 +101,9 @@ export function createJourney(ctx) {
     const script = h('textarea', { id: 'script-in', rows: '5', maxlength: '12000', 'aria-label': 'Your script (optional)' }); script.value = form.script; script.addEventListener('input', () => { form.script = script.value; edited(); });
     const lock = h('input', { type: 'checkbox', id: 'lock-script', checked: form.lockScript, onchange: (e) => { form.lockScript = e.target.checked; edited(); } });
     const need = () => { if (form.idea.trim().length < 10) { err('Tell us your idea in a sentence or two.'); idea.focus(); return false; } if (!(form.seconds >= 10 && form.seconds <= 1200)) { err('Choose a length between 10 seconds and 20 minutes.'); return false; } return true; };
-    const startAI = () => need() && busy(async () => { await ensureStory(); const r = await c35('prompt', { stage: 1 }); if (!r.ok) throw new Error(r.reason); S.ex[1] = { prompt: r.text, reply: '' }; keep({ form }); });
+    const aiLabel = () => (form.idea.trim() ? `Improve the above “${form.idea.trim().replace(/\s+/g, ' ').slice(0, 24)}” story with AI` : 'Have script/AI prompt ready?');
+    // No idea typed: open the paste box only; the story is created from the pasted answer (placeholder brief), the prompt is rebuilt then.
+    const startAI = () => (!form.idea.trim() ? (S.ex[1] = { prompt: '', reply: '', blank: true }, ctx.redraw()) : need()) && busy(async () => { await ensureStory(); const r = await c35('prompt', { stage: 1 }); if (!r.ok) throw new Error(r.reason); S.ex[1] = { prompt: r.text, reply: '' }; keep({ form }); });
     // After the main button: copy the instructions, paste the whole answer. A complete answer is checked by itself and, if it is good, saved and followed by Stage 2.
     const aiPanel = () => {
       const ex = S.ex[1]; if (!ex || ex.sequence) return null;
@@ -104,6 +111,9 @@ export function createJourney(ctx) {
       const note = h('div', { 'aria-live': 'polite' });
       const reply = h('textarea', { id: 'reply', class: 'mono', rows: '4', maxlength: '400000', 'aria-label': 'Paste the AI’s whole answer here', placeholder: 'Paste the AI’s whole answer here' }); reply.value = ex.reply;
       const submit = () => busy(async () => {
+        // A pasted answer carries the production id, revision and digest of the instructions it answered, so it can only be checked against the story those instructions were copied from. Never start a new story for it.
+        if (ex.blank && !S.story) { ex.diag = [{ code: 'NO_STORY', path: '', message: 'There is no story yet for this answer to belong to. Type your idea, press the AI button, copy the instructions, then paste the answer here.' }]; ex.correction = null; return; }
+        if (ex.blank) { const p0 = await c35('prompt', { stage: 1 }); if (!p0.ok) throw new Error(p0.reason); ex.prompt = p0.text; ex.blank = false; }
         const r = await c35('apply', { stage: 1, text: ex.reply, prompt: ex.prompt });
         if (!r.ok) { ex.diag = r.diagnostics; ex.correction = r.correction; return; }
         ex.diag = null; ex.correction = null; S.story = r.state; S.ex[1] = null; keep({ storySource: 'ai' });
@@ -113,8 +123,8 @@ export function createJourney(ctx) {
       reply.addEventListener('input', () => { ex.reply = reply.value; clearTimeout(ex.timer); if (ex.diag) { ex.diag = null; ex.correction = null; document.querySelector('.ai-panel .note.bad')?.remove(); }
         ex.timer = setTimeout(() => { const t = ex.reply.trim().replace(/^```(?:json)?/i, '').replace(/```$/, '').trim(); if (t.length < 40) return; let whole = false; try { JSON.parse(t); whole = true; } catch { whole = /[}\]]$/.test(t); } if (whole) submit(); }, 600); });
       return h('div', { class: 'ai-panel', id: 'ai-panel' },
-        h('p', { class: 'small', text: 'Copy the instructions into your AI assistant, then paste its whole answer below. We check it for you.' }),
-        h('div', { class: 'row' }, h('button', { class: 'btn', type: 'button', id: 'copy', onclick: () => copy(ex.prompt, note) }, 'Copy AI instructions')), note,
+        h('p', { class: 'small', text: ex.blank ? 'Paste the AI’s whole answer below, for the instructions you copied earlier for this story. We check it for you.' : 'Copy the instructions into your AI assistant, then paste its whole answer below. We check it for you.' }),
+        ex.blank ? null : h('div', { class: 'row' }, h('button', { class: 'btn', type: 'button', id: 'copy', onclick: () => copy(ex.prompt, note) }, 'Copy AI instructions')), note,
         reply,
         S.loading ? h('p', { class: 'small muted', role: 'status', text: 'Checking your answer…' }) : null,
         ex.diag ? h('div', { class: 'note bad', role: 'alert' }, h('p', { text: ex.diag.length === 1 ? 'One thing needs fixing before we can use this answer:' : `${Math.min(ex.diag.length, 6)}${ex.diag.length > 6 ? ' of the first' : ''} things need fixing before we can use this answer:` }),
@@ -124,14 +134,14 @@ export function createJourney(ctx) {
     const hasStory = Boolean(rec.storyId);
     return [h('h1', { id: 'stage-h', text: ctx.cat === 'education' ? 'What would you like to teach?' : 'What would you like to show?' }),
       idea,
-      h('div', { class: 'row small idea-row' }, h('label', { for: 'length', class: 'inline', text: 'Length ' }), length, other, h('button', { class: 'btn link', type: 'button', id: 'try-example', onclick: () => { form.idea = ctx.purpose.example; form.fictional = FICTION.has(ctx.cat); edited(); ctx.redraw(); } }, 'Try an example')),
+      h('div', { class: 'row small idea-row' }, h('label', { for: 'length', class: 'inline', text: 'Length ' }), length, other),
       h('details', { class: 'adv' }, h('summary', { text: 'Options' }), field('Who is it for? ', audience), kind,
         form.fictional ? null : h('div', {}, h('label', { for: 'sources', text: 'Sources you trust (one per line; optional)' }), sources),
         h('label', { for: 'script-in', text: 'Already have a script? Paste it here (optional)' }), script, h('label', { class: 'row small' }, lock, ' Keep my script word for word')),
       errorBox(),
       S.ex[1] && !S.ex[1].sequence ? null : loading(),
       h('div', { class: 'actions' }, h('button', { class: 'btn', type: 'button', id: 'back', onclick: () => ctx.go('/create') }, 'Back'),
-        h('button', { class: 'btn primary', type: 'button', id: 'prepare', disabled: S.loading, onclick: startAI }, 'Develop my story with AI')),
+        h('button', { class: 'btn primary', type: 'button', id: 'prepare', disabled: S.loading, onclick: startAI }, aiLabel())),
       aiPanel(),
       hasStory ? h('p', { class: 'small' }, h('button', { class: 'btn link', type: 'button', id: 'to-story', onclick: () => { S.view1 = 'result'; ctx.redraw(); } }, 'Back to my story')) : null,
       !hasStory && ctx.project().script.trim() ? h('p', { class: 'small' }, h('button', { class: 'btn link', type: 'button', id: 'keep-legacy', onclick: () => ctx.legacy() }, 'Keep my earlier version as it is (illustrated 2D, no structured story)')) : null];
@@ -263,7 +273,7 @@ export function createJourney(ctx) {
     return [...head, h('p', { class: 'note warn', text: S.caps.routes.mechanism.note })];
   }
   /** One AI exchange kept in the page: copy the instructions, paste a complete answer; a complete answer is checked by itself and, if good, applied. */
-  function inlineAI(key, { prompt, check, apply, title }) {
+  function inlineAI(key, { prompt, check, apply, title, onBack }) {
     const ex = S.ex[key] ??= { prompt: prompt(), reply: '' }; const note = h('div', { 'aria-live': 'polite' });
     if (S.saved) return [h('h1', { id: 'stage-h', text: title }), h('div', { class: 'story-ok', role: 'status' }, h('span', { class: 'tick', 'aria-hidden': 'true', text: '✓' }), h('span', { text: 'Saved' }))];
     const reply = h('textarea', { id: 'reply', class: 'mono', rows: '4', maxlength: '60000', 'aria-label': 'Paste the AI’s whole answer here', placeholder: 'Paste the AI’s whole answer here' }); reply.value = ex.reply;
@@ -275,7 +285,7 @@ export function createJourney(ctx) {
       h('div', { class: 'row' }, h('button', { class: 'btn', type: 'button', id: 'copy', onclick: () => copy(ex.prompt, note) }, 'Copy AI instructions')), note, reply,
       ex.errors ? h('div', { class: 'note bad', role: 'alert' }, h('p', { text: 'This answer needs fixing before we can use it:' }), h('ul', { class: 'list' }, ex.errors.slice(0, 6).map((t) => h('li', { text: String(t) }))),
         h('div', { class: 'row' }, h('button', { class: 'btn', type: 'button', id: 'copy-fix', onclick: (e) => copy(fix(), e.target.parentNode) }, 'Copy correction request for my AI'))) : null),
-    errorBox(), h('div', { class: 'actions' }, h('button', { class: 'btn link', type: 'button', id: 'back', onclick: () => { S.ex[key] = null; ctx.redraw(); } }, '← Back'))];
+    errorBox(), h('div', { class: 'actions' }, h('button', { class: 'btn link', type: 'button', id: 'back', onclick: () => { S.ex[key] = null; if (onBack) onBack(); ctx.redraw(); } }, '← Back'))];
   }
   /** Stage 2 of the 3D route: the AI chooses approved assets, lighting and floor from the few that match the story. Shape is a preference of the person. */
   function objectDesign() {
@@ -306,59 +316,126 @@ export function createJourney(ctx) {
   }
 
   // ---------------------------------------------------------------- 2D / 2.5D scene-plan route (P01-P08)
-  const planMode = () => rec.planMode === '2d' ? '2d' : '2.5d';
+  const picturesOn = () => rec.pictureMode === true;
+  /** The assets a plan may use: the approved library plus THIS project's own pictures (never anyone else's hash). */
+  const assetsNow = () => ({ ...ASSETS, ...(S.approved2d ?? {}), ...cutoutAssets(rec.cutouts), ...pictureAssets(rec.pictures) });
+  const planMode = () => (picturesOn() || rec.planMode !== '2d' ? '2.5d' : '2d');
+  /** The shape of the video: the person's choice in Stage 2 (wide or tall), else the Create project's. */
+  const planAspect = () => (rec.sceneAspect === '9:16' || rec.sceneAspect === '16:9' ? rec.sceneAspect : ctx.project().aspect === '9:16' ? '9:16' : '16:9');
   /** Stage 2: what the scene recipes can and cannot show for THIS story. A gap stops the route; a Workshop request can be copied, nothing is substituted. */
   function sceneDesign() {
-    const n = sceneNeeds(S.story);
+    if (!S.caps) { caps().then(() => ctx.redraw()); return [h('p', { role: 'status', text: 'Loading…' })]; }
+    const stills = !!rec.stills, assets = assetsNow(), n = sceneNeeds(S.story, { plainPlaces: !!rec.plainPlaces, assets, stills }), raw = sceneNeeds(S.story, { assets, stills }), placeOnly = raw.gaps.length > 0 && raw.gaps.every((g) => g.kind === 'environment' || g.kind === 'prop');
+    const patch = (change) => { keep({ ...change, plans: null, built: null }); ctx.redraw(); };
+    const cut = sanitizeCutouts(rec.cutouts), setCut = (list) => patch({ cutouts: sanitizeCutouts(list) });
+    const sceneNo = (id) => `Scene ${S.story.scenes.findIndex((x) => x.id === id) + 1}`;
+    const gapRow = (g) => { const file = h('input', { type: 'file', accept: 'image/png,image/jpeg', id: `cut-${(g.subject ?? g.need).replace(/[^a-z0-9]+/gi, '-')}`, 'aria-label': `Picture of ${g.need}` }), note = h('div', { 'aria-live': 'polite' });
+      const add = () => busy(async () => { if (!file.files[0]) throw new Error('Choose a PNG picture first (a transparent background works best).'); const saved = await uploadPhoto(file.files[0], 0, ''); setCut(addCutout(rec.cutouts, { ...saved, subtype: g.subject ?? g.need, kind: 'object', pose: '', label: g.need })); });
+      return h('li', {}, h('strong', { text: `${g.scenes?.length ? `${g.scenes.map((id) => sceneNo(id)).join(', ')} — ` : ''}${g.need}: ` }), g.why, h('div', { class: 'row' },
+        g.kind === 'character' || g.kind === 'prop' ? [file, h('button', { class: 'btn sm', type: 'button', onclick: add }, 'Add picture')] : null,
+        h('button', { class: 'btn sm link', type: 'button', onclick: () => copy(subjectBrief(S.story, g), note) }, 'Copy image instructions')), note); };
+    const cutRow = (p) => h('li', { class: 'pic-row' }, thumb(p), h('span', { text: ` ${p.subtype}` }), h('label', { class: 'row' }, h('input', { type: 'checkbox', checked: p.rights, onchange: (e) => setCut(cut.map((x) => (x.sha === p.sha ? { ...x, rights: e.target.checked } : x))) }), ' I made this picture or may use and share it'),
+      h('label', { class: 'row' }, h('input', { type: 'checkbox', checked: p.confirmed, disabled: !p.rights, onchange: (e) => setCut(cut.map((x) => (x.sha === p.sha ? { ...x, confirmed: e.target.checked } : x))) }), ` This picture really shows a ${p.subtype}`),
+      h('button', { class: 'btn sm link', type: 'button', onclick: () => setCut(cut.filter((x) => x.sha !== p.sha)) }, 'Remove'));
+    const modeChoice = h('fieldset', { class: 'plain', id: 'plan-mode-set' }, h('legend', { text: 'Picture style' }), h('div', { class: 'choices' }, Object.entries(MODES).map(([k, v]) => h('label', {}, h('input', { type: 'radio', name: 'plan-mode', value: k, checked: planMode() === k, disabled: picturesOn(), onchange: () => patch({ planMode: k }) }), h('span', {}, h('strong', { text: v }), h('span', { class: 'small muted', text: k === '2d' ? ' Flat pictures in front of each other.' : ' Separate layers that move by different amounts when the camera moves.' }))))));
     return [h('p', { class: 'lead', text: `${MODES[planMode()]}. ${n.covered.length ? `Covered: ${n.covered.join('; ')}.` : ''}` }),
-      n.gaps.length ? h('div', { class: 'note warn', role: 'alert' }, h('p', { text: 'These parts of your story cannot be shown yet, and nothing will be drawn in their place:' }), h('ul', { class: 'list' }, n.gaps.map((g) => h('li', { text: `${g.need}: ${g.why}` }))),
+      h('fieldset', { class: 'plain', id: 'pic-source' }, h('legend', { text: 'Where do the pictures come from?' }), h('div', { class: 'choices' }, [[false, 'Draw scenes from the library', 'Scenes assembled from drawn places, props, approved pictures and your own cut-out pictures.'], [true, 'Add my own illustrations', 'One picture per scene, made by you or your AI image tool. Vession adds gentle camera moves, fades and captions.']].map(([v, t, hint]) => h('label', {}, h('input', { type: 'radio', name: 'pic-src', value: String(v), checked: picturesOn() === v, onchange: () => { keep({ pictureMode: v, plans: null, built: null }); ctx.redraw(); } }), h('span', {}, h('strong', { text: t }), h('span', { class: 'small muted', text: ` ${hint}` })))))),
+      modeChoice,
+      h('fieldset', { class: 'plain', id: 'shape-set' }, h('legend', { text: 'Shape' }), h('div', { class: 'choices' }, [['16:9', 'Wide'], ['9:16', 'Tall']].map(([v, t]) => h('label', {}, h('input', { type: 'radio', name: 'scene-shape', value: v, checked: planAspect() === v, onchange: () => patch({ sceneAspect: v }) }), h('span', { text: t }))))),
+      !picturesOn() && (raw.gaps.some((g) => g.kind === 'action') || n.notes.length) ? h('label', { class: 'row', id: 'stills' }, h('input', { type: 'checkbox', checked: stills, onchange: (e) => patch({ stills: e.target.checked }) }), ' Show actions Vession cannot animate as pictures (shown as a picture, not continuous animation)') : null,
+      n.notes.length && !picturesOn() ? h('ul', { class: 'list small' }, n.notes.map((t) => h('li', { text: t }))) : null,
+      !picturesOn() && placeOnly ? h('label', { class: 'row', id: 'plain-places' }, h('input', { type: 'checkbox', checked: !!rec.plainPlaces, onchange: (e) => patch({ plainPlaces: e.target.checked }) }), ` Draw these with simple original shapes on a plain background: ${raw.gaps.map((g) => g.need).join('; ')}. Nothing else is shown in their place.`) : null,
+      !picturesOn() && n.gaps.length ? h('div', { class: 'note warn', role: 'alert', id: 'gaps' }, h('p', { text: 'These parts of your story still need something. Nothing is drawn in their place:' }),
+        h('ul', { class: 'list' }, n.gaps.map(gapRow)),
         h('button', { class: 'btn', type: 'button', id: 'copy-request', onclick: (e) => copy(JSON.stringify(workshopDraft(S.story, n.gaps), null, 1), e.target.parentNode) }, 'Copy a Workshop request (a draft; nothing is sent)')) : null,
-      h('details', { class: 'adv' }, h('summary', { text: 'Fine controls' }), h('label', { class: 'row' }, 'Picture ', h('select', { id: 'plan-mode', onchange: (e) => { keep({ planMode: e.target.value, plans: null, built: null }); ctx.redraw(); } },
-        Object.entries(MODES).map(([k, v]) => h('option', { value: k, selected: planMode() === k }, v))))),
-      errorBox(), h('div', { class: 'actions' }, h('button', { class: 'btn link', type: 'button', id: 'back', onclick: () => ctx.goStage(1) }, '← Back'),
-        h('button', { class: 'btn primary', type: 'button', id: 'use-scene', disabled: n.gaps.length > 0, onclick: () => { keep({ design: { confirmed: S.story.revision }, plans: null, built: null }); ctx.goStage(3); } }, 'Continue →'))];
+      cut.length && !picturesOn() ? h('div', {}, h('h3', { class: 'mini', text: 'Your pictures (this video only)' }), h('ul', { class: 'list' }, cut.map(cutRow))) : null,
+      errorBox(), loading(), h('div', { class: 'actions' }, h('button', { class: 'btn link', type: 'button', id: 'back', onclick: () => ctx.goStage(1) }, '← Back'),
+        h('button', { class: 'btn primary', type: 'button', id: 'use-scene', disabled: !picturesOn() && n.gaps.length > 0, onclick: () => { keep({ design: { confirmed: S.story.revision }, plans: null, built: null }); ctx.goStage(3); } }, 'Continue →'))];
   }
   /** One plan per part of the story (a story over 240 s is planned part by part, each part told what came before). Pins tie each plan to the exact pictures it used. */
   const sceneParts = () => (S.story.seconds > 240 ? planParts({ ...storyForAdapters(), sequences: S.story.sequences }) : [{ id: 'p01', label: 'The whole video', sceneIds: S.story.scenes.map((x) => x.id) }]);
-  const planOk = (e) => e && e.storyRevision === S.story.revision && e.mode === planMode() && stalePins(e.pins, ASSETS).length === 0;
+  const planOk = (e) => e && e.storyRevision === S.story.revision && e.mode === planMode() && e.plan?.aspect === planAspect() && stalePins(e.pins, assetsNow()).length === 0;
   const plansNow = () => sceneParts().map((p) => ({ part: p, e: rec.plans?.[p.id] }));
   const sceneDigest = () => JSON.stringify([plansNow().map((x) => x.e?.plan), S.story.revision]);
+  /** Stage 3 with the person's own pictures: one picture per scene, rights and "this shows the scene" stated by the person; nothing is substituted for a missing one. */
+  function pictureScenes() {
+    const story = S.story, asp = planAspect(), cov = coverage(story, rec.pictures), list = sanitizePictures(rec.pictures);
+    const patch = (sceneId, change) => { keep({ pictures: sanitizePictures(list.map((p) => (p.scene === sceneId ? { ...p, ...change } : p))), plans: null, built: null }); ctx.redraw(); };
+    const rows = cov.rows.map((r, i) => {
+      const p = list.find((x) => x.scene === r.sceneId), file = h('input', { type: 'file', accept: 'image/png,image/jpeg', id: `pic-file-${r.sceneId}`, 'aria-label': `Picture for scene ${i + 1}` }), note = h('div', { 'aria-live': 'polite' });
+      const add = () => busy(async () => { if (!file.files[0]) throw new Error('Choose a PNG or JPEG first.'); const saved = await uploadPhoto(file.files[0], asp === '9:16' ? 9 / 16 : 16 / 9, ''); keep({ pictures: assignPicture(rec.pictures, r.sceneId, { ...saved, label: `Scene ${i + 1}`, rights: false }), plans: null, built: null }); });
+      const state = { missing: 'Needs a picture', 'no-rights': 'Say that you may use this picture', unconfirmed: 'Confirm that it shows this scene', covered: 'Ready' }[r.status];
+      return h('li', { class: 'pic-row', id: `pic-${r.sceneId}` }, h('p', {}, h('strong', { text: `Scene ${i + 1} (${r.seconds} s): ` }), r.purpose), p ? thumb(p) : null,
+        h('p', { class: r.status === 'covered' ? 'small ok' : 'small warn', role: 'status', text: state }),
+        h('div', { class: 'row' }, file, h('button', { class: 'btn sm', type: 'button', onclick: add }, p ? 'Replace picture' : 'Add picture'), h('button', { class: 'btn sm link', type: 'button', onclick: () => copy(pictureBrief(story, r.sceneId, { aspect: asp }), note) }, 'Copy a brief for my AI image tool')), note,
+        p ? h('div', {}, h('label', { class: 'row' }, 'Credit and licence ', h('input', { type: 'text', maxlength: '160', value: p.credit, onchange: (e) => patch(r.sceneId, { credit: e.target.value }) })),
+          h('label', { class: 'row' }, h('input', { type: 'checkbox', checked: p.rights, onchange: (e) => patch(r.sceneId, { rights: e.target.checked }) }), ' I made this picture or may use and share it'),
+          h('label', { class: 'row' }, h('input', { type: 'checkbox', checked: p.confirmed, disabled: !p.rights, onchange: (e) => patch(r.sceneId, { confirmed: e.target.checked }) }), ' This picture shows what this scene needs')) : null);
+    });
+    const make = () => busy(async () => { const plans = {}; for (const part of sceneParts()) { const out = illustratedPlan(storyPart(story, part.sceneIds), rec.pictures, { aspect: asp, narration: !!rec.narr }); if (!out.ok) throw new Error(out.errors.slice(0, 3).join(' ')); plans[part.id] = { plan: { ...out.plan, id: `${out.plan.id}-${part.id}`.slice(0, 38) }, pins: pinsOf(out.plan, assetsNow()), storyRevision: story.revision, mode: planMode(), source: 'pictures' }; } keep({ plans, built: null }); });
+    return [h('h1', { id: 'stage-h', text: 'Add a picture for each scene' }), h('p', { class: 'small', text: `${cov.covered} of ${cov.total} scenes ready. Each picture needs the right shape (${asp === '9:16' ? 'tall' : 'wide'}); we crop to fit. Vession adds the camera moves, fades and captions.` }),
+      h('label', { class: 'row' }, h('input', { type: 'checkbox', id: 'narr-pic', checked: !!rec.narr, onchange: (e) => keep({ narr: e.target.checked, plans: null, built: null }) }), ' Add captions and narration cues from my story'),
+      h('ol', { class: 'list' }, rows), errorBox(), h('div', { class: 'actions' }, h('button', { class: 'btn link', type: 'button', id: 'back', onclick: () => ctx.goStage(2) }, '← Back'), h('button', { class: 'btn primary', type: 'button', id: 'use-pictures', disabled: !cov.ready, onclick: make }, 'Use these pictures →'))];
+  }
   function sceneScenes() {
     if (!S.caps) { caps().then(() => ctx.redraw()); return [h('p', { role: 'status', text: 'Loading…' })]; }
+    if (picturesOn() && plansNow().some((x) => !planOk(x.e))) return pictureScenes();
     const story = S.story, mode = planMode(), todo = plansNow().find((x) => !planOk(x.e)), all = plansNow();
     if (todo) {
       const i = all.indexOf(todo), carry = all.slice(0, i).map((x) => `${x.part.label}: ${x.e.plan.scenes.map((q) => q.id).join(', ')}`).join('\n');
       return [...(all.length > 1 ? [h('p', { class: 'small', text: `Part ${i + 1} of ${all.length}: ${todo.part.label}` })] : []),
         h('details', { class: 'adv' }, h('summary', { text: 'Fine controls' }), h('label', { class: 'row' }, h('input', { type: 'checkbox', id: 'narr', checked: !!rec.narr, onchange: (e) => { keep({ narr: e.target.checked }); S.ex['scene-' + todo.part.id] = null; ctx.redraw(); } }), ' Plan narration cues from the story words (recordings are added separately)')),
-        ...inlineAI('scene-' + todo.part.id, { title: 'Plan your scenes', prompt: () => buildPlanPrompt(storyPart(story, todo.part.sceneIds), mode, { outline: carry, narration: !!rec.narr, assets: ASSETS }), check: (t) => checkPlanReply(storyPart(story, todo.part.sceneIds), mode, t, { assets: ASSETS }),
+        ...inlineAI('scene-' + todo.part.id, { title: 'Plan your scenes', prompt: () => buildPlanPrompt(storyPart(story, todo.part.sceneIds), mode, { outline: carry, narration: !!rec.narr, assets: assetsNow(), plainPlaces: !!rec.plainPlaces, matches: sceneNeeds(S.story, { plainPlaces: !!rec.plainPlaces, assets: assetsNow(), stills: !!rec.stills }).matches, needs: sceneNeeds(S.story, { plainPlaces: !!rec.plainPlaces, assets: assetsNow(), stills: !!rec.stills }), aspect: planAspect() }), check: (t) => checkPlanReply(storyPart(story, todo.part.sceneIds), mode, t, { assets: assetsNow(), aspect: planAspect() }),
           apply: (r) => { keep({ plans: { ...(rec.plans ?? {}), [todo.part.id]: { plan: r.plan, pins: r.pins, storyRevision: story.revision, mode, source: 'ai' } }, built: null }); logReply(r.record); ctx.redraw(); } })];
     }
     return [h('h1', { id: 'stage-h', text: 'Your scenes' }), h('p', { class: 'small', text: `${all.length} part${all.length > 1 ? 's' : ''}, ${all.reduce((n, x) => n + x.e.plan.scenes.length, 0)} scenes, ${all.reduce((n, x) => n + x.e.plan.durationFrames / 30, 0)} s.` }), errorBox(), loading(),
-      h('div', { class: 'actions' }, h('button', { class: 'btn link', type: 'button', id: 'back', onclick: () => ctx.goStage(2) }, '← Back'), h('button', { class: 'btn', type: 'button', id: 'again', onclick: () => { keep({ plans: null, built: null }); ctx.redraw(); } }, 'Paste different plans'),
+      h('div', { class: 'actions' }, h('button', { class: 'btn link', type: 'button', id: 'back', onclick: () => ctx.goStage(2) }, '← Back'), h('button', { class: 'btn', type: 'button', id: 'again', onclick: () => { keep({ plans: null, built: null }); ctx.redraw(); } }, picturesOn() ? 'Change my pictures' : 'Paste different plans'),
         h('button', { class: 'btn primary', type: 'button', id: 'use-scene-plan', onclick: () => busy(async () => { await buildScene(); ctx.goStage(4); }) }, 'Make my preview →'))];
   }
   /** Plans -> the one existing lowering step -> compile, one lesson per part. Stored with a digest of what it came from, so a changed plan, story or picture is never shown as current. */
   async function buildScene() {
     const parts = [];
-    for (const { part, e } of plansNow()) { const lesson = lessonOf(e.plan, ASSETS), made = await buildPlanPart(lesson); parts.push({ id: part.id, label: part.label, ref: made.ref, seconds: made.seconds, carry: { enter: {}, exit: {} } }); }
+    for (const { part, e } of plansNow()) { const lesson = lessonOf(e.plan, assetsNow()), made = await buildPlanPart(lesson); parts.push({ id: part.id, label: part.label, ref: made.ref, seconds: made.seconds, carry: { enter: {}, exit: {} } }); }
     S.bytes = new Uint8Array(await api(`/api/output?ref=${encodeURIComponent(parts[0].ref)}&kind=ves`));
     keep({ built: { ref: parts[0].ref, parts, digest: sceneDigest(), seconds: parts.reduce((n, x) => n + x.seconds, 0) } });
   }
+  /** Review: a stepper of the scenes with their times, and "Improve this scene": the correction replaces ONE scene of the accepted plan; every other scene is kept as it is. */
+  function sceneFixPage() {
+    const f = S.fixScene, owner = plansNow().find((x) => x.e?.plan.scenes.some((q) => q.id === f.id)); if (!owner) { S.fixScene = null; return null; }
+    const assets = assetsNow(), needs = sceneNeeds(S.story, { plainPlaces: !!rec.plainPlaces, assets, stills: !!rec.stills }), plan = owner.e.plan;
+    return inlineAI('fix-' + f.id, { title: `Improve scene ${plan.scenes.findIndex((q) => q.id === f.id) + 1}`, onBack: () => { S.fixScene = null; },
+      prompt: () => buildSceneFixPrompt(S.story, plan, f.id, f.choice, f.note, { assets, needs }), check: (t) => checkSceneFixReply(S.story, plan, f.id, t, { assets }),
+      apply: (r) => { keep({ plans: { ...(rec.plans ?? {}), [owner.part.id]: { ...owner.e, plan: r.plan, pins: r.pins, source: 'ai-scene-fix' } }, built: null }); S.fixed = { id: f.id, changed: r.changed, unchanged: r.unchanged, text: r.summary }; S.fixScene = null; ctx.redraw(); } });
+  }
+  function sceneFixer() {
+    const rows = plansNow().flatMap(({ part, e }) => (e?.plan.scenes ?? []).map((sc) => ({ part, sc }))), f = S.fixScene, secs = (n) => `${Math.floor(n / 60)}:${String(Math.round(n % 60)).padStart(2, '0')}`;
+    const purpose = (id) => S.story.scenes.find((x) => x.id === id)?.purpose ?? '';
+    return h('details', { class: 'adv', id: 'improve', open: !!S.fixed }, h('summary', { text: 'Improve this scene' }),
+      S.fixed ? h('p', { class: 'note ok', role: 'status', text: `${S.fixed.text} Make the preview again to see it. Your earlier video file is kept until a new one is made.` }) : null,
+      h('ol', { class: 'scene-list' }, rows.map(({ sc }, i) => h('li', {}, `Scene ${i + 1} · ${secs(sc.start / 30)}–${secs(sc.end / 30)} · ${purpose(sc.id).slice(0, 70)} `,
+        h('button', { class: 'btn sm', type: 'button', id: `fix-${sc.id}`, onclick: () => { S.fixed = null; S.fixScene = { id: sc.id, choice: f?.id === sc.id ? f.choice : 'object', note: '', open: true }; ctx.redraw(); } }, 'Improve this scene')))),
+      f?.open ? h('div', { class: 'ai-panel', id: 'fix-panel' }, h('label', { class: 'row' }, 'What is wrong? ', h('select', { id: 'fix-choice', onchange: (e) => { f.choice = e.target.value; } }, Object.entries(FIX_CHOICES).map(([k, v]) => h('option', { value: k, selected: f.choice === k }, v)))),
+        h('label', {}, 'Say what should change (optional)', h('textarea', { id: 'fix-note', rows: '2', maxlength: '400', oninput: (e) => { f.note = e.target.value; } })),
+        h('div', { class: 'row' }, h('button', { class: 'btn primary', type: 'button', id: 'fix-go', onclick: () => { f.go = true; S.ex['fix-' + f.id] = null; ctx.redraw(); } }, 'Prepare AI instructions for this scene'),
+          h('button', { class: 'btn sm link', type: 'button', id: 'fix-request', onclick: (e) => copy(JSON.stringify(workshopDraft(S.story, [{ kind: 'recipe-or-picture', need: `Scene ${f.id}: ${FIX_CHOICES[f.choice]} ${f.note}`.slice(0, 160), why: 'A reusable picture or component may be missing or faulty.' }]), null, 1), e.target.parentNode) }, 'Copy a Workshop request (a draft; nothing is sent)'))) : null,
+      h('p', { class: 'small muted', text: 'Only the chosen scene is replaced; the other scenes are not changed. Exporting still makes the whole video (or the smallest existing part of a long film again), so a changed scene is not cached on its own.' }));
+  }
   function sceneReview() {
     if (!S.caps) { caps().then(() => ctx.redraw()); return [h('p', { role: 'status', text: 'Loading…' })]; }
+    if (S.fixScene?.go) { const page = sceneFixPage(); if (page) return page; }
     const cur = rec.built && rec.built.digest === sceneDigest() && plansNow().every((x) => planOk(x.e));
-    if (!cur) return [h('h1', { id: 'stage-h', text: 'Are you happy with your video?' }), h('p', { class: 'note warn', text: rec.built ? 'Your plan, story or a picture changed since the last preview. Make the preview again (or plan again).' : 'There is no preview yet.' }), errorBox(), loading(),
+    if (!cur) return [h('h1', { id: 'stage-h', text: 'Are you happy with your video?' }), h('p', { class: 'note warn', text: rec.built ? 'Your plan, story or a picture changed since the last preview. Make the preview again (or plan again).' : 'There is no preview yet.' }), plansNow().every((x) => x.e) ? sceneFixer() : null, errorBox(), loading(),
       h('div', { class: 'actions' }, h('button', { class: 'btn', type: 'button', id: 'back', onclick: () => ctx.goStage(3) }, 'Back'), h('button', { class: 'btn primary', type: 'button', id: 'rebuild', disabled: !plansNow().every((x) => planOk(x.e)), onclick: () => busy(buildScene) }, 'Make my preview'))];
     const host = h('div', { class: 'player-host', role: 'region', 'aria-label': 'Video preview' }), out = h('div', { role: 'status', 'aria-live': 'polite' }), many = rec.built.parts.length > 1;
     (async () => { try { const bytes = S.bytes ?? new Uint8Array(await api(`/api/output?ref=${encodeURIComponent(rec.built.ref)}&kind=ves`)); S.bytes = bytes; await playBytes(host, bytes, {}); } catch (e) { host.replaceChildren(h('p', { class: 'note bad', text: `The preview could not be shown: ${e.message}` })); } })();
     const planned = plansNow().reduce((n, x) => n + x.e.plan.durationFrames / 30, 0), facts = reviewFacts({ requestedSeconds: S.story.brief?.requestedSeconds ?? null, story: S.story, plan: { durationFrames: planned * 30 }, renderedSeconds: rec.built.seconds }), ex = rec.exported, exCurrent = ex && ex.digest === rec.built.digest;
     const exportRun = (redo = []) => busy(async () => {
-      const digest = rec.built.digest, settings = { resolution: '720p', aspect: '16:9', fps: '30', preset: 'preview' };
+      const digest = rec.built.digest, settings = { resolution: '720p', aspect: planAspect(), fps: '30', preset: 'preview' };
       if (many) {
         const r = await runFilmJob({ story: S.story, built: rec.built.parts, settings, redo, on: (p) => { out.textContent = p.text ?? ''; } });
         if (!r.ok) throw new Error(r.error); keep({ exported: { file: r.file, digest, parts: r.parts } }); return;
       }
-      let j = await api('/api/run', { action: 'export-video', ref: rec.built.ref, resolution: '720p', aspect: '16:9', fps: 30 });
+      let j = await api('/api/run', { action: 'export-video', ref: rec.built.ref, resolution: '720p', aspect: planAspect(), fps: 30 });
       while (j.status === 'running') { await wait(1500); j = await api(`/api/job?id=${encodeURIComponent(j.id)}`); out.textContent = String(j.output ?? '').trim().split('\n').pop() ?? ''; }
       if (j.exitCode !== 0 || !j.file) throw new Error(`The video could not be made. ${String(j.output).split('\n').filter((l) => /REFUSED|FAILED|rror/.test(l)).pop() ?? ''}`);
       keep({ exported: { file: j.file, digest } });
@@ -367,7 +444,7 @@ export function createJourney(ctx) {
       h('button', { class: 'btn sm', type: 'button', id: `replan-${p.id}`, onclick: () => { const next = { ...rec.plans }; delete next[p.id]; keep({ plans: next, built: null, exported: null }); S.ex['scene-' + p.id] = null; ctx.goStage(3); } }, 'Plan this part again'),
       many && ex?.parts ? h('button', { class: 'btn sm', type: 'button', id: `redo-${p.id}`, onclick: () => exportRun([p.id]) }, 'Make this part again') : null)))); };
     return [h('h1', { id: 'stage-h', text: 'Are you happy with your video?' }), host, many ? h('p', { class: 'small', text: 'The preview shows part 1; the finished film joins every part.' }) : null,
-      h('p', { class: 'small', text: `Length: requested ${facts.requestedSeconds ?? 'not given'}${facts.requestedSeconds ? ' s' : ''} · approved story ${facts.approvedSeconds} s · planned ${facts.plannedSeconds} s · parts built ${facts.renderedSeconds} s. Plan source: ${facts.promptSource}. ${MODES[planMode()]}.` }), edit(),
+      h('p', { class: 'small', text: `Length: requested ${facts.requestedSeconds ?? 'not given'}${facts.requestedSeconds ? ' s' : ''} · approved story ${facts.approvedSeconds} s · planned ${facts.plannedSeconds} s · parts built ${facts.renderedSeconds} s. Plan source: ${facts.promptSource}. ${MODES[planMode()]}.` }), sceneFixer(), edit(),
       errorBox(), loading(), out, ex ? h('p', { class: exCurrent ? 'note ok' : 'note warn', text: exCurrent ? `Your video is ready: ${ex.file}` : 'Your last video is out of date. Make it again; the old file is not offered as current.' }) : null,
       exCurrent ? h('button', { class: 'btn', type: 'button', id: 'download', onclick: async () => { const bytes = await api(`/api/video?name=${encodeURIComponent(ex.file)}`); const a = h('a', { href: URL.createObjectURL(new Blob([bytes], { type: 'video/mp4' })), download: ex.file }); document.body.append(a); a.click(); a.remove(); } }, 'Download video') : null,
       h('div', { class: 'actions' }, h('button', { class: 'btn', type: 'button', id: 'back', onclick: () => ctx.goStage(3) }, 'Back'), h('button', { class: 'btn primary', type: 'button', id: 'export', onclick: () => exportRun() }, many ? 'Make my film' : 'Make my video'))];

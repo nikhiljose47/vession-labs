@@ -12,7 +12,7 @@ import { valueAt } from './motion.mjs';
 import { expandPlan, EXPANDER_CAPABILITIES } from './expand.mjs';
 
 export const SCENE_PLAN_VERSION = 1;
-export const SCENE_LIMITS = Object.freeze({ scenes: 60, objects: 40, tracks: 240, keys: 120, points: 32, text: 300, fpsMin: 24, fpsMax: 60, sceneMinMs: 2000, sceneMaxMs: 30_000, totalMaxMs: 300_000, coordMin: -0.5, coordMax: 1.5, sizeMax: 2 });
+export const SCENE_LIMITS = Object.freeze({ scenes: 60, objects: 120, tracks: 600, keys: 120, points: 32, text: 300, fpsMin: 24, fpsMax: 60, sceneMinMs: 2000, sceneMaxMs: 30_000, totalMaxMs: 300_000, coordMin: -0.5, coordMax: 1.5, sizeMax: 2 });
 const SLUG = /^[a-z][a-z0-9-]{0,38}$/, HEX = /^#[0-9a-fA-F]{6}$/;
 const finite = (v) => typeof v === 'number' && Number.isFinite(v);
 const clean = (v, n) => String(v ?? '').replace(/[<>]/g, '').replace(/\s+/g, ' ').trim().slice(0, n);
@@ -175,7 +175,7 @@ export function planToLesson(plan0, { assets = {} } = {}) {
   const plan = expandPlan(plan0, { assets }).plan, [W, H] = viewOf(plan.aspect), fps = plan.fps, used = new Set(), credits = new Set();
   const px = (nx, nw, ax) => nx * W - ax * nw * W, py = (ny, nh, ay) => ny * H - ay * nh * H;
   const lessonScenes = plan.scenes.map((sc) => {
-    const ticks = ticksOf(sc.end - sc.start, fps), T = (frame) => Math.round(ticksOf(frame - sc.start, fps)), events = [];
+    const ticks = ticksOf(sc.end - sc.start, fps), T = (frame) => Math.min(Math.max(0, ticks - 1), Math.round(ticksOf(frame - sc.start, fps))), events = []; // a key on the last frame lands on the last whole tick, never past the scene
     const ADD = (id, kind, geom, style) => events.push({ tick: 0, op: 'ADD', id, kind, geom, style });
     ADD('bg', 'rect', [0, 0, W, H, 0], { fill: sc.background ?? '#FFFFFF', color: sc.background ?? '#FFFFFF', width: 1 });
     const ordered = sc.objects.map((o, i) => ({ o, i })).sort((a, b) => (a.o.depth ?? 0.5) - (b.o.depth ?? 0.5) || a.i - b.i || (a.o.id < b.o.id ? -1 : 1)).map((x) => x.o);

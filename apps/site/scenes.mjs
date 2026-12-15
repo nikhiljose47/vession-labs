@@ -35,14 +35,14 @@ const UNSUPPORTED = Object.freeze([
   { id: 'group', reason: 'No grouped transform path in this adapter; give each object its own track.' },
   { id: 'actor', reason: 'Approved rigs, poses and actions arrive with P04; the layered "walker" recipe is a simple original figure only.' },
   { id: 'general-equation', reason: 'No LaTeX. The equation recipe accepts a small typed grammar (plain text, one fraction, short superscripts and subscripts).' },
-  { id: 'audio-cues', reason: 'Only audio.mode "none" is connected (P07).' },
-  { id: 'transitions', reason: 'Hard cuts only until P06.' },
+  { id: 'per-cue-gain-speed', reason: 'A lesson stores no cue gain or speed; loudness is normalised per recording on import, and a recording longer than its slot is reported, never sped up or trimmed.' },
+  { id: 'cross-dissolve', reason: 'Fade and wipe through a colour exist (scene.transition); a two-frame cross-dissolve is not connected.' },
   { id: 'camera-rotation-or-perspective', reason: '2.5D is pan and bounded zoom of flat planes; no rotation around objects, depth blur or view synthesis.' },
 ]);
 
 /** What this adapter can really do, derived from the consumer tables above (the integrator mounts this in the capability endpoint). */
 export function sceneCapabilities({ assets = {} } = {}) {
-  return { version: SCENE_PLAN_VERSION, mode: '2d', modes: ['2d', '2.5d'], ...EXPANDER_CAPABILITIES(), clock: { fps: [SCENE_LIMITS.fpsMin, SCENE_LIMITS.fpsMax], nativeTickMs: 100, rule: 'scene lengths must be a whole number of 100 ms ticks; keyframes snap to the nearest tick' },
+  return { version: SCENE_PLAN_VERSION, mode: '2d', modes: ['2d', '2.5d'], audio: { modes: ['none', 'narration'], cueFields: [...CUE_FIELDS], rule: 'a cue is a frame window (the slot); recordings are imported with the existing audio import and must fit the slot; captions come from the cue text; music is a local file chosen at export with stated rights' }, ...EXPANDER_CAPABILITIES(), clock: { fps: [SCENE_LIMITS.fpsMin, SCENE_LIMITS.fpsMax], nativeTickMs: 100, rule: 'scene lengths must be a whole number of 100 ms ticks; keyframes snap to the nearest tick' },
     objects: Object.fromEntries(Object.entries(OBJECT_TYPES).map(([k, v]) => [k, [...COMMON, ...v.required, ...v.optional]])), properties: Object.keys(TRACK_PROPS), interpolation: [...INTERPOLATIONS],
     limits: { ...SCENE_LIMITS }, imageAssets: Object.keys(assets).length, unsupported: UNSUPPORTED.map((u) => ({ ...u })), status: 'partial' };
 }
@@ -63,7 +63,7 @@ export function checkScenePlan(plan0, { assets = {} } = {}) {
   if (!viewOf(plan.aspect)) bad(null, null, 'aspect', FORMATS.map((f) => f.id).join(' | '), plan.aspect, 'Choose one listed aspect.');
   if (!Number.isInteger(plan.fps) || plan.fps < SCENE_LIMITS.fpsMin || plan.fps > SCENE_LIMITS.fpsMax) bad(null, null, 'fps', `integer ${SCENE_LIMITS.fpsMin}-${SCENE_LIMITS.fpsMax}`, plan.fps, 'Use 24, 30 or 60.');
   if (!Number.isInteger(plan.durationFrames) || plan.durationFrames < 1) bad(null, null, 'durationFrames', 'positive integer', plan.durationFrames, 'Give the exact total frames.');
-  if (plan.audio?.mode !== 'none') bad(null, null, 'audio.mode', '"none"', plan.audio?.mode, 'Audio cues are not connected yet (P07); use { "mode": "none" } for a silent video.');
+  if (plan.audio?.mode !== 'none' && plan.audio?.mode !== 'narration') bad(null, null, 'audio.mode', '"none" | "narration"', plan.audio?.mode, 'Use { "mode": "none" } for a silent video or { "mode": "narration", "cues": [...] } for narration cues.');
   if (plan.id !== undefined && !SLUG.test(plan.id ?? '')) bad(null, null, 'id', 'lowercase slug', plan.id, 'Use letters, digits and hyphens.');
   const fps = plan.fps, scenes = Array.isArray(plan.scenes) ? plan.scenes : [];
   if (!scenes.length || scenes.length > SCENE_LIMITS.scenes) bad(null, null, 'scenes', `1-${SCENE_LIMITS.scenes} scenes`, scenes.length, 'Add or remove scenes.');
@@ -136,9 +136,34 @@ export function checkScenePlan(plan0, { assets = {} } = {}) {
       if (tx && ty && (tx.interpolation ?? 'linear') === 'ease-in-out' && JSON.stringify(tx.keys?.map((k) => k.frame)) !== JSON.stringify(ty.keys?.map((k) => k.frame))) bad(sid, o.id, 'keys', 'identical key frames for x and y when easing', 'different', 'Use the same frames for x and y, or use linear.');
     }
   });
+  if (plan.audio?.mode === 'narration') checkNarrationCues(plan, scenes, bad);
   if (Number.isInteger(plan.durationFrames) && scenes.length && expectStart !== plan.durationFrames) bad(null, null, 'durationFrames', `the last scene's end (${expectStart})`, plan.durationFrames, 'The scenes must cover the whole duration exactly; nothing is padded or dropped.');
   if (Number.isInteger(plan.durationFrames) && Number.isInteger(fps) && (plan.durationFrames * 1000) / fps > SCENE_LIMITS.totalMaxMs) bad(null, null, 'durationFrames', `at most ${SCENE_LIMITS.totalMaxMs / 1000} s`, `${(plan.durationFrames / fps).toFixed(1)} s`, 'Plan a part of up to 300 s; long films are assembled from parts.');
   return { ok: errors.length === 0, errors };
+}
+const CUE_FIELDS = ['id', 'scene', 'start', 'end', 'text', 'source'];
+/** Narration cues: each names its scene and a frame window inside it; the window is the slot a recording must fit. Nothing is padded or trimmed. */
+function checkNarrationCues(plan, scenes, bad) {
+  const cues = plan.audio.cues, fps = plan.fps;
+  for (const k of Object.keys(plan.audio)) if (!['mode', 'cues', 'music'].includes(k)) bad(null, null, `audio.${k}`, 'mode | cues | music', 'unknown field', 'Remove the field.');
+  if (plan.audio.music !== undefined) {
+    const m = plan.audio.music;
+    if (!m || typeof m !== 'object' || Object.keys(m).some((k) => !['name', 'gainDb', 'duckDb', 'rights'].includes(k)) || typeof m.rights !== 'string' || m.rights.trim().length < 8 || !(m.gainDb >= -40 && m.gainDb <= 0) || !(m.duckDb >= 0 && m.duckDb <= 24)) bad(null, null, 'audio.music', '{ name, gainDb -40..0, duckDb 0..24, rights: who owns it and the licence }', JSON.stringify(m)?.slice(0, 60), 'Music is a local file chosen at export; state its rights.');
+  }
+  if (!Array.isArray(cues) || !cues.length || cues.length > 60) { bad(null, null, 'audio.cues', '1-60 cues', Array.isArray(cues) ? cues.length : typeof cues, 'Add or remove cues.'); return; }
+  const ids = new Set(), byScene = new Map();
+  cues.forEach((c, i) => {
+    const cid = c?.id ?? `#${i + 1}`;
+    for (const k of Object.keys(c ?? {})) if (!CUE_FIELDS.includes(k)) bad(null, cid, k, CUE_FIELDS.join(' | '), 'unknown field', 'Remove the field; per-cue gain and speed are not stored in a lesson.');
+    if (!SLUG.test(c?.id ?? '') || ids.has(c.id)) { bad(null, cid, 'id', 'unique lowercase slug', c?.id, 'Give every cue its own id.'); return; } ids.add(c.id);
+    const sc = scenes.find((x) => x?.id === c.scene);
+    if (!sc) { bad(null, cid, 'scene', 'an existing scene id', c.scene, 'Name the scene the cue belongs to.'); return; }
+    if (typeof c.text !== 'string' || !c.text.trim() || c.text.length > 400 || /[<>]/.test(c.text)) bad(sc.id, cid, 'text', '1-400 characters, no < or >', typeof c.text === 'string' ? c.text.length : typeof c.text, 'Shorten or fix the text.');
+    if (c.source !== undefined && c.source !== 'recording' && c.source !== 'text-only') bad(sc.id, cid, 'source', 'recording | text-only', c.source, 'A cue is either a recording to import or caption text only.');
+    if (!Number.isInteger(c.start) || !Number.isInteger(c.end) || c.start < sc.start || c.end > sc.end || c.end <= c.start) { bad(sc.id, cid, 'start/end', `integers inside [${sc.start},${sc.end}), end > start`, `${c.start}..${c.end}`, 'Keep the cue inside its scene.'); return; }
+    if (!Number.isInteger(ticksOf(c.start - sc.start, fps)) || !Number.isInteger(ticksOf(c.end - c.start, fps))) bad(sc.id, cid, 'start/end', 'whole 100 ms ticks', `${c.start}..${c.end}`, 'Move the cue to a whole tick; it is never rounded.');
+    const list = byScene.get(sc.id) ?? []; for (const o of list) if (c.start < o.end && o.start < c.end) bad(sc.id, cid, 'start/end', `no overlap with cue ${o.id}`, `${c.start}..${c.end}`, 'Narration cues in one scene must not overlap.'); list.push(c); byScene.set(sc.id, list);
+  });
 }
 function gcd(a, b) { return b ? gcd(b, a % b) : a; }
 const textPx = (o, view) => (view ? Math.floor(Math.min(o.h * view[1] * 0.72, (o.w * view[0] * 1.92) / Math.max(1, o.text.length))) : 0);
@@ -212,6 +237,7 @@ export function planToLesson(plan0, { assets = {} } = {}) {
       objectives: [clean(plan.title ?? 'Scene plan', 80)], sourceRefs: [`Scene plan ${plan.id ?? 'unnamed'} revision ${plan.revision ?? 1}`], layout: 0 },
     ...(used.size ? { assets: [...used].map((id) => ({ id, kind: 1, sha256: assets[id].sha, sizeBytes: assets[id].bytes, mime: assets[id].mime, width: assets[id].w, height: assets[id].h, durationTicks: 0, alt: clean(assets[id].label ?? id, 120) })) } : {}),
     main: lessonScenes.map((s) => s.id), scenes: lessonScenes,
+    ...(plan.audio?.mode === 'narration' ? { narration: plan.audio.cues.map((c) => { const sc = plan.scenes.find((x) => x.id === c.scene); return { id: c.id, scene: c.scene, startTick: Math.round(ticksOf(c.start - sc.start, fps)), durationTicks: Math.round(ticksOf(c.end - c.start, fps)), text: clean(c.text, 400), audio: null, offsetTicks: 0 }; }) } : {}),
   };
 }
 

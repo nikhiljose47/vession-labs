@@ -73,6 +73,10 @@ const USAGE = `Usage: npm run video -- <lesson.ves> [options]
   --no-captions           do not draw captions into the picture
   --silent                leave out recorded narration
   --no-normalize          do not normalize loudness
+  --music <file>          one local music file under the narration (wav, mp3, ogg, flac or m4a); needs --music-rights
+  --music-rights <text>   who owns the music and the licence that allows this export (recorded in the output log, never checked online)
+  --music-gain-db <n>     music level before ducking, -40..0 (default -18)
+  --music-duck-db <n>     how far the music drops while narration speaks, 0..24 (default 12)
   --max-minutes <n>       refuse longer videos (default 30, at most 180)
   --assets <dir>          hashed asset folder (default: assets/ beside the lesson)
   --overwrite             replace existing output files
@@ -202,6 +206,14 @@ function mixAudio(ffmpeg, segments, files, seconds, out) {
   writeFileSync(out, mix);
 }
 
+/** Music under the narration: looped to the exact length, faded at both ends, ducked by the narration with a side-chain compressor, then summed. */
+function mixMusic(ffmpeg, narration, music, seconds, out) {
+  const fade = Math.min(1.5, seconds / 4), gain = music.gainDb;
+  const graph = `[1:a]aresample=${RATE},aformat=channel_layouts=mono,volume=${gain}dB,afade=t=in:d=${fade.toFixed(3)},afade=t=out:st=${(seconds - fade).toFixed(3)}:d=${fade.toFixed(3)}[m];[0:a]asplit=2[n][k];[m][k]sidechaincompress=threshold=0.02:ratio=${Math.max(1, music.duckDb / 2 + 1).toFixed(2)}:attack=30:release=500:makeup=1[d];[n][d]amix=inputs=2:normalize=0:duration=first[o]`;
+  const run = spawnSync(ffmpeg, ['-nostdin', '-v', 'error', '-y', '-protocol_whitelist', 'file,pipe', '-i', narration, '-stream_loop', '-1', '-i', music.file, '-filter_complex', graph, '-map', '[o]', '-t', seconds.toFixed(6), '-ar', String(RATE), '-ac', '1', '-c:a', 'pcm_s16le', out], { windowsHide: true, timeout: 300_000, encoding: 'utf8' });
+  if (run.error || run.status !== 0) refuse(`the music could not be mixed: ${(run.stderr ?? '').slice(0, 200)}`);
+}
+
 function subtitleText(cues, vtt) {
   const two = (n) => String(n).padStart(2, '0');
   const stamp = (seconds) => {
@@ -298,7 +310,9 @@ async function render(job, timeline, out, cues) {
   try {
     const audio = cues.filter((c) => c.assetId !== null && job.audioFiles.has(c.assetId));
     const wav = join(work, 'narration.wav');
-    if (audio.length) mixAudio(ffmpeg, audio, job.audioFiles, seconds, wav);
+    const sound = audio.length > 0 || job.music !== null;
+    if (sound) mixAudio(ffmpeg, audio, job.audioFiles, seconds, wav);
+    if (job.music) { const bed = join(work, 'bed.wav'); mixMusic(ffmpeg, wav, job.music, seconds, bed); renameSync(bed, wav); }
     server = await serve(job.lessonBytes, job.visual, job.captions, layout, job.cinematic, job.playerFiles, job.surfaces);
     for (let w = 0; w < job.workers; w++) {
       // The picture profile uploads large textures: a first frame is slow on a small GPU, and Chrome's fast screenshot path
@@ -314,7 +328,7 @@ async function render(job, timeline, out, cues) {
     }
 
     child = spawn(ffmpeg, ['-nostdin', '-v', 'error', '-y', '-f', 'image2pipe', '-c:v', format === 'png' ? 'png' : 'mjpeg', '-framerate', String(fps), '-i', 'pipe:0',
-      ...(audio.length ? ['-i', wav, ...(job.normalize ? ['-af', 'loudnorm=I=-16:TP=-1.5:LRA=11'] : []), '-ar', String(RATE), '-c:a', 'aac', '-b:a', '160k'] : []),
+      ...(sound ? ['-i', wav, ...(job.normalize ? ['-af', 'loudnorm=I=-16:TP=-1.5:LRA=11'] : []), '-ar', String(RATE), '-c:a', 'aac', '-b:a', '160k'] : []),
       '-vf', `scale=${pixels[0]}:${pixels[1]}:flags=lanczos,format=yuv420p`, ...job.encoder.args,
       '-r', String(fps), '-t', seconds.toFixed(6), '-movflags', '+faststart', partial], { stdio: ['pipe', 'ignore', 'pipe'], windowsHide: true });
     let log = '';
@@ -402,7 +416,7 @@ async function render(job, timeline, out, cues) {
     const status = await closed;
     if (status !== 0) refuse(`FFmpeg failed (${status}): ${log.trim().split(/\r?\n/).pop() ?? ''}`);
     if (job.requireGpu && !gpuUsed) refuse('--renderer gpu was requested but no frame was drawn by the GPU adapter');
-    if (audio.length) checkStreams(ffmpeg, partial, seconds, 1 / fps);
+    if (sound) checkStreams(ffmpeg, partial, seconds, 1 / fps);
     // Recorded before the file takes its final name: a refused record leaves no distributable file behind.
     job.rights.record(createHash('sha256').update(readFileSync(partial)).digest('hex'));
     renameSync(partial, out);
@@ -417,7 +431,7 @@ async function render(job, timeline, out, cues) {
       process.stdout.write(`subtitles  ${path}\n`);
     }
     const took = ((Date.now() - started) / 1000).toFixed(1);
-    process.stdout.write(`written    ${out} (${statSync(out).size} bytes, ${pixels[0]}x${pixels[1]}, ${fps} fps, ${seconds.toFixed(2)} s, ${audio.length ? 'with narration' : 'silent'}, 3D ${gpuUsed ? 'GPU' : 'vector'}, captured in ${took} s)\n`);
+    process.stdout.write(`written    ${out} (${statSync(out).size} bytes, ${pixels[0]}x${pixels[1]}, ${fps} fps, ${seconds.toFixed(2)} s, ${audio.length ? (job.music ? 'narration and music' : 'with narration') : (job.music ? 'music only' : 'silent')}, 3D ${gpuUsed ? 'GPU' : 'vector'}, captured in ${took} s)\n`);
   } finally {
     if (child && child.exitCode === null && child.signalCode === null) { const gone = once(child, 'close'); child.kill(); await gone.catch(() => {}); }
     await Promise.all(sessions.map((session) => session.close()));
@@ -435,6 +449,7 @@ async function main(argv) {
     options: {
       out: text, preset: text, resolution: text, aspect: text, fps: text, quality: text, renderer: text, encoder: text, workers: text,
       think: text, reveal: text, demo: text, scenes: text, from: text, to: text, subtitles: text, assets: text, 'max-minutes': text,
+      music: text, 'music-rights': text, 'music-gain-db': text, 'music-duck-db': text,
       'no-questions': flag, 'no-demos': flag, 'split-scenes': flag, 'no-captions': flag, silent: flag, 'no-normalize': flag,
       overwrite: flag, cinematic: flag, 'stdin-cancel': flag, check: flag, help: flag, lighting: text, surfaces: text, 'clip-board': flag,
       purpose: text, by: text, 'no-intelligence': flag, records: text, intel: text,
@@ -563,9 +578,21 @@ async function main(argv) {
     writeFileSync(LOCK, String(process.pid));
   }
   process.once('exit', () => rmSync(LOCK, { force: true }));
+  let music = null;
+  if (values.music !== undefined) {
+    if (values['split-scenes'] || values.scenes !== undefined || values.from !== undefined || values.to !== undefined) refuse('music is mixed over the whole film; do not combine --music with --scenes, --from, --to or --split-scenes');
+    const file = resolve(values.music), rightsText = (values['music-rights'] ?? '').trim(), gainDb = Number(values['music-gain-db'] ?? -18), duckDb = Number(values['music-duck-db'] ?? 12);
+    if (!existsSync(file) || !['.wav', '.mp3', '.ogg', '.flac', '.m4a'].includes(extname(file).toLowerCase())) refuse('give an existing local music file (wav, mp3, ogg, flac or m4a)');
+    if (statSync(file).size > 100_000_000) refuse('the music file is larger than 100 MB');
+    if (rightsText.length < 8) refuse('--music-rights must say who owns the music and which licence allows this export');
+    if (!(gainDb >= -40 && gainDb <= 0) || !(duckDb >= 0 && duckDb <= 24)) refuse('--music-gain-db must be -40..0 and --music-duck-db 0..24');
+    music = { file, gainDb, duckDb, rights: rightsText.slice(0, 200) };
+    process.stdout.write(`music      ${basename(file)} at ${gainDb} dB, ducked ${duckDb} dB under narration; rights as stated by the owner: ${music.rights}
+`);
+  }
   const playerFiles = new Map();
   const job = {
-    rights, playerFiles, deadline: Date.now() + MAX_RUN_MS,
+    music, rights, playerFiles, deadline: Date.now() + MAX_RUN_MS,
     fps, pixels, layout, scale: short / 720, ffmpeg, encoder, browser, workers, lessonBytes, visual, audioFiles, subtitles,
     captions: !values['no-captions'] && (lesson.narration?.length ?? 0) > 0, normalize: !values['no-normalize'], overwrite: values.overwrite, fast: values.preset === 'preview',
     cinematic: values.cinematic, lighting: lightingOf(values.lighting), surfaces: values.surfaces === undefined ? null : resolve(values.surfaces), clipBoard: values['clip-board'] === true, gpu: renderer !== 'vector', requireGpu: renderer === 'gpu', cancelled: () => cancelled,

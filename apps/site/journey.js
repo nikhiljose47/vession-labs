@@ -9,8 +9,8 @@ import { playBytes } from './player.js';
 import { composeProduction } from './production.mjs';
 import { OBJECT_LOOKS, OBJECT_MOVES, OBJECT_VIEWS, blenderEligibility, fit2D, storyTo2D, keepUnchanged, storyDigests } from './story.mjs';
 import { buildSceneDesignPrompt, buildScenePlanPrompt, capabilityReport, checkSceneDesignReply, checkScenePlanReply, sceneProduction } from './scene3d.mjs';
-import { planParts } from './film.js';
-import { MODES, buildPlanPrompt, checkPlanReply, lessonOf, reviewFacts, sceneNeeds, workshopDraft } from './sceneroute.mjs';
+import { buildPlanPart, planParts, runFilmJob } from './film.js';
+import { MODES, buildPlanPrompt, checkPlanReply, lessonOf, reviewFacts, sceneNeeds, stalePins, storyPart, workshopDraft } from './sceneroute.mjs';
 import { ASSETS } from './recipes.mjs';
 import { h, toast } from './ui.js';
 
@@ -305,46 +305,64 @@ export function createJourney(ctx) {
     return [h('p', { class: 'lead', text: `${MODES[planMode()]}. ${n.covered.length ? `Covered: ${n.covered.join('; ')}.` : ''}` }),
       n.gaps.length ? h('div', { class: 'note warn', role: 'alert' }, h('p', { text: 'These parts of your story cannot be shown yet, and nothing will be drawn in their place:' }), h('ul', { class: 'list' }, n.gaps.map((g) => h('li', { text: `${g.need}: ${g.why}` }))),
         h('button', { class: 'btn', type: 'button', id: 'copy-request', onclick: (e) => copy(JSON.stringify(workshopDraft(S.story, n.gaps), null, 1), e.target.parentNode) }, 'Copy a Workshop request (a draft; nothing is sent)')) : null,
-      h('details', { class: 'adv' }, h('summary', { text: 'Fine controls' }), h('label', { class: 'row' }, 'Picture ', h('select', { id: 'plan-mode', onchange: (e) => { keep({ planMode: e.target.value, plan: null, built: null }); ctx.redraw(); } },
+      h('details', { class: 'adv' }, h('summary', { text: 'Fine controls' }), h('label', { class: 'row' }, 'Picture ', h('select', { id: 'plan-mode', onchange: (e) => { keep({ planMode: e.target.value, plans: null, built: null }); ctx.redraw(); } },
         Object.entries(MODES).map(([k, v]) => h('option', { value: k, selected: planMode() === k }, v))))),
       errorBox(), h('div', { class: 'actions' }, h('button', { class: 'btn link', type: 'button', id: 'back', onclick: () => ctx.goStage(1) }, '← Back'),
-        h('button', { class: 'btn primary', type: 'button', id: 'use-scene', disabled: n.gaps.length > 0, onclick: () => { keep({ design: { confirmed: S.story.revision }, plan: null, built: null }); ctx.goStage(3); } }, 'Continue →'))];
+        h('button', { class: 'btn primary', type: 'button', id: 'use-scene', disabled: n.gaps.length > 0, onclick: () => { keep({ design: { confirmed: S.story.revision }, plans: null, built: null }); ctx.goStage(3); } }, 'Continue →'))];
   }
+  /** One plan per part of the story (a story over 240 s is planned part by part, each part told what came before). Pins tie each plan to the exact pictures it used. */
+  const sceneParts = () => (S.story.seconds > 240 ? planParts({ ...storyForAdapters(), sequences: S.story.sequences }) : [{ id: 'p01', label: 'The whole video', sceneIds: S.story.scenes.map((x) => x.id) }]);
+  const planOk = (e) => e && e.storyRevision === S.story.revision && e.mode === planMode() && stalePins(e.pins, ASSETS).length === 0;
+  const plansNow = () => sceneParts().map((p) => ({ part: p, e: rec.plans?.[p.id] }));
+  const sceneDigest = () => JSON.stringify([plansNow().map((x) => x.e?.plan), S.story.revision]);
   function sceneScenes() {
     if (!S.caps) { caps().then(() => ctx.redraw()); return [h('p', { role: 'status', text: 'Loading…' })]; }
-    const story = S.story, mode = planMode();
-    if (!rec.plan || rec.plan.storyRevision !== story.revision) return inlineAI('scene', { title: 'Plan your scenes', prompt: () => buildPlanPrompt(story, mode), check: (t) => checkPlanReply(story, mode, t, { assets: ASSETS }),
-      apply: (r) => { keep({ plan: { plan: r.plan, storyRevision: story.revision, mode, source: 'ai' }, built: null }); logReply(r.record); busy(buildScene).then(() => { if (!S.error) ctx.goStage(4); }); } });
-    return [h('h1', { id: 'stage-h', text: 'Your scenes' }), h('p', { class: 'small', text: `${rec.plan.plan.scenes.length} scenes, ${rec.plan.plan.durationFrames / 30} s.` }), errorBox(), loading(),
-      h('div', { class: 'actions' }, h('button', { class: 'btn link', type: 'button', id: 'back', onclick: () => ctx.goStage(2) }, '← Back'), h('button', { class: 'btn', type: 'button', id: 'again', onclick: () => { keep({ plan: null }); ctx.redraw(); } }, 'Paste a different plan'),
+    const story = S.story, mode = planMode(), todo = plansNow().find((x) => !planOk(x.e)), all = plansNow();
+    if (todo) {
+      const i = all.indexOf(todo), carry = all.slice(0, i).map((x) => `${x.part.label}: ${x.e.plan.scenes.map((q) => q.id).join(', ')}`).join('\n');
+      return [...(all.length > 1 ? [h('p', { class: 'small', text: `Part ${i + 1} of ${all.length}: ${todo.part.label}` })] : []),
+        h('details', { class: 'adv' }, h('summary', { text: 'Fine controls' }), h('label', { class: 'row' }, h('input', { type: 'checkbox', id: 'narr', checked: !!rec.narr, onchange: (e) => { keep({ narr: e.target.checked }); S.ex['scene-' + todo.part.id] = null; ctx.redraw(); } }), ' Plan narration cues from the story words (recordings are added separately)')),
+        ...inlineAI('scene-' + todo.part.id, { title: 'Plan your scenes', prompt: () => buildPlanPrompt(storyPart(story, todo.part.sceneIds), mode, { outline: carry, narration: !!rec.narr, assets: ASSETS }), check: (t) => checkPlanReply(storyPart(story, todo.part.sceneIds), mode, t, { assets: ASSETS }),
+          apply: (r) => { keep({ plans: { ...(rec.plans ?? {}), [todo.part.id]: { plan: r.plan, pins: r.pins, storyRevision: story.revision, mode, source: 'ai' } }, built: null }); logReply(r.record); ctx.redraw(); } })];
+    }
+    return [h('h1', { id: 'stage-h', text: 'Your scenes' }), h('p', { class: 'small', text: `${all.length} part${all.length > 1 ? 's' : ''}, ${all.reduce((n, x) => n + x.e.plan.scenes.length, 0)} scenes, ${all.reduce((n, x) => n + x.e.plan.durationFrames / 30, 0)} s.` }), errorBox(), loading(),
+      h('div', { class: 'actions' }, h('button', { class: 'btn link', type: 'button', id: 'back', onclick: () => ctx.goStage(2) }, '← Back'), h('button', { class: 'btn', type: 'button', id: 'again', onclick: () => { keep({ plans: null, built: null }); ctx.redraw(); } }, 'Paste different plans'),
         h('button', { class: 'btn primary', type: 'button', id: 'use-scene-plan', onclick: () => busy(async () => { await buildScene(); ctx.goStage(4); }) }, 'Make my preview →'))];
   }
-  /** Plan -> the one existing lowering step -> compile. Stored with a digest of what it came from, so a changed plan or story is never shown as current. */
+  /** Plans -> the one existing lowering step -> compile, one lesson per part. Stored with a digest of what it came from, so a changed plan, story or picture is never shown as current. */
   async function buildScene() {
-    const plan = rec.plan.plan, lesson = lessonOf(plan, ASSETS);
-    const compiled = await compileLessonText(JSON.stringify(lesson));
-    if (!compiled.ok) throw new Error(compiled.errors.slice(0, 3).join(' '));
-    keep({ built: { ref: compiled.ref, digest: JSON.stringify([plan, S.story.revision]), seconds: lesson.scenes.reduce((n, s) => n + s.durationTicks, 0) / 10 } }); S.bytes = compiled.bytes;
+    const parts = [];
+    for (const { part, e } of plansNow()) { const lesson = lessonOf(e.plan, ASSETS), made = await buildPlanPart(lesson); parts.push({ id: part.id, label: part.label, ref: made.ref, seconds: made.seconds, carry: { enter: {}, exit: {} } }); }
+    S.bytes = new Uint8Array(await api(`/api/output?ref=${encodeURIComponent(parts[0].ref)}&kind=ves`));
+    keep({ built: { ref: parts[0].ref, parts, digest: sceneDigest(), seconds: parts.reduce((n, x) => n + x.seconds, 0) } });
   }
   function sceneReview() {
     if (!S.caps) { caps().then(() => ctx.redraw()); return [h('p', { role: 'status', text: 'Loading…' })]; }
-    const cur = rec.built && rec.plan && rec.built.digest === JSON.stringify([rec.plan.plan, S.story.revision]);
-    if (!cur) return [h('h1', { id: 'stage-h', text: 'Are you happy with your video?' }), h('p', { class: 'note warn', text: rec.built ? 'Your plan changed since the last preview. Make the preview again.' : 'There is no preview yet.' }), errorBox(), loading(),
-      h('div', { class: 'actions' }, h('button', { class: 'btn', type: 'button', id: 'back', onclick: () => ctx.goStage(3) }, 'Back'), h('button', { class: 'btn primary', type: 'button', id: 'rebuild', disabled: !rec.plan, onclick: () => busy(buildScene) }, 'Make my preview'))];
-    const host = h('div', { class: 'player-host', role: 'region', 'aria-label': 'Video preview' }), out = h('div', { role: 'status', 'aria-live': 'polite' });
+    const cur = rec.built && rec.built.digest === sceneDigest() && plansNow().every((x) => planOk(x.e));
+    if (!cur) return [h('h1', { id: 'stage-h', text: 'Are you happy with your video?' }), h('p', { class: 'note warn', text: rec.built ? 'Your plan, story or a picture changed since the last preview. Make the preview again (or plan again).' : 'There is no preview yet.' }), errorBox(), loading(),
+      h('div', { class: 'actions' }, h('button', { class: 'btn', type: 'button', id: 'back', onclick: () => ctx.goStage(3) }, 'Back'), h('button', { class: 'btn primary', type: 'button', id: 'rebuild', disabled: !plansNow().every((x) => planOk(x.e)), onclick: () => busy(buildScene) }, 'Make my preview'))];
+    const host = h('div', { class: 'player-host', role: 'region', 'aria-label': 'Video preview' }), out = h('div', { role: 'status', 'aria-live': 'polite' }), many = rec.built.parts.length > 1;
     (async () => { try { const bytes = S.bytes ?? new Uint8Array(await api(`/api/output?ref=${encodeURIComponent(rec.built.ref)}&kind=ves`)); S.bytes = bytes; await playBytes(host, bytes, {}); } catch (e) { host.replaceChildren(h('p', { class: 'note bad', text: `The preview could not be shown: ${e.message}` })); } })();
-    const facts = reviewFacts({ requestedSeconds: S.story.brief?.requestedSeconds ?? null, story: S.story, plan: rec.plan.plan, renderedSeconds: rec.built.seconds }), ex = rec.exported, exCurrent = ex && ex.digest === rec.built.digest;
-    const exportRun = () => busy(async () => {
-      const digest = rec.built.digest; let j = await api('/api/run', { action: 'export-video', ref: rec.built.ref, resolution: '720p', aspect: '16:9', fps: 30 });
+    const planned = plansNow().reduce((n, x) => n + x.e.plan.durationFrames / 30, 0), facts = reviewFacts({ requestedSeconds: S.story.brief?.requestedSeconds ?? null, story: S.story, plan: { durationFrames: planned * 30 }, renderedSeconds: rec.built.seconds }), ex = rec.exported, exCurrent = ex && ex.digest === rec.built.digest;
+    const exportRun = (redo = []) => busy(async () => {
+      const digest = rec.built.digest, settings = { resolution: '720p', aspect: '16:9', fps: '30', preset: 'preview' };
+      if (many) {
+        const r = await runFilmJob({ story: S.story, built: rec.built.parts, settings, redo, on: (p) => { out.textContent = p.text ?? ''; } });
+        if (!r.ok) throw new Error(r.error); keep({ exported: { file: r.file, digest, parts: r.parts } }); return;
+      }
+      let j = await api('/api/run', { action: 'export-video', ref: rec.built.ref, resolution: '720p', aspect: '16:9', fps: 30 });
       while (j.status === 'running') { await wait(1500); j = await api(`/api/job?id=${encodeURIComponent(j.id)}`); out.textContent = String(j.output ?? '').trim().split('\n').pop() ?? ''; }
       if (j.exitCode !== 0 || !j.file) throw new Error(`The video could not be made. ${String(j.output).split('\n').filter((l) => /REFUSED|FAILED|rror/.test(l)).pop() ?? ''}`);
       keep({ exported: { file: j.file, digest } });
     });
-    return [h('h1', { id: 'stage-h', text: 'Are you happy with your video?' }), host,
-      h('p', { class: 'small', text: `Length: requested ${facts.requestedSeconds ?? 'not given'}${facts.requestedSeconds ? ' s' : ''} · approved story ${facts.approvedSeconds} s · planned ${facts.plannedSeconds} s · preview ${facts.renderedSeconds} s. Plan source: ${facts.promptSource}. ${MODES[rec.plan.mode]}.` }),
+    const edit = () => { const parts = rec.built.parts; return h('details', { class: 'adv' }, h('summary', { text: 'Change one part' }), h('ol', { class: 'scene-list' }, parts.map((p) => h('li', {}, `${p.label} (${fmt(p.seconds)}) `,
+      h('button', { class: 'btn sm', type: 'button', id: `replan-${p.id}`, onclick: () => { const next = { ...rec.plans }; delete next[p.id]; keep({ plans: next, built: null, exported: null }); S.ex['scene-' + p.id] = null; ctx.goStage(3); } }, 'Plan this part again'),
+      many && ex?.parts ? h('button', { class: 'btn sm', type: 'button', id: `redo-${p.id}`, onclick: () => exportRun([p.id]) }, 'Make this part again') : null)))); };
+    return [h('h1', { id: 'stage-h', text: 'Are you happy with your video?' }), host, many ? h('p', { class: 'small', text: 'The preview shows part 1; the finished film joins every part.' }) : null,
+      h('p', { class: 'small', text: `Length: requested ${facts.requestedSeconds ?? 'not given'}${facts.requestedSeconds ? ' s' : ''} · approved story ${facts.approvedSeconds} s · planned ${facts.plannedSeconds} s · parts built ${facts.renderedSeconds} s. Plan source: ${facts.promptSource}. ${MODES[planMode()]}.` }), edit(),
       errorBox(), loading(), out, ex ? h('p', { class: exCurrent ? 'note ok' : 'note warn', text: exCurrent ? `Your video is ready: ${ex.file}` : 'Your last video is out of date. Make it again; the old file is not offered as current.' }) : null,
       exCurrent ? h('button', { class: 'btn', type: 'button', id: 'download', onclick: async () => { const bytes = await api(`/api/video?name=${encodeURIComponent(ex.file)}`); const a = h('a', { href: URL.createObjectURL(new Blob([bytes], { type: 'video/mp4' })), download: ex.file }); document.body.append(a); a.click(); a.remove(); } }, 'Download video') : null,
-      h('div', { class: 'actions' }, h('button', { class: 'btn', type: 'button', id: 'back', onclick: () => ctx.goStage(3) }, 'Back'), h('button', { class: 'btn primary', type: 'button', id: 'export', onclick: exportRun }, 'Make my video'))];
+      h('div', { class: 'actions' }, h('button', { class: 'btn', type: 'button', id: 'back', onclick: () => ctx.goStage(3) }, 'Back'), h('button', { class: 'btn primary', type: 'button', id: 'export', onclick: () => exportRun() }, many ? 'Make my film' : 'Make my video'))];
   }
 
   // ---------------------------------------------------------------- Stage 3/4: 3D object route
@@ -438,7 +456,7 @@ export function createJourney(ctx) {
   function progress() {
     const d = S.story;
     const one = d?.stages?.[1]?.status === 'accepted';
-    if (rec.route === 'native25d') return { 1: one, 2: rec.design?.confirmed === d?.revision, 3: !!rec.plan && rec.plan.storyRevision === d?.revision, 4: !!rec.exported && !!rec.built && rec.exported.digest === rec.built.digest };
+    if (rec.route === 'native25d') return { 1: one, 2: rec.design?.confirmed === d?.revision, 3: !!d && plansNow().every((x) => planOk(x.e)), 4: !!rec.exported && !!rec.built && rec.exported.digest === rec.built.digest };
     if (rec.route === 'object3d') return { 1: one, 2: rec.design?.confirmed === d?.revision, 3: !!rec.plan && rec.plan.storyRevision === d?.revision, 4: !!rec.exported && rec.exported.digest === rec.built?.digest && builtCurrent() };
     if (rec.route === 'character3d') return { 1: one, 2: d?.stages?.[2]?.status === 'accepted', 3: d?.stages?.[3]?.status === 'accepted', 4: !!S.job?.ok && !S.job.stale };
     return { 1: one };

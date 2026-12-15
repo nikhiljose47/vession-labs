@@ -9,7 +9,7 @@ import { E, R, finish, fail, num, hexc, moveTrack } from './diagrams.mjs';
 /** What each environment really contains, so a story's place or prop is covered only when it is drawn. */
 export const ENV_FEATURES = Object.freeze({ garden: ['garden', 'field', 'tree', 'bush', 'bench', 'path', 'sky', 'hills'], classroom: ['classroom', 'room', 'desk', 'board', 'window', 'floor'], 'mountain-path': ['mountain', 'path', 'sky', 'hills', 'rock'] });
 export const ENV_ANCHORS = Object.freeze({ garden: { bench: { x: 0.62, seatTopY: 0.704 }, walkLaneY: 0.82 }, classroom: { walkLaneY: 0.84 }, 'mountain-path': { walkLaneY: 0.82 } });
-export const LAYER_LIMITS = Object.freeze({ panMax: 1, zoomMin: 1, zoomMax: 1.5, maxKeys: 24, multiplier: '0.2 + 0.8 * depth' });
+export const LAYER_LIMITS = Object.freeze({ panMax: 1, zoomMin: 1, zoomMax: 1.5, maxKeys: 24, maxObjectKeys: 120, multiplier: '0.2 + 0.8 * depth' });
 const mult = (d) => 0.2 + 0.8 * d;
 const hold = (c, id, prop, v) => ({ target: `${c.id}-${id}`, property: prop, interpolation: 'hold', keys: [{ frame: c.start, value: v }, { frame: c.end - 1, value: v }] });
 const plane = (o, depth, span = 'x') => ({ ...o, depth, ...(span ? { span } : {}) });
@@ -90,8 +90,8 @@ export function lowerLayeredScene(sc, W, H, err) {
     if (!frames.length) frames = [sc.start];
     if (frames.length === 1 || (span && frames.length < 2)) frames = [...new Set([frames[0], sc.end - 1])].sort((a, b) => a - b);
     const base = frames.slice();
-    if (base.length > LAYER_LIMITS.maxKeys) { err(o.id, 'keys', `at most ${LAYER_LIMITS.maxKeys} distinct key frames`, base.length, 'Use fewer camera and object keyframes on this plane.'); continue; }
-    if (easing || zoom) { const step = Math.max(1, Math.ceil((base.at(-1) - base[0]) / 12)); for (let f = base[0]; f <= base.at(-1); f += step) frames.push(f); frames = [...new Set(frames)].sort((a, b) => a - b); while (frames.length > LAYER_LIMITS.maxKeys) { const i = frames.findIndex((f) => !base.includes(f)); if (i < 0) break; frames.splice(i, 1); } }
+    if (base.length > LAYER_LIMITS.maxObjectKeys) { err(o.id, 'keys', `at most ${LAYER_LIMITS.maxObjectKeys} distinct key frames`, base.length, 'Use fewer camera and object keyframes on this plane.'); continue; }
+    if (easing || zoom) { const step = Math.max(1, Math.ceil((base.at(-1) - base[0]) / 12)); for (let f = base[0]; f <= base.at(-1); f += step) frames.push(f); frames = [...new Set(frames)].sort((a, b) => a - b); while (frames.length > LAYER_LIMITS.maxObjectKeys) { const i = frames.findIndex((f) => !base.includes(f)); if (i < 0) break; frames.splice(i, 1); } }
     const ox = o.x ?? 0, oy = o.y ?? 0, [aw, ah] = o.anchor ?? [0.5, 0.5], c0 = isLine ? [0, 0] : [ox + (0.5 - aw) * o.w, oy + (0.5 - ah) * o.h];
     const xs = [], ys = [], ss = [];
     for (const f of frames) {

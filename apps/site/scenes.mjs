@@ -12,7 +12,7 @@ import { valueAt } from './motion.mjs';
 import { expandPlan, EXPANDER_CAPABILITIES } from './expand.mjs';
 
 export const SCENE_PLAN_VERSION = 1;
-export const SCENE_LIMITS = Object.freeze({ scenes: 60, objects: 40, tracks: 90, keys: 120, points: 32, text: 300, fpsMin: 24, fpsMax: 60, sceneMinMs: 2000, sceneMaxMs: 30_000, totalMaxMs: 300_000, coordMin: -0.5, coordMax: 1.5, sizeMax: 2 });
+export const SCENE_LIMITS = Object.freeze({ scenes: 60, objects: 40, tracks: 240, keys: 120, points: 32, text: 300, fpsMin: 24, fpsMax: 60, sceneMinMs: 2000, sceneMaxMs: 30_000, totalMaxMs: 300_000, coordMin: -0.5, coordMax: 1.5, sizeMax: 2 });
 const SLUG = /^[a-z][a-z0-9-]{0,38}$/, HEX = /^#[0-9a-fA-F]{6}$/;
 const finite = (v) => typeof v === 'number' && Number.isFinite(v);
 const clean = (v, n) => String(v ?? '').replace(/[<>]/g, '').replace(/\s+/g, ' ').trim().slice(0, n);

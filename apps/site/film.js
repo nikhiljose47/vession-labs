@@ -52,9 +52,15 @@ export async function buildPart(story, base, part) {
  * Calling it again for the same film resumes: parts already rendered from identical input are kept (the server compares digests).
  */
 export async function makeFilm({ story, base, settings, redo = [], on = () => {} }) {
-  const parts = planParts(story), filmId = filmIdOf(story.id);
+  const parts = planParts(story);
   const built = [];
   for (const [i, p] of parts.entries()) { on({ phase: 'prepare', text: `Preparing part ${i + 1} of ${parts.length}`, percent: Math.round((100 * i) / parts.length / 4) }); built.push({ ...p, ...(await buildPart(story, base, p)) }); }
+  return runFilmJob({ story, built, settings, redo, on });
+}
+
+/** Start (or resume) the film job for parts that already have compiled lessons. Shared by the template route and the scene-plan route. */
+export async function runFilmJob({ story, built, settings, redo = [], on = () => {} }) {
+  const filmId = filmIdOf(story.id);
   // the console runs one command at a time (the page's own preview may still be compiling): wait for the slot instead of failing
   const startJob = async (body) => { for (let k = 0; ; k++) { try { return await api('/api/run', body); } catch (e) { if (!/still running/i.test(e.message) || k > 90) throw e; on({ phase: 'prepare', text: 'Waiting for the previous step to finish', percent: 25 }); await wait(2000); } } };
   let j = await startJob({ action: 'export-film', filmId, title: story.title, parts: built.map((p) => ({ id: p.id, label: p.label, ref: p.ref, seconds: p.seconds, carry: p.carry })), redo, ...settings });
@@ -68,6 +74,14 @@ export async function makeFilm({ story, base, settings, redo = [], on = () => {}
   const st = await status();
   if (j.exitCode === 0 && j.file) return { ok: true, file: j.file, parts: st?.parts ?? [], warnings: st?.warnings ?? [], assembled: st?.assembled ?? null, filmId };
   return { ok: false, error: String(j.output).split('\n').map((l) => l.trim()).filter((l) => /^FILM (FAILED|PAUSED|REFUSED)|FAILED|REFUSED/.test(l)).pop() ?? 'The film could not be finished. What was finished is kept.', parts: st?.parts ?? [], warnings: st?.warnings ?? [], filmId };
+}
+
+/** One part's scene plan -> compiled lesson ref (the same lowering and compile as the single-video route). */
+export async function buildPlanPart(lesson) {
+  let made = await compileLessonText(JSON.stringify(lesson));
+  for (let k = 0; !made.ok && /still running/i.test(made.errors.join(' ')) && k < 90; k++) { await wait(2000); made = await compileLessonText(JSON.stringify(lesson)); }
+  if (!made.ok) throw new Error(made.errors.slice(0, 2).join(' '));
+  return { ref: made.ref, seconds: lesson.scenes.reduce((n, s) => n + s.durationTicks, 0) / 10 };
 }
 
 export const STATE_TEXT = { pending: 'waiting', rendering: 'being made', done: 'done', failed: 'needs another go' };

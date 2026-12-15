@@ -13,7 +13,7 @@ export const EXPANDER_CAPABILITIES = () => ({
   recipes: Object.fromEntries(Object.entries(RECIPES).map(([id, r]) => [id, { title: r.title, params: r.params.map((p) => ({ ...p })), example: JSON.parse(JSON.stringify(r.example)) }])),
   rig: { id: RIG.id, parts: RIG.parts, actions: RIG.actions, anchors: RIG.anchors, jointLimitsDeg: RIG.jointLimitsDeg, notSupported: RIG.notSupported },
   recipeFields: ['id', 'recipeId', 'params', 'fixed'], style: STYLE_CONTROLS, transitions: { types: ['fade', 'wipe'], field: 'scene.transition { type, color, frames }', note: 'Declared on the later scene; both scenes keep their exact frame counts.' },
-  layered: { mode: '2.5d', depth: '0 far .. 1 near', planeMultiplier: LAYER_LIMITS.multiplier, camera: { pan: `-${LAYER_LIMITS.panMax}..${LAYER_LIMITS.panMax}`, zoom: `${LAYER_LIMITS.zoomMin}..${LAYER_LIMITS.zoomMax}`, interpolation: ['linear', 'ease-in-out'] }, objectFlags: { fixed: 'screen-space, not moved by the camera', span: "'x' | 'xy': checked to cover the frame at every camera position" }, maxKeysPerTrack: LAYER_LIMITS.maxKeys, environments: ['garden', 'classroom', 'mountain-path'] },
+  layered: { mode: '2.5d', depth: '0 far .. 1 near', planeMultiplier: LAYER_LIMITS.multiplier, camera: { pan: `-${LAYER_LIMITS.panMax}..${LAYER_LIMITS.panMax}`, zoom: `${LAYER_LIMITS.zoomMin}..${LAYER_LIMITS.zoomMax}`, interpolation: ['linear', 'ease-in-out'] }, objectFlags: { fixed: 'screen-space, not moved by the camera', span: "'x' | 'xy': checked to cover the frame at every camera position" }, maxKeysPerTrack: LAYER_LIMITS.maxObjectKeys, maxCameraKeys: LAYER_LIMITS.maxKeys, environments: ['garden', 'classroom', 'mountain-path'] },
 });
 
 export function expandPlan(plan, { assets = {} } = {}) {

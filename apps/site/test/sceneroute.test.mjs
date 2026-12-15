@@ -1,7 +1,8 @@
 // P08 route: needs and gaps, prompt from the live capability list, reply checking. Fixture stories only; no AI, no network.
 import { describe, expect, it } from 'vitest';
 import { ASSETS } from '../recipes.mjs';
-import { buildPlanPrompt, checkPlanReply, lessonOf, sceneNeeds, workshopDraft } from '../sceneroute.mjs';
+import { buildPlanPrompt, checkPlanReply, lessonOf, pictureList, pinsOf, sceneNeeds, stalePins, storyPart, workshopDraft } from '../sceneroute.mjs';
+import { checkScenePlan } from '../scenes.mjs';
 
 const story = { id: 's1', revision: 3, title: 'Garden', bible: { characters: { mia: { name: 'Mia', identity: 'a girl' } }, props: {}, locations: { g: { name: 'garden' } } },
   scenes: [{ id: 'sc1', seconds: 4, purpose: 'Mia walks in the garden', location: 'g', participants: ['mia'], needs: { actions: ['walk'] } }] };
@@ -31,5 +32,23 @@ describe('2D/2.5D route', () => {
     expect(checkPlanReply(story, '2d', reply()).ok).toBe(false);
     expect(checkPlanReply(story, '2.5d', reply({ plan: { ...plan, durationFrames: 90 } })).ok).toBe(false);
     expect(checkPlanReply(story, '2.5d', 'not json').ok).toBe(false);
+  });
+  it('splits a story into a part and keeps frame rebasing', () => {
+    const two = { ...story, scenes: [...story.scenes, { ...story.scenes[0], id: 'sc2', seconds: 6 }] };
+    const part = storyPart(two, ['sc2']);
+    expect(part.scenes).toHaveLength(1); expect(buildPlanPrompt(part, '2.5d')).toContain('sc2: start 0, end 180');
+  });
+  it('pins pictures to their content and reports a change', () => {
+    const id = Object.keys(pictureList(ASSETS).length ? Object.fromEntries(pictureList(ASSETS).map((p) => [p.assetId, 1])) : {})[0];
+    if (!id) return;
+    const p = { scenes: [{ objects: [{ type: 'image', assetId: id }] }] }, pins = pinsOf(p, ASSETS);
+    expect(stalePins(pins, ASSETS)).toEqual([]);
+    expect(stalePins(pins, { ...ASSETS, [id]: { ...ASSETS[id], sha: 'changed' } })).toEqual([id]);
+    expect(stalePins(pins, {})).toEqual([id]);
+  });
+  it('a walking figure with a camera pan and zoom is accepted (object keys are not capped at 24)', () => {
+    const walk = { ...plan, durationFrames: 120, scenes: [{ id: 'sc1', start: 0, end: 120, objects: [], camera: { pan: [{ frame: 0, value: -0.2 }, { frame: 119, value: 0.2 }], zoom: [{ frame: 0, value: 1 }, { frame: 119, value: 1.2 }], interpolation: 'ease-in-out' },
+      recipes: [{ id: 'env', recipeId: 'layered-environment', params: { kind: 'garden' } }, { id: 'kid', recipeId: 'cutout-actor', params: { from: 0.15, depth: 0.55, script: [{ action: 'walk', to: 0.55, seconds: 3.5 }] } }] }] };
+    expect(checkScenePlan(walk, { assets: ASSETS }).ok).toBe(true);
   });
 });

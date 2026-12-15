@@ -12,6 +12,7 @@ import { buildSceneDesignPrompt, buildScenePlanPrompt, capabilityReport, checkSc
 import { buildPlanPart, planParts, runFilmJob } from './film.js';
 import { MODES, buildPlanPrompt, checkPlanReply, lessonOf, reviewFacts, sceneNeeds, stalePins, storyPart, workshopDraft } from './sceneroute.mjs';
 import { ASSETS } from './recipes.mjs';
+import { PURPOSE_CARDS } from './purposes.mjs';
 import { h, toast } from './ui.js';
 
 const storage = (() => { try { return window.localStorage; } catch { return null; } })();
@@ -52,7 +53,9 @@ export function createJourney(ctx) {
 
   // ---------------------------------------------------------------- Stage 1: Story
   const form = { idea: '', audience: '', seconds: 60, language: 'en', fictional: FICTION.has(ctx.cat), sources: '', script: '', lockScript: false, ...(rec.form ?? (rec.storyId ? null : loadDraft(ctx.cat)) ?? {}) };
-  if (!form.idea && ctx.project().script.trim() && !rec.storyId) { form.script = ctx.project().script; form.idea = ctx.project().title || ''; }
+  // An earlier draft's script is brought in only for a person's own words: never a purpose's sample text, and never once they type a different idea (it would be sent to the AI as "SCRIPT SUPPLIED").
+  let adopted = false;
+  if (!form.idea && ctx.project().script.trim() && !rec.storyId && !PURPOSE_CARDS.some((p) => p.example === ctx.project().script.trim())) { form.script = ctx.project().script; form.idea = ctx.project().title || ''; adopted = true; }
   async function ensureStory() {
     const brief = { original: form.idea, purpose: ctx.cat, audience: form.audience || 'general', requestedSeconds: Number(form.seconds), language: form.language, fictional: form.fictional, sources: form.sources.split('\n').map((x) => x.trim()).filter(Boolean) };
     const same = S.story && S.story.brief?.original === form.idea && S.story.script?.text === form.script.trim() && S.story.scriptLocked === form.lockScript;
@@ -80,7 +83,7 @@ export function createJourney(ctx) {
     const idea = h('textarea', { id: 'idea', class: 'big', rows: '5', maxlength: '4000', 'aria-label': 'Your idea', placeholder: ctx.purpose.example }); idea.value = form.idea;
     const closeAI = () => { if (S.ex[1] && !S.ex[1].sequence) { S.ex[1] = null; const p = document.getElementById('ai-panel'); if (p) p.hidden = true; } };
     const edited = () => { if (rec.storyId) keep({ form }); else saveDraft(ctx.cat, form); closeAI(); };
-    idea.addEventListener('input', () => { form.idea = idea.value; edited(); });
+    idea.addEventListener('input', () => { form.idea = idea.value; if (adopted) { adopted = false; form.script = ''; form.lockScript = false; const sc = document.getElementById('script-in'); if (sc) sc.value = ''; } edited(); });
     const field = (label, el) => h('label', {}, label, el);
     const audience = h('input', { type: 'text', id: 'audience', maxlength: '80', value: form.audience, placeholder: 'for example: 10-year-olds, new staff' }); audience.addEventListener('input', () => { form.audience = audience.value; edited(); });
     const length = h('select', { id: 'length' }, LENGTHS.map(([v, t]) => h('option', { value: String(v), text: t, selected: Number(form.seconds) === v })), h('option', { value: 'other', text: 'Other…', selected: !LENGTHS.some(([v]) => v === Number(form.seconds)) }));

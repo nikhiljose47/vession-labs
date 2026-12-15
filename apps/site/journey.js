@@ -380,7 +380,7 @@ export function createJourney(ctx) {
   function sceneScenes() {
     if (!S.caps) { caps().then(() => ctx.redraw()); return [h('p', { role: 'status', text: 'Loading…' })]; }
     if (picturesOn() && plansNow().some((x) => !planOk(x.e))) return pictureScenes();
-    const story = S.story, mode = planMode(), todo = plansNow().find((x) => !planOk(x.e)), all = plansNow();
+    const story = S.story, mode = planMode(), all = plansNow(), todo = all.find((x) => !planOk(x.e));
     if (todo) {
       const i = all.indexOf(todo), carry = all.slice(0, i).map((x) => `${x.part.label}: ${x.e.plan.scenes.map((q) => q.id).join(', ')}`).join('\n');
       return [...(all.length > 1 ? [h('p', { class: 'small', text: `Part ${i + 1} of ${all.length}: ${todo.part.label}` })] : []),

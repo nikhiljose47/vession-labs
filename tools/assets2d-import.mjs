@@ -4,7 +4,7 @@
 import { readFileSync, writeFileSync, mkdirSync, existsSync, copyFileSync } from 'node:fs';
 import { join, extname, basename } from 'node:path';
 import { parseArgs } from 'node:util';
-import { checkRaster, sanitizeSvg, digestOf } from '../apps/site/assets2d.mjs';
+import { checkRaster, sanitizeSvg, digestOf } from '../apps/site/assets2d-import.mjs';
 
 const { values, positionals } = parseArgs({ allowPositionals: true, options: { id: { type: 'string' }, kind: { type: 'string' }, subtype: { type: 'string' }, source: { type: 'string' }, licence: { type: 'string' }, attribution: { type: 'string' }, style: { type: 'string' }, actions: { type: 'string' } } });
 const [file] = positionals;

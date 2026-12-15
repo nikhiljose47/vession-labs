@@ -252,6 +252,15 @@
       "consumer": "engine ops exist (EMIT 0x21, physics module) but no Create lowering",
       "demonstrated": "outside Create",
       "status": "DISCONNECTED"
+    },
+    {
+      "capability": "2D / 2.5D scene plan (P01-P08): recipes, layered places, cutout person, promo, narration cues",
+      "stage": 3,
+      "instruction": "buildPlanPrompt() in sceneroute.mjs, from EXPANDER_CAPABILITIES",
+      "field": "plan{mode,fps,durationFrames,scenes[].recipes[]} per story scene",
+      "consumer": "checkPlanReply -> checkScenePlan -> planToLesson -> compile -> existing renderer/exporter (route native25d)",
+      "demonstrated": "local/p08/s2.mp4 (8 s, fixture reply, not an AI answer); browser UI run NOT RUN",
+      "status": "CONNECTED (experimental)"
     }
   ]
 }

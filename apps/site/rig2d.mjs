@@ -7,6 +7,7 @@ import { fail, num, hexc, finish } from './diagrams.mjs';
 const rad = (d) => (d * Math.PI) / 180, dir = (a) => [Math.sin(rad(a)), Math.cos(rad(a))], add = (p, q) => [p[0] + q[0], p[1] + q[1]], mul = (p, k) => [p[0] * k, p[1] * k];
 const smooth = (t) => { const x = Math.max(0, Math.min(1, t)); return x * x * (3 - 2 * x); };
 const lerp = (p, q, t) => [p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t];
+export const PROP_KINDS = Object.freeze(['notebook', 'book']);
 export const RIG = Object.freeze({
   id: 'cutout-a', parts: ['torso', 'head', 'eye', 'thighR', 'shinR', 'thighL', 'shinL', 'upperR', 'foreR', 'upperL', 'foreL', 'handR', 'handL'],
   hierarchy: { root: 'hip', hip: ['torso', 'thighR', 'thighL'], torso: ['head', 'upperR', 'upperL'], head: ['eye'], thighR: ['shinR'], thighL: ['shinL'], upperR: ['foreR'], upperL: ['foreL'], foreR: ['handR'], foreL: ['handL'] },
@@ -33,7 +34,9 @@ const legAngles = (ph, A, ramp) => { const sr = Math.sin(ph) * A * ramp, sl = -s
 function actor(c, p) {
   const H0 = num(p.height ?? 0.46, 'height', 0.2, 0.7) * c.H, ground = num(p.groundY ?? 0.86, 'groundY', 0.5, 0.97) * c.H, x0 = num(p.from ?? 0.15, 'from', -0.2, 1.2) * c.W, g = lengths(H0), shirt = hexc(p.color, 'color', '#2471A3'), script = p.script;
   if (!Array.isArray(script) || !script.length || script.length > 8) fail('params.script', '1-8 actions', Array.isArray(script) ? script.length : typeof script, `Give actions from: ${RIG.actions.join(', ')}.`);
-  const prop = p.prop === undefined ? null : { x: num(p.prop.x, 'prop.x', 0, 1) * c.W, y: num(p.prop.y, 'prop.y', 0.1, 0.95) * c.H, w: num(p.prop.w ?? 70, 'prop.w', 20, 240), h: num(p.prop.h ?? 90, 'prop.h', 20, 240), color: hexc(p.prop.color, 'prop.color', '#C0392B') };
+  const prop = p.prop === undefined ? null : { x: num(p.prop.x, 'prop.x', 0, 1) * c.W, y: num(p.prop.y, 'prop.y', 0.1, 0.95) * c.H, w: num(p.prop.w ?? 70, 'prop.w', 20, 240), h: num(p.prop.h ?? 90, 'prop.h', 20, 240), color: hexc(p.prop.color, 'prop.color', '#C0392B'), kind: p.prop.kind ?? 'notebook' };
+  if (prop && !PROP_KINDS.includes(prop.kind)) fail('params.prop.kind', PROP_KINDS.join(' | '), prop.kind, 'The figure can only handle a notebook or a book; other objects are not drawn by this recipe.');
+  const planeDepth = p.depth === undefined ? null : num(p.depth, 'depth', 0.05, 0.95);
   const N = c.end - c.start, fps = c.fps, t0 = Math.round(0.2 * fps); let f = t0; const acts = [];
   script.forEach((s, i) => {
     if (!RIG.actions.includes(s?.action)) fail(`params.script[${i}].action`, RIG.actions.join(' | '), s?.action, `This rig has no "${s?.action}" clip; ${RIG.notSupported.join('; ')}.`);
@@ -100,9 +103,11 @@ function actor(c, p) {
   const handOf = (fr) => fr.pz.hR;
   if (prop) {
     const cx = (fr) => { const h = handOf(fr); return fr.held ? [h[0] + 0.0 * prop.w, h[1] + prop.h / 2] : propRest; };
-    objs.push({ id: id('prop'), type: 'rect', x: propRest[0] / W, y: propRest[1] / H, w: prop.w / W, h: prop.h / H, fill: prop.color, color: ink, strokeWidth: 3, depth: 0.6, radius: 0.08 });
-    tracks.push({ target: id('prop'), property: 'x', interpolation: 'linear', keys: kf.map((k) => ({ frame: c.start + k, value: cx(frames[k])[0] / W })) }, { target: id('prop'), property: 'y', interpolation: 'linear', keys: kf.map((k) => ({ frame: c.start + k, value: cx(frames[k])[1] / H })) });
+    objs.push({ id: id('prop'), type: 'rect', x: propRest[0] / W, y: propRest[1] / H, w: prop.w / W, h: prop.h / H, fill: prop.color, color: ink, strokeWidth: 3, depth: 0.6, radius: 0.08 }, { id: id('spine'), type: 'rect', x: (propRest[0] - prop.w * 0.38) / W, y: propRest[1] / H, w: (prop.w * 0.14) / W, h: prop.h / H, fill: ink, color: ink, strokeWidth: 1, depth: 0.61 });
+    tracks.push({ target: id('prop'), property: 'x', interpolation: 'linear', keys: kf.map((k) => ({ frame: c.start + k, value: cx(frames[k])[0] / W })) }, { target: id('prop'), property: 'y', interpolation: 'linear', keys: kf.map((k) => ({ frame: c.start + k, value: cx(frames[k])[1] / H })) },
+      { target: id('spine'), property: 'x', interpolation: 'linear', keys: kf.map((k) => ({ frame: c.start + k, value: (cx(frames[k])[0] - prop.w * 0.38) / W })) }, { target: id('spine'), property: 'y', interpolation: 'linear', keys: kf.map((k) => ({ frame: c.start + k, value: cx(frames[k])[1] / H })) });
   }
+  if (planeDepth !== null) { objs.sort((a, b) => a.depth - b.depth); for (const o of objs) o.depth = planeDepth; } // one plane for the whole figure; draw order keeps back limbs behind
   // 4. measure what was actually keyed: replay the keyed tracks frame by frame and compare with the geometry
   const at = (list, k) => { let i = 0; while (i + 2 < kf.length && kf[i + 1] <= k) i++; const t = kf[i + 1] === kf[i] ? 0 : (k - kf[i]) / (kf[i + 1] - kf[i]); return [list[i].c[0] + (list[i + 1].c[0] - list[i].c[0]) * t, list[i].c[1] + (list[i + 1].c[1] - list[i].c[1]) * t, (list[i].r ?? 0) + ((list[i + 1].r ?? 0) - (list[i].r ?? 0)) * t]; };
   const foot = (side, k) => { const s = at(samples[`shin${side}`], k), a = -s[2]; return [s[0] + (Math.sin(rad(a)) * g.shin) / 2, s[1] + (Math.cos(rad(a)) * g.shin) / 2]; };
@@ -120,6 +125,6 @@ function actor(c, p) {
 
 export const RIG_RECIPES = Object.freeze({
   'cutout-actor': { title: 'Original layered cutout character (13 parts) that walks, reaches, grips, carries and waves', build: actor,
-    params: [{ name: 'script', type: 'list', required: true, note: `1-8 of { action: ${RIG.actions.join(' | ')}, seconds, to (walk, 0..1 of the width) }` }, { name: 'from', type: 'number', note: 'start x, fraction of the width' }, { name: 'groundY', type: 'number', note: '0.5..0.97' }, { name: 'height', type: 'number', note: 'fraction of the height, 0.2..0.7' }, { name: 'color', type: 'colour', note: 'shirt colour' }, { name: 'prop', type: 'object', note: '{ x, y (centre, fractions), w, h px, color } the one prop it may grip' }],
+    params: [{ name: 'script', type: 'list', required: true, note: `1-8 of { action: ${RIG.actions.join(' | ')}, seconds, to (walk, 0..1 of the width) }` }, { name: 'from', type: 'number', note: 'start x, fraction of the width' }, { name: 'groundY', type: 'number', note: '0.5..0.97' }, { name: 'height', type: 'number', note: 'fraction of the height, 0.2..0.7' }, { name: 'color', type: 'colour', note: 'shirt colour' }, { name: 'prop', type: 'object', note: '{ kind: notebook | book, x, y (centre, fractions), w, h px, color } the one prop it may grip' }, { name: 'depth', type: 'number', note: '2.5D only: the one plane the whole figure stands on, 0.05..0.95' }],
     example: { recipeId: 'cutout-actor', params: { from: 0.12, script: [{ action: 'walk', to: 0.5, seconds: 3 }, { action: 'reach-grip', seconds: 1.2 }, { action: 'carry', seconds: 1 }, { action: 'wave', seconds: 2 }], prop: { x: 0.62, y: 0.6, w: 70, h: 90 } } } },
 });

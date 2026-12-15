@@ -53,7 +53,7 @@ export const SHOT_PURPOSES = ['establishing', 'action', 'detail', 'reaction', 't
 // shown against each route's real budget; it is never clamped or padded). requested seconds are kept separately in brief.requestedSeconds.
 export const LIMITS = { seconds: 300, planSeconds: 3600, planScenes: 240, scenes: 60, shots: 300, text: 400, script: 12_000, depth: 8, direction_batches: 12, narration: 2500, locations: 20, notes: 4000 };
 /** Execution routes of the unified Create journey; null = not chosen yet. Native 2D and object 3D run in the browser-side Create pipeline. */
-export const ROUTES = ['native2d', 'character3d', 'object3d', 'mechanism'];
+export const ROUTES = ['native2d', 'native25d', 'character3d', 'object3d', 'mechanism'];
 
 const sha = (v) => createHash('sha256').update(typeof v === 'string' ? v : JSON.stringify(v)).digest('hex').slice(0, 16);
 const clone = (v) => structuredClone(v);

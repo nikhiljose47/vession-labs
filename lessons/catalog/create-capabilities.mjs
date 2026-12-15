@@ -77,12 +77,13 @@ export async function capabilityReport(inv = defaultInventory()) {
     routes: {
       native2d: { id: 'native2d', label: 'Illustrated 2D', available: true, reasons: [], seconds: [2, PROJECT_LIMITS.maxTotalMs / 1000], maxScenes: PROJECT_LIMITS.scenes,
         sound: 'none: on-screen text carries the words', captions: 'yes', note: 'Pictures come from the built-in 2D recipes; a story about a place or vehicle is shown as illustration, never as 3D.' },
+      native25d: { id: 'native25d', label: 'Scene plan: flat 2D or layered 2.5D', available: true, reasons: [], seconds: [2, 300], maxScenes: 60, sound: 'none, or narration cues you supply (local recordings only)', captions: 'yes',
+        note: 'Built only from the scene recipes this computer can run (graphs, diagrams, equations, layered garden/classroom/mountain places, a cutout person, promo text). Anything else is reported, never substituted.' },
       character3d: characterRoute(inv),
       object3d: await objectRoute(),
       mechanism: mechanismRoute(),
     },
     unavailable: [
-      { id: 'native25d', label: '2.5D (layered depth)', reason: 'No Create recipe lowers a story to layered 2.5D end to end yet.' },
       { id: 'hybrid', label: 'Hybrid 2D and 3D', reason: `Catalogue tier: ${rendering.hybrid?.tier ?? 'unsupported'}. One film cannot mix the 2D and 3D pipelines yet.` },
     ],
     backends: { native: { id: 'native', label: 'Standard (built in)', available: true }, blender: await blenderBackend() },

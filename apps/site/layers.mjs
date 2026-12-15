@@ -6,6 +6,9 @@
 import { valueAt } from './motion.mjs';
 import { E, R, finish, fail, num, hexc, moveTrack } from './diagrams.mjs';
 
+/** What each environment really contains, so a story's place or prop is covered only when it is drawn. */
+export const ENV_FEATURES = Object.freeze({ garden: ['garden', 'field', 'tree', 'bush', 'bench', 'path', 'sky', 'hills'], classroom: ['classroom', 'room', 'desk', 'board', 'window', 'floor'], 'mountain-path': ['mountain', 'path', 'sky', 'hills', 'rock'] });
+export const ENV_ANCHORS = Object.freeze({ garden: { bench: { x: 0.62, seatTopY: 0.704 }, walkLaneY: 0.82 }, classroom: { walkLaneY: 0.84 }, 'mountain-path': { walkLaneY: 0.82 } });
 export const LAYER_LIMITS = Object.freeze({ panMax: 1, zoomMin: 1, zoomMax: 1.5, maxKeys: 24, multiplier: '0.2 + 0.8 * depth' });
 const mult = (d) => 0.2 + 0.8 * d;
 const hold = (c, id, prop, v) => ({ target: `${c.id}-${id}`, property: prop, interpolation: 'hold', keys: [{ frame: c.start, value: v }, { frame: c.end - 1, value: v }] });
@@ -24,6 +27,8 @@ function environment(c, p) {
     [0.2, 0.55, 0.85].forEach((x, i) => { rect(`trunk${i}`, x, 0.64, w(0.025 * H), 0.16, '#7B5B3A', 0.35, null); ell(`crown${i}`, x, 0.5, 0.2 * H, 0.2 * H, '#3E9B52', 0.35); });
     rect('ground', 0.5, 0.82, 1.95, 0.4, '#7DBE6A', 0.45, 'x'); rect('path', 0.5, 0.82, 1.95, 0.08, '#C9A86A', 0.5, 'x');
     [0.4, 0.88].forEach((x, i) => ell(`bush${i}`, x, 0.97, 0.3 * H * 1.1, 0.36 * H, '#2E7D32', 0.9, '#1B5E20'));
+    rect('bseat', 0.62, 0.715, 0.17, 0.022, '#8D5B3A', 0.5, null, '#5D3A22'); rect('bback', 0.62, 0.64, 0.17, 0.02, '#8D5B3A', 0.48, null, '#5D3A22');
+    [0.55, 0.69].forEach((x, i) => rect(`bleg${i}`, x, 0.77, 0.012, 0.09, '#5D3A22', 0.5, null));
   } else if (kind === 'classroom') {
     rect('wall', 0.5, 0.4, 1.9, 0.82, '#F5E6C8', 0.02, 'x'); rect('board', 0.3, 0.33, 0.32, 0.24, '#2E5D4B', 0.1, null, '#8D6E63');
     [0.7, 0.9].forEach((x, i) => rect(`win${i}`, x, 0.3, 0.12, 0.22, '#AED6F1', 0.12, null, '#FFFFFF'));
@@ -37,7 +42,7 @@ function environment(c, p) {
     rect('ground', 0.5, 0.82, 1.95, 0.4, '#8DB580', 0.45, 'x'); rect('path', 0.5, 0.82, 1.95, 0.07, '#D2B48C', 0.5, 'x');
     [0.3, 0.85].forEach((x, i) => ell(`rock${i}`, x, 0.97, 0.28 * H, 0.34 * H, '#6D6D6D', 0.9, '#4A4A4A'));
   }
-  return finish(c, o, tr, { kind, lane: LANES[kind], anchors: { walkLane: LANES[kind].y, planes: [...new Set(o.map((x) => x.depth))].sort((a, b) => a - b) } });
+  return finish(c, o, tr, { kind, lane: LANES[kind], features: ENV_FEATURES[kind], anchors: { ...ENV_ANCHORS[kind], walkLane: LANES[kind].y, planes: [...new Set(o.map((x) => x.depth))].sort((a, b) => a - b) } });
 }
 
 /** A simple original figure that walks along a lane at one constant depth (no sudden draw-order change). Not a rigged actor. */

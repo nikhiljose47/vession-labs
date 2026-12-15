@@ -254,7 +254,7 @@ export function viewQuick({ cat, go, announce }) {
   const progress = () => {
     const pr = progressOf(prog, stage, exportOf(project.id), project.revision);
     // journey stages the server knows (the story, and every stage of a 3D route) report their own acceptance
-    const three = ['object3d', 'character3d'].includes(route()); const jp = legacy ? null : J.progress();
+    const three = ['object3d', 'character3d', 'native25d'].includes(route()); const jp = legacy ? null : J.progress();
     const steps = pr.steps.map((s) => (jp && (three || s.id === 1) ? { ...s, state: s.id === stage ? 'active' : jp[s.id] ? 'accepted' : 'pending' } : s));
     const accepted = steps.filter((s) => s.state === 'accepted' || (s.id === stage && (jp && (three || s.id === 1) ? jp[s.id] : pr.steps.find((x) => x.id === s.id)?.state === 'accepted'))).length;
     const canOpen = (id) => (three ? id <= stage || Boolean(jp[id - 1]) : pr.canOpen(id));
@@ -271,6 +271,7 @@ export function viewQuick({ cat, go, announce }) {
     if (stage === 1) return J.storyStage();
     if (stage === 2) { const own = J.appearanceStage(); return own ?? [J.routeLine()]; }
     if (r === 'native2d' && J.derived2DCurrent()) return null;
+    if (r === 'native25d') return stage === 3 ? J.sceneScenes() : J.sceneReview();
     if (r === 'object3d') return stage === 3 ? J.objectScenes() : J.objectReview();
     if (r === 'character3d') return stage === 3 ? J.characterScenes() : J.characterReview();
     return J.appearanceStage() ?? null;

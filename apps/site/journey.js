@@ -10,6 +10,8 @@ import { composeProduction } from './production.mjs';
 import { OBJECT_LOOKS, OBJECT_MOVES, OBJECT_VIEWS, blenderEligibility, fit2D, storyTo2D, keepUnchanged, storyDigests } from './story.mjs';
 import { buildSceneDesignPrompt, buildScenePlanPrompt, capabilityReport, checkSceneDesignReply, checkScenePlanReply, sceneProduction } from './scene3d.mjs';
 import { planParts } from './film.js';
+import { MODES, buildPlanPrompt, checkPlanReply, lessonOf, reviewFacts, sceneNeeds, workshopDraft } from './sceneroute.mjs';
+import { ASSETS } from './recipes.mjs';
 import { h, toast } from './ui.js';
 
 const storage = (() => { try { return window.localStorage; } catch { return null; } })();
@@ -211,7 +213,7 @@ export function createJourney(ctx) {
   }
   /** Stage 2: three kinds of picture as visual cards. Only what this computer can make is selectable; the rest say why. Nothing is substituted. */
   function modeCards(total) {
-    const R = S.caps.routes, un = (S.caps.unavailable ?? []).find((u) => /2\.5D/.test(u.label)), hybrid = (S.caps.unavailable ?? []).find((u) => /Hybrid/i.test(u.label));
+    const R = S.caps.routes, hybrid = (S.caps.unavailable ?? []).find((u) => /Hybrid/i.test(u.label));
     const looks = (ctx.looks?.() ?? []).slice(0, 3).map((l) => l.displayName).join(', ');
     const sub = (r, note) => h('label', { class: r.available ? '' : 'muted' }, h('input', { type: 'radio', name: 'route', value: r.id, disabled: !r.available, checked: rec.route === r.id, onchange: () => busy(async () => { await chooseRoute(r.id); }) }),
       h('span', {}, r.label, h('small', { text: r.available ? `${r.seconds ? `Length ${fmt(r.seconds[0])} to ${fmt(r.seconds[1])}. ` : ''}${note ?? ''} Sound: ${r.sound ?? 'none'}.${r.seconds && total > r.seconds[1] ? (r.id === 'native2d' ? ` Your story is ${fmt(total)}: it is made in parts, one after another, and joined.` : ` Your story is ${fmt(total)}: too long for this kind; shorten the story first.`) : ''}` : `Not available: ${r.reasons.join(' ')}` }),
@@ -222,7 +224,7 @@ export function createJourney(ctx) {
     const three = [R.object3d, R.character3d, R.mechanism].filter(Boolean);
     return [
       card('2d', '2D', 'Flat illustrations and animation. Your words become on-screen text over drawn scenes.', '/apps/site/samples/mode-2d.jpg', looks || 'recommended for your purpose', [sub(R.native2d, 'Drawn scenes with text.')], !R.native2d.available),
-      card('25d', '2.5D (upcoming)', 'Illustrations with depth and layered movement.', null, null, [h('p', { class: 'note warn', text: `Upcoming capability, not available yet: ${un?.reason ?? 'no recipe turns a story into layered 2.5D yet.'} Nothing is made in its place.` })], true),
+      card('25d', '2D or 2.5D scene plan', 'Animated scenes from supported recipes: diagrams, graphs, equations, drawn places with depth, a cutout person. Choose flat 2D or layered 2.5D.', null, 'garden, classroom, mountain path', [sub(R.native25d, 'You paste one AI plan; it is checked, then drawn.')], !R.native25d?.available),
       card('3d', '3D', 'Three-dimensional characters, objects and environments.', '/apps/site/samples/mode-3d.jpg', 'Studio, Technical, Explainer lighting', three.map((r) => sub(r, r.id === 'character3d' ? 'People in rooms, a garden or a street.' : r.id === 'object3d' ? 'One approved object, moving camera.' : '')), three.every((r) => !r.available)),
       card('hybrid', 'Hybrid 2D and 3D (upcoming)', 'Drawn and 3D scenes in one film.', null, null, [h('p', { class: 'note warn', text: `Upcoming capability, not available yet: ${hybrid?.reason ?? 'one film cannot mix the 2D and 3D pipelines yet.'} Nothing is made in its place.` })], true)];
   }
@@ -247,6 +249,7 @@ export function createJourney(ctx) {
           f.fits.length ? h('button', { class: 'btn', type: 'button', id: 'accept-part', onclick: () => { try { derive2D(f.fits); ctx.redraw(); } catch (e) { err(e.message); } } }, `Make the first ${f.fits.length} scenes (${fmt(f.fitsSeconds)}) and keep the rest for later`) : null),
         h('div', { class: 'actions' }, h('button', { class: 'btn', type: 'button', id: 'back', onclick: () => ctx.goStage(1) }, 'Back'), f.ok ? h('button', { class: 'btn primary', type: 'button', id: 'use-2d', onclick: () => { try { derive2D(null); ctx.redraw(); } catch (e) { err(e.message); } } }, 'Continue with illustrated 2D →') : null)];
     }
+    if (rec.route === 'native25d') return [...head, ...sceneDesign()];
     if (rec.route === 'object3d') return [...head, ...objectDesign()];
     if (rec.route === 'character3d') return [...head, ...serverStage(2, 'Choose the places, people and things for each scene')];
     return [...head, h('p', { class: 'note warn', text: S.caps.routes.mechanism.note })];
@@ -292,6 +295,56 @@ export function createJourney(ctx) {
     return [h('p', { text: `Status: ${st.status}.` }), S.story.coverage ? h('p', { class: 'small', text: `Ready shots: ${S.story.coverage.ready} of ${S.story.coverage.total}.${S.story.coverage.missing.length ? ` Missing: ${S.story.coverage.missing.join(', ')}` : ''}` }) : null,
       h('div', { class: 'actions' }, h('button', { class: 'btn', type: 'button', id: 'back', onclick: () => ctx.goStage(stage - 1) }, 'Back'), st.status === 'accepted' ? h('button', { class: 'btn', type: 'button', id: 'prepare', onclick: prep }, 'Redo with my AI assistant') : h('button', { class: 'btn primary', type: 'button', id: 'prepare', onclick: prep }, 'Prepare AI instructions →'),
         st.status === 'accepted' ? h('button', { class: 'btn primary', type: 'button', id: 'continue', onclick: () => ctx.goStage(stage + 1) }, stage === 3 ? 'Continue to my video →' : 'Continue →') : null)];
+  }
+
+  // ---------------------------------------------------------------- 2D / 2.5D scene-plan route (P01-P08)
+  const planMode = () => rec.planMode === '2d' ? '2d' : '2.5d';
+  /** Stage 2: what the scene recipes can and cannot show for THIS story. A gap stops the route; a Workshop request can be copied, nothing is substituted. */
+  function sceneDesign() {
+    const n = sceneNeeds(S.story);
+    return [h('p', { class: 'lead', text: `${MODES[planMode()]}. ${n.covered.length ? `Covered: ${n.covered.join('; ')}.` : ''}` }),
+      n.gaps.length ? h('div', { class: 'note warn', role: 'alert' }, h('p', { text: 'These parts of your story cannot be shown yet, and nothing will be drawn in their place:' }), h('ul', { class: 'list' }, n.gaps.map((g) => h('li', { text: `${g.need}: ${g.why}` }))),
+        h('button', { class: 'btn', type: 'button', id: 'copy-request', onclick: (e) => copy(JSON.stringify(workshopDraft(S.story, n.gaps), null, 1), e.target.parentNode) }, 'Copy a Workshop request (a draft; nothing is sent)')) : null,
+      h('details', { class: 'adv' }, h('summary', { text: 'Fine controls' }), h('label', { class: 'row' }, 'Picture ', h('select', { id: 'plan-mode', onchange: (e) => { keep({ planMode: e.target.value, plan: null, built: null }); ctx.redraw(); } },
+        Object.entries(MODES).map(([k, v]) => h('option', { value: k, selected: planMode() === k }, v))))),
+      errorBox(), h('div', { class: 'actions' }, h('button', { class: 'btn link', type: 'button', id: 'back', onclick: () => ctx.goStage(1) }, '← Back'),
+        h('button', { class: 'btn primary', type: 'button', id: 'use-scene', disabled: n.gaps.length > 0, onclick: () => { keep({ design: { confirmed: S.story.revision }, plan: null, built: null }); ctx.goStage(3); } }, 'Continue →'))];
+  }
+  function sceneScenes() {
+    if (!S.caps) { caps().then(() => ctx.redraw()); return [h('p', { role: 'status', text: 'Loading…' })]; }
+    const story = S.story, mode = planMode();
+    if (!rec.plan || rec.plan.storyRevision !== story.revision) return inlineAI('scene', { title: 'Plan your scenes', prompt: () => buildPlanPrompt(story, mode), check: (t) => checkPlanReply(story, mode, t, { assets: ASSETS }),
+      apply: (r) => { keep({ plan: { plan: r.plan, storyRevision: story.revision, mode, source: 'ai' }, built: null }); logReply(r.record); busy(buildScene).then(() => { if (!S.error) ctx.goStage(4); }); } });
+    return [h('h1', { id: 'stage-h', text: 'Your scenes' }), h('p', { class: 'small', text: `${rec.plan.plan.scenes.length} scenes, ${rec.plan.plan.durationFrames / 30} s.` }), errorBox(), loading(),
+      h('div', { class: 'actions' }, h('button', { class: 'btn link', type: 'button', id: 'back', onclick: () => ctx.goStage(2) }, '← Back'), h('button', { class: 'btn', type: 'button', id: 'again', onclick: () => { keep({ plan: null }); ctx.redraw(); } }, 'Paste a different plan'),
+        h('button', { class: 'btn primary', type: 'button', id: 'use-scene-plan', onclick: () => busy(async () => { await buildScene(); ctx.goStage(4); }) }, 'Make my preview →'))];
+  }
+  /** Plan -> the one existing lowering step -> compile. Stored with a digest of what it came from, so a changed plan or story is never shown as current. */
+  async function buildScene() {
+    const plan = rec.plan.plan, lesson = lessonOf(plan, ASSETS);
+    const compiled = await compileLessonText(JSON.stringify(lesson));
+    if (!compiled.ok) throw new Error(compiled.errors.slice(0, 3).join(' '));
+    keep({ built: { ref: compiled.ref, digest: JSON.stringify([plan, S.story.revision]), seconds: lesson.scenes.reduce((n, s) => n + s.durationTicks, 0) / 10 } }); S.bytes = compiled.bytes;
+  }
+  function sceneReview() {
+    if (!S.caps) { caps().then(() => ctx.redraw()); return [h('p', { role: 'status', text: 'Loading…' })]; }
+    const cur = rec.built && rec.plan && rec.built.digest === JSON.stringify([rec.plan.plan, S.story.revision]);
+    if (!cur) return [h('h1', { id: 'stage-h', text: 'Are you happy with your video?' }), h('p', { class: 'note warn', text: rec.built ? 'Your plan changed since the last preview. Make the preview again.' : 'There is no preview yet.' }), errorBox(), loading(),
+      h('div', { class: 'actions' }, h('button', { class: 'btn', type: 'button', id: 'back', onclick: () => ctx.goStage(3) }, 'Back'), h('button', { class: 'btn primary', type: 'button', id: 'rebuild', disabled: !rec.plan, onclick: () => busy(buildScene) }, 'Make my preview'))];
+    const host = h('div', { class: 'player-host', role: 'region', 'aria-label': 'Video preview' }), out = h('div', { role: 'status', 'aria-live': 'polite' });
+    (async () => { try { const bytes = S.bytes ?? new Uint8Array(await api(`/api/output?ref=${encodeURIComponent(rec.built.ref)}&kind=ves`)); S.bytes = bytes; await playBytes(host, bytes, {}); } catch (e) { host.replaceChildren(h('p', { class: 'note bad', text: `The preview could not be shown: ${e.message}` })); } })();
+    const facts = reviewFacts({ requestedSeconds: S.story.brief?.requestedSeconds ?? null, story: S.story, plan: rec.plan.plan, renderedSeconds: rec.built.seconds }), ex = rec.exported, exCurrent = ex && ex.digest === rec.built.digest;
+    const exportRun = () => busy(async () => {
+      const digest = rec.built.digest; let j = await api('/api/run', { action: 'export-video', ref: rec.built.ref, resolution: '720p', aspect: '16:9', fps: 30 });
+      while (j.status === 'running') { await wait(1500); j = await api(`/api/job?id=${encodeURIComponent(j.id)}`); out.textContent = String(j.output ?? '').trim().split('\n').pop() ?? ''; }
+      if (j.exitCode !== 0 || !j.file) throw new Error(`The video could not be made. ${String(j.output).split('\n').filter((l) => /REFUSED|FAILED|rror/.test(l)).pop() ?? ''}`);
+      keep({ exported: { file: j.file, digest } });
+    });
+    return [h('h1', { id: 'stage-h', text: 'Are you happy with your video?' }), host,
+      h('p', { class: 'small', text: `Length: requested ${facts.requestedSeconds ?? 'not given'}${facts.requestedSeconds ? ' s' : ''} · approved story ${facts.approvedSeconds} s · planned ${facts.plannedSeconds} s · preview ${facts.renderedSeconds} s. Plan source: ${facts.promptSource}. ${MODES[rec.plan.mode]}.` }),
+      errorBox(), loading(), out, ex ? h('p', { class: exCurrent ? 'note ok' : 'note warn', text: exCurrent ? `Your video is ready: ${ex.file}` : 'Your last video is out of date. Make it again; the old file is not offered as current.' }) : null,
+      exCurrent ? h('button', { class: 'btn', type: 'button', id: 'download', onclick: async () => { const bytes = await api(`/api/video?name=${encodeURIComponent(ex.file)}`); const a = h('a', { href: URL.createObjectURL(new Blob([bytes], { type: 'video/mp4' })), download: ex.file }); document.body.append(a); a.click(); a.remove(); } }, 'Download video') : null,
+      h('div', { class: 'actions' }, h('button', { class: 'btn', type: 'button', id: 'back', onclick: () => ctx.goStage(3) }, 'Back'), h('button', { class: 'btn primary', type: 'button', id: 'export', onclick: exportRun }, 'Make my video'))];
   }
 
   // ---------------------------------------------------------------- Stage 3/4: 3D object route
@@ -385,6 +438,7 @@ export function createJourney(ctx) {
   function progress() {
     const d = S.story;
     const one = d?.stages?.[1]?.status === 'accepted';
+    if (rec.route === 'native25d') return { 1: one, 2: rec.design?.confirmed === d?.revision, 3: !!rec.plan && rec.plan.storyRevision === d?.revision, 4: !!rec.exported && !!rec.built && rec.exported.digest === rec.built.digest };
     if (rec.route === 'object3d') return { 1: one, 2: rec.design?.confirmed === d?.revision, 3: !!rec.plan && rec.plan.storyRevision === d?.revision, 4: !!rec.exported && rec.exported.digest === rec.built?.digest && builtCurrent() };
     if (rec.route === 'character3d') return { 1: one, 2: d?.stages?.[2]?.status === 'accepted', 3: d?.stages?.[3]?.status === 'accepted', 4: !!S.job?.ok && !S.job.stale };
     return { 1: one };
@@ -393,5 +447,5 @@ export function createJourney(ctx) {
     h('button', { class: 'btn link', type: 'button', id: 'change-route', onclick: () => busy(async () => { await chooseRoute(null); }) }, 'Change'), ...(rec.derived?.notes ?? []).map((t) => h('span', { class: 'note warn', text: ` ${t}` })));
   /** The approved story and live capability report, for the structured Stage 2 request (null for drafts that have no story). */
   const lookContext = () => (rec.storyId && S.story && S.caps ? { story: S.story, caps: S.caps, route: rec.route } : null);
-  return { lookContext, routeLine, record: () => rec, story: () => S.story, storyStage, appearanceStage, objectScenes, objectReview, characterScenes, characterReview, progress, refresh, derived2DCurrent: () => rec.route === 'native2d' && rec.derived?.storyRevision === S.story?.revision };
+  return { lookContext, routeLine, record: () => rec, story: () => S.story, storyStage, appearanceStage, sceneScenes, sceneReview, objectScenes, objectReview, characterScenes, characterReview, progress, refresh, derived2DCurrent: () => rec.route === 'native2d' && rec.derived?.storyRevision === S.story?.revision };
 }

@@ -4,12 +4,14 @@
 import { FORMATS } from './registry.mjs';
 import { DIAGRAM_RECIPES } from './diagrams.mjs';
 import { LAYER_RECIPES, LAYER_LIMITS, lowerLayeredScene } from './layers.mjs';
+import { RIG_RECIPES, RIG } from './rig2d.mjs';
 import { PROMO_RECIPES, STYLE_CONTROLS, applyTransitions, applyShadows } from './promo.mjs';
 
-const RECIPES = Object.freeze({ ...DIAGRAM_RECIPES, ...LAYER_RECIPES, ...PROMO_RECIPES });
+const RECIPES = Object.freeze({ ...DIAGRAM_RECIPES, ...LAYER_RECIPES, ...PROMO_RECIPES, ...RIG_RECIPES });
 const REC_ID = /^[a-z][a-z0-9-]{0,11}$/;
 export const EXPANDER_CAPABILITIES = () => ({
   recipes: Object.fromEntries(Object.entries(RECIPES).map(([id, r]) => [id, { title: r.title, params: r.params.map((p) => ({ ...p })), example: JSON.parse(JSON.stringify(r.example)) }])),
+  rig: { id: RIG.id, parts: RIG.parts, actions: RIG.actions, anchors: RIG.anchors, jointLimitsDeg: RIG.jointLimitsDeg, notSupported: RIG.notSupported },
   recipeFields: ['id', 'recipeId', 'params', 'fixed'], style: STYLE_CONTROLS, transitions: { types: ['fade', 'wipe'], field: 'scene.transition { type, color, frames }', note: 'Declared on the later scene; both scenes keep their exact frame counts.' },
   layered: { mode: '2.5d', depth: '0 far .. 1 near', planeMultiplier: LAYER_LIMITS.multiplier, camera: { pan: `-${LAYER_LIMITS.panMax}..${LAYER_LIMITS.panMax}`, zoom: `${LAYER_LIMITS.zoomMin}..${LAYER_LIMITS.zoomMax}`, interpolation: ['linear', 'ease-in-out'] }, objectFlags: { fixed: 'screen-space, not moved by the camera', span: "'x' | 'xy': checked to cover the frame at every camera position" }, maxKeysPerTrack: LAYER_LIMITS.maxKeys, environments: ['garden', 'classroom', 'mountain-path'] },
 });

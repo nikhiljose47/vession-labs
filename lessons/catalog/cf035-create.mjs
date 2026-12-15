@@ -135,6 +135,17 @@ export async function handleCreate(req, res, url, helpers) {
       swap(refreshStale(next), 'brief edited');
       return done();
     }
+    case 'reply-log': { // the ACCEPTED Stage 2/3 AI reply of the 3D route, kept verbatim for debugging (local/ is git-ignored; never sent anywhere)
+      const stage = Number(body.stage), r = body.record;
+      if (![2, 3].includes(stage)) return refuse('stage must be 2 or 3');
+      if (!r || typeof r !== 'object' || r.schema !== 'vession.create-reply/1' || r.stage !== stage || r.storyId !== p.name) return refuse('not a reply record of this story');
+      const text = JSON.stringify({ ...r, savedAt: new Date().toISOString(), serverStoryRevision: d.revision }, null, 1);
+      if (text.length > 400_000) return refuse('the reply is too large to keep');
+      const dir = ROOT(`local/cf035/replies/${p.name}`); mkdirSync(dir, { recursive: true });
+      const name = `stage${stage}-r${Number(r.storyRevision) || 0}-${new Date().toISOString().replace(/[:.]/g, '-')}.json`;
+      writeFileSync(join(dir, name), text); note(p, { kind: 'reply-saved', stage }); save(p);
+      return json(res, 200, { ok: true, file: `local/cf035/replies/${p.name}/${name}` }), true;
+    }
     case 'intel': { // what approved intelligence Create may show this person for this story (read-only; same identity as the workspace)
       const r = await intelBlock(req, d);
       return json(res, 200, { ok: true, ...r.result, block: r.text }), true;

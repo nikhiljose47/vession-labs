@@ -8,7 +8,7 @@ import { api, compileLessonText } from './generation.js';
 import { playBytes } from './player.js';
 import { composeProduction } from './production.mjs';
 import { OBJECT_LOOKS, OBJECT_MOVES, OBJECT_VIEWS, blenderEligibility, fit2D, storyTo2D, keepUnchanged, storyDigests } from './story.mjs';
-import { buildSceneDesignPrompt, buildScenePlanPrompt, checkSceneDesignReply, checkScenePlanReply, sceneProduction } from './scene3d.mjs';
+import { buildSceneDesignPrompt, buildScenePlanPrompt, capabilityReport, checkSceneDesignReply, checkScenePlanReply, sceneProduction } from './scene3d.mjs';
 import { planParts } from './film.js';
 import { h, toast } from './ui.js';
 
@@ -38,6 +38,8 @@ export function createJourney(ctx) {
   const err = (t) => { S.error = t; ctx.redraw(); };
   const busy = async (fn) => { S.error = ''; S.loading = true; ctx.redraw(); try { await fn(); } catch (e) { S.error = e.message; } finally { S.loading = false; ctx.redraw(); } };
   const c35 = async (route, body) => api(`/api/c35/${route}`, body === undefined ? undefined : { id: rec.storyId, ...body });
+  /** Keep the accepted AI reply for debugging (server file under local/). A failure is recorded, never silent, and never blocks the person. */
+  const logReply = async (record) => { try { const r = await c35('reply-log', { stage: record.stage, record }); if (!r.ok) throw new Error(r.reason ?? 'not saved'); keep({ replyLog: { ...(rec.replyLog ?? {}), [record.stage]: r.file } }); } catch (e) { keep({ replyLog: { ...(rec.replyLog ?? {}), [record.stage]: `NOT SAVED: ${String(e.message).slice(0, 120)}` } }); } };
   const refresh = async () => { if (!rec.storyId) return; const v = await api(`/api/c35/state?id=${encodeURIComponent(rec.storyId)}`); S.story = v; if (v.execution && v.execution !== rec.route) keep({ route: v.execution }); };
   const caps = async () => { S.caps ??= await api('/api/c35/capabilities'); return S.caps; };
   const accepted = () => S.story?.stages?.[1]?.status === 'accepted';
@@ -268,13 +270,17 @@ export function createJourney(ctx) {
   function objectDesign() {
     const listing = S.caps.routes.object3d.assets, total = S.story.seconds, max = S.caps.routes.object3d.seconds[1];
     const d = rec.design ?? { aspect: '16:9', look: 'studio' };
+    const report = capabilityReport(S.story, listing);
     if (S.ex.design) return inlineAI('design', { title: 'Choose the 3D assets', prompt: () => buildSceneDesignPrompt(S.story, listing, { intel: S.intelBlock }), check: (t) => checkSceneDesignReply(S.story, listing, t),
-      apply: (r) => { keep({ design: { ...d, ...r.design, aspect: d.aspect, confirmed: S.story.revision }, plan: null, built: null }); ctx.goStage(3); } });
+      apply: (r) => { keep({ design: { ...d, ...r.design, aspect: d.aspect, confirmed: S.story.revision }, plan: null, built: null }); logReply(r.record); ctx.goStage(3); } });
     const done = rec.design?.assets?.length ? h('p', { class: 'note ok', text: `Chosen: ${rec.design.assets.map((a) => a.title).join(', ')}. Lighting: ${OBJECT_LOOKS[rec.design.look]}. ${rec.design.assets.some((a) => a.kind === 'environment') ? 'Environment from the library.' : `Floor: ${rec.design.floor.colour} ${rec.design.floor.material.toLowerCase()}.`}` }) : null;
     return [h('fieldset', { class: 'plain' }, h('legend', { text: 'Shape' }), h('div', { class: 'choices' }, [['16:9', 'Wide'], ['9:16', 'Tall']].map(([v, t]) => h('label', {}, h('input', { type: 'radio', name: 'shape', checked: d.aspect === v, onchange: () => keep({ design: { ...d, aspect: v }, built: null }) }), h('span', { text: t }))))),
+      report.ok ? null : h('div', { class: 'note warn', id: 'gaps', role: 'alert' }, h('p', { text: 'This story cannot be made with the approved 3D library yet. Nothing is substituted. Missing:' }), h('ul', { class: 'list' }, report.gaps.map((g) => h('li', { text: g.text }))),
+        h('p', { class: 'small', text: 'Ask for these assets to be added and approved in Workshop, or change the story or the kind of video.' })),
+      report.notes.length ? h('details', {}, h('summary', { text: 'Not checked' }), h('ul', { class: 'list' }, report.notes.map((t) => h('li', { text: t })))) : null,
       h('p', { class: 'small muted', text: `Object videos are silent; captions from your story can be shown on the picture.${total > max ? ` Your story is ${fmt(total)}; this route makes at most ${fmt(max)}.` : ''}` }), done,
       h('div', { class: 'actions' }, h('button', { class: 'btn link', type: 'button', id: 'back', onclick: () => ctx.goStage(1) }, '← Back'),
-        h('button', { class: 'btn primary', type: 'button', id: 'prepare', disabled: total > max, onclick: () => busy(async () => { S.intelBlock = (await c35('intel', {})).block ?? ''; keep({ design: { ...d } }); S.ex.design = { prompt: buildSceneDesignPrompt(S.story, listing, { intel: S.intelBlock }), reply: '' }; }) }, 'Prepare AI instructions'),
+        h('button', { class: 'btn primary', type: 'button', id: 'prepare', disabled: total > max || !report.ok, onclick: () => busy(async () => { S.intelBlock = (await c35('intel', {})).block ?? ''; keep({ design: { ...d } }); S.ex.design = { prompt: buildSceneDesignPrompt(S.story, listing, { intel: S.intelBlock }), reply: '' }; }) }, 'Prepare AI instructions'),
         rec.design?.confirmed === S.story.revision ? h('button', { class: 'btn', type: 'button', id: 'use-2', onclick: () => ctx.goStage(3) }, 'Continue →') : null)];
   }
 
@@ -298,7 +304,7 @@ export function createJourney(ctx) {
     if (!designAssets().length || rec.design?.confirmed === undefined) return [h('h1', { id: 'stage-h', text: 'What should happen in each scene?' }), h('p', { class: 'note warn', text: 'Choose the assets and look first.' }), h('button', { class: 'btn', type: 'button', onclick: () => ctx.goStage(2) }, 'Back to appearance')];
     const stale = rec.plan && rec.plan.storyRevision !== story.revision;
     if (S.objView === 'exchange') return inlineAI('obj', { title: 'Plan your scenes', prompt: () => buildScenePlanPrompt(story, rec.design, { intel: S.intelBlock }), check: (t) => checkScenePlanReply(story, rec.design, t),
-      apply: (r) => { keep({ plan: { ...r.plan, storyRevision: story.revision, source: 'ai' }, built: null }); S.objView = 'plan'; busy(buildObject).then(() => { if (!S.error) ctx.goStage(4); }); } });
+      apply: (r) => { keep({ plan: { ...r.plan, storyRevision: story.revision, source: 'ai' }, built: null }); logReply(r.record); S.objView = 'plan'; busy(buildObject).then(() => { if (!S.error) ctx.goStage(4); }); } });
     const plan = rec.plan;
     return [h('h1', { id: 'stage-h', text: 'What should happen in each scene?' }),
       h('p', { class: 'lead', text: `Each scene of your story is shot with ${designAssets().map((a) => a.title).join(', ')}.` }),

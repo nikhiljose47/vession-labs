@@ -166,11 +166,20 @@
     {
       "capability": "External 3D assets (approved pins) and Blender",
       "stage": "2,3",
-      "instruction": "Stage 2 (3D route): AI chooses 1-4 approved assets from the few matching the story (retrieveAssets), Stage 3 places them",
-      "field": "assets[], look, floor.material, floor.colour; scenes[].actors[].at/clip, focus, view, move, caption",
-      "consumer": "apps/site/scene3d.mjs sceneProduction -> /api/external-pin (one pin per asset) -> composeProduction -> compile; SPATIAL_MATERIAL floor, SHOW/HIDE, MOVE, CLIP, SPIN, camera",
+      "instruction": "Stage 2 (3D route): capabilityReport() lists what the story needs that no approved asset can be BEFORE the AI is asked; the AI then chooses 1-4 approved assets, each with \"for\" (character id, prop id, environment or extra), from only those whose own metadata matches (retrieveAssets); Stage 3 places them and picks clips",
+      "field": "assets[].assetId/revision/for, look, floor.material, floor.colour; scenes[].actors[].at/clip, focus, view, move, caption; unavailable[]",
+      "consumer": "apps/site/scene3d.mjs storyNeeds/assetTypes/capabilityReport/checkSceneDesignReply/checkScenePlanReply (no nearest-asset substitution) -> sceneProduction -> /api/external-pin (one pin per asset) -> composeProduction -> compile; SPATIAL_MATERIAL floor, SHOW/HIDE, MOVE, CLIP, SPIN, camera; accepted replies saved by /api/c35/reply-log",
       "demonstrated": "local/creator/ai-journey/3d-*.png (screenshots only so far)",
-      "status": "CONNECTED in code (2026-12-14); rendered evidence: Stages 1-3 ran with a real external AI in the browser, MP4 export NOT confirmed when this was written"
+      "status": "CONNECTED in code (2026-12-14); semantic checks covered by unit tests with SYNTHETIC asset metadata only; no animal, tree, banana or mountain asset exists in the approved library, so a monkey-and-squirrel story is refused with a missing-capability list; browser UI and MP4 export of the new gate NOT RUN"
+    },
+    {
+      "capability": "Semantic asset resolution and missing-capability report (3D route)",
+      "stage": "2,3",
+      "instruction": "Stage 2 prompt names what the story needs and forbids stand-ins; the page shows capabilityReport() before \"Prepare AI instructions\"; the checkers refuse a mismatched asset, a missing role, a hidden participant and a required action (climb, jump, run, walk, eat, swim, fly, sit, sleep, handling) no chosen clip shows",
+      "field": "assets[].for, unavailable[], actors[].clip",
+      "consumer": "apps/site/scene3d.mjs; apps/site/journey.js (gap list, disabled prepare button, logReply); lessons/catalog/cf035-create.mjs reply-log -> local/cf035/replies/<story>/stage<N>-r<rev>-<time>.json",
+      "demonstrated": "apps/site/test/scene3d-semantic.test.mjs (synthetic metadata); real library report for the 2026-12-14 monkey story: 5 gaps (monkey, squirrel, banana, forest, mountain)",
+      "status": "CONNECTED in code; vocabulary is closed (unknown kinds are reported, not guessed); scenery detail (branches, rocks) and actions without a known class are listed as \"not checked\"; browser run NOT RUN"
     },
     {
       "capability": "Approved reusable intelligence and quality profiles",

@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /** Build a portable, decode-only client from the existing player. No publish or upload. */
 import { build } from 'esbuild';
-import ts from 'typescript';
+import { inspectGraph, inspectDistribution } from './client-boundary.mjs';
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { brotliCompressSync, constants, gzipSync } from 'node:zlib';
@@ -27,29 +27,8 @@ const result = await build({
   chunkNames: 'chunks/[name]-[hash]', metafile: true, sourcemap: false,
   minifyWhitespace: true, minifySyntax: true, minifyIdentifiers: false, legalComments: 'none',
 });
-// Inspect the actual retained graph AND generated syntax. Do not rely on sideEffects or exports alone.
-for (const [file, output] of Object.entries(result.metafile.outputs)) {
-  for (const [input, contribution] of Object.entries(output.inputs)) {
-    if (contribution.bytesInOutput === 0) continue;
-    const path = input.split(sep).join('/');
-    // KaTeX is the one approved third-party runtime file (MIT, lazy chunk, ADR 0041).
-    if (!/^packages\/(protocol|codec|runtime|player)\/dist\//.test(path) && path !== 'node_modules/katex/dist/katex.mjs') {
-      throw new Error(`Non-client code retained in ${file}: ${input}`);
-    }
-  }
-  for (const dependency of output.imports) {
-    if (dependency.external) throw new Error(`Unresolved external dependency: ${dependency.path}`);
-  }
-  const source = ts.createSourceFile(file, readFileSync(resolve(root, file), 'utf8'), ts.ScriptTarget.Latest, true, ts.ScriptKind.JS);
-  const visit = node => {
-    if ((ts.isFunctionDeclaration(node) || ts.isClassDeclaration(node) || ts.isVariableDeclaration(node)) && node.name &&
-        /^(encode[A-Z]|ByteWriter$|compile[A-Z]|buildManifest$)/.test(node.name.text)) {
-      throw new Error(`Authoring/encoding symbol retained: ${node.name.text}`);
-    }
-    ts.forEachChild(node, visit);
-  };
-  visit(source);
-}
+// Inspect the actual retained graph AND generated syntax of every emitted chunk. Fails the command on a violation.
+const retainedInputs = inspectGraph(result.metafile, file => readFileSync(resolve(root, file), 'utf8'));
 
 const { CLIENT_VERSION, CLIENT_PROTOCOL } = await import('../../packages/player/dist/client.js');
 for (const [from, to] of [['client.d.ts', 'vession-player.d.ts'], ['client-api.d.ts', 'client-api.d.ts']]) {
@@ -89,4 +68,11 @@ const walk = dir => readdirSync(dir, { withFileTypes: true }).flatMap(entry => e
   ? walk(join(dir, entry.name)) : [join(dir, entry.name)]);
 writeFileSync(join(out, 'SHA256SUMS'), walk(out).sort().map(file =>
   `${createHash('sha256').update(readFileSync(file)).digest('hex')}  ${file.slice(out.length + 1).split(sep).join('/')}`).join('\n') + '\n');
+const files = inspectDistribution(out);
+// Inspection metadata stays OUTSIDE the public folder (dist/client-inspection is a sibling, never copied to Angular).
+const inspection = resolve(root, 'dist/client-inspection');
+rmSync(inspection, { recursive: true, force: true });
+mkdirSync(inspection, { recursive: true });
+writeFileSync(join(inspection, 'metafile.json'), JSON.stringify(result.metafile));
+writeFileSync(join(inspection, 'report.json'), JSON.stringify({ clientVersion: CLIENT_VERSION, retainedInputs, files }, null, 2) + '\n');
 console.log(`Client ${CLIENT_VERSION}: boundary inspection PASS; ${sizes.length} JS files.\n${JSON.stringify(sizes, null, 2)}`);

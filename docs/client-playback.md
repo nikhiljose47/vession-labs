@@ -1,4 +1,4 @@
-# Vession independent playback client 0.9
+# Vession independent playback client 0.10
 
 This folder is a portable ES module package with TypeScript declarations. It contains the existing
 Vession decoder, validator, renderer, player and lazy narration/model adapters. No repository clone,
@@ -9,7 +9,7 @@ Browser JavaScript is inspectable. This is a local candidate, not a production-a
 
 In the private Vession repository: `npm run pack:client`. Copy the **entire** `dist/client/` folder,
 including its `chunks/`, to the consuming repository, for example `vendor/vession-client/`.
-Install locally with `npm install ./vendor/vession-client`. This installs `@vession/client` 0.9.0;
+Install locally with `npm install ./vendor/vession-client`. This installs `@vession/client` 0.10.0;
 pin it in the host lockfile. Alternatively, serve the entire folder and import `vession-player.js`
 as a browser ES module. Relative chunk paths must stay together. No import map is needed.
 `npm pack ./dist/client` can produce a local tarball. It publishes nothing.
@@ -17,6 +17,55 @@ as a browser ES module. Relative chunk paths must stay together. No import map i
 `npm run pack:runtime` still produces the six-package distribution under `dist/release/`.
 Those general-purpose packages retain their historical codec exports, including encoding utilities.
 Use **this client export** when a physically decode-only distribution is required.
+
+## Quick start: copy this folder and play a bare `.ves`
+
+1. In Vession run `npm run pack:client`, then copy the whole `dist/client` folder into your app as `vendor/vession-client`
+   (keep `chunks/` next to `vession-player.js`; it is loaded relative to it).
+2. Install it locally (`npm install ./vendor/vession-client`) or serve its ES modules with your bundler.
+3. Give the player the file's bytes from wherever you keep them. No Vession server is needed.
+
+```js
+import { createPlayer } from '@vession/client';
+const player = createPlayer(document.querySelector('#lesson'), { approvedOrigins: [] });
+const bytes = new Uint8Array(await (await fetch('/my-lessons/lesson.ves')).arrayBuffer()); // or a File, or a database blob
+await player.load({ bytes });
+player.play();            // from a real click; pause(), seek(seconds), restart(), destroy() as listed below
+```
+
+A native lesson made of drawings, maths and interactions (such as a Quick Explanation) is complete in its `.ves`. A lesson that
+refers to images, audio or models stores references only; load it with `load({ manifestUrl })` and the manifest plus
+`assets/<sha256>` files, or supply them through the host's asset resolver. A `.vespack` holds the lesson only. Neither a `.ves` nor
+a manifest is signed, so a bare file does not prove where it came from.
+
+## Simple and advanced controls
+
+One player, two presentations, chosen by a Boolean. It is presentation only, never a permission: both modes play the same
+`.ves` bytes with the same renderer and clock, and every authored interaction, question and reveal is present in both.
+
+```js
+// Clean student player: play/pause/replay, restart, timeline and time, and (only when the lesson really has them)
+// captions, narration sound and fullscreen. Transcript, speed, scene navigation and settings are not in the DOM.
+const player = createPlayer(host, { approvedOrigins: [], showAdvancedControls: false });
+await player.load({ bytes });
+
+// Same player plus the optional tools the lesson supports: transcript pane (closed until opened), speed,
+// scene navigation (more than one scene), and a Settings menu (narration, zoom, 3D reset).
+const advanced = createPlayer(host2, { approvedOrigins: [], showAdvancedControls: true });
+
+player.setAdvancedControls(true); // switch in place: no reload, time, answers and renderer are kept
+```
+
+| Option value | Result |
+|---|---|
+| `false` | Essential controls only. **New hosts should pass this.** |
+| `true` | Adds transcript, speed, scene navigation and Settings, each only if the lesson and browser support it. |
+| omitted | The earlier single layout, unchanged (existing hosts keep working). |
+
+No empty tabs or fake buttons: a lesson without caption text gets no CC or transcript control; one without recorded audio gets
+no sound control; fullscreen appears only where the browser supports it. Captions are not controlled by the Boolean.
+Keyboard shortcuts (Space, arrows) work only while focus is inside the player. While loading the host sees "Loading lesson…"
+and, for unreadable bytes, "This lesson could not be loaded." with an `error` event and no player mounted.
 
 ## Plain JavaScript
 
@@ -63,6 +112,7 @@ explicit `http://127.0.0.1:PORT` origin and `allowLocalHttp: true`. Bind develop
 | `setRate(rate)` | Existing rate set: 0.5, 0.75, 1, 1.25, 1.5, 2 |
 | `setMuted(boolean)` | Change narration mute and native button together |
 | `setVoiceMode('none' or 'recorded')` | Recorded narration or text-only; UI also retains local browser voice |
+| `setAdvancedControls(boolean)` | Show or hide the optional tools in place (see above); applies to later loads too |
 | `getState()` | Frozen snapshot: status, currentSeconds, durationSeconds, sceneId, rate, muted, voiceMode |
 | `subscribe(listener)` | Returns unsubscribe; events contain type, state and an unknown detail to narrow |
 | `destroy()` | Abort lesson/asset requests, remove listeners, renderer, audio, URLs and frame work; idempotent |
@@ -117,6 +167,8 @@ import type { ClientHandle } from '@vession/client';
 })
 export class VessionComponent implements AfterViewInit, OnDestroy {
   @Input({required: true}) manifestUrl!: string;
+  @Input() set showAdvancedControls(value: boolean) { this.advanced = value; this.player?.setAdvancedControls(value); }
+  private advanced = false;
   @ViewChild('board', {static: true}) board!: ElementRef<HTMLDivElement>;
   message = '';
   private player?: ClientHandle;
@@ -129,7 +181,7 @@ export class VessionComponent implements AfterViewInit, OnDestroy {
         const {createPlayer} = await import('@vession/client');
         if (this.disposed) return;
         this.player = createPlayer(this.board.nativeElement, {
-          approvedOrigins: [location.origin], voiceMode: 'recorded',
+          approvedOrigins: [location.origin], voiceMode: 'recorded', showAdvancedControls: this.advanced,
         });
         this.player.subscribe(event => {
           if (event.type === 'complete') this.zone.run(() => this.message = 'Completed');

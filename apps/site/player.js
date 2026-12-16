@@ -19,7 +19,8 @@ async function gpuLook(look) {
   return { gpuAvailable: gpu.gpuAvailable, GpuSpatialRenderer: class extends gpu.GpuSpatialRenderer { constructor(el, options) { super(el, { ...options, lighting, realism }); } } };
 }
 
-export async function playBytes(host, bytes, look = null) {
+/** `advanced` is a deliberate choice: creator previews (default) show the optional tools; visitor-facing pages pass false for the clean player. */
+export async function playBytes(host, bytes, look = null, { advanced = true } = {}) {
   stopPlayer();
   const [{ decodeLessonStrict }, player] = await Promise.all([import('@vession/codec'), import('@vession/player')]);
   const lesson = decodeLessonStrict(bytes);
@@ -42,15 +43,15 @@ export async function playBytes(host, bytes, look = null) {
     ...(lesson.assets.some((a) => a.kind === 2) ? { resolveAudioAsset: asset } : {}),
   };
   host.replaceChildren();
-  current = player.mountPlayer(host, lesson, { ...modules, resolveImageAsset: asset, resolveModelAsset: asset, loadGpu: () => gpuLook(look) });
+  current = player.mountPlayer(host, lesson, { ...modules, showAdvancedControls: advanced, resolveImageAsset: asset, resolveModelAsset: asset, loadGpu: () => gpuLook(look) });
   return { lesson, controller: current };
 }
 
 /** Play a locally built demonstration by bundle name (a bare folder name; the server checks it again). */
-export async function playBundle(host, name) {
+export async function playBundle(host, name, options = {}) {
   if (!/^[A-Za-z0-9._-]{1,64}$/.test(name)) throw new Error('Unknown example.');
   const bytes = new Uint8Array(await api(`/api/bundle?name=${encodeURIComponent(name)}`));
-  const out = await playBytes(host, bytes);
+  const out = await playBytes(host, bytes, null, options);
   out.controller.play?.();
   return out;
 }

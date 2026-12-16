@@ -4,7 +4,7 @@ import { mountPlayer, type VessionPlayer } from './player.js';
 import type { ClientEventType, ClientHandle, ClientOptions, ClientSource, ClientState } from './client-api.js';
 export type * from './client-api.js';
 
-export const CLIENT_VERSION = '0.9.0';
+export const CLIENT_VERSION = '0.10.0';
 /** Protocol metadata comes from the existing registry; it is not a browser/device certification. */
 export const CLIENT_PROTOCOL = Object.freeze({
   major: PROTOCOL_SUPPORT.major, maxMinor: PROTOCOL_SUPPORT.maxMinor,
@@ -24,6 +24,19 @@ export function createPlayer(host: HTMLElement, options: ClientOptions): ClientH
   let generation = 0;
   let muted = false;
   let voiceMode = options.voiceMode ?? 'none';
+  let advancedControls = options.showAdvancedControls;
+  // The portable chrome (and its short loading/error line) is used only when the host chose a mode on purpose.
+  const note = (text: string): void => {
+    if (advancedControls === undefined) return;
+    status?.remove();
+    status = host.ownerDocument.createElement('div');
+    status.setAttribute('role', 'status');
+    status.textContent = text;
+    Object.assign(status.style, { padding: '12px 16px', border: '1px solid #e4e4e4', borderRadius: '12px', background: '#fff', color: '#000', font: '16px/1.5 system-ui,sans-serif', minHeight: '44px', boxSizing: 'border-box' });
+    mount.append(status);
+  };
+  let status: HTMLElement | null = null;
+  const clearNote = (): void => { status?.remove(); status = null; };
   const loader = new LessonLoader(options);
   const getState = (): Readonly<ClientState> => Object.freeze({
     ...(player?.getState() ?? { status: 'idle', currentSeconds: 0, durationSeconds: 0, sceneId: null, rate: 1, muted, voiceMode }),
@@ -60,6 +73,7 @@ export function createPlayer(host: HTMLElement, options: ClientOptions): ClientH
       loading = true;
       failed = false;
       emit('loading');
+      note('Loading lesson…');
       try {
         const loaded = 'manifestUrl' in source
           ? await loader.load(new URL(source.manifestUrl, options.baseUrl ?? host.ownerDocument.baseURI).href, pending.signal)
@@ -75,12 +89,14 @@ export function createPlayer(host: HTMLElement, options: ClientOptions): ClientH
         player = mountPlayer(mount, lesson, {
           reducedMotion: options.reducedMotion,
           annotation: options.annotation,
+          showAdvancedControls: advancedControls,
           resolveImageAsset: resolve, resolveAudioAsset: resolve, resolveModelAsset: resolve,
         });
         mount.addEventListener('ready', forward);
         player.setMuted(muted);
         player.setVoiceMode(voiceMode);
         loading = false;
+        clearNote();
         emit('ready', { lessonId: lesson.metadata.lessonId, revision: lesson.metadata.revision });
         emit('statechange');
       } catch (error) {
@@ -91,6 +107,7 @@ export function createPlayer(host: HTMLElement, options: ClientOptions): ClientH
         player = null;
         loading = false;
         failed = true;
+        note('This lesson could not be loaded.');
         emit('error', { message: error instanceof Error ? error.message : 'Lesson could not be loaded' });
         throw error;
       }
@@ -102,6 +119,12 @@ export function createPlayer(host: HTMLElement, options: ClientOptions): ClientH
     setRate: rate => requirePlayer().setRate(rate),
     setMuted(value) { requirePlayer().setMuted(value); muted = value; },
     setVoiceMode(value) { requirePlayer().setVoiceMode(value); voiceMode = value; },
+    setAdvancedControls(enabled) {
+      if (destroyed) throw new Error('Player is destroyed');
+      if (typeof enabled !== 'boolean') throw new TypeError('setAdvancedControls needs true or false');
+      advancedControls = enabled;
+      player?.setAdvancedControls(enabled);
+    },
     getState,
     subscribe(listener) {
       if (destroyed) throw new Error('Player is destroyed');
@@ -116,6 +139,7 @@ export function createPlayer(host: HTMLElement, options: ClientOptions): ClientH
       player?.destroy();
       player = null;
       loading = false;
+      clearNote();
       emit('statechange');
       for (const name of events) mount.removeEventListener(name, forward);
       listeners.clear();

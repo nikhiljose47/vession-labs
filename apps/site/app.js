@@ -161,7 +161,7 @@ function examplesSection({ filterable = true, limit = 6, use = null } = {}) {
     async function play(ex, btn) {
       viewer.hidden = false; viewer.replaceChildren(h('header', {}, h('strong', { text: ex.title }), h('button', { class: 'btn sm', type: 'button', onclick: () => { stopPlayer(); viewer.hidden = true; btn?.focus(); } }, 'Close')), h('div', { class: 'player-host', role: 'region', 'aria-label': `Player: ${ex.title}`, text: 'Loading player…' }));
       viewer.scrollIntoView({ block: 'nearest' });
-      try { await playBundle(viewer.querySelector('.player-host'), ex.bundle); } catch (error) { viewer.querySelector('.player-host').textContent = `This example could not be played: ${error.message}`; }
+      try { await playBundle(viewer.querySelector('.player-host'), ex.bundle, { advanced: false }); } catch (error) { viewer.querySelector('.player-host').textContent = `This example could not be played: ${error.message}`; }
     }
     if (filterable && !use) {
       const cats = [...new Set(list.flatMap((i) => usesForExample(i.bundle).map(({ category }) => category.id)))];

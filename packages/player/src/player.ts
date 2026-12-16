@@ -145,6 +145,12 @@ export interface PlayerOptions {
   resolveAudioAsset?: AudioResolver;
   /** Offer temporary freehand notes over the board (pointer only; never saved). Off by default. */
   annotation?: boolean;
+  /**
+   * Presentation only, never permission. `false`: the clean student player (essential controls; no transcript, speed,
+   * scene navigation or settings in the DOM). `true`: the same player with those optional tools. Omitted: the earlier
+   * single layout, unchanged, for existing hosts. Lesson interactions and questions are always present.
+   */
+  showAdvancedControls?: boolean;
   /** Optional scheduler makes the UI easy to host in apps with their own frame lifecycle. */
   environment?: PlayerEnvironment;
   /** Start with the transcript disclosure expanded. */
@@ -178,6 +184,51 @@ export interface PlayerSceneEvent { sceneId: number; sceneIndex: number }
 
 /** Native, framework-independent UI for one already-decoded lesson. */
 let advancedPanelCount = 0;
+
+/** Nodes the portable chrome moves in and out of the document. Built once; never re-created on a mode change. */
+interface ChromeParts {
+  heading: HTMLElement; reading: HTMLElement; controls: HTMLElement; timeline: HTMLElement; main: HTMLElement; narrationStatus: HTMLElement;
+  mute: HTMLButtonElement; fullscreen: HTMLButtonElement; settings: HTMLButtonElement; resetCamera: HTMLButtonElement;
+  zoomIn: HTMLButtonElement; zoomOut: HTMLButtonElement; rateLabel: HTMLElement; voiceLabel: HTMLElement; volumeLabel: HTMLElement;
+  restart: HTMLButtonElement; sound: HTMLButtonElement; cc: HTMLButtonElement; transcriptToggle: HTMLButtonElement;
+  body: HTMLElement; pane: HTMLElement; paneList: HTMLElement; spacer: HTMLElement; voiceSelect: HTMLSelectElement;
+  hasCaptions: boolean; hasAudio: boolean; has3d: boolean; transcriptOpen: boolean; cueButtons: Map<string, HTMLButtonElement>;
+  iconsPainted: boolean;
+}
+
+/** One small stroke-icon set, built with DOM calls (never markup strings) so it is CSP-safe and the same everywhere. */
+const ICON_PATHS: Record<string, { d: string; fill?: boolean }> = {
+  play: { d: 'M8 5v14l11-7z', fill: true },
+  pause: { d: 'M7 5h3.5v14H7zM13.5 5H17v14h-3.5z', fill: true },
+  restart: { d: 'M4 12a8 8 0 1 0 2.6-5.9M4 4v5h5' },
+  sound: { d: 'M4 9.5v5h4l5 4v-13l-5 4zM16.5 9a4 4 0 0 1 0 6' },
+  muted: { d: 'M4 9.5v5h4l5 4v-13l-5 4zM17 9.5l5 5M22 9.5l-5 5' },
+  cc: { d: 'M3.5 6h17v12h-17zM10.5 10.2a2 2 0 1 0 0 3.6M17 10.2a2 2 0 1 0 0 3.6' },
+  fullscreen: { d: 'M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5' },
+  settings: { d: 'M4 7h9M17 7h3M4 17h3M11 17h9M15 4.5v5M9 14.5v5' },
+  transcript: { d: 'M5 4h14v16H5zM8.5 9h7M8.5 13h7M8.5 17h4' },
+  previous: { d: 'M6 5v14M19 5v14L9 12z' },
+  next: { d: 'M18 5v14M5 5v14l10-7z' },
+  close: { d: 'M6 6l12 12M18 6L6 18' },
+};
+
+function makeIcon(doc: Document, name: string): SVGSVGElement {
+  const spec = ICON_PATHS[name]!;
+  const ns = 'http://www.w3.org/2000/svg';
+  const svg = doc.createElementNS(ns, 'svg');
+  svg.setAttribute('viewBox', '0 0 24 24');
+  svg.setAttribute('aria-hidden', 'true');
+  svg.setAttribute('focusable', 'false');
+  svg.setAttribute('class', 'vp-svg');
+  const path = doc.createElementNS(ns, 'path');
+  path.setAttribute('d', spec.d);
+  if (spec.fill) { path.setAttribute('fill', 'currentColor'); path.setAttribute('stroke', 'none'); } else {
+    path.setAttribute('fill', 'none'); path.setAttribute('stroke', 'currentColor'); path.setAttribute('stroke-width', '2');
+    path.setAttribute('stroke-linecap', 'round'); path.setAttribute('stroke-linejoin', 'round');
+  }
+  svg.append(path);
+  return svg;
+}
 
 export class VessionPlayer {
   private readonly instanceId = ++nextPlayerId;
@@ -302,6 +353,10 @@ export class VessionPlayer {
   private annotation: AnnotationLayer | undefined;
   private diagramScale = 1;
   private readonly cameraResetRefs = new Map<number, Camera | undefined>();
+  /** Portable chrome (see `showAdvancedControls`). `legacy` keeps the original layout; the others re-mount nodes in place. */
+  private chrome: 'legacy' | 'simple' | 'advanced' = 'legacy';
+  private parts!: ChromeParts;
+  private closeSettings: () => void = () => undefined;
 
   constructor(private readonly host: HTMLElement, private readonly lesson: IrLesson, options: PlayerOptions = {}) {
     const win = host.ownerDocument.defaultView;
@@ -539,7 +594,9 @@ export class VessionPlayer {
       this.advanced.hidden = !open;
       settings.setAttribute('aria-expanded', String(open));
       settings.setAttribute('aria-label', open ? 'Hide advanced settings' : 'Show advanced settings');
+      settings.title = this.chrome === 'legacy' ? '' : (open ? 'Close settings' : 'Settings');
     };
+    this.closeSettings = () => setOpen(false);
     settings.addEventListener('click', () => setOpen(this.advanced.hidden));
     // A popup: Escape or a click outside the panel closes it; Escape returns focus to the Settings button.
     this.advanced.addEventListener('keydown', (event) => {
@@ -577,6 +634,47 @@ export class VessionPlayer {
       this.annotation = new AnnotationLayer(this.stage, (text, label) => this.button(text, label));
       this.advanced.append(...this.annotation.controls);
     }
+    // Portable chrome: every optional node exists once; `applyChrome` mounts only what the mode and the lesson's real data allow.
+    const hasCaptions = lesson.narration.some((cue) => (lesson.strings[cue.textStringId] ?? '').trim() !== '');
+    const pane = host.ownerDocument.createElement('aside');
+    pane.className = 'vp-pane';
+    pane.id = `vp-pane-${advancedPanelCount}`;
+    pane.setAttribute('aria-label', 'Transcript');
+    const paneClose = this.button('', 'Close transcript');
+    paneClose.classList.add('vp-icon', 'vp-pane-close');
+    paneClose.append(makeIcon(host.ownerDocument, 'close'));
+    const paneHead = host.ownerDocument.createElement('div');
+    paneHead.className = 'vp-pane-head';
+    const paneTitle = host.ownerDocument.createElement('span');
+    paneTitle.textContent = 'Transcript';
+    paneHead.append(paneTitle, paneClose);
+    const cueButtons = new Map<string, HTMLButtonElement>();
+    const paneList = this.createTranscriptList(cueButtons);
+    pane.append(paneHead, paneList);
+    pane.addEventListener('click', this.onTranscriptClick);
+    const restart = this.button('', 'Restart lesson');
+    restart.addEventListener('click', this.onRestart);
+    const sound = this.button('', 'Narration sound');
+    const cc = this.button('', 'Captions');
+    const transcriptToggle = this.button('', 'Transcript');
+    transcriptToggle.setAttribute('aria-controls', pane.id);
+    const spacer = host.ownerDocument.createElement('span');
+    spacer.className = 'vp-spacer';
+    this.parts = {
+      heading, reading, controls, timeline, main, narrationStatus, mute, fullscreen, settings, resetCamera, zoomIn, zoomOut,
+      rateLabel, voiceLabel, volumeLabel, restart, sound, cc, transcriptToggle, body: host.ownerDocument.createElement('div'), pane, paneList,
+      spacer, voiceSelect: voice, hasCaptions, hasAudio: lesson.assets.some((asset) => asset.kind === 2),
+      has3d: lesson.metadata.requiredCapabilities.some((capability) => /3d|spatial|solids|model|rig|assembl/i.test(capability)),
+      transcriptOpen: options.transcriptOpen ?? false, cueButtons, iconsPainted: false,
+    };
+    this.parts.body.className = 'vp-body';
+    sound.addEventListener('click', this.onSoundClick);
+    cc.addEventListener('click', () => { this.captionsToggle.checked = !this.captionsToggle.checked; this.onCaptionsToggle(); this.updateControls(); });
+    transcriptToggle.addEventListener('click', () => this.setTranscriptOpen(!this.parts.transcriptOpen, true));
+    paneClose.addEventListener('click', () => this.setTranscriptOpen(false, true));
+    pane.addEventListener('keydown', (event) => { if (event.key === 'Escape') { event.stopPropagation(); this.setTranscriptOpen(false, true); } });
+    if (options.reducedMotion === true) this.root.classList.add('vp-reduced-motion');
+    if (typeof options.showAdvancedControls === 'boolean') this.applyChrome(options.showAdvancedControls ? 'advanced' : 'simple');
     this.captionsToggle.addEventListener('change', this.onCaptionsToggle);
     this.rateSelect.addEventListener('change', this.onRateChange);
     this.seekBar.addEventListener('pointerdown', this.onSeekStart);
@@ -713,6 +811,9 @@ export class VessionPlayer {
     this.seekBar.removeEventListener('pointerup', this.onSeekEnd);
     this.seekBar.removeEventListener('input', this.onSeekInput);
     this.transcript.removeEventListener('click', this.onTranscriptClick);
+    this.parts.pane.removeEventListener('click', this.onTranscriptClick);
+    this.parts.restart.removeEventListener('click', this.onRestart);
+    this.parts.sound.removeEventListener('click', this.onSoundClick);
     this.captionsToggle.removeEventListener('change', this.onCaptionsToggle);
     this.renderer.destroy();
     const URLApi = this.host.ownerDocument.defaultView?.URL;
@@ -1273,6 +1374,7 @@ export class VessionPlayer {
     this.nextButton.disabled = index === this.controller.timeline.entries.length - 1;
     this.seekBar.setAttribute('aria-valuetext', `${formatTime(frame.globalTick)} of ${formatTime(frame.totalTicks)}`);
     this.timeLabel.textContent = `${formatTime(frame.globalTick)} / ${formatTime(frame.totalTicks)}`;
+    this.seekBar.setAttribute('aria-valuetext', `${formatTime(frame.globalTick)} of ${formatTime(frame.totalTicks)}`);
     this.updateCaption(frame);
 
     if (this.lastSceneId !== null && this.lastSceneId !== frame.sceneId) {
@@ -1983,6 +2085,7 @@ export class VessionPlayer {
     const key = cue ? `${cue.sceneId}:${cue.cueId}` : null;
     if (key === this.lastCaptionKey) return;
     this.lastCaptionKey = key;
+    for (const [id, button] of this.parts.cueButtons) { if (id === key) button.setAttribute('aria-current', 'true'); else button.removeAttribute('aria-current'); }
     this.caption.textContent = cue ? (this.lesson.strings[cue.textStringId] ?? '') : '';
     this.caption.hidden = !this.captionsToggle.checked;
   }
@@ -1993,9 +2096,12 @@ export class VessionPlayer {
     const waitingForActivity = status === PlayerStatus.INTERACTION_PAUSED && !this.controller.canResumeBranch;
     this.playButton.disabled = status === PlayerStatus.SEEKING || waitingForActivity;
     this.rateSelect.value = String(this.controller.rate);
-    this.playButton.textContent = playing ? 'Pause' : 'Play';
-    this.playButton.setAttribute('aria-label', playing ? 'Pause lesson' : 'Play lesson');
+    if (this.chrome === 'legacy') {
+      this.playButton.textContent = playing ? 'Pause' : 'Play';
+      this.playButton.setAttribute('aria-label', playing ? 'Pause lesson' : 'Play lesson');
+    }
     this.statusLabel.textContent = waitingForActivity ? 'Paused for interaction. Use the activity controls to continue.' : statusText(status);
+    this.updateChromeState(playing, status === PlayerStatus.ENDED, waitingForActivity || status === PlayerStatus.ERROR || status === PlayerStatus.BUFFERING);
     const state = this.getState();
     const signature = `${state.status}:${state.rate}:${state.muted}:${state.voiceMode}`;
     if (signature !== this.stateSignature) {
@@ -2011,22 +2117,160 @@ export class VessionPlayer {
     details.open = open;
     const summary = doc.createElement('summary');
     summary.textContent = 'Transcript';
-    details.append(summary);
+    details.append(summary, this.createTranscriptList());
+    return details;
+  }
+
+  /** The real narration text, one jump button per cue. With `timed` (portable pane) each row also shows its time. */
+  private createTranscriptList(timed?: Map<string, HTMLButtonElement>): HTMLOListElement {
+    const doc = this.host.ownerDocument;
     const list = doc.createElement('ol');
     list.className = 'vp-transcript-list';
     for (const entry of this.controller.timeline.entries) {
       const cues = this.lesson.narration.filter((cue) => cue.sceneId === entry.scene.id)
         .sort((a, b) => a.startTick - b.startTick || a.cueId - b.cueId);
       for (const cue of cues) {
+        const text = this.lesson.strings[cue.textStringId] ?? '';
+        if (timed && text.trim() === '') continue;
+        const tick = entry.startTick + cue.startTick;
         const item = doc.createElement('li');
-        const button = this.button(this.lesson.strings[cue.textStringId] ?? '', `Jump to ${formatTime(entry.startTick + cue.startTick)}: ${this.lesson.strings[cue.textStringId] ?? 'caption'}`);
-        button.dataset.tick = String(entry.startTick + cue.startTick);
+        const button = this.button(timed ? '' : text, `Jump to ${formatTime(tick)}: ${text || 'caption'}`);
+        if (timed) {
+          const time = doc.createElement('span');
+          time.className = 'vp-cue-time';
+          time.textContent = formatTime(tick);
+          const words = doc.createElement('span');
+          words.textContent = text;
+          button.append(time, words);
+          timed.set(`${cue.sceneId}:${cue.cueId}`, button);
+        }
+        button.dataset.tick = String(tick);
         item.append(button);
         list.append(item);
       }
     }
-    details.append(list);
-    return details;
+    return list;
+  }
+
+  // ---- Portable chrome (showAdvancedControls) -------------------------------------------------------------------
+
+  /** Presentation only: re-mounts optional controls in place. Time, answers, the renderer and the lesson are untouched. */
+  setAdvancedControls(enabled: boolean): void {
+    this.ensureAlive();
+    this.applyChrome(enabled ? 'advanced' : 'simple');
+  }
+
+  private setIcon(button: HTMLButtonElement, name: string, label?: string): void {
+    if (label !== undefined) { button.setAttribute('aria-label', label); button.title = label; }
+    if (button.dataset.icon === name) return;
+    button.dataset.icon = name;
+    button.replaceChildren(makeIcon(this.host.ownerDocument, name));
+  }
+
+  /** Make `parent`'s children exactly `wanted`, moving only nodes that are out of place (a focused node is never re-inserted needlessly). */
+  private syncChildren(parent: Node, wanted: readonly Node[]): void {
+    wanted.forEach((node, index) => {
+      const current = parent.childNodes[index] ?? null;
+      if (current !== node) parent.insertBefore(node, current);
+    });
+    while (parent.childNodes.length > wanted.length) parent.lastChild?.remove();
+  }
+
+  private applyChrome(mode: 'simple' | 'advanced'): void {
+    const doc = this.host.ownerDocument;
+    const p = this.parts;
+    const advanced = mode === 'advanced';
+    const hadFocus = doc.activeElement && this.root.contains(doc.activeElement) ? doc.activeElement : null;
+    this.closeSettings();
+    this.chrome = mode;
+    this.root.classList.add('vp-pro');
+    this.root.classList.toggle('vp-advanced-mode', advanced);
+    this.root.classList.toggle('vp-simple-mode', !advanced);
+    if (!p.iconsPainted) {
+      p.iconsPainted = true;
+      // Only narration modes this lesson and this browser can honestly provide stay in the menu.
+      const speech = Boolean((this.window as unknown as { speechSynthesis?: unknown }).speechSynthesis);
+      for (const option of Array.from(p.voiceSelect.options)) {
+        if ((option.value === 'recorded' && !p.hasAudio) || (option.value === 'tts' && !(speech && p.hasCaptions))) option.remove();
+      }
+      for (const [button, icon, label] of [
+        [p.restart, 'restart', 'Restart lesson'], [p.fullscreen, 'fullscreen', 'Full screen'], [p.settings, 'settings', 'Settings'],
+        [p.cc, 'cc', 'Captions'], [p.transcriptToggle, 'transcript', 'Transcript'], [this.previousButton, 'previous', 'Previous scene'],
+        [this.nextButton, 'next', 'Next scene'],
+      ] as const) { this.setIcon(button, icon, label); button.classList.add('vp-icon'); }
+      p.restart.classList.add('vp-icon'); p.sound.classList.add('vp-icon');
+      p.fullscreen.setAttribute('aria-label', 'Toggle full screen');
+      p.settings.setAttribute('aria-label', 'Show advanced settings');
+      p.settings.title = 'Settings';
+    }
+    // Canvas column: the board, plus the transcript pane when open (side by side when wide, below when narrow).
+    if (!p.body.parentNode) { this.stage.before(p.body); }
+    const paneOpen = advanced && p.hasCaptions && p.transcriptOpen;
+    this.syncChildren(p.body, paneOpen ? [this.stage, p.pane] : [this.stage]);
+    p.body.classList.toggle('vp-split', paneOpen);
+    const bar = Array.from(this.root.children).find((node) => node.classList.contains('vp-interaction'));
+    let anchor: Element = p.body;
+    for (const node of [bar, this.caption, p.controls, this.statusLabel].filter((x): x is Element => Boolean(x))) {
+      if (anchor.nextElementSibling !== node) anchor.after(node);
+      anchor = node;
+    }
+    if (p.heading.parentNode) p.heading.remove();
+    if (p.reading.previousElementSibling !== this.statusLabel) this.statusLabel.after(p.reading);
+    if (this.transcript.parentNode) this.transcript.remove();
+    this.caption.classList.toggle('vp-has-captions', p.hasCaptions);
+    this.caption.hidden = !p.hasCaptions || !this.captionsToggle.checked;
+    const fullscreenOk = doc.fullscreenEnabled === true;
+    const scenes = this.controller.timeline.entries.length > 1;
+    this.syncChildren(p.timeline, [this.seekBar]);
+    this.syncChildren(p.main, [
+      this.playButton, p.restart, ...(advanced && scenes ? [this.previousButton, this.nextButton] : []), this.timeLabel, p.spacer,
+      ...(p.hasAudio ? [p.sound] : []), ...(p.hasCaptions ? [p.cc] : []),
+      ...(advanced && p.hasCaptions ? [p.transcriptToggle] : []), ...(advanced ? [p.settings] : []),
+      ...(fullscreenOk ? [p.fullscreen] : []),
+    ]);
+    const settingsItems: Node[] = advanced ? [
+      p.rateLabel, ...(p.voiceSelect.options.length > 1 ? [p.voiceLabel] : []), ...(p.hasAudio ? [p.volumeLabel] : []),
+      p.zoomOut, p.zoomIn, ...(p.has3d ? [p.resetCamera] : []), ...(this.annotation?.controls ?? []),
+    ] : [];
+    this.syncChildren(this.advanced, settingsItems);
+    this.syncChildren(p.controls, advanced ? [p.timeline, p.main, this.advanced] : [p.timeline, p.main]);
+    if (!advanced && p.narrationStatus.parentNode) p.narrationStatus.remove();
+    else if (advanced && !p.narrationStatus.parentNode) this.root.append(p.narrationStatus);
+    this.updateControls();
+    // A control that was focused and is now gone (panel closed, mode changed): keep keyboard focus on something visible.
+    if (hadFocus && !hadFocus.isConnected) (this.playButton as HTMLElement).focus({ preventScroll: true });
+  }
+
+  private setTranscriptOpen(open: boolean, focus: boolean): void {
+    const p = this.parts;
+    if (this.chrome !== 'advanced') return;
+    p.transcriptOpen = open;
+    p.body.classList.toggle('vp-split', open);
+    this.syncChildren(p.body, open ? [this.stage, p.pane] : [this.stage]);
+    this.updateControls();
+    if (focus) (open ? p.paneList.querySelector<HTMLElement>('button') ?? p.pane : p.transcriptToggle).focus({ preventScroll: true });
+  }
+
+  private readonly onSoundClick = (): void => {
+    const on = this.voiceMode !== 'none' && !this.muted;
+    if (on) { this.setMuted(true); return; }
+    // An explicit click is the learner's own request for sound; nothing is switched on at load.
+    if (this.voiceMode === 'none') this.setVoiceMode('recorded');
+    this.setMuted(false);
+  };
+
+  /** Pro-chrome state that follows the player's one state: icons, pressed flags, and which status text is worth showing. */
+  private updateChromeState(playing: boolean, ended: boolean, attention: boolean): void {
+    if (this.chrome === 'legacy') return;
+    const p = this.parts;
+    if (ended) this.setIcon(this.playButton, 'restart', 'Replay lesson');
+    else this.setIcon(this.playButton, playing ? 'pause' : 'play', playing ? 'Pause lesson' : 'Play lesson');
+    const soundOn = this.voiceMode !== 'none' && !this.muted;
+    this.setIcon(p.sound, soundOn ? 'sound' : 'muted', 'Narration sound');
+    p.sound.setAttribute('aria-pressed', String(soundOn));
+    p.cc.setAttribute('aria-pressed', String(this.captionsToggle.checked));
+    p.transcriptToggle.setAttribute('aria-expanded', String(p.transcriptOpen));
+    this.statusLabel.classList.toggle('vp-attention', attention);
   }
 
   private button(label: string, accessibleName: string): HTMLButtonElement {
@@ -2075,6 +2319,42 @@ export class VessionPlayer {
       .vp-timeline .vp-seek{accent-color:#111;cursor:pointer}.vp-time{font-size:.9em;color:#333}.vp-controls{margin:10px 0 4px}.vp-status{font-size:.85em;color:#555;margin-top:0}
       .vp-main .vp-icon[aria-controls]{margin-left:auto}.vp-advanced{border-color:#e4e4e4;border-radius:12px}
       @media(prefers-reduced-motion:reduce){.vession-player button{transition:none}}
+      .vession-player.vp-pro{position:relative;container-type:inline-size;padding:0;border:1px solid #e4e4e4;border-radius:12px;overflow:hidden;background:#fff;color:#000}
+      .vp-pro .vp-body{display:grid;grid-template-columns:minmax(0,1fr);background:#fff}
+      .vp-pro .vp-body.vp-split{grid-template-columns:minmax(0,1fr) minmax(240px,320px)}
+      .vp-pro .vp-stage{height:clamp(240px,52vh,640px);border:0;border-radius:0;background:#fff}
+      .vp-pro .vp-pane{display:flex;flex-direction:column;min-width:0;max-height:clamp(240px,52vh,640px);border-left:1px solid #e4e4e4;background:#fff}
+      .vp-pro .vp-pane-head{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:4px 4px 4px 16px;border-bottom:1px solid #e4e4e4;font-weight:600}
+      .vp-pro .vp-pane .vp-transcript-list{flex:1 1 auto;min-height:0;max-height:none;margin:0;padding:6px 8px;list-style:none;overflow:auto}
+      .vp-pro .vp-pane .vp-transcript-list button{display:grid;grid-template-columns:3rem minmax(0,1fr);gap:8px;width:100%;min-height:44px;padding:8px;border:0;border-radius:8px;background:transparent;color:#000;text-align:left;text-decoration:none;font:inherit;overflow-wrap:anywhere}
+      .vp-pro .vp-pane .vp-transcript-list button:hover{background:#f3f3f3}
+      .vp-pro .vp-pane .vp-transcript-list button[aria-current="true"]{background:#eee;font-weight:600}
+      .vp-pro .vp-cue-time{font-variant-numeric:tabular-nums;color:#555}
+      @container (max-width:640px){.vp-pro .vp-body.vp-split{grid-template-columns:minmax(0,1fr)}.vp-pro .vp-pane{max-height:14rem;border-left:0;border-top:1px solid #e4e4e4}}
+      .vp-pro .vp-caption{margin:0;padding:6px 16px;text-align:center;font-size:1rem;background:#fff}.vp-pro .vp-caption.vp-has-captions{min-height:3.2em}.vp-pro .vp-caption[hidden]{display:none}
+      .vp-pro .vp-interaction{margin:0;padding:8px 16px;border:0;border-top:1px solid #e4e4e4}
+      .vp-pro .vp-assessment,.vp-pro .vp-simulations{margin:0;padding:12px 16px}.vp-pro .vp-assessment:empty{display:none;padding:0}
+      .vp-pro .vp-controls{display:block;margin:0;padding:0 12px 8px;border-top:1px solid #e4e4e4}
+      .vp-pro .vp-timeline{display:block}.vp-pro .vp-seek{display:block;width:100%;min-width:0;min-height:32px;margin:6px 0 0;padding:0;accent-color:#111}
+      .vp-pro .vp-main{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+      .vp-pro .vp-main button,.vp-pro .vp-pane-close{display:inline-flex;align-items:center;justify-content:center;flex:0 0 auto;width:44px;min-width:44px;height:44px;min-height:44px;margin:0;padding:0;border:1px solid transparent;border-radius:8px;background:#fff;color:#000}
+      .vp-pro .vp-main button:hover,.vp-pro .vp-pane-close:hover{background:#f1f1f1}
+      .vp-pro .vp-main button[aria-pressed="true"],.vp-pro .vp-main button[aria-expanded="true"]{background:#eee;border-color:#d4d4d4}
+      .vp-pro .vp-main button:disabled{opacity:.4}
+      .vp-pro .vp-main .vp-icon::before,.vp-pro .vp-pane-close::before,.vp-pro .vp-icon[aria-controls]::before{content:none}
+      .vp-pro .vp-svg{display:block;width:24px;height:24px}
+      .vp-pro .vp-time{display:inline-flex;align-items:center;min-height:44px;padding:0 4px;font-size:.9rem;color:#000;white-space:nowrap}
+      .vp-pro .vp-spacer{flex:1 1 0;min-width:0}
+      .vp-pro .vp-status:not(.vp-attention){position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+      .vp-pro .vp-status.vp-attention{display:block;margin:0;padding:6px 16px 10px;font-size:.9rem;color:#000}
+      .vp-pro .vp-reading{margin:0;padding:0 16px 8px;font-size:.85rem;color:#444}.vp-pro .vp-reading summary{min-height:32px}
+      .vp-pro .vp-advanced{right:12px;bottom:calc(100% - 6px);display:flex;flex-direction:column;align-items:stretch;gap:6px;min-width:min(240px,calc(100% - 24px));border-color:#e4e4e4}
+      .vp-pro .vp-advanced label{display:flex;align-items:center;justify-content:space-between;gap:10px}.vp-pro .vp-advanced button{min-height:44px;padding:6px 12px;border:1px solid #d4d4d4;border-radius:8px;background:#fff;color:#000;font:inherit}
+      .vp-pro .vp-advanced select{min-height:44px}.vp-pro .vp-advanced input[type=range]{flex:1 1 auto;min-width:80px}
+      .vp-pro .vp-advanced[hidden],.vp-pro .vp-pane[hidden]{display:none}
+      .vp-pro button{transition:background-color .15s}
+      .vp-pro:fullscreen{display:flex;flex-direction:column;overflow:auto;border:0;border-radius:0}.vp-pro:fullscreen .vp-body{flex:1 1 auto;min-height:0;grid-template-rows:minmax(0,1fr)}.vp-pro:fullscreen .vp-stage{height:100%;max-height:none}
+      @media(prefers-reduced-motion:reduce){.vp-pro *{transition:none!important}}.vp-reduced-motion *{transition:none!important}
       @media(forced-colors:active){.vession-player :focus-visible{outline-color:Highlight}.vp-geometry svg{color:CanvasText}}
     `;
     return style;

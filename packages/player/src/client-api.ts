@@ -16,6 +16,12 @@ export interface ClientOptions {
   voiceMode?: 'none' | 'recorded';
   /** Offer temporary freehand notes over the board. Off by default. */
   annotation?: boolean;
+  /**
+   * Presentation only (not a permission): `false` mounts the clean student player (essential controls); `true` adds
+   * the optional tools the lesson really supports (transcript, speed, scene navigation, settings). Omitted keeps the
+   * earlier single layout for existing hosts. New hosts should pass `false` and switch with `setAdvancedControls`.
+   */
+  showAdvancedControls?: boolean;
   /** Used for byte-loaded lessons; downloaded manifest assets use the verified loader. */
   resolveAsset?: (id: number, signal: AbortSignal) => Promise<Uint8Array | null>;
 }
@@ -48,6 +54,8 @@ export interface ClientHandle {
   setRate(rate: number): void;
   setMuted(muted: boolean): void;
   setVoiceMode(mode: 'none' | 'recorded'): void;
+  /** Show or hide the optional tools in place: no reload, no time or answer loss. Applies to the next lesson too. */
+  setAdvancedControls(enabled: boolean): void;
   /** Last rendered position; reading state never advances the playback clock. */
   getState(): Readonly<ClientState>;
   subscribe(listener: (event: ClientEvent) => void): () => void;

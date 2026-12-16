@@ -96,7 +96,7 @@ export function showcaseSection(itemsPromise, categoryOf = () => null) {
       draw();
       stage.classList.add('is-loading');
       try {
-        const { lesson } = await playBundle(stage, s.bundle);
+        const { lesson } = await playBundle(stage, s.bundle, { advanced: false });
         if (mine !== token) return;
         if (!s.seconds && lesson?.metadata?.durationTicks) { s.seconds = lesson.metadata.durationTicks / 10; draw(); meta.textContent = [s.category, fmt(s.seconds)].join(' · '); }
         state.textContent = 'Playing';

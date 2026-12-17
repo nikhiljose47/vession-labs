@@ -1,0 +1,102 @@
+{
+  "schema": "coach-character-source/1",
+  "description": "Original flat SVG artwork; authoring inputs, not Vession wire data",
+  "rights": "Original artwork created for this request; no third-party SVG or character references copied. Owner must review before catalog approval.",
+  "viewBox": [
+    0,
+    0,
+    360,
+    420
+  ],
+  "mount": "fit the entire viewBox; preserve aspect ratio; transparent background",
+  "characters": {
+    "teacher": {
+      "name": "Teacher",
+      "mouthAnchor": [
+        181,
+        165
+      ],
+      "poses": {
+        "explaining": {
+          "file": "teacher-explaining.svg",
+          "gestureAnchor": [
+            350,
+            255
+          ]
+        },
+        "pointing": {
+          "file": "teacher-pointing.svg",
+          "gestureAnchor": [
+            352,
+            191
+          ]
+        },
+        "thinking": {
+          "file": "teacher-thinking.svg",
+          "gestureAnchor": [
+            200,
+            190
+          ]
+        },
+        "questioning": {
+          "file": "teacher-questioning.svg",
+          "gestureAnchor": [
+            296,
+            147
+          ]
+        },
+        "celebrating": {
+          "file": "teacher-celebrating.svg",
+          "gestureAnchor": [
+            313,
+            187
+          ]
+        }
+      }
+    },
+    "student": {
+      "name": "Student",
+      "mouthAnchor": [
+        181,
+        165
+      ],
+      "poses": {
+        "explaining": {
+          "file": "student-explaining.svg",
+          "gestureAnchor": [
+            350,
+            255
+          ]
+        },
+        "pointing": {
+          "file": "student-pointing.svg",
+          "gestureAnchor": [
+            352,
+            191
+          ]
+        },
+        "thinking": {
+          "file": "student-thinking.svg",
+          "gestureAnchor": [
+            200,
+            190
+          ]
+        },
+        "questioning": {
+          "file": "student-questioning.svg",
+          "gestureAnchor": [
+            296,
+            147
+          ]
+        },
+        "celebrating": {
+          "file": "student-celebrating.svg",
+          "gestureAnchor": [
+            313,
+            187
+          ]
+        }
+      }
+    }
+  }
+}

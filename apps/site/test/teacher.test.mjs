@@ -1,155 +1,148 @@
-// Teacher formats and the Visual Coach: the shared prompt builder and the authoring-time injection. Fixtures only; no AI, no network, no browser.
+// Visual Coach V2: cards and routes, layout regions, the prompt contract, the author-only envelope, reading-aware timing, the lint and the compiled examples.
+// Fixtures only; no AI, no network, no browser.
+import { cwd } from 'node:process';
 import { describe, expect, it } from 'vitest';
 import { compile } from '@vession/authoring';
-import { ASPECTS, TEACHER_FORMATS, applyVisualCoach, boundsOf, coachLayout, findFormat, readReplyObject, teacherBrief, teacherExample, textWidth, wrapLines } from '../teacher.mjs';
+import { ASPECTS, CHARACTERS, TEACHER_CARDS, TEACHER_FORMATS, boundsOf, chunkCue, coachLayout, findFormat, findVariant, prepareCoachLesson, readReplyObject, requestIdOf, teacherBrief, teacherExample, textWidth, variantOfFormat, wrapLines } from '../teacher.mjs';
+import { PACES, readTicks, wordsOf } from '../coach-timing.mjs';
+import { COACH_ART } from '../coach-art.mjs';
 import { buildAuthoringPrompt } from '../../console/quality.mjs';
 
-const text = (id, x, y, t, size = 40) => ({ tick: 0, op: 'ADD', id, kind: 'diagramText', layer: 20, geom: [x, y, t, 0], style: { color: '#111111', fontSize: [1, size] } });
-const reply = (view = [1280, 720]) => ({
-  schemaVersion: 1,
-  metadata: { lessonId: 'vc-test', revision: 1, title: 'Solve', locale: 'en-IN', classLevel: 8, subject: 'Mathematics', chapter: 'Equations', division: '', objectives: ['x'], sourceRefs: ['fixture'], layout: 0 },
-  main: ['a'],
-  scenes: [{ id: 'a', title: 'Solve the equation', durationTicks: 200, view, events: [
-    text('t1', 500, 300, '3x'), text('t2', 600, 300, '+ 5'),
-    { tick: 40, op: 'HIGHLIGHT', id: 't2', color: '#FFCB70', width: 3, duration: 30 },
-    { tick: 72, op: 'HIGHLIGHT', id: 't1', color: '#FFCB70', width: 3, duration: 30 },
-  ] }],
-  narration: [
-    { id: 'n1', scene: 'a', startTick: 5, durationTicks: 30, text: 'Subtract 5 from both sides.', audio: null, offsetTicks: 0 },
-    { id: 'n2', scene: 'a', startTick: 80, durationTicks: 30, text: 'Then divide by 3.', audio: null, offsetTicks: 0 },
-  ],
-});
+const settings = (o = {}) => { const s = { idea: 'x', format: 'problem', variant: 'steps', audience: '', pace: 'normal', duration: { mode: 'auto' }, aspect: 'wide', character: 'teacher', interactive: false, ...o }; return { ...s, requestId: requestIdOf(s) }; };
+const prep = (o = {}, mutate) => { const s = settings(o), env = teacherExample(s.format, { aspect: s.aspect, character: s.character, requestId: s.requestId }); mutate?.(env); return prepareCoachLesson(env, { aspect: s.aspect, character: s.character, pace: s.pace, duration: s.duration, requestId: s.requestId }); };
+const errs = (r) => (compile(r.lesson).diagnostics ?? []).filter((d) => d.severity === 'error');
 
-describe('Teacher formats', () => {
-  it('are the seven agreed cards with unique ids, guidance and at most three capability bullets', () => {
+describe('cards, routes and formats', () => {
+  it('has four cards that cover the seven internal formats and keep their ids', () => {
+    expect(TEACHER_CARDS.map((c) => c.title)).toEqual(['Teach a concept', 'Solve a problem', 'Teach a chapter', 'Practice & revision']);
     expect(TEACHER_FORMATS.map((f) => f.id)).toEqual(['concept', 'problem', 'demonstration', 'story', 'practice', 'revision', 'chapter']);
-    for (const f of TEACHER_FORMATS) { expect(f.steps.length).toBeGreaterThan(20); expect(f.capabilities.length).toBeLessThanOrEqual(3); }
-    expect(findFormat('nope')).toBeNull();
-    expect(TEACHER_FORMATS.find((f) => f.id === 'practice').interactive).toBe(true); // only Interactive practice defaults to interactive
-    expect(TEACHER_FORMATS.filter((f) => f.interactive)).toHaveLength(1);
+    for (const f of TEACHER_FORMATS) { expect(findFormat(f.id)).toBe(f); expect(variantOfFormat(f.id)).not.toBeNull(); }
+    expect(findVariant('graph').variant.format).toBe('problem');
+    expect(findVariant('exam').variant.format).toBe('revision');
   });
 });
 
-describe('teacherBrief', () => {
-  it('carries the chosen format, the original idea and the exact view; another format changes the guidance', () => {
-    const a = teacherBrief({ format: 'problem', idea: 'Solve 3x + 5 = 20', aspect: 'portrait' });
-    expect(a.plan).toContain('Problem solving');
-    expect(a.plan).toContain('"view": [720, 1280]');
-    expect(a.objectives).toBe('Solve 3x + 5 = 20');
-    expect(a.plan).toContain('INTERACTIVITY: off');
-    const b = teacherBrief({ format: 'practice', idea: 'x', interactive: true });
-    expect(b.plan).toContain('Interactive practice');
-    expect(b.plan).toContain('INTERACTIVITY: on');
-    expect(b.plan).not.toBe(a.plan);
-  });
-  it('tells the AI not to draw the teacher and to leave NARRATE to Vession', () => {
-    const p = teacherBrief({ format: 'concept', idea: 'x' }).plan;
-    expect(p).toMatch(/DO NOT draw a teacher/);
-    expect(p).toMatch(/every NARRATE event/);
-  });
-});
-
-describe('applyVisualCoach', () => {
-  it('adds the teacher, a title banner, a bubble for the first cue, SET_TEXT for later cues and one NARRATE per cue, in tick order', () => {
-    const { lesson } = applyVisualCoach(reply());
-    const ev = lesson.scenes[0].events;
-    expect(ev.filter((e) => e.op === 'ADD' && e.id.startsWith('vc-t-')).length).toBeGreaterThan(12);
-    expect(ev.some((e) => e.id === 'vc-banner')).toBe(true);
-    expect(ev.find((e) => e.id === 'vc-banner-text').geom[2]).toBe('Solve the equation');
-    expect(ev.find((e) => e.id === 'vc-bubble').tick).toBe(0); // the bubble is there from the first frame
-    const said = ev.filter((e) => e.op === 'ADD' && /^vc-say-/.test(e.id)).map((e) => e.geom[2]).filter(Boolean).join(' '); // the cue wraps over several lines
-    expect(said).toBe('Subtract 5 from both sides.');
-    expect(ev.filter((e) => e.op === 'SET_TEXT' && e.tick === 80).length).toBe(coachLayout(1280, 720).bubble.lines);
-    expect(ev.filter((e) => e.op === 'NARRATE').map((e) => e.cue)).toEqual(['n1', 'n2']);
-    for (let i = 1; i < ev.length; i++) expect(ev[i].tick).toBeGreaterThanOrEqual(ev[i - 1].tick);
-  });
-  it('replaces consecutive HIGHLIGHTs with one amber marker that moves, placed on a lower layer than its target', () => {
-    const { lesson } = applyVisualCoach(reply());
-    const ev = lesson.scenes[0].events;
-    expect(ev.some((e) => e.op === 'HIGHLIGHT')).toBe(false);
-    const marks = ev.filter((e) => e.op === 'ADD' && e.id.startsWith('vc-mark-'));
-    expect(marks).toHaveLength(1);
-    expect(marks[0].layer).toBe(19);
-    expect(marks[0].style.fill).toBe('#FFCB70');
-    expect(ev.filter((e) => e.op === 'MORPH' && e.id === marks[0].id)).toHaveLength(1);
-    expect(ev.at(-1).op === 'ANIMATE' || ev.some((e) => e.op === 'ANIMATE' && e.to === 0)).toBe(true); // it fades out again
-  });
-  it('keeps the outline HIGHLIGHT, and says so, when a target cannot be measured', () => {
-    const r = reply(); r.scenes[0].events.push({ tick: 120, op: 'ADD', id: 'f', kind: 'formula', layer: 20, geom: [2, 0, 'x'], style: {} }, { tick: 130, op: 'HIGHLIGHT', id: 'f', color: '#FFCB70', width: 3, duration: 20 });
-    const { lesson, notes } = applyVisualCoach(r);
-    expect(lesson.scenes[0].events.some((e) => e.op === 'HIGHLIGHT' && e.id === 'f')).toBe(true);
-    expect(notes.join(' ')).toMatch(/could not be measured/);
-  });
-  it('does not mutate its input, leaves a scene that already uses vc- ids alone, and tolerates junk', () => {
-    const r = reply(), before = JSON.stringify(r);
-    applyVisualCoach(r); expect(JSON.stringify(r)).toBe(before);
-    const used = reply(); used.scenes[0].events.push(text('vc-mine', 1, 1, 'x'));
-    expect(applyVisualCoach(used).notes.join(' ')).toMatch(/already uses ids starting with vc-/);
-    expect(applyVisualCoach(null).notes.length).toBe(1);
-    expect(applyVisualCoach({ scenes: 'no' }).lesson).toEqual({ scenes: 'no' });
-  });
-  it('uses the portrait layout when the scene view is portrait, with the teacher and bubble in the bottom band', () => {
-    const { lesson } = applyVisualCoach(reply([720, 1280]), { aspect: 'portrait' });
-    const bubble = lesson.scenes[0].events.find((e) => e.id === 'vc-bubble');
-    const ys = bubble.geom[0].flatMap((c) => c.slice(1).filter((_, i) => i % 2 === 1));
-    expect(Math.min(...ys)).toBeGreaterThanOrEqual(0.7 * 1280 - 4);
-    expect(Math.max(...ys)).toBeLessThanOrEqual(0.98 * 1280);
-  });
-  it('compiles with no diagnostics through the real compiler, wide and portrait', () => {
-    for (const [view, aspect] of [[[1280, 720], 'wide'], [[720, 1280], 'portrait']]) {
-      const { lesson } = applyVisualCoach(reply(view), { aspect });
-      const out = compile(lesson);
-      expect(out.diagnostics.filter((d) => d.severity === 'error'), JSON.stringify(out.diagnostics)).toEqual([]);
-    }
-  });
-});
-
-describe('regions and the Teacher prompt', () => {
-  const rects = (l) => [l.title, l.bubble, l.content, { x: l.teacher.x, y: l.teacher.base - l.teacher.h, w: l.teacher.w, h: l.teacher.h }];
+describe('layout regions', () => {
   const hit = (a, b) => a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
-  it('keeps title, bubble, content and teacher apart and inside the view, wide and portrait', () => {
-    for (const [w, h] of [ASPECTS.wide, ASPECTS.portrait]) {
-      const r = rects(coachLayout(w, h));
+  for (const [aspect, [w, h]] of Object.entries(ASPECTS)) for (const who of ['teacher', 'student', 'none']) {
+    it(`keeps title, bubble, content and character apart and inside the view: ${aspect}, ${who}`, () => {
+      const l = coachLayout(w, h, who), c = l.char ? [{ x: l.char.x, y: l.char.base - l.char.h, w: l.char.w, h: l.char.h }] : [];
+      const r = [l.title, l.bubble, l.content, ...c];
       r.forEach((a, i) => { expect(a.x).toBeGreaterThanOrEqual(0); expect(a.y).toBeGreaterThanOrEqual(0); expect(a.x + a.w).toBeLessThanOrEqual(w); expect(a.y + a.h).toBeLessThanOrEqual(h); r.slice(i + 1).forEach((b) => expect(hit(a, b)).toBe(false)); });
-    }
-  });
-  it('the Teacher example compiles with no notes and stays inside the content region', () => {
-    for (const aspect of ['wide', 'portrait']) {
-      const ex = teacherExample(aspect), { lesson, notes } = applyVisualCoach(ex, { aspect });
-      expect(notes).toEqual([]);
-      expect(compile(lesson).diagnostics.filter((d) => d.severity === 'error')).toEqual([]);
-      expect(ex.scenes[0].events.some((e) => e.op === 'NARRATE' || String(e.id).startsWith('vc-'))).toBe(false);
-      expect(JSON.stringify(ex).length).toBeLessThan(6000);
-    }
-  });
-  it('flags content drawn over the teacher or the title', () => {
-    const r = reply(); r.scenes[0].events.push({ tick: 0, op: 'ADD', id: 'bad', kind: 'rect', layer: 5, geom: [40, 500, 120, 80, 4], style: {} });
-    expect(applyVisualCoach(r).notes.join(' ')).toMatch(/bad overlaps the teacher area/);
-  });
-  it('Teacher mode swaps the generic example, white-board rule and NARRATE rule instead of adding to them', () => {
-    const p = buildAuthoringPrompt('.', teacherBrief({ format: 'problem', idea: 'Solve 3x + 5 = 20' })).text;
-    expect(p).toContain("Example native source (TEACHER");
-    expect(p).not.toMatch(/Pure white board/);
-    expect(p).not.toMatch(/needs a matching `NARRATE`/);
-    expect(p).not.toMatch(/template-concept-demonstration/);
-    expect(buildAuthoringPrompt('.', { chapter: 'x' }).text).toMatch(/Pure white board/); // other flows are unchanged
+    });
+  }
+  it('gives the content more room when there is no character', () => {
+    expect(coachLayout(1280, 720, 'none').content.w).toBeGreaterThan(coachLayout(1280, 720, 'teacher').content.w);
+    expect(coachLayout(720, 1280, 'none').content.h).toBeGreaterThan(coachLayout(720, 1280, 'teacher').content.h);
   });
 });
 
-describe('helpers', () => {
-  it('estimates bounds for supported shapes only, and refuses a slanted line or a large path', () => {
-    expect(boundsOf({ kind: 'rect', geom: [10, 20, 30, 40, 4] })).toEqual([10, 20, 30, 40]);
-    expect(boundsOf({ kind: 'circle', geom: [100, 100, 20] })).toEqual([80, 80, 40, 40]);
-    expect(boundsOf({ kind: 'line', geom: [0, 50, 200, 50] })).toEqual([0, 50, 200, 0]);
-    expect(boundsOf({ kind: 'line', geom: [0, 0, 200, 150] })).toBeNull();
-    expect(boundsOf({ kind: 'path', geom: [[[0, 0, 0], [1, 300, 300]]] })).toBeNull();
-    expect(boundsOf({ kind: 'formula', geom: [2, 0, 'x'] })).toBeNull();
+describe('native characters', () => {
+  it('converted ten poses from flat shapes only, with integer-free descriptors and no SVG at runtime', () => {
+    expect(Object.keys(COACH_ART)).toEqual(['teacher', 'student']);
+    for (const who of Object.keys(COACH_ART)) { expect(Object.keys(COACH_ART[who].poses).sort()).toEqual(['celebrating', 'explaining', 'pointing', 'questioning', 'thinking']); for (const p of Object.values(COACH_ART[who].poses)) { expect(p.parts.length).toBeGreaterThan(30); expect(p.parts.every((x) => x[0] === 'p' || x[0] === 'e')).toBe(true); } }
+    expect(JSON.stringify(COACH_ART)).not.toMatch(/<svg|href|script/i);
   });
-  it('wraps to the width, clips with an ellipsis and reads the first JSON object of a reply', () => {
-    expect(wrapLines('one two three four five six', 20, textWidth('one two', 20), 9).lines.length).toBeGreaterThan(2);
-    const c = wrapLines('a b c d e f g h i j k l', 20, 40, 2); expect(c.clipped).toBe(true); expect(c.lines[1].endsWith('…')).toBe(true);
-    expect(readReplyObject('Sure!\n```json\n{"a":1}\n```')).toEqual({ a: 1 });
-    expect(readReplyObject('no json here')).toBeNull();
-    expect(ASPECTS.portrait).toEqual([720, 1280]);
+  it('adds only the poses a scene uses, never more than one visible at a time, and names the character for assistive tech', () => {
+    const r = prep({ format: 'concept', variant: 'concept' }), ev = r.lesson.scenes[0].events;
+    const used = new Set(ev.filter((e) => e.op === 'ADD' && /^vc-c-/.test(e.id)).map((e) => e.id.split('-')[2]));
+    expect(used.size).toBeGreaterThan(1); expect(used.size).toBeLessThan(5);
+    expect(JSON.stringify(ev)).toContain('Teacher, explaining');
+    expect(prep({ format: 'concept', variant: 'concept', character: 'none' }).lesson.scenes[0].events.some((e) => /^vc-c-/.test(e.id))).toBe(false);
+  });
+});
+
+describe('reading-aware timing', () => {
+  it('computes reading time as max(minimum hold, 60 x words / wpm), rounded up to ticks', () => {
+    expect(readTicks(2, 'normal', 'text')).toBe(PACES.normal.text);
+    expect(readTicks(60, 'normal', 'text')).toBe(300); // 60 words at 120 wpm = 30 s
+    expect(readTicks(0, 'slow', 'calc')).toBe(70);
+    expect(wordsOf('2x + 3 = 11')).toBeGreaterThanOrEqual(3);
+  });
+  it('makes slow longer than normal longer than fast, and keeps every compile clean', () => {
+    const t = ['slow', 'normal', 'fast'].map((pace) => prep({ pace }).mainTicks);
+    expect(t[0]).toBeGreaterThan(t[1]); expect(t[1]).toBeGreaterThan(t[2]);
+  });
+  it('refuses a custom length that is too short (with the minimum), accepts and meets a valid one, refuses padding', () => {
+    const auto = prep().requiredTicks;
+    const short = prep({ duration: { mode: 'custom', seconds: 10 } });
+    expect(short.ok).toBe(false); expect(short.errors[0]).toMatch(/shorter than the/);
+    const good = prep({ duration: { mode: 'custom', seconds: Math.ceil(auto / 10) + 12 } });
+    expect(good.ok).toBe(true); expect(good.mainTicks).toBe((Math.ceil(auto / 10) + 12) * 10);
+    expect(prep({ duration: { mode: 'custom', seconds: 600 } }).errors[0]).toMatch(/too long/);
+  });
+  it('retimes monotonically and keeps ADD/DELETE order, NARRATE once per cue and cue windows inside the scene', () => {
+    const r = prep(), ev = r.lesson.scenes[0].events;
+    for (let i = 1; i < ev.length; i++) expect(ev[i].tick).toBeGreaterThanOrEqual(ev[i - 1].tick);
+    const narr = ev.filter((e) => e.op === 'NARRATE').map((e) => e.cue), cues = r.lesson.narration.map((n) => n.id);
+    expect(narr.sort()).toEqual([...cues].sort());
+    for (const n of r.lesson.narration) expect(n.startTick + n.durationTicks).toBeLessThanOrEqual(r.lesson.scenes[0].durationTicks);
+    expect(errs(r)).toEqual([]);
+  });
+});
+
+describe('the envelope and the lint', () => {
+  it('refuses an old reply, a stale request, unknown keys and a beat gap, naming scene and beat', () => {
+    const s = settings();
+    expect(prepareCoachLesson({ schemaVersion: 1, scenes: [] }, { requestId: s.requestId }).errors[0]).toMatch(/V2 envelope/);
+    expect(prep({}, (e) => { e.requestId = 'rq-old'; }).errors.join()).toMatch(/different request/);
+    expect(prep({}, (e) => { e.extra = 1; }).errors.join()).toMatch(/only coachContractVersion/);
+    expect(prep({}, (e) => { e.teaching[0].beats[1].fromTick = 120; }).errors[0]).toMatch(/scene 0 .*beat 1/);
+  });
+  it('refuses a coach beat that introduces new board text, and a text object visible outside its beat', () => {
+    const r = prep({}, (e) => { e.lesson.scenes[0].events.push({ tick: 200, op: 'ADD', id: 'stray', kind: 'diagramText', layer: 20, geom: [500, 300, 'more', 0], style: { fontSize: [1, 30] } }); });
+    expect(r.ok).toBe(false);
+  });
+  it('splits a long cue into complete chunks and refuses a word that cannot fit, never truncating', () => {
+    const b = coachLayout(1280, 720, 'teacher').bubble, text = 'We want x on its own, so we undo each operation in reverse order. The equation is two x plus three equals eleven, and every step keeps both sides balanced. Take your time and read each line before the next one.';
+    const chunks = chunkCue(text, b);
+    expect(chunks.length).toBeGreaterThan(1); expect(chunks.join(' ')).toBe(text); expect(chunks.join('')).not.toContain('…');
+    for (const c of chunks) expect(wrapLines(c, b.size, b.w - 36, b.lines).clipped).toBe(false);
+    expect(() => chunkCue('Supercalifragilisticexpialidocious_antidisestablishmentarianism', b)).toThrow(/too wide/);
+  });
+  it('refuses a question whose prompt already contains the correct answer', () => {
+    const r = prep({ format: 'practice', variant: 'questions' }, (e) => { e.lesson.questions[0].prompt = 'A circle has radius 5 cm. Is its diameter 10 cm?'; });
+    expect(r.errors.join()).toMatch(/already contains the correct answer/);
+  });
+  it('estimates bounds for supported shapes only, and reads the first JSON object of a reply', () => {
+    expect(boundsOf({ kind: 'circle', geom: [100, 100, 10] })).toEqual([90, 90, 20, 20]);
+    expect(boundsOf({ kind: 'line', geom: [0, 0, 100, 100] })).toBeNull();
+    expect(textWidth('abc', 10)).toBe(17);
+    expect(readReplyObject('here {"a":1} done')).toEqual({ a: 1 });
+  });
+});
+
+describe('every example compiles', () => {
+  for (const f of TEACHER_FORMATS) for (const aspect of ['wide', 'portrait']) for (const character of ['teacher', 'student', 'none']) {
+    it(`${f.id} / ${aspect} / ${character}`, () => {
+      const r = prep({ format: f.id, variant: variantOfFormat(f.id).variant.id, aspect, character });
+      expect(r.errors).toEqual([]); expect(r.ok).toBe(true);
+      expect(errs(r)).toEqual([]);
+    });
+  }
+});
+
+describe('the Teacher prompt', () => {
+  it('binds the request, gives the exact view and canvas, and removes the generic contradictions', () => {
+    const b = teacherBrief({ format: 'problem', variant: 'graph', idea: 'Minimize Z = −3x + 4y, subject to x + 2y ≤ 8', aspect: 'wide', pace: 'slow' });
+    expect(b.coach).toBe(true); expect(b.plan).toContain(b.requestId); expect(b.plan).toContain('[1280, 720]'); expect(b.plan).toContain('GRAPHICAL METHOD');
+    const { text, warnings } = buildAuthoringPrompt(cwd(), b);
+    expect(warnings).toEqual([]);
+    expect(text).toContain('Minimize Z = −3x + 4y');
+    expect(text).toContain('coachContractVersion'); expect(text).not.toMatch(/Target duration/); expect(text).not.toContain('600 ticks'); expect(text).not.toContain('Default sequence');
+    expect(text).not.toContain('"lessonSource"');
+    expect(JSON.parse(b.example).requestId).toBe(b.requestId);
+  });
+  it('uses the selected format example only, and the plain Quick Explanation prompt is unchanged', () => {
+    const a = JSON.parse(teacherBrief({ format: 'concept', idea: 'x' }).example), b = JSON.parse(teacherBrief({ format: 'revision', idea: 'x' }).example);
+    expect(a.lesson.metadata.lessonId).not.toBe(b.lesson.metadata.lessonId);
+    const plain = buildAuthoringPrompt(cwd(), { chapter: 'x', grade: '8', objectives: 'y', minutes: 4 });
+    expect(plain.text).toContain('Target duration: 4 minutes'); expect(plain.text).not.toContain('coachContractVersion');
+  });
+  it('changes the request id when any setting changes', () => {
+    const base = settings(), ids = new Set([base.requestId]);
+    for (const o of [{ idea: 'y' }, { pace: 'slow' }, { aspect: 'portrait' }, { character: 'none' }, { duration: { mode: 'custom', seconds: 90 } }, { interactive: true }, { variant: 'graph' }]) ids.add(settings(o).requestId);
+    expect(ids.size).toBe(8);
+    expect(CHARACTERS.none).toBe('None');
   });
 });

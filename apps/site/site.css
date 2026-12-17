@@ -294,13 +294,12 @@ fieldset.plain { border: 0; padding: 0; margin: 0; min-width: 0; } fieldset.plai
 
 /* Create UX V2.1: quiet single-column layout, one progress component */
 .quick{max-width:720px}
-.teacher-formats { list-style: none; padding: 0; margin: 14px 0; display: grid; gap: 12px; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.teacher-formats { list-style: none; padding: 0; margin: 14px 0; display: grid; gap: 12px; grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .teacher-formats a.card { display: block; height: 100%; text-decoration: none; color: inherit; padding: 14px 16px; }
 .teacher-formats a.card h2 { font-size: 1.05rem; margin: 0 0 4px; } .teacher-formats a.card p { margin: 0; font-size: .9rem; }
 .teacher-formats a.card:focus-visible, .teacher-formats a.card:hover { outline: 3px solid #0057b8; outline-offset: 2px; } .teacher-formats a.card.current { border-color: #0b3f91; border-width: 2px; }
 .teacher-showcase { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: 16px; align-items: center; padding: 12px; margin: 10px 0 14px; }
 .teacher-frame-box img { display: block; width: 100%; height: auto; border: 1px solid var(--line); border-radius: 8px; }
-@media (max-width: 900px) { .teacher-formats { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-width: 600px) { .teacher-formats { grid-template-columns: 1fr; } .teacher-showcase { grid-template-columns: 1fr; } }
 .quick .pstages{display:flex;flex-wrap:wrap;gap:2px 18px;list-style:none;padding:0;margin:8px 0 0}
 .quick .step{min-height:44px;text-decoration:none;font-weight:500}.quick .step.active{font-weight:700;text-decoration:underline}.quick .step.pending{color:#555}.quick .step[aria-disabled=true]{opacity:.65}
@@ -350,3 +349,9 @@ fieldset.plain { border: 0; padding: 0; margin: 0; min-width: 0; } fieldset.plai
 .story-ok .tick { display: inline-grid; place-items: center; width: 34px; height: 34px; border-radius: 50%; background: #1b7f3b; color: #fff; animation: story-pop .5s ease-out both; }
 @keyframes story-in { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } } @keyframes story-pop { 0% { transform: scale(.4); } 70% { transform: scale(1.15); } 100% { transform: scale(1); } }
 @media (prefers-reduced-motion: reduce) { .story-ok, .story-ok .tick { animation: none; } }
+
+.teacher-thumb { display: block; width: 100%; height: auto; aspect-ratio: 16 / 9; object-fit: cover; border: 1px solid var(--line); border-radius: 8px; margin-bottom: 8px; background: #fff; }
+.coach-variants { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0 4px; }
+.coach-choice { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 2px 8px 2px 4px; }
+.coach-opt { border: 0; padding: 0; min-width: 0; } .coach-opt legend { padding: 0; }
+.coach-choice svg { flex: none; } .page .wrap { overflow-wrap: anywhere; }

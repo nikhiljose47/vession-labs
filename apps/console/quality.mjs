@@ -121,9 +121,18 @@ const num = (v, lo, hi, d) => { const n = Number(v); return Number.isFinite(n) ?
 /** Teacher mode (brief.coach): the Visual Coach owns the canvas, teacher, bubble, title and NARRATE events, so the generic rules that say otherwise are dropped here, not overridden. */
 const COACH_VISUAL = `## Visual requirements
 - The Visual Coach theme in the lesson plan below fixes the canvas size, colours, text sizes and the regions you may draw in. Follow it exactly. Keep every label readable on a 390 px wide phone and never on top of another label.`;
+const COACH_OUTPUT = `## Output contract
+- Reply with ONE JSON object and nothing else: {"coachContractVersion": 2, "requestId": "<the id in the lesson plan>", "lesson": <the schemaVersion 1 lesson>, "teaching": [<one beats entry per scene>]}. No other keys, no prose, no code fence, no HTML, no scripts, no SVG and no external URLs.
+- If you need a capability that is not IMPLEMENTED, do not invent syntax: author the supported fallback and keep the data in the request exactly as given.
+- You cannot run the validator, so do not claim the lesson passed. Vession checks it, and a person must watch it: a lesson that compiles is not thereby correct or good.`;
 function coachRules(rules) {
   return rules.replace(/## Visual requirements[\s\S]*?(?=\n## Text-only)/, COACH_VISUAL)
-    .replace(/- Every scene must be meaningful with narration off\.[^\n]*/, '- Every scene must be meaningful with narration off. The teacher\'s words go only in the top-level `narration` array.');
+    .replace(/- Default sequence:[^\n]*/, '- Follow the TEACHING FORMAT progression in the lesson plan, one meaningful new focus at a time; do not repeat yourself.')
+    .replace(/- Teach progressively\.[^\n]*/, '- Teach progressively and keep related objects connected. Vession hides earlier text for you; keep only essential context visible, listed in contextIds.')
+    .replace(/- Use the existing 0\.1-second[^\n]*/, '- 1 tick = 0.1 s. Use plain source ticks for the beats; Vession replaces them with reading-aware timing and places every NARRATE event.')
+    .replace(/- Include questions[^\n]*/, '- Include a question only if INTERACTIVITY is on in the lesson plan, as a real question with an explanation. Verify every number, answer key and geometry yourself.')
+    .replace(/- Every scene must be meaningful with narration off\.[^\n]*/, '- Every scene must be meaningful with narration off. The character\'s words go only in the top-level `narration` array.')
+    .replace(/## Output contract[\s\S]*$/, COACH_OUTPUT);
 }
 const coachContract = (text) => text.replace(/Each\s+cue needs a matching `NARRATE` event at its `startTick` in its scene\./, 'Vession adds the `NARRATE` events for you.');
 
@@ -153,7 +162,7 @@ export function buildAuthoringPrompt(root, brief = {}) {
       : `## Example native source (${example.status === 'TEACHER' ? 'TEACHER: a short validated example of the exact shape to return; write your own content for the request' : example.status === 'APPROVED' ? 'APPROVED' : 'DRAFT: sample structure only, never rendered or approved; copy the structure, not the content'}; ${example.path})\n\`\`\`json\n${example.text.trim()}\n\`\`\``,
     contract ? `## Authoring contract (schemaVersion 1)\n\n${(coach ? coachContract(contract) : contract).trim()}` : '',
     '---\n## REQUEST DATA',
-    `Title: ${b.title || '(choose a short title)'}\nGrade/level: ${b.grade || '[not supplied]'}\nLocale: ${b.locale}\nTarget duration: ${b.minutes} minutes (${b.minutes * 600} ticks in total across scenes)`,
+    `Title: ${b.title || '(choose a short title)'}\nGrade/level: ${b.grade || '[not supplied]'}\nLocale: ${b.locale}\n${coach ? 'Length: Vession computes the final timing from your beats; do not target a duration.' : `Target duration: ${b.minutes} minutes (${b.minutes * 600} ticks in total across scenes)`}`,
     `Learning objectives:\n${fence(b.objectives || '[not supplied]')}`,
     `Chapter content (the only source of curriculum facts):\n${fence(b.chapter || '[not supplied]')}`,
     b.plan ? `Lesson plan per objective (the teacher's intent: draw, move, learner action, check question; follow it, and use only features marked IMPLEMENTED above):\n${fence(b.plan)}` : '',

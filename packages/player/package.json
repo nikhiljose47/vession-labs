@@ -24,6 +24,10 @@
       "types": "./dist/narration.d.ts",
       "import": "./dist/narration.js"
     },
+    "./commands": {
+      "types": "./dist/commands.d.ts",
+      "import": "./dist/commands.js"
+    },
     "./model": {
       "types": "./dist/model.d.ts",
       "import": "./dist/model.js"

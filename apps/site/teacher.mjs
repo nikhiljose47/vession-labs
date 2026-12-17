@@ -6,9 +6,11 @@
 import { COACH_ART, COACH_FRAME } from './coach-art.mjs';
 import { PACES, TICKS_PER_SECOND, applyAttention, fmt, lintCoach, parseEnvelope, planTiming, remapLesson, textOf, wordsOf } from './coach-timing.mjs';
 import { buildExample } from './teacher-examples.mjs';
+import { STYLE_TOKENS } from './teaching-policy.mjs';
 import { ENHANCEMENT_NOTES, audienceGuidance, defaultPresentation, findObjective, findPresentation, hash64, objectiveOfVariant } from './teacher-config.mjs';
 
 export { PACES, TICKS_PER_SECOND, fmt };
+const STYLE_RULE_OF = (style) => STYLE_TOKENS[style]?.rule ?? null;
 
 export const TEACHER_FORMATS = Object.freeze([
   { id: 'concept', title: 'Concept explanation', card: 'Help students understand an idea.', interactive: false,
@@ -295,7 +297,7 @@ function coachScene(scene, ps, layout, character, opts = {}) {
  * Returns { ok, errors, warnings, notes, lesson, mainTicks, requiredTicks, requestedTicks }. Nothing is returned for compile unless `ok`.
  */
 export function prepareCoachLesson(reply, settings) {
-  const { aspect = 'wide', character = 'teacher', pace = 'normal', duration = { mode: 'auto' }, requestId, subtitles = false, photo = null } = settings;
+  const { aspect = 'wide', character = 'teacher', pace = 'normal', duration = { mode: 'auto' }, requestId, subtitles = false, photo = null, audience = null } = settings;
   const fail = (errors, extra = {}) => ({ ok: false, errors, warnings: [], notes: [], lesson: null, ...extra });
   const fixed = ASPECTS[aspect] ?? ASPECTS.wide, who = character === 'none' ? null : character === 'photo' && photo ? 'photo' : (COACH_ART[character] ? character : 'teacher');
   const env = parseEnvelope(reply, { requestId, fixed });
@@ -337,6 +339,13 @@ export function prepareCoachLesson(reply, settings) {
   if (who === 'photo') lesson.assets = [...(lesson.assets ?? []), { id: PHOTO_SLUG, kind: 1, sha256: photo.sha256, sizeBytes: photo.sizeBytes, mime: photo.mime, width: photo.width, height: photo.height, durationTicks: 0, alt: 'Teacher portrait (supplied by the teacher)' }];
   const refs = Array.isArray(lesson.metadata?.sourceRefs) ? lesson.metadata.sourceRefs.filter((r) => r !== 'vession:captions=off') : [];
   if (lesson.metadata) lesson.metadata.sourceRefs = subtitles ? refs : [...refs, 'vession:captions=off'];
+  // Teacher V4 (ADR 0145): the audience comes from the teacher's request, never from the model; it is lowered to the classLevel code and
+  // one `vession:audience/1` source reference by the compiler. Any model-written audience reference or classLevel is replaced.
+  if (audience && lesson.metadata) {
+    lesson.metadata.sourceRefs = lesson.metadata.sourceRefs.filter((r) => typeof r !== 'string' || !r.startsWith('vession:audience/'));
+    delete lesson.metadata.classLevel;
+    lesson.metadata.audience = audience;
+  }
   const beatText = (scene, b) => { const adds = new Map(scene.events.filter((e) => e.op === 'ADD').map((e) => [e.id, e])); return (b.cue ? b.cue.chunks.map((k) => k.text).join(' ') : b.readingIds.map((id) => textOf(adds.get(id))).filter(Boolean).join(' | ')).slice(0, 240); };
   const timeline = plan.scenes.map((p, si) => ({ id: p.id, main: p.main, ticks: p.newDur, beats: p.beats.map((b) => ({ id: b.id, mode: b.mode, from: b.newFrom, transition: b.trans, hold: b.hold + b.extra, length: b.newLen, text: beatText(lesson.scenes[si], b) })) }));
   const base = { timeline, notes, warnings: lint.warnings.map((w) => `${w} (approximate)`), mainTicks: plan.mainTicks, requiredTicks: plan.requiredTicks, requestedTicks: plan.requestedTicks };
@@ -368,7 +377,7 @@ export function requestIdOf(s) {
 // ---- guidance for the one shared prompt --------------------------------------------------------------------------------------
 const zone = (r) => `x ${r.x} to ${r.x + r.w}, y ${r.y} to ${r.y + r.h}`;
 
-export function visualCoachRules({ aspect, character = 'teacher', pace = 'normal', duration = { mode: 'auto' }, requestId, subtitles = false, scenario = null }) {
+export function visualCoachRules({ aspect, character = 'teacher', pace = 'normal', duration = { mode: 'auto' }, requestId, subtitles = false, scenario = null, styleRule = null }) {
   const [w, h] = ASPECTS[aspect] ?? ASPECTS.wide, l = coachLayout(w, h, character), p = PACES[pace] ?? PACES.normal;
   const reserved = l.char ? `title ${zone(l.title)}; speech bubble ${zone(l.bubble)}; character ${zone(charRect(l))}` : `title ${zone(l.title)}; teaching note ${zone(l.bubble)}`;
   return [
@@ -376,7 +385,7 @@ export function visualCoachRules({ aspect, character = 'teacher', pace = 'normal
     `Vession adds, after you reply: ${l.char ? `${character === 'photo' ? 'the teacher\'s portrait' : `the ${(CHARACTERS[character] ?? 'teacher').toLowerCase()} character`}, ${subtitles ? 'captions for the narration (no speech bubble on the board),' : 'a speech bubble,'}` : subtitles ? 'captions for the narration,' : 'a teaching note panel,'} a blue title banner showing the scene "title", amber focus markers, every NARRATE event and the final timing. DO NOT draw a character, bubble, note, scene title or transcript yourself, and keep your drawing out of: ${reserved}.`,
     `Draw everything else inside the teaching canvas: ${zone(l.content)}. One visual focus at a time; if it will not fit at a readable size, split it into a second scene instead of shrinking text or overlapping.`,
     `Text sizes (view units): working equations ${l.portrait ? '44 to 60' : '40 to 56'}, labels at least ${l.portrait ? 30 : 24}. Use diagramText with fontSize [1, size]; text layers must be higher than the shapes under them (shapes layer 1 to 10, text 20 or more).`,
-    'Colours: white board, ink #17283B for text and lines, navy #114C80 and blue #175B9C for key terms and concepts, amber #F5C65A only for the active focus, green #176447 on #DDF7E7 only for a verified answer, red #A62C32 only for an error. One colour per role; never colour alone.',
+    styleRule ?? 'Colours: white board, ink #17283B for text and lines, navy #114C80 and blue #175B9C for key terms and concepts, amber #F5C65A only for the active focus, green #176447 on #DDF7E7 only for a verified answer, red #A62C32 only for an error. One colour per role; never colour alone.',
     scenario
       ? `YOU WRITE: for each optional scenario one complete one-scene lesson (its teaching objects and its own top-level "narration" array) and its "teaching" beat map (one entry, sceneIndex 0). Reply with ONE JSON object {"coachScenarioVersion": 1, "requestId": "${requestId}", "baseRequestId": "${scenario.baseRequestId}", "baseDigest": "${scenario.baseDigest}", "scenarios": [{"id", "anchor": {"sceneIndex", "beatId"}, "kind", "reason", "lesson", "teaching"}], "unavailable": [{"anchor": {"sceneIndex", "beatId"}, "reason"}]}. No other keys. Use a short lowercase id (letters, digits and hyphens, at most 20 characters) for each scenario; each scenario scene has its own "title" and "view", and its "main" lists its one scene.`
       : 'YOU WRITE: the teaching objects, the top-level "narration" array and the "teaching" beat map. Reply with ONE JSON object {"coachContractVersion": 2, "requestId": "' + requestId + '", "lesson": {…the schemaVersion 1 lesson…}, "teaching": […one entry per scene…]}. No other keys.',
@@ -390,7 +399,8 @@ export function visualCoachRules({ aspect, character = 'teacher', pace = 'normal
 }
 
 /** The brief sent to the existing /api/authoring-prompt. One shared builder for all seven formats and the variants. */
-export function teacherBrief({ format, variant = null, idea, audience = '', minutes = 4, aspect = 'wide', interactive = false, character = 'teacher', pace = 'normal', duration = { mode: 'auto' }, objective = null, presentation = null, mistakes = false, guided = false, subtitles = false, scenarios = false, scenarioKind = 'auto', photo = null }) {
+export function teacherBrief({ format, variant = null, idea, audience = '', minutes = 4, aspect = 'wide', interactive = false, character = 'teacher', pace = 'normal', duration = { mode: 'auto' }, objective = null, presentation = null, mistakes = false, guided = false, subtitles = false, scenarios = false, scenarioKind = 'auto', photo = null, resolved = null }) {
+  if (resolved) return teacherBriefV4(resolved, { duration, minutes, photo });
   const f = findFormat(format) ?? TEACHER_FORMATS[0], v = variant ? findVariant(variant)?.variant : null, text = String(idea ?? '').trim();
   const o = findObjective(objective) ?? objectiveOfVariant(v?.id), pr = findPresentation(presentation) ?? (o ? defaultPresentation(o.card, o.id) : null);
   const requestId = requestIdOf({ idea: text, format: f.id, variant: v?.id ?? null, audience: audience.trim(), pace, duration, aspect, character, interactive, objective: o?.id ?? null, presentation: pr?.id ?? null, mistakes, guided, subtitles, scenarios, scenarioKind, photo });
@@ -410,5 +420,43 @@ export function teacherBrief({ format, variant = null, idea, audience = '', minu
       'Use only features marked IMPLEMENTED in the contract. Every number, label and coordinate must be mathematically correct.',
       'Reply in the chat as plain JSON text. Do NOT create a PDF, file, document, canvas, artifact or attachment. Reply with ONE complete JSON object only: no prose, no code fence, no HTML, no scripts, no SVG and no external URLs.',
     ].join('\n'),
+  };
+}
+
+/** The request id of a Teacher V4 prompt: binds the resolved policy, audience, content, sources and presentation. */
+export function requestIdOfResolved(resolved, { duration = { mode: 'auto' }, photo = null } = {}) {
+  const r = resolved;
+  return `rq-${hash64(JSON.stringify(['tv4', r.policyVersion, r.policies, r.card, r.audience, r.subject, r.topic, r.content, r.locale, r.sources, r.presentation, r.depth, duration, photo?.sha256 ?? null]))}`;
+}
+
+/**
+ * Teacher V4 main-lesson brief, from `resolveTeaching(...).resolved` (teaching-policy.mjs). The same /api/authoring-prompt, Visual Coach
+ * envelope and validators as V3; only the teaching plan comes from the resolver instead of the V3 goal/presentation pages. The main lesson
+ * never contains offers or branches; optional examples are the separate second reply (scenario.mjs).
+ */
+function teacherBriefV4(resolved, { duration, minutes, photo }) {
+  const r = resolved, pr = r.presentation, f = findFormat(r.format) ?? TEACHER_FORMATS[0];
+  const requestId = requestIdOfResolved(r, { duration, photo });
+  const plan = [
+    `TEACHING TASK: ${f.title}. Teach the request below for this audience.`,
+    ...r.plan,
+    'Preserve the exact question and data in the request. Give the exact answer, with units, and check it. Every coordinate of every diagram is computed and mathematically valid. Every ADD id is listed in its beat; every label is real text. Use no assets.',
+    pr.interactive ? 'INTERACTIVITY: on. Add a real supported question (questions[] with QUESTION_SHOW in an answer beat) where it advances the objective; the idea must still be taught if the student skips it.'
+      : 'INTERACTIVITY: off. A passive lesson: no INTERACT events and no questions; answers are taught on the board.',
+    ENHANCEMENT_NOTES.scenarios,
+    `METADATA: set "locale" to "${r.locale}", "subject" to ${JSON.stringify(r.subject.slice(0, 60))} and "audience" to exactly ${JSON.stringify(r.audience)}; omit "classLevel". List the ids of the sources you relied on in "sourceRefs"${r.sources.refs.length ? ` (only: ${r.sources.refs.map((x) => x.id).join(', ')}, or "teacher-material")` : ' ("teacher-material")'}.`,
+    visualCoachRules({ aspect: pr.aspect, character: pr.character === 'photo' ? 'teacher' : pr.character, pace: pr.pace, duration, requestId, subtitles: pr.subtitles, styleRule: STYLE_RULE_OF(pr.style) }),
+  ].join('\n\n');
+  return {
+    title: r.topic.slice(0, 120), grade: r.audienceLabel, locale: r.locale, minutes: Number(minutes) || 4,
+    objectives: r.content, chapter: r.content, plan, coach: true, requestId,
+    example: JSON.stringify(teacherExample(f.id, { aspect: pr.aspect, character: pr.character === 'photo' ? 'teacher' : pr.character, requestId, interactive: pr.interactive })),
+    feedback: [
+      'ONE self-contained native lesson (schemaVersion 1) that needs no images, audio or 3D models, inside the coachContractVersion 2 envelope shown in the example.',
+      'Use only features marked IMPLEMENTED in the contract. Every number, label and coordinate must be mathematically correct.',
+      'Reply in the chat as plain JSON text. Do NOT create a PDF, file, document, canvas, artifact or attachment. Reply with ONE complete JSON object only: no prose, no code fence, no HTML, no scripts, no SVG and no external URLs.',
+    ].join('\n'),
+    /** Settings for prepareCoachLesson: the same values the prompt promised. */
+    settings: { aspect: pr.aspect, character: pr.character, pace: pr.pace, duration, requestId, subtitles: pr.subtitles, photo, audience: r.audience, interactive: pr.interactive },
   };
 }

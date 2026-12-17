@@ -240,6 +240,23 @@ const ACTION_PLAN_SCHEMA: Schema = record({
   }, ['contract', 'actionId', 'revision', 'participants', 'preconditions', 'params', 'window', 'phases', 'writes', 'constraints', 'postconditions', 'fallback', 'capabilities', 'evidence']), 128),
 }, ['contract', 'maxTick', 'entities', 'actions']);
 
+/**
+ * Teacher V4 audience (ADR 0145). Structure only; the stage-specific rules (class for school, year/semester for degrees,
+ * proficiency for professionals) are checked by `checkAudience` in @vession/protocol during lowering. One of
+ * `classLevel` or `audience` must be given.
+ */
+const audienceSchema: Schema = {
+  type: 'object', additionalProperties: false, required: ['audienceVersion', 'stage'],
+  properties: {
+    audienceVersion: { const: 1 },
+    stage: { enum: ['school', 'undergraduate', 'postgraduate', 'research', 'professional'] },
+    class: between(1, 12), year: between(1, 6), semester: between(1, 12),
+    discipline: { type: 'string', minLength: 1, maxLength: 60 }, specialisation: { type: 'string', minLength: 1, maxLength: 60 },
+    proficiency: { enum: ['unknown', 'beginner', 'intermediate', 'advanced'] },
+    prerequisites: { type: 'array', maxItems: 12, items: { type: 'string', minLength: 1, maxLength: 80 } },
+  },
+};
+
 export const LESSON_SCHEMA: Schema = {
   $schema: 'https://json-schema.org/draft/2020-12/schema',
   $id: 'urn:vession:authoring:lesson:1',
@@ -252,10 +269,10 @@ export const LESSON_SCHEMA: Schema = {
     $schema: text,
     schemaVersion: { const: 1 },
     metadata: record({
-      lessonId: slug, revision: pos, title: text, locale: text, classLevel: pos,
+      lessonId: slug, revision: pos, title: text, locale: text, classLevel: pos, audience: audienceSchema,
       subject: text, chapter: text, division: text, objectives: list(text), sourceRefs: list(text),
       layout: { const: 0 },
-    }, ['lessonId', 'revision', 'title', 'locale', 'classLevel', 'subject', 'chapter', 'division', 'objectives', 'sourceRefs', 'layout']),
+    }, ['lessonId', 'revision', 'title', 'locale', 'subject', 'chapter', 'division', 'objectives', 'sourceRefs', 'layout']),
     main: { type: 'array', minItems: 1, items: slug },
     layers: { type: 'object', propertyNames: { pattern: '^[A-Za-z0-9][A-Za-z0-9_-]*$', maxLength: 64 }, additionalProperties: between(-1000, 1000) },
     scenes: {

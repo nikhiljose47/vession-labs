@@ -26,7 +26,6 @@
         "revision",
         "title",
         "locale",
-        "classLevel",
         "subject",
         "chapter",
         "division",
@@ -51,6 +50,70 @@
         "classLevel": {
           "type": "integer",
           "minimum": 1
+        },
+        "audience": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "audienceVersion",
+            "stage"
+          ],
+          "properties": {
+            "audienceVersion": {
+              "const": 1
+            },
+            "stage": {
+              "enum": [
+                "school",
+                "undergraduate",
+                "postgraduate",
+                "research",
+                "professional"
+              ]
+            },
+            "class": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 12
+            },
+            "year": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 6
+            },
+            "semester": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 12
+            },
+            "discipline": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 60
+            },
+            "specialisation": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 60
+            },
+            "proficiency": {
+              "enum": [
+                "unknown",
+                "beginner",
+                "intermediate",
+                "advanced"
+              ]
+            },
+            "prerequisites": {
+              "type": "array",
+              "maxItems": 12,
+              "items": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 80
+              }
+            }
+          }
         },
         "subject": {
           "type": "string"

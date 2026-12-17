@@ -1,4 +1,6 @@
 /** Portable public contracts. Deliberately no dependency on internal runtime types. */
+import type { CommandBroker, CommandBrokerOptions } from './commands.js';
+export type * from './commands.js';
 export interface ClientCache {
   get(key: string): Promise<Uint8Array | undefined>;
   put(key: string, bytes: Uint8Array): Promise<void>;
@@ -26,6 +28,8 @@ export interface ClientOptions {
   questionPopup?: boolean | { closable?: boolean };
   /** Used for byte-loaded lessons; downloaded manifest assets use the verified loader. */
   resolveAsset?: (id: number, signal: AbortSignal) => Promise<Uint8Array | null>;
+  /** Host command broker settings (ADR 0145), e.g. `{ timeoutMs: 20000 }`. */
+  commands?: CommandBrokerOptions;
 }
 export type ClientSource = { bytes: Uint8Array } | { manifestUrl: string };
 export interface ClientState {
@@ -61,5 +65,10 @@ export interface ClientHandle {
   /** Last rendered position; reading state never advances the playback clock. */
   getState(): Readonly<ClientState>;
   subscribe(listener: (event: ClientEvent) => void): () => void;
+  /**
+   * Host commands (ADR 0145, `@vession/player/commands`): register what your app implements and connect one handler.
+   * Requests are sent only on an explicit student action; pending ones are cancelled on load() and destroy().
+   */
+  readonly commands: CommandBroker;
   destroy(): void;
 }

@@ -17,3 +17,4 @@ export * from './contact.js';
 export * from './circuit.js';
 export * from './beam.js';
 export * from './spatial.js';
+export * from './audience.js';

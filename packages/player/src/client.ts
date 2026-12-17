@@ -1,6 +1,7 @@
 import { decodePlaybackBytes, LessonLoader } from '@vession/runtime';
 import { PROTOCOL_SUPPORT } from '@vession/protocol';
 import { mountPlayer, type VessionPlayer } from './player.js';
+import { createCommandBroker } from './commands.js';
 import type { ClientEventType, ClientHandle, ClientOptions, ClientSource, ClientState } from './client-api.js';
 export type * from './client-api.js';
 
@@ -38,6 +39,8 @@ export function createPlayer(host: HTMLElement, options: ClientOptions): ClientH
   let status: HTMLElement | null = null;
   const clearNote = (): void => { status?.remove(); status = null; };
   const loader = new LessonLoader(options);
+  // ADR 0145: one broker per player handle; pending host requests are cancelled on every lesson change and on destroy.
+  const commands = createCommandBroker(options.commands);
   const getState = (): Readonly<ClientState> => Object.freeze({
     ...(player?.getState() ?? { status: 'idle', currentSeconds: 0, durationSeconds: 0, sceneId: null, rate: 1, muted, voiceMode }),
     ...(loading ? { status: 'loading' } : {}), ...(failed ? { status: 'error' } : {}),
@@ -66,6 +69,7 @@ export function createPlayer(host: HTMLElement, options: ClientOptions): ClientH
       if (destroyed) throw new Error('Player is destroyed');
       const request = ++generation;
       abort?.abort();
+      commands.cancelAll();
       player?.destroy();
       player = null;
       const pending = new AbortController();
@@ -126,6 +130,7 @@ export function createPlayer(host: HTMLElement, options: ClientOptions): ClientH
       advancedControls = enabled;
       player?.setAdvancedControls(enabled);
     },
+    commands,
     getState,
     subscribe(listener) {
       if (destroyed) throw new Error('Player is destroyed');
@@ -137,6 +142,7 @@ export function createPlayer(host: HTMLElement, options: ClientOptions): ClientH
       destroyed = true;
       generation++;
       abort?.abort();
+      commands.dispose();
       player?.destroy();
       player = null;
       loading = false;

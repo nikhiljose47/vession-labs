@@ -1,5 +1,5 @@
 import {
-  deriveCapabilities, Op, PALETTE_NAMES, SPATIAL_ENVIRONMENT_NAMES, SPATIAL_GENERATOR_NAMES, SPATIAL_PARTICLE_NAMES, styleToWire, VessionError,
+  audienceSourceRef, AUDIENCE_REF_PREFIX, checkAudience, classLevelOf, deriveCapabilities, Op, PALETTE_NAMES, SPATIAL_ENVIRONMENT_NAMES, SPATIAL_GENERATOR_NAMES, SPATIAL_PARTICLE_NAMES, styleToWire, VessionError,
   type CborValue, type Color, type Diagnostic, type ErrorCode, type IrAsset, type IrEvent, type IrLesson,
   type IrNarration, type IrQuestion, type IrScene, type IrSimulation, type Style,
 } from '@vession/protocol';
@@ -112,12 +112,13 @@ class Lowerer {
     const main = this.src.main.map((slug, i) => this.ref(this.sceneIds, slug, `/main/${i}`, 'scene'));
     const durations = new Map(scenes.map((s) => [s.id, s.durationTicks] as const));
     const m = this.src.metadata;
+    const { classLevel, sourceRefs } = this.audience();
     const lesson: IrLesson = {
       metadata: {
-        lessonId: m.lessonId, revision: m.revision, title: m.title, locale: m.locale, classLevel: m.classLevel,
+        lessonId: m.lessonId, revision: m.revision, title: m.title, locale: m.locale, classLevel,
         subject: m.subject, chapter: m.chapter, division: m.division,
         durationTicks: main.reduce((n, id) => n + (durations.get(id) ?? 0), 0),
-        main, requiredCapabilities: [], objectives: [...m.objectives], layout: m.layout, sourceRefs: [...m.sourceRefs],
+        main, requiredCapabilities: [], objectives: [...m.objectives], layout: m.layout, sourceRefs,
       },
       strings: this.strings, scenes, questions, assets, simulations, narration,
     };
@@ -130,6 +131,28 @@ class Lowerer {
   }
 
   /* -------------------------------------------------------------- helpers */
+
+  /**
+   * ADR 0145: `metadata.audience` (optional) is lowered to the existing wire fields only. classLevel becomes the documented
+   * audience code (`classLevelOf`) and the full descriptor is appended as one `vession:audience/1` source reference.
+   * Without an audience, classLevel and sourceRefs pass through unchanged, so every older lesson compiles to the same bytes.
+   */
+  private audience(): { classLevel: number; sourceRefs: string[] } {
+    const m = this.src.metadata, refs = [...m.sourceRefs];
+    if (m.audience === undefined) {
+      if (m.classLevel === undefined) this.err('SCHEMA_INVALID', '/metadata/classLevel', 'give classLevel or audience');
+      return { classLevel: m.classLevel ?? 1, sourceRefs: refs };
+    }
+    const issues = checkAudience(m.audience, '/metadata/audience');
+    for (const i of issues) this.err('SCHEMA_INVALID', i.path, i.message);
+    if (issues.length) return { classLevel: m.classLevel ?? 1, sourceRefs: refs };
+    const code = classLevelOf(m.audience);
+    if (m.classLevel !== undefined && m.classLevel !== code) {
+      this.err('SCHEMA_INVALID', '/metadata/classLevel', `classLevel ${m.classLevel} disagrees with the audience (its code is ${code}); omit classLevel when audience is given`);
+    }
+    if (refs.some((r) => r.startsWith(AUDIENCE_REF_PREFIX))) this.err('SCHEMA_INVALID', '/metadata/sourceRefs', 'do not write a vession:audience/1 reference by hand; give metadata.audience');
+    return { classLevel: code, sourceRefs: [...refs, audienceSourceRef(m.audience)] };
+  }
 
   private err(code: ErrorCode, path: string, message: string): void {
     this.diags.push({ code, severity: 'error', path, message });

@@ -77,7 +77,8 @@ and `narration` are optional and may be empty arrays. `$schema` is optional and 
 | `revision` | integer ≥ 1 | |
 | `title` | string | |
 | `locale` | string | BCP-47, e.g. `en-IN`. Do not change the one you were given. |
-| `classLevel` | integer ≥ 1 | |
+| `classLevel` | integer ≥ 1 | School class 1–12. Required unless `audience` is given; with an audience, omit it (it is derived). |
+| `audience` | object, optional | ADR 0145. `{"audienceVersion": 1, "stage": "school"\|"undergraduate"\|"postgraduate"\|"research"\|"professional", ...}`. School: `class` 1–12. Degrees: optional `year` 1–6 or `semester` 1–12. Professional: `proficiency` beginner/intermediate/advanced (required). Optional for all: `discipline`, `specialisation` (≤ 60 chars), `proficiency` (`unknown` allowed), `prerequisites` (≤ 12 × 80 chars). Engineering = a degree stage with an engineering `discipline`. Compiled to the classLevel audience code plus one `vession:audience/1` source reference; never write that reference yourself. |
 | `subject`, `chapter`, `division` | string | |
 | `objectives` | string[] | What the learner should be able to do afterwards. |
 | `sourceRefs` | string[] | Attribution for every source used. Keep every entry you were given. |

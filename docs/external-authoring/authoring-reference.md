@@ -127,6 +127,7 @@ listed below is required for that op unless stated otherwise.
 | `EXPLAIN` | `id`, `text` | A local explanation attached to an object. |
 | `CHECKPOINT` | `concept` (string) | Records that a concept was taught. Not a seek marker. |
 | `QUESTION_SHOW` | `question` (slug), `policy` 0–1 | 0 available below the board, 1 blocking checkpoint. |
+| `OFFER` | `offer` (int id), `scene` (slug of an off-playlist scene), `label` 1–4, `window` (ticks, within the scene), `maxVisits` 1–3 | Optional example: a button during the window opens the target scene in the same player; Close or Continue returns to the exact moment. Main scene only, windows must not overlap or contain a blocking question; the target must hold no BRANCH, OFFER or blocking question. Needs capability `branchoffer1` (ADR 0144). |
 | `BRANCH` | `question` (slug), `wrongScene` (slug), `maxVisits` 1–3 | Must follow a blocking `QUESTION_SHOW` at the same tick. |
 | `SIM_START` | `sim` (slug), `policy` 0–2 | 0 passive, 1 pause for an explicit Continue, 2 optional exploration (the first student change pauses the clock). |
 | `SIM_END` | `sim` (slug), `reset` (bool) | Geometry keeps its last simulated value unless `reset` is true. |

@@ -16,7 +16,7 @@ import type * as Coupling from '@vession/runtime/coupling';
 import type * as Physics from '@vession/runtime/physics';
 import type { MeshoptDecoderLike } from '@vession/runtime/meshopt';
 import { ensureSimulationModule, ledger, prepareLesson, sampleObject, type GlbModel } from '@vession/runtime';
-import { ObjectType, AssetKind, CLOTH2_MIME, PARTICLES2_MIME, SpatialGenerator, MESHOPT_MIMES, VessionError, type CborValue } from '@vession/protocol';
+import { Op, ObjectType, AssetKind, CLOTH2_MIME, PARTICLES2_MIME, SpatialGenerator, MESHOPT_MIMES, VessionError, type CborValue } from '@vession/protocol';
 import type { ClientState } from './client-api.js';
 
 let nextPlayerId = 0;
@@ -316,6 +316,14 @@ export class VessionPlayer {
   private readonly root: HTMLElement;
   private readonly fullscreenTarget: HTMLElement;
   private readonly stage: HTMLElement;
+  // Optional branch offers (ADR 0130): one top-right button while an offer is open, and close, continue and progress while its scene plays.
+  private readonly offerOpen: HTMLButtonElement;
+  private readonly offerClose: HTMLButtonElement;
+  private readonly offerContinue: HTMLButtonElement;
+  private readonly offerBar: HTMLElement;
+  private readonly offerFill: HTMLElement;
+  private readonly offerTime: HTMLElement;
+  private offerOrigin: HTMLElement | null = null;
   private readonly renderer: SvgRenderer;
   private readonly environment: PlayerEnvironment;
   private readonly playButton: HTMLButtonElement;
@@ -429,6 +437,26 @@ export class VessionPlayer {
     this.stage.setAttribute('role', 'group');
     this.stage.setAttribute('aria-label', 'Lesson board');
     this.root.append(this.stage);
+    this.offerOpen = this.button('', 'Open optional example'); this.offerOpen.className = 'vp-offer vp-offer-open'; this.offerOpen.hidden = true;
+    this.offerClose = this.button('×', 'Close the example and return to the lesson'); this.offerClose.className = 'vp-offer vp-offer-close'; this.offerClose.hidden = true;
+    this.offerContinue = this.button('Continue lesson', 'Continue the lesson where it stopped'); this.offerContinue.className = 'vp-offer vp-offer-continue'; this.offerContinue.hidden = true;
+    this.offerBar = host.ownerDocument.createElement('div'); this.offerBar.className = 'vp-offer-bar'; this.offerBar.hidden = true;
+    this.offerBar.setAttribute('role', 'progressbar'); this.offerBar.setAttribute('aria-label', 'Example progress'); this.offerBar.setAttribute('aria-valuemin', '0'); this.offerBar.setAttribute('aria-valuemax', '100');
+    this.offerFill = host.ownerDocument.createElement('span'); this.offerBar.append(this.offerFill);
+    this.offerTime = host.ownerDocument.createElement('span'); this.offerTime.className = 'vp-offer-time'; this.offerTime.hidden = true;
+    this.offerOpen.addEventListener('click', () => this.onOfferOpen());
+    this.offerClose.addEventListener('click', () => this.onOfferExit('closed'));
+    this.offerContinue.addEventListener('click', () => this.onOfferExit('continued'));
+    this.stage.addEventListener('keydown', (event) => { if (event.key === 'Escape' && this.controller.offerActive) { event.preventDefault(); event.stopPropagation(); this.onOfferExit('closed'); } });
+    // Only a lesson that contains offers gets the two reserved rows (top right above the board, bottom right below it), so the board never jumps and
+    // nothing overlaps the title or the character; every other lesson keeps its earlier layout.
+    if (lesson.scenes.some((s) => s.events.some((e) => e.opcode === Op.OFFER))) {
+      const top = host.ownerDocument.createElement('div'), bottom = host.ownerDocument.createElement('div');
+      top.className = 'vp-offer-row vp-offer-top'; bottom.className = 'vp-offer-row vp-offer-bottom';
+      top.append(this.offerOpen, this.offerClose); bottom.append(this.offerTime, this.offerContinue);
+      this.stage.before(top); this.stage.after(bottom);
+    }
+    this.stage.append(this.offerBar);
     const reading = host.ownerDocument.createElement('details');
     reading.className = 'vp-reading';
     const readingSummary = host.ownerDocument.createElement('summary');
@@ -509,7 +537,8 @@ export class VessionPlayer {
     captionLabel.className = 'vp-caption-toggle';
     this.captionsToggle = host.ownerDocument.createElement('input');
     this.captionsToggle.type = 'checkbox';
-    this.captionsToggle.checked = true;
+    // ADR 0130: a lesson authored with subtitles Off carries the ordinary source reference `vession:captions=off`; viewers can still switch captions on.
+    this.captionsToggle.checked = !lesson.metadata.sourceRefs.includes('vession:captions=off');
     captionLabel.append(this.captionsToggle, host.ownerDocument.createTextNode(' Captions'));
 
     this.transcript = this.createTranscript(options.transcriptOpen ?? false);
@@ -1390,6 +1419,7 @@ export class VessionPlayer {
     void this.updateImages(frame);
     this.updateSimulations(frame);
     this.updateAssessment(frame);
+    this.updateOffer(frame);
     if (!this.seekingControl) this.seekBar.value = String(frame.globalTick);
     const index = frame.branch ? this.controller.timeline.locate(frame.globalTick).entry.index : frame.sceneIndex;
     this.previousButton.disabled = index === 0;
@@ -1558,6 +1588,57 @@ export class VessionPlayer {
     if (continueButton) continueButton.hidden = this.controller.status !== PlayerStatus.INTERACTION_PAUSED;
   }
 
+  /** Show, hide and label the optional-offer controls for this frame. Hidden unless a valid offer is open or its scene is playing. */
+  private updateOffer(frame: PlaybackFrame): void {
+    const active = this.controller.offerActive;
+    const open = active ? null : this.controller.offerIn(frame);
+    if (open) {
+      this.offerOpen.textContent = `${open.label} ↗`;
+      this.offerOpen.setAttribute('aria-label', `${open.label}. Optional; the lesson keeps playing if you ignore it.`);
+      this.offerOpen.dataset.offerId = String(open.offerId);
+    }
+    this.offerOpen.hidden = !open;
+    this.offerClose.hidden = !active; this.offerContinue.hidden = !active; this.offerBar.hidden = !active; this.offerTime.hidden = !active;
+    this.seekBar.disabled = active;
+    if (active) {
+      const total = this.lesson.scenes.find((s) => s.id === frame.sceneId)?.durationTicks ?? 1;
+      const pct = Math.max(0, Math.min(100, Math.round((frame.sceneTick / total) * 100)));
+      this.offerFill.style.width = `${pct}%`;
+      this.offerBar.setAttribute('aria-valuenow', String(pct));
+      this.offerTime.textContent = `Example ${formatTime(frame.sceneTick)} / ${formatTime(total)}`;
+    }
+  }
+
+  private onOfferOpen(): void {
+    if (this.destroyed) return;
+    const id = Number(this.offerOpen.dataset.offerId);
+    this.offerOrigin = this.offerOpen;
+    try {
+      if (!this.controller.startOffer(id, this.nowMs())) { this.offerOpen.hidden = true; return; }
+      this.cancelFrame();
+      this.draw(this.controller.frame(this.nowMs()));
+      this.updateControls();
+      this.scheduleFrame();
+      this.dispatch('offer', { offerId: id, state: 'opened' });
+      this.offerClose.focus?.();
+    } catch (error) { this.reportError(error); }
+  }
+
+  private onOfferExit(how: 'closed' | 'continued'): void {
+    if (this.destroyed || !this.controller.offerActive) return;
+    try {
+      this.cancelFrame();
+      const restored = this.controller.exitBranch(this.nowMs());
+      this.draw(restored);
+      this.updateControls();
+      if (restored.status === PlayerStatus.PLAYING) this.scheduleFrame();
+      this.dispatch('offer', { state: how });
+      const back = this.offerOrigin && !this.offerOrigin.hidden ? this.offerOrigin : this.stage;
+      if (back === this.stage) this.stage.setAttribute('tabindex', '-1');
+      back.focus?.();
+    } catch (error) { this.reportError(error); }
+  }
+
   private popupMode = false;
   private popupClosable = false;
   private popupOpen = false;
@@ -1679,7 +1760,7 @@ export class VessionPlayer {
       cards.push(card);
       if (answered) this.checkpointLog.add(String(q.conceptStringId));
     }
-    if (frame.branch) {
+    if (frame.branch && !this.controller.offerActive) {
       const returnButton = this.button('Return to question', 'Stop remediation and return to the question');
       returnButton.addEventListener('click', () => {
         const restored = this.controller.exitBranch(this.nowMs());
@@ -2343,7 +2424,7 @@ export class VessionPlayer {
       @media(max-width:480px){.vp-simulation-variable{grid-template-columns:minmax(0,1fr) 5rem}.vp-simulation-variable span{grid-column:1/-1}}
       .vp-seek{flex:1 1 180px;min-width:140px;accent-color:#000}.vp-time{white-space:nowrap;font-variant-numeric:tabular-nums}.vp-status{display:block;margin-top:6px;min-height:1.5em}.vp-transcript{margin-top:8px}.vp-transcript-list{max-height:14rem;overflow:auto}.vp-transcript-list button{text-align:left;background:transparent;border:0;color:#000;text-decoration:underline;padding:4px}
       .vp-qpopup{position:relative}.vession-player .vp-assessment.vp-popup{position:absolute;inset:0;z-index:30;margin:0;display:flex;flex-direction:column;align-items:stretch;gap:0;padding:5%;box-sizing:border-box;background:rgba(15,23,42,.5);border-radius:inherit}.vp-popup .vp-question{flex:1 1 auto;min-height:0;display:block;width:100%;max-width:100%;overflow:auto;box-sizing:border-box;margin:0;padding:clamp(16px,3.5%,32px);border:0;border-radius:20px;background:#fff;color:#111;box-shadow:0 20px 60px rgba(15,23,42,.35)}.vp-popup .vp-question legend{float:left;width:100%;padding:0;margin:0 0 14px;font-size:clamp(1.05rem,2.4vw,1.5rem);font-weight:700;line-height:1.3}.vp-popup .vp-question legend+*{clear:both}.vp-popup .vp-question label{display:flex;align-items:center;gap:10px;margin:8px 0;padding:12px 14px;border:1.5px solid #e4e4e4;border-radius:12px;cursor:pointer}.vp-popup .vp-question label:hover{border-color:#9aa4b2}.vp-popup .vp-question label:has(input:checked){border-color:#1a56db;background:#eef3ff}.vp-popup .vp-question br{display:none}.vp-popup .vp-question button{margin:12px 8px 0 0;padding:8px 20px;border:0;border-radius:999px;background:#111;color:#fff;font-weight:600}.vp-popup .vp-question button:disabled{background:#c9ced6;color:#fff}.vp-popup .vp-question p{margin:10px 0 0}.vp-popup-close{position:absolute;top:calc(5% + 10px);right:calc(5% + 10px);z-index:2;width:44px;min-width:44px;height:44px;border:0;border-radius:50%;background:#f1f3f5;color:#111;font-size:1.4rem;line-height:1;cursor:pointer}@media(prefers-reduced-motion:no-preference){.vession-player .vp-assessment.vp-popup{animation:vp-pop .18s ease-out}@keyframes vp-pop{from{opacity:0}to{opacity:1}}}
-      .vession-player :focus-visible{outline:3px solid #0057b8;outline-offset:2px}@media(max-width:600px){.vession-player{padding:10px}.vp-stage{height:50vh;min-height:280px}.vp-controls button{flex:1 1 auto}}
+      .vession-player :focus-visible{outline:3px solid #0057b8;outline-offset:2px}.vp-offer-row{display:flex;align-items:center;justify-content:flex-end;gap:10px;min-height:46px;padding:3px 0}.vp-offer{min-height:40px;padding:8px 16px;border:0;border-radius:999px;background:#0b2a55;color:#fff;font:600 .9rem/1.2 system-ui,sans-serif;cursor:pointer;box-shadow:0 2px 10px rgba(15,23,42,.35)}.vp-offer[hidden],.vp-offer-bar[hidden],.vp-offer-time[hidden]{display:none}.vp-offer-open{max-width:100%}.vp-offer-close{width:44px;height:44px;padding:0;font-size:1.5rem}.vp-offer-continue{background:#1a56db}.vp-offer-bar{position:absolute;z-index:19;left:0;right:0;bottom:0;height:5px;background:#dbe3ef}.vp-offer-bar span{display:block;height:100%;background:#1a56db}.vp-offer-time{margin-right:auto;font:.8rem system-ui,sans-serif;color:#0b2a55}@media(max-width:600px){.vp-offer-open{font-size:.8rem;padding:6px 12px}}@media(max-width:600px){.vession-player{padding:10px}.vp-stage{height:50vh;min-height:280px}.vp-controls button{flex:1 1 auto}}
       .vession-player{min-width:0}.vession-player button,.vession-player select,.vession-player input[type=number],.vession-player summary{min-height:44px;font:inherit}
       .vession-player button,.vession-player select,.vession-player input[type=number]{background:#fff;color:#000;border:1px solid #222;max-width:100%}
       .vession-player fieldset{min-width:0;max-width:100%}.vession-player legend,.vp-reading{overflow-wrap:anywhere}

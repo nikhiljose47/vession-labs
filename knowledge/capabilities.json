@@ -61,7 +61,8 @@
     "ktx2tex1",
     "cloth2",
     "particles2",
-    "physics1"
+    "physics1",
+    "branchoffer1"
   ],
   "mandatory": [
     "core2d",
@@ -107,6 +108,7 @@
     "SPATIAL_LABEL",
     "SPATIAL_MATERIAL",
     "SPATIAL_ENVIRONMENT",
-    "SPATIAL_EMIT"
+    "SPATIAL_EMIT",
+    "OFFER"
   ]
 }

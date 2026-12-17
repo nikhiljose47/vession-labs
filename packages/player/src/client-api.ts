@@ -38,7 +38,7 @@ export interface ClientState {
   voiceMode: 'none' | 'recorded' | 'tts';
 }
 export type ClientEventType = 'loading' | 'statechange' | 'ready' | 'play' | 'pause' | 'timeupdate'
-  | 'progress' | 'scenechange' | 'interaction' | 'complete'
+  | 'progress' | 'scenechange' | 'interaction' | 'offer' | 'complete'
   | 'narrationstatus' | 'asseterror' | 'couplingrelease' | 'coupledready' | 'error';
 export interface ClientEvent {
   type: ClientEventType;

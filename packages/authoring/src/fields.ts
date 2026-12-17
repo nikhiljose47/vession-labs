@@ -42,6 +42,7 @@ export const OP_FIELD_KEYS: Readonly<Record<number, readonly string[]>> = {
   [Op.SIM_END]: ['sim', 'reset'],
   [Op.QUESTION_SHOW]: ['question', 'policy'],
   [Op.BRANCH]: ['question', 'wrongScene', 'maxVisits'],
+  [Op.OFFER]: ['offer', 'scene', 'label', 'window', 'maxVisits'],
   [Op.NARRATE]: ['cue'],
   [Op.STOP_NARRATION]: [],
   [Op.CHECKPOINT]: ['concept'],

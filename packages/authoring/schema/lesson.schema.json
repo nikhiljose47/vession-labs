@@ -2274,6 +2274,49 @@
                   "required": [
                     "tick",
                     "op",
+                    "offer",
+                    "scene",
+                    "label",
+                    "window",
+                    "maxVisits"
+                  ],
+                  "properties": {
+                    "tick": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "op": {
+                      "const": "OFFER"
+                    },
+                    "offer": {
+                      "type": "integer",
+                      "minimum": 1
+                    },
+                    "scene": {
+                      "$ref": "#/$defs/slug"
+                    },
+                    "label": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 4
+                    },
+                    "window": {
+                      "type": "integer",
+                      "minimum": 1
+                    },
+                    "maxVisits": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 3
+                    }
+                  }
+                },
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "tick",
+                    "op",
                     "cue"
                   ],
                   "properties": {

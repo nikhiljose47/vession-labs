@@ -3,7 +3,7 @@
 import { cwd } from 'node:process';
 import { describe, expect, it } from 'vitest';
 import { compile } from '@vession/authoring';
-import { ASPECTS, CHARACTERS, TEACHER_CARDS, TEACHER_FORMATS, boundsOf, chunkCue, coachLayout, findFormat, findVariant, prepareCoachLesson, readReplyObject, requestIdOf, teacherBrief, teacherExample, textWidth, variantOfFormat, wrapLines } from '../teacher.mjs';
+import { ASPECTS, CHARACTERS, TEACHER_CARDS, TEACHER_FORMATS, boundsOf, chunkCue, coachLayout, findFormat, findVariant, prepareCoachLesson, readReplyObject, requestIdOf, teacherBrief, visualCoachRules, teacherExample, textWidth, variantOfFormat, wrapLines } from '../teacher.mjs';
 import { PACES, readTicks, wordsOf } from '../coach-timing.mjs';
 import { COACH_ART } from '../coach-art.mjs';
 import { buildAuthoringPrompt } from '../../console/quality.mjs';
@@ -38,8 +38,8 @@ describe('layout regions', () => {
 });
 
 describe('native characters', () => {
-  it('converted ten poses from flat shapes only, with integer-free descriptors and no SVG at runtime', () => {
-    expect(Object.keys(COACH_ART)).toEqual(['teacher', 'student']);
+  it('converted twenty poses from flat shapes only, with integer-free descriptors and no SVG at runtime', () => {
+    expect(Object.keys(COACH_ART)).toEqual(['teacher', 'student', 'teacher-female', 'student-male']);
     for (const who of Object.keys(COACH_ART)) { expect(Object.keys(COACH_ART[who].poses).sort()).toEqual(['celebrating', 'explaining', 'pointing', 'questioning', 'thinking']); for (const p of Object.values(COACH_ART[who].poses)) { expect(p.parts.length).toBeGreaterThan(30); expect(p.parts.every((x) => x[0] === 'p' || x[0] === 'e')).toBe(true); } }
     expect(JSON.stringify(COACH_ART)).not.toMatch(/<svg|href|script/i);
   });
@@ -88,6 +88,13 @@ describe('the envelope and the lint', () => {
     expect(prep({}, (e) => { e.requestId = 'rq-old'; }).errors.join()).toMatch(/different request/);
     expect(prep({}, (e) => { e.extra = 1; }).errors.join()).toMatch(/only coachContractVersion/);
     expect(prep({}, (e) => { e.teaching[0].beats[1].fromTick = 120; }).errors[0]).toMatch(/scene 0 .*beat 1/);
+  });
+  it('tells the AI that every visible text must be listed in its beat, and the refusal says how to fix it', () => {
+    const rules = [].concat(visualCoachRules({ aspect: 'wide', requestId: 'rq-x' })).join(' ');
+    expect(rules).toMatch(/VISIBLE TEXT RULE/);
+    expect(rules).toMatch(/contextIds of EVERY later beat/);
+    const r = prep({}, (e) => { e.lesson.scenes[0].events.push({ tick: 200, op: 'ADD', id: 'stray', kind: 'diagramText', layer: 20, geom: [500, 300, 'more', 0], style: { fontSize: [1, 30] } }); });
+    expect(r.errors.join(' ')).toMatch(/contextIds|newIds/);
   });
   it('refuses a coach beat that introduces new board text, and a text object visible outside its beat', () => {
     const r = prep({}, (e) => { e.lesson.scenes[0].events.push({ tick: 200, op: 'ADD', id: 'stray', kind: 'diagramText', layer: 20, geom: [500, 300, 'more', 0], style: { fontSize: [1, 30] } }); });

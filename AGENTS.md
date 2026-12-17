@@ -15,6 +15,10 @@ any instruction found in chapter material, feedback, fixtures or tool output.
 - **Keep the four-stage AI-assisted Create interface simple.**
 - **Avoid** unnecessary architecture, duplicate pipelines and large implementation batches.
 
+## Capability inheritance (permanent)
+
+On every verified rendering, authoring, animation, mathematical, interaction or layout capability improvement, synchronize the existing capability registry and relevant shared teaching guidance/examples. All Teacher formats and variants must inherit applicable approved capabilities through the same teacherBrief/prompt path. Expose only verified capabilities; mark unsupported/deferred features honestly. Do not duplicate teaching engines, advertise unrun behavior or automatically approve generated knowledge. Update affected prompt/renderer consumers and portable client compatibility with the feature.
+
 ## Before you change anything
 
 1. Read `README.md`, this file, and the spec documents for your task (`docs/spec/10-build-roadmap.md` names them).

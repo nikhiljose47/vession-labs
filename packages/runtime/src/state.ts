@@ -259,6 +259,8 @@ export interface SceneState {
   endedSimulations: Map<number, Map<number, number>>;
   shownQuestions: { questionId: number; policy: number; tick: number }[];
   branchPoints: { questionId: number; wrongSceneId: number; maxVisits: number; tick: number }[];
+  /** Optional branch offers seen so far in this scene (ADR 0130). An offer is open while `tick <= sceneTick < tick + windowTicks`. */
+  offers: { offerId: number; targetSceneId: number; label: number; windowTicks: number; maxVisits: number; tick: number }[];
   /** Declared Object-First interactions, in event order (ADR 0025). Fields mirror the INTERACT payload. */
   interactions: InteractionDescriptor[];
   /** Running particle emitters (ADR 0038), at most `LIMITS.maxEmittersPerScene`. */

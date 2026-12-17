@@ -48,7 +48,7 @@ export function checkScenes(ctx: Ctx): void {
   if (scenes.length > LIMITS.maxScenes) ctx.err('LIMIT_EXCEEDED', '/scenes', 'too many scenes');
   const main = new Set(metadata.main);
   const branchTargets = new Map<number, BranchTargetInfo>(scenes.map((s) => [s.id, {
-    hasBranch: s.events.some((e) => e.opcode === Op.BRANCH),
+    hasBranch: s.events.some((e) => e.opcode === Op.BRANCH || e.opcode === Op.OFFER),
     hasBlockingQuestion: s.events.some((e) => e.opcode === Op.QUESTION_SHOW && e.fields[1] === 1),
   }]));
 
@@ -70,7 +70,7 @@ export function checkScenes(ctx: Ctx): void {
 
   const referenced = new Set<number>();
   for (const s of scenes) {
-    for (const e of s.events) if (e.opcode === Op.BRANCH && isInt(e.fields[1])) referenced.add(e.fields[1]);
+    for (const e of s.events) if ((e.opcode === Op.BRANCH || e.opcode === Op.OFFER) && isInt(e.fields[1])) referenced.add(e.fields[1]);
   }
   scenes.forEach((s, i) => {
     if (!main.has(s.id) && !referenced.has(s.id)) ctx.warn('SEMANTIC_INVALID', `/scenes/${i}`, 'scene is neither in main nor a branch target');
@@ -151,6 +151,7 @@ class SceneChecker {
     [Op.SIM_END]: () => this.simEnd(),
     [Op.QUESTION_SHOW]: () => this.questionShow(),
     [Op.BRANCH]: () => this.branch(),
+    [Op.OFFER]: () => this.offer(),
     [Op.NARRATE]: () => this.narrate(),
     [Op.STOP_NARRATION]: () => this.stopNarration(),
     [Op.CHECKPOINT]: () => this.ctx.strRef(this.fld(0), this.at(0)),
@@ -865,6 +866,34 @@ class SceneChecker {
     if (this.main.has(wrongScene as number)) this.ctx.err('SEMANTIC_INVALID', this.at(1), 'branch scene must not be in the main playlist');
     if (target.hasBranch) this.ctx.err('SEMANTIC_INVALID', this.at(1), 'branch scene contains a BRANCH');
     if (target.hasBlockingQuestion) this.ctx.err('SEMANTIC_INVALID', this.at(1), 'branch scene contains a blocking question');
+  }
+
+  private offerIds = new Set<number>();
+  private lastOfferEnd = 0;
+
+  /** Optional branch offer (ADR 0130): a window in a main scene, a one-level off-playlist target, never over a blocking interaction. */
+  private offer(): void {
+    const [offerId, target, , window, maxVisits] = this.e.fields;
+    if (!this.main.has(this.scene.id)) this.ctx.err('SEMANTIC_INVALID', this.p, 'an optional offer can only be made from a main scene');
+    if (!isInt(offerId) || offerId < 1 || offerId > U32_MAX) this.ctx.err('SCHEMA_INVALID', this.at(0), 'offer id must be >=1');
+    else if (this.offerIds.has(offerId)) this.ctx.err('SEMANTIC_INVALID', this.at(0), 'duplicate offer id in scene');
+    else this.offerIds.add(offerId);
+    this.intIn(2, 1, 4, 'offer label');
+    if (!isInt(maxVisits) || maxVisits < 1 || maxVisits > 3) this.ctx.err('SCHEMA_INVALID', this.at(4), 'maxVisits must be 1..3');
+    if (!isInt(window) || window < 1) return this.ctx.err('SCHEMA_INVALID', this.at(3), 'offer window must be a positive number of ticks');
+    const start = this.e.tick, end = start + window;
+    if (end > this.scene.durationTicks) this.ctx.err('SEMANTIC_INVALID', this.at(3), 'offer window must end within its scene');
+    if (start < this.lastOfferEnd) this.ctx.err('SEMANTIC_INVALID', this.p, 'offer windows must not overlap');
+    this.lastOfferEnd = Math.max(this.lastOfferEnd, end);
+    for (const o of this.scene.events) {
+      const blocking = (o.opcode === Op.QUESTION_SHOW && o.fields[1] === 1) || (o.opcode === Op.INTERACT && isInt(o.fields[5]) && (o.fields[5] & InteractionFlag.BLOCKING) === 1);
+      if (blocking && o.tick >= start && o.tick < end) this.ctx.err('SEMANTIC_INVALID', this.p, 'an offer window must not contain a blocking question or interaction');
+    }
+    const info = isInt(target) ? this.branchTargets.get(target) : undefined;
+    if (!info) return this.ctx.err('REFERENCE_INVALID', this.at(1), 'offer scene not found');
+    if (this.main.has(target as number)) this.ctx.err('SEMANTIC_INVALID', this.at(1), 'offer scene must not be in the main playlist');
+    if (info.hasBranch) this.ctx.err('SEMANTIC_INVALID', this.at(1), 'offer scene contains a BRANCH or OFFER');
+    if (info.hasBlockingQuestion) this.ctx.err('SEMANTIC_INVALID', this.at(1), 'offer scene contains a blocking question');
   }
 
   /** Object-First Interaction (ADR 0025): bounded, declarative, no code. */

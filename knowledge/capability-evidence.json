@@ -3,7 +3,7 @@
   "rule": "quoted-name-reference-v2",
   "disclaimer": "Name references only. Not proof a test ran, passed or exercises the capability; a person reviews the listed files.",
   "summary": {
-    "total": 57,
+    "total": 58,
     "referenced": 33,
     "unreferenced": [
       "audio-tts",
@@ -29,7 +29,8 @@
       "ktx2tex1",
       "cloth2",
       "particles2",
-      "physics1"
+      "physics1",
+      "branchoffer1"
     ],
     "referencedOnlyByFixture": []
   },
@@ -619,6 +620,13 @@
     },
     {
       "capability": "physics1",
+      "mandatory": false,
+      "status": "unreferenced",
+      "tests": [],
+      "fixtures": []
+    },
+    {
+      "capability": "branchoffer1",
       "mandatory": false,
       "status": "unreferenced",
       "tests": [],

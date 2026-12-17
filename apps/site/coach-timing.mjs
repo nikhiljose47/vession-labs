@@ -233,7 +233,7 @@ export function lintCoach(lesson, plan, { chunkFits, boundsOf, regions }) {
         if (inWindow && ['ADD', 'SET_TEXT', 'REVEAL'].includes(e.op)) errors.push(`${w}: "${e.id}" changes at tick ${e.tick}, inside the reading hold (ticks ${from} to ${to}). Reveal it in its own beat.`);
       }
       const allowed = new Set(b.mode === 'coach' ? b.contextIds : [...b.readingIds, ...b.contextIds, ...b.focusIds, ...(b.mode === 'answer' ? b.newIds : [])]);
-      for (const id of visible) if (!allowed.has(id) && !(b.mode === 'board' && b.newIds.includes(id))) errors.push(`${w}: "${id}" is visible during the hold but is not in this beat's reading, context or focus ids: two readable groups would compete.`);
+      for (const id of visible) if (!allowed.has(id) && !(b.mode === 'board' && b.newIds.includes(id))) errors.push(`${w}: "${id}" is visible during the hold but is not in this beat's reading, context or focus ids: two readable groups would compete. Add it to this beat’s contextIds (or readingIds in a board beat) to keep it, or ADD it in a later board beat.`);
       if (b.mode === 'coach' && !bubble.on) errors.push(`${w}: the speech bubble is not visible during a coach beat.`);
       if (b.mode !== 'coach' && bubble.on) errors.push(`${w}: the speech bubble is visible while the learner should read the board.`);
       const need = b.hold; if (to - from < need) errors.push(`${w}: hold ${to - from} ticks is shorter than the ${need} needed to read it.`);

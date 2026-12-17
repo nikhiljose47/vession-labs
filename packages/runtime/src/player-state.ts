@@ -10,9 +10,9 @@ export type PlayerStatus = typeof PlayerStatus[keyof typeof PlayerStatus];
 const ALLOWED: Readonly<Record<PlayerStatus, readonly PlayerStatus[]>> = {
   idle: ['loading', 'destroyed'],
   loading: ['ready', 'error', 'destroyed'],
-  ready: ['playing', 'seeking', 'ended', 'error', 'destroyed'],
+  ready: ['playing', 'branch-playing', 'seeking', 'ended', 'error', 'destroyed'],
   playing: ['paused', 'seeking', 'buffering', 'interaction-paused', 'branch-playing', 'ended', 'error', 'destroyed'],
-  paused: ['playing', 'seeking', 'ended', 'error', 'destroyed'],
+  paused: ['playing', 'branch-playing', 'seeking', 'ended', 'error', 'destroyed'],
   seeking: ['ready', 'playing', 'paused', 'ended', 'error', 'destroyed'],
   buffering: ['playing', 'branch-playing', 'paused', 'interaction-paused', 'seeking', 'error', 'destroyed'],
   'interaction-paused': ['playing', 'paused', 'seeking', 'branch-playing', 'ended', 'error', 'destroyed'],

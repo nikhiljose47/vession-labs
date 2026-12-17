@@ -36,7 +36,7 @@ export function createSceneState(scene: IrScene): SceneState {
     objects: new Map(), rootIds: [], retired: new Set(), nextOrder: 0,
     anchors: new Map(), tracks: [], highlights: [], focus: null, cameras: new Map(),
     simulations: new Map(), simulationBindings: new Map(), simulationBaselines: new Map(), simulationError: null,
-    endedSimulations: new Map(), shownQuestions: [], branchPoints: [], interactions: [], emitters: [],
+    endedSimulations: new Map(), shownQuestions: [], branchPoints: [], offers: [], interactions: [], emitters: [],
     explanations: new Map(), narration: null, checkpoints: [], ended: false,
   };
 }
@@ -451,6 +451,10 @@ export function applyEvent(state: SceneState, e: IrEvent, ctx: ReducerContext): 
 
     case Op.BRANCH:
       state.branchPoints.push({ questionId: f[0] as number, wrongSceneId: f[1] as number, maxVisits: f[2] as number, tick: e.tick });
+      return;
+
+    case Op.OFFER:
+      state.offers.push({ offerId: f[0] as number, targetSceneId: f[1] as number, label: f[2] as number, windowTicks: f[3] as number, maxVisits: f[4] as number, tick: e.tick });
       return;
 
     case Op.NARRATE:

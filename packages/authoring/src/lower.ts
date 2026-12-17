@@ -356,6 +356,7 @@ class Lowerer {
           return this.ref(this.simIds, v, path, 'simulation');
         case 'question': return this.ref(this.questionIds, v, path, 'question');
         case 'wrongScene': return this.ref(this.sceneIds, v, path, 'scene');
+        case 'scene': return this.ref(this.sceneIds, v, path, 'scene');
         case 'cue': return this.ref(this.cueIds, v, path, 'narration cue');
         case 'params': {
           if (opcode !== Op.SPATIAL_OBJECT || e['generator'] !== 'MODEL' || !Array.isArray(v) || typeof v[0] !== 'number') return v as CborValue;

@@ -1,4 +1,4 @@
-import { Op, VessionError, type IrLesson, type IrScene } from '@vession/protocol';
+import { Op, OFFER_LABEL_TEXT, VessionError, type IrLesson, type IrScene } from '@vession/protocol';
 import { advance, findScene } from './replay.js';
 import { createSceneState } from './reducer.js';
 import { VisualClock, type PlaybackRate } from './clock.js';
@@ -7,6 +7,9 @@ import type { SceneState } from './state.js';
 import { MainTimelineIndex } from './timeline.js';
 import { SeekEngine } from './seek.js';
 import { assertLessonReady, hookResetSimulation as resetSimulation, hookSetSimulationValues as setSimulationValues } from './simulation-hooks.js';
+
+/** An optional branch offer that is open at the current main tick (ADR 0130). */
+export interface OpenOffer { offerId: number; targetSceneId: number; label: string; visitsLeft: number }
 
 export interface PlaybackFrame {
   status: Status;
@@ -52,6 +55,8 @@ export class PlaybackController {
   private learnerEdited = false;
   private branchReturnStatus: typeof PlayerStatus.PAUSED | typeof PlayerStatus.READY = PlayerStatus.PAUSED;
   private branchCompleted = false;
+  /** Set while an optional offer (not a wrong-answer branch) is open: whether main was playing when it was opened (ADR 0130). */
+  private offerReturn: 'playing' | 'paused' | null = null;
 
   constructor(readonly lesson: IrLesson) {
     assertLessonReady(lesson);
@@ -70,6 +75,45 @@ export class PlaybackController {
   get canResumeBranch(): boolean {
     return this.status === PlayerStatus.INTERACTION_PAUSED && this.branchScene !== null && !this.branchCompleted;
   }
+  /** True while an optional offer scene is open (ADR 0130); false for the wrong-answer remediation branch. */
+  get offerActive(): boolean { return this.offerReturn !== null && this.branchScene !== null; }
+
+  /** The optional offer open in this main frame, or null. Reads the frame only; never changes playback. */
+  offerIn(frame: PlaybackFrame): OpenOffer | null {
+    if (frame.branch || this.branchScene || (frame.status !== PlayerStatus.PLAYING && frame.status !== PlayerStatus.PAUSED && frame.status !== PlayerStatus.READY)) return null;
+    const open = frame.state.offers.find((o) => o.tick <= frame.sceneTick && frame.sceneTick < o.tick + o.windowTicks);
+    if (!open) return null;
+    const left = open.maxVisits - (this.branchVisits.get(`offer:${frame.sceneId}:${open.offerId}`) ?? 0);
+    const label = OFFER_LABEL_TEXT[open.label];
+    return left > 0 && label ? { offerId: open.offerId, targetSceneId: open.targetSceneId, label, visitsLeft: left } : null;
+  }
+
+  /** Open an optional offer: freeze the exact main frame, then play its scene on a separate clock. Re-checks the window, so a stale or double click returns false. */
+  startOffer(offerId: number, nowMs: number): boolean {
+    if (this.branchScene || (this.status !== PlayerStatus.PLAYING && this.status !== PlayerStatus.PAUSED && this.status !== PlayerStatus.READY)) return false;
+    const was = this.status; // READY (opened or sought but not yet played) behaves like PAUSED
+    const frame = this.frame(nowMs);
+    if (this.status !== was) return false; // a blocking question or interaction took the clock first
+    const open = this.offerIn(frame);
+    if (!open || open.offerId !== offerId) return false;
+    const scene = this.lesson.scenes.find((s) => s.id === open.targetSceneId);
+    if (!scene) return false;
+    if (was === PlayerStatus.PLAYING) { this.clock.seek(frame.globalTick, nowMs); this.clock.pause(nowMs); }
+    const key = `offer:${frame.sceneId}:${offerId}`;
+    this.branchVisits.set(key, (this.branchVisits.get(key) ?? 0) + 1);
+    this.frozenMainFrame = { ...frame, state: structuredClone(frame.state) };
+    this.branchScene = scene;
+    this.branchState = createSceneState(scene);
+    this.branchQuestionId = null;
+    this.branchClock = new VisualClock();
+    this.branchClock.setRate(this.clock.rate, nowMs);
+    this.branchClock.start(nowMs);
+    this.branchCompleted = false;
+    this.offerReturn = was === PlayerStatus.PLAYING ? 'playing' : 'paused';
+    this.machine.transition(PlayerStatus.BRANCH_PLAYING);
+    return true;
+  }
+
   /** Id of the blocking interaction that currently holds the clock, or null. */
   get activeInteractionId(): number | null { return this.pausedInteractionId; }
 
@@ -186,11 +230,14 @@ export class PlaybackController {
       throw new VessionError('SEMANTIC_INVALID', '', 'no remediation branch is active');
     }
     if (this.branchClock.running) this.branchClock.pause(nowMs);
-    const restored = { ...this.frozenMainFrame, status: this.branchReturnStatus, state: structuredClone(this.frozenMainFrame.state) };
+    const back = this.offerReturn;
+    const returnStatus = back === 'playing' ? PlayerStatus.PLAYING : this.branchReturnStatus;
+    const restored = { ...this.frozenMainFrame, status: returnStatus, state: structuredClone(this.frozenMainFrame.state) };
     this.branchScene = null; this.branchState = null; this.branchClock = null;
     this.branchQuestionId = null; this.frozenMainFrame = null;
-    this.branchCompleted = false;
-    this.machine.transition(this.branchReturnStatus);
+    this.branchCompleted = false; this.offerReturn = null;
+    if (back === 'playing') this.clock.start(nowMs); // the main clock was paused at the frozen tick, so main resumes from exactly there
+    this.machine.transition(returnStatus);
     return restored;
   }
 
@@ -225,7 +272,7 @@ export class PlaybackController {
     if (this.status === PlayerStatus.PLAYING) this.pause(nowMs);
     if (this.branchClock?.running) this.branchClock.pause(nowMs);
     this.branchScene = null; this.branchState = null; this.branchClock = null;
-    this.branchQuestionId = null; this.frozenMainFrame = null;
+    this.branchQuestionId = null; this.frozenMainFrame = null; this.offerReturn = null;
     this.blockingKeys.clear(); this.branchVisits.clear();
     this.interactionKeys.clear(); this.pausedInteractionId = null;
     this.handledSimulationInteractions.clear();

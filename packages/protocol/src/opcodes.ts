@@ -15,6 +15,8 @@ export const Op = {
   SPATIAL_MATERIAL: 0x27,
   // ADR 0068: sky and lighting (`env3d`) and seeded 3D particles (`particles3d`).
   SPATIAL_ENVIRONMENT: 0x28, SPATIAL_EMIT: 0x29,
+  // Teacher V3 (ADR 0130, capability `branchoffer1`): an optional, student-opened branch offer inside a main scene. Additive: an older player rejects it at the opcode.
+  OFFER: 0x2a,
 } as const;
 export type OpName = keyof typeof Op;
 
@@ -66,6 +68,7 @@ export const OP_FIELD_NAMES: Readonly<Record<number, readonly string[]>> = {
   [Op.SPATIAL_MATERIAL]: ['targetId', 'preset', 'rgb', 'finish'],
   [Op.SPATIAL_ENVIRONMENT]: ['preset', 'asset', 'params'],
   [Op.SPATIAL_EMIT]: ['emitterId', 'kind', 'targetId', 'durationTicks', 'seed', 'motion', 'offset', 'velocity', 'appearance'],
+  [Op.OFFER]: ['offerId', 'targetSceneId', 'label', 'windowTicks', 'maxVisits'],
 };
 
 /** Exact payload array length per opcode (spec 02 section 6). */
@@ -80,6 +83,7 @@ export const OP_ARITY: Record<number, number> = {
   [Op.ANIMATE_REPEAT]: 8, [Op.PATH_FOLLOW]: 8, [Op.EMIT]: 10, [Op.CAMERA_FOLLOW]: 5,
   [Op.SPATIAL_CAMERA]: 4, [Op.SPATIAL_OBJECT]: 6, [Op.SPATIAL_TRACK]: 4, [Op.SPATIAL_LABEL]: 3, [Op.SPATIAL_MATERIAL]: 4,
   [Op.SPATIAL_ENVIRONMENT]: 3, [Op.SPATIAL_EMIT]: 9,
+  [Op.OFFER]: 5,
 };
 
 export interface EventPayload {

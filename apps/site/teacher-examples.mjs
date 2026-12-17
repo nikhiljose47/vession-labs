@@ -124,6 +124,28 @@ const BUILDERS = {
     ] }] }),
 };
 
+/**
+ * One compact scenario reply for the second prompt, laid out in the real canvas: the "two notebooks and a pen" idea behind Solve 2x + 3 = 11 (all
+ * numbers checked: 11 - 3 = 8 and 8 / 2 = 4). It is an engineering fixture and an example of the shape, not an assistant's reply.
+ */
+export function scenarioExample({ content, view, portrait, requestId = 'rq-scenario-example', baseRequestId = 'rq-main-example', baseDigest = 'md-example' }) {
+  const k = kit(content, portrait), nbX = [0.1, 0.3], w = L(content.w * 0.16), top = k.fy(0.12), nh = L(content.h * 0.3), amber = '#FDF1CC';
+  const books = nbX.flatMap((f, i) => [k.rect(`nb${i + 1}`, k.fx(f), top, w, nh, '#EAF3FB', BLUE, 3, 8), k.line(`sp${i + 1}`, k.fx(f) + L(w * 0.18), top + 6, k.fx(f) + L(w * 0.18), top + nh - 6, NAVY, 3)]);
+  const groups = nbX.map((f, i) => k.rect(`gr${i + 1}`, k.fx(f), top + nh + 14, w, L(content.h * 0.06), amber, '#D9A33D', 2, 4));
+  const e = envelope({ requestId, view, meta: { id: 'example-notebooks-scenario', title: 'Notebooks and a pen', subject: 'Mathematics', chapter: 'Linear equations', objective: 'See why subtracting 3 and then dividing by 2 solves 2x + 3 = 11' },
+    scenes: [{ id: 'notebooks', title: 'Notebooks and a pen', beats: [
+      { id: 'objects', mode: 'observe', pose: 'pointing', focus: ['nb1'], events: [...books, k.line('pen', k.fx(0.8), top, k.fx(0.8), top + L(nh * 0.9), RED, 8)] },
+      { id: 'total', mode: 'board', reading: ['tot'], events: [k.T('tot', k.fx(0.5), k.fy(0.78), 'Total: Rs 11', k.eq, NAVY, 1)] },
+      { id: 'remove', mode: 'coach', pose: 'thinking', cue: 'The pen costs three rupees. Take that known price away from the total to find what the two notebooks cost together.', events: [] },
+      { id: 'minus', mode: 'board', reading: ['mn'], events: [k.T('mn', k.fx(0.5), k.fy(0.78), 'Rs 11 − Rs 3 = Rs 8', k.eq, NAVY, 1)] },
+      { id: 'groups', mode: 'observe', focus: ['gr1'], events: groups },
+      { id: 'each', mode: 'board', pose: 'celebrating', reading: ['ea'], events: [k.T('ea', k.fx(0.5), k.fy(0.92), 'Rs 8 ÷ 2 = Rs 4 each', k.eq, GREEN, 1)] },
+      { id: 'recap', mode: 'coach', cue: 'Subtract the known amount, then share the rest equally. That is exactly what the algebra does to find x.', events: [] },
+    ] }] });
+  return { coachScenarioVersion: 1, requestId, baseRequestId, baseDigest,
+    scenarios: [{ id: 'notebooks', anchor: { sceneIndex: 0, beatId: 'sub' }, kind: 'real-world', reason: 'Shows why subtracting 3 and then dividing by 2 isolates x.', lesson: e.lesson, teaching: e.teaching }], unavailable: [] };
+}
+
 /** The compact example envelope for one format, laid out in `content` (the real teaching canvas of the request). */
 export function buildExample(format, { content, view, portrait, requestId = 'rq-example' }) {
   const k = kit(content, portrait), make = BUILDERS[format] ?? BUILDERS.concept, spec = make(k, content, portrait);

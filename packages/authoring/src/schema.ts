@@ -160,6 +160,7 @@ const EVENTS: Schema[] = [
   event('SIM_END', { sim: slug, reset: bool }, ['sim', 'reset']),
   event('QUESTION_SHOW', { question: slug, policy: between(0, 1) }, ['question', 'policy']),
   event('BRANCH', { question: slug, wrongScene: slug, maxVisits: between(1, 3) }, ['question', 'wrongScene', 'maxVisits']),
+  event('OFFER', { offer: pos, scene: slug, label: between(1, 4), window: pos, maxVisits: between(1, 3) }, ['offer', 'scene', 'label', 'window', 'maxVisits']),
   event('NARRATE', { cue: slug }, ['cue']),
   event('STOP_NARRATION', {}),
   event('CHECKPOINT', { concept: text }, ['concept']),

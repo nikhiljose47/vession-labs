@@ -55,6 +55,14 @@ export const InteractionMode = { TAP_SELECT: 1, DRAG_MOVE: 2, DRAG_DROP: 3, TAP_
  * centre in one gesture.
  */
 export const InteractionFlag = { BLOCKING: 1, AXIS_SHIFT: 1, AXIS_MASK: 0b110, PERSIST: 8, FREE_ANGLE: 16 } as const;
+/**
+ * Optional branch offers (ADR 0130, `OFFER`): the button label is a closed enum, never authored text. Texts live here so the player and
+ * the authoring tools share one list.
+ */
+export const OfferLabel = { REAL_WORLD: 1, VISUAL: 2, DEMONSTRATION: 3, TECHNICAL: 4 } as const;
+export const OFFER_LABEL_TEXT: Readonly<Record<number, string>> = {
+  1: 'Show real-world application', 2: 'Show visual explanation', 3: 'Show scientific demonstration', 4: 'Show practical application',
+};
 export const InteractionAxis = { FREE: 0, X: 1, Y: 2 } as const;
 
 /**

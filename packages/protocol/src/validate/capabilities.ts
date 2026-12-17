@@ -152,6 +152,7 @@ export function deriveCapabilities(lesson: IrLesson): string[] {
           }
           break;
         case Op.BRANCH: caps.add('branches'); break;
+        case Op.OFFER: caps.add('branches'); caps.add('branchoffer1'); break;
         case Op.FOCUS: caps.add('focus'); break;
         case Op.MORPH: caps.add('morph'); break;
         case Op.INTERACT: {

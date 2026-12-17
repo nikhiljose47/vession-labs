@@ -97,6 +97,94 @@
           ]
         }
       }
+    },
+    "teacher-female": {
+      "name": "Teacher 2",
+      "mouthAnchor": [
+        181,
+        165
+      ],
+      "poses": {
+        "explaining": {
+          "file": "teacher-female-explaining.svg",
+          "gestureAnchor": [
+            350,
+            255
+          ]
+        },
+        "pointing": {
+          "file": "teacher-female-pointing.svg",
+          "gestureAnchor": [
+            352,
+            191
+          ]
+        },
+        "thinking": {
+          "file": "teacher-female-thinking.svg",
+          "gestureAnchor": [
+            200,
+            190
+          ]
+        },
+        "questioning": {
+          "file": "teacher-female-questioning.svg",
+          "gestureAnchor": [
+            296,
+            147
+          ]
+        },
+        "celebrating": {
+          "file": "teacher-female-celebrating.svg",
+          "gestureAnchor": [
+            313,
+            187
+          ]
+        }
+      }
+    },
+    "student-male": {
+      "name": "Student 2",
+      "mouthAnchor": [
+        181,
+        165
+      ],
+      "poses": {
+        "explaining": {
+          "file": "student-male-explaining.svg",
+          "gestureAnchor": [
+            350,
+            255
+          ]
+        },
+        "pointing": {
+          "file": "student-male-pointing.svg",
+          "gestureAnchor": [
+            352,
+            191
+          ]
+        },
+        "thinking": {
+          "file": "student-male-thinking.svg",
+          "gestureAnchor": [
+            200,
+            190
+          ]
+        },
+        "questioning": {
+          "file": "student-male-questioning.svg",
+          "gestureAnchor": [
+            296,
+            147
+          ]
+        },
+        "celebrating": {
+          "file": "student-male-celebrating.svg",
+          "gestureAnchor": [
+            313,
+            187
+          ]
+        }
+      }
     }
   }
 }

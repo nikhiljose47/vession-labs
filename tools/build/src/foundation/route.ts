@@ -6,7 +6,7 @@ export interface RouteRequest { text: string; mode?: Mode; needs?: string[] }
 export interface Profile { id: string; allowed: string[]; reason: string }
 
 export const DEPENDENCIES: Record<string, string[]> = Object.fromEntries(Object.entries(CAPABILITY_DEPENDENCIES).map(([k, v]) => [k, [...v]]));
-const BASE2D = ['core2d', 'responsive', 'math', 'images', 'focus', 'morph', 'assessment', 'branches', 'interaction', 'interaction2', 'motion2', 'vector2', 'solids2', 'graph', 'expr2', 'tween2', 'camera2', 'clip2', 'path2', 'audio-recorded', 'audio-tts', 'simulations'];
+const BASE2D = ['core2d', 'responsive', 'math', 'images', 'focus', 'morph', 'assessment', 'branches', 'interaction', 'interaction2', 'motion2', 'vector2', 'solids2', 'graph', 'expr2', 'tween2', 'camera2', 'clip2', 'path2', 'audio-recorded', 'audio-tts', 'simulations', 'branchoffer1'];
 const BASIC3D = [...BASE2D, 'primitive3d', 'vector3', 'spatial3d', 'camera3d', 'label3d', 'cutaway3d', 'anchor3d', 'instance3d'];
 const MECH = [...BASIC3D, 'assemblies', 'linkage3d', 'model3d', 'model3dpbr', 'pendulum1', 'spring1', 'statics1'];
 const PROFILES: Profile[] = [

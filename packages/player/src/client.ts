@@ -51,7 +51,7 @@ export function createPlayer(host: HTMLElement, options: ClientOptions): ClientH
     }
   };
   const events: ClientEventType[] = ['statechange', 'ready', 'play', 'pause', 'timeupdate', 'progress',
-    'scenechange', 'interaction', 'complete', 'narrationstatus', 'asseterror', 'couplingrelease', 'coupledready', 'error'];
+    'scenechange', 'interaction', 'offer', 'complete', 'narrationstatus', 'asseterror', 'couplingrelease', 'coupledready', 'error'];
   const forward = (event: Event): void => {
     if (player) emit(event.type as ClientEventType, (event as CustomEvent<unknown>).detail);
   };

@@ -93,7 +93,7 @@ export function viewExplain({ announce }) {
   const playPreview = async (out, hash, mine) => {
     const host = h('div', { class: 'player-host', role: 'region', 'aria-label': 'Interactive preview' });
     result.replaceChildren(host);
-    const played = await playBytes(host, out.bytes);
+    const played = await playBytes(host, out.bytes, null, { questionPopup: { closable: true } });
     if (mine !== gen) { stopPlayer(); return; }
     const lesson = played.lesson;
     const needsFiles = (lesson.assets?.length ?? 0) > 0;

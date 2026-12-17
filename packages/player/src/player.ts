@@ -151,6 +151,12 @@ export interface PlayerOptions {
    * single layout, unchanged, for existing hosts. Lesson interactions and questions are always present.
    */
   showAdvancedControls?: boolean;
+  /**
+   * Presentation only. Show each question as a white rounded popup that covers about 90% of the player on every side, with the
+   * board dimmed behind it. `{ closable: true }` adds a close button and Escape; closing only moves the question back to its
+   * ordinary place under the board, it never skips or answers it. Omitted/false: the ordinary inline question, unchanged.
+   */
+  questionPopup?: boolean | { closable?: boolean };
   /** Optional scheduler makes the UI easy to host in apps with their own frame lifecycle. */
   environment?: PlayerEnvironment;
   /** Start with the transcript disclosure expanded. */
@@ -483,6 +489,12 @@ export class VessionPlayer {
 
     this.assessment = host.ownerDocument.createElement('section');
     this.assessment.className = 'vp-assessment';
+    if (options.questionPopup) {
+      this.popupMode = true;
+      this.popupClosable = typeof options.questionPopup === 'object' && options.questionPopup.closable === true;
+      this.root.classList.add('vp-qpopup');
+      this.assessment.addEventListener('keydown', (event) => { if (event.key === 'Escape' && this.popupClosable && this.popupOpen) { event.stopPropagation(); this.closePopup(); } });
+    }
     this.assessment.setAttribute('aria-label', 'Lesson questions');
     this.root.append(this.assessment);
 
@@ -1536,6 +1548,19 @@ export class VessionPlayer {
     if (continueButton) continueButton.hidden = this.controller.status !== PlayerStatus.INTERACTION_PAUSED;
   }
 
+  private popupMode = false;
+  private popupClosable = false;
+  private popupOpen = false;
+  private popupDismissed = '';
+
+  private closePopup(): void {
+    this.popupDismissed = this.assessmentSignature;
+    this.popupOpen = false;
+    this.assessment.classList.remove('vp-popup');
+    this.assessment.querySelector('.vp-popup-close')?.remove();
+    this.assessment.removeAttribute('role'); this.assessment.removeAttribute('aria-modal');
+  }
+
   private updateAssessment(frame: PlaybackFrame): void {
     const doc = this.host.ownerDocument;
     const visible = new Map<number, number>();
@@ -1653,6 +1678,20 @@ export class VessionPlayer {
       cards.push(returnButton);
     }
     this.assessment.replaceChildren(...cards);
+    this.popupOpen = false;
+    this.assessment.classList.remove('vp-popup');
+    if (this.popupMode && cards.length > 0 && this.popupDismissed !== signature) {
+      this.popupOpen = true;
+      this.assessment.classList.add('vp-popup');
+      this.assessment.setAttribute('role', 'dialog'); this.assessment.setAttribute('aria-modal', 'true');
+      if (this.popupClosable) {
+        const close = this.button('×', 'Close question');
+        close.className = 'vp-popup-close';
+        close.addEventListener('click', () => this.closePopup());
+        this.assessment.prepend(close);
+      }
+      (this.assessment.querySelector<HTMLElement>('input, select, button:not(.vp-popup-close)') ?? this.assessment).focus?.();
+    } else { this.assessment.removeAttribute('role'); this.assessment.removeAttribute('aria-modal'); }
   }
 
   private submitAnswer(q: IrQuestion, card: HTMLElement, feedback: HTMLElement, policy: number): void {
@@ -2293,6 +2332,7 @@ export class VessionPlayer {
       .vp-controls{margin-bottom:12px}.vp-controls button:disabled{opacity:.5}.vp-question select,.vp-controls select{font:inherit;max-width:100%;min-height:44px}.vp-question,.vp-simulation,.vp-caption{overflow-wrap:anywhere}.vp-controls input[type=range]{min-height:44px;max-width:100%}.vp-question label{padding:6px 0}.vp-question input[type=radio],.vp-question input[type=checkbox]{width:20px;height:20px;vertical-align:middle;accent-color:#000}
       @media(max-width:480px){.vp-simulation-variable{grid-template-columns:minmax(0,1fr) 5rem}.vp-simulation-variable span{grid-column:1/-1}}
       .vp-seek{flex:1 1 180px;min-width:140px;accent-color:#000}.vp-time{white-space:nowrap;font-variant-numeric:tabular-nums}.vp-status{display:block;margin-top:6px;min-height:1.5em}.vp-transcript{margin-top:8px}.vp-transcript-list{max-height:14rem;overflow:auto}.vp-transcript-list button{text-align:left;background:transparent;border:0;color:#000;text-decoration:underline;padding:4px}
+      .vp-qpopup{position:relative}.vession-player .vp-assessment.vp-popup{position:absolute;inset:0;z-index:30;margin:0;display:flex;flex-direction:column;align-items:stretch;gap:0;padding:5%;box-sizing:border-box;background:rgba(15,23,42,.5);border-radius:inherit}.vp-popup .vp-question{flex:1 1 auto;min-height:0;display:block;width:100%;max-width:100%;overflow:auto;box-sizing:border-box;margin:0;padding:clamp(16px,3.5%,32px);border:0;border-radius:20px;background:#fff;color:#111;box-shadow:0 20px 60px rgba(15,23,42,.35)}.vp-popup .vp-question legend{float:left;width:100%;padding:0;margin:0 0 14px;font-size:clamp(1.05rem,2.4vw,1.5rem);font-weight:700;line-height:1.3}.vp-popup .vp-question legend+*{clear:both}.vp-popup .vp-question label{display:flex;align-items:center;gap:10px;margin:8px 0;padding:12px 14px;border:1.5px solid #e4e4e4;border-radius:12px;cursor:pointer}.vp-popup .vp-question label:hover{border-color:#9aa4b2}.vp-popup .vp-question label:has(input:checked){border-color:#1a56db;background:#eef3ff}.vp-popup .vp-question br{display:none}.vp-popup .vp-question button{margin:12px 8px 0 0;padding:8px 20px;border:0;border-radius:999px;background:#111;color:#fff;font-weight:600}.vp-popup .vp-question button:disabled{background:#c9ced6;color:#fff}.vp-popup .vp-question p{margin:10px 0 0}.vp-popup-close{position:absolute;top:calc(5% + 10px);right:calc(5% + 10px);z-index:2;width:44px;min-width:44px;height:44px;border:0;border-radius:50%;background:#f1f3f5;color:#111;font-size:1.4rem;line-height:1;cursor:pointer}@media(prefers-reduced-motion:no-preference){.vession-player .vp-assessment.vp-popup{animation:vp-pop .18s ease-out}@keyframes vp-pop{from{opacity:0}to{opacity:1}}}
       .vession-player :focus-visible{outline:3px solid #0057b8;outline-offset:2px}@media(max-width:600px){.vession-player{padding:10px}.vp-stage{height:50vh;min-height:280px}.vp-controls button{flex:1 1 auto}}
       .vession-player{min-width:0}.vession-player button,.vession-player select,.vession-player input[type=number],.vession-player summary{min-height:44px;font:inherit}
       .vession-player button,.vession-player select,.vession-player input[type=number]{background:#fff;color:#000;border:1px solid #222;max-width:100%}

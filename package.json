@@ -38,6 +38,7 @@
     "create": "node lessons/catalog/cf03-server.mjs 4180",
     "caretaker": "node tools/caretaker/dist/cli.js",
     "pack:runtime": "node tools/quality/pack-runtime.mjs",
+    "pack:player": "node tools/quality/pack-client.mjs",
     "pack:client": "node tools/quality/pack-client.mjs",
     "check": "npm run typecheck && npm run lint && npm test && npm run audit && npm run smoke && npm run test:catalog && npm run test:lessons && npm run catalog:check && npm run registry:check && npm run evidence:check && npm run test:release-gate"
   },

@@ -22,6 +22,8 @@ export interface ClientOptions {
    * earlier single layout for existing hosts. New hosts should pass `false` and switch with `setAdvancedControls`.
    */
   showAdvancedControls?: boolean;
+  /** Show questions as a white rounded popup covering about 90% of the player. `{ closable: true }` adds a close button. Omitted: inline questions. */
+  questionPopup?: boolean | { closable?: boolean };
   /** Used for byte-loaded lessons; downloaded manifest assets use the verified loader. */
   resolveAsset?: (id: number, signal: AbortSignal) => Promise<Uint8Array | null>;
 }

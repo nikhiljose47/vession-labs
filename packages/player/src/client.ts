@@ -90,6 +90,7 @@ export function createPlayer(host: HTMLElement, options: ClientOptions): ClientH
           reducedMotion: options.reducedMotion,
           annotation: options.annotation,
           showAdvancedControls: advancedControls,
+          questionPopup: options.questionPopup,
           resolveImageAsset: resolve, resolveAudioAsset: resolve, resolveModelAsset: resolve,
         });
         mount.addEventListener('ready', forward);

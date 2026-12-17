@@ -7,12 +7,12 @@ Browser JavaScript is inspectable. This is a local candidate, not a production-a
 
 ## Build and install
 
-In the private Vession repository: `npm run pack:client`. Copy the **entire** `dist/client/` folder,
+In the private Vession repository: `npm run pack:player`. Copy the **entire** `shared/vession-player/` folder,
 including its `chunks/`, to the consuming repository, for example `vendor/vession-client/`.
 Install locally with `npm install ./vendor/vession-client`. This installs `@vession/client` 0.10.0;
 pin it in the host lockfile. Alternatively, serve the entire folder and import `vession-player.js`
 as a browser ES module. Relative chunk paths must stay together. No import map is needed.
-`npm pack ./dist/client` can produce a local tarball. It publishes nothing.
+`npm pack ./shared/vession-player` can produce a local tarball. It publishes nothing.
 
 `npm run pack:runtime` still produces the six-package distribution under `dist/release/`.
 Those general-purpose packages retain their historical codec exports, including encoding utilities.
@@ -20,7 +20,7 @@ Use **this client export** when a physically decode-only distribution is require
 
 ## Quick start: copy this folder and play a bare `.ves`
 
-1. In Vession run `npm run pack:client`, then copy the whole `dist/client` folder into your app as `vendor/vession-client`
+1. In Vession run `npm run pack:player`, then copy the whole `shared/vession-player` folder into your app as `vendor/vession-client`
    (keep `chunks/` next to `vession-player.js`; it is loaded relative to it).
 2. Install it locally (`npm install ./vendor/vession-client`) or serve its ES modules with your bundler.
 3. Give the player the file's bytes from wherever you keep them. No Vession server is needed.
@@ -254,3 +254,9 @@ GPU adapter (`@vession/gpu3d`, [ADR 0065](decisions/0065-gpu-spatial-adapter.md)
 **What to hand over per lesson:** `lesson.ves`, `manifest.json`, the hashed `assets/` folder when the manifest lists
 assets, and optionally an MP4 (`npm run video -- <lesson.ves>`). The manifest carries no rights or licence fields:
 send source attribution and asset licences beside the files, unchanged. A person approves any distribution.
+
+## Question popup (opt-in)
+
+`createPlayer(host, { questionPopup: true })` shows each question as a white rounded popup covering about 90% of the player on every side,
+with the board dimmed behind it. `questionPopup: { closable: true }` adds a close button and Escape; closing moves the question back under
+the board, it never skips or answers it. Omitted: the ordinary inline question. Presentation only; the clock and answer rules are unchanged.

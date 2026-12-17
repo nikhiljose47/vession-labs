@@ -6,13 +6,14 @@ import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { brotliCompressSync, constants, gzipSync } from 'node:zlib';
 import { copyFileSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
-import { dirname, join, resolve, sep } from 'node:path';
+import { basename, join, resolve, relative, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const root = fileURLToPath(new URL('../..', import.meta.url));
-const out = resolve(root, 'dist/client');
-// The only recursive removal target is this literal directory under the repository.
-if (dirname(out) !== resolve(root, 'dist')) throw new Error('Invalid client output directory');
+// Shared output folder (git-ignored, outside dist/): hand its path to any host app. Override with VESSION_PLAYER_OUT=<absolute path ending in vession-player>.
+const out = resolve(process.env.VESSION_PLAYER_OUT ?? join(root, 'shared/vession-player'));
+// The only recursive removal target is a directory named vession-player.
+if (basename(out) !== 'vession-player' || out === root) throw new Error('Invalid player output directory (must be a folder named vession-player)');
 execFileSync(process.platform === 'win32' ? 'npm.cmd' : 'npm', ['run', 'build'], {
   cwd: root, stdio: 'inherit', shell: process.platform === 'win32',
 });
@@ -51,7 +52,7 @@ writeFileSync(join(out, 'package.json'), JSON.stringify({
 const outputs = Object.keys(result.metafile.outputs).sort();
 const sizes = outputs.map(file => {
   const bytes = readFileSync(resolve(root, file));
-  return { file: file.replace(/^dist\/client\//, ''), rawBytes: bytes.length,
+  return { file: relative(out, resolve(root, file)).split(sep).join('/'), rawBytes: bytes.length,
     gzipBytes: gzipSync(bytes).length,
     brotliQ5Bytes: brotliCompressSync(bytes, { params: { [constants.BROTLI_PARAM_QUALITY]: 5 } }).length };
 });
@@ -69,10 +70,11 @@ const walk = dir => readdirSync(dir, { withFileTypes: true }).flatMap(entry => e
 writeFileSync(join(out, 'SHA256SUMS'), walk(out).sort().map(file =>
   `${createHash('sha256').update(readFileSync(file)).digest('hex')}  ${file.slice(out.length + 1).split(sep).join('/')}`).join('\n') + '\n');
 const files = inspectDistribution(out);
-// Inspection metadata stays OUTSIDE the public folder (dist/client-inspection is a sibling, never copied to Angular).
-const inspection = resolve(root, 'dist/client-inspection');
+// Inspection metadata stays OUTSIDE the public folder (dist/player-inspection is outside the shared folder, never copied to Angular).
+const inspection = resolve(root, 'dist/player-inspection');
 rmSync(inspection, { recursive: true, force: true });
 mkdirSync(inspection, { recursive: true });
 writeFileSync(join(inspection, 'metafile.json'), JSON.stringify(result.metafile));
 writeFileSync(join(inspection, 'report.json'), JSON.stringify({ clientVersion: CLIENT_VERSION, retainedInputs, files }, null, 2) + '\n');
-console.log(`Client ${CLIENT_VERSION}: boundary inspection PASS; ${sizes.length} JS files.\n${JSON.stringify(sizes, null, 2)}`);
+console.log(`Player folder: ${out}
+Client ${CLIENT_VERSION}: boundary inspection PASS; ${sizes.length} JS files.\n${JSON.stringify(sizes, null, 2)}`);

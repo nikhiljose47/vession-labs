@@ -20,7 +20,7 @@ async function gpuLook(look) {
 }
 
 /** `advanced` is a deliberate choice: creator previews (default) show the optional tools; visitor-facing pages pass false for the clean player. */
-export async function playBytes(host, bytes, look = null, { advanced = true } = {}) {
+export async function playBytes(host, bytes, look = null, { advanced = true, questionPopup = false } = {}) {
   stopPlayer();
   const [{ decodeLessonStrict }, player] = await Promise.all([import('@vession/codec'), import('@vession/player')]);
   const lesson = decodeLessonStrict(bytes);
@@ -43,7 +43,7 @@ export async function playBytes(host, bytes, look = null, { advanced = true } = 
     ...(lesson.assets.some((a) => a.kind === 2) ? { resolveAudioAsset: asset } : {}),
   };
   host.replaceChildren();
-  current = player.mountPlayer(host, lesson, { ...modules, showAdvancedControls: advanced, resolveImageAsset: asset, resolveModelAsset: asset, loadGpu: () => gpuLook(look) });
+  current = player.mountPlayer(host, lesson, { ...modules, showAdvancedControls: advanced, questionPopup, resolveImageAsset: asset, resolveModelAsset: asset, loadGpu: () => gpuLook(look) });
   return { lesson, controller: current };
 }
 

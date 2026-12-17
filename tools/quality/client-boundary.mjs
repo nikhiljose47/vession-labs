@@ -1,5 +1,5 @@
 /**
- * Boundary checks for the playback-only client (dist/client). Used by pack-client.mjs and its negative tests.
+ * Boundary checks for the playback-only client (shared/vession-player). Used by pack-client.mjs and its negative tests.
  * Every function throws on a violation; nothing here writes into the public folder.
  */
 import ts from 'typescript';

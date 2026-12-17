@@ -1,7 +1,7 @@
 # Client distribution boundary (I15)
 
 What an external client application (for example a future Angular app) may receive, and what it must never receive.
-For the v0.9 portable decode-only export, run `npm run pack:client` and see [Client playback](client-playback.md)
+For the v0.9 portable decode-only export, run `npm run pack:player` and see [Client playback](client-playback.md)
 and [ADR 0029](decisions/0029-independent-client-distribution.md). The six-package route below remains available;
 its general-purpose codec includes historical encoder utilities. The strict client export excludes them physically.
 
@@ -16,7 +16,7 @@ its general-purpose codec includes historical encoder utilities. The strict clie
 Their only dependencies are each other (no third-party runtime dependency at the time of writing; `release-manifest.json` lists them if
 that changes). They decode, decompress, render, play audio through the browser's `<audio>` element and run interactions. They contain no
 AI, TTS provider client, FFmpeg or credential. The general-purpose codec tarball includes encoder utilities;
-use `dist/client` when those must be absent. Speech generation uses the browser's local speech engine only.
+use `shared/vession-player` when those must be absent. Speech generation uses the browser's local speech engine only.
 
 ## Never exported
 The repository, `packages/authoring` (compiler and schema), `tools/build`, `tools/caretaker`, `tools/quality`, `local/` (lesson sources, plans,

@@ -122,7 +122,7 @@ const num = (v, lo, hi, d) => { const n = Number(v); return Number.isFinite(n) ?
 const COACH_VISUAL = `## Visual requirements
 - The Visual Coach theme in the lesson plan below fixes the canvas size, colours, text sizes and the regions you may draw in. Follow it exactly. Keep every label readable on a 390 px wide phone and never on top of another label.`;
 const COACH_OUTPUT = `## Output contract
-- Reply with ONE JSON object and nothing else: {"coachContractVersion": 2, "requestId": "<the id in the lesson plan>", "lesson": <the schemaVersion 1 lesson>, "teaching": [<one beats entry per scene>]}. No other keys, no prose, no code fence, no HTML, no scripts, no SVG and no external URLs.
+- Reply in the chat as plain JSON text: never a PDF, file, document, canvas, artifact or attachment. Reply with ONE JSON object and nothing else: {"coachContractVersion": 2, "requestId": "<the id in the lesson plan>", "lesson": <the schemaVersion 1 lesson>, "teaching": [<one beats entry per scene>]}. No other keys, no prose, no code fence, no HTML, no scripts, no SVG and no external URLs.
 - If you need a capability that is not IMPLEMENTED, do not invent syntax: author the supported fallback and keep the data in the request exactly as given.
 - You cannot run the validator, so do not claim the lesson passed. Vession checks it, and a person must watch it: a lesson that compiles is not thereby correct or good.`;
 function coachRules(rules) {

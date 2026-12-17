@@ -105,8 +105,10 @@ export function viewExplain({ announce }) {
   const status = h('div', { role: 'status', 'aria-live': 'polite' });
   const result = h('div', {});
 
+  const step2 = h('div', { hidden: '' });
+  const syncGate = () => { step2.hidden = !briefEl.value.trim(); };
   const invalidate = () => { gen++; current = null; stopPlayer(); result.replaceChildren(); };
-  [briefEl, audience, minutes].forEach((el) => el.addEventListener('input', () => { d.brief = briefEl.value; d.audience = audience.value; d.minutes = Number(minutes.value); save(); promptOut.hidden = true; invalidate(); }));
+  [briefEl, audience, minutes].forEach((el) => el.addEventListener('input', () => { d.brief = briefEl.value; d.audience = audience.value; d.minutes = Number(minutes.value); save(); promptOut.hidden = true; invalidate(); syncGate(); }));
 
   const buildPrompt = async () => {
     const text = briefEl.value.trim();
@@ -123,7 +125,7 @@ export function viewExplain({ announce }) {
     promptNote.textContent = 'Preparing…';
     try {
       const r = await buildPrompt(); if (!r) return;
-      promptOut.value = r.text;
+      promptOut.value = r.text; reply.value = ''; d.reply = ''; save(); status.replaceChildren(); result.replaceChildren(); stopPlayer();
       const copied = await copy(r.text, 'Instructions copied');
       promptOut.hidden = copied;
       promptNote.textContent = (copied ? 'Copied. Paste into your AI, then bring its whole reply back below.' : 'Copy these instructions into your AI, then bring its whole reply back below.')
@@ -149,7 +151,7 @@ export function viewExplain({ announce }) {
       const made = prepareCoachLesson(obj, { aspect: s.aspect, character: s.character, pace: s.pace, duration: s.duration, requestId: s.requestId });
       if (!made.ok) {
         const info = made.requiredTicks ? ` Required at this pace: ${fmt(made.requiredTicks)}.` : '';
-        failed(made.errors, `Correct the lesson and send the whole reply again. Keep the same requestId (${s.requestId}). Problems found:${info}\n${made.errors.map((e, i) => `${i + 1}. ${e}`).join('\n')}`, hadPrevious); return;
+        failed(made.errors, `Correct the lesson and send the whole reply again as plain JSON text in the chat (no PDF, file or attachment; one JSON object only). Keep the same requestId (${s.requestId}). Problems found:${info}\n${made.errors.map((e, i) => `${i + 1}. ${e}`).join('\n')}`, hadPrevious); return;
       }
       source = JSON.stringify(made.lesson); coachNotes = [...made.notes, ...made.warnings]; coachInfo = { ticks: made.mainTicks, required: made.requiredTicks, requested: made.requestedTicks, s };
     }
@@ -233,6 +235,17 @@ export function viewExplain({ announce }) {
     check('ex-inter', 'Let students interact (questions the player supports)', interactive(), (v) => { d.interactive = v; }),
   ] : [];
 
+  step2.append(
+    h('section', { 'aria-labelledby': 'ex2' }, h('h2', { id: 'ex2', style: 'font-size:1.05rem;margin:14px 0 6px', text: '2. Get the lesson from your AI' }),
+      h('div', { class: 'row', style: 'gap:8px' }, h('button', { class: 'btn primary', type: 'button', onclick: prepare }, format ? 'Prepare AI instructions' : 'Copy instructions'), promptNote), promptOut,
+      h('div', { class: 'row', style: 'gap:8px;margin-top:8px' }, fileInput,
+        h('button', { class: 'btn sm primary', type: 'button', onclick: () => fileInput.click() }, 'Upload reply (.json)'),
+        h('button', { class: 'btn sm', type: 'button', onclick: fromClipboard }, 'Paste from clipboard'),
+        h('button', { class: 'btn sm quiet', type: 'button', onclick: accept }, 'Check now')),
+      h('label', { for: 'ex-reply', class: 'small', text: 'The AI’s reply (JSON)' }), reply, status),
+    h('section', { 'aria-labelledby': 'ex3' }, h('h2', { id: 'ex3', style: 'font-size:1.05rem;margin:14px 0 6px', text: '3. Preview' }), result));
+  syncGate();
+
   return h('div', { class: 'page' }, h('div', { class: 'wrap', style: 'max-width:820px' },
     h('h1', { style: 'font-size:1.6rem;margin-bottom:4px', text: format ? (card?.title ?? 'Teach') : 'Quick Explanation' }),
     h('p', { class: 'small' }, format ? `${variant?.label ?? format.title}. ` : 'Explain a topic, solve a problem or make an interactive lesson. One request to your own AI, one reply back; Vession sends nothing.', ...(format ? [h('a', { href: '/create/explanation/teacher', text: 'Change card' })] : [])),
@@ -241,13 +254,6 @@ export function viewExplain({ announce }) {
       field('ex-brief', 'Your topic or problem (plain text or maths; kept exactly as typed)', briefEl),
       h('div', { class: 'row', style: 'align-items:flex-end;gap:12px' }, h('div', { style: 'flex:1;min-width:200px' }, field('ex-aud', 'Audience or class (optional)', audience)), ...(format ? [] : [h('div', {}, field('ex-min', 'Length', minutes))])),
       ...teacherSettings),
-    h('section', { 'aria-labelledby': 'ex2' }, h('h2', { id: 'ex2', style: 'font-size:1.05rem;margin:14px 0 6px', text: '2. Get the lesson from your AI' }),
-      h('div', { class: 'row', style: 'gap:8px' }, h('button', { class: 'btn primary', type: 'button', onclick: prepare }, format ? 'Prepare AI instructions' : 'Copy instructions'), promptNote), promptOut,
-      h('div', { class: 'row', style: 'gap:8px;margin-top:8px' }, fileInput,
-        h('button', { class: 'btn sm primary', type: 'button', onclick: () => fileInput.click() }, 'Upload reply (.json)'),
-        h('button', { class: 'btn sm', type: 'button', onclick: fromClipboard }, 'Paste from clipboard'),
-        h('button', { class: 'btn sm quiet', type: 'button', onclick: accept }, 'Check now')),
-      h('label', { for: 'ex-reply', class: 'small', text: 'The AI’s reply (JSON)' }), reply, status),
-    h('section', { 'aria-labelledby': 'ex3' }, h('h2', { id: 'ex3', style: 'font-size:1.05rem;margin:14px 0 6px', text: '3. Preview' }), result),
+    step2,
     h('p', {}, h('a', { class: 'btn', href: '/create', text: 'Back to Create' }))));
 }

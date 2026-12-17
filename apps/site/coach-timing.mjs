@@ -77,7 +77,7 @@ export function parseEnvelope(reply, { requestId, fixed = null } = {}) {
       } else if (b.cueIndex !== null) E(bw, 'cueIndex null for a non-coach beat', JSON.stringify(b.cueIndex), 'Only a coach beat reads a cue.');
       if (!POSES.includes(b.pose)) E(bw, `pose ${POSES.join(' | ')}`, JSON.stringify(b.pose), 'Choose one.');
       for (const key of ['newIds', 'readingIds', 'contextIds', 'focusIds']) {
-        if (!Array.isArray(b[key]) || b[key].length > 24 || b[key].some((x) => typeof x !== 'string' || !SLUG.test(x))) { E(bw, `${key} as an array of up to 24 object ids`, JSON.stringify(b[key])?.slice(0, 60), 'Fix it.'); continue; }
+        if (!Array.isArray(b[key]) || b[key].length > 64 || b[key].some((x) => typeof x !== 'string' || !SLUG.test(x))) { E(bw, `${key} as an array of up to 64 object ids (it has ${Array.isArray(b[key]) ? b[key].length : 'no array'})`, Array.isArray(b[key]) ? `${b[key].length} ids` : JSON.stringify(b[key])?.slice(0, 40), Array.isArray(b[key]) && b[key].length > 64 ? 'Split the beat, or group the drawing into fewer objects (draw axis ticks as one path).' : 'Use a plain array of id strings.'); continue; }
         for (const id of b[key]) if (!adds.has(id)) E(bw, `${key} to name an object ADDed in this scene`, `"${id}"`, 'Use an existing object id.');
       }
       if (b.mode === 'coach' && Array.isArray(b.readingIds) && b.readingIds.length) E(bw, 'no readingIds in a coach beat (the learner reads the speech bubble)', `${b.readingIds.length}`, 'Move the board text to its own board beat.');

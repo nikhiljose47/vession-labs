@@ -31,57 +31,77 @@ export const findFormat = (id) => TEACHER_FORMATS.find((f) => f.id === id) ?? nu
 export const ASPECTS = Object.freeze({ wide: [1280, 720], portrait: [720, 1280] });
 
 // ---- layout (logical coordinates of the scene view) ------------------------------------------------------------
-const C = Object.freeze({ blue: '#06458B', amber: '#FFCB70', amberLine: '#E8A33D', ink: '#111111', shirt: '#89BCE8', skin: '#F4C9A0', hair: '#1B1613', white: '#FFFFFF' });
+// Four reserved regions per scene, none overlapping: title, content (the AI's drawing), bubble and teacher.
+const C = Object.freeze({ blue: '#06458B', amber: '#FFCB70', amberLine: '#E8A33D', ink: '#1A1A1A', shirt: '#3B82D6', shirtDark: '#2563B0', skin: '#F6C9A2', skinDark: '#E3A878', hair: '#4A3022', white: '#FFFFFF' });
 const L = (v) => Math.round(v);
+const TW = 166, TH = 180; // the teacher's local frame
+const bubbleH = (size, lines) => 28 + lines * Math.round(size * 1.28);
 
 export function coachLayout(w, h) {
-  if (h > w) { // portrait: title top, content above a bottom band, teacher bottom-left, bubble to its right
-    const th = L(h * 0.21), s = th / 130;
-    return { portrait: true, view: [w, h], s, teacher: { x: L(w * 0.034), base: L(h * 0.98) }, title: { x: L(w * 0.06), y: L(h * 0.03), w: L(w * 0.88), h: L(h * 0.06), size: 32 },
-      bubble: { x: L(w * 0.35), y: L(h * 0.765), w: L(w * 0.61), h: L(h * 0.185), size: 32, lines: 5 }, content: { x: L(w * 0.04), y: L(h * 0.125), w: L(w * 0.92), h: L(h * 0.63) } };
+  if (h > w) { // portrait: title top, content, then a bottom band with the teacher on the left and the bubble on the right
+    const th = L(h * 0.28), s = th / TH, size = 30, lines = 6;
+    return { portrait: true, view: [w, h], s, teacher: { x: L(w * 0.02), base: L(h * 0.985), w: L(TW * s), h: th },
+      title: { x: L(w * 0.06), y: L(h * 0.03), w: L(w * 0.88), h: L(h * 0.065), size: 32 },
+      bubble: { x: L(w * 0.5), y: L(h * 0.7), w: L(w * 0.47), h: bubbleH(size, lines), size, lines },
+      content: { x: L(w * 0.04), y: L(h * 0.125), w: L(w * 0.92), h: L(h * 0.555) } };
   }
-  const th = L(h * 0.34), s = th / 130;
-  return { portrait: false, view: [w, h], s, teacher: { x: L(w * 0.03), base: L(h * 0.96) }, title: { x: L(w * 0.22), y: L(h * 0.04), w: L(w * 0.56), h: L(h * 0.09), size: 34 },
-    bubble: { x: L(w * 0.04), y: L(h * 0.34), w: L(w * 0.23), h: L(h * 0.275), size: 26, lines: 5 }, content: { x: L(w * 0.29), y: L(h * 0.18), w: L(w * 0.66), h: L(h * 0.72) } };
+  const th = L(h * 0.5), s = th / TH, size = 24, lines = 6; // wide: a left column (bubble over teacher), title and content on the right
+  return { portrait: false, view: [w, h], s, teacher: { x: L(w * 0.02), base: L(h * 0.97), w: L(TW * s), h: th },
+    title: { x: L(w * 0.3), y: L(h * 0.04), w: L(w * 0.66), h: L(h * 0.1), size: 34 },
+    bubble: { x: L(w * 0.02), y: L(h * 0.14), w: L(w * 0.25), h: bubbleH(size, lines), size, lines },
+    content: { x: L(w * 0.3), y: L(h * 0.18), w: L(w * 0.66), h: L(h * 0.76) } };
 }
 
-// ---- native teacher ---------------------------------------------------------------------------------------------
-// Authored in a 120 x 130 local frame, scaled and placed once. Stable ids; the same person on every scene.
-const ARM = [[80, 96], [106, 80]];
+// ---- native teacher: a friendly cartoon teacher, blue shirt, pointing at the board ---------------------------------
+// Authored in a 166 x 180 local frame, scaled and placed once. Stable ids; the same person on every scene. Arms sit under the body.
+const SH = { fill: C.shirt, color: C.ink, width: 1.4 }, SK = { fill: C.skin, color: C.ink, width: 1.2 };
 const PARTS = [
-  ['body', 'path', [[0, 16, 130], [1, 18, 100], [3, 20, 88, 30, 82, 44, 80], [1, 60, 80], [3, 74, 82, 84, 88, 86, 100], [1, 88, 130], [4]], { fill: C.shirt, color: C.ink, width: 2 }, 20],
-  ['placket', 'line', [52, 86, 52, 130], { color: '#5E93C4', width: 1 }, 21],
-  ['neck', 'polygon', [[[44, 70], [58, 70], [60, 84], [42, 84]], true], { fill: '#E8B88A', color: C.ink, width: 1 }, 21],
-  ['arm-edge', 'line', [...ARM[0], ...ARM[1]], { color: C.ink, width: 13 }, 22],
-  ['arm', 'line', [...ARM[0], ...ARM[1]], { color: C.shirt, width: 9 }, 23],
-  ['finger', 'line', [112, 77, 121, 73], { color: C.ink, width: 6 }, 22],
-  ['finger-skin', 'line', [112, 77, 121, 73], { color: C.skin, width: 3 }, 23],
-  ['hand', 'circle', [110, 78, 6], { fill: C.skin, color: C.ink, width: 2 }, 24],
-  ['ear-l', 'circle', [30, 48, 4], { fill: C.skin, color: C.ink, width: 1 }, 24],
-  ['ear-r', 'circle', [72, 48, 4], { fill: C.skin, color: C.ink, width: 1 }, 24],
-  ['head', 'ellipse', [51, 46, 21, 25], { fill: C.skin, color: C.ink, width: 2 }, 25],
-  ['hair', 'path', [[0, 28, 44], [3, 26, 24, 38, 14, 52, 14], [3, 66, 14, 78, 26, 74, 44], [3, 68, 34, 56, 30, 48, 32], [3, 40, 32, 32, 36, 28, 44], [4]], { fill: C.hair, color: C.hair, width: 1 }, 26],
-  ['eye-l', 'circle', [42, 49, 2], { fill: C.ink, color: C.ink, width: 1 }, 27],
-  ['eye-r', 'circle', [60, 49, 2], { fill: C.ink, color: C.ink, width: 1 }, 27],
-  ['glass-l', 'circle', [42, 48, 8], { fill: null, color: C.ink, width: 2 }, 28],
-  ['glass-r', 'circle', [60, 48, 8], { fill: null, color: C.ink, width: 2 }, 28],
-  ['bridge', 'line', [50, 48, 52, 48], { color: C.ink, width: 2 }, 28],
-  ['mouth', 'path', [[0, 43, 59], [2, 51, 68, 59, 59]], { fill: null, color: C.ink, width: 2 }, 28],
+  ['arm-l-edge', 'line', [30, 120, 28, 158], { color: C.ink, width: 14 }, 22],
+  ['arm-l', 'line', [30, 120, 28, 158], { color: C.shirt, width: 11 }, 23],
+  ['arm-r-edge', 'line', [98, 118, 140, 93], { color: C.ink, width: 18 }, 17],
+  ['arm-r', 'line', [98, 118, 140, 93], { color: C.shirt, width: 14 }, 18],
+  ['body', 'path', [[0, 12, 180], [1, 12, 136], [3, 12, 114, 30, 103, 46, 99], [1, 74, 99], [3, 90, 103, 108, 114, 108, 136], [1, 108, 180], [4]], SH, 20],
+  ['neck', 'polygon', [[[51, 82], [69, 82], [70, 99], [60, 113], [50, 99]], true], { fill: C.skinDark, color: C.ink, width: 1.2 }, 21],
+  ['collar', 'polygon', [[[43, 98], [60, 122], [77, 98], [69, 96], [60, 108], [51, 96]], true], { fill: '#E6F0FB', color: C.ink, width: 1.2 }, 22],
+  ['placket', 'line', [60, 122, 60, 180], { color: C.shirtDark, width: 1.4 }, 21],
+  ['pocket', 'rect', [76, 142, 20, 18, 3], { fill: C.shirtDark, color: C.ink, width: 1 }, 21],
+  ['hand-l', 'circle', [27, 165, 8], SK, 24],
+  ['finger-edge', 'line', [146, 89, 163, 82], { color: C.ink, width: 9 }, 22],
+  ['finger', 'line', [146, 89, 163, 82], { color: C.skin, width: 5 }, 23],
+  ['hand-r', 'circle', [142, 91, 9], SK, 24],
+  ['ear-l', 'circle', [29, 58, 6.5], { fill: C.skinDark, color: C.ink, width: 1.2 }, 24],
+  ['ear-r', 'circle', [91, 58, 6.5], { fill: C.skinDark, color: C.ink, width: 1.2 }, 24],
+  ['head', 'ellipse', [60, 54, 31, 35], SK, 25],
+  ['hair', 'path', [[0, 28, 52], [3, 24, 26, 44, 14, 62, 16], [3, 82, 14, 98, 28, 92, 52], [3, 88, 42, 78, 36, 66, 34], [3, 54, 40, 38, 40, 28, 52], [4]], { fill: C.hair, color: C.ink, width: 1.2 }, 27],
+  ['brow-l', 'path', [[0, 40, 43], [2, 47, 38, 55, 41]], { fill: null, color: C.hair, width: 2.6 }, 28],
+  ['brow-r', 'path', [[0, 65, 41], [2, 73, 38, 80, 43]], { fill: null, color: C.hair, width: 2.6 }, 28],
+  ['eye-l-w', 'ellipse', [47, 56, 7, 8], { fill: C.white, color: C.ink, width: 1.2 }, 28],
+  ['eye-r-w', 'ellipse', [73, 56, 7, 8], { fill: C.white, color: C.ink, width: 1.2 }, 28],
+  ['eye-l', 'circle', [48.5, 57, 4], { fill: C.ink, color: C.ink, width: 1 }, 29],
+  ['eye-r', 'circle', [74.5, 57, 4], { fill: C.ink, color: C.ink, width: 1 }, 29],
+  ['glint-l', 'circle', [50, 55, 1.4], { fill: C.white, color: C.white, width: 1 }, 30],
+  ['glint-r', 'circle', [76, 55, 1.4], { fill: C.white, color: C.white, width: 1 }, 30],
+  ['cheek-l', 'circle', [37, 70, 5], { fill: '#F4A590', color: '#F4A590', width: 1 }, 26],
+  ['cheek-r', 'circle', [83, 70, 5], { fill: '#F4A590', color: '#F4A590', width: 1 }, 26],
+  ['nose', 'path', [[0, 58, 62], [2, 56, 68, 62, 68]], { fill: null, color: C.ink, width: 1.4 }, 28],
+  ['mouth', 'path', [[0, 47, 73], [3, 50, 90, 70, 90, 73, 73], [4]], { fill: '#B3423A', color: C.ink, width: 1.6 }, 28],
+  ['teeth', 'path', [[0, 50, 75], [2, 60, 79, 70, 75], [1, 69, 77], [2, 60, 81, 51, 77], [4]], { fill: C.white, color: C.white, width: 1 }, 29],
 ];
 
 function place(kind, geom, o, s) {
-  const X = (v) => L(o.x + v * s), Y = (v) => L(o.base - 130 * s + v * s);
+  const X = (v) => L(o.x + v * s), Y = (v) => L(o.base - TH * s + v * s);
   if (kind === 'path') return [geom.map((c) => (c[0] === 4 ? [4] : [c[0], ...c.slice(1).map((v, i) => (i % 2 === 0 ? X(v) : Y(v)))]))];
   if (kind === 'polygon') return [geom[0].map(([x, y]) => [X(x), Y(y)]), geom[1]];
   if (kind === 'line') return [X(geom[0]), Y(geom[1]), X(geom[2]), Y(geom[3])];
   if (kind === 'circle') return [X(geom[0]), Y(geom[1]), Math.max(1, L(geom[2] * s))];
+  if (kind === 'rect') return [X(geom[0]), Y(geom[1]), Math.max(1, L(geom[2] * s)), Math.max(1, L(geom[3] * s)), L(geom[4] * s)];
   return [X(geom[0]), Y(geom[1]), Math.max(1, L(geom[2] * s)), Math.max(1, L(geom[3] * s))]; // ellipse
 }
 
 export function teacherEvents(layout, tick = 0) {
   const o = { x: layout.teacher.x, base: layout.teacher.base };
   return PARTS.map(([name, kind, geom, style, layer]) => ({
-    tick, op: 'ADD', id: `vc-t-${name}`, kind, layer: 60 + layer, geom: place(kind, geom, o, layout.s),
+    tick, op: 'ADD', id: 'vc-t-' + name, kind, layer: 60 + layer, geom: place(kind, geom, o, layout.s),
     style: { ...style, width: Math.max(1, L((style.width ?? 1) * layout.s)), ...(name === 'body' || name === 'head' ? { extended: { alt: 'Teacher' } } : {}) },
   }));
 }
@@ -115,8 +135,8 @@ const textAdd = (id, x, y, text, size, o = {}) => ({ tick: o.tick ?? 0, op: 'ADD
   style: { color: o.color ?? C.ink, fontSize: [1, size], ...(o.bold ? { extended: { fontWeight: 700 } } : {}) } });
 
 function bubbleFrame(layout, tick) {
-  const b = layout.bubble, mouth = [layout.teacher.x + L(51 * layout.s), layout.teacher.base - L(130 * layout.s) + L(60 * layout.s)];
-  const tip = layout.portrait ? [layout.teacher.x + L(80 * layout.s), mouth[1] - L(4 * layout.s)] : [layout.teacher.x + L(78 * layout.s), mouth[1] - L(6 * layout.s)];
+  const b = layout.bubble, top = layout.teacher.base - L(TH * layout.s), s = layout.s;
+  const tip = layout.portrait ? [layout.teacher.x + L(102 * s), top + L(54 * s)] : [layout.teacher.x + L(60 * s), top + L(10 * s)]; // portrait: towards the face; wide: down to the head
   return { tick, op: 'ADD', id: 'vc-bubble', kind: 'path', layer: 90, geom: [bubblePath(b, tip, layout.portrait ? 'left' : 'bottom')],
     style: { fill: C.white, color: C.ink, width: 3, extended: { lineJoin: 1, alt: 'Teacher speech bubble' } } };
 }
@@ -187,16 +207,24 @@ export function applyVisualCoach(input, { aspect = 'wide' } = {}) {
       front.push({ tick: 0, op: 'ADD', id: 'vc-banner', kind: 'rect', layer: 90, geom: [t.x, t.y, t.w, t.h, L(t.h / 2)], style: { fill: C.blue, color: C.blue, width: 1 } },
         textAdd('vc-banner-text', t.x + t.w / 2, t.y + t.h * 0.68, shown, size, { anchor: 1, color: C.white, bold: true, layer: 95 }));
     }
+    // the AI's drawing must stay out of the title, bubble and teacher regions; report (never silently move) what does not
+    const keep = [['title', layout.title], ['speech bubble', layout.bubble], ['teacher', { x: layout.teacher.x, y: layout.teacher.base - layout.teacher.h, w: layout.teacher.w, h: layout.teacher.h }]];
+    for (const e of orig) {
+      if (e.op !== 'ADD' || typeof e.id !== 'string') continue;
+      const bb = boundsOf(e); if (!bb || (bb[2] * bb[3] > 0.5 * scene.view[0] * scene.view[1])) continue; // a full-board background is not content
+      const hit = keep.find(([, r]) => bb[0] < r.x + r.w && bb[0] + bb[2] > r.x && bb[1] < r.y + r.h && bb[1] + bb[3] > r.y);
+      if (hit) notes.push(`Scene ${String(scene.id)}: ${e.id} overlaps the ${hit[0]} area. Move it into the teaching canvas.`);
+    }
     // speech bubble, one cue at a time
     const mine = cues.filter((c) => c.scene === scene.id && c.startTick >= 0 && c.startTick < dur).sort((a, b) => a.startTick - b.startTick);
     const b = layout.bubble, extra = [];
     mine.forEach((cue, i) => {
-      const fitted = wrapLines(cue.text, b.size, b.w - 32, b.lines);
+      const fitted = wrapLines(cue.text, b.size, b.w - 36, b.lines);
       if (fitted.clipped) notes.push(`Scene ${String(scene.id)}: a teacher comment was shortened to fit the bubble. Keep comments to 8 to 20 words.`);
-      const lineH = Math.round(b.size * 1.28), top = b.y + 16 + b.size;
+      const lineH = Math.round(b.size * 1.28), top = b.y + 10 + b.size;
       if (i === 0) {
-        extra.push(bubbleFrame(layout, cue.startTick));
-        for (let k = 0; k < b.lines; k++) extra.push(textAdd(`vc-say-${k + 1}`, b.x + 16, top + k * lineH, fitted.lines[k] ?? '', b.size, { tick: cue.startTick, layer: 95 }));
+        extra.push(bubbleFrame(layout, 0)); // from the very first frame, so the teacher never stands there silent
+        for (let k = 0; k < b.lines; k++) extra.push(textAdd(`vc-say-${k + 1}`, b.x + 18, top + k * lineH, fitted.lines[k] ?? '', b.size, { tick: 0, layer: 95 }));
       } else for (let k = 0; k < b.lines; k++) extra.push({ tick: cue.startTick, op: 'SET_TEXT', id: `vc-say-${k + 1}`, text: fitted.lines[k] ?? '' });
     });
     if (!mine.length) notes.push(`Scene ${String(scene.id)} has no narration cue, so the teacher has nothing to say there.`);
@@ -231,6 +259,35 @@ export function readReplyObject(text) {
   try { const v = JSON.parse(text.slice(a, b + 1)); return isObj(v) ? v : null; } catch { return null; }
 }
 
+// ---- the one short example shown to the AI ----------------------------------------------------------------------------------
+/** A short, Teacher-specific lesson (content only: no teacher, bubble, title drawing or NARRATE) laid out inside the content region. */
+export function teacherExample(aspect = 'wide') {
+  const [w, h] = ASPECTS[aspect] ?? ASPECTS.wide, l = coachLayout(w, h), c = l.content, size = l.portrait ? 56 : 60, gap = 22;
+  const events = [], ids = {};
+  const row = (key, y, pieces, tick, color = '#0B3F91') => { // pieces laid out left to right, centred in the canvas; each piece is its own object
+    const widths = pieces.map((p) => textWidth(p, size, true)), total = widths.reduce((a, b) => a + b, 0) + gap * (pieces.length - 1);
+    let x = c.x + (c.w - total) / 2;
+    pieces.forEach((p, i) => { const id = `${key}-${i}`; ids[id] = true; events.push({ tick, op: 'ADD', id, kind: 'diagramText', layer: 20, geom: [L(x), y, p, 0], style: { color, fontSize: [1, size], extended: { fontWeight: 700 } } }); x += widths[i] + gap; });
+  };
+  const y1 = c.y + L(c.h * 0.22), y2 = c.y + L(c.h * 0.5), y3 = c.y + L(c.h * 0.78), noteY = L((y1 + y2) / 2 + 10);
+  row('eq1', y1, ['2x', '+ 3', '= 11'], 0);
+  events.push({ tick: 60, op: 'ADD', id: 'op1', kind: 'diagramText', layer: 20, geom: [L(c.x + c.w / 2), noteY, '− 3 on both sides', 1], style: { color: '#A43D08', fontSize: [1, l.portrait ? 32 : 30] } },
+    { tick: 60, op: 'HIGHLIGHT', id: 'eq1-1', color: '#FFCB70', width: 3, duration: 30 });
+  row('eq2', y2, ['2x', '= 8'], 100);
+  events.push({ tick: 150, op: 'HIGHLIGHT', id: 'eq2-0', color: '#FFCB70', width: 3, duration: 30 });
+  row('eq3', y3, ['x', '= 4'], 170, '#A43D08');
+  return { schemaVersion: 1,
+    metadata: { lessonId: 'example-solve-2x-3', revision: 1, title: 'Solve 2x + 3 = 11', locale: 'en-IN', classLevel: 8, subject: 'Mathematics', chapter: 'Linear equations', division: '', objectives: ['Solve a one-variable linear equation step by step'], sourceRefs: ['Vession Teacher example'], layout: 0 },
+    main: ['solve'],
+    scenes: [{ id: 'solve', title: 'Solve 2x + 3 = 11', durationTicks: 260, view: [w, h], events }],
+    narration: [
+      { id: 'n1', scene: 'solve', startTick: 0, durationTicks: 55, text: 'We want x on its own. The equation is two x plus three equals eleven.', audio: null, offsetTicks: 0 },
+      { id: 'n2', scene: 'solve', startTick: 60, durationTicks: 36, text: 'Subtract 3 from both sides to keep the equation balanced.', audio: null, offsetTicks: 0 },
+      { id: 'n3', scene: 'solve', startTick: 100, durationTicks: 46, text: 'Now two x equals eight. Next, divide both sides by 2.', audio: null, offsetTicks: 0 },
+      { id: 'n4', scene: 'solve', startTick: 170, durationTicks: 80, text: 'So x equals four. Check: two times four plus three is eleven.', audio: null, offsetTicks: 0 },
+    ] };
+}
+
 // ---- guidance for the one shared prompt --------------------------------------------------------------------------------------
 const zone = (r) => `x ${r.x} to ${r.x + r.w}, y ${r.y} to ${r.y + r.h}`;
 
@@ -242,7 +299,8 @@ export function visualCoachRules(aspect) {
     `Draw everything else inside the teaching canvas: ${zone(l.content)}. One visual focus at a time. If it will not fit at a readable size, split it into a second scene rather than shrinking text or overlapping.`,
     `Text sizes (view units): working equations ${l.portrait ? '44 to 60' : '40 to 56'}, labels at least ${l.portrait ? 30 : 24}. Use diagramText with fontSize [1, size]; text layers must be higher than the shapes under them (shapes layer 1 to 10, text 20 or more).`,
     'Colours: canvas white, text and lines #111111; deep blue #0B3F91 for active terms and key labels; light blue #92D6F7 for blocks; amber #FFCB70 fill with dark orange #A43D08 text for the result or active focus; dark green #166534 on #DCFCE7 only for a verified answer; use purple #6D28D9, teal #087F8C or red #B91C1C only for a clearly different variable, flow or error. Keep one colour per role. Never use colour alone: add a label or underline.',
-    'TEACHER SPEECH: write the teacher\'s words as entries in the top-level "narration" array (id, scene, startTick, durationTicks, text, audio null, offsetTicks 0). One entry per teaching action, 8 to 20 words, saying the action and the reason ("Subtract 5 from both sides to keep the equation balanced."). Vession shows each entry\'s text in the bubble at its startTick and adds the NARRATE events itself, so do not write NARRATE events. Give each at least 25 ticks (2.5 s) and more for longer words.',
+    'YOU WRITE TEACHING CONTENT ONLY: the objects that teach, plus the top-level "narration" array. Vession supplies the teacher, speech bubble, title banner, colours of the highlight marker and every NARRATE event. The example below shows the exact shape.',
+    'TEACHER SPEECH: each "narration" entry is {id, scene, startTick, durationTicks, text, audio null, offsetTicks 0}: one per teaching action, 8 to 20 words, saying the action and the reason. The first entry starts at tick 0. Give each at least 25 ticks (2.5 s), more for longer words, and do not overlap entries. The text is spoken aloud, so write maths as words.',
     'HIGHLIGHTS: to emphasise a term or part, add an ordinary HIGHLIGHT event on that object at the moment the teacher mentions it (duration 20 to 40). Vession draws an amber marker behind it that moves to the next highlighted object. Put each term in its own object (for example separate diagramText objects for 3x, +5 and =20) so it can be highlighted alone. Highlight only objects of kind rect, circle, ellipse, line, arrow, polygon, path or diagramText.',
     'Show the working progressively: valid before, then the operation, then after. Never show the whole solution at once and never animate an invalid equation. Check every number yourself before writing it.',
   ].join('\n');
@@ -261,7 +319,7 @@ export function teacherBrief({ format, idea, audience = '', minutes = 4, aspect 
   ].join('\n\n');
   return {
     title: text.split('\n')[0].slice(0, 120), grade: audience.trim() || 'General learners', locale: 'en-IN', minutes: Number(minutes) || 4,
-    objectives: text, chapter: text, plan,
+    objectives: text, chapter: text, plan, coach: true, example: JSON.stringify(teacherExample(aspect)),
     feedback: [
       'ONE self-contained native lesson (schemaVersion 1) that needs no images, audio or 3D models.',
       'Use only features marked IMPLEMENTED in the contract. Every number, label and coordinate must be mathematically correct.',

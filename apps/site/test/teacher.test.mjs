@@ -1,7 +1,8 @@
 // Teacher formats and the Visual Coach: the shared prompt builder and the authoring-time injection. Fixtures only; no AI, no network, no browser.
 import { describe, expect, it } from 'vitest';
 import { compile } from '@vession/authoring';
-import { ASPECTS, TEACHER_FORMATS, applyVisualCoach, boundsOf, coachLayout, findFormat, readReplyObject, teacherBrief, textWidth, wrapLines } from '../teacher.mjs';
+import { ASPECTS, TEACHER_FORMATS, applyVisualCoach, boundsOf, coachLayout, findFormat, readReplyObject, teacherBrief, teacherExample, textWidth, wrapLines } from '../teacher.mjs';
+import { buildAuthoringPrompt } from '../../console/quality.mjs';
 
 const text = (id, x, y, t, size = 40) => ({ tick: 0, op: 'ADD', id, kind: 'diagramText', layer: 20, geom: [x, y, t, 0], style: { color: '#111111', fontSize: [1, size] } });
 const reply = (view = [1280, 720]) => ({
@@ -44,7 +45,7 @@ describe('teacherBrief', () => {
   it('tells the AI not to draw the teacher and to leave NARRATE to Vession', () => {
     const p = teacherBrief({ format: 'concept', idea: 'x' }).plan;
     expect(p).toMatch(/DO NOT draw a teacher/);
-    expect(p).toMatch(/do not write NARRATE events/);
+    expect(p).toMatch(/every NARRATE event/);
   });
 });
 
@@ -55,7 +56,7 @@ describe('applyVisualCoach', () => {
     expect(ev.filter((e) => e.op === 'ADD' && e.id.startsWith('vc-t-')).length).toBeGreaterThan(12);
     expect(ev.some((e) => e.id === 'vc-banner')).toBe(true);
     expect(ev.find((e) => e.id === 'vc-banner-text').geom[2]).toBe('Solve the equation');
-    expect(ev.find((e) => e.id === 'vc-bubble').tick).toBe(5);
+    expect(ev.find((e) => e.id === 'vc-bubble').tick).toBe(0); // the bubble is there from the first frame
     const said = ev.filter((e) => e.op === 'ADD' && /^vc-say-/.test(e.id)).map((e) => e.geom[2]).filter(Boolean).join(' '); // the cue wraps over several lines
     expect(said).toBe('Subtract 5 from both sides.');
     expect(ev.filter((e) => e.op === 'SET_TEXT' && e.tick === 80).length).toBe(coachLayout(1280, 720).bubble.lines);
@@ -91,7 +92,7 @@ describe('applyVisualCoach', () => {
     const { lesson } = applyVisualCoach(reply([720, 1280]), { aspect: 'portrait' });
     const bubble = lesson.scenes[0].events.find((e) => e.id === 'vc-bubble');
     const ys = bubble.geom[0].flatMap((c) => c.slice(1).filter((_, i) => i % 2 === 1));
-    expect(Math.min(...ys)).toBeGreaterThanOrEqual(0.76 * 1280 - 4);
+    expect(Math.min(...ys)).toBeGreaterThanOrEqual(0.7 * 1280 - 4);
     expect(Math.max(...ys)).toBeLessThanOrEqual(0.98 * 1280);
   });
   it('compiles with no diagnostics through the real compiler, wide and portrait', () => {
@@ -100,6 +101,38 @@ describe('applyVisualCoach', () => {
       const out = compile(lesson);
       expect(out.diagnostics.filter((d) => d.severity === 'error'), JSON.stringify(out.diagnostics)).toEqual([]);
     }
+  });
+});
+
+describe('regions and the Teacher prompt', () => {
+  const rects = (l) => [l.title, l.bubble, l.content, { x: l.teacher.x, y: l.teacher.base - l.teacher.h, w: l.teacher.w, h: l.teacher.h }];
+  const hit = (a, b) => a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
+  it('keeps title, bubble, content and teacher apart and inside the view, wide and portrait', () => {
+    for (const [w, h] of [ASPECTS.wide, ASPECTS.portrait]) {
+      const r = rects(coachLayout(w, h));
+      r.forEach((a, i) => { expect(a.x).toBeGreaterThanOrEqual(0); expect(a.y).toBeGreaterThanOrEqual(0); expect(a.x + a.w).toBeLessThanOrEqual(w); expect(a.y + a.h).toBeLessThanOrEqual(h); r.slice(i + 1).forEach((b) => expect(hit(a, b)).toBe(false)); });
+    }
+  });
+  it('the Teacher example compiles with no notes and stays inside the content region', () => {
+    for (const aspect of ['wide', 'portrait']) {
+      const ex = teacherExample(aspect), { lesson, notes } = applyVisualCoach(ex, { aspect });
+      expect(notes).toEqual([]);
+      expect(compile(lesson).diagnostics.filter((d) => d.severity === 'error')).toEqual([]);
+      expect(ex.scenes[0].events.some((e) => e.op === 'NARRATE' || String(e.id).startsWith('vc-'))).toBe(false);
+      expect(JSON.stringify(ex).length).toBeLessThan(6000);
+    }
+  });
+  it('flags content drawn over the teacher or the title', () => {
+    const r = reply(); r.scenes[0].events.push({ tick: 0, op: 'ADD', id: 'bad', kind: 'rect', layer: 5, geom: [40, 500, 120, 80, 4], style: {} });
+    expect(applyVisualCoach(r).notes.join(' ')).toMatch(/bad overlaps the teacher area/);
+  });
+  it('Teacher mode swaps the generic example, white-board rule and NARRATE rule instead of adding to them', () => {
+    const p = buildAuthoringPrompt('.', teacherBrief({ format: 'problem', idea: 'Solve 3x + 5 = 20' })).text;
+    expect(p).toContain("Example native source (TEACHER");
+    expect(p).not.toMatch(/Pure white board/);
+    expect(p).not.toMatch(/needs a matching `NARRATE`/);
+    expect(p).not.toMatch(/template-concept-demonstration/);
+    expect(buildAuthoringPrompt('.', { chapter: 'x' }).text).toMatch(/Pure white board/); // other flows are unchanged
   });
 });
 

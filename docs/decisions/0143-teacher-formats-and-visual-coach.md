@@ -17,3 +17,6 @@ Marker boxes use `estimateTextWidth`-style estimates, not glyph tracking. No lip
 
 ## Evidence
 Seven fixture lessons (hand-written replies, not a real AI) compiled with no diagnostics and were played through the real Create page in headless Chrome; their frames are the samples. A genuine AI reply is NOT RUN until supplied. 360 px was checked with device-metrics emulation, not a physical phone. One portrait MP4 (720x1280, 33 s) was exported as a smoke test.
+
+## Amendment 2026-12-17: layout and teacher correction
+Fixed regions (`coachLayout`): wide has a left column (bubble over teacher), title and canvas on the right; portrait has title, canvas, then a bottom band. The bubble is drawn from tick 0. The teacher is a new 166x180 native vector (still `vc-t-*` ids, ADD only). `buildAuthoringPrompt` takes `coach: true` and `example`: Teacher mode replaces the generic example, the white-board rule and the NARRATE sentence instead of overriding them. `applyVisualCoach` notes any ADD that overlaps the title, bubble or teacher. No wire change. Not NOT-RUN items: a real AI reply, a physical phone.

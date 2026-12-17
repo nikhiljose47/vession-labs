@@ -1050,6 +1050,15 @@ export class VessionPlayer {
     } catch (error) { this.reportError(error); }
   };
 
+  /** A portrait board (height > width) gets a taller stage so it is not shrunk into the wide-board height. Wide boards and fullscreen keep the stylesheet height. */
+  private fitStageToBoard(view: readonly number[]): void {
+    const stage = this.stage, [w, h] = view;
+    if (!w || !h || h <= w || stage.ownerDocument.fullscreenElement) { if (stage.style.height) stage.style.height = ''; return; }
+    const win = stage.ownerDocument.defaultView;
+    const want = Math.round(Math.min(stage.clientWidth * h / w, (win?.innerHeight ?? 800) * 0.8));
+    if (want >= 240 && stage.style.height !== `${want}px`) stage.style.height = `${want}px`;
+  }
+
   private drawCurrent(): void {
     if (this.destroyed || this.controller.status === PlayerStatus.SEEKING || this.controller.status === PlayerStatus.BRANCH_PLAYING) return;
     try {
@@ -1329,6 +1338,7 @@ export class VessionPlayer {
     if (spatialNow) this.particles?.setScene(spatialNow, frame.sceneId, frame.state.tick, coupledWorld ? (t) => coupledWorld.posesAt(spatialNow, t) : null);
     void this.updateRegions(frame);
     this.narration.update(frame, this.controller.rate);
+    this.fitStageToBoard(frame.state.view);
     const width = Math.max(1, this.stage.clientWidth);
     const height = Math.max(1, this.stage.clientHeight);
     for (const [region, camera] of this.cameraResetRefs) {

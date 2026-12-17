@@ -9,7 +9,7 @@ import { h, icon, mark, toast } from './ui.js';
 import { PURPOSE_CARDS } from './purposes.mjs';
 import { menuFor } from './workspace.mjs';
 import { viewQuick } from './quick.js';
-import { viewExplain } from './explain.js';
+import { viewExplain, viewTeacherPicker } from './explain.js';
 import { viewVideo } from './create.js';
 import { viewShots } from './shot-editor.js';
 
@@ -70,6 +70,7 @@ function parse(path) {
   if (m[0] === 'create') {
     if (m.length === 1) return { view: 'index' };
     if (m[1] === 'explanation' && m.length === 2) return { view: 'explain' };
+    if (m[1] === 'explanation' && m.length === 3 && m[2] === 'teacher') return { view: 'teacher' };
     if (m[1] === 'video' && m.length === 2) return { view: 'video' };
     if (m[1] === 'shots' && m.length === 2) return { view: 'shots' };
     if (m[1] === 'brief' && m.length === 2) return { view: 'picker' };
@@ -106,7 +107,7 @@ async function render({ keepScroll = false } = {}) {
   const token = ++renderToken; stopPlayer();
   const route = parse(location.pathname);
   main.replaceChildren();
-  const views = { home: viewHome, index: viewHome, quick: (r) => viewQuick({ cat: r.cat, go, announce }) ?? viewNotFound({}, 0, `There is no purpose called “${r.cat.slice(0, 40)}”.`), picker: viewPicker, category: viewCategory, use: viewUse, role: viewRole, wizard: viewWizard, explain: () => viewExplain({ announce }), video: () => viewVideo({ go, announce }), shots: () => viewShots({ announce }), notfound: viewNotFound };
+  const views = { home: viewHome, index: viewHome, quick: (r) => viewQuick({ cat: r.cat, go, announce }) ?? viewNotFound({}, 0, `There is no purpose called “${r.cat.slice(0, 40)}”.`), picker: viewPicker, category: viewCategory, use: viewUse, role: viewRole, wizard: viewWizard, explain: () => viewExplain({ announce }), teacher: () => viewTeacherPicker({ announce }), video: () => viewVideo({ go, announce }), shots: () => viewShots({ announce }), notfound: viewNotFound };
   const node = await views[route.view](route, token);
   if (token !== renderToken || !node) return;
   main.replaceChildren(node);
@@ -182,7 +183,8 @@ function viewHome() {
   return h('div', { class: 'page home' }, h('div', { class: 'wrap' },
     h('h1', { class: 'ask-main', text: 'What would you like to make?' }),
     h('p', { class: 'lead', text: 'Choose what your video is about to get started.' }),
-    h('div', { class: 'card purpose', style: 'max-width:640px;margin:0 auto 18px' }, h('h2', {}, h('a', { href: '/create/explanation', text: 'Quick Explanation' })), h('p', { text: 'Explain a topic, solve a problem or make an interactive lesson.' })),
+    h('h2', { class: 'section-label', style: 'font-size:1.15rem;margin:0 auto 8px;max-width:640px', text: 'Quick Explanation' }),
+    h('div', { class: 'card purpose', style: 'max-width:640px;margin:0 auto 18px' }, h('h3', { style: 'margin:0 0 4px' }, h('a', { href: '/create/explanation/teacher', text: 'Teacher' })), h('p', { text: 'Explain a topic, solve a problem or make an interactive lesson, taught by a friendly on-screen teacher.' })),
     h('ul', { class: 'purposes' }, PURPOSE_CARDS.map((p) => h('li', {}, h('div', { class: 'card purpose' }, icon(findCategory(p.id).icon),
       h('h2', {}, h('a', { href: `/create/${p.id}`, text: p.title })), h('p', { text: p.card }))))),
     h('p', { class: 'blank' }, h('a', { class: 'btn', href: '/create/brief', text: 'Start with my own idea' }))));

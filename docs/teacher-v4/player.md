@@ -11,20 +11,22 @@ Files: `packages/player/src/tutor-menu.ts`, `host-iframe.ts`, `host-webview.ts`;
 - **Optional example control:** compact globe icon, 44×44, named from the offer label with a tooltip, only inside the authorised window and until the visit limit; returns to the exact main moment (existing ADR 0144 behaviour, now tested).
 - **Host adapters:** iframe `postMessage` (explicit `targetOrigin`, `event.origin` + `event.source` checks, tagged bounded envelope, cancel, no forwarded errors) and WebView bridge (fixed channel, JSON strings, frozen `window.vessionBridge.reply`).
 - **README** with copy-paste TypeScript, Angular/React notes and a Flutter example. The Flutter snippet was **not run**.
+- **Reply handling (second slice):** practice questions from the app (choice, multi, numeric; answer hidden until *Check my answers*; result in words), related lessons (`lessonRef`, confirmation naming the lesson, then `OPEN_LESSON` to the host; the player never loads it), optional examples (`scenarioRef`, started through the same path as the globe icon, refused outside the window), hints with *Another hint* (levels 1-5). `GET_HINT` and `GENERATE_PROBLEM` show only when a `problemId` / `topicId` is known; no lesson carries one yet, so they are dormant.
+- **Studio preview:** Tutor help is on in the Teacher preview (local actions only; no host app is connected there).
+- **Presenter decision:** no second presenter was built. Teacher lessons already carry the character, timed speech bubble, title banner and focus markers authored by `prepareCoachLesson` (contracts section 5), so drawing another one in the player would duplicate them on screen. Lessons without a coach layer have none; that is stated, not simulated.
 - **Existing, unchanged:** `questionPopup` (opt-in in-video question overlay, used by the Studio preview) and the old inline question for legacy embeds.
 
 ## Not built (stated, not hidden)
-- **Living tutor presenter** (a player-drawn character that pops in at the bottom-left with a timed speech bubble and a pointer): not built. The Visual Coach is still authored into the lesson (ADR 0145 contracts §5). Nothing in the player claims lip sync, and no new roster or pose assets were added.
-- Menu actions that need richer replies: practice sets, hints, check answer, scenario by id, open another lesson, recommend next. The broker accepts them; the menu does not show them yet.
-- "Working only", "Make it easier/Explain deeper" (need a prepared scenario or host reply), seeking directly into a cue and focus-pointer rendering.
-- The Studio preview does not enable Tutor help yet (a one-option change in `apps/site/player.js`, which belongs to the Studio).
-- Presentation variation policy, hosts' analytics, and a typed host SDK package beyond the existing exports.
+- **A player-drawn presenter overlay** (separate from the authored coach): deliberately not built, see above. Nothing claims lip sync.
+- **Working only:** not built. Compiled lessons keep no stable name for coach objects (authoring ids become numbers; only alt text such as "Speech bubble" survives), so hiding them at playback would mean guessing from text or changing the authoring or wire contract, which this task may not do. It needs an authoring-side marker and an ADR.
+- Menu actions still hidden: check answer, recommend next, book a session, simplify/explain deeper (need ids or a prepared scenario). Seeking directly into a cue.
+- Presentation variation policy, host analytics, and a typed host SDK package beyond the existing exports.
 
 ## Verified
-`tutor-menu.test.ts` (13), `offer-icon.test.ts` (2), `host-adapters.test.ts` (9), full `packages/player` suite; real headless Chrome/Edge at 390 and 1280 px on a compiled lesson through a local page: launcher found
+`tutor-menu.test.ts` (13), `tutor-results.test.ts` (9), `offer-icon.test.ts` (2), `host-adapters.test.ts` (9), full `packages/player` suite (318); real headless Chrome/Edge at 390 and 1280 px on a compiled lesson through a local page: launcher found
 inside the board, 44 px high, panel inside the board with focus on the first action, a registered host command returned a schedule that was shown as text, no horizontal overflow, no page errors.
-`npm run pack:client`: OK; bundle `vession-player.js` 175,733 B raw, **48,229 B gzip** (was 43,618 B, +4,611 B for the menu, icon and context code).
+`npm run pack:client`: OK; bundle `vession-player.js` 175,733 B raw, **49,441 B gzip** (was 43,618 B, +5,823 B for the menu, icon, replies and context code).
 
 ## NOT RUN
 Touch devices, screen readers, 200% zoom, landscape and reduced-motion in a real browser; a real host app, a real Flutter WebView or a cross-origin iframe in a browser (only fake windows in tests); frame-time and memory
-measurements; speed/audio drift with recorded narration through the menu; the globe icon in a real browser; a main plus optional lesson from a real AI reply played in the player with Tutor help on.
+measurements; speed/audio drift with recorded narration through the menu; the globe icon, practice questions and the Studio preview with Tutor help in a real browser (only the 390/1280 px launcher, panel and schedule result were run); an authored coach (character, bubble, focus markers) observed beside the menu; a main plus optional lesson from a real AI reply played in the player with Tutor help on.

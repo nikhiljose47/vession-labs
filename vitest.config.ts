@@ -27,6 +27,9 @@ export default defineConfig({
     },
   },
   test: {
+    // Several tools/build cases rebuild a whole seed store or compile a lesson (0.3 to 3 s alone). With three parallel workers on a 7.7 GB
+    // machine they have crossed the 5 s default and failed with a timeout that passes when run alone. No assertion depends on this.
+    testTimeout: 30_000,
     include: ['packages/**/test/**/*.test.ts', 'tools/**/test/**/*.test.ts', 'apps/**/test/**/*.test.mjs'],
     environment: 'node',
     setupFiles: ['packages/runtime/test/setup-simulation.ts'],

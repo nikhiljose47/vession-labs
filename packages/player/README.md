@@ -81,12 +81,19 @@ A lesson that was ready or paused stays that way. The button hides while a quest
 | Next concept | Local: the next scene | Shown only if there is one. Never marks anything mastered. |
 | Call my tutor, Message my tutor, Ask a question, Next class, Report a problem, Bookmark this moment | Host: `CALL_TUTOR`, `NOTIFY_TUTOR`, `ASK_QUESTION`, `GET_NEXT_CLASS`, `REPORT_ISSUE`, `BOOKMARK` | Shown only if you registered the command **and** connected a handler. A side-effect command shows exactly what will be sent and waits for **Send**; "Sent" is shown only after your handler answered. One request at a time; **Cancel** aborts it. |
 
-Other built-in commands (practice sets, hints, lesson hand-over, scenarios by id) are accepted by the broker but are **not shown by this menu yet**:
-rendering questions, opening another lesson and starting a scenario from a host reply need more player work. A reply kind the menu cannot show is
-reported as such, never guessed. Host text is shown as plain text; schedules show subject and time, never a link.
+Replies the menu can show: plain text, a schedule (subject and time, never a link), an acknowledgement, a host action, and three that lead somewhere.
+**Practice questions** (`questions`) are shown in the panel with the answer hidden until the student presses *Check my answers*; the result is said in words
+("Correct." / "Not quite. The answer is ...") with the app's explanation. **A related lesson** (`lessonRef`) shows its title and, if you registered `OPEN_LESSON`,
+an *Open ...* button that asks for confirmation first and then sends `OPEN_LESSON` to your app; the player never loads another lesson itself.
+**An optional example** (`scenarioRef`) starts the lesson's own example only while its window is open, otherwise says it is not available.
+`GET_HINT` (with *Another hint*, levels 1 to 5) and `GENERATE_PROBLEM` (*Practice more*) appear only when the player knows a `problemId` / `topicId`;
+no lesson carries one yet, so today these are reachable only through your app's replies to *Ask a question*. Other built-in commands are accepted by the
+broker but not shown by this menu. A reply kind the menu cannot show is reported as such, never guessed. Host text is always plain text.
 
 Optional examples: the top-right control is a compact globe icon (44×44 px) named from the lesson's offer label (for example "Show real-world
 application: optional example") with the same text as a tooltip. It exists only inside the authorised window and until the visit limit is used.
+
+With no host app, `tutorHelp: true` (client) or `tutorHelp: {}` (`mountPlayer`) gives the local actions only.
 
 ```ts
 import { createPlayer } from '@vession/player/client';

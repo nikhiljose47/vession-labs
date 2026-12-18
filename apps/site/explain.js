@@ -238,7 +238,7 @@ export function viewExplain({ announce, go }) {
   /** Show a compiled lesson: the same bytes play and download. `enh` (optional) describes the accepted optional scenarios. */
   const playPreview = async (out, hash, mine, enh = null) => {
     const host = h('div', { class: 'player-host', role: 'region', 'aria-label': 'Interactive preview' });
-    const played = await playBytes(host, out.bytes, null, { questionPopup: { closable: true } });
+    const played = await playBytes(host, out.bytes, null, { questionPopup: { closable: true }, tutorHelp: true });
     if (mine !== gen) { stopPlayer(); return; }
     result.replaceChildren(host);
     const lesson = played.lesson;

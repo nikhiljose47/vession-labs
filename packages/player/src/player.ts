@@ -19,7 +19,7 @@ import { ensureSimulationModule, ledger, prepareLesson, sampleObject, type GlbMo
 import { audienceOfSourceRefs, Op, ObjectType, AssetKind, CLOTH2_MIME, PARTICLES2_MIME, SpatialGenerator, MESHOPT_MIMES, VessionError, type CborValue } from '@vession/protocol';
 import type { ClientState } from './client-api.js';
 import { TutorHelp, TUTOR_CSS } from './tutor-menu.js';
-import type { CommandBroker, CommandContext } from './commands.js';
+import { createCommandBroker, type CommandBroker, type CommandContext } from './commands.js';
 
 let nextPlayerId = 0;
 
@@ -164,7 +164,8 @@ export interface PlayerOptions {
    * The menu offers local actions (speed, explain again, next concept) and the host commands registered on `broker` (ADR 0145).
    * `courseId`/`subjectId` never come from here: the host sets them on the broker.
    */
-  tutorHelp?: { broker: CommandBroker };
+  /** Show the Tutor help menu. Pass `{}` for the local actions only (no host app), or `{ broker }` to add the app's registered commands. */
+  tutorHelp?: { broker?: CommandBroker };
   /** Optional scheduler makes the UI easy to host in apps with their own frame lifecycle. */
   environment?: PlayerEnvironment;
   /** Start with the transcript disclosure expanded. */
@@ -740,12 +741,13 @@ export class VessionPlayer {
     this.resizeObserver?.observe(this.stage);
     if (!this.resizeObserver) win.addEventListener('resize', this.drawCurrent);
 
-    if (options.tutorHelp) this.tutor = this.createTutorHelp(options.tutorHelp.broker);
+    if (options.tutorHelp) { this.ownBroker = options.tutorHelp.broker ? null : createCommandBroker(); this.tutor = this.createTutorHelp(options.tutorHelp.broker ?? this.ownBroker!); }
     this.draw(this.controller.frame(this.nowMs()));
     this.dispatch('ready', { lessonId: lesson.metadata.lessonId, revision: lesson.metadata.revision });
   }
 
   /** Wire the tutor menu to this player. The menu owns no clock; it calls the same public methods a host would. */
+  private ownBroker: CommandBroker | null = null;
   private createTutorHelp(broker: CommandBroker): TutorHelp {
     const sceneStart = (delta: 0 | 1): number | null => {
       const timeline = this.controller.timeline, here = timeline.locate(this.interactionFrame?.globalTick ?? 0);
@@ -764,6 +766,7 @@ export class VessionPlayer {
       replayScene: async () => { const t = sceneStart(0); if (t !== null) await this.seekTo(t); },
       nextScene: async () => { const t = sceneStart(1); if (t !== null) await this.seekTo(t); },
       setRate: (rate) => this.setRate(rate), play: () => this.play(), pause: () => this.pause(), context,
+      startExample: (offerId) => this.startOfferNow(offerId),
       blocked: () => ![PlayerStatus.READY, PlayerStatus.PLAYING, PlayerStatus.PAUSED, PlayerStatus.ENDED].some((s) => s === this.controller.status) || this.controller.offerActive,
     });
   }
@@ -861,7 +864,7 @@ export class VessionPlayer {
     if (this.destroyed) return;
     this.destroyed = true;
     this.annotation?.destroy();
-    this.tutor?.destroy(); this.tutor = null;
+    this.tutor?.destroy(); this.tutor = null; this.ownBroker?.dispose(); this.ownBroker = null;
     this.three.destroy();
     this.spatialControls.destroy();
     this.spatialMeshes.clear();
@@ -1657,17 +1660,23 @@ export class VessionPlayer {
 
   private onOfferOpen(): void {
     if (this.destroyed) return;
-    const id = Number(this.offerOpen.dataset.offerId);
+    if (!this.startOfferNow(Number(this.offerOpen.dataset.offerId)) && !this.controller.offerActive) this.offerOpen.hidden = true;
+  }
+
+  /** Open the optional example with this id if it is authorised right now (the same path as the globe icon and the Tutor help menu). */
+  private startOfferNow(id: number): boolean {
+    if (this.destroyed) return false;
     this.offerOrigin = this.offerOpen;
     try {
-      if (!this.controller.startOffer(id, this.nowMs())) { this.offerOpen.hidden = true; return; }
+      if (!this.controller.startOffer(id, this.nowMs())) return false;
       this.cancelFrame();
       this.draw(this.controller.frame(this.nowMs()));
       this.updateControls();
       this.scheduleFrame();
       this.dispatch('offer', { offerId: id, state: 'opened' });
       this.offerClose.focus?.();
-    } catch (error) { this.reportError(error); }
+      return true;
+    } catch (error) { this.reportError(error); return false; }
   }
 
   private onOfferExit(how: 'closed' | 'continued'): void {

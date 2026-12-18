@@ -16,7 +16,7 @@
  * It owns no clock and no timer: the player stays the only clock.
  */
 import { PlayerStatus } from '@vession/runtime';
-import type { CommandBroker, CommandContext, CommandResult, ResolvedCommand } from './commands.js';
+import type { CommandBroker, CommandContext, CommandResult, HostQuestion, ResolvedCommand } from './commands.js';
 
 /** Rates offered by the menu. A subset of `PLAYBACK_RATES`; the clock and the narration both follow `setRate`. */
 export const MENU_RATES = [0.75, 1, 1.25, 1.5, 2] as const;
@@ -34,6 +34,8 @@ export interface TutorHost {
   replayScene(): Promise<void>;
   nextScene(): Promise<void>;
   setRate(rate: number): void;
+  /** Start the lesson's own optional example, if it is authorised at this moment. False when it is not (never forces it). */
+  startExample(offerId: number): boolean;
   play(): void;
   pause(): void;
   /** Lesson context for a request; null while no lesson is ready. Unknown fields are absent. */
@@ -50,6 +52,8 @@ interface MenuCommand {
   params(ctx: CommandContext, text: string): Record<string, unknown> | null;
   /** What the student is about to send, in words, for the confirmation. */
   summary(text: string): string;
+  /** Not offered in the main list; reached only from a host reply (for example a related lesson). */
+  followUp?: boolean;
 }
 
 /** The only host commands this menu can drive today. Others (questions, practice sets, lesson hand-over) are not shown. */
@@ -57,6 +61,9 @@ export const MENU_COMMANDS: Readonly<Record<string, MenuCommand>> = Object.freez
   CALL_TUTOR: { label: 'Call my tutor', params: () => ({}), summary: () => 'Ask your tutor to contact you.' },
   NOTIFY_TUTOR: { label: 'Message my tutor', input: { label: 'Your message', max: 1000 }, params: (_c, t) => ({ message: t }), summary: (t) => `Send this message to your tutor: “${t}”` },
   ASK_QUESTION: { label: 'Ask a question', input: { label: 'Your question', max: 1000 }, params: (_c, t) => ({ question: t }), summary: (t) => t },
+  GET_HINT: { label: 'Give me a hint', params: (c, t) => (c.problemId ? { problemId: c.problemId, hintLevel: Math.min(5, Math.max(1, Number(t) || 1)) } : null), summary: () => 'Ask for a hint.' },
+  GENERATE_PROBLEM: { label: 'Practice more', params: (c) => (c.topicId ? { topicId: c.topicId, difficulty: 'same', count: 3 } : null), summary: () => 'Ask for practice questions.' },
+  OPEN_LESSON: { label: 'Open lesson', followUp: true, params: (_c, t) => (t ? { lessonId: t } : null), summary: (t) => `Leave this lesson and open another one (${t}).` },
   GET_NEXT_CLASS: { label: 'Next class', params: () => ({}), summary: () => 'Look up your next class.' },
   REPORT_ISSUE: { label: 'Report a problem', input: { label: 'What is wrong?', max: 2000 }, params: (c, t) => (c.sceneId === undefined ? null : { lessonId: c.lessonId, sceneId: c.sceneId, description: t }),
     summary: (t) => `Report a problem with this part of the lesson: “${t}”` },
@@ -69,7 +76,8 @@ const ERROR_TEXT: Readonly<Record<string, string>> = {
   CANCELLED: 'Cancelled.', INVALID_RESPONSE: 'The app answered in a way this player could not use.', HOST_ERROR: 'The app could not do this. Nothing is shown from its error.',
 };
 
-type View = { name: 'list' } | { name: 'input'; id: string } | { name: 'confirm'; id: string; text: string } | { name: 'pending'; id: string } | { name: 'result'; id: string; text: string; retry: boolean };
+type Extra = { lesson: { lessonId: string; title?: string } } | { offerId: number } | { questions: HostQuestion[] } | { hintLevel: number };
+type View = { name: 'list' } | { name: 'input'; id: string } | { name: 'confirm'; id: string; text: string } | { name: 'pending'; id: string } | { name: 'result'; id: string; text: string; retry: boolean; extra?: Extra };
 
 export class TutorHelp {
   private readonly launcher: HTMLButtonElement;
@@ -160,6 +168,7 @@ export class TutorHelp {
     const ctx = this.host.context(); if (!ctx) return [];
     return this.host.broker.available(ctx).flatMap((r) => {
       const spec = MENU_COMMANDS[r.command];
+      if (spec?.followUp) return [];
       // A command whose parameters cannot be built from the lesson (for example a scene id that is unknown) is not shown at all.
       return spec && (spec.input || spec.params(ctx, '') !== null) ? [{ id: r.command, spec, resolved: r }] : [];
     });
@@ -205,7 +214,7 @@ export class TutorHelp {
 
   private renderConfirm(p: HTMLElement, id: string, text: string): void {
     const spec = MENU_COMMANDS[id]!;
-    p.append(this.el('p', spec.summary(text), 'vp-tutor-confirm'), this.el('p', 'It is sent to your school’s app only when you press Send.', 'vp-tutor-note'), this.el('div', undefined, 'vp-tutor-row'));
+    p.append(this.el('p', id === 'OPEN_LESSON' ? `Leave this lesson and open ${this.pendingTitle || 'another lesson'}. The player does not save your place here.` : spec.summary(text), 'vp-tutor-confirm'), this.el('p', 'It is sent to your school’s app only when you press Send.', 'vp-tutor-note'), this.el('div', undefined, 'vp-tutor-row'));
     p.lastElementChild!.append(this.btn('Cancel', () => { this.view = { name: 'list' }; this.render(); }), this.btn('Send', () => { void this.send(id, text); }, 'vp-tutor-primary'));
   }
 
@@ -215,13 +224,56 @@ export class TutorHelp {
   }
 
   private renderResult(p: HTMLElement, v: Extract<View, { name: 'result' }>): void {
-    p.append(this.el('p', v.text, 'vp-tutor-result'), this.el('div', undefined, 'vp-tutor-row'));
+    p.append(this.el('p', v.text, 'vp-tutor-result'));
+    const x = v.extra;
+    if (x && 'questions' in x) this.renderQuestions(p, x.questions);
+    p.append(this.el('div', undefined, 'vp-tutor-row'));
     const row = p.lastElementChild!;
+    if (x && 'lesson' in x && this.host.context() && this.host.broker.available(this.host.context()!).some((r) => r.command === 'OPEN_LESSON')) {
+      row.append(this.btn(`Open ${x.lesson.title ?? 'this lesson'}…`, () => { this.pendingTitle = x.lesson.title ?? ''; this.key = null; this.view = { name: 'confirm', id: 'OPEN_LESSON', text: x.lesson.lessonId }; this.render(); }));
+    }
+    if (x && 'offerId' in x) {
+      row.append(this.btn('Show this example', () => {
+        if (this.host.startExample(x.offerId)) { this.close(false); return; }
+        this.view = { name: 'result', id: v.id, text: 'That example is not available at this moment.', retry: false }; this.render();
+      }));
+    }
+    if (x && 'hintLevel' in x) row.append(this.btn('Another hint', () => { this.key = null; void this.send('GET_HINT', String(x.hintLevel)); }));
     if (v.retry) row.append(this.btn('Try again', () => { const spec = MENU_COMMANDS[v.id]; if (spec) void this.send(v.id, this.lastText); }));
     row.append(this.btn('Back to help', () => { this.view = { name: 'list' }; this.render(); }), this.btn('Continue lesson', () => this.close(), 'vp-tutor-primary'));
   }
 
   private lastText = '';
+  private pendingTitle = '';
+
+  /** Practice questions from the app, shown in this panel only. The answer is revealed after the student attempts, in words as well as colour. */
+  private renderQuestions(p: HTMLElement, qs: HostQuestion[]): void {
+    const d = this.host.doc, boxes: (() => { right: boolean; note: string })[] = [], notes: HTMLElement[] = [];
+    qs.forEach((q, i) => {
+      const fs = this.el('fieldset', undefined, 'vp-tutor-q'); fs.append(this.el('legend', `${i + 1}. ${q.prompt}`));
+      const inputs: HTMLInputElement[] = [], note = this.el('p', '', 'vp-tutor-q-note'); note.setAttribute('role', 'status'); notes.push(note);
+      if (q.kind === 'numeric') {
+        const f = this.el('input'); f.type = 'text'; f.inputMode = 'decimal'; f.setAttribute('aria-label', `Answer to question ${i + 1}`); f.className = 'vp-tutor-input'; inputs.push(f); fs.append(f);
+      } else {
+        (q.choices ?? []).forEach((c, k) => {
+          const l = this.el('label', undefined, 'vp-tutor-choice'), r = d.createElement('input'); r.type = q.kind === 'multi' ? 'checkbox' : 'radio'; r.name = `vp-q-${i}`; r.value = String(k);
+          l.append(r, d.createTextNode(` ${c}`)); inputs.push(r); fs.append(l);
+        });
+      }
+      fs.append(note); p.append(fs);
+      boxes.push(() => {
+        const a = q.answer;
+        if ('index' in a) { const got = inputs.findIndex((x) => x.checked); return { right: got === a.index, note: got === a.index ? 'Correct.' : `Not quite. The answer is: ${q.choices?.[a.index] ?? ''}.` }; }
+        if ('indices' in a) { const got = inputs.flatMap((x, k) => (x.checked ? [k] : [])).join(), want = [...a.indices].sort((m, n) => m - n).join(); return { right: got === want, note: got === want ? 'Correct.' : `Not quite. The answers are: ${a.indices.map((k) => q.choices?.[k] ?? '').join(', ')}.` }; }
+        const v = Number(String(inputs[0]?.value ?? '').replace(',', '.')), ok = inputs[0]?.value.trim() !== '' && Number.isFinite(v) && Math.abs(v - a.value) <= a.tolerance;
+        return { right: ok, note: ok ? 'Correct.' : `Not quite. The answer is ${a.value}${a.unit ? ` ${a.unit}` : ''}.` };
+      });
+    });
+    p.append(this.btn('Check my answers', () => {
+      boxes.forEach((fn, i) => { const r = fn(), q = qs[i]!; notes[i]!.textContent = `${r.note}${q.explanation ? ` ${q.explanation}` : ''}`; });
+      this.say('Answers checked.');
+    }, 'vp-tutor-primary'));
+  }
 
   /** One request. A second tap while one is running does nothing; Try again reuses the same idempotency key. */
   private async send(id: string, text: string): Promise<void> {
@@ -236,10 +288,10 @@ export class TutorHelp {
     let result: CommandResult;
     try { result = await this.host.broker.request(id, params, ctx, { idempotencyKey: this.key, signal: ac.signal }); } finally { this.busy = null; }
     if (this.destroyed || !this.open) return;
-    this.view = { name: 'result', id, ...this.describe(result) }; this.render();
+    this.view = { name: 'result', id, ...this.describe(result, text) }; this.render();
   }
 
-  private describe(r: CommandResult): { text: string; retry: boolean } {
+  private describe(r: CommandResult, sent = ''): { text: string; retry: boolean; extra?: Extra } {
     if (r.status !== 'ok') {
       const retry = r.status === 'error' && (r.code === 'TIMEOUT' || r.code === 'OFFLINE' || r.code === 'HOST_ERROR');
       return { text: ERROR_TEXT[r.code] ?? 'This could not be done.', retry };
@@ -247,7 +299,10 @@ export class TutorHelp {
     switch (r.kind) {
       case 'acknowledgement': return { text: r.data.delivery === 'delivered' ? 'Sent. The app confirmed it.' : r.data.delivery === 'queued' ? 'Saved. The app will send it when it is online.' : 'The app accepted it.', retry: false };
       case 'hostAction': return { text: r.data.message ?? ({ opened: 'The app opened it.', started: 'The app started it.', booked: 'The app booked it.', navigated: 'The app moved you there.' })[r.data.action], retry: false };
-      case 'text': return { text: r.data.text, retry: false };
+      case 'text': return { text: r.data.text, retry: false, ...(this.view.name === 'pending' && this.view.id === 'GET_HINT' ? { extra: { hintLevel: Math.min(5, (Number(sent) || 1) + 1) } as Extra } : {}) };
+      case 'lessonRef': return { text: r.data.title ?? 'A related lesson is available.', retry: false, extra: { lesson: { lessonId: r.data.lessonId, ...(r.data.title ? { title: r.data.title } : {}) } } };
+      case 'scenarioRef': return { text: 'An optional example is available for this lesson.', retry: false, extra: { offerId: r.data.offerId } };
+      case 'questions': return { text: `${r.data.questions.length} practice question${r.data.questions.length === 1 ? '' : 's'}. Answer, then check.`, retry: false, extra: { questions: r.data.questions } };
       case 'schedule': return { text: r.data.items.length ? r.data.items.map((s) => `${s.subject}${s.title ? `: ${s.title}` : ''}, ${this.when(s.start, s.timeZone)}`).join('\n') : 'No class is scheduled.', retry: false };
       default: return { text: 'The app answered with something this player cannot show yet.', retry: false };
     }
@@ -261,4 +316,4 @@ export class TutorHelp {
 }
 
 /** Styles for the launcher and menu. Added once with the player's own stylesheet. Targets are 44 px; focus is the player's shared ring. */
-export const TUTOR_CSS = `.vp-tutor-launch{position:absolute;left:8px;bottom:8px;z-index:18;min-height:44px;padding:8px 16px;border:2px solid #111;border-radius:999px;background:#fff;color:#111;font:600 .95rem/1.2 system-ui,sans-serif;cursor:pointer}.vp-tutor-launch[hidden],.vp-tutor-panel[hidden]{display:none}.vp-tutor-panel{position:absolute;left:8px;bottom:60px;z-index:19;width:min(340px,calc(100% - 16px));max-height:calc(100% - 72px);overflow:auto;padding:12px;border:2px solid #111;border-radius:14px;background:#fff;color:#111;font:1rem/1.4 system-ui,sans-serif;box-shadow:0 6px 24px rgba(0,0,0,.25)}.vp-tutor-head{display:flex;align-items:center;justify-content:space-between;gap:8px}.vp-tutor-title{margin:0;font-size:1.1rem}.vp-tutor-x{width:44px;padding:0;font-size:1.4rem}.vp-tutor-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:10px 0}.vp-tutor-btn{min-height:44px;padding:8px 12px;border:1.5px solid #111;border-radius:10px;background:#fff;color:#111;font:600 .95rem/1.2 system-ui,sans-serif;cursor:pointer}.vp-tutor-primary,.vp-tutor-continue{background:#111;color:#fff}.vp-tutor-continue{width:100%}.vp-tutor-note{margin:6px 0;font-size:.9rem;color:#333}.vp-tutor-label{display:block;margin:10px 0 4px;font-weight:600}.vp-tutor-input{width:100%;font:1rem/1.4 system-ui,sans-serif;padding:8px;border:1.5px solid #111;border-radius:8px}.vp-tutor-error{margin:4px 0;color:#b42318;font-weight:600}.vp-tutor-row{display:flex;gap:8px;margin-top:10px}.vp-tutor-row .vp-tutor-btn{flex:1}.vp-tutor-confirm,.vp-tutor-result{margin:10px 0;white-space:pre-wrap;overflow-wrap:anywhere}.vp-tutor-live{min-height:0;font-size:.9rem}@media(max-width:360px){.vp-tutor-grid{grid-template-columns:1fr}}`;
+export const TUTOR_CSS = `.vp-tutor-launch{position:absolute;left:8px;bottom:8px;z-index:18;min-height:44px;padding:8px 16px;border:2px solid #111;border-radius:999px;background:#fff;color:#111;font:600 .95rem/1.2 system-ui,sans-serif;cursor:pointer}.vp-tutor-launch[hidden],.vp-tutor-panel[hidden]{display:none}.vp-tutor-panel{position:absolute;left:8px;bottom:60px;z-index:19;width:min(340px,calc(100% - 16px));max-height:calc(100% - 72px);overflow:auto;padding:12px;border:2px solid #111;border-radius:14px;background:#fff;color:#111;font:1rem/1.4 system-ui,sans-serif;box-shadow:0 6px 24px rgba(0,0,0,.25)}.vp-tutor-head{display:flex;align-items:center;justify-content:space-between;gap:8px}.vp-tutor-title{margin:0;font-size:1.1rem}.vp-tutor-x{width:44px;padding:0;font-size:1.4rem}.vp-tutor-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:10px 0}.vp-tutor-btn{min-height:44px;padding:8px 12px;border:1.5px solid #111;border-radius:10px;background:#fff;color:#111;font:600 .95rem/1.2 system-ui,sans-serif;cursor:pointer}.vp-tutor-primary,.vp-tutor-continue{background:#111;color:#fff}.vp-tutor-continue{width:100%}.vp-tutor-note{margin:6px 0;font-size:.9rem;color:#333}.vp-tutor-label{display:block;margin:10px 0 4px;font-weight:600}.vp-tutor-input{width:100%;font:1rem/1.4 system-ui,sans-serif;padding:8px;border:1.5px solid #111;border-radius:8px}.vp-tutor-error{margin:4px 0;color:#b42318;font-weight:600}.vp-tutor-row{display:flex;gap:8px;margin-top:10px}.vp-tutor-row .vp-tutor-btn{flex:1}.vp-tutor-confirm,.vp-tutor-result{margin:10px 0;white-space:pre-wrap;overflow-wrap:anywhere}.vp-tutor-live{min-height:0;font-size:.9rem}.vp-tutor-q{margin:8px 0;padding:6px 8px;border:1px solid #111;border-radius:8px}.vp-tutor-q legend{font-weight:600;padding:0 4px}.vp-tutor-choice{display:block;min-height:44px;padding:8px 4px}.vp-tutor-q-note{margin:4px 0 0;font-weight:600}@media(max-width:360px){.vp-tutor-grid{grid-template-columns:1fr}}`;

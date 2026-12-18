@@ -16,8 +16,10 @@ import type * as Coupling from '@vession/runtime/coupling';
 import type * as Physics from '@vession/runtime/physics';
 import type { MeshoptDecoderLike } from '@vession/runtime/meshopt';
 import { ensureSimulationModule, ledger, prepareLesson, sampleObject, type GlbModel } from '@vession/runtime';
-import { Op, ObjectType, AssetKind, CLOTH2_MIME, PARTICLES2_MIME, SpatialGenerator, MESHOPT_MIMES, VessionError, type CborValue } from '@vession/protocol';
+import { audienceOfSourceRefs, Op, ObjectType, AssetKind, CLOTH2_MIME, PARTICLES2_MIME, SpatialGenerator, MESHOPT_MIMES, VessionError, type CborValue } from '@vession/protocol';
 import type { ClientState } from './client-api.js';
+import { TutorHelp, TUTOR_CSS } from './tutor-menu.js';
+import type { CommandBroker, CommandContext } from './commands.js';
 
 let nextPlayerId = 0;
 
@@ -157,6 +159,12 @@ export interface PlayerOptions {
    * ordinary place under the board, it never skips or answers it. Omitted/false: the ordinary inline question, unchanged.
    */
   questionPopup?: boolean | { closable?: boolean };
+  /**
+   * Show the bottom-left "Tutor help" launcher and its menu (Teacher V4, TV4-03). Omitted: not shown, so existing embeds are unchanged.
+   * The menu offers local actions (speed, explain again, next concept) and the host commands registered on `broker` (ADR 0145).
+   * `courseId`/`subjectId` never come from here: the host sets them on the broker.
+   */
+  tutorHelp?: { broker: CommandBroker };
   /** Optional scheduler makes the UI easy to host in apps with their own frame lifecycle. */
   environment?: PlayerEnvironment;
   /** Start with the transcript disclosure expanded. */
@@ -260,6 +268,7 @@ export class VessionPlayer {
   private lastClockMs = 0;
   private readonly interaction: InteractionController;
   private interactionFrame: PlaybackFrame | null = null;
+  private tutor: TutorHelp | null = null;
   private readonly models = new Map<number, CborValue>();
   private readonly pendingModels = new Set<number>();
   private readonly modelResolver: PlayerOptions['resolveModelAsset'];
@@ -438,6 +447,7 @@ export class VessionPlayer {
     this.stage.setAttribute('aria-label', 'Lesson board');
     this.root.append(this.stage);
     this.offerOpen = this.button('', 'Open optional example'); this.offerOpen.className = 'vp-offer vp-offer-open'; this.offerOpen.hidden = true;
+    this.offerOpen.append(this.globeIcon());
     this.offerClose = this.button('×', 'Close the example and return to the lesson'); this.offerClose.className = 'vp-offer vp-offer-close'; this.offerClose.hidden = true;
     this.offerContinue = this.button('Continue lesson', 'Continue the lesson where it stopped'); this.offerContinue.className = 'vp-offer vp-offer-continue'; this.offerContinue.hidden = true;
     this.offerBar = host.ownerDocument.createElement('div'); this.offerBar.className = 'vp-offer-bar'; this.offerBar.hidden = true;
@@ -730,8 +740,32 @@ export class VessionPlayer {
     this.resizeObserver?.observe(this.stage);
     if (!this.resizeObserver) win.addEventListener('resize', this.drawCurrent);
 
+    if (options.tutorHelp) this.tutor = this.createTutorHelp(options.tutorHelp.broker);
     this.draw(this.controller.frame(this.nowMs()));
     this.dispatch('ready', { lessonId: lesson.metadata.lessonId, revision: lesson.metadata.revision });
+  }
+
+  /** Wire the tutor menu to this player. The menu owns no clock; it calls the same public methods a host would. */
+  private createTutorHelp(broker: CommandBroker): TutorHelp {
+    const sceneStart = (delta: 0 | 1): number | null => {
+      const timeline = this.controller.timeline, here = timeline.locate(this.interactionFrame?.globalTick ?? 0);
+      return timeline.entries[here.entry.index + delta]?.startTick ?? null;
+    };
+    const context = (): CommandContext | null => {
+      const frame = this.interactionFrame, m = this.lesson.metadata;
+      if (this.destroyed || !frame) return null;
+      const audience = audienceOfSourceRefs(m.sourceRefs, m.classLevel);
+      return { lessonId: m.lessonId, revision: m.revision, sceneId: frame.sceneId, tick: Math.max(0, Math.round(frame.globalTick)), locale: m.locale, ...(audience ? { audience } : {}) };
+    };
+    return new TutorHelp({
+      doc: this.host.ownerDocument, stage: this.stage, broker,
+      status: () => this.controller.status, rate: () => this.controller.rate,
+      hasNextScene: () => sceneStart(1) !== null,
+      replayScene: async () => { const t = sceneStart(0); if (t !== null) await this.seekTo(t); },
+      nextScene: async () => { const t = sceneStart(1); if (t !== null) await this.seekTo(t); },
+      setRate: (rate) => this.setRate(rate), play: () => this.play(), pause: () => this.pause(), context,
+      blocked: () => ![PlayerStatus.READY, PlayerStatus.PLAYING, PlayerStatus.PAUSED, PlayerStatus.ENDED].some((s) => s === this.controller.status) || this.controller.offerActive,
+    });
   }
 
   /**
@@ -827,6 +861,7 @@ export class VessionPlayer {
     if (this.destroyed) return;
     this.destroyed = true;
     this.annotation?.destroy();
+    this.tutor?.destroy(); this.tutor = null;
     this.three.destroy();
     this.spatialControls.destroy();
     this.spatialMeshes.clear();
@@ -1588,13 +1623,24 @@ export class VessionPlayer {
     if (continueButton) continueButton.hidden = this.controller.status !== PlayerStatus.INTERACTION_PAUSED;
   }
 
+  /** A small globe drawn from plain SVG shapes: no icon font, no image file, no network. Decorative: the button carries the name. */
+  private globeIcon(): SVGSVGElement {
+    const ns = 'http://www.w3.org/2000/svg', doc = this.host.ownerDocument;
+    const svg = doc.createElementNS(ns, 'svg');
+    for (const [k, v] of Object.entries({ viewBox: '0 0 24 24', width: '24', height: '24', fill: 'none', stroke: 'currentColor', 'stroke-width': '2', 'stroke-linecap': 'round', 'aria-hidden': 'true', focusable: 'false' })) svg.setAttribute(k, v);
+    const circle = doc.createElementNS(ns, 'circle'); circle.setAttribute('cx', '12'); circle.setAttribute('cy', '12'); circle.setAttribute('r', '9');
+    const meridian = doc.createElementNS(ns, 'path'); meridian.setAttribute('d', 'M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18');
+    svg.append(circle, meridian);
+    return svg;
+  }
+
   /** Show, hide and label the optional-offer controls for this frame. Hidden unless a valid offer is open or its scene is playing. */
   private updateOffer(frame: PlaybackFrame): void {
     const active = this.controller.offerActive;
     const open = active ? null : this.controller.offerIn(frame);
     if (open) {
-      this.offerOpen.textContent = `${open.label} ↗`;
-      this.offerOpen.setAttribute('aria-label', `${open.label}. Optional; the lesson keeps playing if you ignore it.`);
+      this.offerOpen.title = open.label; // compact globe icon; the name is spoken from aria-label and shown as a tooltip
+      this.offerOpen.setAttribute('aria-label', `${open.label}: optional example. The lesson keeps playing if you ignore it.`);
       this.offerOpen.dataset.offerId = String(open.offerId);
     }
     this.offerOpen.hidden = !open;
@@ -2221,6 +2267,7 @@ export class VessionPlayer {
   }
 
   private updateControls(): void {
+    this.tutor?.update();
     const status = this.controller.status;
     const playing = status === PlayerStatus.PLAYING || status === PlayerStatus.BRANCH_PLAYING || status === PlayerStatus.BUFFERING;
     const waitingForActivity = status === PlayerStatus.INTERACTION_PAUSED && !this.controller.canResumeBranch;
@@ -2424,7 +2471,7 @@ export class VessionPlayer {
       @media(max-width:480px){.vp-simulation-variable{grid-template-columns:minmax(0,1fr) 5rem}.vp-simulation-variable span{grid-column:1/-1}}
       .vp-seek{flex:1 1 180px;min-width:140px;accent-color:#000}.vp-time{white-space:nowrap;font-variant-numeric:tabular-nums}.vp-status{display:block;margin-top:6px;min-height:1.5em}.vp-transcript{margin-top:8px}.vp-transcript-list{max-height:14rem;overflow:auto}.vp-transcript-list button{text-align:left;background:transparent;border:0;color:#000;text-decoration:underline;padding:4px}
       .vp-qpopup{position:relative}.vession-player .vp-assessment.vp-popup{position:absolute;inset:0;z-index:30;margin:0;display:flex;flex-direction:column;align-items:stretch;gap:0;padding:5%;box-sizing:border-box;background:rgba(15,23,42,.5);border-radius:inherit}.vp-popup .vp-question{flex:1 1 auto;min-height:0;display:block;width:100%;max-width:100%;overflow:auto;box-sizing:border-box;margin:0;padding:clamp(16px,3.5%,32px);border:0;border-radius:20px;background:#fff;color:#111;box-shadow:0 20px 60px rgba(15,23,42,.35)}.vp-popup .vp-question legend{float:left;width:100%;padding:0;margin:0 0 14px;font-size:clamp(1.05rem,2.4vw,1.5rem);font-weight:700;line-height:1.3}.vp-popup .vp-question legend+*{clear:both}.vp-popup .vp-question label{display:flex;align-items:center;gap:10px;margin:8px 0;padding:12px 14px;border:1.5px solid #e4e4e4;border-radius:12px;cursor:pointer}.vp-popup .vp-question label:hover{border-color:#9aa4b2}.vp-popup .vp-question label:has(input:checked){border-color:#1a56db;background:#eef3ff}.vp-popup .vp-question br{display:none}.vp-popup .vp-question button{margin:12px 8px 0 0;padding:8px 20px;border:0;border-radius:999px;background:#111;color:#fff;font-weight:600}.vp-popup .vp-question button:disabled{background:#c9ced6;color:#fff}.vp-popup .vp-question p{margin:10px 0 0}.vp-popup-close{position:absolute;top:calc(5% + 10px);right:calc(5% + 10px);z-index:2;width:44px;min-width:44px;height:44px;border:0;border-radius:50%;background:#f1f3f5;color:#111;font-size:1.4rem;line-height:1;cursor:pointer}@media(prefers-reduced-motion:no-preference){.vession-player .vp-assessment.vp-popup{animation:vp-pop .18s ease-out}@keyframes vp-pop{from{opacity:0}to{opacity:1}}}
-      .vession-player :focus-visible{outline:3px solid #0057b8;outline-offset:2px}.vp-offer-row{display:flex;align-items:center;justify-content:flex-end;gap:10px;min-height:46px;padding:3px 0}.vp-offer{min-height:40px;padding:8px 16px;border:0;border-radius:999px;background:#0b2a55;color:#fff;font:600 .9rem/1.2 system-ui,sans-serif;cursor:pointer;box-shadow:0 2px 10px rgba(15,23,42,.35)}.vp-offer[hidden],.vp-offer-bar[hidden],.vp-offer-time[hidden]{display:none}.vp-offer-open{max-width:100%}.vp-offer-close{width:44px;height:44px;padding:0;font-size:1.5rem}.vp-offer-continue{background:#1a56db}.vp-offer-bar{position:absolute;z-index:19;left:0;right:0;bottom:0;height:5px;background:#dbe3ef}.vp-offer-bar span{display:block;height:100%;background:#1a56db}.vp-offer-time{margin-right:auto;font:.8rem system-ui,sans-serif;color:#0b2a55}@media(max-width:600px){.vp-offer-open{font-size:.8rem;padding:6px 12px}}@media(max-width:600px){.vession-player{padding:10px}.vp-stage{height:50vh;min-height:280px}.vp-controls button{flex:1 1 auto}}
+      .vession-player :focus-visible{outline:3px solid #0057b8;outline-offset:2px}.vp-offer-row{display:flex;align-items:center;justify-content:flex-end;gap:10px;min-height:46px;padding:3px 0}.vp-offer{min-height:40px;padding:8px 16px;border:0;border-radius:999px;background:#0b2a55;color:#fff;font:600 .9rem/1.2 system-ui,sans-serif;cursor:pointer;box-shadow:0 2px 10px rgba(15,23,42,.35)}.vp-offer[hidden],.vp-offer-bar[hidden],.vp-offer-time[hidden]{display:none}.vp-offer-open{width:44px;height:44px;min-height:44px;padding:0;display:inline-grid;place-items:center;max-width:100%}.vp-offer-close{width:44px;height:44px;padding:0;font-size:1.5rem}.vp-offer-continue{background:#1a56db}.vp-offer-bar{position:absolute;z-index:19;left:0;right:0;bottom:0;height:5px;background:#dbe3ef}.vp-offer-bar span{display:block;height:100%;background:#1a56db}.vp-offer-time{margin-right:auto;font:.8rem system-ui,sans-serif;color:#0b2a55}@media(max-width:600px){.vession-player{padding:10px}.vp-stage{height:50vh;min-height:280px}.vp-controls button{flex:1 1 auto}}
       .vession-player{min-width:0}.vession-player button,.vession-player select,.vession-player input[type=number],.vession-player summary{min-height:44px;font:inherit}
       .vession-player button,.vession-player select,.vession-player input[type=number]{background:#fff;color:#000;border:1px solid #222;max-width:100%}
       .vession-player fieldset{min-width:0;max-width:100%}.vession-player legend,.vp-reading{overflow-wrap:anywhere}
@@ -2488,6 +2535,7 @@ export class VessionPlayer {
       @media(prefers-reduced-motion:reduce){.vp-pro *{transition:none!important}}.vp-reduced-motion *{transition:none!important}
       @media(forced-colors:active){.vession-player :focus-visible{outline-color:Highlight}.vp-geometry svg{color:CanvasText}}
     `;
+    style.textContent += TUTOR_CSS;
     return style;
   }
 

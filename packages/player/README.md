@@ -65,8 +65,97 @@ const disconnect = player.commands.setHandler(handler);
   with `code: 'OFFLINE' | 'PERMISSION_DENIED' | 'UNAVAILABLE'`. The broker checks the shape and size of every reply (64 KiB at most) and
   refuses anything else. Host errors are never shown to students, and replies are plain data: no HTML, script or navigation URL.
 - **Context:** `setHostContext({ courseId, subjectId })` supplies ids only your app may set. Lesson data cannot set them.
-- **Status:** the contract and broker are implemented and unit-tested. The student-facing menu, confirmations and the iframe/WebView
-  adapters belong to the TV4-03 player work, which is not yet built. Until then, nothing calls your handler.
+- **Status:** the contract, broker, Tutor help menu and the iframe and WebView adapters are implemented and unit-tested (see "Tutor help"
+  and "Host adapters" below). Not run on real devices, screen readers or a real host app.
+
+## Tutor help (opt-in)
+
+Pass `tutorHelp: true` to `createPlayer` (or `tutorHelp: { broker }` to `mountPlayer`) to show a **Tutor help** button at the bottom-left of
+the board. It is off by default, so existing embeds are unchanged. Opening it pauses a playing lesson; **Continue lesson** resumes it once.
+A lesson that was ready or paused stays that way. The button hides while a question, an interactive pause or an optional example holds the board.
+
+| Action | Where it comes from | Rule |
+|---|---|---|
+| Slow down / Go faster | Local: the player clock (0.75×, 1×, 1.25×, 1.5×, 2×) | Changes speed only, never the teaching. The chosen speed stays on Continue. |
+| Explain again | Local: seeks to the start of the current scene | Replays the same scene; it is not a new explanation. |
+| Next concept | Local: the next scene | Shown only if there is one. Never marks anything mastered. |
+| Call my tutor, Message my tutor, Ask a question, Next class, Report a problem, Bookmark this moment | Host: `CALL_TUTOR`, `NOTIFY_TUTOR`, `ASK_QUESTION`, `GET_NEXT_CLASS`, `REPORT_ISSUE`, `BOOKMARK` | Shown only if you registered the command **and** connected a handler. A side-effect command shows exactly what will be sent and waits for **Send**; "Sent" is shown only after your handler answered. One request at a time; **Cancel** aborts it. |
+
+Other built-in commands (practice sets, hints, lesson hand-over, scenarios by id) are accepted by the broker but are **not shown by this menu yet**:
+rendering questions, opening another lesson and starting a scenario from a host reply need more player work. A reply kind the menu cannot show is
+reported as such, never guessed. Host text is shown as plain text; schedules show subject and time, never a link.
+
+Optional examples: the top-right control is a compact globe icon (44×44 px) named from the lesson's offer label (for example "Show real-world
+application: optional example") with the same text as a tooltip. It exists only inside the authorised window and until the visit limit is used.
+
+```ts
+import { createPlayer } from '@vession/player/client';
+
+const player = createPlayer(container, { approvedOrigins: ['https://cdn.example.com'], tutorHelp: true });
+player.commands.registerCommands([{ command: 'NOTIFY_TUTOR', version: 1 }, { command: 'GET_NEXT_CLASS', version: 1 }]);
+const disconnect = player.commands.setHandler(async (request, signal) => mySchool.run(request, signal)); // you authenticate and authorise
+await player.load({ manifestUrl: 'https://cdn.example.com/lessons/eye/manifest.json' });
+// on unmount: disconnect(); player.destroy();
+```
+
+Request context (added by the player, never by the lesson text): `lessonId`, `revision`, `sceneId` (wire scene id), `tick` (0.1 s units, not
+milliseconds), `locale` and `audience` when the lesson carries one. `conceptId`, `problemId` and `topicId` are sent only when a lesson really
+provides them; today none does, so commands that need them are hidden. `courseId` and `subjectId` come only from `setHostContext`.
+
+## Host adapters
+
+An adapter is a `CommandHandler`. Use one when your player lives in an iframe or a native WebView. Neither adapter trusts the other side for identity.
+
+**Iframe (`@vession/player/host-iframe`).** The page that owns the iframe serves requests; the page inside the iframe forwards them.
+
+```ts
+// Inside the iframe (the player page)
+import { createIframeHandler } from '@vession/player/host-iframe';
+player.commands.setHandler(createIframeHandler({ targetOrigin: 'https://school.example' })); // never '*'
+
+// In the host page
+import { serveIframeCommands } from '@vession/player/host-iframe';
+const stop = serveIframeCommands({
+  frame: () => iframeEl.contentWindow, allowedOrigin: 'https://cdn.example.com',
+  handler: async (request, signal) => mySchool.run(request, signal), // authenticate the user and authorise each request here
+});
+// when the iframe is removed: stop();
+```
+
+Both sides check `event.origin` and `event.source` and ignore anything else; messages are tagged `vession.command/1`, bounded to 64 KiB, and
+correlated by request id. Cancel crosses the boundary. A thrown host error becomes a fixed `HOST_ERROR` reply: no message or stack is forwarded.
+
+**WebView (`@vession/player/host-webview`), for example Flutter `webview_flutter`.** One channel each way, JSON strings only.
+
+```ts
+import { installWebViewBridge } from '@vession/player/host-webview';
+// 'VessionHost' is the name of your JavaScriptChannel; the app listens on it.
+const bridge = installWebViewBridge({ postMessage: (json) => (window as any).VessionHost.postMessage(json) });
+player.commands.setHandler(bridge.handler);
+// on teardown: bridge.dispose(); player.destroy();
+```
+
+```dart
+// Flutter: receive requests, answer through the one fixed function. jsonEncode twice: the outer call makes a safe JavaScript string literal.
+controller.addJavaScriptChannel('VessionHost', onMessageReceived: (m) async {
+  final msg = jsonDecode(m.message) as Map<String, dynamic>;
+  if (msg['vession'] != 'vession.command/1' || msg['kind'] != 'request') return; // 'cancel': abort your work for msg['id']
+  final result = await mySchool.run(msg['payload']);                               // authenticate and authorise in the app
+  final reply = jsonEncode({'vession': 'vession.command/1', 'kind': 'reply', 'id': msg['id'], 'payload': result});
+  await controller.runJavaScript('window.vessionBridge.reply(${jsonEncode(reply)})');
+});
+```
+
+Also allow-list the URLs the WebView may open, and never inject tokens or secrets into the page. `window.vessionBridge` is installed once and
+cannot be replaced by page script. These snippets are examples, not a verified integration: no Flutter app was run.
+
+**Angular / React.** Create the player and set the handler in the mount hook; in the destroy or cleanup hook call the disconnect function and
+`player.destroy()`. Under React strict mode the effect runs twice: because `setHandler` replaces the handler and returns its own disconnect, a
+second mount does not duplicate it. In Angular, calling `setHandler` outside the zone is fine; run your service calls inside it.
+
+**Without a host.** Register nothing (or never connect a handler): the menu shows only the local actions. A lesson plays fully offline.
+**Errors** a host reply may carry: `OFFLINE`, `PERMISSION_DENIED`, `UNAVAILABLE`, `TIMEOUT` (set by the player), `HOST_ERROR` (anything thrown).
+**Idempotency:** the same `idempotencyKey` is reused when the student presses "Try again" for one action; deduplicate side effects on it.
 
 ## Web Component
 

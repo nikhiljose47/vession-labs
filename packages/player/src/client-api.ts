@@ -26,6 +26,11 @@ export interface ClientOptions {
   showAdvancedControls?: boolean;
   /** Show questions as a white rounded popup covering about 90% of the player. `{ closable: true }` adds a close button. Omitted: inline questions. */
   questionPopup?: boolean | { closable?: boolean };
+  /**
+   * Show the bottom-left "Tutor help" launcher (TV4-03): speed, explain again, next concept, plus the host commands you registered on
+   * `commands`. Omitted or false: not shown, so existing embeds are unchanged.
+   */
+  tutorHelp?: boolean;
   /** Used for byte-loaded lessons; downloaded manifest assets use the verified loader. */
   resolveAsset?: (id: number, signal: AbortSignal) => Promise<Uint8Array | null>;
   /** Host command broker settings (ADR 0145), e.g. `{ timeoutMs: 20000 }`. */

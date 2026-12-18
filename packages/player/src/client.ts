@@ -95,6 +95,7 @@ export function createPlayer(host: HTMLElement, options: ClientOptions): ClientH
           annotation: options.annotation,
           showAdvancedControls: advancedControls,
           questionPopup: options.questionPopup,
+          ...(options.tutorHelp ? { tutorHelp: { broker: commands } } : {}),
           resolveImageAsset: resolve, resolveAudioAsset: resolve, resolveModelAsset: resolve,
         });
         mount.addEventListener('ready', forward);

@@ -1,0 +1,234 @@
+{
+  "problemsVersion": 1,
+  "status": "original-draft-benchmarks",
+  "note": "These are original examples or the owner-supplied question restated. They are not attributed to NCERT or reviewed for release. Validate using actual recipe capability and repository schema.",
+  "problems": [
+    {
+      "problemId": "prob-100-dice",
+      "topicIds": [
+        "prob-prerequisites",
+        "prob-independence"
+      ],
+      "question": "Throw 100 independent fair six-faced dice. Find the probability that at least one shows 1.",
+      "assumptions": [
+        "fair dice",
+        "independent throws"
+      ],
+      "keyInsight": "Use the complement: no die shows 1.",
+      "steps": [
+        "P(no 1 on one die)=5/6",
+        "P(no 1 on all 100 dice)=(5/6)^100",
+        "P(at least one 1)=1-(5/6)^100"
+      ],
+      "expected": {
+        "exact": "1-(5/6)^100",
+        "complement": 1.2074673472413721e-8,
+        "decimal": 0.9999999879253265
+      },
+      "visuals": [
+        "prob-die",
+        "sample-space-grid (2 dice only)",
+        "prob-repeat-complement",
+        "prob-bars"
+      ],
+      "exploration": [
+        {
+          "n": 1,
+          "pAtLeastOne": 0.16666666666666663
+        },
+        {
+          "n": 2,
+          "pAtLeastOne": 0.30555555555555547
+        },
+        {
+          "n": 5,
+          "pAtLeastOne": 0.598122427983539
+        },
+        {
+          "n": 10,
+          "pAtLeastOne": 0.8384944171101543
+        },
+        {
+          "n": 100,
+          "pAtLeastOne": 0.9999999879253265
+        }
+      ],
+      "revision": 1,
+      "reviewState": "draft",
+      "provenance": "original-draft-benchmark (owner-supplied seed)",
+      "conceptIds": [
+        "prob-complement",
+        "prob-independent-repeat"
+      ],
+      "methodIds": [
+        "m-complement",
+        "m-independent-repeat"
+      ],
+      "knowns": [
+        "100 independent throws",
+        "fair six-faced dice",
+        "event: at least one 1"
+      ],
+      "expectedAnswers": [
+        "1-(5/6)^100"
+      ],
+      "variants": [
+        "n dice for other n",
+        "a different face",
+        "a biased die with stated probability"
+      ]
+    },
+    {
+      "problemId": "prob-two-dice",
+      "topicIds": [
+        "prob-prerequisites"
+      ],
+      "question": "Two independent fair dice are thrown. Find the probability of at least one 1.",
+      "keyInsight": "The double-one outcome belongs to both success groups; count it once.",
+      "expected": {
+        "sampleSpace": 36,
+        "success": 11,
+        "complement": 25,
+        "exact": "11/36"
+      },
+      "visuals": [
+        "sample-space-grid"
+      ],
+      "revision": 1,
+      "reviewState": "draft",
+      "provenance": "original-draft-benchmark (owner-supplied seed)",
+      "conceptIds": [
+        "prob-complement"
+      ],
+      "methodIds": [
+        "m-two-dice-grid",
+        "m-complement"
+      ],
+      "knowns": [
+        "two independent fair dice",
+        "36 equally likely cells"
+      ],
+      "expectedAnswers": [
+        "11/36"
+      ],
+      "variants": [
+        "at least one 6",
+        "sum is at least 10"
+      ]
+    },
+    {
+      "problemId": "prob-conditional-draw",
+      "topicIds": [
+        "prob-conditional",
+        "prob-multiplication"
+      ],
+      "question": "A bag contains 3 red and 2 blue balls. Draw two without replacement. Given the first is red, find the chance that the second is red; also find the chance both are red.",
+      "keyInsight": "The second draw uses four remaining balls with two red after a red first draw.",
+      "expected": {
+        "conditional": "1/2",
+        "joint": "3/10"
+      },
+      "visuals": [
+        "prob-tree"
+      ],
+      "revision": 1,
+      "reviewState": "draft",
+      "provenance": "original-draft-benchmark (owner-supplied seed)",
+      "conceptIds": [
+        "prob-conditional-event",
+        "prob-path-product"
+      ],
+      "methodIds": [
+        "m-conditional-tree"
+      ],
+      "knowns": [
+        "3 red and 2 blue",
+        "two draws without replacement"
+      ],
+      "expectedAnswers": [
+        "1/2",
+        "3/10"
+      ],
+      "variants": [
+        "other counts",
+        "with replacement (then independent)"
+      ]
+    },
+    {
+      "problemId": "prob-independent-at-least-one",
+      "topicIds": [
+        "prob-independence"
+      ],
+      "question": "Three independent fair coin tosses are made. Find the probability of at least one head.",
+      "keyInsight": "The only complementary outcome is TTT.",
+      "expected": {
+        "exact": "7/8"
+      },
+      "visuals": [
+        "prob-repeat-complement",
+        "prob-tree"
+      ],
+      "revision": 1,
+      "reviewState": "draft",
+      "provenance": "original-draft-benchmark (owner-supplied seed)",
+      "conceptIds": [
+        "prob-independent-repeat"
+      ],
+      "methodIds": [
+        "m-independent-repeat"
+      ],
+      "knowns": [
+        "three independent fair coin tosses"
+      ],
+      "expectedAnswers": [
+        "7/8"
+      ],
+      "variants": [
+        "n tosses",
+        "a biased coin"
+      ]
+    },
+    {
+      "problemId": "prob-machine-defect",
+      "topicIds": [
+        "prob-total",
+        "prob-bayes"
+      ],
+      "question": "Machine A produces 60% of items and machine B produces 40%. Their defect rates are 1% and 3% respectively. Find the overall chance of a defect and the probability a defective item came from B.",
+      "keyInsight": "Use total probability to normalize the joint probability for B and defective.",
+      "expected": {
+        "jointADefect": "3/500",
+        "jointBDefect": "3/250",
+        "totalDefect": "9/500",
+        "bGivenDefect": "2/3"
+      },
+      "visuals": [
+        "prob-tree",
+        "prob-bars"
+      ],
+      "revision": 1,
+      "reviewState": "draft",
+      "provenance": "original-draft-benchmark (owner-supplied seed)",
+      "conceptIds": [
+        "prob-total-law",
+        "prob-posterior"
+      ],
+      "methodIds": [
+        "m-total-probability",
+        "m-bayes"
+      ],
+      "knowns": [
+        "P(A)=60%, P(B)=40%",
+        "defect rates 1% and 3%"
+      ],
+      "expectedAnswers": [
+        "9/500",
+        "2/3"
+      ],
+      "variants": [
+        "three machines",
+        "different rates"
+      ]
+    }
+  ]
+}

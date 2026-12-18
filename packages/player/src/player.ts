@@ -160,7 +160,7 @@ export interface PlayerOptions {
    */
   questionPopup?: boolean | { closable?: boolean };
   /**
-   * Show the bottom-left "Tutor help" launcher and its menu (Teacher V4, TV4-03). Omitted: not shown, so existing embeds are unchanged.
+   * Show the bottom-right "Tutor help" launcher and its menu (Teacher V4, TV4-03). Omitted: not shown, so existing embeds are unchanged.
    * The menu offers local actions (speed, explain again, next concept) and the host commands registered on `broker` (ADR 0145).
    * `courseId`/`subjectId` never come from here: the host sets them on the broker.
    */

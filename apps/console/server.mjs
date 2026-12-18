@@ -22,6 +22,7 @@ import { decodeLessonStrict } from '../../packages/codec/dist/index.js';
 import { buildReviewRequest, buildRevisionPrompt, buildSpatialPrompt, spatialExample, validateSpatialImport, VARIANTS } from './spatial.mjs';
 import { gzipSync } from 'node:zlib';
 import { handleIntel } from './intel-mount.mjs';
+import { createDraft as curriculumDraft, markItem as curriculumMark, overview as curriculumOverview, readOutput as curriculumFile, saveItem as curriculumSave } from './curriculum-hub.mjs';
 import { handleDirected } from './directed-mount.mjs';
 import { convertImage, importIntoLesson } from '../../lessons/catalog/image-to-vession.mjs';
 import { acceptPlan, acceptedBrief, checkPlan, flowConfig, generationPrompt, intentErrors, planPrompt, repairPrompt, supported } from './flow.mjs';
@@ -59,7 +60,7 @@ const importMap = /<script type="importmap">([\s\S]*?)<\/script>/.exec(devHtml)?
 // Public site (apps/site): static shell + modules, deployable separately from this workspace. It shares the import map so the CSP hash matches.
 const siteHtml = readFileSync(join(ROOT, 'apps/site/index.html'), 'utf8').replace('__IMPORTMAP__', () => importMap);
 const SITE_ROUTE = /^\/(?:create(?:\/[a-z0-9-]{1,41}){0,2}(?:\/brief)?|for\/[a-z]{1,20})\/?$/;
-const SITE_FILE = /^\/apps\/site\/(?:site\.css|app\.js|purposes\.mjs|assist\.mjs|progress\.mjs|story\.mjs|scene3d\.mjs|journey\.js|film\.js|scenes\.mjs|expand\.mjs|diagrams\.mjs|science\.mjs|math\.mjs|pictures\.mjs|compose\.mjs|attach\.mjs|place\.mjs|layers\.mjs|promo\.mjs|rig2d\.mjs|motion\.mjs|assets2d\.mjs|sceneroute\.mjs|workspace\.mjs|quick\.js|explain\.js|teacher\.mjs|teacher-examples.mjs|teacher-config.mjs|teacher-flow.js|teacher-flow.mjs|teaching-request.mjs|teaching-policy.mjs|scenario.mjs|zip.mjs|coach-timing\.mjs|coach-art\.mjs|machine\.js|brief\.mjs|registry\.mjs|looks\.mjs|drafts\.mjs|create\.js|project\.mjs|storyboard\.mjs|recipes\.mjs|shots\.mjs|production\.mjs|shot-editor\.js|data\.mjs|land\.mjs|templates\.mjs|kits\.mjs|reuse\.js|art-vector\.mjs|library\.mjs|editor\.js|video\.js|generation\.js|player\.js|showcase\.js|ui\.js)$/;
+const SITE_FILE = /^\/apps\/site\/(?:site\.css|app\.js|purposes\.mjs|assist\.mjs|progress\.mjs|story\.mjs|scene3d\.mjs|journey\.js|film\.js|scenes\.mjs|expand\.mjs|diagrams\.mjs|science\.mjs|math\.mjs|pictures\.mjs|compose\.mjs|attach\.mjs|place\.mjs|layers\.mjs|promo\.mjs|rig2d\.mjs|motion\.mjs|assets2d\.mjs|sceneroute\.mjs|workspace\.mjs|quick\.js|explain\.js|teacher\.mjs|teacher-examples.mjs|teacher-config.mjs|teacher-flow.js|teacher-flow.mjs|prob.mjs|semantic.mjs|intelligence.mjs|curriculum.mjs|teaching-request.mjs|teaching-policy.mjs|scenario.mjs|zip.mjs|coach-timing\.mjs|coach-art\.mjs|machine\.js|brief\.mjs|registry\.mjs|looks\.mjs|drafts\.mjs|create\.js|project\.mjs|storyboard\.mjs|recipes\.mjs|shots\.mjs|production\.mjs|shot-editor\.js|data\.mjs|land\.mjs|templates\.mjs|kits\.mjs|reuse\.js|art-vector\.mjs|library\.mjs|editor\.js|video\.js|generation\.js|player\.js|showcase\.js|ui\.js)$/;
 const CSP = [
   "default-src 'none'", `script-src 'self' 'wasm-unsafe-eval' 'sha256-${createHash('sha256').update(importMap.replace(/\r\n?/g, '\n')).digest('base64')}'`,
   "style-src 'self' 'unsafe-inline'", "img-src 'self' data: blob:", "media-src 'self' blob:", "connect-src 'self' blob:", // blob: lets the 3D adapter read textures embedded in a verified model
@@ -631,7 +632,7 @@ function allowedStatic(pathname) {
   // Loaded only by lessons that declare physics (ADR 0120) or compressed models (ADR 0113).
   if (['/node_modules/@dimforge/rapier3d-deterministic-compat/dist/rapier.mjs', '/node_modules/meshoptimizer/meshopt_decoder.module.js'].includes(pathname)) return pathname.slice(1);
   if (/^\/node_modules\/three\/(?:build\/three\.(?:module|core)|examples\/jsm\/(?:environments\/RoomEnvironment|loaders\/(?:GLTFLoader|HDRLoader)|utils\/(?:BufferGeometryUtils|SkeletonUtils)|math\/SimplexNoise|postprocessing\/(?:EffectComposer|RenderPass|ShaderPass|MaskPass|Pass|GTAOPass|OutputPass)|shaders\/(?:CopyShader|GTAOShader|OutputShader|PoissonDenoiseShader)))\.js$/.test(pathname)) return pathname.slice(1); // optional GPU adapter (ADR 0065)
-  if (['/apps/console/console.js', '/apps/console/quality-ui.js', '/apps/console/brief-plan.js', '/apps/console/areas.js', '/apps/console/flow.js', '/apps/console/console.css', '/apps/console/about.js', '/apps/console/about.css', '/apps/console/dev/areas.js', '/apps/console/dev/brief-plan.js', '/apps/console/dev/console.css', '/apps/console/dev/console.js', '/apps/console/dev/quality-ui.js'].includes(pathname)) return pathname.slice(1);
+  if (['/apps/console/console.js', '/apps/console/quality-ui.js', '/apps/console/brief-plan.js', '/apps/console/areas.js', '/apps/console/flow.js', '/apps/console/curriculum.js', '/apps/console/console.css', '/apps/console/about.js', '/apps/console/about.css', '/apps/console/dev/areas.js', '/apps/console/dev/brief-plan.js', '/apps/console/dev/console.css', '/apps/console/dev/console.js', '/apps/console/dev/quality-ui.js'].includes(pathname)) return pathname.slice(1);
   if (/^\/apps\/console\/assets\/(?:0[1-8]-[a-z]+|09-engine-pipeline|10-performance-snapshot|11-roadmap)\.svg$/.test(pathname)) return pathname.slice(1);
   if (/^\/apps\/console\/prompt-kit\/(index\.json|0[1-3]-[A-Z-]+\.md|subjects\/[0-5][0-9]-[a-z-]+\.md)$/.test(pathname)) return pathname.slice(1);
   if (pathname === '/docs/external-authoring/authoring-reference.md') return pathname.slice(1);
@@ -718,6 +719,9 @@ const server = createServer(async (req, res) => {
     if (req.method === 'GET' && (pathname === '/showcase' || pathname.startsWith('/showcase/'))) return serveShowcase(req, res, pathname);
     if (req.method === 'GET' && (pathname === '/review' || pathname.startsWith('/review/'))) return serveShowcase(req, res, pathname, '/review', reviewFile, 'tools/creator/review.mjs');
     if (await handleIntel(req, res, url, { root: ROOT, token: TOKEN, tokenHeader: 'x-console-token', send, fail, readBody, authorised })) return;
+    if (req.method === 'GET' && pathname === '/curriculum') {
+      return send(res, 200, readFileSync(join(ROOT, 'apps/console/curriculum.html'), 'utf8').replace('__CONSOLE_TOKEN__', TOKEN), MIME['.html']);
+    }
     if (req.method === 'GET' && pathname === '/about') {
       return send(res, 200, aboutHtml.replace('__CONSOLE_TOKEN__', TOKEN), MIME['.html']);
     }
@@ -746,6 +750,11 @@ const server = createServer(async (req, res) => {
         try { const { findBlender } = await import('../../tools/assets/blender-render.mjs'); const p = findBlender(); return send(res, 200, { available: !!p, version: p ? (/Blender (\d+\.\d+)/.exec(p)?.[1] ?? 'installed') : null }); } catch { return send(res, 200, { available: false, version: null }); }
       }
       if (pathname === '/api/flow-config') return send(res, 200, flowConfig());
+      if (pathname === '/api/curriculum') return send(res, 200, curriculumOverview(ROOT));
+      if (pathname === '/api/curriculum/file') {
+        const f = curriculumFile(ROOT, String(q('manifestId') ?? ''), String(q('itemId') ?? ''), String(q('name') ?? ''));
+        return f ? send(res, 200, f.bytes, f.type) : fail(res, 404, 'not saved yet');
+      }
       if (pathname === '/api/about') return send(res, 200, aboutMeta());
       if (pathname === '/api/audio-status') {
         const ref = parseRef(q('ref'));
@@ -1004,6 +1013,18 @@ const server = createServer(async (req, res) => {
     if (pathname === '/api/flow') {
       const out = guidedFlow(body);
       return out.error ? fail(res, 400, out.error) : send(res, 200, out);
+    }
+    if (pathname.startsWith('/api/curriculum/')) { // local files only; nothing is approved, published or sent anywhere
+      try {
+        if (pathname === '/api/curriculum/draft') return send(res, 200, curriculumDraft(ROOT, String(body.manifestId ?? ''), String(body.itemId ?? '')));
+        if (pathname === '/api/curriculum/mark') return send(res, 200, curriculumMark(ROOT, { manifestId: String(body.manifestId ?? ''), itemId: String(body.itemId ?? ''), review: String(body.review ?? '') }));
+        if (pathname === '/api/curriculum/save') {
+          const ref = parseRef(body.ref), ves = ref && compiledOutput(ref, 'ves'), mf = ref && compiledOutput(ref, 'manifest');
+          if (!ves || !mf) return fail(res, 400, 'Compile the lesson first.');
+          return send(res, 200, curriculumSave(ROOT, { manifestId: String(body.manifestId ?? ''), itemId: String(body.itemId ?? ''), ves: readFileSync(ves), manifest: readFileSync(mf), intel: body.intel && typeof body.intel === 'object' ? body.intel : {}, requestId: body.requestId, durationTicks: body.durationTicks, optionalExamples: body.optionalExamples }));
+        }
+      } catch (e) { return fail(res, 400, String(e.message).split(ROOT).join('.')); }
+      return fail(res, 404, 'not found');
     }
     if (pathname === '/api/authoring-prompt') {
       // Nothing is sent anywhere: the prompt is built from local files and returned for the user to copy.

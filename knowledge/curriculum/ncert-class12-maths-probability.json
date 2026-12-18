@@ -1,0 +1,115 @@
+{
+  "manifestVersion": 1,
+  "manifestId": "ncert-c12-maths-probability",
+  "revision": 1,
+  "board": "NCERT",
+  "editionId": "edition-unverified",
+  "class": 12,
+  "subject": "mathematics",
+  "chapterId": "probability",
+  "title": "Probability",
+  "status": "draft-needs-owner-verification",
+  "orderType": "proposed-original-learning-order",
+  "sourceId": "ncert-class12-maths-probability",
+  "sourceIds": [
+    "ncert-class12-maths-probability"
+  ],
+  "note": "An ORIGINAL provisional teaching order. It is not the verified contents list of any NCERT edition. Until the owner confirms the edition, topics and order, nothing built from it may claim verified NCERT alignment.",
+  "topics": [
+    {
+      "order": 1,
+      "topicId": "prob-prerequisites",
+      "title": "Events, sample spaces and complements",
+      "objective": "Describe events, sample spaces and complements, and use the complement to count what is easier to count.",
+      "prerequisites": [],
+      "conceptIds": [
+        "prob-complement"
+      ],
+      "problemIds": [
+        "prob-100-dice",
+        "prob-two-dice"
+      ]
+    },
+    {
+      "order": 2,
+      "topicId": "prob-conditional",
+      "title": "Conditional probability",
+      "objective": "Find the probability of an event given that another has occurred, using the reduced sample space.",
+      "prerequisites": [
+        "prob-prerequisites"
+      ],
+      "conceptIds": [
+        "prob-conditional-event"
+      ],
+      "problemIds": [
+        "prob-conditional-draw"
+      ]
+    },
+    {
+      "order": 3,
+      "topicId": "prob-multiplication",
+      "title": "Multiplication rule and probability trees",
+      "objective": "Use the multiplication rule and a probability tree to find the probability of a sequence of events.",
+      "prerequisites": [
+        "prob-conditional"
+      ],
+      "conceptIds": [
+        "prob-path-product"
+      ],
+      "problemIds": [
+        "prob-conditional-draw"
+      ]
+    },
+    {
+      "order": 4,
+      "topicId": "prob-independence",
+      "title": "Independent events and repeated trials",
+      "objective": "Recognise independent events and use independent repetition with the complement for \"at least one\".",
+      "prerequisites": [
+        "prob-multiplication"
+      ],
+      "conceptIds": [
+        "prob-independent-repeat"
+      ],
+      "problemIds": [
+        "prob-100-dice",
+        "prob-independent-at-least-one"
+      ]
+    },
+    {
+      "order": 5,
+      "topicId": "prob-total",
+      "title": "Total probability",
+      "objective": "Combine the branches of a partition with the law of total probability.",
+      "prerequisites": [
+        "prob-multiplication"
+      ],
+      "conceptIds": [
+        "prob-total-law"
+      ],
+      "problemIds": [
+        "prob-machine-defect"
+      ]
+    },
+    {
+      "order": 6,
+      "topicId": "prob-bayes",
+      "title": "Bayes theorem",
+      "objective": "Reverse a conditional probability with Bayes theorem and interpret the result.",
+      "prerequisites": [
+        "prob-total"
+      ],
+      "conceptIds": [
+        "prob-posterior"
+      ],
+      "problemIds": [
+        "prob-machine-defect"
+      ]
+    }
+  ],
+  "editionDependentTopicsToCheck": [
+    "Random variables and probability distributions",
+    "Mean or other distribution properties"
+  ],
+  "rights": "Original planning metadata only; no textbook excerpts or illustrations."
+}

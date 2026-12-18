@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Vession Curriculum</title>
+<style>
+body{font:16px/1.55 system-ui,sans-serif;margin:0;color:#16181d;background:#fff}
+.wrap{max-width:1120px;margin:0 auto;padding:16px 20px 48px}
+header{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between;border-bottom:1px solid #e4e7ee;padding-bottom:10px}
+h1{font-size:1.4rem;margin:0}h2{font-size:1.15rem;margin:22px 0 6px}
+a{color:#1d4ed8}.muted{color:#5f6673;font-size:.9rem}
+button{font:inherit;padding:6px 12px;border:1px solid #cfd4dd;border-radius:8px;background:#fff;cursor:pointer}button.main{background:#1d4ed8;border-color:#1d4ed8;color:#fff}
+:focus-visible{outline:3px solid #f59e0b;outline-offset:2px}
+.warn{background:#fff7e6;border:1px solid #f5c26b;border-radius:8px;padding:8px 12px;font-size:.9rem;margin:10px 0}
+.err{color:#b00020}.ok{color:#146c2e}
+table{border-collapse:collapse;width:100%;font-size:.9rem}td,th{border-bottom:1px solid #e4e7ee;padding:6px 8px;text-align:left;vertical-align:top}
+.tag{display:inline-block;border:1px solid #cfd4dd;border-radius:99px;padding:0 10px;font-size:.8rem}
+.tag.stale{border-color:#b00020;color:#b00020}.tag.compiled{border-color:#146c2e;color:#146c2e}
+.grid{display:grid;gap:10px;grid-template-columns:repeat(auto-fill,minmax(min(260px,100%),1fr))}
+.card{border:1px solid #e4e7ee;border-radius:12px;padding:10px 14px}.card b{font-size:1.3rem;display:block}
+pre{white-space:pre-wrap;word-break:break-word;background:#f5f7fa;padding:10px;border-radius:8px;font-size:.85rem}
+.scroll{overflow-x:auto}
+</style></head>
+<body data-token="__CONSOLE_TOKEN__"><div class="wrap">
+<header><h1>Curriculum</h1><nav><a href="/">Console</a> · <a href="/create/explanation/teacher">Studio</a> · <a href="/about#log">Release log</a></nav></header>
+<p class="muted" id="status" role="status" aria-live="polite">Loading…</p>
+<div id="app"></div>
+</div><script type="module" src="/apps/console/curriculum.js"></script></body></html>

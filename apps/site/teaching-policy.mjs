@@ -169,6 +169,7 @@ export function resolveTeaching(request, capabilities = { interactive: true, cha
     sources: { mode: r.sources.mode, refs: r.sources.refs.map((s) => ({ ...s })) },
     presentation: { style, interactive, character, extras, extraKinds: p.extraKinds ?? [], aspect: p.aspect ?? 'wide', pace: p.pace ?? stage.pace, subtitles: p.subtitles ?? false },
     depth: { detail: p.detail ?? 'standard', difficulty: p.difficulty ?? 'standard', proficiency },
+    ...(capabilities.curriculum?.sem ? { semantic: capabilities.curriculum.sem } : {}),
     plan: [
       `OUTCOME: ${intent.outcome}`,
       `SEQUENCE (adapt to the task; not a ritual): ${intent.sequence}.`,
@@ -179,6 +180,7 @@ export function resolveTeaching(request, capabilities = { interactive: true, cha
       DEPTH_RULES.detail[p.detail ?? 'standard'], DEPTH_RULES.difficulty[p.difficulty ?? 'standard'],
       p.examGuidance ? `EXAM WORKING: follow this marking guidance from the teacher exactly; do not invent any other: ${p.examGuidance}` : 'Do not present working as an exam marking scheme.',
       STYLE_TOKENS[style].rule,
+      ...(capabilities.curriculum?.planLines ?? []),
       PLANNING_RULES.text,
       sourceRule,
       r.sources.refs.length ? `AUTHORISED SOURCES (ids only; cite by id in metadata.sourceRefs):\n${r.sources.refs.map((s) => `- ${s.id}: ${s.title} [${s.licence}; ${s.rights}]${s.excerpt ? `\n  Licensed excerpt: ${s.excerpt}` : ''}`).join('\n')}` : '',
@@ -190,6 +192,6 @@ export function resolveTeaching(request, capabilities = { interactive: true, cha
 /** What a lesson records about how it was made (authoring metadata, outside the wire; stored with the draft and the export record). */
 export function teachingRecordOf(resolved, requestId) {
   return { teachingRecordVersion: 1, requestId, policyVersion: resolved.policyVersion, policies: resolved.policies, rationale: resolved.rationale,
-    card: resolved.card, audience: resolved.audience, subject: resolved.subject, topic: resolved.topic,
+    card: resolved.card, ...(resolved.semantic ? { curriculum: { manifestId: resolved.semantic.manifestId, manifestRevision: resolved.semantic.manifestRevision, topicId: resolved.semantic.topicId, problemId: resolved.semantic.problemId, sourceStatus: resolved.semantic.sourceStatus, manifestStatus: resolved.semantic.manifestStatus, knowledgeUsed: resolved.semantic.knowledgeUsed } } : {}), audience: resolved.audience, subject: resolved.subject, topic: resolved.topic,
     sources: resolved.sources.refs.map((s) => Object.fromEntries(Object.entries(s).filter(([k]) => k !== 'excerpt'))), sourceMode: resolved.sources.mode, presentation: resolved.presentation, depth: resolved.depth };
 }

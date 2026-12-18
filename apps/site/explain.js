@@ -15,6 +15,9 @@ import { baseDigestOf, eligibleAnchors, mergeScenarios, scenarioBrief, scenarioR
 import { makeZip } from './zip.mjs';
 import { COACH_ART } from './coach-art.mjs';
 import { resolveTeaching } from './teaching-policy.mjs';
+import { lowerOfferReply } from './teacher.mjs';
+import { semanticOffersBrief } from './semantic.mjs';
+import { intelligenceRecord } from './intelligence.mjs';
 import { checkDraft, createFlowStore, summaryRows, toRequest } from './teacher-flow.mjs';
 import { viewTeacher } from './teacher-flow.js';
 
@@ -71,7 +74,7 @@ export function viewExplain({ announce, go }) {
   const flow = createFlowStore((() => { try { return window.sessionStorage; } catch { return null; } })(), store);
   const v4draft = v4 ? flow.loadDraft() : null, v4check = v4 ? checkDraft(v4draft) : null;
   if (v4 && !v4check.ok) { try { window.history.replaceState({}, '', `/create/explanation/teacher?step=${v4check.step ?? 'type'}`); } catch { /* the page still works */ } return viewTeacher({ go, announce }); }
-  const caps = { interactive: true, characters: characterChoices().map((c) => c.id).filter((c) => c !== 'photo'), scenarios: true };
+  const caps = { interactive: true, characters: characterChoices().map((c) => c.id).filter((c) => c !== 'photo'), scenarios: true, ...(v4draft?.curriculum ? { curriculum: v4draft.curriculum.context } : {}) };
   const v4res = v4 ? resolveTeaching(toRequest(v4draft), caps) : null;
   const v4brief = v4 && v4res.ok ? teacherBrief({ resolved: v4res.resolved, minutes: 4 }) : null;
   if (v4 && !v4brief) { try { window.history.replaceState({}, '', '/create/explanation/teacher?step=content'); } catch { /* ignore */ } return viewTeacher({ go, announce }); }
@@ -205,7 +208,7 @@ export function viewExplain({ announce, go }) {
       const obj = readReplyObject(text);
       if (!obj) { failed(['The reply has no complete JSON object. Paste the AI’s whole reply.'], null, hadPrevious); return; }
       if (!photoReady()) { failed(['Choose your portrait and confirm you have the right to use it, or pick another character.'], null, hadPrevious); return; }
-      const made = prepareCoachLesson(obj, { aspect: s.aspect, character: s.character, pace: s.pace, duration: s.duration, requestId: s.requestId, subtitles: s.subtitles, photo: s.photo, style: s.style ?? null, audience: s.audience ?? null });
+      const made = prepareCoachLesson(obj, { aspect: s.aspect, character: s.character, pace: s.pace, duration: s.duration, requestId: s.requestId, subtitles: s.subtitles, photo: s.photo, style: s.style ?? null, audience: s.audience ?? null, teachingIds: s.teachingIds ?? null, semantic: s.semantic ?? null, dependencyDigest: s.dependencyDigest ?? null, interactive: s.interactive ?? true });
       if (!made.ok) {
         const info = made.requiredTicks ? ` Required at this pace: ${fmt(made.requiredTicks)}.` : '';
         failed(made.errors, `Correct the lesson and send the whole reply again as plain JSON text in the chat (no PDF, file or attachment; one JSON object only). Keep the same requestId (${s.requestId}). Problems found:${info}\n${made.errors.map((e, i) => `${i + 1}. ${e}`).join('\n')}`, hadPrevious); return;
@@ -261,9 +264,18 @@ export function viewExplain({ announce, go }) {
         saveBytes(makeZip([{ name: 'lesson.ves', bytes: out.bytes }, { name: 'manifest.json', bytes: manifest }, { name: `assets/${sha}`, bytes }]), fileName(out.id, '-with-photo', 'zip'), 'application/zip');
       } catch (e) { status.append(bar(`Could not build the photo package: ${e.message}`, 'bad')); }
     };
+    const saveToCurriculum = async () => {
+      const c = v4draft.curriculum;
+      try {
+        const intel = intelligenceRecord({ made: main.made, settings: main.s, extra: { enrichment: { accepted: enh?.offers.length ?? 0, rejected: 0, unsupported: 0 } } });
+        const r = await api('/api/curriculum/save', { manifestId: c.manifestId, itemId: c.problemId ?? c.topicId, ref: out.ref, intel, requestId: main.s.requestId, durationTicks: out.coachInfo?.ticks ?? main.out.coachInfo?.ticks, optionalExamples: enh?.offers.length ?? 0 });
+        status.append(bar(`Saved to ${r.dir} (lesson.ves, manifest.json, lesson.meta.json, lesson.intel.json). It is marked compiled, unreviewed and draft.`, 'ok'));
+      } catch (e) { status.append(bar(`Could not save: ${e.message}`, 'bad')); }
+    };
     const buttons = [
       needsFiles ? h('button', { class: 'btn primary', type: 'button', onclick: downloadPackage }, 'Download lesson with photo assets (.zip)') : null,
       h('button', { class: needsFiles ? 'btn' : 'btn primary', type: 'button', onclick: () => saveBytes(current.bytes, fileName(current.id)) }, needsFiles ? 'Download .ves only (photo not included)' : (enh ? (v4 ? 'Download complete lesson (VES)' : 'Download .ves with examples') : (v4 ? 'Download main lesson (VES)' : 'Download .ves'))),
+      v4draft?.curriculum && main ? h('button', { class: 'btn', type: 'button', onclick: saveToCurriculum }, 'Save to curriculum folder') : null,
       enh && main ? h('button', { class: 'btn', type: 'button', onclick: () => saveBytes(main.out.bytes, fileName(main.out.id, '-main')) }, v4 ? 'Download main lesson only (VES)' : 'Download main-only .ves') : null,
       h('button', { class: 'btn', type: 'button', onclick: () => { reply.focus(); reply.select(); status.replaceChildren(bar('Paste a new reply, or edit your brief above and prepare new instructions.')); window.scrollTo(0, 0); } }, 'Change explanation')].filter(Boolean);
     result.append(
@@ -288,7 +300,9 @@ export function viewExplain({ announce, go }) {
     const prepareScenarios = async () => {
       sNote.textContent = 'Preparing…';
       try {
-        const brief = scenarioBrief({ made: main.made, settings: main.s, kind, baseRequestId: main.s.requestId, baseDigest: main.digest, audience: audience.value, topic: briefEl.value });
+        const brief = main.made.semantic
+          ? semanticOffersBrief({ requestId: scenarioRequestFor(main.digest, kind, main.s), baseRequestId: main.s.requestId, baseDigest: main.digest, eligible: anchors, mainSummary: main.made.lesson.scenes.map((s, i) => `Step ${i} (id "${s.id}"): ${s.title ?? ''}`).join('\n'), topic: briefEl.value, audience: audience.value })
+          : scenarioBrief({ made: main.made, settings: main.s, kind, baseRequestId: main.s.requestId, baseDigest: main.digest, audience: audience.value, topic: briefEl.value });
         const r = await api('/api/authoring-prompt', brief);
         sPrompt.value = r.text; const copied = await copy(r.text, 'Scenario instructions copied'); sPrompt.hidden = copied;
         sNote.textContent = `${copied ? 'Copied.' : 'Copy these instructions.'} Paste them into the same AI chat, then bring its whole scenario reply back below. (${Math.round(r.bytes / 1024)} KB)`;
@@ -298,13 +312,18 @@ export function viewExplain({ announce, go }) {
       const text = sReply.value.trim(); d.scenarioReply = sReply.value; save();
       if (!text) { sStatus.replaceChildren(bar('Paste the scenario reply first.', 'bad')); return; }
       const mine = gen;
-      const obj = readReplyObject(text);
+      let obj = readReplyObject(text);
       const rs = scenarioRequestFor(main.digest, kind, main.s);
       const keepMain = bar('The main lesson above is unchanged and still plays.', 'warn');
       const refuse = (errors, fix) => sStatus.replaceChildren(bar('This scenario reply could not be used. Nothing was added.', 'bad'), list(errors, 'All problems'), keepMain,
         h('textarea', { rows: '4', readonly: '', 'aria-label': 'Correction request', text: fix }), h('div', { class: 'row' }, h('button', { class: 'btn sm primary', type: 'button', onclick: () => copy(fix, 'Correction request copied') }, 'Copy correction request')));
       const fixText = (errors) => `Correct the scenario reply and send the whole reply again as plain JSON text in the chat (one JSON object only). Keep requestId ${rs}, baseRequestId ${main.s.requestId} and baseDigest ${main.digest}. Use only the supplied anchors. Problems found:\n${errors.map((e, i) => `${i + 1}. ${e}`).join('\n')}`;
       if (!obj) { refuse(['The reply has no complete JSON object.'], fixText(['The reply has no complete JSON object.'])); return; }
+      if (obj.coachContractVersion === 3) { // semantic offers: lowered locally to the scenario reply that the unchanged merge accepts
+        const low = lowerOfferReply(obj, { ...main.s, requestId: rs, scenarioKind: kind }, { eligible: anchors, requestId: main.s.requestId, baseDigest: main.digest });
+        if (low.errors.length) { refuse(low.errors, fixText(low.errors)); return; }
+        obj = low.scenarioReply;
+      }
       sStatus.replaceChildren(bar('Checking and merging the scenarios…'));
       const merged = mergeScenarios(obj, main.made, { ...main.s, requestId: rs, baseRequestId: main.s.requestId, baseDigest: main.digest, scenarioKind: kind });
       if (!merged.ok) { refuse(merged.errors, fixText(merged.errors)); return; }

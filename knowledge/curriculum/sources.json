@@ -1,0 +1,29 @@
+{
+  "sourcesVersion": 1,
+  "note": "Source registry. Revising or deleting a source never rewrites a published lesson: lessons keep the sourceId and revision they were built with.",
+  "sources": [
+    {
+      "sourceId": "ncert-class12-maths-probability",
+      "revision": 1,
+      "board": "NCERT",
+      "publisher": "NCERT",
+      "title": "Mathematics Class XII: Probability chapter",
+      "class": 12,
+      "subject": "mathematics",
+      "edition": null,
+      "year": null,
+      "language": "en",
+      "licence": "Reference only. No textbook text, exercises or illustrations are copied into any lesson.",
+      "rights": "verify-only",
+      "officialUrl": null,
+      "ownerReference": null,
+      "locator": {
+        "chapter": null,
+        "pages": null,
+        "exercise": null
+      },
+      "reviewStatus": "unverified",
+      "note": "Owner to confirm exact edition, topic coverage and order. No official exercise locator asserted."
+    }
+  ]
+}

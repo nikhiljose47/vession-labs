@@ -27,7 +27,7 @@ export interface ClientOptions {
   /** Show questions as a white rounded popup covering about 90% of the player. `{ closable: true }` adds a close button. Omitted: inline questions. */
   questionPopup?: boolean | { closable?: boolean };
   /**
-   * Show the bottom-left "Tutor help" launcher (TV4-03): speed, explain again, next concept, plus the host commands you registered on
+   * Show the bottom-right "Tutor help" launcher (TV4-03): speed, explain again, next concept, plus the host commands you registered on
    * `commands`. Omitted or false: not shown, so existing embeds are unchanged.
    */
   tutorHelp?: boolean;

@@ -7,6 +7,7 @@ import { COACH_ART, COACH_FRAME } from './coach-art.mjs';
 import { PACES, TICKS_PER_SECOND, applyAttention, fmt, lintCoach, parseEnvelope, planTiming, remapLesson, textOf, wordsOf } from './coach-timing.mjs';
 import { buildExample } from './teacher-examples.mjs';
 import { STYLE_TOKENS } from './teaching-policy.mjs';
+import { SEMANTIC_VERSION, dependencyDigestOf, lowerOffers, lowerSemantic, semanticExample, semanticRules } from './semantic.mjs';
 import { ENHANCEMENT_NOTES, audienceGuidance, defaultPresentation, findObjective, findPresentation, hash64, objectiveOfVariant } from './teacher-config.mjs';
 
 export { PACES, TICKS_PER_SECOND, fmt };
@@ -322,12 +323,19 @@ function coachScene(scene, ps, layout, character, opts = {}) {
  * Returns { ok, errors, warnings, notes, lesson, mainTicks, requiredTicks, requestedTicks }. Nothing is returned for compile unless `ok`.
  */
 export function prepareCoachLesson(reply, settings) {
-  const { aspect = 'wide', character = 'teacher', pace = 'normal', duration = { mode: 'auto' }, requestId, subtitles = false, photo = null, audience = null, style = null, teachingIds = null } = settings;
+  const { aspect = 'wide', character = 'teacher', pace = 'normal', duration = { mode: 'auto' }, requestId, subtitles = false, photo = null, audience = null, style = null, teachingIds = null, semantic = null, dependencyDigest = null, interactive = true } = settings;
   const fail = (errors, extra = {}) => ({ ok: false, errors, warnings: [], notes: [], lesson: null, ...extra });
   const fixed = ASPECTS[aspect] ?? ASPECTS.wide, who = character === 'none' ? null : character === 'photo' && photo ? 'photo' : (COACH_ART[character] ? character : 'teacher');
-  const env = parseEnvelope(reply, { requestId, fixed });
-  if (env.errors.length) return fail(env.errors);
   const layout = coachLayout(fixed[0], fixed[1], who ?? 'none'), notes = [];
+  // Semantic reply v3 (curriculum mode): meaning in, native layout out. It is lowered to the canonical V2 envelope here, then every existing check runs unchanged.
+  let src = reply, lowered = null;
+  if (reply?.coachContractVersion === SEMANTIC_VERSION) {
+    lowered = lowerSemantic(reply, { layout, view: fixed, settings: { requestId, dependencyDigest, style, interactive, semantic } });
+    if (lowered.errors.length) return fail(lowered.errors);
+    src = lowered.envelope;
+  }
+  const env = parseEnvelope(src, { requestId, fixed });
+  if (env.errors.length) return fail(env.errors);
   let plan; try { plan = planTiming(env.lesson, env.teaching, { pace, duration }, (text) => chunkCue(text, layout.bubble)); } catch (e) { return fail([e.message]); }
   if (plan.errors.length) return fail(plan.errors, { requiredTicks: plan.requiredTicks, requestedTicks: plan.requestedTicks });
   const timed = remapLesson(env.lesson, plan);
@@ -378,9 +386,15 @@ export function prepareCoachLesson(reply, settings) {
   if (lesson.metadata) { delete lesson.metadata.teachingIds; if (teachingIds) lesson.metadata.teachingIds = { ...teachingIds }; }
   const beatText = (scene, b) => { const adds = new Map(scene.events.filter((e) => e.op === 'ADD').map((e) => [e.id, e])); return (b.cue ? b.cue.chunks.map((k) => k.text).join(' ') : b.readingIds.map((id) => textOf(adds.get(id))).filter(Boolean).join(' | ')).slice(0, 240); };
   const timeline = plan.scenes.map((p, si) => ({ id: p.id, main: p.main, ticks: p.newDur, beats: p.beats.map((b) => ({ id: b.id, mode: b.mode, from: b.newFrom, transition: b.trans, hold: b.hold + b.extra, length: b.newLen, text: beatText(lesson.scenes[si], b) })) }));
-  const base = { timeline, notes, warnings: lint.warnings.map((w) => `${w} (approximate)`), mainTicks: plan.mainTicks, requiredTicks: plan.requiredTicks, requestedTicks: plan.requestedTicks };
+  const base = { semantic: lowered?.info ?? null, timeline, notes, warnings: lint.warnings.map((w) => `${w} (approximate)`), mainTicks: plan.mainTicks, requiredTicks: plan.requiredTicks, requestedTicks: plan.requestedTicks };
   if (lint.errors.length) return { ok: false, errors: lint.errors, lesson: null, ...base };
   return { ok: true, errors: [], lesson, ...base };
+}
+
+/** Optional second reply in semantic mode (v3 offers): lowered to the canonical scenario reply that mergeScenarios (scenario.mjs) already accepts. */
+export function lowerOfferReply(obj, settings, main) {
+  const fixed = ASPECTS[settings.aspect] ?? ASPECTS.wide, who = settings.character === 'none' ? 'none' : (COACH_ART[settings.character] ? settings.character : 'teacher');
+  return lowerOffers(obj, { layout: coachLayout(fixed[0], fixed[1], who), view: fixed, settings, main });
 }
 
 /** The compact example envelope for one format at the request's aspect and character (the real teaching canvas). */
@@ -456,7 +470,7 @@ export function teacherBrief({ format, variant = null, idea, audience = '', minu
 /** The request id of a Teacher V4 prompt: binds the resolved policy, audience, content, sources and presentation. */
 export function requestIdOfResolved(resolved, { duration = { mode: 'auto' }, photo = null } = {}) {
   const r = resolved;
-  return `rq-${hash64(JSON.stringify(['tv4', r.policyVersion, r.policies, r.card, r.audience, r.subject, r.topic, r.content, r.locale, r.sources, r.presentation, r.depth, duration, photo?.sha256 ?? null, ...(r.teachingIds ? [r.teachingIds] : [])]))}`;
+  return `rq-${hash64(JSON.stringify(['tv4', r.policyVersion, r.policies, r.card, r.audience, r.subject, r.topic, r.content, r.locale, r.sources, r.presentation, r.depth, duration, photo?.sha256 ?? null, ...(r.teachingIds ? [r.teachingIds] : []), ...(r.semantic ? [r.semantic.knowledgeUsed, r.semantic.expected, r.semantic.manifestRevision] : [])]))}`;
 }
 
 /**
@@ -466,7 +480,7 @@ export function requestIdOfResolved(resolved, { duration = { mode: 'auto' }, pho
  */
 function teacherBriefV4(resolved, { duration, minutes, photo }) {
   const r = resolved, pr = r.presentation, f = findFormat(r.format) ?? TEACHER_FORMATS[0];
-  const requestId = requestIdOfResolved(r, { duration, photo });
+  const requestId = requestIdOfResolved(r, { duration, photo }), dependencyDigest = r.semantic ? dependencyDigestOf(requestId, r.semantic) : null;
   const plan = [
     `TEACHING TASK: ${f.title}. Teach the request below for this audience.`,
     ...r.plan,
@@ -475,18 +489,19 @@ function teacherBriefV4(resolved, { duration, minutes, photo }) {
       : 'INTERACTIVITY: off. A passive lesson: no INTERACT events and no questions; answers are taught on the board.',
     ENHANCEMENT_NOTES.scenarios,
     `METADATA: set "locale" to "${r.locale}", "subject" to ${JSON.stringify(r.subject.slice(0, 60))} and "audience" to exactly ${JSON.stringify(r.audience)}; omit "classLevel". List the ids of the sources you relied on in "sourceRefs"${r.sources.refs.length ? ` (only: ${r.sources.refs.map((x) => x.id).join(', ')}, or "teacher-material")` : ' ("teacher-material")'}.`,
-    visualCoachRules({ aspect: pr.aspect, character: pr.character === 'photo' ? 'teacher' : pr.character, pace: pr.pace, duration, requestId, subtitles: pr.subtitles, styleRule: STYLE_RULE_OF(pr.style), style: pr.style }),
+    r.semantic ? semanticRules({ requestId, dependencyDigest, interactive: pr.interactive, aspect: pr.aspect, example: semanticExample({ requestId, dependencyDigest, interactive: pr.interactive }), sourceIds: r.semantic.sourceIds })
+      : visualCoachRules({ aspect: pr.aspect, character: pr.character === 'photo' ? 'teacher' : pr.character, pace: pr.pace, duration, requestId, subtitles: pr.subtitles, styleRule: STYLE_RULE_OF(pr.style), style: pr.style }),
   ].join('\n\n');
   return {
     title: r.topic.slice(0, 120), grade: r.audienceLabel, locale: r.locale, minutes: Number(minutes) || 4,
     objectives: r.content, chapter: r.content, plan, coach: true, requestId,
-    example: JSON.stringify(teacherExample(f.id, { aspect: pr.aspect, character: pr.character === 'photo' ? 'teacher' : pr.character, requestId, interactive: pr.interactive })),
+    example: JSON.stringify(r.semantic ? semanticExample({ requestId, dependencyDigest, interactive: pr.interactive }) : teacherExample(f.id, { aspect: pr.aspect, character: pr.character === 'photo' ? 'teacher' : pr.character, requestId, interactive: pr.interactive })),
     feedback: [
-      'ONE self-contained native lesson (schemaVersion 1) that needs no images, audio or 3D models, inside the coachContractVersion 2 envelope shown in the example.',
+      r.semantic ? 'ONE semantic reply (coachContractVersion 3) as shown in the example: meaning only, no coordinates, no lesson scenes.' : 'ONE self-contained native lesson (schemaVersion 1) that needs no images, audio or 3D models, inside the coachContractVersion 2 envelope shown in the example.',
       'Use only features marked IMPLEMENTED in the contract. Every number, label and coordinate must be mathematically correct.',
       'Reply in the chat as plain JSON text. Do NOT create a PDF, file, document, canvas, artifact or attachment. Reply with ONE complete JSON object only: no prose, no code fence, no HTML, no scripts, no SVG and no external URLs.',
     ].join('\n'),
     /** Settings for prepareCoachLesson: the same values the prompt promised. */
-    settings: { aspect: pr.aspect, character: pr.character, pace: pr.pace, duration, requestId, subtitles: pr.subtitles, photo, audience: r.audience, interactive: pr.interactive, style: pr.style, teachingIds: r.teachingIds ?? null },
+    settings: { aspect: pr.aspect, character: pr.character, pace: pr.pace, duration, requestId, subtitles: pr.subtitles, photo, audience: r.audience, interactive: pr.interactive, style: pr.style, teachingIds: r.teachingIds ?? null, ...(r.semantic ? { semantic: r.semantic, dependencyDigest } : {}) },
   };
 }

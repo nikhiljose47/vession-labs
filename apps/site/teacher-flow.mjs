@@ -46,13 +46,20 @@ export function stepLabel(path, step) {
 }
 
 export const emptyDraft = () => ({ flowVersion: FLOW_VERSION, card: null, path: null, aud: { kind: null, class: 10, year: '', discipline: '', other: 'postgraduate', proficiency: 'beginner' },
-  subject: '', topic: '', content: '', locale: 'en-IN', style: null, interactive: null, character: null, extras: null, advanced: { pace: '', detail: '', difficulty: '', examGuidance: '' }, updatedAt: 0 });
+  subject: '', topic: '', content: '', locale: 'en-IN', style: null, interactive: null, character: null, extras: null, advanced: { pace: '', detail: '', difficulty: '', examGuidance: '' }, curriculum: null, updatedAt: 0 });
 export const emptyPrefs = () => ({ style: null, interactive: null, character: null, extras: null });
 
 const isObj = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
 const str = (v, max) => (typeof v === 'string' ? v.slice(0, max) : '');
 const oneOf = (v, list) => (list.includes(v) ? v : null);
 /** Read untrusted stored data into a safe draft. Unknown fields are dropped; nothing the teacher typed is truncated except past the hard limit. */
+const CID = /^[A-Za-z0-9][A-Za-z0-9._:-]{0,63}$/;
+/** The curriculum item a draft was prefilled from (Console Curriculum workspace). Ids are author/curriculum supplied, never AI supplied. Bounded; the context only feeds the prompt and local checks. */
+function sanitizeCurriculum(c) {
+  if (!isObj(c) || !CID.test(c.manifestId ?? '') || !CID.test(c.topicId ?? '') || !isObj(c.context) || !isObj(c.context.sem) || !Array.isArray(c.context.planLines)) return null;
+  return { manifestId: c.manifestId, topicId: c.topicId, problemId: CID.test(c.problemId ?? '') ? c.problemId : null, conceptId: CID.test(c.conceptId ?? '') ? c.conceptId : null, source: isObj(c.source) ? c.source : null,
+    context: { sem: c.context.sem, planLines: c.context.planLines.slice(0, 20).map((l) => String(l).slice(0, 1500)) } };
+}
 export function sanitizeDraft(x) {
   const d = emptyDraft();
   if (!isObj(x)) return d;
@@ -73,6 +80,7 @@ export function sanitizeDraft(x) {
     d.advanced.pace = oneOf(x.advanced.pace, ['', 'slow', 'normal', 'fast']) ?? ''; d.advanced.detail = oneOf(x.advanced.detail, ['', 'less', 'standard', 'more']) ?? '';
     d.advanced.difficulty = oneOf(x.advanced.difficulty, ['', 'easier', 'standard', 'harder']) ?? ''; d.advanced.examGuidance = str(x.advanced.examGuidance, LIMITS.examGuidance);
   }
+  d.curriculum = sanitizeCurriculum(x.curriculum);
   d.updatedAt = Number(x.updatedAt) || 0;
   return d;
 }
@@ -160,7 +168,7 @@ export function toRequest(d) {
   for (const k of ['pace', 'detail', 'difficulty']) if (d.advanced[k]) preferences[k] = d.advanced[k];
   if (d.advanced.examGuidance.trim()) preferences.examGuidance = d.advanced.examGuidance.trim();
   return { teachingRequestVersion: 1, card: d.card, audience: audienceOfDraft(d), subject: d.subject.trim(), topic: topicOf(d), content: d.content, locale: d.locale,
-    sources: { mode: 'supplied-only', refs: [] }, preferences };
+    sources: d.curriculum?.source ? { mode: 'authorised-reference', refs: [d.curriculum.source] } : { mode: 'supplied-only', refs: [] }, ...(d.curriculum ? { teachingIds: { topicId: d.curriculum.topicId, ...(d.curriculum.problemId ? { problemId: d.curriculum.problemId } : {}), ...(d.curriculum.conceptId ? { conceptId: d.curriculum.conceptId } : {}) } } : {}), preferences };
 }
 /** Validate the whole draft as a request. Returns plain sentences. */
 export function checkDraft(d) {

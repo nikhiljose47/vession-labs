@@ -4,7 +4,8 @@ import { cwd } from 'node:process';
 import { describe, expect, it } from 'vitest';
 import { checkTeachingRequest, migrateV3Draft, parseAudienceText } from '../teaching-request.mjs';
 import { POLICY_VERSION, resolveTeaching, teachingRecordOf } from '../teaching-policy.mjs';
-import { prepareCoachLesson, teacherBrief, teacherExample } from '../teacher.mjs';
+import { chunkCue, COACH_CHROME, prepareCoachLesson, teacherBrief, teacherExample } from '../teacher.mjs';
+import { scenarioBrief } from '../scenario.mjs';
 import { buildAuthoringPrompt } from '../../console/quality.mjs';
 
 const eye = (o = {}) => ({ teachingRequestVersion: 1, card: 'problem', audience: { audienceVersion: 1, stage: 'school', class: 11 }, subject: 'Physics', topic: 'Correcting hypermetropia',
@@ -47,14 +48,14 @@ describe('policy resolver', () => {
     expect(a).toEqual(b);
     expect(a.resolved.policyVersion).toBe(POLICY_VERSION);
     expect(a.resolved.policies.map((p) => p.id)).toEqual(['intent.problem', 'method.physics', 'stage.senior-secondary', 'style.whiteboard', 'planning.core']);
-    expect(a.resolved.classLevel).toBe(11);
+    expect(a.resolved.legacyClassLevel).toBe(11);
   });
   it('treats engineering as a first-class audience', () => {
     const r = resolveTeaching(beam()).resolved;
     expect(r.policies.map((p) => p.id)).toContain('method.structures');
     expect(r.policies.map((p) => p.id)).toContain('stage.engineering');
     expect(r.presentation.character).toBe('none');
-    expect(r.classLevel).toBe(102);
+    expect(r.legacyClassLevel).toBe(102);
     expect(r.plan.join('\n')).toMatch(/free-body diagram/);
   });
   it('lets valid teacher overrides win and downgrades what the product cannot do', () => {
@@ -102,5 +103,62 @@ describe('V4 brief', () => {
     expect(made.lesson.metadata.audience).toEqual(resolved.audience);
     expect(made.lesson.metadata.classLevel).toBeUndefined();
     expect(made.lesson.metadata.sourceRefs.some((r) => r.startsWith('vession:audience/'))).toBe(false);
+  });
+});
+
+describe('presentation style in the Visual Coach chrome', () => {
+  const made = (style, character = 'teacher') => {
+    const resolved = resolveTeaching(eye({ preferences: { style, character } })).resolved, brief = teacherBrief({ resolved });
+    const out = prepareCoachLesson(teacherExample('problem', { aspect: 'wide', character, requestId: brief.requestId }), brief.settings);
+    expect(out.ok).toBe(true);
+    return { brief, events: out.lesson.scenes.flatMap((s) => s.events) };
+  };
+  const byId = (events, id) => events.find((e) => e.op === 'ADD' && e.id === id);
+  it('whiteboard: outlined banner, black ink, outline-only focus marker', () => {
+    const { brief, events } = made('whiteboard');
+    expect(byId(events, 'vc-banner').style).toMatchObject({ fill: '#FFFFFF', color: '#111111' });
+    expect(byId(events, 'vc-banner-text').style.color).toBe('#111111');
+    const mark = events.find((e) => e.op === 'ADD' && e.id.startsWith('vc-mark-'));
+    if (mark) expect(mark.style).toMatchObject({ fill: null, color: '#111111' });
+    expect(brief.plan).toMatch(/outlined black-on-white title banner/);
+    expect(brief.plan).not.toMatch(/a blue title banner/);
+  });
+  it('coloured keeps the V3 look, and so does a request with no style', () => {
+    expect(byId(made('coloured').events, 'vc-banner').style).toMatchObject(COACH_CHROME.coloured.banner);
+    const env = teacherExample('problem', { aspect: 'wide', character: 'teacher', requestId: 'rq-x' });
+    const v3 = prepareCoachLesson(env, { aspect: 'wide', character: 'teacher', requestId: 'rq-x' });
+    expect(v3.lesson.scenes[0].events.find((e) => e.id === 'vc-banner').style.fill).toBe('#114C80');
+  });
+  it('whiteboard note panel (no character) is dashed black, not blue', () => {
+    const resolved = resolveTeaching(beam()).resolved, brief = teacherBrief({ resolved });
+    const out = prepareCoachLesson(teacherExample('problem', { aspect: 'wide', character: 'none', requestId: brief.requestId }), brief.settings);
+    expect(out.lesson.scenes[0].events.find((e) => e.id === 'vc-bubble').style).toMatchObject({ color: '#111111', dash: [10, 6] });
+  });
+  it('optional examples inherit the style of the main lesson', () => {
+    const resolved = resolveTeaching(eye()).resolved, brief = teacherBrief({ resolved });
+    const main = prepareCoachLesson(teacherExample('problem', { aspect: 'wide', character: 'teacher', requestId: brief.requestId }), brief.settings);
+    const sb = scenarioBrief({ made: main, settings: brief.settings, baseRequestId: brief.requestId, baseDigest: 'md-0', topic: 'eye' });
+    expect(sb.plan).toMatch(/STYLE: whiteboard/);
+  });
+});
+
+describe('speech bubble chunking', () => {
+  it('never leaves one or two words alone in a bubble', () => {
+    const b = { x: 0, y: 0, w: 380, h: 140, size: 22, lines: 3 };
+    const text = 'Place a convex lens before the eye to provide the additional convergence needed for clear near vision and comfortable reading at the usual distance.';
+    const chunks = chunkCue(text, b);
+    expect(chunks.join(' ')).toBe(text);
+    for (const c of chunks) expect(c.split(' ').length).toBeGreaterThanOrEqual(3);
+  });
+});
+
+describe('legacy audience codes are compatibility only', () => {
+  it('teaching decisions follow the descriptor, not the wire code', () => {
+    // Same legacy code 102 for two different degree audiences: the resolver still picks different methods.
+    const civil = resolveTeaching(beam()).resolved;
+    const maths = resolveTeaching(beam({ audience: { audienceVersion: 1, stage: 'undergraduate', year: 2, discipline: 'mathematics' }, subject: 'Linear algebra', topic: 'Eigenvalues', content: 'Find the eigenvalues of [[2,1],[1,2]].' })).resolved;
+    expect(civil.legacyClassLevel).toBe(maths.legacyClassLevel);
+    expect(civil.policies.map((p) => p.id)).toContain('stage.engineering');
+    expect(maths.policies.map((p) => p.id)).not.toContain('stage.engineering');
   });
 });

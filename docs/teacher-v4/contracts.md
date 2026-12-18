@@ -75,9 +75,12 @@ const disconnect = player.commands.setHandler(async (request, signal) => myServi
 ```
 
 ## 5. Presentation contract (Player ↔ core)
-- **Style tokens:** `STYLE_TOKENS` in `teaching-policy.mjs`. Whiteboard: ink `#111111`, white board, focus by outline. Coloured: restrained
-  semantic colours, amber marker. The prompt follows the chosen style now. Theming the Visual Coach chrome (banner, bubble, marker) is
-  core work that is still owed (§7); until it lands, do not advertise the visual difference.
+- **Style tokens:** `STYLE_TOKENS` in `teaching-policy.mjs`; the chrome palettes are `COACH_CHROME` in `teacher.mjs` (implemented). Whiteboard
+  (default): outlined black-on-white banner, white bubble, dashed note panel, black outline focus marker. Coloured: navy banner, amber
+  marker (the V3 look). `brief.settings.style` carries the choice to `prepareCoachLesson` and to optional examples. Studio may show the
+  style choice; the difference is real in compiled lessons.
+- **Audience codes:** `classLevel` above 12 is a compatibility code only. Read the descriptor; never branch on the number.
+- **Optional examples and old players:** a lesson with OFFERs needs a player from ADR 0144 on; older runtimes refuse it (fail closed).
 - **Coordinates:** Visual Coach V2 fixed views (1280×720 wide, 720×1280 portrait) and regions from `coachLayout`. Do not CSS-transform
   authored content. A presenter overlay may use only the regions `coachLayout` reserves.
 - **Teaching beats:** the authoring-only beat map is stripped before compile. The player must not depend on it. Presenter timing comes
@@ -88,10 +91,12 @@ Explicit learner action only; no inferred boredom. Speed is not simplification, 
 Show only actions that can run now. No credentials, student records or raw chapter text in requests or prompts. No HTML or URL from a
 reply is ever rendered as markup or opened. Old players and lessons keep working. Report actual checks: PASS, FAIL or NOT RUN.
 
-## 7. Owed by core after approval (not in this commit)
-1. Render the supplied hypermetropia lesson as it stands, then rebuild it through V4 with corrected geometry (TV4-01 §5 reference values).
-2. The static beam benchmark (reactions, FBD, equilibrium, SFD/BMD, units, assumptions, check), with original visuals and a source record.
-3. A real AI main reply and second reply on the V4 prompt through the configured Claude CLI. Doctor currently reports no provider configured.
-4. Style theming of the Visual Coach chrome (whiteboard and coloured) in `applyVisualCoach`.
-5. Knowledge entries (methods, common errors, verified problems) with provenance beyond the policy tables, through the existing Intelligence review gates.
-6. Final integration, release gate and review of real lessons.
+## 7. Core status after approval (2026-12-18)
+1. Hypermetropia: the supplied V3 lesson rendered as is (440 s; repeated derivation, orphan bubble word, chapter is Class 10 not 11), then
+   rebuilt through V4 by a real AI reply (125 s, Class 10, whiteboard). Done; a person's review NOT RUN.
+2. Beam benchmark (UG year 2 civil): reactions, FBD, equilibrium, check, SFD and BMD to scale, 186 s, no character. Done; review NOT RUN.
+3. Real AI main and second reply through the Claude CLI (`local/caretaker.json`, command `claude` resolved from PATH). Done.
+4. Whiteboard and coloured chrome. Done (`COACH_CHROME`).
+5. Two knowledge drafts in `knowledge/drafts/tv4-benchmarks.json`, valid and complete, `reviewState: draft`. Approval is a person's.
+6. Integration: `npm run check`, `pack:client`. See the release log for results.
+Known, out of scope: the video exporter burns captions into the picture even for `vession:captions=off` lessons (the player honours it).

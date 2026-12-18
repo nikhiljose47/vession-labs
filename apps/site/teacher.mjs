@@ -82,6 +82,20 @@ export const PHOTO_LIMITS = Object.freeze({ maxBytes: 6_000_000, maxSide: 4096, 
 // Regions per scene, none overlapping: title, content (the AI's drawing), bubble (or note) and character. With no character the note sits under the
 // title and the content takes the rest of the width; there is no empty left or bottom space.
 const C = Object.freeze({ blue: '#114C80', ink: '#17283B', amber: '#F5C65A', amberLine: '#D9A33D', white: '#FFFFFF', note: '#EEF4FA' });
+/**
+ * Visual Coach chrome per presentation style (STYLE_TOKENS in teaching-policy.mjs). `coloured` is the V2/V3 look and stays the default when no
+ * style is given (old requests compile to the same lesson). `whiteboard`: near-black ink on white, the banner is an outlined box, the note
+ * is dashed, and the focus marker is an outline with no fill, so focus never depends on colour.
+ */
+export const COACH_CHROME = Object.freeze({
+  coloured: Object.freeze({ banner: { fill: C.blue, color: C.blue, width: 1 }, bannerText: C.white, text: C.ink,
+    bubble: { fill: C.white, color: C.ink, width: 3 }, note: { fill: C.note, color: C.blue, width: 2 },
+    mark: { fill: C.amber, color: C.amberLine, width: 2 }, words: 'a blue title banner showing the scene "title", amber focus markers' }),
+  whiteboard: Object.freeze({ banner: { fill: '#FFFFFF', color: '#111111', width: 3 }, bannerText: '#111111', text: '#111111',
+    bubble: { fill: '#FFFFFF', color: '#111111', width: 3 }, note: { fill: '#FFFFFF', color: '#111111', width: 2, dash: [10, 6] },
+    mark: { fill: null, color: '#111111', width: 4 }, words: 'an outlined black-on-white title banner showing the scene "title", black outline focus markers' }),
+});
+const chromeOf = (style) => COACH_CHROME[style] ?? COACH_CHROME.coloured;
 const L = (v) => Math.round(v);
 const bubbleH = (size, lines) => 28 + lines * Math.round(size * 1.28);
 const [FW, FH] = COACH_FRAME;
@@ -154,7 +168,18 @@ export function chunkCue(text, b) {
     if (fitsBubble(sentence, b)) { units.push(sentence); continue; }
     for (const clause of sentence.split(/(?<=[,;:—–])\s+/)) {
       if (fitsBubble(clause, b)) { units.push(clause); continue; }
-      let cur = ''; for (const word of clause.split(' ')) { const next = cur ? `${cur} ${word}` : word; if (fitsBubble(next, b) || !cur) cur = next; else { units.push(cur); cur = word; } } if (cur) units.push(cur);
+      const pieces = []; let cur = '';
+      for (const word of clause.split(' ')) { const next = cur ? `${cur} ${word}` : word; if (fitsBubble(next, b) || !cur) cur = next; else { pieces.push(cur); cur = word; } }
+      if (cur) pieces.push(cur);
+      // No orphan: a greedy split can leave one or two words alone in the bubble ("vision."); move words back until the last piece has three.
+      while (pieces.length > 1) {
+        const last = pieces[pieces.length - 1].split(' '), prev = pieces[pieces.length - 2].split(' ');
+        if (last.length >= 3 || prev.length <= 3) break;
+        const moved = [prev.pop(), ...last].join(' ');
+        if (!fitsBubble(moved, b)) break;
+        pieces[pieces.length - 2] = prev.join(' '); pieces[pieces.length - 1] = moved;
+      }
+      units.push(...pieces);
     }
   }
   const chunks = []; let cur = '';
@@ -177,11 +202,11 @@ const textAdd = (id, x, y, text, size, o = {}) => ({ tick: o.tick ?? 0, op: 'ADD
   style: { color: o.color ?? C.ink, fontSize: [1, size], ...(o.bold ? { extended: { fontWeight: 700 } } : {}) } });
 
 /** The bubble (with a tail aligned to the transformed mouth anchor) or, with no character, a plain note panel. */
-function bubbleFrame(layout, tick, b = layout.bubble) {
-  if (!layout.char) return { tick, op: 'ADD', id: 'vc-bubble', kind: 'path', layer: 200, geom: [bubblePath(b, null)], style: { fill: C.note, color: C.blue, width: 2, extended: { lineJoin: 1, alt: 'Teaching note' } } };
+function bubbleFrame(layout, tick, b = layout.bubble, P = chromeOf()) {
+  if (!layout.char) return { tick, op: 'ADD', id: 'vc-bubble', kind: 'path', layer: 200, geom: [bubblePath(b, null)], style: { ...P.note, extended: { lineJoin: 1, alt: 'Teaching note' } } };
   const m = (COACH_ART[layout.character] ?? COACH_ART.teacher).mouth, s = layout.s, top = layout.char.base - layout.char.h, X = (v) => layout.char.x + v * s, Y = (v) => top + v * s;
   const tip = (layout.portrait ? [X(m[0] + 64), Y(m[1] - 4)] : [X(m[0]), Y(24)]).map(L); // portrait: beside the face; wide: down to the top of the head, in line with the mouth
-  return { tick, op: 'ADD', id: 'vc-bubble', kind: 'path', layer: 200, geom: [bubblePath(b, tip, layout.portrait ? 'left' : 'bottom')], style: { fill: C.white, color: C.ink, width: 3, extended: { lineJoin: 1, alt: 'Speech bubble' } } };
+  return { tick, op: 'ADD', id: 'vc-bubble', kind: 'path', layer: 200, geom: [bubblePath(b, tip, layout.portrait ? 'left' : 'bottom')], style: { ...P.bubble, extended: { lineJoin: 1, alt: 'Speech bubble' } } };
 }
 
 // ---- highlight markers -------------------------------------------------------------------------------------------
@@ -246,14 +271,14 @@ function photoAdd(layout, photo, tick) {
 
 /** Add title, character, bubble, markers and NARRATE to a retimed scene. `ps` is the scene's timing plan. */
 function coachScene(scene, ps, layout, character, opts = {}) {
-  const baked = !opts.subtitles; // subtitles On: the player's captions carry the words, so no speech bubble text is drawn on the board
+  const P = chromeOf(opts.style), baked = !opts.subtitles; // subtitles On: the player's captions carry the words, so no speech bubble text is drawn on the board
   const front = [], extra = [];
   const t = layout.title, title = String(scene.title ?? '').trim();
   if (title) {
     let size = t.size; while (size > 20 && textWidth(title, size, true) > t.w - 40) size -= 2;
     if (textWidth(title, size, true) > t.w - 40) throw new Error(`Scene ${ps.id}: the title "${title.slice(0, 40)}" is too long for the banner. Shorten it.`);
-    front.push({ tick: 0, op: 'ADD', id: 'vc-banner', kind: 'rect', layer: 200, geom: [t.x, t.y, t.w, t.h, L(t.h / 2)], style: { fill: C.blue, color: C.blue, width: 1 } },
-      textAdd('vc-banner-text', t.x + t.w / 2, t.y + t.h * 0.68, title, size, { anchor: 1, color: C.white, bold: true, layer: 205 }));
+    front.push({ tick: 0, op: 'ADD', id: 'vc-banner', kind: 'rect', layer: 200, geom: [t.x, t.y, t.w, t.h, L(t.h / 2)], style: { ...P.banner } },
+      textAdd('vc-banner-text', t.x + t.w / 2, t.y + t.h * 0.68, title, size, { anchor: 1, color: P.bannerText, bold: true, layer: 205 }));
   }
   // character: pose parts are added when first used and swapped with SET_VISIBLE
   const shown = new Map(); let curPose = null;
@@ -272,8 +297,8 @@ function coachScene(scene, ps, layout, character, opts = {}) {
   const say = (tick, chunk) => { if (!baked) return; const lines = linesOf(chunk); for (let k = 0; k < bub.lines; k++) extra.push({ tick, op: 'SET_TEXT', id: sayId(k), text: lines[k] ?? '' }); };
   const firstCue = ps.beats[0].mode === 'coach' ? linesOf(ps.beats[0].cue.chunks[0].text) : [];
   if (baked) {
-    extra.push(bubbleFrame(layout, 0, bub));
-    for (let k = 0; k < bub.lines; k++) extra.push(textAdd(sayId(k), bub.x + 18, top + k * lineH, firstCue[k] ?? '', bub.size, { tick: 0, layer: 205 }));
+    extra.push(bubbleFrame(layout, 0, bub, P));
+    for (let k = 0; k < bub.lines; k++) extra.push(textAdd(sayId(k), bub.x + 18, top + k * lineH, firstCue[k] ?? '', bub.size, { tick: 0, layer: 205, color: P.text }));
   }
   let bubbleOn = baked;
   const setBubble = (tick, on) => { if (!baked || on === bubbleOn) return; for (const id of ids) extra.push({ tick, op: 'SET_VISIBLE', id, visible: on }); bubbleOn = on; };
@@ -297,7 +322,7 @@ function coachScene(scene, ps, layout, character, opts = {}) {
  * Returns { ok, errors, warnings, notes, lesson, mainTicks, requiredTicks, requestedTicks }. Nothing is returned for compile unless `ok`.
  */
 export function prepareCoachLesson(reply, settings) {
-  const { aspect = 'wide', character = 'teacher', pace = 'normal', duration = { mode: 'auto' }, requestId, subtitles = false, photo = null, audience = null } = settings;
+  const { aspect = 'wide', character = 'teacher', pace = 'normal', duration = { mode: 'auto' }, requestId, subtitles = false, photo = null, audience = null, style = null } = settings;
   const fail = (errors, extra = {}) => ({ ok: false, errors, warnings: [], notes: [], lesson: null, ...extra });
   const fixed = ASPECTS[aspect] ?? ASPECTS.wide, who = character === 'none' ? null : character === 'photo' && photo ? 'photo' : (COACH_ART[character] ? character : 'teacher');
   const env = parseEnvelope(reply, { requestId, fixed });
@@ -312,7 +337,7 @@ export function prepareCoachLesson(reply, settings) {
     lesson.scenes.forEach((scene, si) => {
       const ps = plan.scenes[si];
       scene.events = applyAttention(scene, ps);
-      const coach = coachScene(scene, ps, layout, who, { subtitles, photo });
+      const coach = coachScene(scene, ps, layout, who, { subtitles, photo, style });
       // focus markers: translucent amber behind each focus target; one marker moves between consecutive targets
       const adds = new Map(scene.events.filter((e) => e.op === 'ADD').map((e) => [e.id, e]));
       const layerOf = (v) => (Number.isInteger(v) ? v : 0), marker = [], dropped = new Set();
@@ -326,7 +351,7 @@ export function prepareCoachLesson(reply, settings) {
         const last = chains[chains.length - 1];
         if (last && m.tick <= last.end + 3) { marker.push({ tick: m.tick, op: 'MORPH', id: last.id, geom: markGeom(bb), duration: 6, easing: 2 }); last.end = Math.max(last.end, m.end); continue; }
         const id = `vc-mark-${++n}`;
-        marker.push({ tick: m.tick, op: 'ADD', id, kind: 'rect', layer: layerOf(adds.get(m.id).layer) - 1, geom: markGeom(bb), style: { fill: C.amber, color: C.amberLine, width: 2, opacity: 0 } }, { tick: m.tick, op: 'ANIMATE', id, property: 4, to: 700, duration: 4, easing: 1 });
+        marker.push({ tick: m.tick, op: 'ADD', id, kind: 'rect', layer: layerOf(adds.get(m.id).layer) - 1, geom: markGeom(bb), style: { ...chromeOf(style).mark, opacity: 0 } }, { tick: m.tick, op: 'ANIMATE', id, property: 4, to: 700, duration: 4, easing: 1 });
         chains.push({ id, end: m.end });
       }
       for (const c of chains) { const at = Math.min(c.end, scene.durationTicks - 6); if (at > 0) marker.push({ tick: at, op: 'ANIMATE', id: c.id, property: 4, to: 0, duration: Math.min(4, scene.durationTicks - 1 - at), easing: 1 }); }
@@ -377,12 +402,12 @@ export function requestIdOf(s) {
 // ---- guidance for the one shared prompt --------------------------------------------------------------------------------------
 const zone = (r) => `x ${r.x} to ${r.x + r.w}, y ${r.y} to ${r.y + r.h}`;
 
-export function visualCoachRules({ aspect, character = 'teacher', pace = 'normal', duration = { mode: 'auto' }, requestId, subtitles = false, scenario = null, styleRule = null }) {
+export function visualCoachRules({ aspect, character = 'teacher', pace = 'normal', duration = { mode: 'auto' }, requestId, subtitles = false, scenario = null, styleRule = null, style = null }) {
   const [w, h] = ASPECTS[aspect] ?? ASPECTS.wide, l = coachLayout(w, h, character), p = PACES[pace] ?? PACES.normal;
   const reserved = l.char ? `title ${zone(l.title)}; speech bubble ${zone(l.bubble)}; character ${zone(charRect(l))}` : `title ${zone(l.title)}; teaching note ${zone(l.bubble)}`;
   return [
     `VISUAL COACH V2 (fixed; every format uses it). Every scene has "view": [${w}, ${h}] (${l.portrait ? 'portrait, for phones' : 'wide'}). Selected: character ${(character === 'photo' ? 'the teacher\'s own photo (a static portrait)' : CHARACTERS[character]) ?? 'Teacher'}, pace ${p.label}, length ${duration.mode === 'custom' ? `custom ${fmt(Math.round(duration.seconds * TICKS_PER_SECOND))}` : 'automatic (Vession computes it)'}.`,
-    `Vession adds, after you reply: ${l.char ? `${character === 'photo' ? 'the teacher\'s portrait' : `the ${(CHARACTERS[character] ?? 'teacher').toLowerCase()} character`}, ${subtitles ? 'captions for the narration (no speech bubble on the board),' : 'a speech bubble,'}` : subtitles ? 'captions for the narration,' : 'a teaching note panel,'} a blue title banner showing the scene "title", amber focus markers, every NARRATE event and the final timing. DO NOT draw a character, bubble, note, scene title or transcript yourself, and keep your drawing out of: ${reserved}.`,
+    `Vession adds, after you reply: ${l.char ? `${character === 'photo' ? 'the teacher\'s portrait' : `the ${(CHARACTERS[character] ?? 'teacher').toLowerCase()} character`}, ${subtitles ? 'captions for the narration (no speech bubble on the board),' : 'a speech bubble,'}` : subtitles ? 'captions for the narration,' : 'a teaching note panel,'} ${chromeOf(style).words}, every NARRATE event and the final timing. DO NOT draw a character, bubble, note, scene title or transcript yourself, and keep your drawing out of: ${reserved}.`,
     `Draw everything else inside the teaching canvas: ${zone(l.content)}. One visual focus at a time; if it will not fit at a readable size, split it into a second scene instead of shrinking text or overlapping.`,
     `Text sizes (view units): working equations ${l.portrait ? '44 to 60' : '40 to 56'}, labels at least ${l.portrait ? 30 : 24}. Use diagramText with fontSize [1, size]; text layers must be higher than the shapes under them (shapes layer 1 to 10, text 20 or more).`,
     styleRule ?? 'Colours: white board, ink #17283B for text and lines, navy #114C80 and blue #175B9C for key terms and concepts, amber #F5C65A only for the active focus, green #176447 on #DDF7E7 only for a verified answer, red #A62C32 only for an error. One colour per role; never colour alone.',
@@ -445,7 +470,7 @@ function teacherBriefV4(resolved, { duration, minutes, photo }) {
       : 'INTERACTIVITY: off. A passive lesson: no INTERACT events and no questions; answers are taught on the board.',
     ENHANCEMENT_NOTES.scenarios,
     `METADATA: set "locale" to "${r.locale}", "subject" to ${JSON.stringify(r.subject.slice(0, 60))} and "audience" to exactly ${JSON.stringify(r.audience)}; omit "classLevel". List the ids of the sources you relied on in "sourceRefs"${r.sources.refs.length ? ` (only: ${r.sources.refs.map((x) => x.id).join(', ')}, or "teacher-material")` : ' ("teacher-material")'}.`,
-    visualCoachRules({ aspect: pr.aspect, character: pr.character === 'photo' ? 'teacher' : pr.character, pace: pr.pace, duration, requestId, subtitles: pr.subtitles, styleRule: STYLE_RULE_OF(pr.style) }),
+    visualCoachRules({ aspect: pr.aspect, character: pr.character === 'photo' ? 'teacher' : pr.character, pace: pr.pace, duration, requestId, subtitles: pr.subtitles, styleRule: STYLE_RULE_OF(pr.style), style: pr.style }),
   ].join('\n\n');
   return {
     title: r.topic.slice(0, 120), grade: r.audienceLabel, locale: r.locale, minutes: Number(minutes) || 4,
@@ -457,6 +482,6 @@ function teacherBriefV4(resolved, { duration, minutes, photo }) {
       'Reply in the chat as plain JSON text. Do NOT create a PDF, file, document, canvas, artifact or attachment. Reply with ONE complete JSON object only: no prose, no code fence, no HTML, no scripts, no SVG and no external URLs.',
     ].join('\n'),
     /** Settings for prepareCoachLesson: the same values the prompt promised. */
-    settings: { aspect: pr.aspect, character: pr.character, pace: pr.pace, duration, requestId, subtitles: pr.subtitles, photo, audience: r.audience, interactive: pr.interactive },
+    settings: { aspect: pr.aspect, character: pr.character, pace: pr.pace, duration, requestId, subtitles: pr.subtitles, photo, audience: r.audience, interactive: pr.interactive, style: pr.style },
   };
 }

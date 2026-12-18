@@ -1,0 +1,84 @@
+[
+  {
+    "recordId": "tv4-hypermetropia-correction",
+    "revision": 1,
+    "schemaVersion": 1,
+    "kind": "teaching",
+    "name": "Correcting hypermetropia: ray geometry and lens power",
+    "aliases": ["long-sightedness correction", "near point lens power"],
+    "tags": ["optics", "eye", "lens", "school", "tv4-benchmark"],
+    "domain": "physics",
+    "language": "en",
+    "provenanceRefs": ["original-work"],
+    "reviewState": "draft",
+    "authorId": "dev-contributor",
+    "reviewerIds": [],
+    "createdAt": "2026-12-18T00:00:00Z",
+    "factStatus": "physical-fact",
+    "capabilities": ["core2d"],
+    "relations": [],
+    "parts": [],
+    "params": [
+      { "name": "normalNearPoint", "value": 25, "unit": "cm" },
+      { "name": "defectNearPoint", "value": 100, "unit": "cm" }
+    ],
+    "body": {
+      "objective": "Show why a convex lens lets a hypermetropic eye read at 25 cm and compute the lens power",
+      "summary": "The lens takes an object at the normal near point (u = -25 cm) and forms an upright virtual image at the eye's own near point (v = -100 cm). 1/f = 1/v - 1/u = -1/100 + 1/25 = 3/100 per cm, so f = +100/3 cm and P = +3 D (convex).",
+      "geometry": [
+        "Use one scale for the whole axis (for example 7 px per cm): lens at the origin, N at 25 cm, F at 33.3 cm, N prime at 100 cm on the object side.",
+        "N lies inside F, which is why the image is virtual and upright; magnification v/u = 4, so the image arrow is four times the object arrow.",
+        "Draw a ray parallel to the axis refracting through the far focus, and a ray through the optical centre undeviated; extend both backwards as dashed lines that meet exactly at the image tip.",
+        "Check collinearity numerically: each refracted ray and its dashed back-extension share one slope."
+      ],
+      "pitfalls": [
+        "Do not take f = 1 m: 1 m is the image distance, not the focal length.",
+        "Keep Cartesian signs: both u and v are negative (object side).",
+        "One question needs one connected board, not one scene per arithmetic step; verify once by substituting back (1/v = 1/f + 1/u gives v = -100 cm)."
+      ],
+      "audience": "school; the NCERT Human Eye chapter places this at Class 10",
+      "evidence": "TV4 benchmark 2026-12-18: real V4 reply rendered at 125 s (the supplied V3 lesson ran 440 s); arithmetic and ray slopes checked by hand. Teaching quality NOT reviewed by a person."
+    }
+  },
+  {
+    "recordId": "tv4-simply-supported-beam-point-load",
+    "revision": 1,
+    "schemaVersion": 1,
+    "kind": "teaching",
+    "name": "Simply supported beam with a point load: reactions, SFD and BMD",
+    "aliases": ["SFD BMD point load", "beam reactions"],
+    "tags": ["structures", "statics", "engineering", "undergraduate", "tv4-benchmark"],
+    "domain": "engineering",
+    "language": "en",
+    "provenanceRefs": ["original-work"],
+    "reviewState": "draft",
+    "authorId": "dev-contributor",
+    "reviewerIds": [],
+    "createdAt": "2026-12-18T00:00:00Z",
+    "factStatus": "physical-fact",
+    "capabilities": ["core2d"],
+    "relations": [],
+    "parts": [],
+    "params": [
+      { "name": "span", "value": 6, "unit": "m" },
+      { "name": "loadPosition", "value": 2, "unit": "m" }
+    ],
+    "body": {
+      "objective": "Find support reactions by equilibrium and draw consistent shear force and bending moment diagrams for a point load",
+      "summary": "Span L = 6 m, load W = 12 kN at a = 2 m from A (b = 4 m). Moments about A: R_B = W a / L = 4 kN; vertical equilibrium: R_A = W b / L = 8 kN. Shear is +8 kN from A to C and -4 kN from C to B. Bending moment is zero at both supports and peaks at the load: M_C = R_A a = 16 kN m (sagging), checked by R_B b = 16 kN m.",
+      "method": [
+        "State assumptions first: pin at A, roller at B, self-weight neglected, small deflections.",
+        "Free-body diagram with both unknown reactions drawn upward before any equation.",
+        "Take moments about the support that removes one unknown, then use vertical equilibrium, then check with moments about the other support.",
+        "Draw the SFD and BMD under the beam on the same horizontal scale; shear steps by the load at C and the BMD is linear between loads with its peak where shear changes sign.",
+        "Interpret: the maximum moment is where the beam is most likely to fail in bending."
+      ],
+      "pitfalls": [
+        "Ordinates must be to scale: the +8 kN block is twice the height of the -4 kN block.",
+        "Keep units on every value (kN, m, kN m) and state the sign convention for shear and moment."
+      ],
+      "audience": "undergraduate engineering (civil or mechanical), year 1-2",
+      "evidence": "TV4 benchmark 2026-12-18: real V4 reply rendered at 186 s; reactions, SFD and BMD checked by hand. Teaching quality NOT reviewed by a person."
+    }
+  }
+]

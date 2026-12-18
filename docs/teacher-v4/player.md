@@ -35,3 +35,12 @@ measurements; speed/audio drift with recorded narration through the menu; the gl
 
 ## Third slice: browser verification (2026-12-18)
 Real headless Chrome/Edge at 390 and 1280 px (and the packed portable client `shared/vession-player/vession-player.js` at 390 px, same results) on a compiled lesson that carries `teachingIds` and two `chrome: "coach"` objects: the compiled lesson's references decoded to the right ids and marks; the menu showed *Working only*, *Give me a hint* and *Practice more*; the hint request carried `problemId` and `topicId` from the lesson; the practice question hid its answer until *Check my answers* and then said "Not quite. The answer is: doubles."; *Working only* set `display:none` on exactly the two marked objects and left the other three shown; *Show tutor again* restored them; no horizontal overflow and no page errors. The released Dec 9 codec and protocol decoded and validated the same lesson with zero errors. NOT RUN: touch, screen readers, a fresh AI-written Teacher lesson with Working only, a real host app.
+
+## Final verification with a genuine AI lesson (2026-12-18)
+A fresh reply from the local Claude CLI for the civil-engineering beam request (90 s) and a second reply for one optional example (39 s) went through the normal path
+(`teacherBrief`, `prepareCoachLesson`, `mergeScenarios`, compile; no diagnostics; 5 scenes, 1 question, 1 optional example). In headless Chrome/Edge on the packed client:
+the optional-example globe appeared only inside its window (44x44, named "Show visual explanation: optional example..."), Tutor help offered Working only and Next class,
+the launcher hid while the example played and the lesson returned to the same second on close. At 70 s Working only hid the tutor layer and kept "RB = 24 / 6 = 4 kN" and
+"RA = 8 kN"; Show tutor again restored it. Limits found: at the start of a scene only tutor-layer objects are on the board, so Working only hides nothing there (by design: it never
+empties the board); that lesson carried no ids, so hint and practice stayed hidden; lessons compiled before the markers existed do not show Working only. NOT RUN: one lesson for
+a second subject or audience, touch, screen readers, a real host app, a person's review of the lesson's teaching quality or mathematics.

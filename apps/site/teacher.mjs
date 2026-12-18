@@ -322,7 +322,7 @@ function coachScene(scene, ps, layout, character, opts = {}) {
  * Returns { ok, errors, warnings, notes, lesson, mainTicks, requiredTicks, requestedTicks }. Nothing is returned for compile unless `ok`.
  */
 export function prepareCoachLesson(reply, settings) {
-  const { aspect = 'wide', character = 'teacher', pace = 'normal', duration = { mode: 'auto' }, requestId, subtitles = false, photo = null, audience = null, style = null } = settings;
+  const { aspect = 'wide', character = 'teacher', pace = 'normal', duration = { mode: 'auto' }, requestId, subtitles = false, photo = null, audience = null, style = null, teachingIds = null } = settings;
   const fail = (errors, extra = {}) => ({ ok: false, errors, warnings: [], notes: [], lesson: null, ...extra });
   const fixed = ASPECTS[aspect] ?? ASPECTS.wide, who = character === 'none' ? null : character === 'photo' && photo ? 'photo' : (COACH_ART[character] ? character : 'teacher');
   const env = parseEnvelope(reply, { requestId, fixed });
@@ -357,6 +357,9 @@ export function prepareCoachLesson(reply, settings) {
       for (const c of chains) { const at = Math.min(c.end, scene.durationTicks - 6); if (at > 0) marker.push({ tick: at, op: 'ANIMATE', id: c.id, property: 4, to: 0, duration: Math.min(4, scene.durationTicks - 1 - at), easing: 1 }); }
       const rest = scene.events.filter((e) => !dropped.has(e));
       scene.events = [...coach.front, ...[...coach.extra, ...marker, ...rest].map((e, i) => ({ e, i })).sort((a, b) => (a.e.tick - b.e.tick) || (a.i - b.i)).map((x) => x.e)];
+      // ADR 0145 (amended): everything Vession adds here (id starts with vc-; the model may not use that prefix) is the tutor layer. Marking it is explicit and
+      // compiled to source references, so Working-only mode can hide exactly this and never guess.
+      for (const ev of scene.events) if (ev.op === 'ADD' && typeof ev.id === 'string' && ev.id.startsWith('vc-')) ev.chrome = 'coach';
     });
   } catch (e) { return fail([e.message]); }
   const lint = lintCoach(lesson, plan, { chunkFits: (t) => fitsBubble(t, layout.bubble), boundsOf, regions: regionsOf(layout) });
@@ -371,6 +374,8 @@ export function prepareCoachLesson(reply, settings) {
     delete lesson.metadata.classLevel;
     lesson.metadata.audience = audience;
   }
+  // Ids come only from the request (teacher or host), never from the model: any the model wrote are replaced or dropped.
+  if (lesson.metadata) { delete lesson.metadata.teachingIds; if (teachingIds) lesson.metadata.teachingIds = { ...teachingIds }; }
   const beatText = (scene, b) => { const adds = new Map(scene.events.filter((e) => e.op === 'ADD').map((e) => [e.id, e])); return (b.cue ? b.cue.chunks.map((k) => k.text).join(' ') : b.readingIds.map((id) => textOf(adds.get(id))).filter(Boolean).join(' | ')).slice(0, 240); };
   const timeline = plan.scenes.map((p, si) => ({ id: p.id, main: p.main, ticks: p.newDur, beats: p.beats.map((b) => ({ id: b.id, mode: b.mode, from: b.newFrom, transition: b.trans, hold: b.hold + b.extra, length: b.newLen, text: beatText(lesson.scenes[si], b) })) }));
   const base = { timeline, notes, warnings: lint.warnings.map((w) => `${w} (approximate)`), mainTicks: plan.mainTicks, requiredTicks: plan.requiredTicks, requestedTicks: plan.requestedTicks };
@@ -451,7 +456,7 @@ export function teacherBrief({ format, variant = null, idea, audience = '', minu
 /** The request id of a Teacher V4 prompt: binds the resolved policy, audience, content, sources and presentation. */
 export function requestIdOfResolved(resolved, { duration = { mode: 'auto' }, photo = null } = {}) {
   const r = resolved;
-  return `rq-${hash64(JSON.stringify(['tv4', r.policyVersion, r.policies, r.card, r.audience, r.subject, r.topic, r.content, r.locale, r.sources, r.presentation, r.depth, duration, photo?.sha256 ?? null]))}`;
+  return `rq-${hash64(JSON.stringify(['tv4', r.policyVersion, r.policies, r.card, r.audience, r.subject, r.topic, r.content, r.locale, r.sources, r.presentation, r.depth, duration, photo?.sha256 ?? null, ...(r.teachingIds ? [r.teachingIds] : [])]))}`;
 }
 
 /**
@@ -482,6 +487,6 @@ function teacherBriefV4(resolved, { duration, minutes, photo }) {
       'Reply in the chat as plain JSON text. Do NOT create a PDF, file, document, canvas, artifact or attachment. Reply with ONE complete JSON object only: no prose, no code fence, no HTML, no scripts, no SVG and no external URLs.',
     ].join('\n'),
     /** Settings for prepareCoachLesson: the same values the prompt promised. */
-    settings: { aspect: pr.aspect, character: pr.character, pace: pr.pace, duration, requestId, subtitles: pr.subtitles, photo, audience: r.audience, interactive: pr.interactive, style: pr.style },
+    settings: { aspect: pr.aspect, character: pr.character, pace: pr.pace, duration, requestId, subtitles: pr.subtitles, photo, audience: r.audience, interactive: pr.interactive, style: pr.style, teachingIds: r.teachingIds ?? null },
   };
 }

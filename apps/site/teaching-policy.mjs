@@ -162,7 +162,7 @@ export function resolveTeaching(request, capabilities = { interactive: true, cha
   const resolved = {
     resolvedVersion: 1, policyVersion: POLICY_VERSION, policies, rationale,
     card: r.card, format: intent.format, locale: r.locale ?? 'en-IN',
-    audience: a, audienceLabel: audienceLabel(a),
+    audience: a, audienceLabel: audienceLabel(a), ...(r.teachingIds ? { teachingIds: r.teachingIds } : {}),
     // Compatibility only: the wire code old players accept. Every teaching decision above reads `audience`, never this number.
     legacyClassLevel: classLevelOf(a),
     subject: r.subject, topic: r.topic, content: r.content,

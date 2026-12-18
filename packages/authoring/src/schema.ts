@@ -116,6 +116,8 @@ const EVENTS: Schema[] = [
   {
     ...event('ADD', {
       id: slug, kind: { enum: [...KIND_NAMES] }, parent: orNull(slug), layer: layerRef, geom: geomArray, style: styleSchema(false),
+      // ADR 0145 (amended): an explicit marker that this object belongs to the tutor layer. Authoring-only; lowered to `vession:coach/1` source references.
+      chrome: { const: 'coach' },
     }, ['id', 'kind', 'geom']),
     allOf: KIND_NAMES.map((kind) => ({
       if: { properties: { kind: { const: kind } }, required: ['kind'] },
@@ -245,6 +247,11 @@ const ACTION_PLAN_SCHEMA: Schema = record({
  * proficiency for professionals) are checked by `checkAudience` in @vession/protocol during lowering. One of
  * `classLevel` or `audience` must be given.
  */
+const teachingIdsSchema: Schema = {
+  type: 'object', additionalProperties: false,
+  properties: { conceptId: { type: 'string', pattern: '^[A-Za-z0-9][A-Za-z0-9._:-]{0,63}$' }, problemId: { type: 'string', pattern: '^[A-Za-z0-9][A-Za-z0-9._:-]{0,63}$' }, topicId: { type: 'string', pattern: '^[A-Za-z0-9][A-Za-z0-9._:-]{0,63}$' } },
+};
+
 const audienceSchema: Schema = {
   type: 'object', additionalProperties: false, required: ['audienceVersion', 'stage'],
   properties: {
@@ -269,7 +276,7 @@ export const LESSON_SCHEMA: Schema = {
     $schema: text,
     schemaVersion: { const: 1 },
     metadata: record({
-      lessonId: slug, revision: pos, title: text, locale: text, classLevel: pos, audience: audienceSchema,
+      lessonId: slug, revision: pos, title: text, locale: text, classLevel: pos, audience: audienceSchema, teachingIds: teachingIdsSchema,
       subject: text, chapter: text, division: text, objectives: list(text), sourceRefs: list(text),
       layout: { const: 0 },
     }, ['lessonId', 'revision', 'title', 'locale', 'subject', 'chapter', 'division', 'objectives', 'sourceRefs', 'layout']),

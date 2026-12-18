@@ -38,7 +38,7 @@ function direct(handler: CommandHandler) {
   broker.registerCommands([{ command: 'GENERATE_PROBLEM', version: 1 }, { command: 'GET_HINT', version: 1 }]); broker.setHandler(handler);
   const stage = document.createElement('div'); document.body.append(stage);
   const help = new TutorHelp({ doc: document, stage, broker, status: () => PlayerStatus.PAUSED, rate: () => 1, hasNextScene: () => false, replayScene: async () => undefined, nextScene: async () => undefined, setRate: () => undefined,
-    startExample: () => false, play: () => undefined, pause: () => undefined, context: () => ({ lessonId: 'eye', revision: 1, sceneId: 1, tick: 5, topicId: 'optics', problemId: 'p1' }), blocked: () => false });
+    startExample: () => false, hasTutorLayer: () => false, workingOnly: () => false, setWorkingOnly: () => undefined, play: () => undefined, pause: () => undefined, context: () => ({ lessonId: 'eye', revision: 1, sceneId: 1, tick: 5, topicId: 'optics', problemId: 'p1' }), blocked: () => false });
   const panel = () => stage.querySelector<HTMLElement>('.vp-tutor-panel')!;
   const press = (text: string) => { Array.from(panel().querySelectorAll('button')).find((b) => b.textContent === text)!.click(); };
   stage.querySelector<HTMLButtonElement>('.vp-tutor-launch')!.click();

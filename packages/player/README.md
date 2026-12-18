@@ -64,7 +64,8 @@ const disconnect = player.commands.setHandler(handler);
   `schedule` or `hostAction`. Alternatively `{ status: 'unavailable' | 'error' | 'cancelled', code?, message? }`, or throw an object
   with `code: 'OFFLINE' | 'PERMISSION_DENIED' | 'UNAVAILABLE'`. The broker checks the shape and size of every reply (64 KiB at most) and
   refuses anything else. Host errors are never shown to students, and replies are plain data: no HTML, script or navigation URL.
-- **Context:** `setHostContext({ courseId, subjectId })` supplies ids only your app may set. Lesson data cannot set them.
+- **Context:** `setHostContext({ courseId, subjectId, topicId, problemId, conceptId })` supplies ids only your app may set. A lesson cannot set `courseId` or
+  `subjectId`; for `topicId`, `problemId` and `conceptId` your app's value replaces one the lesson carries, and a malformed id is dropped.
 - **Status:** the contract, broker, Tutor help menu and the iframe and WebView adapters are implemented and unit-tested (see "Tutor help"
   and "Host adapters" below). Not run on real devices, screen readers or a real host app.
 
@@ -86,8 +87,8 @@ Replies the menu can show: plain text, a schedule (subject and time, never a lin
 ("Correct." / "Not quite. The answer is ...") with the app's explanation. **A related lesson** (`lessonRef`) shows its title and, if you registered `OPEN_LESSON`,
 an *Open ...* button that asks for confirmation first and then sends `OPEN_LESSON` to your app; the player never loads another lesson itself.
 **An optional example** (`scenarioRef`) starts the lesson's own example only while its window is open, otherwise says it is not available.
-`GET_HINT` (with *Another hint*, levels 1 to 5) and `GENERATE_PROBLEM` (*Practice more*) appear only when the player knows a `problemId` / `topicId`;
-no lesson carries one yet, so today these are reachable only through your app's replies to *Ask a question*. Other built-in commands are accepted by the
+`GET_HINT` (with *Another hint*, levels 1 to 5) and `GENERATE_PROBLEM` (*Practice more*) appear only when the player knows a `problemId` / `topicId`: from the
+lesson (its author or the teacher's request supplied it, see below) or from `setHostContext`. The player never invents one. Other built-in commands are accepted by the
 broker but not shown by this menu. A reply kind the menu cannot show is reported as such, never guessed. Host text is always plain text.
 
 Optional examples: the top-right control is a compact globe icon (44×44 px) named from the lesson's offer label (for example "Show real-world
@@ -106,8 +107,14 @@ await player.load({ manifestUrl: 'https://cdn.example.com/lessons/eye/manifest.j
 ```
 
 Request context (added by the player, never by the lesson text): `lessonId`, `revision`, `sceneId` (wire scene id), `tick` (0.1 s units, not
-milliseconds), `locale` and `audience` when the lesson carries one. `conceptId`, `problemId` and `topicId` are sent only when a lesson really
-provides them; today none does, so commands that need them are hidden. `courseId` and `subjectId` come only from `setHostContext`.
+milliseconds), `locale` and `audience` when the lesson carries one. `conceptId`, `problemId` and `topicId` are sent only when the lesson's authored
+`metadata.teachingIds` (compiled to a `vession:ids/1` source reference) or your `setHostContext` provides them; otherwise the commands that need them are hidden.
+`courseId` and `subjectId` come only from `setHostContext`.
+
+**Working only.** If the lesson's author marked tutor-layer objects (`chrome: "coach"` on an `ADD`, compiled to `vession:coach/1` references; Vession's Teacher marks
+its character, speech bubble, title banner and focus markers), the menu offers *Working only* / *Show tutor again*. It hides exactly those objects on the board with a
+style rule: no clock, narration or lesson change, never an interaction's object or target, and nothing is hidden if that would leave the scene empty. A lesson with
+no markers does not show the button. Captions are unaffected. See ADR 0145 (amendment).
 
 ## Host adapters
 

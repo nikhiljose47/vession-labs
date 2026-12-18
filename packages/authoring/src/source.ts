@@ -1,4 +1,4 @@
-import type { AudienceDescriptor } from '@vession/protocol';
+import type { AudienceDescriptor, TeachingIds } from '@vession/protocol';
 /**
  * TypeScript view of authoring source, mirroring `schema.ts`. Values only reach the compiler
  * after strict parsing and schema validation, so these shapes can be trusted structurally.
@@ -63,6 +63,11 @@ export interface SourceMetadata {
   classLevel?: number;
   /** Teacher V4 audience (ADR 0145). Lowered to the classLevel code plus one `vession:audience/1` source reference; no new wire field. */
   audience?: AudienceDescriptor;
+  /**
+   * Optional ids the author or the teacher's request supplied (ADR 0145, amended). Lowered to one `vession:ids/1` source reference; never derived or
+   * invented. Hosts use them for practice, hints and related lessons. Absent means unknown.
+   */
+  teachingIds?: TeachingIds;
   subject: string;
   chapter: string;
   division: string;

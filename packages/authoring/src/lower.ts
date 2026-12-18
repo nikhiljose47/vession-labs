@@ -1,5 +1,5 @@
 import {
-  audienceSourceRef, AUDIENCE_REF_PREFIX, checkAudience, classLevelOf, deriveCapabilities, Op, PALETTE_NAMES, SPATIAL_ENVIRONMENT_NAMES, SPATIAL_GENERATOR_NAMES, SPATIAL_PARTICLE_NAMES, styleToWire, VessionError,
+  audienceSourceRef, AUDIENCE_REF_PREFIX, checkAudience, checkTeachingIds, classLevelOf, COACH_MARKS_REF_PREFIX, coachMarksSourceRefs, TEACHING_IDS_REF_PREFIX, teachingIdsSourceRef, deriveCapabilities, Op, PALETTE_NAMES, SPATIAL_ENVIRONMENT_NAMES, SPATIAL_GENERATOR_NAMES, SPATIAL_PARTICLE_NAMES, styleToWire, VessionError,
   type CborValue, type Color, type Diagnostic, type ErrorCode, type IrAsset, type IrEvent, type IrLesson,
   type IrNarration, type IrQuestion, type IrScene, type IrSimulation, type Style,
 } from '@vession/protocol';
@@ -112,7 +112,8 @@ class Lowerer {
     const main = this.src.main.map((slug, i) => this.ref(this.sceneIds, slug, `/main/${i}`, 'scene'));
     const durations = new Map(scenes.map((s) => [s.id, s.durationTicks] as const));
     const m = this.src.metadata;
-    const { classLevel, sourceRefs } = this.audience();
+    const { classLevel, sourceRefs: audienceRefs } = this.audience();
+    const sourceRefs = [...audienceRefs, ...this.teachingRefs()];
     const lesson: IrLesson = {
       metadata: {
         lessonId: m.lessonId, revision: m.revision, title: m.title, locale: m.locale, classLevel,
@@ -153,6 +154,28 @@ class Lowerer {
     if (refs.some((r) => r.startsWith(AUDIENCE_REF_PREFIX))) this.err('SCHEMA_INVALID', '/metadata/sourceRefs', 'do not write a vession:audience/1 reference by hand; give metadata.audience');
     return { classLevel: code, sourceRefs: [...refs, audienceSourceRef(m.audience)] };
   }
+
+  /**
+   * ADR 0145 (amended): `metadata.teachingIds` and `chrome: "coach"` markers are lowered to `vession:ids/1` and `vession:coach/1` source
+   * references. Hand-written references with those prefixes are refused so the compiler is the only writer. Nothing is derived or guessed.
+   */
+  private teachingRefs(): string[] {
+    const m = this.src.metadata;
+    if (m.sourceRefs.some((r) => r.startsWith(TEACHING_IDS_REF_PREFIX) || r.startsWith(COACH_MARKS_REF_PREFIX))) {
+      this.err('SCHEMA_INVALID', '/metadata/sourceRefs', 'do not write vession:ids/1 or vession:coach/1 references by hand; give metadata.teachingIds and chrome: "coach"');
+    }
+    const out: string[] = [];
+    if (m.teachingIds !== undefined) {
+      const issues = checkTeachingIds(m.teachingIds);
+      for (const i of issues) this.err('SCHEMA_INVALID', i.path, i.message);
+      const ref = issues.length ? null : teachingIdsSourceRef(m.teachingIds);
+      if (ref) out.push(ref);
+    }
+    this.coachMarks.forEach((ids, sceneId) => out.push(...coachMarksSourceRefs(sceneId, ids)));
+    return out;
+  }
+
+  private coachMarks = new Map<number, number[]>();
 
   private err(code: ErrorCode, path: string, message: string): void {
     this.diags.push({ code, severity: 'error', path, message });
@@ -283,6 +306,10 @@ class Lowerer {
         this.simStartSource.set(`${i}:${events.length}`, ir.fields[0] - 1);
       }
       events.push(ir);
+      if (e.op === 'ADD' && e['chrome'] === 'coach') {
+        const marked = objects.bySlug.get(String(e['id']));
+        if (marked) this.coachMarks.set(i + 1, [...(this.coachMarks.get(i + 1) ?? []), marked.id]);
+      }
     });
     this.eventOps[i] = events.map((e) => e.opcode);
     return { id: i + 1, durationTicks: s.durationTicks, events };

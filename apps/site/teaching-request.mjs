@@ -35,7 +35,7 @@
 //   version?, citation?, excerpt? (only when rights === 'excerpt-licensed' or the teacher supplied it), approvedBy? }
 // Owner policy (2026-12-18): references verify facts; explanations, diagrams and examples are original; restricted wording or figures are
 // never copied; rights-verified excerpts are allowed; PD / CC0 / CC BY preferred.
-import { checkAudience, audienceOfClassLevel } from '@vession/protocol';
+import { checkAudience, audienceOfClassLevel, checkTeachingIds } from '@vession/protocol';
 
 export const TEACHING_REQUEST_VERSION = 1;
 export const CARDS = Object.freeze(['concept', 'problem', 'chapter', 'practice']);
@@ -52,7 +52,7 @@ const PREF_KEYS = Object.freeze({
   difficulty: (v) => ['easier', 'standard', 'harder'].includes(v), subtitles: (v) => typeof v === 'boolean',
   examGuidance: (v) => typeof v === 'string' && v.trim().length > 0 && v.length <= LIMITS.examGuidance,
 });
-const REQ_KEYS = ['teachingRequestVersion', 'card', 'audience', 'subject', 'topic', 'content', 'locale', 'sources', 'preferences'];
+const REQ_KEYS = ['teachingRequestVersion', 'card', 'audience', 'subject', 'topic', 'content', 'locale', 'sources', 'preferences', 'teachingIds'];
 const SRC_KEYS = ['id', 'title', 'kind', 'licence', 'rights', 'version', 'citation', 'excerpt', 'approvedBy'];
 const isObj = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
 const text = (v, max) => typeof v === 'string' && v.trim().length > 0 && v.length <= max;
@@ -87,6 +87,8 @@ export function checkTeachingRequest(r) {
   if (!text(r.subject, LIMITS.subject)) E(`subject is required (1-${LIMITS.subject} characters)`);
   if (!text(r.topic, LIMITS.topic)) E(`topic is required (1-${LIMITS.topic} characters)`);
   if (!text(r.content, LIMITS.content)) E(`content (the question or material) is required, at most ${LIMITS.content} characters; it is never shortened silently`);
+  // ADR 0145 (amended): ids the teacher or the host supplied for this request. Optional; never derived from the text.
+  if (r.teachingIds !== undefined) for (const i of checkTeachingIds(r.teachingIds, 'teachingIds')) E(`${i.path}: ${i.message}`);
   if (r.locale !== undefined && !(typeof r.locale === 'string' && BCP47.test(r.locale))) E('locale must be a BCP-47 tag such as en-IN');
   if (!isObj(r.sources) || !SOURCE_MODES.includes(r.sources.mode) || !Array.isArray(r.sources.refs)) E(`sources must be { mode: ${SOURCE_MODES.join(' | ')}, refs: [] }`);
   else {

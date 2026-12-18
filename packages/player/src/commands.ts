@@ -23,7 +23,7 @@
  *
  * Units: `tick` is lesson time in 0.1 s steps; timeouts are milliseconds.
  */
-import { checkAudience, type AudienceDescriptor } from '@vession/protocol';
+import { checkAudience, TEACHING_ID_RE, type AudienceDescriptor } from '@vession/protocol';
 
 export const COMMAND_PROTOCOL_VERSION = 1 as const;
 
@@ -131,10 +131,13 @@ export interface CommandContext {
   /** From the lesson's audience (ADR 0145) when present. */
   audience?: AudienceDescriptor;
   locale?: string;
-  /** Host-authorised ids the host itself supplied through `setHostContext`; the lesson cannot set them. */
+  /** Host-authorised ids the host itself supplied through `setHostContext`; the lesson cannot set courseId or subjectId. */
   courseId?: string;
   subjectId?: string;
 }
+
+/** Ids only the host app may supply (it owns its catalogue). Each is optional; unknown stays absent. */
+export interface HostContext { courseId?: string; subjectId?: string; conceptId?: string; problemId?: string; topicId?: string }
 
 export interface CommandRequest {
   version: 1;
@@ -291,9 +294,11 @@ export interface CommandBroker {
   /** Connect or replace the host handler; `null` means no host (all commands unavailable). Returns a disconnect function. */
   setHandler(handler: CommandHandler | null): () => void;
   /** Host-authorised context (course, subject). Only the host may set these. */
-  setHostContext(ctx: { courseId?: string; subjectId?: string }): void;
+  setHostContext(ctx: HostContext): void;
   /** Commands executable now for this context: registered, a handler is connected, and every required field is known. */
   available(context: CommandContext): ResolvedCommand[];
+  /** The context exactly as a request would carry it: validated, with the host's own ids applied. Null when it is not usable. */
+  contextFor(context: CommandContext): CommandContext | null;
   /** Send one request. Never throws: every failure is a CommandResult with status cancelled/unavailable/error. */
   request(command: string, params: Record<string, unknown>, context: CommandContext, options?: RequestOptions): Promise<CommandResult>;
   /** Cancel every pending request (lesson change). Late replies are ignored. */
@@ -309,13 +314,15 @@ const fail = (requestId: string, status: 'cancelled' | 'unavailable' | 'error', 
 
 const CTX_STR = ['conceptId', 'problemId', 'topicId', 'courseId', 'subjectId', 'locale'] as const;
 /** Copy only known, well-formed context fields (lesson data is untrusted). */
-function cleanContext(c: CommandContext, host: { courseId?: string; subjectId?: string }): CommandContext | null {
+function cleanContext(c: CommandContext, host: HostContext): CommandContext | null {
   if (!isObj(c) || !plain(c.lessonId, 64) || !Number.isInteger(c.revision) || c.revision < 1) return null;
   const out: CommandContext = { lessonId: c.lessonId, revision: c.revision };
   if (Number.isInteger(c.sceneId) && (c.sceneId as number) >= 0) out.sceneId = c.sceneId;
   if (Number.isInteger(c.tick) && (c.tick as number) >= 0) out.tick = c.tick;
   for (const k of CTX_STR) if (k !== 'courseId' && k !== 'subjectId' && plain(c[k], 64)) out[k] = c[k];
   if (c.audience !== undefined && checkAudience(c.audience).length === 0) out.audience = c.audience;
+  // The host owns its own catalogue: a topic, problem or concept id it supplies replaces one the lesson carried.
+  for (const k of ['conceptId', 'problemId', 'topicId'] as const) if (plain(host[k], 64) && TEACHING_ID_RE.test(host[k])) out[k] = host[k];
   if (plain(host.courseId, 64)) out.courseId = host.courseId;
   if (plain(host.subjectId, 64)) out.subjectId = host.subjectId;
   return out;
@@ -324,7 +331,7 @@ function cleanContext(c: CommandContext, host: { courseId?: string; subjectId?: 
 export function createCommandBroker(options: CommandBrokerOptions = {}): CommandBroker {
   const timeoutMs = Math.min(120_000, Math.max(1_000, options.timeoutMs ?? 15_000));
   const newId = options.newId ?? (() => globalThis.crypto.randomUUID());
-  let registry = new Map<string, ResolvedCommand>(), handler: CommandHandler | null = null, hostCtx: { courseId?: string; subjectId?: string } = {};
+  let registry = new Map<string, ResolvedCommand>(), handler: CommandHandler | null = null, hostCtx: HostContext = {};
   let disposed = false, generation = 0;
   const pending = new Map<string, AbortController>();
   /** One in-flight promise per idempotency key; a settled ok result is kept so a repeated tap does not repeat a side effect. */
@@ -342,7 +349,9 @@ export function createCommandBroker(options: CommandBrokerOptions = {}): Command
       handler = h; changed();
       return () => { if (handler === h) { handler = null; changed(); } };
     },
-    setHostContext(ctx) { hostCtx = { ...(plain(ctx?.courseId, 64) ? { courseId: ctx.courseId } : {}), ...(plain(ctx?.subjectId, 64) ? { subjectId: ctx.subjectId } : {}) }; changed(); },
+    setHostContext(ctx) { hostCtx = { ...(plain(ctx?.courseId, 64) ? { courseId: ctx.courseId } : {}), ...(plain(ctx?.subjectId, 64) ? { subjectId: ctx.subjectId } : {}),
+        ...Object.fromEntries((['conceptId', 'problemId', 'topicId'] as const).flatMap((k) => (plain(ctx?.[k], 64) && TEACHING_ID_RE.test(ctx[k]!) ? [[k, ctx[k]]] : []))) }; changed(); },
+    contextFor(context) { return disposed ? null : cleanContext(context, hostCtx); },
     available(context) {
       if (disposed || !handler) return [];
       const ctx = cleanContext(context, hostCtx);

@@ -79,6 +79,7 @@ and `narration` are optional and may be empty arrays. `$schema` is optional and 
 | `locale` | string | BCP-47, e.g. `en-IN`. Do not change the one you were given. |
 | `classLevel` | integer ≥ 1 | School class 1–12. Required unless `audience` is given; with an audience, omit it (it is derived). |
 | `audience` | object, optional | ADR 0145. `{"audienceVersion": 1, "stage": "school"\|"undergraduate"\|"postgraduate"\|"research"\|"professional", ...}`. School: `class` 1–12. Degrees: optional `year` 1–6 or `semester` 1–12. Professional: `proficiency` beginner/intermediate/advanced (required). Optional for all: `discipline`, `specialisation` (≤ 60 chars), `proficiency` (`unknown` allowed), `prerequisites` (≤ 12 × 80 chars). Engineering = a degree stage with an engineering `discipline`. Compiled to the classLevel audience code plus one `vession:audience/1` source reference; never write that reference yourself. |
+| `teachingIds` | object, optional | ADR 0145 (amended). `{"topicId"?, "problemId"?, "conceptId"?}`, each 1 to 64 ASCII characters `A-Za-z0-9._:-` starting with a letter or digit. Use only ids your catalogue really has; never invent one. Lets a player's hint, practice and related-lesson actions know which problem or topic this is. Compiled to one `vession:ids/1` source reference; never write it yourself. |
 | `subject`, `chapter`, `division` | string | |
 | `objectives` | string[] | What the learner should be able to do afterwards. |
 | `sourceRefs` | string[] | Attribution for every source used. Keep every entry you were given. |
@@ -106,7 +107,7 @@ listed below is required for that op unless stated otherwise.
 
 | `op` | Fields | Meaning |
 |---|---|---|
-| `ADD` | `id`, `kind`, `geom`, optional `parent` (slug or null), `layer` (int, or a name from the lesson's top-level `layers` map, ADR 0054), `style` | Create an object. See §5, §6. |
+| `ADD` | `id`, `kind`, `geom`, optional `parent` (slug or null), `layer` (int, or a name from the lesson's top-level `layers` map, ADR 0054), `style`, `chrome` | Create an object. See §5, §6. `chrome: "coach"` (the only value) marks the object as part of a tutor layer (character, speech bubble, banner, pointer) so a student can switch to Working only; never put the working, a formula or a label the student needs on a marked object. Vession's Teacher marks its own coach layer for you. |
 | `SET_GEOM` | `id`, `geom` | Replace the whole typed geometry. Cancels a running `MORPH`. |
 | `PATCH_STYLE` | `id`, `style` | Change style properties; a `null` value resets that property to its default. |
 | `SET_VISIBLE` | `id`, `visible` (bool) | Hide/show without deleting. |

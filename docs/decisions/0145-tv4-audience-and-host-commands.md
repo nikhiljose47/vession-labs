@@ -62,3 +62,31 @@ Browser, device and screen-reader checks; old-player playback in a browser; a re
 Run 2026-12-18 (local, evidence under git-ignored `local/tv4bench/`): real V4 main replies from the local Claude CLI for the
 hypermetropia (Class 10, 125 s) and beam (UG year 2 civil, 186 s) requests and one second reply (one optional ray-tracing example);
 all passed the unchanged checks, compiled with no diagnostics and were rendered to video; arithmetic and diagram geometry checked by hand.
+
+## Amendment 2026-12-18: teaching ids and tutor-layer markers (TV4-03)
+**What changed.** Two optional authoring fields, both lowered to ordinary `sourceRefs` strings by the compiler (the same mechanism as the audience):
+- `metadata.teachingIds` `{conceptId?, problemId?, topicId?}` becomes one `vession:ids/1 {...}` reference. An id is 1 to 64 ASCII characters
+  (`A-Za-z0-9._:-`, starting with a letter or digit). Ids come only from the lesson author, the teacher's request (`TeachingRequest.teachingIds`, stamped
+  by `prepareCoachLesson`; any id the model writes is dropped) or the host app (`setHostContext({topicId, problemId, conceptId})`). Nothing derives an
+  id from a title, subject, hash or text, and absent means unknown.
+- An `ADD` event may carry `chrome: "coach"`. The compiler records the compiled ids of those objects, per scene, in `vession:coach/1 {"scene":N,"objects":[...]}`
+  references (split at 120 ids each). `prepareCoachLesson` marks every object it adds (ids starting `vc-`, a prefix the model may not use): the character,
+  speech bubble, title banner and focus markers. Nothing else is marked, so the board's own working is never touched.
+- Hand-written `vession:ids/1` or `vession:coach/1` references are refused, exactly as for the audience reference.
+
+**Player behaviour.** The Tutor help context carries the lesson's ids; a host id replaces a lesson id (the host owns its catalogue); a malformed host id is
+dropped. Hint, *Another hint* and *Practice more* appear only when the matching id is known. *Working only* appears only when the lesson has markers. It is a
+CSS rule on the board that hides exactly the marked objects of the scene on screen: no state, clock, narration or lesson byte changes, so timing is unchanged.
+It never hides an interaction's object or target, and does nothing when it would leave a scene with nothing else visible. Captions stay as the student set them.
+
+**Wire and compatibility.** No opcode, style flag, section, palette or golden changed; a lesson that authors neither field compiles to the same bytes
+(test). The authoring JSON Schema gained two optional properties, so an older compiler rejects a source that uses them (it rejects any unknown field); older
+players and the released Dec 9 codec and protocol read a marked lesson unchanged (decoded and validated with zero errors, 2026-12-18). No version bump.
+
+**Limits.** Ids are opaque labels: the player checks their shape, not that the host knows them. The host must authorise any request. Marked objects are hidden
+by `data-object-id`, so a renderer that does not set it (the optional GPU adapter draws only spatial scenes) is not affected. Teacher lessons mark the tutor
+layer; a lesson authored by hand shows Working only only if its author marked objects. A marked object that carries essential mathematics is the author's error
+and is not detected; Vession's own coach text is spoken narration, not the working.
+
+**NOT RUN.** Touch devices, screen readers, a real host app, and an AI-written Teacher lesson played with Working only (the Teacher marking is covered by
+tests and by the compiled marker round trip, not by a fresh model reply).

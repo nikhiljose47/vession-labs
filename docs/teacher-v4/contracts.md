@@ -57,7 +57,8 @@ The broker owns validation, correlation, timeouts, cancellation, stale-reply rej
 - **The menu:** list `handle.commands.available(context)` and rebuild it on `handle.commands.onChange`. Local actions come first
   (speed, replay, next concept, working only), then optional scenarios from the lesson's OFFERs, then host commands.
 - **Context:** build `CommandContext` from the player state: `lessonId`, `revision`, wire `sceneId`, `tick`, and the audience from §2.
-  `conceptId`/`problemId`/`topicId` only when the lesson really provides them. Absent means unknown; never guess.
+  `conceptId`/`problemId`/`topicId` only when the lesson (`vession:ids/1`, ADR 0145 amendment) or the host (`setHostContext`) really provides them; the host wins.
+  Absent means unknown; never guess. *Working only* hides exactly the objects marked `chrome: "coach"` (`vession:coach/1`) and nothing else.
 - **Confirmation:** for a descriptor with `sideEffect: true`, show the student what will happen and send only after they confirm.
   Pass one `idempotencyKey` per student action and reuse it on Retry.
 - **Rendering results** as plain text and typed widgets. `questions` go through the one existing question surface, with the answer

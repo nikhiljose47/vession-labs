@@ -36,6 +36,10 @@ export interface TutorHost {
   setRate(rate: number): void;
   /** Start the lesson's own optional example, if it is authorised at this moment. False when it is not (never forces it). */
   startExample(offerId: number): boolean;
+  /** True when the lesson has an explicitly marked tutor layer. Working only is offered only then. */
+  hasTutorLayer(): boolean;
+  workingOnly(): boolean;
+  setWorkingOnly(on: boolean): void;
   play(): void;
   pause(): void;
   /** Lesson context for a request; null while no lesson is ready. Unknown fields are absent. */
@@ -183,7 +187,11 @@ export class TutorHelp {
     if (faster !== undefined) local.push([`Go faster (${faster}×)`, () => { this.host.setRate(faster); this.say(`Speed ${faster}×.`); this.render(); }]);
     local.push(['Explain again', () => { this.resumeOnClose = true; void this.host.replayScene().finally(() => this.close()); }]);
     if (this.host.hasNextScene()) local.push(['Next concept', () => { void this.host.nextScene().finally(() => this.close()); }]);
-    for (const [label, fn] of local) grid.append(this.btn(label, fn));
+    if (this.host.hasTutorLayer()) {
+      const on = this.host.workingOnly();
+      local.push([on ? 'Show tutor again' : 'Working only', () => { this.host.setWorkingOnly(!on); this.say(on ? 'Tutor shown again.' : 'Showing the working only.'); this.render(); }]);
+    }
+    for (const [label, fn] of local) { const b = this.btn(label, fn); if (label === 'Working only' || label === 'Show tutor again') b.setAttribute('aria-pressed', String(label === 'Show tutor again')); grid.append(b); }
     for (const { id, spec, resolved } of this.hostCommands()) grid.append(this.btn(resolved.label ?? spec.label, () => this.begin(id)));
     p.append(grid, this.el('p', `Speed ${rate}×. Slower or faster changes how fast the lesson plays, not what it teaches.`, 'vp-tutor-note'),
       this.btn('Continue lesson', () => this.close(), 'vp-tutor-continue'));

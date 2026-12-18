@@ -16,7 +16,7 @@ import type * as Coupling from '@vession/runtime/coupling';
 import type * as Physics from '@vession/runtime/physics';
 import type { MeshoptDecoderLike } from '@vession/runtime/meshopt';
 import { ensureSimulationModule, ledger, prepareLesson, sampleObject, type GlbModel } from '@vession/runtime';
-import { audienceOfSourceRefs, Op, ObjectType, AssetKind, CLOTH2_MIME, PARTICLES2_MIME, SpatialGenerator, MESHOPT_MIMES, VessionError, type CborValue } from '@vession/protocol';
+import { audienceOfSourceRefs, coachMarksOfSourceRefs, teachingIdsOfSourceRefs, Op, ObjectType, AssetKind, CLOTH2_MIME, PARTICLES2_MIME, SpatialGenerator, MESHOPT_MIMES, VessionError, type CborValue } from '@vession/protocol';
 import type { ClientState } from './client-api.js';
 import { TutorHelp, TUTOR_CSS } from './tutor-menu.js';
 import { createCommandBroker, type CommandBroker, type CommandContext } from './commands.js';
@@ -748,6 +748,45 @@ export class VessionPlayer {
 
   /** Wire the tutor menu to this player. The menu owns no clock; it calls the same public methods a host would. */
   private ownBroker: CommandBroker | null = null;
+  private workingOnly = false;
+  private workingKey = '';
+  private workingStyle: HTMLStyleElement | null = null;
+  private static uidCounter = 0;
+  private readonly workingUid = `w${(VessionPlayer.uidCounter += 1)}`;
+  private coachMarksCache: Map<number, Set<number>> | null = null;
+  /** Scene id -> object ids the author marked as the tutor layer (ADR 0145, amended). Read once from the lesson's source references. */
+  private coachMarks(): Map<number, Set<number>> { return (this.coachMarksCache ??= coachMarksOfSourceRefs(this.lesson.metadata.sourceRefs)); }
+
+  /**
+   * Working-only mode hides exactly the objects the author marked `chrome: "coach"`: never a guess from names, layers or text. It is a CSS
+   * rule on the board, so no state, timer or lesson byte changes. It never hides an interaction's object or target, and it does nothing if
+   * it would leave a scene with nothing else to show.
+   */
+  private applyWorkingOnly(frame: PlaybackFrame): void {
+    const marks = this.workingOnly ? this.coachMarks().get(frame.sceneId) : undefined;
+    let hide: number[] = [];
+    if (marks && marks.size > 0) {
+      const keep = new Set<number>();
+      for (const i of frame.state.interactions) { keep.add(i.objectId); keep.add(i.targetId); }
+      if ([...frame.state.objects.values()].some((o) => o.visible && !marks.has(o.id))) hide = [...marks].filter((id) => !keep.has(id)).sort((a, b) => a - b);
+    }
+    const key = hide.join(',');
+    if (key === this.workingKey && (this.workingStyle !== null || key === '')) return;
+    this.workingKey = key;
+    if (hide.length === 0) { this.stage.removeAttribute('data-working-only'); this.workingStyle?.remove(); this.workingStyle = null; return; }
+    this.stage.setAttribute('data-working-only', this.workingUid);
+    this.workingStyle ??= this.stage.appendChild(this.host.ownerDocument.createElement('style'));
+    this.workingStyle.textContent = hide.map((id) => `[data-working-only="${this.workingUid}"] [data-object-id="${id}"]`).join(',') + '{display:none !important}';
+  }
+
+  /** Whether any scene of this lesson carries tutor-layer markers (so Working only has something to hide). */
+  hasTutorLayer(): boolean { return [...this.coachMarks().values()].some((s) => s.size > 0); }
+  setWorkingOnly(on: boolean): void {
+    this.workingOnly = on;
+    if (!this.destroyed) { try { this.applyWorkingOnly(this.controller.frame(this.nowMs())); } catch { /* a frame that cannot be read leaves the board as it is */ } }
+  }
+  isWorkingOnly(): boolean { return this.workingOnly; }
+
   private createTutorHelp(broker: CommandBroker): TutorHelp {
     const sceneStart = (delta: 0 | 1): number | null => {
       const timeline = this.controller.timeline, here = timeline.locate(this.interactionFrame?.globalTick ?? 0);
@@ -757,7 +796,8 @@ export class VessionPlayer {
       const frame = this.interactionFrame, m = this.lesson.metadata;
       if (this.destroyed || !frame) return null;
       const audience = audienceOfSourceRefs(m.sourceRefs, m.classLevel);
-      return { lessonId: m.lessonId, revision: m.revision, sceneId: frame.sceneId, tick: Math.max(0, Math.round(frame.globalTick)), locale: m.locale, ...(audience ? { audience } : {}) };
+      const raw: CommandContext = { lessonId: m.lessonId, revision: m.revision, sceneId: frame.sceneId, tick: Math.max(0, Math.round(frame.globalTick)), locale: m.locale, ...(audience ? { audience } : {}), ...teachingIdsOfSourceRefs(m.sourceRefs) };
+      return broker.contextFor(raw) ?? raw; // the host's own topic/problem/concept ids win over the lesson's
     };
     return new TutorHelp({
       doc: this.host.ownerDocument, stage: this.stage, broker,
@@ -767,6 +807,7 @@ export class VessionPlayer {
       nextScene: async () => { const t = sceneStart(1); if (t !== null) await this.seekTo(t); },
       setRate: (rate) => this.setRate(rate), play: () => this.play(), pause: () => this.pause(), context,
       startExample: (offerId) => this.startOfferNow(offerId),
+      hasTutorLayer: () => this.hasTutorLayer(), workingOnly: () => this.workingOnly, setWorkingOnly: (on) => this.setWorkingOnly(on),
       blocked: () => ![PlayerStatus.READY, PlayerStatus.PLAYING, PlayerStatus.PAUSED, PlayerStatus.ENDED].some((s) => s === this.controller.status) || this.controller.offerActive,
     });
   }
@@ -1392,6 +1433,7 @@ export class VessionPlayer {
 
   private draw(authored: PlaybackFrame): void {
     const frame = this.coupled(authored);
+    this.applyWorkingOnly(frame);
     if (this.lastSceneId !== null && this.lastSceneId !== frame.sceneId) { this.spatialMeshes.clear(); ledger.setLive('spatial-mesh-cache', 0); }
     this.three.update(frame);
     this.spatialControls.update(frame);

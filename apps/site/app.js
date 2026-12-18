@@ -9,7 +9,8 @@ import { h, icon, mark, toast } from './ui.js';
 import { PURPOSE_CARDS } from './purposes.mjs';
 import { menuFor } from './workspace.mjs';
 import { viewQuick } from './quick.js';
-import { viewExplain, viewTeacherPicker } from './explain.js';
+import { viewExplain } from './explain.js';
+import { viewTeacher } from './teacher-flow.js';
 import { viewVideo } from './create.js';
 import { viewShots } from './shot-editor.js';
 
@@ -107,7 +108,7 @@ async function render({ keepScroll = false } = {}) {
   const token = ++renderToken; stopPlayer();
   const route = parse(location.pathname);
   main.replaceChildren();
-  const views = { home: viewHome, index: viewHome, quick: (r) => viewQuick({ cat: r.cat, go, announce }) ?? viewNotFound({}, 0, `There is no purpose called “${r.cat.slice(0, 40)}”.`), picker: viewPicker, category: viewCategory, use: viewUse, role: viewRole, wizard: viewWizard, explain: () => viewExplain({ announce }), teacher: () => viewTeacherPicker({ announce }), video: () => viewVideo({ go, announce }), shots: () => viewShots({ announce }), notfound: viewNotFound };
+  const views = { home: viewHome, index: viewHome, quick: (r) => viewQuick({ cat: r.cat, go, announce }) ?? viewNotFound({}, 0, `There is no purpose called “${r.cat.slice(0, 40)}”.`), picker: viewPicker, category: viewCategory, use: viewUse, role: viewRole, wizard: viewWizard, explain: () => viewExplain({ announce, go }), teacher: () => viewTeacher({ go, announce }), video: () => viewVideo({ go, announce }), shots: () => viewShots({ announce }), notfound: viewNotFound };
   const node = await views[route.view](route, token);
   if (token !== renderToken || !node) return;
   main.replaceChildren(node);

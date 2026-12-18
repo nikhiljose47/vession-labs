@@ -9,11 +9,14 @@ import { api, compileLessonText } from './generation.js';
 import { repairRequest } from './brief.mjs';
 import { playBytes, stopPlayer } from './player.js';
 import { h, toast } from './ui.js';
-import { CHARACTERS, PACES, PHOTO_LIMITS, TEACHER_CARDS, characterChoices, findCard, findFormat, findVariant, fmt, isCharacter, prepareCoachLesson, readReplyObject, requestIdOf, teacherBrief, variantOfFormat } from './teacher.mjs';
+import { CHARACTERS, PACES, PHOTO_LIMITS, characterChoices, findFormat, findVariant, fmt, isCharacter, prepareCoachLesson, readReplyObject, requestIdOf, teacherBrief, variantOfFormat } from './teacher.mjs';
 import { SCENARIO_KINDS, defaultPresentation, findObjective, findPresentation, objectiveOfVariant, objectivesOf, presentationsOf } from './teacher-config.mjs';
 import { baseDigestOf, eligibleAnchors, mergeScenarios, scenarioBrief, scenarioRequestFor } from './scenario.mjs';
 import { makeZip } from './zip.mjs';
 import { COACH_ART } from './coach-art.mjs';
+import { resolveTeaching } from './teaching-policy.mjs';
+import { checkDraft, createFlowStore, summaryRows, toRequest } from './teacher-flow.mjs';
+import { viewTeacher } from './teacher-flow.js';
 
 const KEY = 'vession-explain-draft';
 const store = (() => { try { return window.localStorage; } catch { return null; } })();
@@ -61,53 +64,30 @@ function characterPreview(who, label) {
 }
 
 const savedDraft = () => { try { const v = JSON.parse(store?.getItem(KEY) ?? 'null'); return v && typeof v === 'object' ? v : null; } catch { return null; } };
-const crumb = (items) => h('nav', { class: 'crumbs', 'aria-label': 'Breadcrumb' }, items.map((it, i) => [i ? ' / ' : '', it.href ? h('a', { href: it.href, text: it.text }) : h('span', { 'aria-current': 'page', text: it.text })]));
-const cardList = (items) => h('ul', { class: 'teacher-formats' }, items.map((c) => h('li', {}, h('a', { class: `card purpose${c.current ? ' current' : ''}`, href: c.href, 'aria-label': `${c.title}. ${c.desc}`, ...(c.current ? { 'aria-current': 'true' } : {}) },
-  ...(c.thumb ? [h('img', { class: 'teacher-thumb', src: c.thumb, alt: '', loading: 'lazy', width: 320, height: 180 })] : []), h('h2', { text: c.title }), h('p', { text: c.desc })))));
-
-/**
- * The Teacher pages. No card: the four format cards. ?card=: Page A (what should students achieve?). ?card=&goal=: Page B (how should it be taught?).
- * Every state is in the address, so Back and reload work; ?keep=1 carries the typed topic and settings across a change of choice.
- */
-export function viewTeacherPicker({ announce }) {
-  const params = new window.URLSearchParams(window.location.search), keep = params.has('keep') ? '&keep=1' : '';
-  const card = findCard(params.get('card')), goal = card ? findObjective(params.get('goal')) : null, prior = keep ? savedDraft() : null;
-  if (!card) {
-    announce('What would you like to teach?');
-    return h('div', { class: 'page' }, h('div', { class: 'wrap' },
-      h('h1', { style: 'font-size:1.6rem;margin-bottom:4px', text: 'What would you like to teach?' }),
-      h('p', { class: 'small', text: 'Choose one. You will pick the goal and the way of teaching next.' }),
-      cardList(TEACHER_CARDS.map((c) => ({ title: c.title, desc: c.card, href: `/create/explanation/teacher?card=${c.id}${keep}`, thumb: `/apps/site/samples/teacher-${c.variants[0].format}.png` }))),
-      h('p', {}, h('a', { class: 'btn', href: '/create', text: 'Back to Create' }))));
-  }
-  if (!goal || goal.card !== card.id) {
-    announce(`Teacher: ${card.title}: what should students achieve?`);
-    return h('div', { class: 'page' }, h('div', { class: 'wrap' },
-      crumb([{ text: 'Teacher', href: `/create/explanation/teacher${keep ? '?keep=1' : ''}` }, { text: card.title }]),
-      h('h1', { style: 'font-size:1.6rem;margin-bottom:4px', text: 'What should students achieve?' }),
-      h('p', { class: 'small', text: 'Choose one. This decides what the lesson is for.' }),
-      cardList(objectivesOf(card.id).map((o) => ({ title: o.label, desc: o.desc, href: `/create/explanation/teacher?card=${card.id}&goal=${o.id}${keep}`, current: prior?.goal === o.id }))),
-      h('p', {}, h('a', { class: 'btn', href: `/create/explanation/teacher${keep ? '?keep=1' : ''}`, text: 'Back' }))));
-  }
-  announce(`Teacher: ${goal.label}: how should it be taught?`);
-  const styles = presentationsOf(card.id, goal.id);
-  const to = (p) => { const vid = p.variant ?? goal.variant, v = findVariant(vid)?.variant; return `/create/explanation?format=${v?.format ?? card.variants[0].format}&variant=${vid}&goal=${goal.id}&style=${p.id}${keep}`; };
-  return h('div', { class: 'page' }, h('div', { class: 'wrap' },
-    crumb([{ text: 'Teacher', href: `/create/explanation/teacher${keep ? '?keep=1' : ''}` }, { text: card.title, href: `/create/explanation/teacher?card=${card.id}${keep}` }, { text: goal.label }]),
-    h('h1', { style: 'font-size:1.6rem;margin-bottom:4px', text: 'How should it be taught?' }),
-    h('p', { class: 'small', text: 'Choose one. You can still change everything on the next page.' }),
-    cardList(styles.map((p) => ({ title: p.label, desc: p.desc, href: to(p), current: prior?.style === p.id }))),
-    h('p', {}, h('a', { class: 'btn', href: `/create/explanation/teacher?card=${card.id}${keep}`, text: 'Back' }))));
-}
-
-export function viewExplain({ announce }) {
+export function viewExplain({ announce, go }) {
   const params = new window.URLSearchParams(window.location.search);
+  // Teacher V4 (?teacher=4): the request comes from the wizard draft (teacher-flow.js) and the resolver decides how to teach it.
+  const v4 = params.get('teacher') === '4';
+  const flow = createFlowStore((() => { try { return window.sessionStorage; } catch { return null; } })(), store);
+  const v4draft = v4 ? flow.loadDraft() : null, v4check = v4 ? checkDraft(v4draft) : null;
+  if (v4 && !v4check.ok) { try { window.history.replaceState({}, '', `/create/explanation/teacher?step=${v4check.step ?? 'type'}`); } catch { /* the page still works */ } return viewTeacher({ go, announce }); }
+  const caps = { interactive: true, characters: characterChoices().map((c) => c.id).filter((c) => c !== 'photo'), scenarios: true };
+  const v4res = v4 ? resolveTeaching(toRequest(v4draft), caps) : null;
+  const v4brief = v4 && v4res.ok ? teacherBrief({ resolved: v4res.resolved, minutes: 4 }) : null;
+  if (v4 && !v4brief) { try { window.history.replaceState({}, '', '/create/explanation/teacher?step=content'); } catch { /* ignore */ } return viewTeacher({ go, announce }); }
+  // An old Teacher V3 generation address (?format=&variant=&goal=&style=) opens the matching card in the wizard; the obsolete goal page is gone.
+  if (!v4 && params.get('format') && findFormat(params.get('format'))) {
+    const old = variantOfFormat(params.get('format')), q = new window.URLSearchParams({ card: old?.card.id ?? 'concept' });
+    if (params.get('goal')) q.set('goal', params.get('goal'));
+    try { window.history.replaceState({}, '', `/create/explanation/teacher?${q}`); } catch { /* ignore */ }
+    return viewTeacher({ go, announce });
+  }
   // Entering the page from Create starts fresh (owner request, 2026-12-17). Changing the goal or the way of teaching (?keep=1) keeps the topic and settings.
-  const resumed = params.has('keep') ? savedDraft() : null;
+  const resumed = v4 ? (savedDraft()?.v4Id === v4brief.requestId ? savedDraft() : null) : params.has('keep') ? savedDraft() : null;
   if (!resumed) { try { store?.removeItem(KEY); } catch { /* storage blocked */ } }
   const d = { ...BASE, ...(resumed ?? {}) };
   // A Teacher format applies only when the link names it (?format=). The plain /create/explanation page stays the original Quick Explanation.
-  const format = findFormat(params.get('format'));
+  const format = v4 ? findFormat(v4res.resolved.format) : findFormat(params.get('format'));
   const goalQ = findObjective(params.get('goal')), styleQ = findPresentation(params.get('style')), variantQ = findVariant(params.get('variant'));
   const wantedVid = (styleQ?.variant) ?? (goalQ?.variant) ?? (variantQ && format && variantQ.variant.format === format.id ? variantQ.variant.id : null);
   const named = format && wantedVid ? findVariant(wantedVid) : null;
@@ -118,14 +98,18 @@ export function viewExplain({ announce }) {
   if (format && (format.id !== d.format || vid !== d.variant)) { d.format = format.id; d.variant = vid; d.interactive = null; } // another choice: idea and settings are kept; an old reply no longer matches the request id and is refused
   if (!format) { d.format = null; d.variant = null; }
   if (!isCharacter(d.character)) d.character = 'teacher';
-  announce(format ? `Teacher: ${variant?.label ?? format.title}` : 'Quick Explanation');
-  const save = () => { try { store?.setItem(KEY, JSON.stringify({ ...d, goal: goal?.id ?? null, style: style?.id ?? null })); } catch { /* storage full or blocked: the page still works */ } };
+  if (v4) { d.scenarios = !!v4res.resolved.presentation.extras; d.scenarioKind = 'auto'; d.brief = v4res.resolved.content; d.audience = v4res.resolved.audienceLabel; }
+  announce(v4 ? 'Create your lesson' : format ? `Teacher: ${variant?.label ?? format.title}` : 'Quick Explanation');
+  const save = () => { try { store?.setItem(KEY, JSON.stringify({ ...d, goal: goal?.id ?? null, style: style?.id ?? null, ...(v4 ? { v4Id: v4brief.requestId } : {}) })); } catch { /* storage full or blocked: the page still works */ } };
   save();
   const interactive = () => (d.interactive === null || d.interactive === undefined ? !!(variant?.interactive ?? format?.interactive) : !!d.interactive);
   const aspectNow = () => d.aspect ?? (window.innerWidth < 700 ? 'portrait' : 'wide');
   const durationNow = () => (d.durMode === 'custom' ? { mode: 'custom', seconds: Math.max(0, Number(d.durMin) || 0) * 60 + Math.max(0, Number(d.durSec) || 0) } : { mode: 'auto' });
   let current = null; // { ref, id, bytes, hash } of the lesson shown (the enhanced one once scenarios are accepted); cleared whenever the brief changes
   let main = null;    // the accepted main lesson: { out, made, s, digest, hash }; immutable until the brief changes
+  let enhanced = false; // the lesson shown carries optional examples made for the current main lesson
+  let working = false;  // one request at a time: a second tap on Copy instructions does nothing while one is running
+  let recheck = !!(v4 && resumed); // after a reload the saved replies are checked again (deterministic), so nothing accepted is trusted from storage
   let gen = 0;        // guards against a slow compile finishing after the inputs changed
   let history = [];
   const briefEl = h('textarea', { id: 'ex-brief', maxlength: '4000', rows: '3', placeholder: EXAMPLE });
@@ -133,6 +117,7 @@ export function viewExplain({ announce }) {
   const audience = h('input', { id: 'ex-aud', type: 'text', maxlength: '80', placeholder: 'Optional, e.g. Class 9 students' }); audience.value = d.audience;
   const photoPin = () => (d.character === 'photo' && d.photo ? d.photo : null);
   const settingsNow = () => {
+    if (v4) return { ...v4brief.settings, idea: v4res.resolved.content, format: format.id, scenarios: !!d.scenarios, scenarioKind: d.scenarioKind, requestId: v4brief.requestId };
     const s = { idea: briefEl.value.trim(), format: format?.id, variant: vid, audience: audience.value.trim(), pace: d.pace, duration: durationNow(), aspect: aspectNow(), character: d.character, interactive: interactive(),
       objective: goal?.id ?? null, presentation: style?.id ?? null, mistakes: !!d.mistakes, guided: !!d.guided, subtitles: !!d.subtitles, scenarios: !!d.scenarios, scenarioKind: d.scenarioKind, photo: photoPin() };
     return { ...s, requestId: requestIdOf(s) };
@@ -180,6 +165,7 @@ export function viewExplain({ announce }) {
     if (!text) { promptNote.textContent = 'Write what you would like to teach first.'; briefEl.focus(); return null; }
     if (format && !photoReady()) { promptNote.textContent = 'Choose your portrait and confirm you have the right to use it, or pick another character.'; return null; }
     const s = settingsNow();
+    if (v4) return api('/api/authoring-prompt', Object.fromEntries(Object.entries(v4brief).filter(([k]) => k !== 'settings')));
     const r = await api('/api/authoring-prompt', format
       ? teacherBrief({ format: format.id, variant: vid, idea: text, audience: audience.value, minutes: Number(minutes.value), aspect: s.aspect, interactive: s.interactive, character: d.character, pace: d.pace, duration: s.duration,
         objective: s.objective, presentation: s.presentation, mistakes: s.mistakes, guided: s.guided, subtitles: s.subtitles, scenarios: s.scenarios, scenarioKind: s.scenarioKind, photo: s.photo })
@@ -190,7 +176,8 @@ export function viewExplain({ announce }) {
     try { await navigator.clipboard.writeText(text); toast(ok); return true; } catch { return false; }
   };
   const prepare = async () => {
-    promptNote.textContent = 'Preparing…';
+    if (working) return;
+    working = true; promptNote.textContent = 'Preparing…';
     try {
       const r = await buildPrompt(); if (!r) return;
       promptOut.value = r.text; reply.value = ''; d.reply = ''; save(); status.replaceChildren(); result.replaceChildren(); enhanceBox.replaceChildren(); stopPlayer(); main = null;
@@ -198,7 +185,7 @@ export function viewExplain({ announce }) {
       promptOut.hidden = copied;
       promptNote.textContent = (copied ? 'Copied. Paste into your AI, then bring its whole reply back below.' : 'Copy these instructions into your AI, then bring its whole reply back below.')
         + ` (${Math.round(r.bytes / 1024)} KB${r.warnings?.length ? `; ${r.warnings.join(' ')}` : ''})`;
-    } catch (e) { promptNote.textContent = `Could not prepare instructions: ${e.message}`; }
+    } catch (e) { promptNote.textContent = `Could not prepare instructions: ${e.message}`; } finally { working = false; }
   };
 
   const bar = (text, cls = '') => h('p', { class: `note ${cls}`.trim(), text });
@@ -208,7 +195,7 @@ export function viewExplain({ announce }) {
   const accept = async () => {
     const text = reply.value.trim(); d.reply = reply.value; save();
     const mine = ++gen;
-    const hadPrevious = !!current;
+    const hadPrevious = !!current, hadExamples = enhanced; enhanced = false;
     if (!format) { current = null; stopPlayer(); result.replaceChildren(); }
     if (!text) { status.replaceChildren(bar('Paste the AI’s reply first.', 'bad')); return; }
     status.replaceChildren(bar('Checking and compiling the lesson…'));
@@ -218,7 +205,7 @@ export function viewExplain({ announce }) {
       const obj = readReplyObject(text);
       if (!obj) { failed(['The reply has no complete JSON object. Paste the AI’s whole reply.'], null, hadPrevious); return; }
       if (!photoReady()) { failed(['Choose your portrait and confirm you have the right to use it, or pick another character.'], null, hadPrevious); return; }
-      const made = prepareCoachLesson(obj, { aspect: s.aspect, character: s.character, pace: s.pace, duration: s.duration, requestId: s.requestId, subtitles: s.subtitles, photo: s.photo });
+      const made = prepareCoachLesson(obj, { aspect: s.aspect, character: s.character, pace: s.pace, duration: s.duration, requestId: s.requestId, subtitles: s.subtitles, photo: s.photo, style: s.style ?? null, audience: s.audience ?? null });
       if (!made.ok) {
         const info = made.requiredTicks ? ` Required at this pace: ${fmt(made.requiredTicks)}.` : '';
         failed(made.errors, `Correct the lesson and send the whole reply again as plain JSON text in the chat (no PDF, file or attachment; one JSON object only). Keep the same requestId (${s.requestId}). Problems found:${info}\n${made.errors.map((e, i) => `${i + 1}. ${e}`).join('\n')}`, hadPrevious); return;
@@ -234,6 +221,7 @@ export function viewExplain({ announce }) {
       hash = await hex(out.bytes);
       main = madeOk ? { out, made: madeOk, s, digest: baseDigestOf(s.requestId, madeOk.lesson), hash } : null;
       await playPreview(out, hash, mine);
+      if (v4 && hadExamples) status.append(bar('The optional examples made for the earlier main lesson are out of date, so they were removed from this lesson. Ask for new examples below if you want them.', 'warn'));
       renderEnhance();
     } catch (e) { if (mine === gen) failed([`The lesson compiled but could not be played: ${e.message}`], repairRequest([e.message]), hadPrevious); return; }
   };
@@ -275,8 +263,8 @@ export function viewExplain({ announce }) {
     };
     const buttons = [
       needsFiles ? h('button', { class: 'btn primary', type: 'button', onclick: downloadPackage }, 'Download lesson with photo assets (.zip)') : null,
-      h('button', { class: needsFiles ? 'btn' : 'btn primary', type: 'button', onclick: () => saveBytes(current.bytes, fileName(current.id)) }, needsFiles ? 'Download .ves only (photo not included)' : (enh ? 'Download .ves with examples' : 'Download .ves')),
-      enh && main ? h('button', { class: 'btn', type: 'button', onclick: () => saveBytes(main.out.bytes, fileName(main.out.id, '-main')) }, 'Download main-only .ves') : null,
+      h('button', { class: needsFiles ? 'btn' : 'btn primary', type: 'button', onclick: () => saveBytes(current.bytes, fileName(current.id)) }, needsFiles ? 'Download .ves only (photo not included)' : (enh ? (v4 ? 'Download complete lesson (VES)' : 'Download .ves with examples') : (v4 ? 'Download main lesson (VES)' : 'Download .ves'))),
+      enh && main ? h('button', { class: 'btn', type: 'button', onclick: () => saveBytes(main.out.bytes, fileName(main.out.id, '-main')) }, v4 ? 'Download main lesson only (VES)' : 'Download main-only .ves') : null,
       h('button', { class: 'btn', type: 'button', onclick: () => { reply.focus(); reply.select(); status.replaceChildren(bar('Paste a new reply, or edit your brief above and prepare new instructions.')); window.scrollTo(0, 0); } }, 'Change explanation')].filter(Boolean);
     result.append(
       h('div', { class: 'row', style: 'margin-top:10px;flex-wrap:wrap;gap:8px' }, ...buttons),
@@ -326,17 +314,19 @@ export function viewExplain({ announce }) {
       if (!out.ok) { refuse(out.errors, fixText(out.errors)); return; }
       out.coachNotes = main.out.coachNotes; out.coachInfo = main.out.coachInfo;
       try { await playPreview(out, await hex(out.bytes), mine, { offers: merged.offers }); } catch (e) { refuse([`The lesson compiled but could not be played: ${e.message}`], fixText([e.message])); return; }
+      enhanced = true;
       sStatus.replaceChildren(bar(`Added ${merged.offers.length} optional example${merged.offers.length === 1 ? '' : 's'}. Play the lesson: the button appears at the top right during the step.`, 'ok'),
         ...(merged.unavailable.length ? [list(merged.unavailable.map((u) => `Step ${u.anchor.beatId}: ${u.reason}`), 'Not offered')] : []));
     };
     sReply.addEventListener('input', () => { d.scenarioReply = sReply.value; save(); });
+    if (v4 && recheck && sReply.value.trim()) { recheck = false; setTimeout(acceptScenarios, 0); }
     sFile.addEventListener('change', async () => {
       const f = sFile.files?.[0]; sFile.value = '';
       if (!f) return;
       if (f.size > 8_000_000) { sStatus.replaceChildren(bar('That file is larger than 8 MB.', 'bad')); return; }
       try { sReply.value = await f.text(); d.scenarioReply = sReply.value; save(); await acceptScenarios(); } catch (e) { sStatus.replaceChildren(bar(`Could not read the file: ${e.message}`, 'bad')); }
     });
-    enhanceBox.append(h('section', { 'aria-labelledby': 'ex4' }, h('h2', { id: 'ex4', style: 'font-size:1.05rem;margin:14px 0 6px', text: '4. Optional scenarios' }),
+    enhanceBox.append(h('section', { 'aria-labelledby': 'ex4' }, h('h2', { id: 'ex4', style: 'font-size:1.05rem;margin:14px 0 6px', text: v4 ? '3. Optional examples (not required)' : '4. Optional scenarios' }),
       h('p', { class: 'small', text: 'The lesson above is complete on its own. Optional scenarios add a button during a step that opens a short example in the same player; the student can close it and carry on from the same moment.' }),
       steps === 0 ? bar('No step can host an example (each needs about 3 seconds without a question). Finish without examples.', 'warn')
         : h('div', {}, h('div', { class: 'row', style: 'gap:8px;flex-wrap:wrap' }, h('button', { class: 'btn primary', type: 'button', onclick: prepareScenarios }, 'Prepare optional scenario instructions'),
@@ -419,24 +409,31 @@ export function viewExplain({ announce }) {
   ] : [];
 
   step2.append(
-    h('section', { 'aria-labelledby': 'ex2' }, h('h2', { id: 'ex2', style: 'font-size:1.05rem;margin:14px 0 6px', text: '2. Get the lesson from your AI' }),
-      h('div', { class: 'row', style: 'gap:8px' }, h('button', { class: 'btn primary', type: 'button', onclick: prepare }, format ? 'Prepare AI instructions' : 'Copy instructions'), promptNote), promptOut,
+    h('section', { 'aria-labelledby': 'ex2' }, h('h2', { id: 'ex2', style: 'font-size:1.05rem;margin:14px 0 6px', text: v4 ? '1. Create using your AI tool' : '2. Get the lesson from your AI' }),
+      ...(v4 ? [h('ol', { class: 'small tf-how' }, h('li', { text: 'Copy the instructions.' }), h('li', { text: 'Paste them into the AI tool you use, outside Vession.' }), h('li', { text: 'Bring its whole reply back here: paste it or upload the .json file. Vession then checks it and shows a preview.' })), h('p', { class: 'small', text: 'Vession does not write the lesson in this version. If the reply is accepted, it is your AI tool’s lesson that Vession checked.' })] : []),
+      h('div', { class: 'row', style: 'gap:8px' }, h('button', { class: 'btn primary', type: 'button', onclick: prepare }, v4 ? 'Copy instructions' : format ? 'Prepare AI instructions' : 'Copy instructions'), promptNote), promptOut,
       h('div', { class: 'row', style: 'gap:8px;margin-top:8px' }, fileInput,
         h('button', { class: 'btn sm primary', type: 'button', onclick: () => fileInput.click() }, 'Upload reply (.json)'),
         h('button', { class: 'btn sm', type: 'button', onclick: fromClipboard }, 'Paste from clipboard'),
         h('button', { class: 'btn sm quiet', type: 'button', onclick: accept }, 'Check now')),
       h('label', { for: 'ex-reply', class: 'small', text: 'The AI’s reply (JSON)' }), reply, status),
-    h('section', { 'aria-labelledby': 'ex3' }, h('h2', { id: 'ex3', style: 'font-size:1.05rem;margin:14px 0 6px', text: '3. Preview' }), result), enhanceBox);
+    h('section', { 'aria-labelledby': 'ex3' }, h('h2', { id: 'ex3', style: 'font-size:1.05rem;margin:14px 0 6px', text: v4 ? '2. Your main lesson' : '3. Preview' }), result), enhanceBox);
   syncGate();
+  if (v4 && resumed && d.reply?.trim()) setTimeout(accept, 0);
 
   return h('div', { class: 'page' }, h('div', { class: 'wrap', style: 'max-width:820px' },
+    ...(v4 ? [h('p', {}, h('a', { class: 'tf-link', href: '/create/explanation/teacher?step=review', text: 'Back' })),
+      h('h1', { style: 'font-size:1.6rem;margin-bottom:4px', text: 'Create your lesson' }),
+      h('dl', { class: 'tf-review', 'aria-label': 'Your choices' }, summaryRows(v4draft, { characters: characterChoices(), resolved: v4res.resolved }).map((r) => h('div', { class: 'tf-review-row' }, h('dt', { text: r.label }), h('dd', { text: r.value }),
+        h('a', { class: 'tf-link', href: `/create/explanation/teacher?step=${r.step}&return=review`, 'aria-label': `Change ${r.label}`, text: 'Change' })))),
+      h('p', { class: 'small', text: 'Changing a choice makes the instructions new. A reply written for the old instructions is not accepted.' })] : [
     h('h1', { style: 'font-size:1.6rem;margin-bottom:4px', text: format ? (card?.title ?? 'Teach') : 'Quick Explanation' }),
     h('p', { class: 'small' }, format ? `${variant?.label ?? format.title}. ` : 'Explain a topic, solve a problem or make an interactive lesson. One request to your own AI, one reply back; Vession sends nothing.', ...(format ? [h('a', { href: '/create/explanation/teacher', text: 'Change card' })] : [])),
     ...(format ? [choiceRow()] : []),
     h('section', { 'aria-labelledby': 'ex1' }, h('h2', { id: 'ex1', style: 'font-size:1.05rem;margin:14px 0 6px', text: format ? '1. What are you teaching?' : '1. What would you like to explain?' }),
       field('ex-brief', 'Your topic or problem (plain text or maths; kept exactly as typed)', briefEl),
       h('div', { class: 'row', style: 'align-items:flex-end;gap:12px' }, h('div', { style: 'flex:1;min-width:200px' }, field('ex-aud', 'Audience or class (optional)', audience)), ...(format ? [] : [h('div', {}, field('ex-min', 'Length', minutes))])),
-      ...teacherSettings),
+      ...teacherSettings)]),
     step2,
-    h('p', {}, h('a', { class: 'btn', href: '/create', text: 'Back to Create' }))));
+    v4 ? null : h('p', {}, h('a', { class: 'btn', href: '/create', text: 'Back to Create' }))));
 }

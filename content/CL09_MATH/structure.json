@@ -1,0 +1,232 @@
+{
+  "class": 9,
+  "subject": "mathematics",
+  "code": "CL09_MATH",
+  "status": "DRAFT structure; not verified against any edition",
+  "chapters": [
+    {
+      "code": "CL09_MATH-01",
+      "title": "Number Systems",
+      "topics": [
+        {
+          "code": "CL09_MATH-01-A",
+          "title": "Real Numbers"
+        },
+        {
+          "code": "CL09_MATH-01-B",
+          "title": "Irrational Numbers"
+        },
+        {
+          "code": "CL09_MATH-01-C",
+          "title": "Laws of Exponents"
+        }
+      ]
+    },
+    {
+      "code": "CL09_MATH-02",
+      "title": "Polynomials",
+      "topics": [
+        {
+          "code": "CL09_MATH-02-A",
+          "title": "Polynomials and Degrees"
+        },
+        {
+          "code": "CL09_MATH-02-B",
+          "title": "Zeroes of Polynomials"
+        },
+        {
+          "code": "CL09_MATH-02-C",
+          "title": "Graphical Representation"
+        }
+      ]
+    },
+    {
+      "code": "CL09_MATH-03",
+      "title": "Coordinate Geometry",
+      "topics": [
+        {
+          "code": "CL09_MATH-03-A",
+          "title": "Cartesian Coordinate System"
+        },
+        {
+          "code": "CL09_MATH-03-B",
+          "title": "Plotting Points"
+        },
+        {
+          "code": "CL09_MATH-03-C",
+          "title": "Applications"
+        }
+      ]
+    },
+    {
+      "code": "CL09_MATH-04",
+      "title": "Linear Equations in Two Variables",
+      "topics": [
+        {
+          "code": "CL09_MATH-04-A",
+          "title": "Concept of Linear Equation"
+        },
+        {
+          "code": "CL09_MATH-04-B",
+          "title": "Graphical Representation"
+        },
+        {
+          "code": "CL09_MATH-04-C",
+          "title": "Applications"
+        }
+      ]
+    },
+    {
+      "code": "CL09_MATH-05",
+      "title": "Introduction to Euclid's Geometry",
+      "topics": [
+        {
+          "code": "CL09_MATH-05-A",
+          "title": "Basic Geometrical Ideas"
+        },
+        {
+          "code": "CL09_MATH-05-B",
+          "title": "Axioms and Postulates"
+        },
+        {
+          "code": "CL09_MATH-05-C",
+          "title": "Euclid's Postulates"
+        }
+      ]
+    },
+    {
+      "code": "CL09_MATH-06",
+      "title": "Lines and Angles",
+      "topics": [
+        {
+          "code": "CL09_MATH-06-A",
+          "title": "Basic Angle Concepts"
+        },
+        {
+          "code": "CL09_MATH-06-B",
+          "title": "Parallel Lines and Transversals"
+        },
+        {
+          "code": "CL09_MATH-06-C",
+          "title": "Angle Sum Properties"
+        },
+        {
+          "code": "CL09_MATH-06-D",
+          "title": "Applications of Angles"
+        }
+      ]
+    },
+    {
+      "code": "CL09_MATH-07",
+      "title": "Triangles",
+      "topics": [
+        {
+          "code": "CL09_MATH-07-A",
+          "title": "Introduction to Triangles"
+        },
+        {
+          "code": "CL09_MATH-07-B",
+          "title": "Congruence of Triangles"
+        },
+        {
+          "code": "CL09_MATH-07-C",
+          "title": "Criteria for Congruence"
+        },
+        {
+          "code": "CL09_MATH-07-D",
+          "title": "Applications of Congruence"
+        }
+      ]
+    },
+    {
+      "code": "CL09_MATH-08",
+      "title": "Quadrilaterals",
+      "topics": [
+        {
+          "code": "CL09_MATH-08-A",
+          "title": "Introduction"
+        },
+        {
+          "code": "CL09_MATH-08-B",
+          "title": "Properties of Parallelograms"
+        },
+        {
+          "code": "CL09_MATH-08-C",
+          "title": "Special Quadrilaterals"
+        }
+      ]
+    },
+    {
+      "code": "CL09_MATH-09",
+      "title": "Circles",
+      "topics": [
+        {
+          "code": "CL09_MATH-09-A",
+          "title": "Introduction to Circles"
+        },
+        {
+          "code": "CL09_MATH-09-B",
+          "title": "Chords and Angles"
+        },
+        {
+          "code": "CL09_MATH-09-C",
+          "title": "Applications of Circle Theorems"
+        }
+      ]
+    },
+    {
+      "code": "CL09_MATH-10",
+      "title": "Heron's Formula",
+      "topics": [
+        {
+          "code": "CL09_MATH-10-A",
+          "title": "Understanding Heron's Formula"
+        },
+        {
+          "code": "CL09_MATH-10-B",
+          "title": "Applications"
+        }
+      ]
+    },
+    {
+      "code": "CL09_MATH-11",
+      "title": "Surface Areas and Volumes",
+      "topics": [
+        {
+          "code": "CL09_MATH-11-A",
+          "title": "Introduction to 3D Solids"
+        },
+        {
+          "code": "CL09_MATH-11-B",
+          "title": "Surface Area of Solids"
+        },
+        {
+          "code": "CL09_MATH-11-C",
+          "title": "Volume of Solids"
+        },
+        {
+          "code": "CL09_MATH-11-D",
+          "title": "Applications"
+        }
+      ]
+    },
+    {
+      "code": "CL09_MATH-12",
+      "title": "Statistics",
+      "topics": [
+        {
+          "code": "CL09_MATH-12-A",
+          "title": "Introduction to Statistics"
+        },
+        {
+          "code": "CL09_MATH-12-B",
+          "title": "Graphical Representation"
+        },
+        {
+          "code": "CL09_MATH-12-C",
+          "title": "Interpretation of Data"
+        }
+      ]
+    }
+  ]
+}

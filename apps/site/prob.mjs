@@ -305,11 +305,51 @@ R['prob-bars'] = {
       k.text(`l${j}`, box.x, mid, b.label, fitSize(b.label, labelW - 8, sz, c.lab, 'prob-bars'), { bold: true });
       k.rect(`k${j}`, tx, y + 10, tw, pitch - 20, { fill: '#FFFFFF', color: c.grid, width: 2, r: 0 });
       if (bw) k.rect(`v${j}`, tx, y + 10, bw, pitch - 20, { fill: c.hi, color: c.hi, width: 1, r: 0 });
-      const t = exactOrApprox(b.v); k.text(`x${j}`, tx + tw + 12, mid, t, fitSize(t, valueW - 12, sz, c.lab, 'prob-bars'), { read: true, bold: true, color: c.ink });
+      let t = exactOrApprox(b.v); if (wide(t, c.lab) > valueW - 12) t = `≈ ${approx(b.v)}`; /* a long exact fraction falls back to the properly rounded value */ k.text(`x${j}`, tx + tw + 12, mid, t, fitSize(t, valueW - 12, sz, c.lab, 'prob-bars'), { read: true, bold: true, color: c.ink });
     });
     const ay = box.y + vals.length * pitch + c.lab + 4;
     k.text('z0', tx, ay, '0', c.lab, { anchor: 1 }); k.text('z1', tx + tw, ay, '1', c.lab, { anchor: 1 });
     return { bars: vals.map((b) => ({ label: b.label, exact: digits(b.v.n) + digits(b.v.d) <= 40 ? fstr(b.v) : null, approx: approx(b.v) })) };
+  },
+};
+
+
+// ---- adjustable explorer (an existing custom simulation: sliders + bindings; no new opcode, interaction mode or renderer) ------------------------
+// Chance of at least one success in n independent trials, 1 - (1 - p)^n. The student moves n (and optionally p) with the player's own sliders; the
+// runtime evaluates the bound expressions in milli (3 decimals). The exact fractions stay in the static recipes; this one is labelled approximate.
+R['prob-explore'] = {
+  title: 'ADJUSTABLE explorer (main lesson only): the student slides the number of trials n (and optionally p) and watches P(no success) and P(at least one) change (approximate, within 0.002)',
+  inputs: 'successNumerator, successDenominator (p for one trial; with adjustP it must be a multiple of 1/20), event (text), startTrials (1-30), maxTrials (2-30), adjustP (true or false)',
+  interactive: true,
+  height: (i, c) => (2 + (i.adjustP ? 1 : 0)) * (c.portrait ? 64 : 56) + c.lab + 24,
+  draw(k, box, i, c) {
+    const maxN = INT(i.maxTrials ?? 20, 'maxTrials', 2, 30), n0 = INT(i.startTrials ?? 5, 'startTrials', 1, maxN), num = INT(i.successNumerator, 'successNumerator', 1, 1000), den = INT(i.successDenominator, 'successDenominator', 2, 1000);
+    if (num >= den) throw new Error('prob-explore: successNumerator must be smaller than successDenominator.');
+    const adj = i.adjustP === true, ev = WORD(i.event, 'event', 'success'), p0 = F(num, den);
+    if (adj && (num * 20) % den !== 0) throw new Error('prob-explore: with adjustP the starting p must be a multiple of 1/20 (for example 1/2 or 1/4).');
+    if (adj && (num * 20) / den < 1) throw new Error('prob-explore: with adjustP the starting p must be at least 1/20.');
+    const pitch = c.portrait ? 64 : 56, sz = c.lab + 2, labelW = Math.min(Math.round(box.w * 0.30), Math.max(wide('No ' + ev, sz), wide('At least one', sz)) + 14), valueW = c.portrait ? 200 : 190, tx = box.x + labelW, tw = box.w - labelW - valueW;
+    if (tw < 120) throw new Error('prob-explore: the event name leaves too little room for the bars. Shorten it.');
+    const q0 = fsub(ONE, p0), none0 = fpow(q0, n0), some0 = fsub(ONE, none0), m = (f) => Math.round((Number(f.n * 1000000n / f.d) / 1000)), px = (f) => Math.max(1, Math.round((Number(f.n * 10000n / f.d) / 10000) * tw));
+    let y = box.y;
+    const numeric = (id, x, yy, valueMilli, dec, prefix, suffix) => k.numeric(id, x, yy, valueMilli, dec, prefix, suffix, sz);
+    numeric('nn', box.x, y + pitch / 2 + 9, n0 * 1000, 0, 'Trials n = ', '');
+    if (adj) { y += pitch; numeric('pp', box.x, y + pitch / 2 + 9, m(p0), 3, 'Chance of one ' + ev + ' p = ', ''); }
+    const base = y + pitch, rows = [['none', 'No ' + ev, none0, c.ink], ['some', 'At least one', some0, c.hi]];
+    rows.forEach(([id, lab, f, col], j) => {
+      const yy = base + j * pitch, mid = yy + pitch / 2 + 9;
+      k.text('l' + id, box.x, mid, lab, fitSize(lab, labelW - 8, sz, c.lab, 'prob-explore'), { bold: true });
+      k.rect('k' + id, tx, yy + 10, tw, pitch - 20, { fill: '#FFFFFF', color: c.grid, width: 2, r: 0 });
+      k.rect('v' + id, tx, yy + 10, px(f), pitch - 20, { fill: col === c.ink ? c.grid : c.hi, color: c.hi, width: 1, r: 0 });
+      numeric('x' + id, tx + tw + 12, mid, m(f), 3, '≈ ', '');
+    });
+    k.text('hint', box.x, base + 2 * pitch + c.lab, adj ? 'Slide n and p under the board. Values are approximate (within 0.002).' : 'Slide n under the board. Values are approximate (within 0.002).', c.lab, { read: true });
+    const V = (id) => [1, id], K = (x) => [0, Math.round(x * 1000)], N = V(0), Q = adj ? [3, K(1), V(1)] : K(Number(q0.n * 1000n / q0.d) / 1000), NONE = [20, Q, N], SOME = [3, K(1), NONE];
+    if (!adj) { const qf = Number(q0.n * 1000000n / q0.d) / 1e6, qm = Math.round(qf * 1000) / 1000; let worst = 0; for (let t = 1; t <= maxN; t++) worst = Math.max(worst, Math.abs(qm ** t - qf ** t)); if (worst > 0.002) throw new Error('prob-explore: milli arithmetic cannot show this p accurately enough (error ' + worst.toFixed(4) + '). Use a p that is a multiple of 1/20, or fewer trials.'); }
+    const bindings = [['nn', 13, N], ['xnone', 13, NONE], ['xsome', 13, SOME], ['vnone', 8, [4, K(tw), NONE]], ['vsome', 8, [4, K(tw), SOME]], ...(adj ? [['pp', 13, V(1)]] : [])];
+    const variables = [[0, 'Number of trials n', 1000, maxN * 1000, 1000, n0 * 1000], ...(adj ? [[1, 'Chance of one ' + ev + ' in a trial, p', 50, 950, 50, m(p0)]] : [])];
+    k.sim = { variables, bindings };
+    return { interactive: true, startTrials: n0, maxTrials: maxN, adjustP: adj, p: fstr(p0), noneAtStart: approx(none0), atLeastOneAtStart: approx(some0) };
   },
 };
 

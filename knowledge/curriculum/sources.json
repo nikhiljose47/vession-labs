@@ -24,6 +24,36 @@
       },
       "reviewStatus": "unverified",
       "note": "Owner to confirm exact edition, topic coverage and order. No official exercise locator asserted."
+    },
+    {
+      "sourceId": "ncert-class10-maths-jemh1",
+      "revision": 1,
+      "board": "NCERT",
+      "publisher": "NCERT",
+      "title": "Mathematics Class X (book code jemh1)",
+      "class": 10,
+      "subject": "mathematics",
+      "edition": "Reprint 2026-27",
+      "year": "2026-27",
+      "language": "en",
+      "licence": "Reference only. No textbook text, exercises or illustrations are copied into any lesson; the 28 problems are original practice problems.",
+      "rights": "verify-only",
+      "officialUrl": "https://ncert.nic.in/textbook.php?jemh1=10-14",
+      "ownerReference": null,
+      "locator": {
+        "chapter": null,
+        "pages": "contents pages xi-xiii (https://www.ncert.nic.in/textbook/pdf/jemh1ps.pdf)",
+        "exercise": null
+      },
+      "reviewStatus": "contents-list-verified",
+      "verification": {
+        "contentsList": "verified",
+        "checkedOn": "2026-12-19",
+        "basis": "stated in the owner brief of 2026-12-19 from the official contents pages; not re-checked by the batch that registered it",
+        "textbookPdfImported": false,
+        "humanReviewOfRecords": "none"
+      },
+      "note": "Chapter titles, order and starting pages come from the owner brief. No local textbook PDF was imported and no NCERT exercise numbers are assigned. Source verification is not human review of any lesson."
     }
   ]
 }

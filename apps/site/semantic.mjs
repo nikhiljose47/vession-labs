@@ -44,7 +44,8 @@ function validateSteps(steps, where, { interactive, maxSteps }, errors) {
       if (typeof b.id !== 'string' || !SLUG.test(b.id) || blockIds.has(b.id)) E(`${bw}.id`, 'a unique id of up to 24 letters, digits, - or _', JSON.stringify(b.id), 'Rename it.'); else blockIds.add(b.id);
       const str = (v, name, max) => { if (typeof v !== 'string' || !v.trim() || v.length > max || BAD.test(v)) E(`${bw}.${name}`, `plain text of 1 to ${max} characters, no links`, JSON.stringify(v)?.slice(0, 40), 'Shorten or correct it.'); };
       if (b.kind === 'text') str(b.text, 'text', LIMITS.text);
-      if (b.kind === 'derivation') { if (!Array.isArray(b.rows) || b.rows.length < 2 || b.rows.length > LIMITS.rows) E(`${bw}.rows`, `2 to ${LIMITS.rows} rows`, Array.isArray(b.rows) ? `${b.rows.length}` : 'none', 'One reasoning move per row.'); else b.rows.forEach((r, ri) => str(r, `rows[${ri}]`, LIMITS.row)); }
+      if (b.kind === 'derivation') { if (!Array.isArray(b.rows) || b.rows.length < 1 || b.rows.length > LIMITS.rows) E(`${bw}.rows`, `1 to ${LIMITS.rows} rows`, Array.isArray(b.rows) ? `${b.rows.length}` : 'none', 'One reasoning move per row.'); else b.rows.forEach((r, ri) => str(r, `rows[${ri}]`, LIMITS.row)); }
+      if (b.kind === 'recipe' && Object.hasOwn(PROB_RECIPES, b.recipe) && PROB_RECIPES[b.recipe].interactive && !interactive) E(`${bw}.recipe`, 'a static recipe (interactions are Off for this request)', JSON.stringify(b.recipe), 'Use prob-repeat-complement or prob-bars instead of the adjustable explorer.');
       if (b.kind === 'recipe') { if (!Object.hasOwn(PROB_RECIPES, b.recipe)) E(`${bw}.recipe`, `one of ${Object.keys(PROB_RECIPES).join(', ')}`, JSON.stringify(b.recipe)?.slice(0, 40), 'Only the listed recipes exist. If none fits, use a text, derivation or table block and say what visual is missing.'); if (!isObj(b.inputs)) E(`${bw}.inputs`, 'an object of recipe inputs', 'none', 'Give the recipe\'s inputs.'); }
       if (b.kind === 'table') {
         if (!Array.isArray(b.headers) || b.headers.length < 2 || b.headers.length > LIMITS.cols) E(`${bw}.headers`, `2 to ${LIMITS.cols} headers`, 'something else', 'Fix it.'); else b.headers.forEach((h, hi) => str(h, `headers[${hi}]`, LIMITS.cell));
@@ -62,7 +63,7 @@ function validateSteps(steps, where, { interactive, maxSteps }, errors) {
 }
 
 /** Validate a main v3 reply against the request binding. Returns the list of field-specific errors. */
-export function checkMainReply(reply, { requestId, dependencyDigest, interactive, sourceIds = [] }) {
+export function checkMainReply(reply, { requestId, dependencyDigest, interactive, sourceIds = [], needsExplorer = false }) {
   const errors = [], E = (at, expected, found, fix) => errors.push(`${at}: expected ${expected}; found ${found}. ${fix}`);
   if (!isObj(reply) || reply.coachContractVersion !== SEMANTIC_VERSION) return ['The reply is not a v3 semantic reply: expected {"coachContractVersion": 3, "requestId", "dependencyDigest", "title", "objective", "keyStepId", "steps", "answer"}.'];
   for (const k of Object.keys(reply)) if (!TOP_KEYS.includes(k)) E('reply', `only ${TOP_KEYS.join(', ')}`, `the key "${k.slice(0, 30)}"`, 'Remove it.');
@@ -76,6 +77,10 @@ export function checkMainReply(reply, { requestId, dependencyDigest, interactive
   else for (const k of Object.keys(a)) if (!['expression', 'reason', 'check'].includes(k)) E('answer', 'only expression, reason, check', `the key "${k}"`, 'Remove it.');
   if (!Array.isArray(reply.sourceRefs) || reply.sourceRefs.some((x) => typeof x !== 'string' || (x !== 'teacher-material' && !sourceIds.includes(x)))) E('sourceRefs', `ids from ${JSON.stringify(['teacher-material', ...sourceIds])}`, JSON.stringify(reply.sourceRefs)?.slice(0, 60), 'Cite only the sources listed in the request.');
   if (reply.practice !== undefined) { if (!Array.isArray(reply.practice) || reply.practice.length > LIMITS.practice) E('practice', `up to ${LIMITS.practice} original multiple-choice questions`, 'something else', 'Fix it.'); else if (reply.practice.length && !interactive) E('practice', 'none (interactions are Off)', `${reply.practice.length}`, 'Remove it.'); }
+  if (interactive && errors.length === 0) {
+    if ((reply.practice ?? []).length !== LIMITS.practice) E('practice', `exactly ${LIMITS.practice} original multiple-choice questions (interactions are On)`, `${(reply.practice ?? []).length}`, 'Add the practice questions: new numbers, 3 to 4 options, a correct index, a one-sentence explanation and a concept.');
+    if (needsExplorer && !reply.steps.some((st) => st.blocks.some((bl) => bl.kind === 'recipe' && bl.recipe === 'prob-explore'))) E('steps', 'one step with the adjustable recipe "prob-explore" (this problem has a quantity the student can vary)', 'none', 'Add a step after the key idea with a prob-explore block, preceded by a short prediction question block.');
+  }
   return errors;
 }
 
@@ -90,6 +95,8 @@ function makeKit(bid, pal) {
     dot: (id, x, y, r, o = {}) => push({ op: 'ADD', id: full(id), kind: 'circle', layer: 7, geom: [L(x), L(y), L(r)], style: { fill: o.fill ?? null, color: o.color ?? pal.ink, width: o.width ?? 2 } }, 'shapes'),
     path: (id, cmds, o = {}) => push({ op: 'ADD', id: full(id), kind: 'path', layer: 5, geom: [cmds.map((c) => [c[0], ...c.slice(1).map(L)])], style: { fill: o.fill ?? null, color: o.color ?? pal.ink, width: o.width ?? 2 } }, 'shapes'),
     line: (id, x1, y1, x2, y2, o = {}) => push({ op: 'ADD', id: full(id), kind: 'line', layer: 6, geom: [L(x1), L(y1), L(x2), L(y2)], style: { color: o.color ?? pal.ink, width: o.width ?? 2 } }, 'shapes'),
+    numeric: (id, x, y, valueMilli, decimals, prefix, suffix, size) => push({ op: 'ADD', id: full(id), kind: 'numericLabel', layer: 20, geom: [L(x), L(y), valueMilli, decimals, prefix, suffix], style: { color: pal.ink, fontSize: [1, size], extended: { fontWeight: 700 } } }, 'labels'),
+    fullId: full,
     text: (id, x, y, text, size, o = {}) => push({ op: 'ADD', id: full(id), kind: 'diagramText', layer: 20, geom: [L(x), L(y), String(text), o.anchor ?? 0], style: { color: o.color ?? pal.ink, fontSize: [1, size], ...(o.bold ? { extended: { fontWeight: 700 } } : {}) } }, o.read ? 'read' : 'labels'),
   };
 }
@@ -114,7 +121,7 @@ function lowerBlock(b, box, ctx) {
   if (b.kind === 'recipe') {
     const r = PROB_RECIPES[b.recipe], height = r.height(b.inputs, rc);
     frame(height); const facts = r.draw(k, box, b.inputs, rc);
-    return { k, height, mode: k.ids.read.length ? 'board' : 'observe', reading: k.ids.read, context: k.ids.labels, focus: [`${b.id}-frame`], facts, persistent: k.ids.labels };
+    return { k, height, mode: k.ids.read.length ? 'board' : 'observe', reading: k.ids.read, context: k.ids.labels, focus: [`${b.id}-frame`], facts, persistent: k.ids.labels, sim: k.sim ? { id: `sim-${b.id}`, templateId: 5, description: String(b.id).slice(0, 40), variables: k.sim.variables, bindings: k.sim.bindings.map(([oid, prop, expr]) => [k.fullId(oid), prop, expr]) } : null };
   }
   if (b.kind === 'table') {
     const n = b.headers.length, colW = box.w / n, size = rc.lab, rowH = size + 22, rows = [b.headers, ...b.rows];
@@ -156,7 +163,7 @@ class SceneBuilder {
 
 /** Lower steps. mode 'main': one scene per page; mode 'branch': ONE scene, earlier shapes hidden between steps. Returns { scenes, questions, anchors, facts }. */
 function lowerSteps(steps, ctx, { mode, keyStepId = null, scenePrefix = '' }) {
-  const C = ctx.content, bottom = Math.min(C.y + C.h, ctx.view[1] - 64), questions = [], anchors = new Map(), facts = {}, scenes = [];
+  const C = ctx.content, bottom = Math.min(C.y + C.h, ctx.view[1] - 64), questions = [], anchors = new Map(), facts = {}, scenes = [], sims = [];
   let sb = null, y = C.y, pageNo = 0, stepCtx = [];
   const openScene = (sid, title) => { sb = new SceneBuilder(sid, title.length > 60 ? title.slice(0, 60) : title, ctx.view); scenes.push(sb); y = C.y; stepCtx = []; };
   steps.forEach((s, si) => {
@@ -190,13 +197,14 @@ function lowerSteps(steps, ctx, { mode, keyStepId = null, scenePrefix = '' }) {
       } else {
         const foc = focusMe ? lb.focus : [];
         if (lb.facts) facts[b.id] = { recipe: b.recipe, ...lb.facts };
+        if (lb.sim) { if (mode === 'branch') throw new Error(`step "${s.id}": the adjustable explorer "${b.recipe}" can only appear in the main lesson, not in an optional example.`); sims.push(lb.sim); lb.k.ev.push({ op: 'SIM_START', sim: lb.sim.id, policy: 1 }); }
         sb.beat({ id: b.id, mode: lb.mode, events: lb.k.ev, reading: lb.reading, context: [...stepCtx, ...(lb.context ?? []).filter((x) => !lb.reading.includes(x))], focus: foc, pose: foc.length ? 'pointing' : 'explaining' });
         if (lb.persistent) stepCtx.push(...lb.persistent);
       }
       if (!anchors.has(s.id)) anchors.set(s.id, { sceneId: sb.id, beatId: b.id });
     });
   });
-  return { scenes: scenes.map((x) => x.done()), questions, anchors, facts };
+  return { scenes: scenes.map((x) => x.done()), questions, anchors, facts, sims };
 }
 
 /** Plain expected-answer check: the answer text (or its right-hand side) against a verified plain expression. */
@@ -211,7 +219,7 @@ export function checkAnswer(expression, expected) {
 
 /** v3 main reply -> { errors, envelope, info }. `ctx`: { layout, view, settings } with settings from teacherBriefV4 (requestId, dependencyDigest, style, interactive, semantic). */
 export function lowerSemantic(reply, { layout, view, settings }) {
-  const sem = settings.semantic ?? {}, errors = checkMainReply(reply, { requestId: settings.requestId, dependencyDigest: settings.dependencyDigest, interactive: settings.interactive !== false, sourceIds: sem.sourceIds ?? [] });
+  const sem = settings.semantic ?? {}, errors = checkMainReply(reply, { needsExplorer: !!sem.needsExplorer, requestId: settings.requestId, dependencyDigest: settings.dependencyDigest, interactive: settings.interactive !== false, sourceIds: sem.sourceIds ?? [] });
   if (errors.length) return { errors };
   const pal = palette(settings.style), ctx = { layout, view, content: layout.content, portrait: !!layout.portrait, pal };
   let main;
@@ -252,7 +260,7 @@ export function lowerSemantic(reply, { layout, view, settings }) {
   const meta = sem.lesson ?? {};
   const lesson = { schemaVersion: 1,
     metadata: { lessonId: meta.lessonId ?? `sem-${hash64(settings.requestId).slice(0, 12)}`, revision: 1, title: reply.title.trim(), locale: meta.locale ?? 'en-IN', classLevel: meta.classLevel ?? 12, subject: meta.subject ?? 'Mathematics', chapter: meta.chapter ?? reply.title.trim().slice(0, 60), division: '', objectives: [reply.objective.trim()], sourceRefs: reply.sourceRefs.length ? reply.sourceRefs : ['teacher-material'], layout: 0 },
-    main: outScenes.map((s) => s.id), scenes: outScenes, narration, ...(questions.length ? { questions } : {}) };
+    main: outScenes.map((s) => s.id), scenes: outScenes, narration, ...(questions.length ? { questions } : {}), ...(main.sims.length ? { simulations: main.sims } : {}) };
   return { errors: [], envelope: { coachContractVersion: 2, requestId: settings.requestId, lesson, teaching }, info: { anchors: Object.fromEntries([...main.anchors].map(([k, a]) => [k, { sceneIndex: outScenes.findIndex((x) => x.id === a.sceneId), beatId: a.beatId }])), facts: main.facts, answerCheck: check, blocks: reply.steps.flatMap((s) => s.blocks.map((b) => b.kind)), steps: reply.steps.length, practice: (reply.practice ?? []).length, interactive: questions.length > 0 } };
 }
 function fitText(text, avail, max, min) { let s = max; while (s > min && wide(text, s, true) > avail) s -= 2; return wide(text, s, true) <= avail ? s : 0; }
@@ -312,11 +320,12 @@ export function semanticRules({ requestId, dependencyDigest, interactive, aspect
     `SEMANTIC REPLY v3 (curriculum mode). You write MEANING only. Vession decides every position, size, colour, object id, order, timing, character and highlight. NEVER write pixels, coordinates, layout, colours, font sizes, opcodes, ticks, a scene or a canvas, and never an "audience" or class level: they come from the request. The picture is ${aspect === 'portrait' ? 'portrait (phones)' : 'wide'}; Vession fits each separately.`,
     `Reply with ONE JSON object only (no prose, no code fence): {"coachContractVersion": 3, "requestId": "${requestId}", "dependencyDigest": "${dependencyDigest}", "title", "objective", "keyStepId", "steps": [...], "answer": {"expression", "reason", "check"}, "sourceRefs": [${sourceIds.map((s) => `"${s}"`).join(', ')}${sourceIds.length ? ', ' : ''}"teacher-material"], "practice": []}. No other keys.`,
     `STEPS: an ordered array of 1 to ${LIMITS.steps} steps {id, purpose (up to ${LIMITS.purpose} characters), explanation (what a teacher SAYS, 1 to ${LIMITS.explanation} characters, maths written as words), blocks (1 to ${LIMITS.blocks}), focusId (optional: the block to mark)}. Ids are up to 24 letters, digits, - or _. State the KEY INSIGHT before you substitute numbers. Verify the answer. keyStepId names the step that carries the key idea. Do not repeat the board word for word in the explanation.`,
-    'BLOCKS (a closed set; each is {id, kind, ...}): {"kind":"text","text"}; {"kind":"derivation","rows":["lhs=rhs", ...]} (2 to 8 aligned rows, one reasoning move per row; write powers as ^{n}, complements as A^c; no TeX commands); {"kind":"table","headers":[...],"rows":[[...]]} (up to 5 columns and 8 rows, cells up to 24 characters); {"kind":"recipe","recipe":"<id>","inputs":{...}}'
+    'BLOCKS (a closed set; each is {id, kind, ...}): {"kind":"text","text"}; {"kind":"derivation","rows":["lhs=rhs", ...]} (1 to 8 aligned rows, one reasoning move per row; write powers as ^{n}, complements as A^c; no TeX commands); {"kind":"table","headers":[...],"rows":[[...]]} (up to 5 columns and 8 rows, cells up to 24 characters); {"kind":"recipe","recipe":"<id>","inputs":{...}}'
       + (interactive ? '; {"kind":"question","question":{"prompt","options","correct","explanation","concept"}} (multiple choice only; correct is an option index, or a list of indexes for select-all; the prompt must not give the answer away; it is optional, and the idea must be taught if the student skips it).' : '. Interactions are OFF: no question blocks and no practice.'),
     `RECIPES (they compute and draw; give inputs, never numbers you have not checked; a "claim" input is compared with the computed value and the reply is refused if they differ):\n${probCatalogue()}\nIf no recipe or block shows the idea honestly, use a derivation or table, and never invent a recipe. Do not request a picture or asset.`,
     'MATHS: every number, fraction and exponent must be exactly right. Give exact answers as fractions or exact expressions (for example 1-(5/6)^{100}); never replace an exact answer with a rounded one or with 1. Check domain: probabilities between 0 and 1, denominators not zero, independence only when stated or established (identical marginals do not prove it), mutually exclusive and exhaustive when a partition is used. Do not state facts about real devices or trials unless the request supports them.',
     knowledge,
+    (interactive ? 'INTERACTION AND PRACTICE (required when the problem has a quantity a student can vary): (1) before the explorer, a short question block that asks the student to PREDICT what happens (for example whether the chance goes up or down as n grows); (2) then ONE step whose block is the adjustable recipe "prob-explore" (it is the only recipe the student can move; use it for "at least one in n trials" problems, with the own p of the problem, and its, startTrials and maxTrials, adjustP true only when p is a multiple of 1/20); (3) "practice": exactly 2 NEW original multiple-choice questions with DIFFERENT numbers from the problem, each with 3 to 4 plausible options, a correct index, a one-sentence explanation that shows the check, and a concept; never reuse the example numbers and never copy a textbook question. If the problem has no such quantity (for example a conditional or Bayes problem), still give the 2 practice questions and use a static recipe.' : ''),
     'The main lesson must teach on its own. Optional examples are a separate, later request; do not add them here.',
     `A complete valid reply for a DIFFERENT problem, only to show the shape:\n${JSON.stringify(example)}`,
   ].filter(Boolean).join('\n\n');

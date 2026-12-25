@@ -29,7 +29,7 @@ export function intelligenceRecord({ made, settings, extra = {} }) {
   const recipes = [...new Set(Object.values(info?.facts ?? {}).map((f) => f.recipe))];
   const digest = `d-${hash64(JSON.stringify(made?.lesson ?? null))}`, cites = (ids) => ids.length ? `records ${ids.join(', ')}` : 'no record';
   const records = (kind) => (sem?.knowledgeUsed ?? []).filter((k) => (kind === 'concept' ? !k.id.startsWith('m-') : k.id.startsWith('m-'))).map((k) => `${k.id}@${k.revision}`);
-  const hasPractice = (info?.interactive ?? false) || (made?.lesson?.questions?.length ?? 0) > 0;
+  const hasPractice = (made?.lesson?.questions?.length ?? 0) > 0;
   const C = (category, origin, evidence, applicable = true, reason = '') => ({ category, origin, evidence, applicable, ...(reason ? { reason } : {}) });
   const content = [
     C('curriculum assignment', sem ? 'internal' : 'unknown', sem ? `manifest ${sem.manifestId}@${sem.manifestRevision}, topic ${sem.topicId}${sem.problemId ? `, problem ${sem.problemId}` : ''} (resolver)` : 'no curriculum item selected'),
@@ -56,8 +56,8 @@ export function intelligenceRecord({ made, settings, extra = {} }) {
     curriculum: sem ? { manifestId: sem.manifestId, topicId: sem.topicId, problemId: sem.problemId, sourceStatus: sem.sourceStatus, manifestStatus: sem.manifestStatus } : null,
     knowledgeUsed: sem?.knowledgeUsed ?? [], humanEdits: extra.humanEdits ?? [],
     content, presentation,
-    visual: { requested: visualBlocks, rendered: 0, checked: Object.keys(info?.facts ?? {}).length, humanReviewed: 0 },
-    interaction: { functional: (made?.lesson?.questions?.length ?? 0) > 0, questions: made?.lesson?.questions?.length ?? 0, optionalExamples: extra.enrichment?.accepted ?? 0, playerVerification: 'NOT RUN' },
+    visual: { requested: visualBlocks, computed: Object.keys(info?.facts ?? {}).length, adjustable: Object.values(info?.facts ?? {}).filter((f) => f.interactive).length, rendered: 0, humanReviewed: 0 },
+    interaction: { enabled: settings?.interactive !== false, questions: made?.lesson?.questions?.length ?? 0, adjustable: made?.lesson?.simulations?.length ?? 0, practice: (made?.lesson?.questions ?? []).filter((q) => String(q.id).startsWith('q-practice')).length, functional: (made?.lesson?.questions?.length ?? 0) + (made?.lesson?.simulations?.length ?? 0) > 0, optionalExamples: extra.enrichment?.accepted ?? 0, playerVerification: 'NOT RUN' },
     enrichment: { accepted: extra.enrichment?.accepted ?? 0, rejected: extra.enrichment?.rejected ?? 0, unsupported: extra.enrichment?.unsupported ?? 0 },
     status: { state: 'compiled', validated: !!made?.ok, rendered: 'NOT RUN', reviewed: 'NOT RUN' },
   };
@@ -67,12 +67,12 @@ export function intelligenceRecord({ made, settings, extra = {} }) {
 export function aggregate(records, { plannedItems = 0, reviewedItems = 0, verifiedCurriculum = false } = {}) {
   const sum = (key) => { const rows = records.flatMap((r) => r[key]); return ratio(rows); };
   const content = sum('content'), presentation = sum('presentation'), n = records.length;
-  const withVisual = records.filter((r) => r.visual.checked > 0).length, rendered = records.filter((r) => (r.visual.rendered ?? 0) > 0).length;
-  const withInteraction = records.filter((r) => r.interaction.functional).length;
+  const withVisual = records.filter((r) => r.visual.computed > 0).length, rendered = records.filter((r) => (r.visual.rendered ?? 0) > 0).length;
+  const withInteraction = records.filter((r) => r.interaction.functional).length, interactionOn = records.filter((r) => r.interaction.enabled).length;
   return {
     compiledItems: n, plannedItems, content, presentation,
-    visualCoverage: { checkedVisual: withVisual, requested: records.filter((r) => r.visual.requested > 0).length, rendered, humanReviewed: records.filter((r) => r.visual.humanReviewed > 0).length, denominator: n },
-    interactionCoverage: { functional: withInteraction, applicable: plannedItems, optionalExamples: records.filter((r) => r.interaction.optionalExamples > 0).length, playerVerification: 'NOT RUN' },
+    visualCoverage: { computedVisual: withVisual, adjustable: records.filter((r) => r.visual.adjustable > 0).length, rendered, humanReviewed: records.filter((r) => r.visual.humanReviewed > 0).length, denominator: n },
+    interactionCoverage: { functional: withInteraction, applicable: interactionOn, adjustable: records.filter((r) => r.interaction.adjustable > 0).length, practiceItems: records.filter((r) => r.interaction.practice > 0).length, optionalExamples: records.filter((r) => r.interaction.optionalExamples > 0).length, playerVerification: 'NOT RUN' },
     curriculumCompletion: { current: n, reviewed: reviewedItems, denominator: plannedItems, label: verifiedCurriculum ? 'verified curriculum' : 'DRAFT denominator (the curriculum is unverified; not official coverage)' },
     enrichmentYield: { accepted: records.reduce((a, r) => a + r.enrichment.accepted, 0), rejected: records.reduce((a, r) => a + r.enrichment.rejected, 0), unsupported: records.reduce((a, r) => a + r.enrichment.unsupported, 0) },
   };

@@ -73,7 +73,7 @@ export function contextFor(index, manifestId, ids) {
   const expectedAnswers = problem?.expectedAnswers ?? [];
   const sem = {
     manifestId: manifest.manifestId, manifestRevision: manifest.revision, topicId: topic.topicId, problemId: problem?.problemId ?? null, conceptId: conceptIds[0] ?? null,
-    sourceIds: [manifest.sourceId], sourceStatus: source?.reviewStatus ?? 'unknown', manifestStatus: manifest.status,
+    needsExplorer: !!problem?.explorer, sourceIds: [manifest.sourceId], sourceStatus: source?.reviewStatus ?? 'unknown', manifestStatus: manifest.status,
     knowledgeUsed: records.map((r) => ({ id: r.recordId, revision: r.revision, reviewState: r.reviewState })), expected: expectedAnswers.length ? expectedAnswers : null,
     lesson: { lessonId: `${slugOf(manifest.manifestId)}-${slugOf(problem?.problemId ?? topic.topicId)}`.slice(0, 64), subject: manifest.subject[0].toUpperCase() + manifest.subject.slice(1), chapter: manifest.title, classLevel: manifest.class, locale: 'en-IN' },
     objective: topic.objective,

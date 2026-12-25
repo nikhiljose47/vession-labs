@@ -1,0 +1,33 @@
+{
+  "manifestVersion": 1,
+  "manifestId": "ncert-c10-maths-14-probability",
+  "revision": 1,
+  "board": "NCERT",
+  "editionId": "jemh1-reprint-2026-27",
+  "class": 10,
+  "subject": "mathematics",
+  "chapterId": "14-probability",
+  "title": "Probability",
+  "status": "chapter-list-verified-lessons-unreviewed",
+  "orderType": "official-contents-order",
+  "pageStart": 202,
+  "sourceId": "ncert-class10-maths-jemh1",
+  "sourceIds": [
+    "ncert-class10-maths-jemh1"
+  ],
+  "note": "Chapter 14 title, order and starting page (202) are from the owner brief for the cited reprint. The two lessons are original practice problems, compiled locally and unreviewed by a person; no claim of NCERT exercise coverage.",
+  "topics": [
+    {
+      "order": 1,
+      "topicId": "c10-m14-chapter",
+      "title": "Probability",
+      "objective": "Two original practice problems for \"Probability\": one standard and one challenging.",
+      "prerequisites": [],
+      "conceptIds": [],
+      "problemIds": [
+        "c10-m14-p01",
+        "c10-m14-p02"
+      ]
+    }
+  ]
+}

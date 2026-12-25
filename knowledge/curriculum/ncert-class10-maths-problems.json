@@ -1,0 +1,1140 @@
+{
+  "problemsVersion": 1,
+  "status": "original-practice-problems-draft",
+  "note": "Original practice problems for NCERT Class 10 Mathematics (jemh1) chapter topics. They are not textbook questions and carry no NCERT exercise numbers. Answers were checked by local code, not by a person.",
+  "problems": [
+    {
+      "problemId": "c10-m01-p01",
+      "topicIds": [
+        "c10-m01-chapter"
+      ],
+      "question": "Two automatic bells ring at intervals of 72 seconds and 120 seconds. They ring together now. Find their highest common factor in seconds and the next time at which they ring together.",
+      "assumptions": [
+        "original practice problem; answer checked by an independent computation"
+      ],
+      "keyInsight": "72 = 2^3 x 3^2; 120 = 2^3 x 3 x 5",
+      "steps": [
+        "72 = 2^3 x 3^2; 120 = 2^3 x 3 x 5",
+        "HCF: minimum exponents = 24",
+        "LCM: maximum exponents = 360; simultaneous ringing is a common multiple"
+      ],
+      "expected": {
+        "answers": [
+          "24",
+          "360"
+        ]
+      },
+      "visuals": [
+        "native vector diagram"
+      ],
+      "revision": 1,
+      "reviewState": "draft",
+      "provenance": "original practice problem written for this topic (owner brief 2026-12-19); not an NCERT exercise or a textbook question",
+      "conceptIds": [],
+      "methodIds": [],
+      "knowns": [
+        "level: Standard",
+        "topic: HCF and LCM"
+      ],
+      "expectedAnswers": [
+        "24",
+        "360"
+      ],
+      "variants": [],
+      "explorer": false,
+      "level": "standard"
+    },
+    {
+      "problemId": "c10-m01-p02",
+      "topicIds": [
+        "c10-m01-chapter"
+      ],
+      "question": "Prove that 3 + 2√5 is irrational.",
+      "assumptions": [
+        "original practice problem; answer checked by an independent computation"
+      ],
+      "keyInsight": "Assume sqrt5 = a/b coprime, b>0",
+      "steps": [
+        "Assume sqrt5 = a/b coprime, b>0",
+        "a^2 = 5b^2 so 5 | a; a = 5k gives b^2 = 5k^2 so 5 | b: contradiction",
+        "If 3 + 2 sqrt5 = r were rational then sqrt5 = (r-3)/2 rational: contradiction"
+      ],
+      "expected": {
+        "answers": [
+          "3 + 2√5 is irrational"
+        ]
+      },
+      "visuals": [
+        "native vector diagram"
+      ],
+      "revision": 1,
+      "reviewState": "draft",
+      "provenance": "original practice problem written for this topic (owner brief 2026-12-19); not an NCERT exercise or a textbook question",
+      "conceptIds": [],
+      "methodIds": [],
+      "knowns": [
+        "level: Challenge",
+        "topic: Irrationality"
+      ],
+      "expectedAnswers": [
+        "3 + 2√5 is irrational"
+      ],
+      "variants": [],
+      "explorer": false,
+      "level": "challenge"
+    },
+    {
+      "problemId": "c10-m02-p01",
+      "topicIds": [
+        "c10-m02-chapter"
+      ],
+      "question": "Find the zeroes of x² − 5x + 6 and verify their sum and product using its coefficients.",
+      "assumptions": [
+        "original practice problem; answer checked by an independent computation"
+      ],
+      "keyInsight": "x^2 - 5x + 6 = (x-2)(x-3)",
+      "steps": [
+        "x^2 - 5x + 6 = (x-2)(x-3)",
+        "Zeroes 2 and 3",
+        "sum = -b/a = 5, product = c/a = 6"
+      ],
+      "expected": {
+        "answers": [
+          "2",
+          "3",
+          "5",
+          "6"
+        ]
+      },
+      "visuals": [
+        "native vector diagram"
+      ],
+      "revision": 1,
+      "reviewState": "draft",
+      "provenance": "original practice problem written for this topic (owner brief 2026-12-19); not an NCERT exercise or a textbook question",
+      "conceptIds": [],
+      "methodIds": [],
+      "knowns": [
+        "level: Standard",
+        "topic: Zeroes and coefficients"
+      ],
+      "expectedAnswers": [
+        "2",
+        "3",
+        "5",
+        "6"
+      ],
+      "variants": [],
+      "explorer": false,
+      "level": "standard"
+    },
+    {
+      "problemId": "c10-m02-p02",
+      "topicIds": [
+        "c10-m02-chapter"
+      ],
+      "question": "A monic quadratic has two zeroes, one three times the other. Their sum is 8. Find the zeroes and construct the polynomial.",
+      "assumptions": [
+        "original practice problem; answer checked by an independent computation"
+      ],
+      "keyInsight": "zeroes r and 3r; 4r = 8, r = 2",
+      "steps": [
+        "zeroes r and 3r; 4r = 8, r = 2",
+        "zeroes 2 and 6",
+        "(x-2)(x-6) = x^2 - 8x + 12"
+      ],
+      "expected": {
+        "answers": [
+          "2",
+          "6",
+          "x^2-8x+12"
+        ]
+      },
+      "visuals": [
+        "native vector diagram"
+      ],
+      "revision": 1,
+      "reviewState": "draft",
+      "provenance": "original practice problem written for this topic (owner brief 2026-12-19); not an NCERT exercise or a textbook question",
+      "conceptIds": [],
+      "methodIds": [],
+      "knowns": [
+        "level: Challenge",
+        "topic: Construct a polynomial"
+      ],
+      "expectedAnswers": [
+        "2",
+        "6",
+        "x^2-8x+12"
+      ],
+      "variants": [],
+      "explorer": false,
+      "level": "challenge"
+    },
+    {
+      "problemId": "c10-m03-p01",
+      "topicIds": [
+        "c10-m03-chapter"
+      ],
+      "question": "Solve x + y = 9 and 2x + y = 14 graphically.",
+      "assumptions": [
+        "original practice problem; answer checked by an independent computation"
+      ],
+      "keyInsight": "x+y=9 through (0,9),(9,0); 2x+y=14 through (0,14),(7,0)",
+      "steps": [
+        "x+y=9 through (0,9),(9,0); 2x+y=14 through (0,14),(7,0)",
+        "lines meet at (5,4)",
+        "verify by substitution"
+      ],
+      "expected": {
+        "answers": [
+          "5",
+          "4"
+        ]
+      },
+      "visuals": [
+        "native vector diagram"
+      ],
+      "revision": 1,
+      "reviewState": "draft",
+      "provenance": "original practice problem written for this topic (owner brief 2026-12-19); not an NCERT exercise or a textbook question",
+      "conceptIds": [],
+      "methodIds": [],
+      "knowns": [
+        "level: Standard",
+        "topic: Graphical solution"
+      ],
+      "expectedAnswers": [
+        "5",
+        "4"
+      ],
+      "variants": [],
+      "explorer": false,
+      "level": "standard"
+    },
+    {
+      "problemId": "c10-m03-p02",
+      "topicIds": [
+        "c10-m03-chapter"
+      ],
+      "question": "A small theatre sells 26 tickets. Adult tickets cost ₹80, child tickets cost ₹50, and total revenue is ₹1,630. How many tickets of each type were sold?",
+      "assumptions": [
+        "original practice problem; answer checked by an independent computation"
+      ],
+      "keyInsight": "a + c = 26; 80a + 50c = 1630",
+      "steps": [
+        "a + c = 26; 80a + 50c = 1630",
+        "50(a+c) = 1300; subtract: 30a = 330",
+        "a = 11, c = 15"
+      ],
+      "expected": {
+        "answers": [
+          "11",
+          "15"
+        ]
+      },
+      "visuals": [
+        "native vector diagram"
+      ],
+      "revision": 1,
+      "reviewState": "draft",
+      "provenance": "original practice problem written for this topic (owner brief 2026-12-19); not an NCERT exercise or a textbook question",
+      "conceptIds": [],
+      "methodIds": [],
+      "knowns": [
+        "level: Challenge",
+        "topic: Ticket problem"
+      ],
+      "expectedAnswers": [
+        "11",
+        "15"
+      ],
+      "variants": [],
+      "explorer": false,
+      "level": "challenge"
+    },
+    {
+      "problemId": "c10-m04-p01",
+      "topicIds": [
+        "c10-m04-chapter"
+      ],
+      "question": "Solve x² − 11x + 24 = 0 using factorisation.",
+      "assumptions": [
+        "original practice problem; answer checked by an independent computation"
+      ],
+      "keyInsight": "split -11x as -3x - 8x",
+      "steps": [
+        "split -11x as -3x - 8x",
+        "(x-3)(x-8) = 0",
+        "x = 3 or 8"
+      ],
+      "expected": {
+        "answers": [
+          "3",
+          "8"
+        ]
+      },
+      "visuals": [
+        "native vector diagram"
+      ],
+      "revision": 1,
+      "reviewState": "draft",
+      "provenance": "original practice problem written for this topic (owner brief 2026-12-19); not an NCERT exercise or a textbook question",
+      "conceptIds": [],
+      "methodIds": [],
+      "knowns": [
+        "level: Standard",
+        "topic: Factorisation"
+      ],
+      "expectedAnswers": [
+        "3",
+        "8"
+      ],
+      "variants": [],
+      "explorer": false,
+      "level": "standard"
+    },
+    {
+      "problemId": "c10-m04-p02",
+      "topicIds": [
+        "c10-m04-chapter"
+      ],
+      "question": "Find all real k for which x² − 2(k + 1)x + 9 = 0 has equal real roots. Find the repeated root in each case.",
+      "assumptions": [
+        "original practice problem; answer checked by an independent computation"
+      ],
+      "keyInsight": "D = 4(k+1)^2 - 36 = 0",
+      "steps": [
+        "D = 4(k+1)^2 - 36 = 0",
+        "(k+1)^2 = 9, k = 2 or -4",
+        "repeated root = k+1 = 3 or -3"
+      ],
+      "expected": {
+        "answers": [
+          "k=2",
+          "k=-4",
+          "3",
+          "-3"
+        ]
+      },
+      "visuals": [
+        "native vector diagram"
+      ],
+      "revision": 1,
+      "reviewState": "draft",
+      "provenance": "original practice problem written for this topic (owner brief 2026-12-19); not an NCERT exercise or a textbook question",
+      "conceptIds": [],
+      "methodIds": [],
+      "knowns": [
+        "level: Challenge",
+        "topic: Nature of roots"
+      ],
+      "expectedAnswers": [
+        "k=2",
+        "k=-4",
+        "3",
+        "-3"
+      ],
+      "variants": [],
+      "explorer": false,
+      "level": "challenge"
+    },
+    {
+      "problemId": "c10-m05-p01",
+      "topicIds": [
+        "c10-m05-chapter"
+      ],
+      "question": "For the AP 7, 12, 17, 22, …, find the 20th term and the sum of the first 20 terms.",
+      "assumptions": [
+        "original practice problem; answer checked by an independent computation"
+      ],
+      "keyInsight": "a = 7, d = 5; a20 = 7 + 19x5 = 102",
+      "steps": [
+        "a = 7, d = 5; a20 = 7 + 19x5 = 102",
+        "pair terms: each pair sums to 109",
+        "S20 = 10 x 109 = 1090"
+      ],
+      "expected": {
+        "answers": [
+          "102",
+          "1090"
+        ]
+      },
+      "visuals": [
+        "native vector diagram"
+      ],
+      "revision": 1,
+      "reviewState": "draft",
+      "provenance": "original practice problem written for this topic (owner brief 2026-12-19); not an NCERT exercise or a textbook question",
+      "conceptIds": [],
+      "methodIds": [],
+      "knowns": [
+        "level: Standard",
+        "topic: nth term and sum"
+      ],
+      "expectedAnswers": [
+        "102",
+        "1090"
+      ],
+      "variants": [],
+      "explorer": false,
+      "level": "standard"
+    },
+    {
+      "problemId": "c10-m05-p02",
+      "topicIds": [
+        "c10-m05-chapter"
+      ],
+      "question": "An auditorium has 12 seats in its first row, with 3 more seats in each successive row. If there are 342 seats in all, how many rows are there and how many seats are in the last row?",
+      "assumptions": [
+        "original practice problem; answer checked by an independent computation"
+      ],
+      "keyInsight": "342 = n/2 [24 + 3(n-1)] gives n^2 + 7n - 228 = 0",
+      "steps": [
+        "342 = n/2 [24 + 3(n-1)] gives n^2 + 7n - 228 = 0",
+        "(n-12)(n+19) = 0; reject n = -19",
+        "last = 12 + 11x3 = 45"
+      ],
+      "expected": {
+        "answers": [
+          "12",
+          "45"
+        ]
+      },
+      "visuals": [
+        "native vector diagram"
+      ],
+      "revision": 1,
+      "reviewState": "draft",
+      "provenance": "original practice problem written for this topic (owner brief 2026-12-19); not an NCERT exercise or a textbook question",
+      "conceptIds": [],
+      "methodIds": [],
+      "knowns": [
+        "level: Challenge",
+        "topic: Auditorium seating"
+      ],
+      "expectedAnswers": [
+        "12",
+        "45"
+      ],
+      "variants": [],
+      "explorer": false,
+      "level": "challenge"
+    },
+    {
+      "problemId": "c10-m06-p01",
+      "topicIds": [
+        "c10-m06-chapter"
+      ],
+      "question": "In triangle ABC, AB = 15 cm, AC = 20 cm, BC = 25 cm. D lies on AB and E lies on AC with DE parallel to BC. If AD = 9 cm, find AE and DE.",
+      "assumptions": [
+        "original practice problem; answer checked by an independent computation"
+      ],
+      "keyInsight": "DE parallel BC gives triangle ADE similar to ABC (AA)",
+      "steps": [
+        "DE parallel BC gives triangle ADE similar to ABC (AA)",
+        "scale AD/AB = 3/5",
+        "AE = 12, DE = 15"
+      ],
+      "expected": {
+        "answers": [
+          "12",
+          "15"
+        ]
+      },
+      "visuals": [
+        "native vector diagram"
+      ],
+      "revision": 1,
+      "reviewState": "draft",
+      "provenance": "original practice problem written for this topic (owner brief 2026-12-19); not an NCERT exercise or a textbook question",
+      "conceptIds": [],
+      "methodIds": [],
+      "knowns": [
+        "level: Standard",
+        "topic: Basic Proportionality and similarity"
+      ],
+      "expectedAnswers": [
+        "12",
+        "15"
+      ],
+      "variants": [],
+      "explorer": false,
+      "level": "standard"
+    },
+    {
+      "problemId": "c10-m06-p02",
+      "topicIds": [
+        "c10-m06-chapter"
+      ],
+      "question": "In trapezium ABCD, AB is parallel to CD, AB = 12 cm and CD = 18 cm. Diagonals AC and BD intersect at O. If AO = 8 cm and BO = 10 cm, find OC and OD.",
+      "assumptions": [
+        "original practice problem; answer checked by an independent computation"
+      ],
+      "keyInsight": "AB parallel CD: alternate and vertical angles give AOB similar to COD (A-C, B-D, O-O)",
+      "steps": [
+        "AB parallel CD: alternate and vertical angles give AOB similar to COD (A-C, B-D, O-O)",
+        "AB/CD = AO/OC = BO/OD = 2/3",
+        "OC = 12, OD = 15"
+      ],
+      "expected": {
+        "answers": [
+          "12",
+          "15"
+        ]
+      },
+      "visuals": [
+        "native vector diagram"
+      ],
+      "revision": 1,
+      "reviewState": "draft",
+      "provenance": "original practice problem written for this topic (owner brief 2026-12-19); not an NCERT exercise or a textbook question",
+      "conceptIds": [],
+      "methodIds": [],
+      "knowns": [
+        "level: Challenge",
+        "topic: Similarity in a trapezium"
+      ],
+      "expectedAnswers": [
+        "12",
+        "15"
+      ],
+      "variants": [],
+      "explorer": false,
+      "level": "challenge"
+    },
+    {
+      "problemId": "c10-m07-p01",
+      "topicIds": [
+        "c10-m07-chapter"
+      ],
+      "question": "Find the distance between A(−2, 1) and B(4, 9).",
+      "assumptions": [
+        "original practice problem; answer checked by an independent computation"
+      ],
+      "keyInsight": "dx = 6, dy = 8",
+      "steps": [
+        "dx = 6, dy = 8",
+        "distance = sqrt(6^2 + 8^2) = 10"
+      ],
+      "expected": {
+        "answers": [
+          "10"
+        ]
+      },
+      "visuals": [
+        "native vector diagram"
+      ],
+      "revision": 1,
+      "reviewState": "draft",
+      "provenance": "original practice problem written for this topic (owner brief 2026-12-19); not an NCERT exercise or a textbook question",
+      "conceptIds": [],
+      "methodIds": [],
+      "knowns": [
+        "level: Standard",
+        "topic: Distance formula"
+      ],
+      "expectedAnswers": [
+        "10"
+      ],
+      "variants": [],
+      "explorer": false,
+      "level": "standard"
+    },
+    {
+      "problemId": "c10-m07-p02",
+      "topicIds": [
+        "c10-m07-chapter"
+      ],
+      "question": "The segment joining A(−2, −3) and B(8, 7) intersects the x-axis at P. In what ratio AP : PB does P divide the segment, and what are P's coordinates?",
+      "assumptions": [
+        "original practice problem; answer checked by an independent computation"
+      ],
+      "keyInsight": "y = 0: (7m - 3n)/(m+n) = 0 so m:n = 3:7",
+      "steps": [
+        "y = 0: (7m - 3n)/(m+n) = 0 so m:n = 3:7",
+        "x = (8x3 - 2x7)/10 = 1",
+        "P = (1,0)"
+      ],
+      "expected": {
+        "answers": [
+          "3:7",
+          "(1,0)"
+        ]
+      },
+      "visuals": [
+        "native vector diagram"
+      ],
+      "revision": 1,
+      "reviewState": "draft",
+      "provenance": "original practice problem written for this topic (owner brief 2026-12-19); not an NCERT exercise or a textbook question",
+      "conceptIds": [],
+      "methodIds": [],
+      "knowns": [
+        "level: Challenge",
+        "topic: Section formula"
+      ],
+      "expectedAnswers": [
+        "3:7",
+        "(1,0)"
+      ],
+      "variants": [],
+      "explorer": false,
+      "level": "challenge"
+    },
+    {
+      "problemId": "c10-m08-p01",
+      "topicIds": [
+        "c10-m08-chapter"
+      ],
+      "question": "For an acute angle θ, sin θ = 5/13. Find cos θ and tan θ.",
+      "assumptions": [
+        "original practice problem; answer checked by an independent computation"
+      ],
+      "keyInsight": "opposite 5, hypotenuse 13, adjacent sqrt(169-25) = 12",
+      "steps": [
+        "opposite 5, hypotenuse 13, adjacent sqrt(169-25) = 12",
+        "cos = 12/13, tan = 5/12"
+      ],
+      "expected": {
+        "answers": [
+          "12/13",
+          "5/12"
+        ]
+      },
+      "visuals": [
+        "native vector diagram"
+      ],
+      "revision": 1,
+      "reviewState": "draft",
+      "provenance": "original practice problem written for this topic (owner brief 2026-12-19); not an NCERT exercise or a textbook question",
+      "conceptIds": [],
+      "methodIds": [],
+      "knowns": [
+        "level: Standard",
+        "topic: Ratios"
+      ],
+      "expectedAnswers": [
+        "12/13",
+        "5/12"
+      ],
+      "variants": [],
+      "explorer": false,
+      "level": "standard"
+    },
+    {
+      "problemId": "c10-m08-p02",
+      "topicIds": [
+        "c10-m08-chapter"
+      ],
+      "question": "Prove that (1 − cos²θ)/sin θ + cot θ · cos θ = cosec θ for every acute angle θ.",
+      "assumptions": [
+        "original practice problem; answer checked by an independent computation"
+      ],
+      "keyInsight": "1 - cos^2 = sin^2; cot = cos/sin",
+      "steps": [
+        "1 - cos^2 = sin^2; cot = cos/sin",
+        "LHS = sin + cos^2/sin = (sin^2 + cos^2)/sin = 1/sin = cosec"
+      ],
+      "expected": {
+        "answers": [
+          "LHS = cosec θ = RHS"
+        ]
+      },
+      "visuals": [
+        "native vector diagram"
+      ],
+      "revision": 1,
+      "reviewState": "draft",
+      "provenance": "original practice problem written for this topic (owner brief 2026-12-19); not an NCERT exercise or a textbook question",
+      "conceptIds": [],
+      "methodIds": [],
+      "knowns": [
+        "level: Challenge",
+        "topic: Identity"
+      ],
+      "expectedAnswers": [
+        "LHS = cosec θ = RHS"
+      ],
+      "variants": [],
+      "explorer": false,
+      "level": "challenge"
+    },
+    {
+      "problemId": "c10-m09-p01",
+      "topicIds": [
+        "c10-m09-chapter"
+      ],
+      "question": "From a point on level ground 12√3 m from the base of a vertical tower, the angle of elevation of its top is 30°. Find the tower's height.",
+      "assumptions": [
+        "original practice problem; answer checked by an independent computation"
+      ],
+      "keyInsight": "tan 30 = h/(12 sqrt3) = 1/sqrt3",
+      "steps": [
+        "tan 30 = h/(12 sqrt3) = 1/sqrt3",
+        "h = 12"
+      ],
+      "expected": {
+        "answers": [
+          "12"
+        ]
+      },
+      "visuals": [
+        "native vector diagram"
+      ],
+      "revision": 1,
+      "reviewState": "draft",
+      "provenance": "original practice problem written for this topic (owner brief 2026-12-19); not an NCERT exercise or a textbook question",
+      "conceptIds": [],
+      "methodIds": [],
+      "knowns": [
+        "level: Standard",
+        "topic: Height from angle of elevation"
+      ],
+      "expectedAnswers": [
+        "12"
+      ],
+      "variants": [],
+      "explorer": false,
+      "level": "standard"
+    },
+    {
+      "problemId": "c10-m09-p02",
+      "topicIds": [
+        "c10-m09-chapter"
+      ],
+      "question": "A person on level ground moves 20 m directly toward the base of a vertical tower. The angle of elevation of its top changes from 30° to 60°. Find the tower's height and the observer's final distance from its base. Ignore observer eye height.",
+      "assumptions": [
+        "original practice problem; answer checked by an independent computation"
+      ],
+      "keyInsight": "h = sqrt3 x = (x+20)/sqrt3",
+      "steps": [
+        "h = sqrt3 x = (x+20)/sqrt3",
+        "3x = x + 20, x = 10",
+        "h = 10 sqrt3"
+      ],
+      "expected": {
+        "answers": [
+          "x=10",
+          "h=10√3"
+        ]
+      },
+      "visuals": [
+        "native vector diagram"
+      ],
+      "revision": 1,
+      "reviewState": "draft",
+      "provenance": "original practice problem written for this topic (owner brief 2026-12-19); not an NCERT exercise or a textbook question",
+      "conceptIds": [],
+      "methodIds": [],
+      "knowns": [
+        "level: Challenge",
+        "topic: Two observations"
+      ],
+      "expectedAnswers": [
+        "x=10",
+        "h=10√3"
+      ],
+      "variants": [],
+      "explorer": false,
+      "level": "challenge"
+    },
+    {
+      "problemId": "c10-m10-p01",
+      "topicIds": [
+        "c10-m10-chapter"
+      ],
+      "question": "A circle has centre O and radius 5 cm. P is an external point at distance 13 cm from O. A tangent from P touches the circle at T. Find PT.",
+      "assumptions": [
+        "original practice problem; answer checked by an independent computation"
+      ],
+      "keyInsight": "OT perpendicular to PT",
+      "steps": [
+        "OT perpendicular to PT",
+        "PT = sqrt(13^2 - 5^2) = 12"
+      ],
+      "expected": {
+        "answers": [
+          "12"
+        ]
+      },
+      "visuals": [
+        "native vector diagram"
+      ],
+      "revision": 1,
+      "reviewState": "draft",
+      "provenance": "original practice problem written for this topic (owner brief 2026-12-19); not an NCERT exercise or a textbook question",
+      "conceptIds": [],
+      "methodIds": [],
+      "knowns": [
+        "level: Standard",
+        "topic: Radius and tangent"
+      ],
+      "expectedAnswers": [
+        "12"
+      ],
+      "variants": [],
+      "explorer": false,
+      "level": "standard"
+    },
+    {
+      "problemId": "c10-m10-p02",
+      "topicIds": [
+        "c10-m10-chapter"
+      ],
+      "question": "A quadrilateral ABCD circumscribes a circle. AB = 9 cm, BC = 12 cm, CD = 15 cm. Find DA.",
+      "assumptions": [
+        "original practice problem; answer checked by an independent computation"
+      ],
+      "keyInsight": "equal tangents: AB = a+b, BC = b+c, CD = c+d, DA = d+a",
+      "steps": [
+        "equal tangents: AB = a+b, BC = b+c, CD = c+d, DA = d+a",
+        "AB + CD = BC + DA",
+        "DA = 9 + 15 - 12 = 12"
+      ],
+      "expected": {
+        "answers": [
+          "12"
+        ]
+      },
+      "visuals": [
+        "native vector diagram"
+      ],
+      "revision": 1,
+      "reviewState": "draft",
+      "provenance": "original practice problem written for this topic (owner brief 2026-12-19); not an NCERT exercise or a textbook question",
+      "conceptIds": [],
+      "methodIds": [],
+      "knowns": [
+        "level: Challenge",
+        "topic: Tangent quadrilateral"
+      ],
+      "expectedAnswers": [
+        "12"
+      ],
+      "variants": [],
+      "explorer": false,
+      "level": "challenge"
+    },
+    {
+      "problemId": "c10-m11-p01",
+      "topicIds": [
+        "c10-m11-chapter"
+      ],
+      "question": "A circle has radius 12 cm. Find the area and arc length of a sector with central angle 75°.",
+      "assumptions": [
+        "original practice problem; answer checked by an independent computation"
+      ],
+      "keyInsight": "fraction 75/360 = 5/24",
+      "steps": [
+        "fraction 75/360 = 5/24",
+        "area = 5/24 x pi x 144 = 30 pi",
+        "arc = 5/24 x 24 pi = 5 pi"
+      ],
+      "expected": {
+        "answers": [
+          "30π",
+          "5π"
+        ]
+      },
+      "visuals": [
+        "native vector diagram"
+      ],
+      "revision": 1,
+      "reviewState": "draft",
+      "provenance": "original practice problem written for this topic (owner brief 2026-12-19); not an NCERT exercise or a textbook question",
+      "conceptIds": [],
+      "methodIds": [],
+      "knowns": [
+        "level: Standard",
+        "topic: Sector area and arc"
+      ],
+      "expectedAnswers": [
+        "30π",
+        "5π"
+      ],
+      "variants": [],
+      "explorer": false,
+      "level": "standard"
+    },
+    {
+      "problemId": "c10-m11-p02",
+      "topicIds": [
+        "c10-m11-chapter"
+      ],
+      "question": "A chord of a circle of radius 14 cm subtends an angle of 90° at the centre. Find the area of the minor segment bounded by the chord and its minor arc.",
+      "assumptions": [
+        "original practice problem; answer checked by an independent computation"
+      ],
+      "keyInsight": "sector = 1/4 pi 14^2 = 49 pi",
+      "steps": [
+        "sector = 1/4 pi 14^2 = 49 pi",
+        "triangle = 1/2 x 14 x 14 = 98",
+        "segment = 49 pi - 98"
+      ],
+      "expected": {
+        "answers": [
+          "49π − 98",
+          "56"
+        ]
+      },
+      "visuals": [
+        "native vector diagram"
+      ],
+      "revision": 1,
+      "reviewState": "draft",
+      "provenance": "original practice problem written for this topic (owner brief 2026-12-19); not an NCERT exercise or a textbook question",
+      "conceptIds": [],
+      "methodIds": [],
+      "knowns": [
+        "level: Challenge",
+        "topic: Minor segment"
+      ],
+      "expectedAnswers": [
+        "49π − 98",
+        "56"
+      ],
+      "variants": [],
+      "explorer": false,
+      "level": "challenge"
+    },
+    {
+      "problemId": "c10-m12-p01",
+      "topicIds": [
+        "c10-m12-chapter"
+      ],
+      "question": "A solid consists of a cylinder of radius 3 cm and height 7 cm with a hemisphere of radius 3 cm attached to its upper circular face. Find the total volume.",
+      "assumptions": [
+        "original practice problem; answer checked by an independent computation"
+      ],
+      "keyInsight": "cylinder pi r^2 h = 63 pi",
+      "steps": [
+        "cylinder pi r^2 h = 63 pi",
+        "hemisphere 2/3 pi r^3 = 18 pi",
+        "total 81 pi"
+      ],
+      "expected": {
+        "answers": [
+          "81π"
+        ]
+      },
+      "visuals": [
+        "native vector diagram"
+      ],
+      "revision": 1,
+      "reviewState": "draft",
+      "provenance": "original practice problem written for this topic (owner brief 2026-12-19); not an NCERT exercise or a textbook question",
+      "conceptIds": [],
+      "methodIds": [],
+      "knowns": [
+        "level: Standard",
+        "topic: Composite volume"
+      ],
+      "expectedAnswers": [
+        "81π"
+      ],
+      "variants": [],
+      "explorer": false,
+      "level": "standard"
+    },
+    {
+      "problemId": "c10-m12-p02",
+      "topicIds": [
+        "c10-m12-chapter"
+      ],
+      "question": "A closed solid is formed by attaching the base of a right circular cone of radius 3 cm and vertical height 4 cm to the top of a cylinder of the same radius and height 8 cm. Find its total volume and its exposed surface area.",
+      "assumptions": [
+        "original practice problem; answer checked by an independent computation"
+      ],
+      "keyInsight": "slant l = 5",
+      "steps": [
+        "slant l = 5",
+        "V = 72 pi + 12 pi = 84 pi",
+        "exposed area = 48 pi + 9 pi + 15 pi = 72 pi; joined circles are interior"
+      ],
+      "expected": {
+        "answers": [
+          "84π",
+          "72π"
+        ]
+      },
+      "visuals": [
+        "native vector diagram"
+      ],
+      "revision": 1,
+      "reviewState": "draft",
+      "provenance": "original practice problem written for this topic (owner brief 2026-12-19); not an NCERT exercise or a textbook question",
+      "conceptIds": [],
+      "methodIds": [],
+      "knowns": [
+        "level: Challenge",
+        "topic: Composite surface and volume"
+      ],
+      "expectedAnswers": [
+        "84π",
+        "72π"
+      ],
+      "variants": [],
+      "explorer": false,
+      "level": "challenge"
+    },
+    {
+      "problemId": "c10-m13-p01",
+      "topicIds": [
+        "c10-m13-chapter"
+      ],
+      "question": "The lengths of ten objects are grouped as follows: 0–10 cm: 2 objects; 10–20 cm: 5 objects; 20–30 cm: 3 objects. Estimate the mean length using class marks.",
+      "assumptions": [
+        "original practice problem; answer checked by an independent computation"
+      ],
+      "keyInsight": "class marks 5, 15, 25; fx = 10, 75, 75",
+      "steps": [
+        "class marks 5, 15, 25; fx = 10, 75, 75",
+        "sum f = 10, sum fx = 160",
+        "mean = 16"
+      ],
+      "expected": {
+        "answers": [
+          "16"
+        ]
+      },
+      "visuals": [
+        "native vector diagram"
+      ],
+      "revision": 1,
+      "reviewState": "draft",
+      "provenance": "original practice problem written for this topic (owner brief 2026-12-19); not an NCERT exercise or a textbook question",
+      "conceptIds": [],
+      "methodIds": [],
+      "knowns": [
+        "level: Standard",
+        "topic: Mean of grouped data"
+      ],
+      "expectedAnswers": [
+        "16"
+      ],
+      "variants": [],
+      "explorer": false,
+      "level": "standard"
+    },
+    {
+      "problemId": "c10-m13-p02",
+      "topicIds": [
+        "c10-m13-chapter"
+      ],
+      "question": "For a continuous grouped distribution, the intervals and frequencies are 0–10: 4, 10–20: 6, 20–30: 12, 30–40: 8, 40–50: 2. Find the grouped median and mode.",
+      "assumptions": [
+        "original practice problem; answer checked by an independent computation"
+      ],
+      "keyInsight": "N = 32; cf 4, 10, 22, 30, 32; median class 20-30",
+      "steps": [
+        "N = 32; cf 4, 10, 22, 30, 32; median class 20-30",
+        "median = 20 + (16-10)/12 x 10 = 25",
+        "mode = 20 + (12-6)/(24-6-8) x 10 = 26"
+      ],
+      "expected": {
+        "answers": [
+          "25",
+          "26"
+        ]
+      },
+      "visuals": [
+        "native vector diagram"
+      ],
+      "revision": 1,
+      "reviewState": "draft",
+      "provenance": "original practice problem written for this topic (owner brief 2026-12-19); not an NCERT exercise or a textbook question",
+      "conceptIds": [],
+      "methodIds": [],
+      "knowns": [
+        "level: Challenge",
+        "topic: Median and mode of grouped data"
+      ],
+      "expectedAnswers": [
+        "25",
+        "26"
+      ],
+      "variants": [],
+      "explorer": false,
+      "level": "challenge"
+    },
+    {
+      "problemId": "c10-m14-p01",
+      "topicIds": [
+        "c10-m14-chapter"
+      ],
+      "question": "A fair spinner has eight equal sectors numbered 1 through 8. Find the probability of obtaining a prime number.",
+      "assumptions": [
+        "original practice problem; answer checked by an independent computation"
+      ],
+      "keyInsight": "primes 2, 3, 5, 7 (1 is not prime)",
+      "steps": [
+        "primes 2, 3, 5, 7 (1 is not prime)",
+        "4 favourable of 8 equally likely",
+        "P = 1/2"
+      ],
+      "expected": {
+        "answers": [
+          "1/2"
+        ]
+      },
+      "visuals": [
+        "native vector diagram"
+      ],
+      "revision": 1,
+      "reviewState": "draft",
+      "provenance": "original practice problem written for this topic (owner brief 2026-12-19); not an NCERT exercise or a textbook question",
+      "conceptIds": [],
+      "methodIds": [],
+      "knowns": [
+        "level: Standard",
+        "topic: Equally likely outcomes"
+      ],
+      "expectedAnswers": [
+        "1/2"
+      ],
+      "variants": [],
+      "explorer": false,
+      "level": "standard"
+    },
+    {
+      "problemId": "c10-m14-p02",
+      "topicIds": [
+        "c10-m14-chapter"
+      ],
+      "question": "Two fair dice are rolled independently. Find the probability that their sum is at least 10.",
+      "assumptions": [
+        "original practice problem; answer checked by an independent computation"
+      ],
+      "keyInsight": "36 ordered outcomes",
+      "steps": [
+        "36 ordered outcomes",
+        "sum 10: 3, sum 11: 2, sum 12: 1",
+        "P = 6/36 = 1/6"
+      ],
+      "expected": {
+        "answers": [
+          "1/6"
+        ]
+      },
+      "visuals": [
+        "native vector diagram"
+      ],
+      "revision": 1,
+      "reviewState": "draft",
+      "provenance": "original practice problem written for this topic (owner brief 2026-12-19); not an NCERT exercise or a textbook question",
+      "conceptIds": [],
+      "methodIds": [],
+      "knowns": [
+        "level: Challenge",
+        "topic: Two-dice sample space"
+      ],
+      "expectedAnswers": [
+        "1/6"
+      ],
+      "variants": [],
+      "explorer": false,
+      "level": "challenge"
+    }
+  ]
+}

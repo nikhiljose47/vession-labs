@@ -76,7 +76,8 @@
         "n dice for other n",
         "a different face",
         "a biased die with stated probability"
-      ]
+      ],
+      "explorer": true
     },
     {
       "problemId": "prob-two-dice",
@@ -114,7 +115,8 @@
       "variants": [
         "at least one 6",
         "sum is at least 10"
-      ]
+      ],
+      "explorer": true
     },
     {
       "problemId": "prob-conditional-draw",
@@ -186,7 +188,8 @@
       "variants": [
         "n tosses",
         "a biased coin"
-      ]
+      ],
+      "explorer": true
     },
     {
       "problemId": "prob-machine-defect",

@@ -37,8 +37,8 @@ function metrics(c) {
     h('div', { class: 'grid' },
       card('Content intelligence (internal)', pct(m.content), `${frac(m.content)} applicable categories; external AI ${m.content.byOrigin.externalAI}, mixed ${m.content.byOrigin.mixed}, unknown ${m.content.byOrigin.unknown}`),
       card('Presentation intelligence (internal)', pct(m.presentation), `${frac(m.presentation)} applicable categories; external AI ${m.presentation.byOrigin.externalAI}, mixed ${m.presentation.byOrigin.mixed}`),
-      card('Visual coverage', `${m.visualCoverage.checkedVisual}/${m.visualCoverage.denominator}`, `items with a locally computed visual; rendered in a browser: ${m.visualCoverage.rendered} (NOT RUN means 0); human reviewed: ${m.visualCoverage.humanReviewed}`),
-      card('Interaction coverage', `${m.interactionCoverage.functional}/${m.interactionCoverage.applicable}`, `items with a functional question; optional examples: ${m.interactionCoverage.optionalExamples}; player verification ${m.interactionCoverage.playerVerification}`),
+      card('Visual coverage', `${m.visualCoverage.computedVisual}/${m.visualCoverage.denominator}`, `compiled items with a locally computed visual; adjustable (slider) visuals: ${m.visualCoverage.adjustable}; checked in a browser by this tool: ${m.visualCoverage.rendered} (never counted automatically); human reviewed: ${m.visualCoverage.humanReviewed}`),
+      card('Interaction coverage', `${m.interactionCoverage.functional}/${m.interactionCoverage.applicable}`, `compiled items (interactions On) with a question or slider; adjustable: ${m.interactionCoverage.adjustable}; with practice: ${m.interactionCoverage.practiceItems}; optional examples: ${m.interactionCoverage.optionalExamples}; player verification ${m.interactionCoverage.playerVerification}`),
       card('Curriculum completion', `${m.curriculumCompletion.current}/${m.curriculumCompletion.denominator}`, `${m.curriculumCompletion.label}; reviewed by a person: ${m.curriculumCompletion.reviewed}`),
       card('Optional-example yield', `${m.enrichmentYield.accepted}`, `accepted; rejected ${m.enrichmentYield.rejected}; unsupported ${m.enrichmentYield.unsupported}`)),
   ];

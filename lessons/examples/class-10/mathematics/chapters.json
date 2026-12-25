@@ -1,0 +1,107 @@
+{
+  "registryVersion": 1,
+  "status": "DRAFT",
+  "note": "Chapter list is a proposed working order, unverified. Owner must confirm the edition and chapter names before any is described as aligned to a textbook. Files inside a chapter folder are named after metadata.lessonId.",
+  "class": 10,
+  "subject": "mathematics",
+  "chapters": [
+    {
+      "order": 1,
+      "chapterId": "real-numbers",
+      "title": "Real Numbers",
+      "folder": "class-10/mathematics/01-real-numbers",
+      "lessons": []
+    },
+    {
+      "order": 2,
+      "chapterId": "polynomials",
+      "title": "Polynomials",
+      "folder": "class-10/mathematics/02-polynomials",
+      "lessons": []
+    },
+    {
+      "order": 3,
+      "chapterId": "pair-of-linear-equations-in-two-variables",
+      "title": "Pair of Linear Equations in Two Variables",
+      "folder": "class-10/mathematics/03-pair-of-linear-equations-in-two-variables",
+      "lessons": []
+    },
+    {
+      "order": 4,
+      "chapterId": "quadratic-equations",
+      "title": "Quadratic Equations",
+      "folder": "class-10/mathematics/04-quadratic-equations",
+      "lessons": []
+    },
+    {
+      "order": 5,
+      "chapterId": "arithmetic-progressions",
+      "title": "Arithmetic Progressions",
+      "folder": "class-10/mathematics/05-arithmetic-progressions",
+      "lessons": []
+    },
+    {
+      "order": 6,
+      "chapterId": "triangles",
+      "title": "Triangles",
+      "folder": "class-10/mathematics/06-triangles",
+      "lessons": []
+    },
+    {
+      "order": 7,
+      "chapterId": "coordinate-geometry",
+      "title": "Coordinate Geometry",
+      "folder": "class-10/mathematics/07-coordinate-geometry",
+      "lessons": []
+    },
+    {
+      "order": 8,
+      "chapterId": "introduction-to-trigonometry",
+      "title": "Introduction to Trigonometry",
+      "folder": "class-10/mathematics/08-introduction-to-trigonometry",
+      "lessons": []
+    },
+    {
+      "order": 9,
+      "chapterId": "some-applications-of-trigonometry",
+      "title": "Some Applications of Trigonometry",
+      "folder": "class-10/mathematics/09-some-applications-of-trigonometry",
+      "lessons": []
+    },
+    {
+      "order": 10,
+      "chapterId": "circles",
+      "title": "Circles",
+      "folder": "class-10/mathematics/10-circles",
+      "lessons": []
+    },
+    {
+      "order": 11,
+      "chapterId": "areas-related-to-circles",
+      "title": "Areas Related to Circles",
+      "folder": "class-10/mathematics/11-areas-related-to-circles",
+      "lessons": []
+    },
+    {
+      "order": 12,
+      "chapterId": "surface-areas-and-volumes",
+      "title": "Surface Areas and Volumes",
+      "folder": "class-10/mathematics/12-surface-areas-and-volumes",
+      "lessons": []
+    },
+    {
+      "order": 13,
+      "chapterId": "statistics",
+      "title": "Statistics",
+      "folder": "class-10/mathematics/13-statistics",
+      "lessons": []
+    },
+    {
+      "order": 14,
+      "chapterId": "probability",
+      "title": "Probability",
+      "folder": "class-10/mathematics/14-probability",
+      "lessons": []
+    }
+  ]
+}

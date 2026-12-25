@@ -1,0 +1,33 @@
+{
+  "manifestVersion": 1,
+  "manifestId": "ncert-c10-maths-03-linear-equations",
+  "revision": 1,
+  "board": "NCERT",
+  "editionId": "jemh1-reprint-2026-27",
+  "class": 10,
+  "subject": "mathematics",
+  "chapterId": "03-linear-equations",
+  "title": "Pair of Linear Equations in Two Variables",
+  "status": "chapter-list-verified-lessons-unreviewed",
+  "orderType": "official-contents-order",
+  "pageStart": 24,
+  "sourceId": "ncert-class10-maths-jemh1",
+  "sourceIds": [
+    "ncert-class10-maths-jemh1"
+  ],
+  "note": "Chapter 3 title, order and starting page (24) are from the owner brief for the cited reprint. The two lessons are original practice problems, compiled locally and unreviewed by a person; no claim of NCERT exercise coverage.",
+  "topics": [
+    {
+      "order": 1,
+      "topicId": "c10-m03-chapter",
+      "title": "Pair of Linear Equations in Two Variables",
+      "objective": "Two original practice problems for \"Pair of Linear Equations in Two Variables\": one standard and one challenging.",
+      "prerequisites": [],
+      "conceptIds": [],
+      "problemIds": [
+        "c10-m03-p01",
+        "c10-m03-p02"
+      ]
+    }
+  ]
+}

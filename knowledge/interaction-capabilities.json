@@ -319,7 +319,7 @@
       "behaviour": "Drag the teaching object to set a bounded simulation variable. The object is NOT offset: its geometry, and every other bound geometry and label, is re-derived by the simulation evaluator. Range, step and clamping come from the variable's own definition. Completes on release.",
       "fallback": "Arrow keys step the variable by 5% of its range, then Enter; Skip control",
       "rules": [
-        "This is how a student-driven resize or 2D rotation is authored: bind the size or angle to a simulation variable and drag the object. Direct RESIZE and 2D ROTATE of scene geometry remain DEFERRED",
+        "This is how a student-driven resize or 2D rotation is authored: bind the size or angle to a simulation variable and drag the object. Free resize and 2D rotate handles on scene geometry remain DEFERRED",
         "Learner variable edits last for the current playback pass. Seek and restart restore authored values; snapshots exclude learner edits. Browser verification pending.",
         "Do not hardcode organs or physics: the binding is generic and every dependent value comes from the authored expression",
         "The simulation must use SIM_START policy 1 or 2: policy 0 refuses learner edits, so the drag would do nothing. With policy 1 the Continue hold keeps the clock stopped while the student drags; the INTERACT is then non-blocking, and completion on release ends the activity (the sliders remain for further exploration)",
@@ -350,16 +350,16 @@
   ],
   "notAvailable": [
     {
-      "capability": "RESIZE (interactive)",
-      "status": "IMPLEMENTED",
-      "why": "DRAG_PARAM drives rotation or size via simulation bindings; redraw while paused, keyboard and skip remain. Seek/restart restore authored values; learner values excluded from snapshots.",
-      "tested": "browser NOT RUN"
+      "capability": "RESIZE (free handles on an object)",
+      "status": "DEFERRED",
+      "why": "There are no resize handles. A size changes only when it is bound to a simulation variable and dragged with DRAG_PARAM (see parameterInteraction).",
+      "tested": "none"
     },
     {
-      "capability": "ROTATE (interactive) of a 2D object",
-      "status": "IMPLEMENTED",
-      "why": "DRAG_PARAM drives rotation or size via simulation bindings; redraw while paused, keyboard and skip remain. Seek/restart restore authored values; learner values excluded from snapshots.",
-      "tested": "browser NOT RUN"
+      "capability": "ROTATE (free handles on a 2D object)",
+      "status": "DEFERRED",
+      "why": "There are no 2D rotate handles. An angle changes only when it is bound to a simulation variable and dragged with DRAG_PARAM (see parameterInteraction). 3D solids rotate with ROTATE_SOLID.",
+      "tested": "none"
     },
     {
       "capability": "Gesture pan",
@@ -604,7 +604,7 @@
     "pinchZoom": {
       "status": "IMPLEMENTED",
       "tested": "NOT RUN on touch hardware",
-      "detail": "Two-touch diagram zoom 1x..8x, keyboard-accessible buttons and reset. Pan while zoomed (see Gesture pan); blocking interaction disables both."
+      "detail": "View only: two-touch diagram zoom 1x..8x, keyboard-accessible buttons and reset. It never resizes a lesson object and is not authorable. Pan while zoomed (see Gesture pan); blocking interaction disables both."
     },
     "vision": {
       "status": "IMPLEMENTED",

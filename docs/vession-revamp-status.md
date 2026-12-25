@@ -123,7 +123,8 @@ while it is live, so it is contained, but it is wider than the object suggests.
 `knowledge/interaction-capabilities.json` is the source of truth. IMPLEMENTED: TAP_SELECT, TAP_REVEAL,
 DRAG_MOVE (axis and bounds), DRAG_DROP (snap), blocking pause/resume, immediate authored feedback,
 image hotspots, automatic touch-target padding, keyboard and tap-source/tap-target alternatives, skip.
-DEFERRED: interactive resize, rotate, pinch-zoom, 3D manipulation, general experiments.
+Also IMPLEMENTED since: `ROTATE_SOLID`, `PICK_FACE`, resize or 2D rotation through a bound variable (`DRAG_PARAM`), and view-only pinch-zoom (touch hardware NOT RUN).
+DEFERRED: free resize, rotate and scale handles, general experiments.
 UNSUPPORTED: freehand or handwriting answers, dragging terms in an equation.
 
 ## Narration audio

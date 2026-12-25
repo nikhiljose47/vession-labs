@@ -431,8 +431,8 @@ circle's chord, rotate-solid and pick-face on a `primitive3d`; automatic pause
 and resume; keyboard routes (Enter/Space, arrow keys) and a Skip control; a 44-px touch pad added
 automatically around small targets; transparent hotspot shapes over an image.
 
-**Not available — never author these:** standalone freehand 2D resize/rotate handles and pinch-zoom
-(deferred; bounded variable dragging via `DRAG_PARAM` mode `8` is implemented per ADR 0037 §3); picking an edge or vertex, picking on curved solids, or dragging a point in 3D (unsupported; face picking on convex solids is mode 7); freehand or handwritten answers and dragging terms in an equation (unsupported).
+**Not available — never author these:** free 2D resize/rotate handles on an object
+(deferred; a size or angle can be dragged only through a bound simulation variable with `DRAG_PARAM` mode `8`, ADR 0037 §3); pinch-zoom of an object (the player has a view-only zoom, 1x to 8x, that a lesson cannot author); picking an edge or vertex, picking on curved solids, or dragging a point in 3D (unsupported; face picking on convex solids is mode 7); freehand or handwritten answers and dragging terms in an equation (unsupported).
 Student movement is a **transient visual offset**: it never changes the lesson's geometry or state, so
 an interaction cannot make the drawing semantically different afterwards. If a concept needs that,
 author the result as an authored step and say so.

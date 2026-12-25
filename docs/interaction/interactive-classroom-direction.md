@@ -49,7 +49,7 @@ Few objects, no per-frame loops, no external dependencies, vector only. At most 
 non-interactive lessons are unaffected. Stay within the 9000-tick limit and the 100 KB `.ves` target (report exceptions).
 
 ## Not available: author a passive alternative and record the gap
-Interactive resize, 2D rotate and pinch-zoom (deferred); picking a face or point of a solid (unsupported); freehand answers, dragging terms in an equation (unsupported); a computer
+Free resize and 2D rotate handles (deferred; a size or angle can be dragged only through a bound simulation variable with `DRAG_PARAM`); pinch-zoom of an object (the player zoom is view-only); picking a face or point of a solid (unsupported); freehand answers, dragging terms in an equation (unsupported); a computer
 algebra system, general geometry engine or experiment engine (not planned). Dragging a boundary object (`DRAG_MOVE`) or an authored
 `MORPH` stands in for resize; an authored derivation stands in for equation manipulation.
 

@@ -1,5 +1,6 @@
 import {
-  audienceSourceRef, AUDIENCE_REF_PREFIX, checkAudience, checkTeachingIds, classLevelOf, COACH_MARKS_REF_PREFIX, coachMarksSourceRefs, TEACHING_IDS_REF_PREFIX, teachingIdsSourceRef, deriveCapabilities, Op, PALETTE_NAMES, SPATIAL_ENVIRONMENT_NAMES, SPATIAL_GENERATOR_NAMES, SPATIAL_PARTICLE_NAMES, styleToWire, VessionError,
+  audienceSourceRef, AUDIENCE_REF_PREFIX, checkAudience, checkTeachingIds, classLevelOf, COACH_MARKS_REF_PREFIX, coachMarksSourceRefs, TEACHING_IDS_REF_PREFIX, teachingIdsSourceRef,
+  MAX_HINT, MAX_OPTION_FEEDBACK, QUESTION_REF_PREFIX, QuestionKind, questionSourceRef, TEACHING_ID_RE, deriveCapabilities, Op, PALETTE_NAMES, SPATIAL_ENVIRONMENT_NAMES, SPATIAL_GENERATOR_NAMES, SPATIAL_PARTICLE_NAMES, styleToWire, VessionError,
   type CborValue, type Color, type Diagnostic, type ErrorCode, type IrAsset, type IrEvent, type IrLesson,
   type IrNarration, type IrQuestion, type IrScene, type IrSimulation, type Style,
 } from '@vession/protocol';
@@ -113,7 +114,7 @@ class Lowerer {
     const durations = new Map(scenes.map((s) => [s.id, s.durationTicks] as const));
     const m = this.src.metadata;
     const { classLevel, sourceRefs: audienceRefs } = this.audience();
-    const sourceRefs = [...audienceRefs, ...this.teachingRefs()];
+    const sourceRefs = [...audienceRefs, ...this.teachingRefs(), ...this.questionRefs()];
     const lesson: IrLesson = {
       metadata: {
         lessonId: m.lessonId, revision: m.revision, title: m.title, locale: m.locale, classLevel,
@@ -176,6 +177,45 @@ class Lowerer {
   }
 
   private coachMarks = new Map<number, number[]>();
+
+  /** ADR 0148: optional question details become one `vession:question/1` source reference each. A question without them adds nothing. */
+  private questionRefs(): string[] {
+    if (this.src.metadata.sourceRefs.some((r) => r.startsWith(QUESTION_REF_PREFIX))) {
+      this.err('SCHEMA_INVALID', '/metadata/sourceRefs', 'do not write vession:question/1 references by hand; give optionFeedback, hints, difficulty, questionId, conceptId or reviewAt on the question');
+    }
+    const out: string[] = [];
+    (this.src.questions ?? []).forEach((q, i) => {
+      const p = `/questions/${i}`;
+      const bad = (path: string, message: string): void => this.err('SCHEMA_INVALID', `${p}/${path}`, message);
+      for (const key of ['questionId', 'conceptId'] as const) {
+        if (q[key] !== undefined && !TEACHING_ID_RE.test(q[key])) bad(key, 'an id is 1 to 64 ASCII letters, digits or . _ : - and starts with a letter or digit');
+      }
+      q.hints?.forEach((h, j) => { if (!h.trim() || h.length > MAX_HINT) bad(`hints/${j}`, `a hint is 1 to ${MAX_HINT} characters`); });
+      if (q.optionFeedback) {
+        if (q.kind === QuestionKind.NUMERIC) bad('optionFeedback', 'a numeric question has no options to explain');
+        else if (q.optionFeedback.length !== q.options.length) bad('optionFeedback', `give one entry per option (${q.options.length}), null for a right option`);
+        else q.optionFeedback.forEach((text, j) => {
+          const right = Array.isArray(q.correct) ? q.correct.includes(j) : q.correct === j;
+          if (right ? text !== null : text === null || !text.trim() || text.length > MAX_OPTION_FEEDBACK) {
+            bad(`optionFeedback/${j}`, right ? 'this option is right: use null here and explain it in "explanation"' : `say in 1 to ${MAX_OPTION_FEEDBACK} characters why this wrong option is wrong`);
+          }
+        });
+      }
+      let at: { sceneId: number; tick: number } | undefined;
+      if (q.reviewAt) {
+        const scene = this.src.scenes.find((s) => s.id === q.reviewAt!.scene);
+        if (!scene || !this.src.main.includes(scene.id)) bad('reviewAt/scene', 'must name a scene on the main playlist');
+        else if (q.reviewAt.tick >= scene.durationTicks) bad('reviewAt/tick', `must be before the end of the scene (${scene.durationTicks} ticks)`);
+        else at = { sceneId: this.sceneIds.get(scene.id)!, tick: q.reviewAt.tick };
+      }
+      const ref = questionSourceRef(i + 1, {
+        ...(q.optionFeedback ? { why: q.optionFeedback } : {}), ...(q.hints ? { hints: q.hints } : {}), ...(q.difficulty ? { level: q.difficulty } : {}),
+        ...(q.questionId ? { id: q.questionId } : {}), ...(q.conceptId ? { concept: q.conceptId } : {}), ...(at ? { at } : {}),
+      });
+      if (ref) out.push(ref);
+    });
+    return out;
+  }
 
   private err(code: ErrorCode, path: string, message: string): void {
     this.diags.push({ code, severity: 'error', path, message });

@@ -13,7 +13,7 @@ export const ALLOWED_PACKAGE_DIRS = ['protocol', 'codec', 'runtime', 'player'];
 export const ALLOWED_THIRD_PARTY = ['node_modules/katex/dist/katex.mjs'];
 /** Files the public folder may contain at its top level. */
 export const ALLOWED_TOP_LEVEL = new Set(['README.md', 'SHA256SUMS', 'THIRD_PARTY_NOTICES.txt', 'VERSION', 'chunks',
-  'client-api.d.ts', 'distribution.json', 'package.json', 'vession-player.d.ts', 'vession-player.js']);
+  'client-api.d.ts', 'commands.d.ts', 'learning-api.d.ts', 'audience.d.ts', 'distribution.json', 'package.json', 'vession-player.d.ts', 'vession-player.js']);
 /** Authoring, encoding, compiling and manifest-building identifiers that must not survive in any emitted chunk. */
 export const FORBIDDEN_SYMBOL = /^(encode[A-Z]|ByteWriter$|compile[A-Z]|buildManifest$|authoring[A-Z]|buildPrompt|createCaretaker|Workshop[A-Z]|IntelService)/;
 /** Text that must never appear in any distributed file (private paths, credentials, private subsystems, source content). */

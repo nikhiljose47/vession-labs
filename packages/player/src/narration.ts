@@ -23,7 +23,7 @@ export class Narration {
 
   constructor(private readonly doc: Document, private readonly lesson: IrLesson,
     private readonly resolve: AudioResolver | undefined, private readonly report: (message: string) => void,
-    private readonly buffer: (active: boolean) => void) {
+    private readonly buffer: (active: boolean) => void, private readonly interrupted: () => void = () => undefined) {
     this.audio = doc.createElement('audio');
     this.audio.preload = 'metadata';
     this.audio.addEventListener('waiting', () => {
@@ -36,6 +36,8 @@ export class Narration {
       this.buffer(false);
       this.showNotice('');
     });
+    // Not our own pause (stop() clears `playing` first) and not the end of the recording: a call, unplugged headphones or the system took the sound.
+    this.audio.addEventListener('pause', () => { if (this.playing && this.audio.paused && !this.audio.ended) this.interrupted(); });
     this.audio.addEventListener('error', () => {
       if (!this.key) return;
       this.buffer(true);

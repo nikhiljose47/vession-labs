@@ -1,4 +1,4 @@
-# Vession independent playback client 0.10
+# Vession independent playback client 0.12
 
 This folder is a portable ES module package with TypeScript declarations. It contains the existing
 Vession decoder, validator, renderer, player and lazy narration/model adapters. No repository clone,
@@ -9,7 +9,7 @@ Browser JavaScript is inspectable. This is a local candidate, not a production-a
 
 In the private Vession repository: `npm run pack:player`. Copy the **entire** `shared/vession-player/` folder,
 including its `chunks/`, to the consuming repository, for example `vendor/vession-client/`.
-Install locally with `npm install ./vendor/vession-client`. This installs `@vession/client` 0.10.0;
+Install locally with `npm install ./vendor/vession-client`. This installs `@vession/client` 0.12.0;
 pin it in the host lockfile. Alternatively, serve the entire folder and import `vession-player.js`
 as a browser ES module. Relative chunk paths must stay together. No import map is needed.
 `npm pack ./shared/vession-player` can produce a local tarball. It publishes nothing.
@@ -45,11 +45,11 @@ One player, two presentations, chosen by a Boolean. It is presentation only, nev
 
 ```js
 // Clean student player: play/pause/replay, restart, timeline and time, and (only when the lesson really has them)
-// captions, narration sound and fullscreen. Transcript, speed, scene navigation and settings are not in the DOM.
+// captions, narration sound and fullscreen. Speed, scene navigation and settings are not in the DOM.
 const player = createPlayer(host, { approvedOrigins: [], showAdvancedControls: false });
 await player.load({ bytes });
 
-// Same player plus the optional tools the lesson supports: transcript pane (closed until opened), speed,
+// Same player plus the optional tools the lesson supports: speed,
 // scene navigation (more than one scene), and a Settings menu (narration, zoom, 3D reset).
 const advanced = createPlayer(host2, { approvedOrigins: [], showAdvancedControls: true });
 
@@ -59,13 +59,13 @@ player.setAdvancedControls(true); // switch in place: no reload, time, answers a
 | Option value | Result |
 |---|---|
 | `false` | Essential controls only. **New hosts should pass this.** |
-| `true` | Adds transcript, speed, scene navigation and Settings, each only if the lesson and browser support it. |
+| `true` | Adds speed, scene navigation and Settings, each only if the lesson and browser support it. |
 | omitted | The earlier single layout, unchanged (existing hosts keep working). |
 
-No empty tabs or fake buttons: a lesson without caption text gets no CC or transcript control; one without recorded audio gets
+No empty tabs or fake buttons: a lesson without caption text gets no CC control; one without recorded audio gets
 no sound control; fullscreen appears only where the browser supports it. Captions are not controlled by the Boolean.
 Keyboard shortcuts (Space, arrows) work only while focus is inside the player. While loading the host sees "Loading lesson…"
-and, for unreadable bytes, "This lesson could not be loaded." with an `error` event and no player mounted.
+and, for unreadable bytes, a plain-language message with an `error` event and no player mounted.
 
 ## Plain JavaScript
 
@@ -114,12 +114,13 @@ explicit `http://127.0.0.1:PORT` origin and `allowLocalHttp: true`. Bind develop
 | `setVoiceMode('none' or 'recorded')` | Recorded narration or text-only; UI also retains local browser voice |
 | `setAdvancedControls(boolean)` | Show or hide the optional tools in place (see above); applies to later loads too |
 | `getState()` | Frozen snapshot: status, currentSeconds, durationSeconds, sceneId, rate, muted, voiceMode |
+| `getProgress()` | The learner's position and answers as plain JSON, or null before a lesson is loaded |
 | `subscribe(listener)` | Returns unsubscribe; events contain type, state and an unknown detail to narrow |
 | `destroy()` | Abort lesson/asset requests, remove listeners, renderer, audio, URLs and frame work; idempotent |
 | `CLIENT_VERSION` | Distribution version; separate from runtime package and wire versions |
 | `CLIENT_PROTOCOL` | Existing protocol major, maxMinor and capability identifiers; not device certification |
 
-Events: loading, statechange, ready, play, pause, timeupdate, progress, scenechange, interaction,
+Events: loading, statechange, ready, play, pause, timeupdate, progress, learning, scenechange, interaction,
 complete, narrationstatus, asseterror, error. Ready is emitted after configuration.
 Existing timeupdate/progress detail uses **ticks** (10 per second); state uses seconds.
 Interaction detail is `{interactionId, how: 'completed' or 'skipped'}`. It reports completion/skip,
@@ -128,6 +129,47 @@ a per-frame event. `getState` reads the last rendered position without advancing
 Subscribers are isolated: exceptions in a host listener do not break playback.
 Loading failures emit error and reject; superseded/destroyed loads settle without mounting stale content.
 Load a lesson before invoking transport/audio controls. One handle owns one selected lesson at a time.
+
+## Learning results, saved progress and branding
+
+Everything here is optional, and none of it needs a server. Types are in `learning-api.d.ts`.
+
+```js
+import { createPlayer, createLocalProgressStore } from '@vession/client';
+
+const player = createPlayer(host, {
+  approvedOrigins: [location.origin], voiceMode: 'recorded', showAdvancedControls: false,
+  progress: createLocalProgressStore(learnerKey),      // or 'local', or your own { load(key), save(key, progress) }
+  theme: { accent: '#0b5fff', fontFamily: 'Inter, sans-serif', logo: { src: '/logo.png', alt: 'Your school' } },
+  autoContinue: true,                                  // or seconds (3-60), or false
+  sounds: false,
+  nextLesson: { title: 'Area of a sector', open: () => router.go('/lesson/12') },
+});
+player.subscribe((event) => {
+  if (event.type === 'learning') queueForServer(event.detail);  // plain JSON, no personal data
+});
+```
+
+| `event.detail.name` | When |
+|---|---|
+| `lesson_started` / `lesson_resumed` | First play / position restored from saved progress |
+| `question_shown`, `answer_selected`, `hint_shown` | The question opens, the selection changes, a hint is asked for |
+| `question_attempted` | An answer is checked: `correct`, `attempt` (from 1), `hintsUsed`, `answer` |
+| `question_skipped` | Left without checking an answer |
+| `concept_status` | The evidence for a concept changes: `understood`, `improving` or `needs-revision` |
+| `video_progress` | Each further 10% actually played; seeking does not count |
+| `lesson_completed` | With a `summary` of counts and concepts. Later retries still send `question_attempted` |
+
+Every event also has `version`, `lessonId`, `revision`, `atSeconds` and `occurredAt`. `questionId`, `conceptId` and `difficulty` appear only when the
+author gave them. Concept status is what the answers in this lesson show; it is not a grade.
+
+**Saved progress.** Nothing is stored unless `progress` is set. The player saves on pause, answers, seeks, every five seconds while playing, when the page is
+hidden, and on `destroy()`. On reopening it returns to the position and waits, with *Resume* and *Start over*. A new lesson revision starts fresh. On a shared
+device give each learner a key. A store that fails or is slow never interrupts the lesson. For your own sync, implement `load` and `save`, or store
+`getProgress()` yourself.
+
+**Branding.** The host loads the font; the player downloads nothing. The accent colours the main button, the selected option and the countdown. Button text
+turns black or white to stay readable. Green and red are reserved for answer feedback.
 
 ## Assets, authorization and caching
 
@@ -255,8 +297,18 @@ GPU adapter (`@vession/gpu3d`, [ADR 0065](decisions/0065-gpu-spatial-adapter.md)
 assets, and optionally an MP4 (`npm run video -- <lesson.ves>`). The manifest carries no rights or licence fields:
 send source attribution and asset licences beside the files, unchanged. A person approves any distribution.
 
-## Question popup (opt-in)
+## Questions, countdown and results
 
-`createPlayer(host, { questionPopup: true })` shows each question as a white rounded popup covering about 90% of the player on every side,
-with the board dimmed behind it. `questionPopup: { closable: true }` adds a close button and Escape; closing moves the question back under
-the board, it never skips or answers it. Omitted: the ordinary inline question. Presentation only; the clock and answer rules are unchanged.
+Every question opens as a card centred over the player with the board dimmed; there is no question panel under the board. One question is shown at a time and the
+lesson waits while it is open. A non-blocking question has a close button and Escape (closing never answers it, and *Answer question* reopens it); a blocking one is left
+with *Skip for now* or *Continue*. During an explanation scene only a *Return to question* button is shown, so the board stays visible. `questionPopup` is accepted but ignored.
+
+After a right answer *Continue* counts down (6-20 s, by explanation length) and then continues. Any touch, scroll or key restarts it and *Stay here* stops it. Pass
+`autoContinue: false` to turn it off. A wrong answer never continues by itself; after two misses the right answer is shown.
+
+Dots on the timeline mark the questions. A lesson with questions ends with a results card counted from that playback; nothing is stored or sent. Restarting clears the answers.
+
+## Errors
+
+With `showAdvancedControls` set, a failed load shows a plain sentence and, where it can help, *Try again*. A picture that fails, a recording that fails (*Continue without
+sound*) or a lesson that stops shows a notice over the player. Exception text never reaches the learner; the `error` and `asseterror` events still carry it for your logs.

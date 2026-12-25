@@ -303,6 +303,10 @@ export const LESSON_SCHEMA: Schema = {
     questions: list(record({
       id: slug, kind: oneOfValues(1, 2, 3), prompt: text, options: list(text),
       correct: { anyOf: [int, list(int)] }, explanation: text, concept: text,
+      // ADR 0148: optional teaching details, authoring-only; lowered to one `vession:question/1` source reference.
+      optionFeedback: { ...list(orNull(text)), maxItems: 6 }, hints: { ...list(text), minItems: 1, maxItems: 3 },
+      difficulty: { enum: ['easy', 'medium', 'hard'] }, questionId: text, conceptId: text,
+      reviewAt: record({ scene: slug, tick: nonNeg }, ['scene', 'tick']),
     }, ['id', 'kind', 'prompt', 'options', 'correct', 'explanation', 'concept'])),
     assets: list(record({
       id: slug, kind: oneOfValues(1, 2, 3, 4, 5, 6, 7, 8, 9), sha256: { type: 'string', pattern: '^[0-9a-f]{64}$' }, sizeBytes: pos,

@@ -13,7 +13,7 @@ export class LazyNarration {
   private disposed = false;
   constructor(private readonly doc: Document, private readonly lesson: IrLesson,
     private readonly resolver: AudioResolver | undefined, private readonly report: (text: string) => void,
-    private readonly buffer: (active: boolean) => void) {}
+    private readonly buffer: (active: boolean) => void, private readonly interrupted?: () => void) {}
   setMode(mode: VoiceMode): void {
     this.stop();
     this.mode = mode;
@@ -34,7 +34,7 @@ export class LazyNarration {
     if (this.instance || this.pending || this.disposed) return;
     this.pending = import('./narration.js').then(({ Narration }) => {
       if (this.disposed) return;
-      this.instance = new Narration(this.doc, this.lesson, this.resolver, this.report, this.buffer);
+      this.instance = new Narration(this.doc, this.lesson, this.resolver, this.report, this.buffer, this.interrupted);
       this.instance.setVolume(this.volume);
       this.instance.setMuted(this.muted);
       this.instance.setMode(this.mode);

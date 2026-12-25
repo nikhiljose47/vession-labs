@@ -84,6 +84,19 @@ export interface SourceQuestion {
   correct: number | number[];
   explanation: string;
   concept: string;
+  /**
+   * Optional question details (ADR 0148), lowered to one `vession:question/1` source reference; no new wire field.
+   * One entry per option: the misconception behind each wrong option, null for a right one.
+   */
+  optionFeedback?: (string | null)[];
+  /** One to three hints, shown one at a time when the learner asks. */
+  hints?: string[];
+  difficulty?: 'easy' | 'medium' | 'hard';
+  /** Ids for the host app; the same shape as `metadata.teachingIds`. Never derived. */
+  questionId?: string;
+  conceptId?: string;
+  /** Where the lesson teaches this: a scene on the main playlist and a tick inside it. */
+  reviewAt?: { scene: string; tick: number };
 }
 
 export interface SourceAsset {

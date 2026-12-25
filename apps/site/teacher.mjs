@@ -13,6 +13,9 @@ import { ENHANCEMENT_NOTES, audienceGuidance, defaultPresentation, findObjective
 export { PACES, TICKS_PER_SECOND, fmt };
 const STYLE_RULE_OF = (style) => STYLE_TOKENS[style]?.rule ?? null;
 
+/** Optional question fields (ADR 0148), shared by every interactive prompt. */
+const QUESTION_DETAILS = ' Question details: give "optionFeedback" (one entry per option: null for a right option, otherwise one or two sentences naming the misconception behind that wrong option), one or two "hints" that do not give the answer away, and "difficulty" ("easy", "medium" or "hard"). Do not write questionId or conceptId unless the request supplies them.';
+
 export const TEACHER_FORMATS = Object.freeze([
   { id: 'concept', title: 'Concept explanation', card: 'Help students understand an idea.', interactive: false,
     steps: 'hook, meaning, visual model, example and non-example, recap',
@@ -452,7 +455,7 @@ export function teacherBrief({ format, variant = null, idea, audience = '', minu
     `TEACHING FORMAT: ${f.title}. Progression: ${f.steps}. ${f.guide}${v?.note ? `\n${v.note}` : ''}${o?.note ? `\n${o.note}` : ''}${pr?.note ? `\n${pr.note}` : ''}`,
     ...[audienceGuidance(audience), mistakes ? ENHANCEMENT_NOTES.mistakes : '', guided ? ENHANCEMENT_NOTES.guided : '', scenarios ? ENHANCEMENT_NOTES.scenarios : ''].filter(Boolean),
     'Create a faithful, genuinely explanatory lesson for the requested audience using only the capabilities provided. Preserve the exact question or data in the request and develop a logical learning sequence suited to the format. One meaningful new teaching focus per beat. Map every explanation cue to its own readable window; never require reading a new formula and a different explanation at the same time. Introduce diagrams and equations progressively, with the reason before the calculation where useful. Keep only stationary essential context. Split long thoughts into short complete explanations. Use real native objects, supported events and interactions and meaningful focus ids. Do not rush, pad, omit any part of the request or invent unavailable capabilities.',
-    interactive ? 'INTERACTIVITY: on. Add at least one real supported interaction (a question in "questions" shown with QUESTION_SHOW in an answer beat) where it advances the objective; the idea must still be taught if the student skips it.'
+    interactive ? 'INTERACTIVITY: on. Add at least one real supported interaction (a question in "questions" shown with QUESTION_SHOW in an answer beat) where it advances the objective; the idea must still be taught if the student skips it.' + QUESTION_DETAILS
       : 'INTERACTIVITY: off. Make a passive video: no INTERACT events and no questions unless the request below asks for them.',
     visualCoachRules({ aspect, character, pace, duration, requestId, subtitles }),
   ].join('\n\n');
@@ -485,7 +488,7 @@ function teacherBriefV4(resolved, { duration, minutes, photo }) {
     `TEACHING TASK: ${f.title}. Teach the request below for this audience.`,
     ...r.plan,
     'Preserve the exact question and data in the request. Give the exact answer, with units, and check it. Every coordinate of every diagram is computed and mathematically valid. Every ADD id is listed in its beat; every label is real text. Use no assets.',
-    pr.interactive ? 'INTERACTIVITY: on. Add a real supported question (questions[] with QUESTION_SHOW in an answer beat) where it advances the objective; the idea must still be taught if the student skips it.'
+    pr.interactive ? 'INTERACTIVITY: on. Add a real supported question (questions[] with QUESTION_SHOW in an answer beat) where it advances the objective; the idea must still be taught if the student skips it.' + QUESTION_DETAILS
       : 'INTERACTIVITY: off. A passive lesson: no INTERACT events and no questions; answers are taught on the board.',
     ENHANCEMENT_NOTES.scenarios,
     `METADATA: set "locale" to "${r.locale}", "subject" to ${JSON.stringify(r.subject.slice(0, 60))} and "audience" to exactly ${JSON.stringify(r.audience)}; omit "classLevel". List the ids of the sources you relied on in "sourceRefs"${r.sources.refs.length ? ` (only: ${r.sources.refs.map((x) => x.id).join(', ')}, or "teacher-material")` : ' ("teacher-material")'}.`,

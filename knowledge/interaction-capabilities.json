@@ -831,6 +831,13 @@
     "what": "TypeScript helpers in @vession/authoring. mechanism(): bodies (fixed, revolute, slider, rod) with a transform parent, and relations coaxial, gear (external, driven = -driver x z1/z2, tooth phase computed or checked), belt (open, d1/d2, or crossed), rack (travel = radius x angle) and crankSlider; one driver; run(stages) with piecewise constant rpm lowers to one ROTATE or MOVE per moving body per stage (exact) and two CRANK tracks per crank-slider, and returns valueAt, stage windows and dead-centre markers. speedSchedule and startRunStop presets. machines3d.ts fragments composed with composeMechanism: motorGearbox (motor with fan, pinion, gear, output shaft, see-through cover), beltDrive (pulleys and a drawn belt), beltConveyor (head and tail rollers, carrier with workpieces shown between entry and exit), crankPress (crank, rod, ram, stamp, gantry) and statusLamp; TECH_MATERIALS palette.",
     "limits": "At most 64 bodies, 64 relations, depth 6, 32 stages, 600 rpm. Relations form a tree from one driver; no closed loops, no iteration. Gears and crank-slider turn about z in one plane; slider directions are unit axes. No speed ramps. Belts are drawn static. Ideal kinematics: no slip, stretch, backlash, load, torque or power. A complete workstation costs about 6,800 of the 12,000 triangles a scene allows."
   },
+  "questionDetails": {
+    "status": "IMPLEMENTED",
+    "capability": "none (optional questions[] fields lowered to vession:question/1 source references; ADR 0148)",
+    "tested": "Experimental. Unit tests for the schema, lowering, reading and player behaviour. Driven in headless desktop Chrome with emulated touch at 390 px and with real key events at 1280 px, including one lesson with real recorded narration. Real phones, screen readers and other browsers NOT RUN.",
+    "what": "optionFeedback (the misconception behind each wrong option), hints (1-3), difficulty, questionId, conceptId, reviewAt {scene, tick}. The player shows the reason for the chosen option, gives hints on request, plays the authored moment for Explain again, reports learning events, optionally saves progress, and ends with a revision screen.",
+    "limits": "optionFeedback is for option questions only. Ids are never derived. The semantic v3 reply does not carry these fields yet. Concept status is counted from this lesson's checked answers; it is not a grade."
+  },
   "semanticLowering": {
     "status": "IMPLEMENTED",
     "capability": "none (authoring time only; output is the existing coach lesson envelope, native shapes, QUESTION and OFFER/branchoffer1)",

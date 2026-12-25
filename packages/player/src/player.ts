@@ -18,6 +18,12 @@ import type { MeshoptDecoderLike } from '@vession/runtime/meshopt';
 import { ensureSimulationModule, ledger, prepareLesson, sampleObject, type GlbModel } from '@vession/runtime';
 import { audienceOfSourceRefs, coachMarksOfSourceRefs, teachingIdsOfSourceRefs, Op, ObjectType, AssetKind, CLOTH2_MIME, PARTICLES2_MIME, SpatialGenerator, MESHOPT_MIMES, VessionError, type CborValue } from '@vession/protocol';
 import type { ClientState } from './client-api.js';
+import type { LearningEvent, LearningEventBody, LearningOptions, LessonProgress, ProgressStore } from './learning-api.js';
+import { createLocalProgressStore, LearningLog, progressKey, readProgress } from './learning.js';
+import { applyTheme, createLogo } from './theme.js';
+import { AnswerTones } from './tones.js';
+import { createQuestionView, createResultsView, QUESTION_CSS, type QuestionPhase, type QuestionView } from './question-view.js';
+import { friendlyNarration, narrationFailed } from './friendly-error.js';
 import { TutorHelp, TUTOR_CSS } from './tutor-menu.js';
 import { createCommandBroker, type CommandBroker, type CommandContext } from './commands.js';
 
@@ -101,7 +107,7 @@ export interface WorldDriverLike {
 }
 export interface WorldModuleLike { createDriver(): WorldDriverLike }
 
-export interface PlayerOptions {
+export interface PlayerOptions extends LearningOptions {
   /** Experimental, host-driven (ADR 0075): load the world coordinator. It is driven only by the PlaybackController's tick. */
   loadWorld?: () => Promise<WorldModuleLike>;
   /** Called with the committed world after every drawn frame, seek and restart once the world module is ready. */
@@ -148,15 +154,15 @@ export interface PlayerOptions {
   /** Offer temporary freehand notes over the board (pointer only; never saved). Off by default. */
   annotation?: boolean;
   /**
-   * Presentation only, never permission. `false`: the clean student player (essential controls; no transcript, speed,
+   * Presentation only, never permission. `false`: the clean student player (essential controls; no speed,
    * scene navigation or settings in the DOM). `true`: the same player with those optional tools. Omitted: the earlier
    * single layout, unchanged, for existing hosts. Lesson interactions and questions are always present.
    */
   showAdvancedControls?: boolean;
   /**
-   * Presentation only. Show each question as a white rounded popup that covers about 90% of the player on every side, with the
-   * board dimmed behind it. `{ closable: true }` adds a close button and Escape; closing only moves the question back to its
-   * ordinary place under the board, it never skips or answers it. Omitted/false: the ordinary inline question, unchanged.
+   * Deprecated and ignored: questions are always shown as a white rounded popup over the player (about 90% on every side, board dimmed),
+   * and there is no question panel under the board. A non-blocking question has a close button and Escape (closing never answers it);
+   * a blocking one is left by answering or by Continue. The option is kept only so existing hosts still compile.
    */
   questionPopup?: boolean | { closable?: boolean };
   /**
@@ -168,8 +174,6 @@ export interface PlayerOptions {
   tutorHelp?: { broker?: CommandBroker };
   /** Optional scheduler makes the UI easy to host in apps with their own frame lifecycle. */
   environment?: PlayerEnvironment;
-  /** Start with the transcript disclosure expanded. */
-  transcriptOpen?: boolean;
   /** Host container to fullscreen when the transport is outside the player root. */
   fullscreenTarget?: HTMLElement;
   /** Host-owned asset bytes keyed by validated protocol asset id; never receives lesson URLs. */
@@ -205,9 +209,9 @@ interface ChromeParts {
   heading: HTMLElement; reading: HTMLElement; controls: HTMLElement; timeline: HTMLElement; main: HTMLElement; narrationStatus: HTMLElement;
   mute: HTMLButtonElement; fullscreen: HTMLButtonElement; settings: HTMLButtonElement; resetCamera: HTMLButtonElement;
   zoomIn: HTMLButtonElement; zoomOut: HTMLButtonElement; rateLabel: HTMLElement; voiceLabel: HTMLElement; volumeLabel: HTMLElement;
-  restart: HTMLButtonElement; sound: HTMLButtonElement; cc: HTMLButtonElement; transcriptToggle: HTMLButtonElement;
-  body: HTMLElement; pane: HTMLElement; paneList: HTMLElement; spacer: HTMLElement; voiceSelect: HTMLSelectElement;
-  hasCaptions: boolean; hasAudio: boolean; has3d: boolean; transcriptOpen: boolean; cueButtons: Map<string, HTMLButtonElement>;
+  restart: HTMLButtonElement; sound: HTMLButtonElement; cc: HTMLButtonElement;
+  body: HTMLElement; track: HTMLElement; spacer: HTMLElement; voiceSelect: HTMLSelectElement;
+  hasCaptions: boolean; hasAudio: boolean; has3d: boolean; logo: HTMLImageElement | null;
   iconsPainted: boolean;
 }
 
@@ -221,10 +225,8 @@ const ICON_PATHS: Record<string, { d: string; fill?: boolean }> = {
   cc: { d: 'M3.5 6h17v12h-17zM10.5 10.2a2 2 0 1 0 0 3.6M17 10.2a2 2 0 1 0 0 3.6' },
   fullscreen: { d: 'M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5' },
   settings: { d: 'M4 7h9M17 7h3M4 17h3M11 17h9M15 4.5v5M9 14.5v5' },
-  transcript: { d: 'M5 4h14v16H5zM8.5 9h7M8.5 13h7M8.5 17h4' },
   previous: { d: 'M6 5v14M19 5v14L9 12z' },
   next: { d: 'M18 5v14M5 5v14l10-7z' },
-  close: { d: 'M6 6l12 12M18 6L6 18' },
 };
 
 function makeIcon(doc: Document, name: string): SVGSVGElement {
@@ -347,8 +349,22 @@ export class VessionPlayer {
   private readonly timeLabel: HTMLElement;
   private readonly statusLabel: HTMLElement;
   private readonly caption: HTMLElement;
-  private readonly transcript: HTMLDetailsElement;
   private readonly assessment: HTMLElement;
+  /** One button over the board: return from an explanation, or reopen a question closed without answering. */
+  private readonly dock: HTMLElement;
+  private readonly marks: HTMLElement;
+  private readonly notice: HTMLElement;
+  private noticeKind = '';
+  private frameFailures = 0;
+  private autoContinue: boolean | number = true;
+  private readonly autoContinueLabel: HTMLLabelElement;
+  private readonly log: LearningLog;
+  private readonly tones: AnswerTones | null;
+  private readonly nextLesson: LearningOptions['nextLesson'];
+  private readonly progressStore: ProgressStore | null;
+  /** False until saved progress has been read, so an early save can never overwrite it. */
+  private progressReady = false;
+  private lastSave = 0;
   private readonly simulationPanel: HTMLElement;
   private readonly simulationInputs = new Map<string, HTMLInputElement>();
   private readonly simulationNumberInputs = new Map<string, HTMLInputElement>();
@@ -357,8 +373,6 @@ export class VessionPlayer {
   private assessmentSignature = '';
   private readonly answerSelections = new Map<number, number[]>();
   private simulationSignature = '';
-  private readonly attempts = new Map<number, { attempts: number; correct: boolean; lastAnswer: string }>();
-  private readonly checkpointLog = new Set<string>();
   private readonly objectUrls = new Set<string>();
   private readonly pendingImageUrls = new Set<string>();
   private readonly requestedImages = new Set<number>();
@@ -418,7 +432,9 @@ export class VessionPlayer {
     this.spatialControls = new LazySpatialControls(host.ownerDocument, () => this.drawCurrent());
     if (options.quality) this.spatialControls.applyQuality(options.quality.fidelity, options.quality.useGpu);
     this.narration = new LazyNarration(host.ownerDocument, lesson, options.resolveAudioAsset, (message) => {
-      narrationStatus.textContent = message;
+      narrationStatus.textContent = friendlyNarration(message);
+      if (narrationFailed(message)) this.showNotice('narration', 'No sound for this part', friendlyNarration(message), 'Continue without sound', () => this.setVoiceMode('none'));
+      else if (this.noticeKind === 'narration') this.hideNotice();
       this.dispatch('narrationstatus', { message });
     }, (active) => {
       if (this.destroyed) return;
@@ -426,7 +442,7 @@ export class VessionPlayer {
       this.updateControls();
       if (active) this.cancelFrame();
       else this.scheduleFrame();
-    });
+    }, () => this.pause());
     this.imageResolver = options.resolveImageAsset;
 
     this.root = host.ownerDocument.createElement('section');
@@ -528,12 +544,22 @@ export class VessionPlayer {
 
     this.assessment = host.ownerDocument.createElement('section');
     this.assessment.className = 'vp-assessment';
-    if (options.questionPopup) {
-      this.popupMode = true;
-      this.popupClosable = typeof options.questionPopup === 'object' && options.questionPopup.closable === true;
-      this.root.classList.add('vp-qpopup');
-      this.assessment.addEventListener('keydown', (event) => { if (event.key === 'Escape' && this.popupClosable && this.popupOpen) { event.stopPropagation(); this.closePopup(); } });
-    }
+    this.assessment.addEventListener('keydown', this.onQuestionKey);
+    for (const type of ['pointerdown', 'keydown', 'wheel', 'touchmove']) this.assessment.addEventListener(type, this.onQuestionActivity, { passive: true });
+    this.autoContinue = typeof options.autoContinue === 'number' ? Math.max(3, Math.min(60, options.autoContinue || 3)) : options.autoContinue !== false;
+    this.tones = options.sounds === true ? new AnswerTones(win) : null;
+    this.nextLesson = options.nextLesson;
+    this.progressStore = options.progress === 'local' ? createLocalProgressStore() : options.progress ?? null;
+    this.log = new LearningLog(lesson, this.controller.timeline.entries, this.controller.totalTicks, (event) => this.learning(event));
+    applyTheme(this.root, options.theme);
+    this.dock = host.ownerDocument.createElement('div');
+    this.dock.className = 'vp-dock';
+    this.stage.append(this.dock);
+    this.notice = host.ownerDocument.createElement('div');
+    this.notice.className = 'vp-notice';
+    this.notice.setAttribute('role', 'alert');
+    this.notice.hidden = true;
+    this.root.append(this.notice);
     this.assessment.setAttribute('aria-label', 'Lesson questions');
     this.root.append(this.assessment);
 
@@ -551,9 +577,6 @@ export class VessionPlayer {
     // ADR 0130: a lesson authored with subtitles Off carries the ordinary source reference `vession:captions=off`; viewers can still switch captions on.
     this.captionsToggle.checked = !lesson.metadata.sourceRefs.includes('vession:captions=off');
     captionLabel.append(this.captionsToggle, host.ownerDocument.createTextNode(' Captions'));
-
-    this.transcript = this.createTranscript(options.transcriptOpen ?? false);
-    this.root.append(this.transcript);
 
     const controls = host.ownerDocument.createElement('div');
     controls.className = 'vp-controls';
@@ -634,7 +657,13 @@ export class VessionPlayer {
       return node;
     };
     const timeline = group('vp-timeline', 'Timeline');
-    timeline.append(this.seekBar, this.timeLabel);
+    const track = host.ownerDocument.createElement('div');
+    track.className = 'vp-track';
+    this.marks = host.ownerDocument.createElement('span');
+    this.marks.className = 'vp-marks';
+    this.marks.setAttribute('aria-hidden', 'true');
+    track.append(this.seekBar, this.marks);
+    timeline.append(track, this.timeLabel);
     const main = group('vp-main', 'Playback');
     const settings = this.button('Settings', 'Show advanced settings');
     settings.setAttribute('aria-expanded', 'false');
@@ -688,52 +717,41 @@ export class VessionPlayer {
     }
     // Portable chrome: every optional node exists once; `applyChrome` mounts only what the mode and the lesson's real data allow.
     const hasCaptions = lesson.narration.some((cue) => (lesson.strings[cue.textStringId] ?? '').trim() !== '');
-    const pane = host.ownerDocument.createElement('aside');
-    pane.className = 'vp-pane';
-    pane.id = `vp-pane-${advancedPanelCount}`;
-    pane.setAttribute('aria-label', 'Transcript');
-    const paneClose = this.button('', 'Close transcript');
-    paneClose.classList.add('vp-icon', 'vp-pane-close');
-    paneClose.append(makeIcon(host.ownerDocument, 'close'));
-    const paneHead = host.ownerDocument.createElement('div');
-    paneHead.className = 'vp-pane-head';
-    const paneTitle = host.ownerDocument.createElement('span');
-    paneTitle.textContent = 'Transcript';
-    paneHead.append(paneTitle, paneClose);
-    const cueButtons = new Map<string, HTMLButtonElement>();
-    const paneList = this.createTranscriptList(cueButtons);
-    pane.append(paneHead, paneList);
-    pane.addEventListener('click', this.onTranscriptClick);
     const restart = this.button('', 'Restart lesson');
     restart.addEventListener('click', this.onRestart);
     const sound = this.button('', 'Narration sound');
     const cc = this.button('', 'Captions');
-    const transcriptToggle = this.button('', 'Transcript');
-    transcriptToggle.setAttribute('aria-controls', pane.id);
     const spacer = host.ownerDocument.createElement('span');
     spacer.className = 'vp-spacer';
     this.parts = {
       heading, reading, controls, timeline, main, narrationStatus, mute, fullscreen, settings, resetCamera, zoomIn, zoomOut,
-      rateLabel, voiceLabel, volumeLabel, restart, sound, cc, transcriptToggle, body: host.ownerDocument.createElement('div'), pane, paneList,
+      rateLabel, voiceLabel, volumeLabel, restart, sound, cc, body: host.ownerDocument.createElement('div'), track,
       spacer, voiceSelect: voice, hasCaptions, hasAudio: lesson.assets.some((asset) => asset.kind === 2),
       has3d: lesson.metadata.requiredCapabilities.some((capability) => /3d|spatial|solids|model|rig|assembl/i.test(capability)),
-      transcriptOpen: options.transcriptOpen ?? false, cueButtons, iconsPainted: false,
+      logo: null, iconsPainted: false,
     };
     this.parts.body.className = 'vp-body';
     sound.addEventListener('click', this.onSoundClick);
     cc.addEventListener('click', () => { this.captionsToggle.checked = !this.captionsToggle.checked; this.onCaptionsToggle(); this.updateControls(); });
-    transcriptToggle.addEventListener('click', () => this.setTranscriptOpen(!this.parts.transcriptOpen, true));
-    paneClose.addEventListener('click', () => this.setTranscriptOpen(false, true));
-    pane.addEventListener('keydown', (event) => { if (event.key === 'Escape') { event.stopPropagation(); this.setTranscriptOpen(false, true); } });
+    this.captionsToggle.addEventListener('change', this.onCaptionsToggle);
+    // The learner's own switch, in Settings, for a lesson that has questions.
+    this.autoContinueLabel = host.ownerDocument.createElement('label');
+    const auto = host.ownerDocument.createElement('input');
+    auto.type = 'checkbox';
+    auto.checked = this.autoContinue !== false;
+    const chosen = this.autoContinue === false ? true : this.autoContinue;
+    auto.addEventListener('change', () => { this.autoContinue = auto.checked ? chosen : false; });
+    this.autoContinueLabel.append(auto, host.ownerDocument.createTextNode(' Continue automatically after a right answer'));
+    if (this.log.questions.length > 0) this.advanced.append(this.autoContinueLabel);
+    this.parts.logo = createLogo(host.ownerDocument, options.theme?.logo);
+    if (this.parts.logo) this.parts.main.append(this.parts.logo);
     if (options.reducedMotion === true) this.root.classList.add('vp-reduced-motion');
     if (typeof options.showAdvancedControls === 'boolean') this.applyChrome(options.showAdvancedControls ? 'advanced' : 'simple');
-    this.captionsToggle.addEventListener('change', this.onCaptionsToggle);
     this.rateSelect.addEventListener('change', this.onRateChange);
     this.seekBar.addEventListener('pointerdown', this.onSeekStart);
     this.seekBar.addEventListener('pointerup', this.onSeekEnd);
     this.seekBar.addEventListener('input', this.onSeekInput);
     this.root.addEventListener('keydown', this.onKeyDown);
-    this.transcript.addEventListener('click', this.onTranscriptClick);
     host.ownerDocument.addEventListener('visibilitychange', this.onVisibilityChange);
 
     this.resizeObserver = typeof win.ResizeObserver === 'function'
@@ -744,6 +762,48 @@ export class VessionPlayer {
     if (options.tutorHelp) { this.ownBroker = options.tutorHelp.broker ? null : createCommandBroker(); this.tutor = this.createTutorHelp(options.tutorHelp.broker ?? this.ownBroker!); }
     this.draw(this.controller.frame(this.nowMs()));
     this.dispatch('ready', { lessonId: lesson.metadata.lessonId, revision: lesson.metadata.revision });
+    if (this.progressStore) void this.restoreProgress();
+  }
+
+  // ---- Learning events and saved progress (ADR 0148) -------------------------------------------------------------
+
+  private learning(event: LearningEventBody): void {
+    const { lessonId, revision } = this.lesson.metadata;
+    const detail: LearningEvent = { ...event, version: 1, lessonId, revision, atSeconds: Math.round(this.interactionFrame?.globalTick ?? 0) / 10, occurredAt: new Date().toISOString() };
+    this.dispatch('learning', detail);
+  }
+
+  /** The learner's progress as plain JSON, for a host that syncs it itself. */
+  getProgress(): LessonProgress { return this.log.snapshot(this.interactionFrame?.globalTick ?? 0); }
+
+  private saveProgress(): void {
+    if (!this.progressStore || !this.progressReady || this.log.untouched) return;
+    this.lastSave = this.nowMs();
+    // A host's store may fail or be slow: the lesson never waits for it and never shows its errors.
+    try { void Promise.resolve(this.progressStore.save(progressKey(this.lesson), this.getProgress())).catch(() => undefined); } catch { /* as above */ }
+  }
+
+  private async restoreProgress(): Promise<void> {
+    let saved: LessonProgress | null = null;
+    try { saved = readProgress(await this.progressStore!.load(progressKey(this.lesson)), this.lesson); } catch { /* start fresh */ }
+    if (this.destroyed) return;
+    this.progressReady = true;
+    if (!saved) return;
+    this.log.restore(saved);
+    if (saved.completed) return;
+    for (const { question } of this.log.questions) {
+      const record = this.log.record(question.id);
+      if (record?.correct) this.questionPhase.set(question.id, 'right');
+      else if (record?.skipped) this.dismissedQuestions.add(question.id);
+    }
+    this.assessmentSignature = '';
+    const tick = saved.positionSeconds * 10;
+    // Never pull the lesson away from a learner who has already started it.
+    if (tick < 30 || tick > this.controller.totalTicks - 10 || this.controller.status !== PlayerStatus.READY || (this.interactionFrame?.globalTick ?? 0) > 0) { this.drawCurrent(); return; }
+    await this.seekTo(tick);
+    if (this.destroyed) return;
+    this.learning({ name: 'lesson_resumed', fromSeconds: saved.positionSeconds });
+    if (this.controller.status === PlayerStatus.READY && !this.openQuestion) this.showNotice('resume', 'Welcome back', `You left off at ${formatTime(tick)}.`, 'Resume', () => this.play(), { label: 'Start over', run: () => this.onRestart() });
   }
 
   /** Wire the tutor menu to this player. The menu owns no clock; it calls the same public methods a host would. */
@@ -829,6 +889,8 @@ export class VessionPlayer {
   play(): void {
     this.ensureAlive();
     if (this.controller.status === PlayerStatus.ENDED) this.resetPlayback();
+    if (this.noticeKind === 'resume') this.hideNotice();
+    this.log.start();
     this.controller.play(this.nowMs());
     if (this.preparing) this.controller.setBuffering(true, this.nowMs());
     this.updateControls();
@@ -845,6 +907,7 @@ export class VessionPlayer {
     this.draw(this.controller.frame(now));
     this.updateControls();
     this.dispatch('pause', { lessonId: this.lesson.metadata.lessonId });
+    this.saveProgress();
   }
 
   /** Imperative host API uses seconds, while the runtime clock uses 100 ms ticks. */
@@ -903,7 +966,9 @@ export class VessionPlayer {
   destroy(): void {
     this.disposePinch?.();
     if (this.destroyed) return;
+    this.saveProgress();
     this.destroyed = true;
+    this.tones?.destroy();
     this.annotation?.destroy();
     this.tutor?.destroy(); this.tutor = null; this.ownBroker?.dispose(); this.ownBroker = null;
     this.three.destroy();
@@ -930,8 +995,6 @@ export class VessionPlayer {
     this.seekBar.removeEventListener('pointerdown', this.onSeekStart);
     this.seekBar.removeEventListener('pointerup', this.onSeekEnd);
     this.seekBar.removeEventListener('input', this.onSeekInput);
-    this.transcript.removeEventListener('click', this.onTranscriptClick);
-    this.parts.pane.removeEventListener('click', this.onTranscriptClick);
     this.parts.restart.removeEventListener('click', this.onRestart);
     this.parts.sound.removeEventListener('click', this.onSoundClick);
     this.captionsToggle.removeEventListener('change', this.onCaptionsToggle);
@@ -963,6 +1026,8 @@ export class VessionPlayer {
   };
 
   private resetPlayback(): void {
+    this.resetQuestions();
+    this.hideNotice();
     this.interaction.reset();
     this.annotation?.setDrawing(false);
     this.annotation?.clear();
@@ -990,7 +1055,7 @@ export class VessionPlayer {
   };
 
   private readonly onSeekStart = (): void => { this.seekingControl = true; };
-  private readonly onSeekEnd = (): void => { this.seekingControl = false; };
+  private readonly onSeekEnd = (): void => { this.seekingControl = false; this.drawCurrent(); };
   private readonly onSeekInput = (): void => { void this.seekTo(Number(this.seekBar.value)); };
 
   private readonly onKeyDown = (event: KeyboardEvent): void => {
@@ -1022,18 +1087,13 @@ export class VessionPlayer {
   private readonly onFullscreen = (): void => {
     const doc = this.host.ownerDocument;
     if (doc.fullscreenElement === this.fullscreenTarget) {
-      void doc.exitFullscreen().catch((error: unknown) => this.reportError(error));
+      void doc.exitFullscreen().catch((error: unknown) => this.dispatch('error', { message: errorText(error) }));
     } else if (this.fullscreenTarget.requestFullscreen) {
-      void this.fullscreenTarget.requestFullscreen().catch((error: unknown) => this.reportError(error));
+      void this.fullscreenTarget.requestFullscreen().catch((error: unknown) => {
+        this.dispatch('error', { message: errorText(error) });
+        this.showNotice('fullscreen', 'Full screen is not available here', 'You can keep watching at this size.');
+      });
     }
-  };
-
-  private readonly onTranscriptClick = (event: MouseEvent): void => {
-    const target = event.target;
-    const ElementConstructor = this.host.ownerDocument.defaultView?.Element;
-    if (!ElementConstructor || !(target instanceof ElementConstructor)) return;
-    const button = target.closest<HTMLButtonElement>('button[data-tick]');
-    if (button) void this.seekTo(Number(button.dataset.tick));
   };
 
   private readonly onCaptionsToggle = (): void => { this.caption.hidden = !this.captionsToggle.checked; };
@@ -1085,7 +1145,7 @@ export class VessionPlayer {
 
   private readonly onVisibilityChange = (): void => {
     if (this.host.ownerDocument.hidden) this.narration.stop();
-    if (this.host.ownerDocument.hidden) this.pause();
+    if (this.host.ownerDocument.hidden) { this.pause(); this.saveProgress(); }
   };
 
   private readonly onMotionPreferenceChange = (): void => {
@@ -1094,6 +1154,8 @@ export class VessionPlayer {
 
   private async seekTo(tick: number): Promise<void> {
     if (this.destroyed || !Number.isFinite(tick)) return;
+    this.countdown = null; this.questionPaused = false; this.resultsOpen = false; this.retryQueue.length = 0;
+    if (this.openQuestion && this.phaseOf(this.openQuestion.id) === 'right') { this.dismissedQuestions.add(this.openQuestion.id); this.openQuestion = null; }
     this.interaction.reset();
     this.narration.stop();
     this.three.clear();
@@ -1108,6 +1170,7 @@ export class VessionPlayer {
       this.draw(frame);
       this.updateControls();
       if (this.controller.status === PlayerStatus.PLAYING || this.controller.status === PlayerStatus.BRANCH_PLAYING) this.scheduleFrame();
+      this.saveProgress();
     } catch (error) {
       if (!(error instanceof Error && error.name === 'AbortError')) this.reportError(error);
     }
@@ -1150,12 +1213,20 @@ export class VessionPlayer {
   private readonly onFrame: FrameRequestCallback = (timestamp): void => {
     this.frameHandle = null;
     if (this.destroyed) return;
+    if (this.countdown) { this.stepCountdown(this.monotonic(timestamp)); return; }
+    const wasRunning = this.isRunning();
     try {
       const frame = this.controller.frame(this.monotonic(timestamp));
+      const finished = wasRunning && frame.status === PlayerStatus.ENDED;
+      if (finished) this.resultsOpen = this.log.questions.length > 0;
       this.draw(frame);
+      if (frame.status === PlayerStatus.PLAYING || finished) this.log.reached(frame.globalTick);
+      if (finished) { this.log.complete(); this.saveProgress(); }
+      else if (this.nowMs() - this.lastSave > 5_000) this.saveProgress();
       this.updateControls();
-      if (frame.status === PlayerStatus.PLAYING || frame.status === PlayerStatus.BRANCH_PLAYING) this.scheduleFrame();
-    } catch (error) { this.reportError(error); }
+      if (this.isRunning()) this.scheduleFrame();
+      this.frameFailures = 0;
+    } catch (error) { this.stopAfterFailure(error); }
   };
 
   /** A portrait board (height > width) gets a taller stage so it is not shrunk into the wide-board height. Wide boards and fullscreen keep the stylesheet height. */
@@ -1736,177 +1807,314 @@ export class VessionPlayer {
     } catch (error) { this.reportError(error); }
   }
 
-  private popupMode = false;
-  private popupClosable = false;
-  private popupOpen = false;
-  private popupDismissed = '';
+  // ---- Questions -----------------------------------------------------------------------------------------------
+  // One question at a time, always as a popup. While it is open the lesson waits: a blocking question already holds the clock; for any other
+  // the player pauses and resumes once. The question stays open after an answer until the learner continues (or the countdown does).
 
-  private closePopup(): void {
-    this.popupDismissed = this.assessmentSignature;
-    this.popupOpen = false;
-    this.assessment.classList.remove('vp-popup');
-    this.assessment.querySelector('.vp-popup-close')?.remove();
-    this.assessment.removeAttribute('role'); this.assessment.removeAttribute('aria-modal');
-  }
+  /** Closed or finished for this showing; forgotten once the question leaves the board, so a replayed scene asks again. */
+  private readonly dismissedQuestions = new Set<number>();
+  private readonly questionPhase = new Map<number, QuestionPhase>();
+  private readonly numericAnswers = new Map<number, string>();
+  private openQuestion: { id: number; policy: number; view: QuestionView } | null = null;
+  /** True when opening a question is what paused the lesson, so only then does closing it resume. */
+  private questionPaused = false;
+  /** Time left before a right answer continues by itself. Stepped by `onFrame`; there is no separate timer. */
+  private countdown: { total: number; left: number; last: number | null } | null = null;
+  private resultsOpen = false;
+  /** Missed questions being asked again from the results, without moving the lesson. */
+  private readonly retryQueue: number[] = [];
+
+  private phaseOf(id: number): QuestionPhase { return this.questionPhase.get(id) ?? 'ask'; }
 
   private updateAssessment(frame: PlaybackFrame): void {
-    const doc = this.host.ownerDocument;
+    const explaining = frame.branch && !this.controller.offerActive;
     const visible = new Map<number, number>();
-    for (const shown of frame.state.shownQuestions) visible.set(shown.questionId, shown.policy);
-    const classification = [...frame.state.simulations.keys()].some(id =>
-      this.lesson.simulations.find(sim => sim.id === id)?.templateId === SimTemplate.NUMBER_CLASSIFICATION);
-    const signature = JSON.stringify([frame.sceneId, [...visible], frame.status, frame.branch,
-      classification, [...this.attempts], frame.state.branchPoints]);
+    if (!explaining) for (const shown of frame.state.shownQuestions) if (this.lesson.questions.some((q) => q.id === shown.questionId)) visible.set(shown.questionId, shown.policy);
+    if (!frame.branch) {
+      for (const id of [...this.dismissedQuestions]) if (!visible.has(id)) this.dismissedQuestions.delete(id);
+      for (const [id, phase] of [...this.questionPhase]) if (phase === 'wrong' && !visible.has(id)) this.askAgain(id);
+    }
+    const ids = [...visible.keys()], openId = this.openQuestion?.id ?? null;
+    let held = this.controller.heldQuestionId;
+    if (held !== null && held !== openId && (this.dismissedQuestions.has(held) || this.phaseOf(held) === 'right')) {
+      // Already dealt with (answered after a seek, or before the lesson was reopened): the lesson must not stop for it again.
+      this.controller.continueMain(this.nowMs());
+      this.scheduleFrame();
+      held = null;
+    }
+    const waiting = ids.filter((id) => !this.dismissedQuestions.has(id) && (this.phaseOf(id) !== 'right' || id === openId));
+    let id: number | null = openId !== null && waiting.includes(openId) ? openId
+      : held !== null && waiting.includes(held) ? this.firstAskedWith(held, waiting) : waiting[0] ?? null;
+    // Nothing covers the Play button before the lesson starts, and dragging the timeline past a question does not flash it.
+    if ((frame.status === PlayerStatus.READY && frame.globalTick === 0) || this.seekingControl || this.resultsOpen) id = null;
+    const retrying = this.retryQueue[0];
+    if (retrying !== undefined) id = retrying;
+
+    if (id !== null && this.isRunning()) {
+      const now = this.nowMs();
+      this.controller.pause(now);
+      this.questionPaused = true;
+      this.cancelFrame();
+      this.narration.update(this.controller.frame(now), this.controller.rate);
+    }
+    const showResults = this.resultsOpen && retrying === undefined;
+    const later = id === null && !this.resultsOpen ? ids.find((q) => this.dismissedQuestions.has(q) && this.phaseOf(q) !== 'right') ?? null : null;
+    const canReview = id !== null && this.controller.canStartWrongBranch(id, frame);
+    const attempts = id === null ? 0 : this.log.record(id)?.attempts ?? 0;
+    const signature = JSON.stringify([id, id === null ? '' : this.phaseOf(id), attempts, ids.length, canReview, explaining, later, showResults, this.log.summary().attempted]);
     if (signature === this.assessmentSignature) return;
     this.assessmentSignature = signature;
-    const cards: HTMLElement[] = [];
-    for (const [questionId, policy] of visible) {
-      const q = this.lesson.questions.find((item) => item.id === questionId);
-      if (!q) continue;
-      const card = doc.createElement('fieldset');
-      card.className = 'vp-question';
-      const legend = doc.createElement('legend');
-      legend.textContent = this.lesson.strings[q.promptStringId] ?? 'Question';
-      card.append(legend);
-      const prior = this.attempts.get(q.id);
-      const answered = prior?.correct === true;
-      const sorting = classification && this.lesson.strings[q.conceptStringId] === 'number-classification' && q.kind === QuestionKind.MCQ;
-      if (sorting) {
-        const select = doc.createElement('select');
-        select.setAttribute('aria-label', `Classify ${legend.textContent ?? 'this expression'}`);
-        select.dataset.classification = 'true';
-        select.disabled = answered;
-        const empty = doc.createElement('option');
-        empty.value = '';
-        empty.textContent = 'Choose a number set';
-        select.append(empty);
-        q.optionStringIds.forEach((id, index) => {
-          const option = doc.createElement('option');
-          option.value = String(index);
-          option.textContent = this.lesson.strings[id] ?? '';
-          select.append(option);
-        });
-        select.value = String(this.answerSelections.get(q.id)?.[0] ?? '');
-        select.addEventListener('change', () => this.answerSelections.set(q.id, select.value === '' ? [] : [Number(select.value)]));
-        card.append(select);
-      } else if (q.kind === QuestionKind.MCQ || q.kind === QuestionKind.MULTI_SELECT) {
-        q.optionStringIds.forEach((stringId, index) => {
-          const label = doc.createElement('label');
-          const input = doc.createElement('input');
-          input.type = q.kind === QuestionKind.MCQ ? 'radio' : 'checkbox';
-          input.name = `vp-${this.instanceId}-q-${q.id}`;
-          input.value = String(index);
-          input.disabled = answered;
-          input.checked = this.answerSelections.get(q.id)?.includes(index) ?? false;
-          input.addEventListener('change', () => {
-            this.answerSelections.set(q.id, Array.from(card.querySelectorAll<HTMLInputElement>('input:checked')).map(item => Number(item.value)));
-          });
-          label.append(input, doc.createTextNode(` ${this.lesson.strings[stringId] ?? ''}`));
-          card.append(label, doc.createElement('br'));
-        });
-      } else {
-        const input = doc.createElement('input');
-        input.type = 'number'; input.step = 'any'; input.setAttribute('aria-label', 'Your numeric answer');
-        input.dataset.numeric = 'true'; input.disabled = answered;
-        card.append(input);
-      }
-      const feedback = doc.createElement('p');
-      feedback.setAttribute('role', 'status');
-      card.append(feedback);
-      if (prior) {
-        feedback.textContent = `${prior.correct ? 'Correct.' : 'Not yet.'} ${this.lesson.strings[q.explanationStringId] ?? ''}`;
-        card.append(feedback);
-      }
-      const submit = this.button(answered ? 'Answered' : 'Check answer', `Submit answer for question: ${legend.textContent ?? ''}`);
-      submit.disabled = answered;
-      submit.addEventListener('click', () => this.submitAnswer(q, card, feedback, policy));
-      card.append(submit);
-      if (policy === 1) {
-        const branchAvailable = frame.state.branchPoints.some((point) => point.questionId === q.id);
-        if (prior && !prior.correct && branchAvailable) {
-          const remediation = this.button('Review explanation', `Start remediation for question ${q.id}`);
-          remediation.disabled = this.controller.activeBranchQuestionId !== null;
-          remediation.addEventListener('click', () => {
-            if (this.controller.startWrongBranch(q.id, this.nowMs())) {
-              this.draw(this.controller.frame(this.nowMs()));
-              this.updateControls();
-              this.scheduleFrame();
-            } else {
-              feedback.textContent = 'No remediation attempts remain. Review the explanation and continue.';
-            }
-          });
-          card.append(remediation);
-        }
-        const continueButton = this.button(frame.branch ? 'Return to question' : 'Continue', 'Continue lesson after this question');
-        continueButton.disabled = this.controller.status !== PlayerStatus.INTERACTION_PAUSED;
-        continueButton.addEventListener('click', () => {
-          if (this.controller.status === PlayerStatus.INTERACTION_PAUSED) {
-            if (frame.branch) {
-              const restored = this.controller.exitBranch(this.nowMs());
-              this.draw(restored);
-            } else {
-              this.controller.continueMain(this.nowMs());
-              this.draw(this.controller.frame(this.nowMs()));
-              this.scheduleFrame();
-            }
-            this.updateControls();
-          }
-        });
-        card.append(continueButton);
-      }
-      cards.push(card);
-      if (answered) this.checkpointLog.add(String(q.conceptStringId));
-    }
-    if (frame.branch && !this.controller.offerActive) {
-      const returnButton = this.button('Return to question', 'Stop remediation and return to the question');
-      returnButton.addEventListener('click', () => {
-        const restored = this.controller.exitBranch(this.nowMs());
-        this.draw(restored); this.updateControls();
-      });
-      cards.push(returnButton);
-    }
-    this.assessment.replaceChildren(...cards);
-    this.popupOpen = false;
-    this.assessment.classList.remove('vp-popup');
-    if (this.popupMode && cards.length > 0 && this.popupDismissed !== signature) {
-      this.popupOpen = true;
-      this.assessment.classList.add('vp-popup');
-      this.assessment.setAttribute('role', 'dialog'); this.assessment.setAttribute('aria-modal', 'true');
-      if (this.popupClosable) {
-        const close = this.button('×', 'Close question');
-        close.className = 'vp-popup-close';
-        close.addEventListener('click', () => this.closePopup());
-        this.assessment.prepend(close);
-      }
-      (this.assessment.querySelector<HTMLElement>('input, select, button:not(.vp-popup-close)') ?? this.assessment).focus?.();
-    } else { this.assessment.removeAttribute('role'); this.assessment.removeAttribute('aria-modal'); }
+    this.updateMarks();
+
+    // The board stays visible during an explanation, so only one button is shown over it.
+    if (explaining) this.showDock('Return to question', () => this.returnToQuestion());
+    else if (later !== null) this.showDock('Answer question', () => { this.dismissedQuestions.delete(later); this.drawCurrent(); });
+    else this.dock.replaceChildren();
+
+    if (showResults) { this.openQuestion = null; this.showResults(); return; }
+    if (id === null) { this.openQuestion = null; this.hidePopup(); return; }
+    const question = this.lesson.questions.find((q) => q.id === id)!;
+    const policy = retrying !== undefined ? 0 : visible.get(id)!;
+    const current = id, details = this.log.detailsOf(id);
+    if (id !== openId) this.log.shown(question);
+    const view = createQuestionView(this.host.ownerDocument, {
+      question, strings: this.lesson.strings, uid: String(this.instanceId), phase: this.phaseOf(id), attempts,
+      selection: this.answerSelections.get(id) ?? [], numeric: this.numericAnswers.get(id) ?? '',
+      index: this.log.questions.findIndex((q) => q.question.id === current) + 1, total: this.log.questions.length,
+      sorting: question.kind === QuestionKind.MCQ && this.lesson.strings[question.conceptStringId] === 'number-classification'
+        && [...frame.state.simulations.keys()].some((sim) => this.lesson.simulations.find((s) => s.id === sim)?.templateId === SimTemplate.NUMBER_CLASSIFICATION),
+      closable: policy !== 1, skippable: policy === 1 || this.retryQueue.length > 1, canReview, canReplay: this.replayTick(id) !== null && !frame.branch,
+      details, hintsShown: this.log.record(id)?.hintsUsed ?? 0, countdown: this.countdown !== null,
+    }, {
+      select: (selection) => { this.answerSelections.set(current, selection); this.log.selected(question, selection); },
+      numeric: (value) => this.numericAnswers.set(current, value),
+      check: () => this.checkAnswer(question),
+      retry: () => { this.askAgain(current); this.drawCurrent(); },
+      review: () => {
+        if (!this.controller.startWrongBranch(current, this.nowMs())) return;
+        this.draw(this.controller.frame(this.nowMs()));
+        this.updateControls();
+        this.focusPlayer();
+        this.scheduleFrame();
+      },
+      replay: () => this.explainAgain(current),
+      hint: (shown) => this.log.hint(question, shown),
+      proceed: () => this.finishQuestion(),
+      stay: () => { this.countdown = null; this.openQuestion?.view.endCountdown(); this.openQuestion?.view.focus.focus({ preventScroll: true }); },
+      close: () => { this.retryQueue.length = Math.min(this.retryQueue.length, 1); this.finishQuestion(); },
+    });
+    this.openQuestion = { id, policy, view };
+    if (this.countdown) view.setCountdown(1, Math.ceil(this.countdown.total / 1000));
+    this.showPopup(view.node, view.focus, 'Question');
+    // On a small screen the result can start below the fold: bring it into view inside the card, never by scrolling the page.
+    const result = view.node.querySelector<HTMLElement>('.vq-result');
+    if (result?.parentElement) result.parentElement.scrollTop = result.offsetTop - 72;
   }
 
-  private submitAnswer(q: IrQuestion, card: HTMLElement, feedback: HTMLElement, policy: number): void {
-    const selected = Array.from(card.querySelectorAll<HTMLInputElement>('input:checked')).map((input) => Number(input.value)).sort((a, b) => a - b);
-    const category = card.querySelector<HTMLSelectElement>('select[data-classification]');
-    if (category) {
-      if (category.value === '') { feedback.textContent = 'Choose a number set first.'; return; }
-      selected.push(Number(category.value));
-    }
-    const numeric = card.querySelector<HTMLInputElement>('input[data-numeric="true"]');
-    if (numeric && numeric.value.trim() === '') { feedback.textContent = 'Enter a number before checking your answer.'; return; }
-    const submitted = numeric ? Number(numeric.value) * 1000 : selected;
-    const correct = isAnswerCorrect(q, submitted);
-    const previous = this.attempts.get(q.id);
-    this.attempts.set(q.id, { attempts: (previous?.attempts ?? 0) + 1, correct, lastAnswer: String(submitted) });
-    feedback.textContent = `${correct ? 'Correct.' : 'Not yet.'} ${this.lesson.strings[q.explanationStringId] ?? ''}`;
-    if (correct) this.checkpointLog.add(String(q.conceptStringId));
-    let frame = this.controller.frame(this.nowMs());
-    if (policy === 1 && correct && this.controller.activeBranchQuestionId === q.id) frame = this.controller.exitBranch(this.nowMs());
-    if (policy === 1 && correct && frame.status === PlayerStatus.INTERACTION_PAUSED && !frame.branch) {
-      this.controller.continueMain(this.nowMs());
-      frame = this.controller.frame(this.nowMs());
-      this.scheduleFrame();
-    }
-    this.draw(frame);
+  private showResults(): void {
+    const missed = this.log.questions.filter((q) => !this.log.record(q.question.id)?.correct);
+    const next = this.nextLesson;
+    const view = createResultsView(this.host.ownerDocument, this.log.summary(), missed.map(({ question }) => ({
+      questionId: question.id, prompt: this.lesson.strings[question.promptStringId] || 'Question',
+      attempts: this.log.record(question.id)?.attempts ?? 0, canReplay: this.replayTick(question.id) !== null,
+    })), {
+      retry: () => {
+        for (const { question } of missed) this.askAgain(question.id);
+        this.retryQueue.push(...missed.map((q) => q.question.id));
+        this.drawCurrent();
+      },
+      explain: (id) => this.explainAgain(id),
+      replay: () => { this.focusPlayer(); this.play(); },
+      close: () => this.closeResults(),
+      next: next ? { label: next.title ? `Next: ${next.title}` : 'Next lesson', open: () => { this.saveProgress(); next.open(); } } : null,
+    });
+    this.showPopup(view.node, view.focus, 'Lesson results');
+  }
+
+  /** Questions that start together are asked in lesson order; the clock is held by the last of them. */
+  private firstAskedWith(held: number, waiting: readonly number[]): number {
+    const tick = this.log.questions.find((q) => q.question.id === held)?.tick;
+    return this.log.questions.find((q) => q.tick === tick && waiting.includes(q.question.id))?.question.id ?? held;
+  }
+
+  /** The main-playlist tick where the author says this question is taught, or null. */
+  private replayTick(id: number): number | null {
+    const at = this.log.detailsOf(id).at;
+    const entry = at && this.controller.timeline.entries.find((e) => e.scene.id === at.sceneId);
+    return entry && at.tick < entry.scene.durationTicks ? entry.startTick + at.tick : null;
+  }
+
+  /** Play the part that teaches this question. The lesson then runs on to the question, which asks again. */
+  private explainAgain(id: number): void {
+    const tick = this.replayTick(id);
+    if (tick === null) return;
+    this.dismissedQuestions.delete(id);
+    this.askAgain(id);
+    this.openQuestion = null;
+    this.focusPlayer();
+    void this.seekTo(tick).then(() => {
+      if (!this.destroyed && !this.openQuestion && (this.controller.status === PlayerStatus.PAUSED || this.controller.status === PlayerStatus.READY)) this.play();
+    });
+  }
+
+  private closeResults(): void { this.resultsOpen = false; this.focusPlayer(); this.drawCurrent(); }
+
+  private returnToQuestion(): void {
+    const question = this.controller.activeBranchQuestionId;
+    if (question === null) return;
+    this.askAgain(question);
+    this.cancelFrame();
+    this.draw(this.controller.exitBranch(this.nowMs()));
     this.updateControls();
   }
+
+  private showDock(label: string, run: () => void): void {
+    const button = this.button(label, label);
+    button.className = 'vq-btn vq-primary';
+    button.addEventListener('click', run);
+    this.dock.replaceChildren(button);
+  }
+
+  private showPopup(node: HTMLElement, focus: HTMLElement, label: string): void {
+    this.assessment.replaceChildren(node);
+    this.assessment.classList.add('vp-popup');
+    this.assessment.setAttribute('role', 'dialog');
+    this.assessment.setAttribute('aria-modal', 'true');
+    this.assessment.setAttribute('aria-label', label);
+    focus.focus({ preventScroll: true });
+  }
+
+  private hidePopup(): void {
+    this.assessment.replaceChildren();
+    this.assessment.classList.remove('vp-popup');
+    this.assessment.removeAttribute('role');
+    this.assessment.removeAttribute('aria-modal');
+  }
+
+  /** Focus the player itself, so Space and the arrow keys work straight after a popup closes. */
+  private focusPlayer(): void { this.root.focus({ preventScroll: true }); }
+
+  private askAgain(id: number): void {
+    this.questionPhase.delete(id);
+    this.answerSelections.delete(id);
+    this.numericAnswers.delete(id);
+  }
+
+  private checkAnswer(question: IrQuestion): void {
+    const open = this.openQuestion;
+    if (this.destroyed || open?.id !== question.id || this.phaseOf(question.id) !== 'ask') return;
+    const choice = question.kind === QuestionKind.MCQ || question.kind === QuestionKind.MULTI_SELECT;
+    const selection = [...(this.answerSelections.get(question.id) ?? [])].sort((a, b) => a - b);
+    const typed = (this.numericAnswers.get(question.id) ?? '').trim();
+    if (choice ? selection.length === 0 : typed === '' || !Number.isFinite(Number(typed))) {
+      open.view.hint(choice ? 'Choose an answer first.' : 'Type a number first.');
+      open.view.focus.focus({ preventScroll: true });
+      return;
+    }
+    const submitted = choice ? selection : Number(typed) * 1000;
+    const correct = isAnswerCorrect(question, submitted);
+    this.log.attempted(question, choice ? { options: selection } : { value: Number(typed) }, correct);
+    if (!this.muted) this.tones?.play(correct);
+    this.questionPhase.set(question.id, correct ? 'right' : 'wrong');
+    if (correct) {
+      if (this.autoContinue !== false) {
+        // Long enough to read the explanation (about 200 words a minute), between 6 and 20 seconds, unless the host chose a time.
+        const words = (this.lesson.strings[question.explanationStringId] ?? '').split(/\s+/).filter(Boolean).length;
+        const total = typeof this.autoContinue === 'number' ? this.autoContinue * 1000 : Math.min(20_000, Math.max(6_000, 3_000 + words * 300));
+        this.countdown = { total, left: total, last: null };
+      }
+    }
+    this.drawCurrent();
+    this.saveProgress();
+    if (this.countdown) this.scheduleFrame();
+  }
+
+  /** One step of the countdown. A gap (a hidden tab, a stalled page) counts as at most a second, so nobody returns to a lesson that moved on. */
+  private stepCountdown(now: number): void {
+    const c = this.countdown, open = this.openQuestion;
+    if (!c || !open) { this.countdown = null; return; }
+    if (c.last !== null) c.left -= Math.min(1_000, Math.max(0, now - c.last));
+    c.last = now;
+    if (c.left <= 0) { this.finishQuestion(); return; }
+    open.view.setCountdown(c.left / c.total, Math.ceil(c.left / 1000));
+    this.scheduleFrame();
+  }
+
+  /** Close the open question and carry on: to the next waiting question, or to the lesson if the question was holding it. */
+  private finishQuestion(): void {
+    const open = this.openQuestion;
+    if (this.destroyed || !open) return;
+    this.countdown = null;
+    this.cancelFrame();
+    this.openQuestion = null;
+    if (this.phaseOf(open.id) === 'ask' && !this.log.record(open.id)?.attempts) this.log.skipped(this.lesson.questions.find((q) => q.id === open.id)!);
+    if (this.phaseOf(open.id) === 'wrong') this.askAgain(open.id);
+    if (this.retryQueue.length > 0) { this.retryQueue.shift(); this.drawCurrent(); this.saveProgress(); return; }
+    this.dismissedQuestions.add(open.id);
+    this.focusPlayer();
+    try {
+      const shown = this.controller.frame(this.nowMs()).state.shownQuestions;
+      if (!shown.some((q) => !this.dismissedQuestions.has(q.questionId) && this.phaseOf(q.questionId) !== 'right')) this.resumeAfterQuestion(open.policy === 1);
+      this.draw(this.controller.frame(this.nowMs()));
+      this.updateControls();
+      this.saveProgress();
+      if (this.isRunning()) this.scheduleFrame();
+    } catch (error) { this.reportError(error); }
+  }
+
+  private isRunning(): boolean { return this.controller.status === PlayerStatus.PLAYING || this.controller.status === PlayerStatus.BRANCH_PLAYING; }
+
+  private resumeAfterQuestion(blocking: boolean): void {
+    const resume = blocking || this.questionPaused;
+    this.questionPaused = false;
+    const now = this.nowMs(), status = this.controller.status;
+    if (status === PlayerStatus.INTERACTION_PAUSED) {
+      if (this.controller.heldQuestionId === null && !(resume && this.controller.canResumeBranch)) return;
+      this.controller.continueMain(now);
+    } else if (resume && status === PlayerStatus.PAUSED) this.controller.continueMain(now);
+    else if (resume && status === PlayerStatus.READY) { this.log.start(); this.controller.play(now); }
+    else return;
+    if (this.preparing) this.controller.setBuffering(true, this.nowMs());
+  }
+
+  /** Forget every answer: a restarted lesson asks its questions again. */
+  private resetQuestions(): void {
+    this.dismissedQuestions.clear(); this.questionPhase.clear(); this.answerSelections.clear(); this.numericAnswers.clear(); this.log.clearAnswers();
+    this.openQuestion = null; this.countdown = null; this.questionPaused = false; this.resultsOpen = false; this.retryQueue.length = 0; this.assessmentSignature = '';
+  }
+
+  /** Dots on the timeline where the lesson asks something: white, then green (right) or amber (not right yet). */
+  private updateMarks(): void {
+    const questions = this.log.questions;
+    if (this.marks.childElementCount !== questions.length) {
+      this.marks.replaceChildren(...questions.map(({ tick }) => {
+        const dot = this.host.ownerDocument.createElement('i');
+        dot.style.left = `${((tick / this.controller.totalTicks) * 100).toFixed(2)}%`;
+        return dot;
+      }));
+    }
+    questions.forEach(({ question }, index) => {
+      const record = this.log.record(question.id);
+      this.marks.children[index]!.className = record?.attempts ? (record.correct ? 'is-right' : 'is-wrong') : '';
+    });
+  }
+
+  private readonly onQuestionKey = (event: KeyboardEvent): void => {
+    event.stopPropagation(); // the player's own shortcuts wait while a popup is open
+    if (event.key === 'Escape') {
+      if (this.resultsOpen) this.closeResults();
+      else if (this.openQuestion && this.openQuestion.policy !== 1) this.finishQuestion();
+      return;
+    }
+    if (event.key !== 'Tab') return;
+    const stops = Array.from(this.assessment.querySelectorAll<HTMLElement>('button:not(:disabled),input:not(:disabled),select:not(:disabled)'));
+    const first = stops[0], last = stops.at(-1), active = this.host.ownerDocument.activeElement;
+    if (!first || !last) return;
+    if (event.shiftKey ? active === first : active === last) { event.preventDefault(); (event.shiftKey ? last : first).focus(); }
+  };
+
+  /** Any touch, scroll or key inside the popup means the learner is still reading: the countdown starts over. */
+  private readonly onQuestionActivity = (): void => { if (this.countdown) this.countdown.left = this.countdown.total; };
 
   private async updateImages(frame: PlaybackFrame): Promise<void> {
     const win = this.host.ownerDocument.defaultView;
@@ -1946,7 +2154,11 @@ export class VessionPlayer {
         };
         image.onerror = () => { this.pendingImageUrls.delete(url); win.URL.revokeObjectURL(url); };
         image.src = url;
-      } catch (error) { if (!this.destroyed) this.dispatch('asseterror', { assetId, message: error instanceof Error ? error.message : 'Image validation failed' }); }
+      } catch (error) {
+        if (this.destroyed) continue;
+        this.dispatch('asseterror', { assetId, message: error instanceof Error ? error.message : 'Image validation failed' });
+        this.showNotice('image', 'A picture did not load', 'The lesson will carry on without it.', 'Try again', () => { this.requestedImages.delete(assetId); this.drawCurrent(); });
+      }
     }
   }
 
@@ -2312,7 +2524,6 @@ export class VessionPlayer {
     const key = cue ? `${cue.sceneId}:${cue.cueId}` : null;
     if (key === this.lastCaptionKey) return;
     this.lastCaptionKey = key;
-    for (const [id, button] of this.parts.cueButtons) { if (id === key) button.setAttribute('aria-current', 'true'); else button.removeAttribute('aria-current'); }
     this.caption.textContent = cue ? (this.lesson.strings[cue.textStringId] ?? '') : '';
     this.caption.hidden = !this.captionsToggle.checked;
   }
@@ -2328,7 +2539,8 @@ export class VessionPlayer {
       this.playButton.textContent = playing ? 'Pause' : 'Play';
       this.playButton.setAttribute('aria-label', playing ? 'Pause lesson' : 'Play lesson');
     }
-    this.statusLabel.textContent = waitingForActivity ? 'Paused for interaction. Use the activity controls to continue.' : statusText(status);
+    this.statusLabel.textContent = this.controller.heldQuestionId !== null ? 'Waiting for your answer'
+      : waitingForActivity ? 'Paused for interaction. Use the activity controls to continue.' : statusText(status);
     this.updateChromeState(playing, status === PlayerStatus.ENDED, waitingForActivity || status === PlayerStatus.ERROR || status === PlayerStatus.BUFFERING);
     const state = this.getState();
     const signature = `${state.status}:${state.rate}:${state.muted}:${state.voiceMode}`;
@@ -2336,48 +2548,6 @@ export class VessionPlayer {
       this.stateSignature = signature;
       this.dispatch('statechange', state);
     }
-  }
-
-  private createTranscript(open: boolean): HTMLDetailsElement {
-    const doc = this.host.ownerDocument;
-    const details = doc.createElement('details');
-    details.className = 'vp-transcript';
-    details.open = open;
-    const summary = doc.createElement('summary');
-    summary.textContent = 'Transcript';
-    details.append(summary, this.createTranscriptList());
-    return details;
-  }
-
-  /** The real narration text, one jump button per cue. With `timed` (portable pane) each row also shows its time. */
-  private createTranscriptList(timed?: Map<string, HTMLButtonElement>): HTMLOListElement {
-    const doc = this.host.ownerDocument;
-    const list = doc.createElement('ol');
-    list.className = 'vp-transcript-list';
-    for (const entry of this.controller.timeline.entries) {
-      const cues = this.lesson.narration.filter((cue) => cue.sceneId === entry.scene.id)
-        .sort((a, b) => a.startTick - b.startTick || a.cueId - b.cueId);
-      for (const cue of cues) {
-        const text = this.lesson.strings[cue.textStringId] ?? '';
-        if (timed && text.trim() === '') continue;
-        const tick = entry.startTick + cue.startTick;
-        const item = doc.createElement('li');
-        const button = this.button(timed ? '' : text, `Jump to ${formatTime(tick)}: ${text || 'caption'}`);
-        if (timed) {
-          const time = doc.createElement('span');
-          time.className = 'vp-cue-time';
-          time.textContent = formatTime(tick);
-          const words = doc.createElement('span');
-          words.textContent = text;
-          button.append(time, words);
-          timed.set(`${cue.sceneId}:${cue.cueId}`, button);
-        }
-        button.dataset.tick = String(tick);
-        item.append(button);
-        list.append(item);
-      }
-    }
-    return list;
   }
 
   // ---- Portable chrome (showAdvancedControls) -------------------------------------------------------------------
@@ -2423,7 +2593,7 @@ export class VessionPlayer {
       }
       for (const [button, icon, label] of [
         [p.restart, 'restart', 'Restart lesson'], [p.fullscreen, 'fullscreen', 'Full screen'], [p.settings, 'settings', 'Settings'],
-        [p.cc, 'cc', 'Captions'], [p.transcriptToggle, 'transcript', 'Transcript'], [this.previousButton, 'previous', 'Previous scene'],
+        [p.cc, 'cc', 'Captions'], [this.previousButton, 'previous', 'Previous scene'],
         [this.nextButton, 'next', 'Next scene'],
       ] as const) { this.setIcon(button, icon, label); button.classList.add('vp-icon'); }
       p.restart.classList.add('vp-icon'); p.sound.classList.add('vp-icon');
@@ -2431,11 +2601,8 @@ export class VessionPlayer {
       p.settings.setAttribute('aria-label', 'Show advanced settings');
       p.settings.title = 'Settings';
     }
-    // Canvas column: the board, plus the transcript pane when open (side by side when wide, below when narrow).
     if (!p.body.parentNode) { this.stage.before(p.body); }
-    const paneOpen = advanced && p.hasCaptions && p.transcriptOpen;
-    this.syncChildren(p.body, paneOpen ? [this.stage, p.pane] : [this.stage]);
-    p.body.classList.toggle('vp-split', paneOpen);
+    this.syncChildren(p.body, [this.stage]);
     const bar = Array.from(this.root.children).find((node) => node.classList.contains('vp-interaction'));
     let anchor: Element = p.body;
     for (const node of [bar, this.caption, p.controls, this.statusLabel].filter((x): x is Element => Boolean(x))) {
@@ -2444,21 +2611,21 @@ export class VessionPlayer {
     }
     if (p.heading.parentNode) p.heading.remove();
     if (p.reading.previousElementSibling !== this.statusLabel) this.statusLabel.after(p.reading);
-    if (this.transcript.parentNode) this.transcript.remove();
     this.caption.classList.toggle('vp-has-captions', p.hasCaptions);
     this.caption.hidden = !p.hasCaptions || !this.captionsToggle.checked;
     const fullscreenOk = doc.fullscreenEnabled === true;
     const scenes = this.controller.timeline.entries.length > 1;
-    this.syncChildren(p.timeline, [this.seekBar]);
+    this.syncChildren(p.timeline, [p.track]);
     this.syncChildren(p.main, [
-      this.playButton, p.restart, ...(advanced && scenes ? [this.previousButton, this.nextButton] : []), this.timeLabel, p.spacer,
+      this.playButton, p.restart, ...(advanced && scenes ? [this.previousButton, this.nextButton] : []), this.timeLabel, p.spacer, ...(p.logo ? [p.logo] : []),
       ...(p.hasAudio ? [p.sound] : []), ...(p.hasCaptions ? [p.cc] : []),
-      ...(advanced && p.hasCaptions ? [p.transcriptToggle] : []), ...(advanced ? [p.settings] : []),
+      ...(advanced ? [p.settings] : []),
       ...(fullscreenOk ? [p.fullscreen] : []),
     ]);
     const settingsItems: Node[] = advanced ? [
       p.rateLabel, ...(p.voiceSelect.options.length > 1 ? [p.voiceLabel] : []), ...(p.hasAudio ? [p.volumeLabel] : []),
       p.zoomOut, p.zoomIn, ...(p.has3d ? [p.resetCamera] : []), ...(this.annotation?.controls ?? []),
+      ...(this.log.questions.length > 0 ? [this.autoContinueLabel] : []),
     ] : [];
     this.syncChildren(this.advanced, settingsItems);
     this.syncChildren(p.controls, advanced ? [p.timeline, p.main, this.advanced] : [p.timeline, p.main]);
@@ -2467,16 +2634,6 @@ export class VessionPlayer {
     this.updateControls();
     // A control that was focused and is now gone (panel closed, mode changed): keep keyboard focus on something visible.
     if (hadFocus && !hadFocus.isConnected) (this.playButton as HTMLElement).focus({ preventScroll: true });
-  }
-
-  private setTranscriptOpen(open: boolean, focus: boolean): void {
-    const p = this.parts;
-    if (this.chrome !== 'advanced') return;
-    p.transcriptOpen = open;
-    p.body.classList.toggle('vp-split', open);
-    this.syncChildren(p.body, open ? [this.stage, p.pane] : [this.stage]);
-    this.updateControls();
-    if (focus) (open ? p.paneList.querySelector<HTMLElement>('button') ?? p.pane : p.transcriptToggle).focus({ preventScroll: true });
   }
 
   private readonly onSoundClick = (): void => {
@@ -2493,11 +2650,11 @@ export class VessionPlayer {
     const p = this.parts;
     if (ended) this.setIcon(this.playButton, 'restart', 'Replay lesson');
     else this.setIcon(this.playButton, playing ? 'pause' : 'play', playing ? 'Pause lesson' : 'Play lesson');
+    p.restart.style.display = ended ? 'none' : ''; // Replay already restarts; two identical buttons would only confuse
     const soundOn = this.voiceMode !== 'none' && !this.muted;
     this.setIcon(p.sound, soundOn ? 'sound' : 'muted', 'Narration sound');
     p.sound.setAttribute('aria-pressed', String(soundOn));
     p.cc.setAttribute('aria-pressed', String(this.captionsToggle.checked));
-    p.transcriptToggle.setAttribute('aria-expanded', String(p.transcriptOpen));
     this.statusLabel.classList.toggle('vp-attention', attention);
   }
 
@@ -2512,21 +2669,19 @@ export class VessionPlayer {
   private createStyles(): HTMLStyleElement {
     const style = this.host.ownerDocument.createElement('style');
     style.textContent = `
-      .vession-player{box-sizing:border-box;background:#fff;color:#000;border:1px solid #222;padding:16px;font:16px/1.5 system-ui,sans-serif;max-width:100%;}
+      .vession-player{box-sizing:border-box;background:#fff;color:#000;border:1px solid #222;padding:16px;font:16px/1.5 var(--vp-font);max-width:100%;}
       .vession-player *{box-sizing:border-box}.vp-title{margin:0 0 12px;font-size:1.25rem}.vp-interaction{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;margin-top:8px;padding:6px 10px;background:#fff;color:#000;border:1px solid #000;font:inherit}.vp-interaction button{min-height:44px;padding:6px 10px;border:1px solid #222;background:#fff;color:#000;font:inherit}.vp-interaction[hidden]{display:none}.vp-stage{height:clamp(min(320px,52vh),58vh,720px);min-width:0;position:relative;overflow:hidden;border:1px solid #777;background:#fff}
       .vp-caption{min-height:1.5em;margin:8px 0}.vp-controls{display:flex;flex-wrap:wrap;align-items:center;gap:8px}.vp-controls button,.vp-rate-label select{min-height:40px;padding:6px 10px;background:#fff;color:#000;border:1px solid #222;border-radius:4px;font:inherit}
-      .vp-assessment{display:grid;gap:12px;margin-top:16px}.vp-question{min-width:0;border:1px solid #555;padding:12px}.vp-question label{display:inline-block;margin:4px 0}.vp-question input[type=number]{min-height:40px;font:inherit}.vp-question button{min-height:40px;padding:6px 10px;margin:4px;border:1px solid #222;background:#fff;color:#000;font:inherit}
       .vp-simulations{display:grid;gap:12px;margin-top:16px}.vp-simulation{border:1px solid #555;padding:12px}.vp-simulation-variable{display:grid;grid-template-columns:minmax(8rem,1fr) minmax(8rem,2fr) 4rem;align-items:center;gap:10px;margin:8px 0}.vp-simulation input[type=range]{width:100%;accent-color:#000}.vp-simulation button,.vp-simulations>button{min-height:40px;padding:6px 10px;margin:4px;border:1px solid #222;background:#fff;color:#000;font:inherit}.vp-simulation-error{color:#8b0000;margin:0}
       .vp-simulations[hidden]{display:none}.vp-simulation{min-width:0}.vp-simulation input[type=number]{width:100%;font:inherit}.vp-geometry svg{display:block;width:100%;height:200px}.vp-geometry p{margin:4px 0 12px}.vp-geometry-handle.is-editable{cursor:grab;touch-action:none}.vp-geometry-handle.is-editable:active{cursor:grabbing}
-      .vp-controls{margin-bottom:12px}.vp-controls button:disabled{opacity:.5}.vp-question select,.vp-controls select{font:inherit;max-width:100%;min-height:44px}.vp-question,.vp-simulation,.vp-caption{overflow-wrap:anywhere}.vp-controls input[type=range]{min-height:44px;max-width:100%}.vp-question label{padding:6px 0}.vp-question input[type=radio],.vp-question input[type=checkbox]{width:20px;height:20px;vertical-align:middle;accent-color:#000}
+      .vp-controls{margin-bottom:12px}.vp-controls button:disabled{opacity:.5}.vp-controls select{font:inherit;max-width:100%;min-height:44px}.vp-simulation,.vp-caption{overflow-wrap:anywhere}.vp-controls input[type=range]{min-height:44px;max-width:100%}
       @media(max-width:480px){.vp-simulation-variable{grid-template-columns:minmax(0,1fr) 5rem}.vp-simulation-variable span{grid-column:1/-1}}
-      .vp-seek{flex:1 1 180px;min-width:140px;accent-color:#000}.vp-time{white-space:nowrap;font-variant-numeric:tabular-nums}.vp-status{display:block;margin-top:6px;min-height:1.5em}.vp-transcript{margin-top:8px}.vp-transcript-list{max-height:14rem;overflow:auto}.vp-transcript-list button{text-align:left;background:transparent;border:0;color:#000;text-decoration:underline;padding:4px}
-      .vp-qpopup{position:relative}.vession-player .vp-assessment.vp-popup{position:absolute;inset:0;z-index:30;margin:0;display:flex;flex-direction:column;align-items:stretch;gap:0;padding:5%;box-sizing:border-box;background:rgba(15,23,42,.5);border-radius:inherit}.vp-popup .vp-question{flex:1 1 auto;min-height:0;display:block;width:100%;max-width:100%;overflow:auto;box-sizing:border-box;margin:0;padding:clamp(16px,3.5%,32px);border:0;border-radius:20px;background:#fff;color:#111;box-shadow:0 20px 60px rgba(15,23,42,.35)}.vp-popup .vp-question legend{float:left;width:100%;padding:0;margin:0 0 14px;font-size:clamp(1.05rem,2.4vw,1.5rem);font-weight:700;line-height:1.3}.vp-popup .vp-question legend+*{clear:both}.vp-popup .vp-question label{display:flex;align-items:center;gap:10px;margin:8px 0;padding:12px 14px;border:1.5px solid #e4e4e4;border-radius:12px;cursor:pointer}.vp-popup .vp-question label:hover{border-color:#9aa4b2}.vp-popup .vp-question label:has(input:checked){border-color:#1a56db;background:#eef3ff}.vp-popup .vp-question br{display:none}.vp-popup .vp-question button{margin:12px 8px 0 0;padding:8px 20px;border:0;border-radius:999px;background:#111;color:#fff;font-weight:600}.vp-popup .vp-question button:disabled{background:#c9ced6;color:#fff}.vp-popup .vp-question p{margin:10px 0 0}.vp-popup-close{position:absolute;top:calc(5% + 10px);right:calc(5% + 10px);z-index:2;width:44px;min-width:44px;height:44px;border:0;border-radius:50%;background:#f1f3f5;color:#111;font-size:1.4rem;line-height:1;cursor:pointer}@media(prefers-reduced-motion:no-preference){.vession-player .vp-assessment.vp-popup{animation:vp-pop .18s ease-out}@keyframes vp-pop{from{opacity:0}to{opacity:1}}}
+      .vp-seek{flex:1 1 180px;min-width:140px;accent-color:#000}.vp-time{white-space:nowrap;font-variant-numeric:tabular-nums}.vp-status{display:block;margin-top:6px;min-height:1.5em}
       .vession-player :focus-visible{outline:3px solid #0057b8;outline-offset:2px}.vp-offer-row{display:flex;align-items:center;justify-content:flex-end;gap:10px;min-height:46px;padding:3px 0}.vp-offer{min-height:40px;padding:8px 16px;border:0;border-radius:999px;background:#0b2a55;color:#fff;font:600 .9rem/1.2 system-ui,sans-serif;cursor:pointer;box-shadow:0 2px 10px rgba(15,23,42,.35)}.vp-offer[hidden],.vp-offer-bar[hidden],.vp-offer-time[hidden]{display:none}.vp-offer-open{width:44px;height:44px;min-height:44px;padding:0;display:inline-grid;place-items:center;max-width:100%}.vp-offer-close{width:44px;height:44px;padding:0;font-size:1.5rem}.vp-offer-continue{background:#1a56db}.vp-offer-bar{position:absolute;z-index:19;left:0;right:0;bottom:0;height:5px;background:#dbe3ef}.vp-offer-bar span{display:block;height:100%;background:#1a56db}.vp-offer-time{margin-right:auto;font:.8rem system-ui,sans-serif;color:#0b2a55}@media(max-width:600px){.vession-player{padding:10px}.vp-stage{height:50vh;min-height:280px}.vp-controls button{flex:1 1 auto}}
       .vession-player{min-width:0}.vession-player button,.vession-player select,.vession-player input[type=number],.vession-player summary{min-height:44px;font:inherit}
       .vession-player button,.vession-player select,.vession-player input[type=number]{background:#fff;color:#000;border:1px solid #222;max-width:100%}
       .vession-player fieldset{min-width:0;max-width:100%}.vession-player legend,.vp-reading{overflow-wrap:anywhere}
-      .vp-reading{color:#000;background:#fff}.vp-reading summary,.vp-transcript summary{padding:8px 0;cursor:pointer}
+      .vp-reading{color:#000;background:#fff}.vp-reading summary{padding:8px 0;cursor:pointer}
       .vp-gpu .vp-spatial-face{fill-opacity:0;stroke-opacity:0}.vp-gpu-canvas{z-index:0}.vp-gpu .vp-spatial-dots{display:none}
       .vp-spatial-ring{display:none}.vession-player [data-vp-interactive="object"]>.vp-spatial-ring{display:inline}
       .vession-player [aria-label="3D orientation controls"] label{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
@@ -2543,36 +2698,28 @@ export class VessionPlayer {
       .vession-player{border-color:#e4e4e4;border-radius:14px}.vp-stage{border-color:#e4e4e4;border-radius:10px}
       .vession-player button{border:1px solid #d4d4d4;border-radius:999px;padding:6px 14px;cursor:pointer;transition:border-color .15s,background-color .15s}
       .vession-player button:hover:not(:disabled){border-color:#111}.vession-player button:disabled{cursor:default}
-      .vp-main button[aria-label="Play lesson"],.vp-main button[aria-label="Pause lesson"]{background:#111;color:#fff;border-color:#111;min-width:96px}
-      .vp-main button[aria-label="Play lesson"]:hover,.vp-main button[aria-label="Pause lesson"]:hover{background:#333}
-      .vp-timeline .vp-seek{accent-color:#111;cursor:pointer}.vp-time{font-size:.9em;color:#333}.vp-controls{margin:10px 0 4px}.vp-status{font-size:.85em;color:#555;margin-top:0}
+      .vp-main button[aria-label="Play lesson"],.vp-main button[aria-label="Pause lesson"]{background:var(--vp-accent);color:var(--vp-on-accent);border-color:var(--vp-accent);min-width:96px}
+      .vp-main button[aria-label="Play lesson"]:hover,.vp-main button[aria-label="Pause lesson"]:hover{opacity:.88}
+      .vp-timeline .vp-seek{accent-color:var(--vp-accent-line);cursor:pointer}.vp-time{font-size:.9em;color:#333}.vp-controls{margin:10px 0 4px}.vp-status{font-size:.85em;color:#555;margin-top:0}
       .vp-main .vp-icon[aria-controls]{margin-left:auto}.vp-advanced{border-color:#e4e4e4;border-radius:12px}
       @media(prefers-reduced-motion:reduce){.vession-player button{transition:none}}
       .vession-player.vp-pro{position:relative;container-type:inline-size;padding:0;border:1px solid #e4e4e4;border-radius:12px;overflow:hidden;background:#fff;color:#000}
       .vp-pro .vp-body{display:grid;grid-template-columns:minmax(0,1fr);background:#fff}
-      .vp-pro .vp-body.vp-split{grid-template-columns:minmax(0,1fr) minmax(240px,320px)}
       .vp-pro .vp-stage{height:clamp(240px,52vh,640px);border:0;border-radius:0;background:#fff}
-      .vp-pro .vp-pane{display:flex;flex-direction:column;min-width:0;max-height:clamp(240px,52vh,640px);border-left:1px solid #e4e4e4;background:#fff}
-      .vp-pro .vp-pane-head{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:4px 4px 4px 16px;border-bottom:1px solid #e4e4e4;font-weight:600}
-      .vp-pro .vp-pane .vp-transcript-list{flex:1 1 auto;min-height:0;max-height:none;margin:0;padding:6px 8px;list-style:none;overflow:auto}
-      .vp-pro .vp-pane .vp-transcript-list button{display:grid;grid-template-columns:3rem minmax(0,1fr);gap:8px;width:100%;min-height:44px;padding:8px;border:0;border-radius:8px;background:transparent;color:#000;text-align:left;text-decoration:none;font:inherit;overflow-wrap:anywhere}
-      .vp-pro .vp-pane .vp-transcript-list button:hover{background:#f3f3f3}
-      .vp-pro .vp-pane .vp-transcript-list button[aria-current="true"]{background:#eee;font-weight:600}
-      .vp-pro .vp-cue-time{font-variant-numeric:tabular-nums;color:#555}
-      @container (max-width:640px){.vp-pro .vp-body.vp-split{grid-template-columns:minmax(0,1fr)}.vp-pro .vp-pane{max-height:14rem;border-left:0;border-top:1px solid #e4e4e4}}
       .vp-pro .vp-caption{margin:0;padding:6px 16px;text-align:center;font-size:1rem;background:#fff}.vp-pro .vp-caption.vp-has-captions{min-height:3.2em}.vp-pro .vp-caption[hidden]{display:none}
       .vp-pro .vp-interaction{margin:0;padding:8px 16px;border:0;border-top:1px solid #e4e4e4}
-      .vp-pro .vp-assessment,.vp-pro .vp-simulations{margin:0;padding:12px 16px}.vp-pro .vp-assessment:empty{display:none;padding:0}
+      .vp-pro .vp-simulations{margin:0;padding:12px 16px}
       .vp-pro .vp-controls{display:block;margin:0;padding:0 12px 8px;border-top:1px solid #e4e4e4}
-      .vp-pro .vp-timeline{display:block}.vp-pro .vp-seek{display:block;width:100%;min-width:0;min-height:32px;margin:6px 0 0;padding:0;accent-color:#111}
+      .vp-pro .vp-timeline{display:block}.vp-pro .vp-seek{display:block;width:100%;min-width:0;min-height:32px;margin:6px 0 0;padding:0;accent-color:var(--vp-accent-line)}
       .vp-pro .vp-main{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
-      .vp-pro .vp-main button,.vp-pro .vp-pane-close{display:inline-flex;align-items:center;justify-content:center;flex:0 0 auto;width:44px;min-width:44px;height:44px;min-height:44px;margin:0;padding:0;border:1px solid transparent;border-radius:8px;background:#fff;color:#000}
-      .vp-pro .vp-main button:hover,.vp-pro .vp-pane-close:hover{background:#f1f1f1}
+      .vp-pro .vp-main button{display:inline-flex;align-items:center;justify-content:center;flex:0 0 auto;width:44px;min-width:44px;height:44px;min-height:44px;margin:0;padding:0;border:1px solid transparent;border-radius:8px;background:#fff;color:#000}
+      .vp-pro .vp-main button:hover{background:#f1f1f1}
       .vp-pro .vp-main button[aria-pressed="true"],.vp-pro .vp-main button[aria-expanded="true"]{background:#eee;border-color:#d4d4d4}
       .vp-pro .vp-main button:disabled{opacity:.4}
-      .vp-pro .vp-main .vp-icon::before,.vp-pro .vp-pane-close::before,.vp-pro .vp-icon[aria-controls]::before{content:none}
+      .vp-pro .vp-main .vp-icon::before,.vp-pro .vp-icon[aria-controls]::before{content:none}
       .vp-pro .vp-svg{display:block;width:24px;height:24px}
       .vp-pro .vp-time{display:inline-flex;align-items:center;min-height:44px;padding:0 4px;font-size:.9rem;color:#000;white-space:nowrap}
+      .vp-logo{flex:0 1 auto;min-width:0;max-width:120px;max-height:28px;object-fit:contain}@container (max-width:480px){.vp-pro .vp-logo{display:none}}
       .vp-pro .vp-spacer{flex:1 1 0;min-width:0}
       .vp-pro .vp-status:not(.vp-attention){position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
       .vp-pro .vp-status.vp-attention{display:block;margin:0;padding:6px 16px 10px;font-size:.9rem;color:#000}
@@ -2580,13 +2727,13 @@ export class VessionPlayer {
       .vp-pro .vp-advanced{right:12px;bottom:calc(100% - 6px);display:flex;flex-direction:column;align-items:stretch;gap:6px;min-width:min(240px,calc(100% - 24px));border-color:#e4e4e4}
       .vp-pro .vp-advanced label{display:flex;align-items:center;justify-content:space-between;gap:10px}.vp-pro .vp-advanced button{min-height:44px;padding:6px 12px;border:1px solid #d4d4d4;border-radius:8px;background:#fff;color:#000;font:inherit}
       .vp-pro .vp-advanced select{min-height:44px}.vp-pro .vp-advanced input[type=range]{flex:1 1 auto;min-width:80px}
-      .vp-pro .vp-advanced[hidden],.vp-pro .vp-pane[hidden]{display:none}
+      .vp-pro .vp-advanced[hidden]{display:none}
       .vp-pro button{transition:background-color .15s}
       .vp-pro:fullscreen{display:flex;flex-direction:column;overflow:auto;border:0;border-radius:0}.vp-pro:fullscreen .vp-body{flex:1 1 auto;min-height:0;grid-template-rows:minmax(0,1fr)}.vp-pro:fullscreen .vp-stage{height:100%;max-height:none}
       @media(prefers-reduced-motion:reduce){.vp-pro *{transition:none!important}}.vp-reduced-motion *{transition:none!important}
       @media(forced-colors:active){.vession-player :focus-visible{outline-color:Highlight}.vp-geometry svg{color:CanvasText}}
     `;
-    style.textContent += TUTOR_CSS;
+    style.textContent += TUTOR_CSS + QUESTION_CSS;
     return style;
   }
 
@@ -2596,10 +2743,45 @@ export class VessionPlayer {
   }
 
   private reportError(error: unknown): void {
-    const detail = { message: error instanceof Error ? error.message : 'Player operation failed' };
-    this.dispatch('error', detail);
-    this.statusLabel.textContent = detail.message;
+    // The host gets the original message for its logs; the learner gets plain words and a way forward, never exception text.
+    this.dispatch('error', { message: errorText(error) });
+    this.statusLabel.textContent = 'Something went wrong';
+    const again = this.frameFailures < 2;
+    this.showNotice('error', 'Something went wrong', again ? 'The lesson stopped for a moment.' : 'The lesson keeps stopping here. Start it again, or tell your teacher.',
+      again ? 'Try again' : 'Restart lesson', () => {
+        if (!again) { this.frameFailures = 0; this.onRestart(); return; }
+        if (this.controller.status === PlayerStatus.PAUSED) this.play(); else this.drawCurrent();
+      });
   }
+
+  /** The frame loop has stopped: pause the clock with it, so the time does not run on under a frozen picture. */
+  private stopAfterFailure(error: unknown): void {
+    this.frameFailures++;
+    if (this.isRunning()) { try { this.controller.pause(this.nowMs()); } catch { /* the notice below still offers a way on */ } }
+    this.updateControls();
+    this.reportError(error);
+  }
+
+  private showNotice(kind: string, title: string, message: string, label?: string, run?: () => void, other: { label: string; run?: () => void } = { label: 'Dismiss' }): void {
+    if (this.destroyed) return;
+    const doc = this.host.ownerDocument;
+    this.noticeKind = kind;
+    const words = doc.createElement('div');
+    words.className = 'vp-notice-words';
+    const strong = doc.createElement('strong');
+    strong.textContent = title;
+    words.append(strong, doc.createTextNode(message));
+    const action = (text: string, style: string, then?: () => void): HTMLButtonElement => {
+      const button = this.button(text, text);
+      button.className = `vq-btn ${style}`;
+      button.addEventListener('click', () => { this.hideNotice(); this.focusPlayer(); try { then?.(); } catch (error) { this.reportError(error); } });
+      return button;
+    };
+    this.notice.replaceChildren(words, action(other.label, 'vq-quiet', other.run), ...(label ? [action(label, 'vq-primary', run)] : []));
+    this.notice.hidden = false;
+  }
+
+  private hideNotice(): void { this.noticeKind = ''; this.notice.hidden = true; this.notice.replaceChildren(); }
 
   private ensureAlive(): void {
     if (this.destroyed) throw new Error('VessionPlayer has been destroyed');
@@ -2616,6 +2798,8 @@ export function mountPlayer(host: HTMLElement, lesson: IrLesson, options?: Playe
  * simulations whose module is not loaded. A lesson with no simulations loads nothing.
  */
 export { prepareLesson, ensureSimulationModule };
+
+function errorText(error: unknown): string { return error instanceof Error ? error.message : 'Player operation failed'; }
 
 function formatTime(tick: number): string {
   const totalSeconds = Math.floor(Math.max(0, tick) / 10);

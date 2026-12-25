@@ -5,7 +5,7 @@ import { inspectGraph, inspectDistribution } from './client-boundary.mjs';
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { brotliCompressSync, constants, gzipSync } from 'node:zlib';
-import { copyFileSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { basename, join, resolve, relative, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -32,9 +32,17 @@ const result = await build({
 const retainedInputs = inspectGraph(result.metafile, file => readFileSync(resolve(root, file), 'utf8'));
 
 const { CLIENT_VERSION, CLIENT_PROTOCOL } = await import('../../packages/player/dist/client.js');
-for (const [from, to] of [['client.d.ts', 'vession-player.d.ts'], ['client-api.d.ts', 'client-api.d.ts']]) {
-  const text = readFileSync(join(root, 'packages/player/dist', from), 'utf8').replace(/^\/\/# sourceMappingURL=.*$/gm, '');
+for (const [from, to] of [['player/dist/client.d.ts', 'vession-player.d.ts'], ['player/dist/client-api.d.ts', 'client-api.d.ts'], ['player/dist/commands.d.ts', 'commands.d.ts'],
+  ['player/dist/learning-api.d.ts', 'learning-api.d.ts'], ['protocol/dist/audience.d.ts', 'audience.d.ts']]) {
+  const text = readFileSync(join(root, 'packages', from), 'utf8').replace(/^\/\/# sourceMappingURL=.*$/gm, '')
+    .replaceAll("'@vession/protocol'", "'./audience.js'"); // commands.d.ts needs only the audience types; the workspace package is not distributed
   writeFileSync(join(out, to), text);
+}
+// Every type file the shipped types name must ship too, or a host's TypeScript build fails.
+for (const file of readdirSync(out).filter(name => name.endsWith('.d.ts'))) {
+  for (const [, name] of readFileSync(join(out, file), 'utf8').matchAll(/^(?:import|export) .*from '([^']+)'/gm)) {
+    if (!name.startsWith('./') || !existsSync(join(out, name.slice(0, -3) + '.d.ts'))) throw new Error(`${file} names a type file that is not distributed: ${name}`);
+  }
 }
 copyFileSync(join(root, 'docs/client-playback.md'), join(out, 'README.md'));
 writeFileSync(join(out, 'VERSION'), `${CLIENT_VERSION}\n`);

@@ -14,7 +14,7 @@ Files: `packages/player/src/tutor-menu.ts`, `host-iframe.ts`, `host-webview.ts`;
 - **Reply handling (second slice):** practice questions from the app (choice, multi, numeric; answer hidden until *Check my answers*; result in words), related lessons (`lessonRef`, confirmation naming the lesson, then `OPEN_LESSON` to the host; the player never loads it), optional examples (`scenarioRef`, started through the same path as the globe icon, refused outside the window), hints with *Another hint* (levels 1-5). `GET_HINT` and `GENERATE_PROBLEM` show only when a `problemId` / `topicId` is known (lesson ids or host ids).
 - **Studio preview:** Tutor help is on in the Teacher preview (local actions only; no host app is connected there).
 - **Presenter decision:** no second presenter was built. Teacher lessons already carry the character, timed speech bubble, title banner and focus markers authored by `prepareCoachLesson` (contracts section 5), so drawing another one in the player would duplicate them on screen. Lessons without a coach layer have none; that is stated, not simulated.
-- **Existing, unchanged:** `questionPopup` (opt-in in-video question overlay, used by the Studio preview) and the old inline question for legacy embeds.
+- **Changed:** questions are always the in-video popup; the inline question panel under the board is gone and `questionPopup` is accepted but ignored (redesigned in ADR 0147).
 
 - **Working only (third slice):** done through explicit authoring markers. `ADD` may carry `chrome: "coach"`; the compiler records the marked ids per scene in `vession:coach/1` source references; Vession's Teacher marks everything it adds (`vc-*`). The menu offers *Working only* only for lessons with markers and hides exactly those objects with a style rule (no state or clock change; interaction objects and targets are never hidden; an empty board is never produced). ADR 0145 amendment.
 - **Identifiers (third slice):** `metadata.teachingIds` and `TeachingRequest.teachingIds` compile to `vession:ids/1`; the host may supply ids with `setHostContext` and wins over the lesson. Hints, *Another hint* and *Practice more* now appear for lessons that carry ids. Nothing derives an id.
@@ -44,3 +44,8 @@ the launcher hid while the example played and the lesson returned to the same se
 "RA = 8 kN"; Show tutor again restored it. Limits found: at the start of a scene only tutor-layer objects are on the board, so Working only hides nothing there (by design: it never
 empties the board); that lesson carried no ids, so hint and practice stayed hidden; lessons compiled before the markers existed do not show Working only. NOT RUN: one lesson for
 a second subject or audience, touch, screen readers, a real host app, a person's review of the lesson's teaching quality or mathematics.
+
+## Learning record and branding (0.12, ADR 0148)
+
+Reasons per wrong option, hints, *Explain again*, the revision screen, `learning` events, opt-in saved progress, accent, font and logo are described in
+[`docs/client-playback.md`](../client-playback.md#learning-results-saved-progress-and-branding).

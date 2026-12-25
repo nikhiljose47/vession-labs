@@ -3333,6 +3333,58 @@
           },
           "concept": {
             "type": "string"
+          },
+          "optionFeedback": {
+            "type": "array",
+            "items": {
+              "anyOf": [
+                {
+                  "type": "null"
+                },
+                {
+                  "type": "string"
+                }
+              ]
+            },
+            "maxItems": 6
+          },
+          "hints": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "minItems": 1,
+            "maxItems": 3
+          },
+          "difficulty": {
+            "enum": [
+              "easy",
+              "medium",
+              "hard"
+            ]
+          },
+          "questionId": {
+            "type": "string"
+          },
+          "conceptId": {
+            "type": "string"
+          },
+          "reviewAt": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "scene",
+              "tick"
+            ],
+            "properties": {
+              "scene": {
+                "$ref": "#/$defs/slug"
+              },
+              "tick": {
+                "type": "integer",
+                "minimum": 0
+              }
+            }
           }
         }
       }

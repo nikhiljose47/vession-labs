@@ -91,8 +91,8 @@ describe('playback controls', () => {
     step(100);
     expect(button('Play lesson').disabled).toBe(true);
     host.querySelector<HTMLInputElement>('input[type="radio"][value="1"]')!.click();
-    button('Submit answer for question: Title').click();
-    button('Start remediation for question 7').click();
+    button('Check answer').click();
+    button('Review explanation').click();
 
     button('Pause lesson').click();
     expect(button('Play lesson').disabled).toBe(false);
@@ -100,7 +100,7 @@ describe('playback controls', () => {
     expect(player.getState().status).toBe(PlayerStatus.BRANCH_PLAYING);
     step(500);
     expect(button('Play lesson').disabled).toBe(true);
-    button('Stop remediation and return to the question').click();
+    button('Return to question').click();
     expect(player.getState().sceneId).toBe(1);
   });
 

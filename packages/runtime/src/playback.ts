@@ -50,6 +50,7 @@ export class PlaybackController {
   /** Blocking Object-First interactions already triggered in this pass; cleared on seek and restart (ADR 0025). */
   private readonly interactionKeys = new Set<string>();
   private pausedInteractionId: number | null = null;
+  private pausedQuestionId: number | null = null;
   private readonly handledSimulationInteractions = new Set<string>();
   /** Learner variable edits are transient for this playback pass, never seek snapshots. */
   private learnerEdited = false;
@@ -113,6 +114,9 @@ export class PlaybackController {
     this.machine.transition(PlayerStatus.BRANCH_PLAYING);
     return true;
   }
+
+  /** Id of the blocking question that currently holds the clock, or null (also null while its explanation branch plays). */
+  get heldQuestionId(): number | null { return this.status === PlayerStatus.INTERACTION_PAUSED && !this.branchScene ? this.pausedQuestionId : null; }
 
   /** Id of the blocking interaction that currently holds the clock, or null. */
   get activeInteractionId(): number | null { return this.pausedInteractionId; }
@@ -200,15 +204,23 @@ export class PlaybackController {
     this.machine.transition(PlayerStatus.PAUSED);
   }
 
-  /** Begin the validated wrong-answer remediation scene and freeze the main frame. */
+  /** Whether `startWrongBranch` would open in this main frame: the scene offers an explanation and visits are left. */
+  canStartWrongBranch(questionId: number, frame: PlaybackFrame): boolean {
+    if ((this.status !== PlayerStatus.INTERACTION_PAUSED && this.status !== PlayerStatus.PAUSED) || this.branchScene || frame.branch) return false;
+    const point = [...frame.state.branchPoints].reverse().find((item) => item.questionId === questionId);
+    return point !== undefined && (this.branchVisits.get(`${frame.sceneId}:${questionId}:${point.wrongSceneId}`) ?? 0) < point.maxVisits;
+  }
+
+  /** Begin the validated wrong-answer remediation scene and freeze the main frame. PAUSED is the state after an earlier visit returned to the question. */
   startWrongBranch(questionId: number, nowMs: number): boolean {
-    if (this.status !== PlayerStatus.INTERACTION_PAUSED || this.branchScene) return false;
+    if ((this.status !== PlayerStatus.INTERACTION_PAUSED && this.status !== PlayerStatus.PAUSED) || this.branchScene) return false;
     const mainFrame = this.frozenMainFrame ?? this.frame(nowMs);
     const point = [...mainFrame.state.branchPoints].reverse().find((item) => item.questionId === questionId);
     if (!point) return false;
     const key = `${mainFrame.sceneId}:${questionId}:${point.wrongSceneId}`;
     const visits = this.branchVisits.get(key) ?? 0;
     if (visits >= point.maxVisits) return false;
+    this.pausedQuestionId = null;
     const scene = findScene(this.lesson, point.wrongSceneId);
     this.branchVisits.set(key, visits + 1);
     this.frozenMainFrame = { ...mainFrame, state: structuredClone(mainFrame.state) };
@@ -250,6 +262,7 @@ export class PlaybackController {
     }
     if (this.status === PlayerStatus.INTERACTION_PAUSED) {
       if (this.frozenMainFrame) this.frozenMainFrame = null;
+      this.pausedQuestionId = null;
       this.machine.transition(PlayerStatus.PAUSED);
     } else if (this.status !== PlayerStatus.PAUSED) return;
     this.clock.start(nowMs);
@@ -274,7 +287,7 @@ export class PlaybackController {
     this.branchScene = null; this.branchState = null; this.branchClock = null;
     this.branchQuestionId = null; this.frozenMainFrame = null; this.offerReturn = null;
     this.blockingKeys.clear(); this.branchVisits.clear();
-    this.interactionKeys.clear(); this.pausedInteractionId = null;
+    this.interactionKeys.clear(); this.pausedInteractionId = null; this.pausedQuestionId = null;
     this.handledSimulationInteractions.clear();
     this.seeker.cancel();
     this.seekRequest++;
@@ -319,7 +332,7 @@ export class PlaybackController {
       this.handledSimulationInteractions.clear();
       // Cues before the new position count as passed (forward seek leaves no blocking state);
       // cues at or after it re-arm, so seeking backwards offers them again.
-      this.interactionKeys.clear(); this.pausedInteractionId = null; this.frozenMainFrame = null;
+      this.interactionKeys.clear(); this.pausedInteractionId = null; this.pausedQuestionId = null; this.frozenMainFrame = null;
       for (const item of result.state.interactions) {
         if (item.tick < result.sceneTick) this.interactionKeys.add(`${result.entry.scene.id}:${item.tick}:${item.id}`);
       }
@@ -420,6 +433,7 @@ export class PlaybackController {
       const eventKey = blocking ? `${entry.scene.id}:${blocking.tick}:${blocking.fields[0]}` : null;
       if (eventKey && !this.blockingKeys.has(eventKey)) {
         this.blockingKeys.add(eventKey);
+        this.pausedQuestionId = blocking!.fields[0] as number;
         const frozen: PlaybackFrame = {
           status: PlayerStatus.INTERACTION_PAUSED, globalTick, totalTicks: this.totalTicks,
           sceneId: entry.scene.id, sceneIndex: entry.index, sceneTick: position.sceneTick,

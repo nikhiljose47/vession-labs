@@ -1,11 +1,16 @@
+import { createLocalProgressStore as localProgressStore } from './learning.js';
+import type { ProgressStore } from './learning-api.js';
 import { decodePlaybackBytes, LessonLoader } from '@vession/runtime';
 import { PROTOCOL_SUPPORT } from '@vession/protocol';
 import { mountPlayer, type VessionPlayer } from './player.js';
 import { createCommandBroker } from './commands.js';
+import { friendlyLoadError } from './friendly-error.js';
 import type { ClientEventType, ClientHandle, ClientOptions, ClientSource, ClientState } from './client-api.js';
 export type * from './client-api.js';
+/** Progress in this browser's localStorage; give each learner on a shared device their own key. */
+export const createLocalProgressStore: (learner?: string) => ProgressStore = localProgressStore;
 
-export const CLIENT_VERSION = '0.10.0';
+export const CLIENT_VERSION = '0.12.0';
 /** Protocol metadata comes from the existing registry; it is not a browser/device certification. */
 export const CLIENT_PROTOCOL = Object.freeze({
   major: PROTOCOL_SUPPORT.major, maxMinor: PROTOCOL_SUPPORT.maxMinor,
@@ -27,13 +32,29 @@ export function createPlayer(host: HTMLElement, options: ClientOptions): ClientH
   let voiceMode = options.voiceMode ?? 'none';
   let advancedControls = options.showAdvancedControls;
   // The portable chrome (and its short loading/error line) is used only when the host chose a mode on purpose.
-  const note = (text: string): void => {
+  const note = (text: string, detail?: string, retry?: () => void): void => {
     if (advancedControls === undefined) return;
     status?.remove();
     status = host.ownerDocument.createElement('div');
     status.setAttribute('role', 'status');
-    status.textContent = text;
-    Object.assign(status.style, { padding: '12px 16px', border: '1px solid #e4e4e4', borderRadius: '12px', background: '#fff', color: '#000', font: '16px/1.5 system-ui,sans-serif', minHeight: '44px', boxSizing: 'border-box' });
+    const title = host.ownerDocument.createElement('strong');
+    title.textContent = text;
+    status.append(title);
+    if (detail) {
+      const more = host.ownerDocument.createElement('p');
+      more.textContent = detail;
+      more.style.margin = '4px 0 0';
+      status.append(more);
+    }
+    if (retry) {
+      const button = host.ownerDocument.createElement('button');
+      button.type = 'button';
+      button.textContent = 'Try again';
+      Object.assign(button.style, { display: 'block', height: '48px', margin: '16px 0 0', padding: '0 20px', border: '0', borderRadius: '12px', background: '#1d4ed8', color: '#fff', font: '600 16px/1 system-ui,sans-serif', cursor: 'pointer' });
+      button.addEventListener('click', retry);
+      status.append(button);
+    }
+    Object.assign(status.style, { padding: detail ? '24px' : '12px 16px', border: '1px solid #e4e4e4', borderRadius: '12px', background: '#fff', color: '#000', font: '16px/1.5 system-ui,sans-serif', minHeight: '44px', boxSizing: 'border-box' });
     mount.append(status);
   };
   let status: HTMLElement | null = null;
@@ -53,7 +74,7 @@ export function createPlayer(host: HTMLElement, options: ClientOptions): ClientH
       try { listener(event); } catch { /* Host owns its subscriber errors. */ }
     }
   };
-  const events: ClientEventType[] = ['statechange', 'ready', 'play', 'pause', 'timeupdate', 'progress',
+  const events: ClientEventType[] = ['statechange', 'ready', 'play', 'pause', 'timeupdate', 'progress', 'learning',
     'scenechange', 'interaction', 'offer', 'complete', 'narrationstatus', 'asseterror', 'couplingrelease', 'coupledready', 'error'];
   const forward = (event: Event): void => {
     if (player) emit(event.type as ClientEventType, (event as CustomEvent<unknown>).detail);
@@ -64,7 +85,7 @@ export function createPlayer(host: HTMLElement, options: ClientOptions): ClientH
     if (!player) throw new Error('Load a lesson before controlling playback');
     return player;
   };
-  return {
+  const handle: ClientHandle = {
     async load(source: ClientSource): Promise<void> {
       if (destroyed) throw new Error('Player is destroyed');
       const request = ++generation;
@@ -95,6 +116,7 @@ export function createPlayer(host: HTMLElement, options: ClientOptions): ClientH
           annotation: options.annotation,
           showAdvancedControls: advancedControls,
           questionPopup: options.questionPopup,
+          autoContinue: options.autoContinue, sounds: options.sounds, theme: options.theme, progress: options.progress, nextLesson: options.nextLesson,
           ...(options.tutorHelp ? { tutorHelp: { broker: commands } } : {}),
           resolveImageAsset: resolve, resolveAudioAsset: resolve, resolveModelAsset: resolve,
         });
@@ -113,7 +135,9 @@ export function createPlayer(host: HTMLElement, options: ClientOptions): ClientH
         player = null;
         loading = false;
         failed = true;
-        note('This lesson could not be loaded.');
+        // Plain words for the learner; the host's error event below keeps the original message.
+        const friendly = friendlyLoadError(error, host.ownerDocument.defaultView?.navigator.onLine !== false);
+        note(friendly.title, friendly.message, friendly.retry ? () => { handle.load(source).catch(() => undefined); } : undefined);
         emit('error', { message: error instanceof Error ? error.message : 'Lesson could not be loaded' });
         throw error;
       }
@@ -133,6 +157,7 @@ export function createPlayer(host: HTMLElement, options: ClientOptions): ClientH
     },
     commands,
     getState,
+    getProgress: () => player?.getProgress() ?? null,
     subscribe(listener) {
       if (destroyed) throw new Error('Player is destroyed');
       listeners.add(listener);
@@ -154,4 +179,5 @@ export function createPlayer(host: HTMLElement, options: ClientOptions): ClientH
       mount.remove();
     },
   };
+  return handle;
 }

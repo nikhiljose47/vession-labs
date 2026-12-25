@@ -37,29 +37,23 @@ describe('showAdvancedControls', () => {
       'button[aria-controls^="vp-advanced"]', 'button[aria-label="Next scene"]', '.vp-title']) expect(q(optional), optional).toBe(0);
   });
 
-  it('true: transcript toggle, settings and speed appear; the pane stays closed until opened and shows real cue text', () => {
-    const { host, q } = mount(lesson(true), true);
-    expect(q('button[aria-label="Transcript"]')).toBe(1);
+  it('true: settings and speed appear, and there is no transcript in any layout', () => {
+    const { q } = mount(lesson(true), true);
     expect(q('button[aria-controls^="vp-advanced"]')).toBe(1);
     expect(q('select[aria-label="Playback speed"]')).toBe(1);
-    expect(q('.vp-pane')).toBe(0);
-    host.querySelector<HTMLButtonElement>('button[aria-label="Transcript"]')!.click();
-    expect(q('.vp-pane')).toBe(1);
-    expect(host.querySelector('.vp-pane li')!.textContent).toContain('hello');
-    expect(q('.vp-pane li')).toBe(1); // the empty-text cue is not fabricated into a row
-    expect(host.querySelector('button[aria-label="Transcript"]')!.getAttribute('aria-expanded')).toBe('true');
+    expect(q('.vp-transcript, .vp-pane, button[aria-label="Transcript"]')).toBe(0);
   });
 
-  it('a lesson without caption text gets no CC, transcript or sound control (no fake buttons)', () => {
+  it('a lesson without caption text gets no CC or sound control (no fake buttons)', () => {
     const { q } = mount(lesson(false), true);
-    for (const missing of ['button[aria-label="Captions"]', 'button[aria-label="Transcript"]', 'button[aria-label="Narration sound"]']) expect(q(missing), missing).toBe(0);
+    for (const missing of ['button[aria-label="Captions"]', 'button[aria-label="Narration sound"]']) expect(q(missing), missing).toBe(0);
     expect(q('button[aria-controls^="vp-advanced"]')).toBe(1);
   });
 
-  it('omitted: the earlier layout is unchanged (title, details transcript, speed select)', () => {
+  it('omitted: the earlier layout is unchanged (title, speed select), without a transcript', () => {
     const { q } = mount(lesson(true));
     expect(q('.vp-title')).toBe(1);
-    expect(q('details.vp-transcript')).toBe(1);
+    expect(q('details.vp-transcript')).toBe(0);
     expect(q('select[aria-label="Playback speed"]')).toBe(1);
     expect(q('.vp-pro')).toBe(0);
   });
@@ -72,19 +66,17 @@ describe('showAdvancedControls', () => {
     player!.setAdvancedControls(true);
     expect(host.querySelector('.vession-player')).toBe(root);
     expect(player!.getState().currentSeconds).toBe(before.currentSeconds);
-    expect(q('button[aria-label="Transcript"]')).toBe(1);
+    expect(q('button[aria-controls^="vp-advanced"]')).toBe(1);
     player!.setAdvancedControls(false);
-    expect(q('button[aria-label="Transcript"]')).toBe(0);
-    expect(q('.vp-pane')).toBe(0);
+    expect(q('button[aria-controls^="vp-advanced"]')).toBe(0);
     expect(player!.getState().currentSeconds).toBe(before.currentSeconds);
   });
 
   it('focus on a panel that disappears moves to a visible control', () => {
     const { host } = mount(lesson(true), true);
-    host.querySelector<HTMLButtonElement>('button[aria-label="Transcript"]')!.click();
-    const cue = host.querySelector<HTMLButtonElement>('.vp-pane li button')!;
-    cue.focus();
-    expect(document.activeElement).toBe(cue);
+    const settings = host.querySelector<HTMLButtonElement>('button[aria-controls^="vp-advanced"]')!;
+    settings.focus();
+    expect(document.activeElement).toBe(settings);
     player!.setAdvancedControls(false);
     expect(document.activeElement).toBe(host.querySelector('button[aria-label="Play lesson"]'));
   });

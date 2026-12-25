@@ -310,7 +310,11 @@ export function semanticExample({ requestId, dependencyDigest, interactive }) {
       ...(interactive ? [{ id: 's3', purpose: 'Check your idea', explanation: 'Before the answer, decide which event is the easy one to count.', blocks: [{ id: 'b4', kind: 'question', question: { prompt: 'Which event is easiest to count for "at least one head"?', options: ['Exactly one head', 'No head at all', 'Two heads'], correct: 1, explanation: 'Only one outcome, three tails, has no head, so its complement gives the answer quickly.', concept: 'complement' } }] }] : []),
     ],
     answer: { expression: '7/8', reason: 'There are eight equally likely outcomes and only tail, tail, tail has no head, so the chance of at least one head is one minus one eighth.', check: 'Check: 1/8 + 7/8 = 1.' },
-    sourceRefs: [], practice: [],
+    sourceRefs: [],
+    practice: interactive ? [
+      { prompt: 'A spinner has four equal parts and one is red. It is spun twice. What is the chance of at least one red?', options: ['1/2', '9/16', '7/16', '1/16'], correct: 2, explanation: 'No red in two spins has chance 3/4 times 3/4, which is 9/16, and 7/16 + 9/16 = 1.', concept: 'complement' },
+      { prompt: 'Four fair coins are tossed. What is the chance of at least one tail?', options: ['15/16', '1/16', '1/2'], correct: 0, explanation: 'Only one of the 16 equally likely outcomes has no tail, and 15/16 + 1/16 = 1.', concept: 'complement' },
+    ] : [],
   };
 }
 

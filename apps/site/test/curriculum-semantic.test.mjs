@@ -21,6 +21,7 @@ describe('exact probability arithmetic', () => {
   it('compares an answer with the exact expected value and refuses a wrong one', () => {
     expect(checkAnswer('1-(5/6)^100', ['1-(5/6)^100']).status).toBe('checked');
     expect(checkAnswer('(5/6)^100', ['1-(5/6)^100']).status).toBe('wrong');
+    expect(checkAnswer('7/8', ['3 + 2√5 is irrational']).status).toBe('unverified'); expect(checkAnswer('7/8', ['a sentence', '7/8']).status).toBe('checked');
     expect(parseExpr('1/2+1/3').ok ?? true).toBeTruthy();
   });
 });

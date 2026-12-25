@@ -213,7 +213,9 @@ export function checkAnswer(expression, expected) {
   const tryParse = (s) => { try { return parseExpr(s); } catch { return null; } };
   const given = tryParse(expression) ?? tryParse(String(expression).split('=').pop());
   if (!given) return { status: 'unverified', note: `The answer "${String(expression).slice(0, 40)}" is not a plain arithmetic expression, so it could not be compared with the verified result.` };
-  const list = (Array.isArray(expected) ? expected : [expected]).map((x) => ({ x, v: parseExpr(x) })), hit = list.find((w) => feq(given, w.v));
+  const list = (Array.isArray(expected) ? expected : [expected]).map((x) => ({ x, v: tryParse(x) })), hit = list.find((w) => w.v && feq(given, w.v));
+  // A recorded result may be a sentence ("3 + 2√5 is irrational"): it cannot be compared, so the answer is unverified, never wrong and never an exception.
+  if (!hit && list.some((w) => !w.v)) return { status: 'unverified', note: 'The verified result of this problem is not a plain arithmetic expression, so the answer was not compared with it.' };
   return hit ? { status: 'checked', note: `Equal to the verified result ${hit.x}.` } : { status: 'wrong', note: `The answer ${expression} is not equal to any verified result (${list.map((w) => w.x).join(', ')}).` };
 }
 

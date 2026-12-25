@@ -1,4 +1,4 @@
-import { existsSync, mkdirSync, readFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { writeAtomic } from '../narration/cache.js';
 import { sha256Of } from '../narration/script.js';
@@ -7,6 +7,28 @@ import type { FactoryPlan, Job, LessonState, LessonStatus, PlannedLesson, Revisi
 
 export const PLAN_FILE = 'plan.json';
 export const JOB_FILE = 'job.json';
+export const LOCK_FILE = 'job.lock';
+
+const alive = (pid: number): boolean => { try { process.kill(pid, 0); return true; } catch (e) { return (e as NodeJS.ErrnoException).code === 'EPERM'; } };
+
+/** One writer per job. Returns a release function, or throws while another live process holds the job; a lock left by a dead process is replaced. */
+export function lockJob(jobDir: string): () => void {
+  const path = join(jobDir, LOCK_FILE);
+  mkdirSync(jobDir, { recursive: true });
+  for (let attempt = 0; attempt < 2; attempt++) {
+    try {
+      writeFileSync(path, JSON.stringify({ pid: process.pid, at: new Date().toISOString() }), { flag: 'wx' });
+      return () => { rmSync(path, { force: true }); };
+    } catch (e) {
+      if ((e as NodeJS.ErrnoException).code !== 'EEXIST') throw e;
+      let pid = 0;
+      try { pid = Number((JSON.parse(readFileSync(path, 'utf8')) as { pid?: number }).pid); } catch { /* half-written lock: treat as stale */ }
+      if (pid > 0 && alive(pid)) throw new AudioError(`this job is already running (process ${pid}); wait for it to finish`);
+      rmSync(path, { force: true });
+    }
+  }
+  throw new AudioError('the job lock could not be taken; try again');
+}
 
 /** Statuses that count as finished work; `run` skips them unless --force. */
 export const DONE: readonly LessonStatus[] = ['exported', 'awaiting-review', 'approved'];

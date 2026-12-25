@@ -23,6 +23,7 @@ import { buildReviewRequest, buildRevisionPrompt, buildSpatialPrompt, spatialExa
 import { gzipSync } from 'node:zlib';
 import { handleIntel } from './intel-mount.mjs';
 import { createDraft as curriculumDraft, markItem as curriculumMark, overview as curriculumOverview, readOutput as curriculumFile, saveItem as curriculumSave } from './curriculum-hub.mjs';
+import { createStudio } from './studio-hub.mjs';
 import { handleDirected } from './directed-mount.mjs';
 import { convertImage, importIntoLesson } from '../../lessons/catalog/image-to-vession.mjs';
 import { acceptPlan, acceptedBrief, checkPlan, flowConfig, generationPrompt, intentErrors, planPrompt, repairPrompt, supported } from './flow.mjs';
@@ -43,6 +44,16 @@ if (!Number.isInteger(port) || port < 1024 || port > 65535) {
   process.stderr.write('VESSION_CONSOLE_PORT must be an integer between 1024 and 65535.\n');
   process.exit(2);
 }
+process.chdir(ROOT); // the Content Factory keeps plan paths relative to the repository root
+const studio = createStudio(ROOT, process.env.VESSION_STUDIO_DIR ? { base: process.env.VESSION_STUDIO_DIR } : {});
+/** Teacher Studio POST routes: local files, and the configured local AI only through "start". */
+const STUDIO_POST = {
+  collection: (b) => ({ id: studio.putCollection(b) }), check: studio.checkIntake, import: studio.importTopics, topic: studio.putTopic, plan: studio.planBatch, batch: studio.createBatch,
+  reply: (b) => studio.importReply(b.job, String(b.name ?? '').slice(0, 120), b.text), start: (b) => studio.start(b.job, b), control: (b) => studio.control(b.job, b.action, Array.isArray(b.lessons) ? b.lessons.map(String) : []), export: (b) => studio.exportDrafts(b.job),
+};
+const STUDIO_GET = {
+  home: () => studio.home(), collection: (q) => studio.collection(q('id')), topic: (q) => studio.topic(q('collection'), q('id')), job: (q) => studio.jobView(q('id')), estimate: (q) => studio.estimate(q('id')), lessons: () => ({ lessons: studio.lessons() }),
+};
 const TOKEN = randomBytes(24).toString('hex');
 const MAX_BODY = 11_000_000;
 const MAX_OUTPUT = 300_000;
@@ -60,7 +71,7 @@ const importMap = /<script type="importmap">([\s\S]*?)<\/script>/.exec(devHtml)?
 // Public site (apps/site): static shell + modules, deployable separately from this workspace. It shares the import map so the CSP hash matches.
 const siteHtml = readFileSync(join(ROOT, 'apps/site/index.html'), 'utf8').replace('__IMPORTMAP__', () => importMap);
 const SITE_ROUTE = /^\/(?:create(?:\/[a-z0-9-]{1,41}){0,2}(?:\/brief)?|for\/[a-z]{1,20})\/?$/;
-const SITE_FILE = /^\/apps\/site\/(?:site\.css|theme\.css|nav\.js|teacher-studio\.m?js|app\.js|purposes\.mjs|assist\.mjs|progress\.mjs|story\.mjs|scene3d\.mjs|journey\.js|film\.js|scenes\.mjs|expand\.mjs|diagrams\.mjs|science\.mjs|math\.mjs|pictures\.mjs|compose\.mjs|attach\.mjs|place\.mjs|layers\.mjs|promo\.mjs|rig2d\.mjs|motion\.mjs|assets2d\.mjs|sceneroute\.mjs|workspace\.mjs|quick\.js|explain\.js|teacher\.mjs|teacher-examples.mjs|teacher-config.mjs|teacher-flow.js|teacher-flow.mjs|prob.mjs|semantic.mjs|intelligence.mjs|curriculum.mjs|teaching-request.mjs|teaching-policy.mjs|scenario.mjs|zip.mjs|coach-timing\.mjs|coach-art\.mjs|machine\.js|brief\.mjs|registry\.mjs|looks\.mjs|drafts\.mjs|create\.js|project\.mjs|storyboard\.mjs|recipes\.mjs|shots\.mjs|production\.mjs|shot-editor\.js|data\.mjs|land\.mjs|templates\.mjs|kits\.mjs|reuse\.js|art-vector\.mjs|library\.mjs|editor\.js|video\.js|generation\.js|player\.js|showcase\.js|ui\.js)$/;
+const SITE_FILE = /^\/apps\/site\/(?:site\.css|theme\.css|nav\.js|teacher-studio\.m?js|studio-create\.js|studio-ui\.js|bulk\.mjs|app\.js|purposes\.mjs|assist\.mjs|progress\.mjs|story\.mjs|scene3d\.mjs|journey\.js|film\.js|scenes\.mjs|expand\.mjs|diagrams\.mjs|science\.mjs|math\.mjs|pictures\.mjs|compose\.mjs|attach\.mjs|place\.mjs|layers\.mjs|promo\.mjs|rig2d\.mjs|motion\.mjs|assets2d\.mjs|sceneroute\.mjs|workspace\.mjs|quick\.js|explain\.js|teacher\.mjs|teacher-examples.mjs|teacher-config.mjs|teacher-flow.js|teacher-flow.mjs|prob.mjs|semantic.mjs|intelligence.mjs|curriculum.mjs|teaching-request.mjs|teaching-policy.mjs|scenario.mjs|zip.mjs|coach-timing\.mjs|coach-art\.mjs|machine\.js|brief\.mjs|registry\.mjs|looks\.mjs|drafts\.mjs|create\.js|project\.mjs|storyboard\.mjs|recipes\.mjs|shots\.mjs|production\.mjs|shot-editor\.js|data\.mjs|land\.mjs|templates\.mjs|kits\.mjs|reuse\.js|art-vector\.mjs|library\.mjs|editor\.js|video\.js|generation\.js|player\.js|showcase\.js|ui\.js)$/;
 const CSP = [
   "default-src 'none'", `script-src 'self' 'wasm-unsafe-eval' 'sha256-${createHash('sha256').update(importMap.replace(/\r\n?/g, '\n')).digest('base64')}'`,
   "style-src 'self' 'unsafe-inline'", "img-src 'self' data: blob:", "media-src 'self' blob:", "connect-src 'self' blob:", // blob: lets the 3D adapter read textures embedded in a verified model
@@ -755,6 +766,15 @@ const server = createServer(async (req, res) => {
         const f = curriculumFile(ROOT, String(q('manifestId') ?? ''), String(q('itemId') ?? ''), String(q('name') ?? ''));
         return f ? send(res, 200, f.bytes, f.type) : fail(res, 404, 'not saved yet');
       }
+      if (pathname.startsWith('/api/studio/')) {
+        try {
+          const name = pathname.slice(12), read = Object.hasOwn(STUDIO_GET, name) ? STUDIO_GET[name] : null;
+          if (read) return send(res, 200, read(q));
+          if (name === 'prompts') return send(res, 200, studio.prompts(q('id')), 'application/zip');
+          if (name === 'file') { const f = studio.file(q('job'), q('lesson'), q('name')); return f ? send(res, 200, f, q('name') === 'lesson.ves' ? 'application/octet-stream' : 'application/json') : fail(res, 404, 'not made yet'); }
+        } catch (e) { return fail(res, 400, String(e.message).split(ROOT).join('.')); }
+        return fail(res, 404, 'not found');
+      }
       if (pathname === '/api/about') return send(res, 200, aboutMeta());
       if (pathname === '/api/audio-status') {
         const ref = parseRef(q('ref'));
@@ -1013,6 +1033,11 @@ const server = createServer(async (req, res) => {
     if (pathname === '/api/flow') {
       const out = guidedFlow(body);
       return out.error ? fail(res, 400, out.error) : send(res, 200, out);
+    }
+    if (pathname.startsWith('/api/studio/')) {
+      const run = Object.hasOwn(STUDIO_POST, pathname.slice(12)) ? STUDIO_POST[pathname.slice(12)] : null;
+      if (!run) return fail(res, 404, 'not found');
+      try { return send(res, 200, await run(body)); } catch (e) { return fail(res, 400, String(e.message).split(ROOT).join('.')); }
     }
     if (pathname.startsWith('/api/curriculum/')) { // local files only; nothing is approved, published or sent anywhere
       try {

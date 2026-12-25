@@ -48,6 +48,11 @@ Top level: `version`, `board`, `syllabusEdition`, `classLevel`, `subject` (a v0.
 Each chapter has `id`, `title`, `topics` and optional `revision: true`; each topic has `id`, `title`, `objectives`,
 `kinds` and optional `sessions`. Unknown fields are rejected. Curriculum order is preserved exactly.
 
+By default a lesson id and folder come from the position of the topic in its chapter, so do not reorder a chapter that already has lessons. A topic may instead
+carry `permanentId` (6 to 24 lowercase letters or digits) and optionally `variant`: then the id is `<permanentId>-<variant>-<locale>` and does not depend on the
+order or the title. The Teacher Studio always plans this way (ADR 0150). `classLevel` is 1 to 20, or an audience code from 100 to 499 (ADR 0145). Commands that
+write `job.json` hold `job.lock`, so only one process works on a job at a time.
+
 **Decomposition:** one topic is one lesson unless it declares `sessions`; `revision: true` appends one revision lesson per
 chapter. `kinds` (prerequisites, foundation, definitions, visual, derivation, worked-example, misconceptions, interactive,
 exam-application, revision) shape the brief, not the code. `targetMinutes` is 1–15 (the lesson cap is 15 minutes).

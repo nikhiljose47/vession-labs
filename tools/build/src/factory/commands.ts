@@ -6,7 +6,7 @@ import { estimate as narrationEstimate } from '../narration/pipeline.js';
 import { makePlan, parseSource, sha256Of } from '../narration/script.js';
 import { AudioError, type TtsProvider } from '../narration/types.js';
 import { buildPlan, loadCurriculum } from './curriculum.js';
-import { allRevisions, openJob, readPlan, writeJob, DONE, PLAN_FILE } from './job.js';
+import { allRevisions, openJob, readPlan, writeJob, DONE, PLAN_FILE, lockJob } from './job.js';
 import { verifyBundle } from './bundle.js';
 import { packageLessons, reviseLesson } from './package.js';
 import { declareProvenance, distributionGate } from './provenance.js';
@@ -100,6 +100,7 @@ export async function factoryCommand(argv: readonly string[], io: Io, provider?:
   const [sub, file, ...extra] = positionals;
   if (extra.length > 0) { io.err(`vession factory: unexpected argument "${extra[0]}"\n`); return ExitCode.USAGE; }
 
+  let release: (() => void) | undefined;
   try {
     if (sub === 'plan') {
       if (!file) throw new AudioError('factory plan needs a curriculum file');
@@ -132,6 +133,8 @@ export async function factoryCommand(argv: readonly string[], io: Io, provider?:
     if (jobs.length > 1 && sub !== 'package' && sub !== 'list') throw new AudioError(`${sub} works on one --job; only package and list accept several`);
     const jobDir = resolve(jobs[0]!);
     const { plan, sha256 } = readPlan(jobDir);
+    // Commands that write job.json hold the job, so the Teacher Studio and the CLI cannot overwrite each other's states.
+    if (['run', 'regenerate', 'export', 'revise', 'approve'].includes(sub ?? '')) release = lockJob(jobDir);
     const job = openJob(jobDir, plan, sha256);
     const outputRoot = resolve(v['output-root'] ?? 'output');
 
@@ -306,6 +309,8 @@ export async function factoryCommand(argv: readonly string[], io: Io, provider?:
   } catch (e) {
     if (e instanceof AudioError) { io.err(`vession factory: ${e.message}\n`); return ExitCode.USAGE; }
     throw e;
+  } finally {
+    release?.();
   }
 }
 

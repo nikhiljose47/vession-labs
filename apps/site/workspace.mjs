@@ -5,10 +5,11 @@
 const STAFF = ['owner', 'contributor', 'reviewer', 'publisher', 'evaluator'];
 export const hasTeamRole = (roles) => Array.isArray(roles) && roles.some((r) => STAFF.includes(r));
 
-/** The five sections of the Teacher Studio, in order. The first one is the landing page. */
+/** The three sections of the Teacher Studio, in order. The first one is the landing page. Older addresses open the section that took them over. */
 export const STUDIO_ROUTE = '/create/bulk';
-export const STUDIO_SECTIONS = Object.freeze([['collections', 'Collections'], ['batches', 'Batches'], ['library', 'Library'], ['audio', 'Audio'], ['exports', 'Exports']]);
-export const studioPath = (id) => (id === 'collections' ? STUDIO_ROUTE : `${STUDIO_ROUTE}/${id}`);
+export const STUDIO_SECTIONS = Object.freeze([['create', 'Create'], ['library', 'Library'], ['export', 'Export']]);
+export const STUDIO_ALIASES = Object.freeze({ collections: 'create', batches: 'create', audio: 'library', exports: 'export' });
+export const studioPath = (id) => (id === 'create' ? STUDIO_ROUTE : `${STUDIO_ROUTE}/${id}`);
 
 /** Grouped entries `{ label, href, children? }` for a set of roles. Unknown or empty roles get the public entries only (fail closed). */
 export function navFor(roles) {
@@ -31,7 +32,7 @@ const trim = (p) => p.replace(/\/+$/, '') || '/';
 /** The entry (and Studio section) a page belongs to. Purpose pages such as /create/education belong to "New video"; the lesson workspace (?teacher=) to Quick Teacher. */
 export function activeNav(pathname, search = '') {
   const p = trim(pathname);
-  if (p === STUDIO_ROUTE || p.startsWith(`${STUDIO_ROUTE}/`)) return { href: STUDIO_ROUTE, child: p };
+  if (p === STUDIO_ROUTE || p.startsWith(`${STUDIO_ROUTE}/`)) { const id = p.slice(STUDIO_ROUTE.length + 1) || 'create'; return { href: STUDIO_ROUTE, child: studioPath(STUDIO_ALIASES[id] ?? id) }; }
   if (p === '/create/explanation' && new URLSearchParams(search).has('teacher')) return { href: '/create/explanation/teacher', child: null };
   const exact = navFor(STAFF).flatMap((g) => g.items).find((i) => trim(i.href) === p);
   if (exact) return { href: exact.href, child: null };

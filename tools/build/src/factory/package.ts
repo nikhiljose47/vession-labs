@@ -69,7 +69,7 @@ const relOf = (outputRoot: string, dir: string): string => relative(outputRoot, 
 function entryFor(plan: FactoryPlan, lesson: PlannedLesson, job: Job, p: PackagedLesson): CatalogueEntry {
   const revs = allRevisions(lesson, job.lessons[lesson.lessonId]);
   return {
-    lessonId: lesson.lessonId, conceptId: p.conceptId, board: plan.board, syllabusEdition: plan.syllabusEdition, classLevel: plan.classLevel,
+    lessonId: lesson.lessonId, conceptId: p.conceptId, ...(lesson.variant ? { variant: lesson.variant } : {}), board: plan.board, syllabusEdition: plan.syllabusEdition, classLevel: plan.classLevel,
     subject: plan.subject, chapterId: lesson.chapterId, chapterTitle: lesson.chapterTitle, order: lesson.order, title: lesson.title, locale: lesson.locale,
     status: p.approved ? 'approved' : 'awaiting-review', approved: p.approved, revision: p.revision,
     approvedRevisions: revs.filter(isApproved).map((r) => r.revision),

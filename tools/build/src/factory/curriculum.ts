@@ -9,13 +9,17 @@ import type { Curriculum, FactoryPlan, Overrides, PlannedLesson, Topic } from '.
 const CUR_KEYS = ['version', 'board', 'syllabusEdition', 'classLevel', 'subject', 'language', 'locales', 'budgetInr', 'references', 'chapters',
   'academic', 'personality', 'exam', 'voice', 'locale', 'targetMinutes', 'interactive', 'audioConfig'];
 const CH_KEYS = ['id', 'title', 'topics', 'revision', 'references', 'academic', 'personality', 'exam', 'voice', 'locale', 'targetMinutes', 'interactive', 'audioConfig'];
-const TOPIC_KEYS = ['id', 'title', 'objectives', 'kinds', 'references', 'sessions', 'academic', 'personality', 'exam', 'voice', 'locale', 'targetMinutes', 'interactive', 'audioConfig'];
+const TOPIC_KEYS = ['id', 'title', 'objectives', 'kinds', 'references', 'sessions', 'permanentId', 'variant', 'academic', 'personality', 'exam', 'voice', 'locale', 'targetMinutes', 'interactive', 'audioConfig'];
 const SESSION_KEYS = ['id', 'title', 'kinds', 'objectives'];
 
 /** Session parts an author may be asked to cover. Guidance only; nothing runtime depends on them. */
 export const SESSION_KINDS = ['prerequisites', 'foundation', 'definitions', 'visual', 'derivation', 'worked-example', 'misconceptions', 'interactive', 'exam-application', 'revision'] as const;
 
 const SLUG = /^[a-z0-9][a-z0-9-]{0,40}$/;
+const PERMANENT = /^[a-z][a-z0-9]{5,23}$/;
+const VARIANT = /^[a-z0-9]{1,12}$/;
+/** 1 to 20 as before, or an audience code of ADR 0145 (100 to 499) for a degree, engineering, research or professional audience. */
+const levelOk = (n: number): boolean => Number.isInteger(n) && ((n >= 1 && n <= 20) || (n >= 100 && n <= 499));
 
 const slug = (s: string): string => s.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40) || 'item';
 const pad2 = (n: number): string => String(n).padStart(2, '0');
@@ -51,7 +55,7 @@ export function validateCurriculum(value: unknown, cacheRoot: string): Curriculu
     if (typeof c[k] !== 'string' || c[k] === '') throw new AudioError(`curriculum.${k} is required`);
   }
   if (!SLUG.test(slug(c.board)) || !SLUG.test(slug(c.subject))) throw new AudioError('board and subject must contain letters or digits');
-  if (!Number.isInteger(c.classLevel) || c.classLevel < 1 || c.classLevel > 20) throw new AudioError('classLevel must be an integer from 1 to 20');
+  if (!levelOk(c.classLevel)) throw new AudioError('classLevel must be an integer from 1 to 20, or an audience code from 100 to 499');
   if (!(SARVAM_LOCALES as readonly string[]).includes(c.language)) throw new AudioError(`curriculum.language must be one of ${SARVAM_LOCALES.join(', ')}`);
   if (c.subject !== undefined && !SUBJECTS.some((s) => s.id === c.subject)) {
     throw new AudioError(`curriculum.subject must be one of ${SUBJECTS.map((s) => s.id).join(', ')}`);
@@ -63,6 +67,7 @@ export function validateCurriculum(value: unknown, cacheRoot: string): Curriculu
   if (!Array.isArray(c.chapters) || c.chapters.length === 0) throw new AudioError('curriculum.chapters must list at least one chapter');
 
   const chapterIds = new Set<string>();
+  const permanent = new Set<string>();
   for (const ch of c.chapters) {
     only(ch, CH_KEYS, 'chapter');
     if (typeof ch.id !== 'string' || !SLUG.test(ch.id)) throw new AudioError(`chapter id "${String(ch.id)}" must be lowercase letters, digits and dashes`);
@@ -83,6 +88,14 @@ export function validateCurriculum(value: unknown, cacheRoot: string): Curriculu
       strings(t.references, `topic ${t.id} references`);
       for (const k of strings(t.kinds, `topic ${t.id} kinds`)) if (!(SESSION_KINDS as readonly string[]).includes(k)) throw new AudioError(`topic ${t.id}: unknown kind "${k}" (use ${SESSION_KINDS.join(', ')})`);
       checkOverrides(t, `topic ${t.id}`, cacheRoot);
+      if (t.variant !== undefined && (t.permanentId === undefined || typeof t.variant !== 'string' || !VARIANT.test(t.variant))) throw new AudioError(`topic "${t.id}": variant must be 1 to 12 lowercase letters or digits and needs permanentId`);
+      if (t.permanentId !== undefined) {
+        if (typeof t.permanentId !== 'string' || !PERMANENT.test(t.permanentId)) throw new AudioError(`topic "${t.id}": permanentId must be 6 to 24 lowercase letters or digits, starting with a letter`);
+        if (t.sessions !== undefined) throw new AudioError(`topic "${t.id}": permanentId and sessions cannot be combined; give each session its own topic`);
+        const key = `${t.permanentId}-${t.variant ?? 'v1'}`;
+        if (permanent.has(key)) throw new AudioError(`duplicate permanent identity "${key}"`);
+        permanent.add(key);
+      }
       for (const s of t.sessions ?? []) {
         only(s, SESSION_KEYS, 'session');
         if (typeof s.id !== 'string' || !SLUG.test(s.id)) throw new AudioError(`session id "${String(s.id)}" must be lowercase letters, digits and dashes`);
@@ -170,15 +183,18 @@ export function buildPlan(curriculum: Curriculum, jobId: string, jobDir: string,
       const m = merge(...unit.layers);
       const profile = findProfile(m.academic, cacheRoot);
       profileCache.set(m.academic, profile.speakingPace);
-      const folder = `${pad2(order)}-${unit.sessionId}`;
+      const fixed = unit.revision ? undefined : unit.topic.permanentId;
+      const variant = unit.topic.variant ?? 'v1';
+      const folder = fixed ? `${fixed}-${variant}` : `${pad2(order)}-${unit.sessionId}`;
       for (const locale of locales) {
-        const lessonId = lessonIdFor(curriculum.board, curriculum.classLevel, curriculum.subject, chapter.id, order, locale, locales);
+        const lessonId = fixed ? `${fixed}-${variant}-${slug(locale)}` : lessonIdFor(curriculum.board, curriculum.classLevel, curriculum.subject, chapter.id, order, locale, locales);
+        const conceptId = fixed ?? lessonIdFor(curriculum.board, curriculum.classLevel, curriculum.subject, chapter.id, order, locale, [locale]);
         // Roughly 70% of a lesson is speech; the rest is authored pauses and interaction time.
         const estimatedChars = Math.round(m.targetMinutes * 60 * 0.7 * CHARS_PER_SECOND * profile.speakingPace * profile.speakingPace);
         const kind = unit.kinds[0] ?? 'foundation';
         const base = posix.join(outputRoot, curriculumFolder(curriculum), `class-${pad2(curriculum.classLevel)}`, slug(curriculum.subject), chapter.id, folder);
         lessons.push({
-          lessonId, conceptId: lessonIdFor(curriculum.board, curriculum.classLevel, curriculum.subject, chapter.id, order, locale, [locale]), order, chapterId: chapter.id, chapterTitle: chapter.title, topicId: unit.sessionId, title: unit.title,
+          lessonId, conceptId, ...(fixed ? { variant } : {}), order, chapterId: chapter.id, chapterTitle: chapter.title, topicId: unit.sessionId, title: unit.title,
           objectives: unit.objectives, kinds: unit.kinds,
           references: [...(curriculum.references ?? []), ...(chapter.references ?? []), ...(unit.topic.references ?? [])],
           academic: m.academic, personality: m.personality, subject: curriculum.subject, ...(m.exam ? { exam: m.exam } : {}),

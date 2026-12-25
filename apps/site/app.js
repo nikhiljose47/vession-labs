@@ -7,7 +7,7 @@ import { PROVIDERS, api, providerById } from './generation.js';
 import { playBundle, playBytes, stopPlayer } from './player.js';
 import { h, icon, toast } from './ui.js';
 import { PURPOSE_CARDS } from './purposes.mjs';
-import { STUDIO_SECTIONS } from './workspace.mjs';
+import { STUDIO_ALIASES, STUDIO_SECTIONS } from './workspace.mjs';
 import { mountShell, setCrumbs, updateNav } from './nav.js';
 import { viewStudio } from './teacher-studio.js';
 import { viewQuick } from './quick.js';
@@ -39,7 +39,7 @@ const usesForExample = (bundle) => allUses().filter(({ use }) => (use.exampleIds
 // Header, breadcrumbs and the grouped sidebar come from nav.js, which every workspace page shares.
 function renderShell() {
   mountShell($('top'));
-  $('foot').replaceChildren(h('div', { class: 'wrap' }, h('p', { class: 'small', text: 'Vession: make a real video from your own words. Everything you type stays on this computer unless you copy it somewhere yourself.' })));
+  $('foot').replaceChildren(h('div', { class: 'wrap' }, h('p', { class: 'small', text: 'Vession: make a real video from your own words. Everything you type stays on this computer unless you copy it somewhere yourself or start your own AI tool.' })));
 }
 
 // ---- router ----------------------------------------------------------------------------------------------
@@ -55,7 +55,7 @@ function parse(path) {
     if (m[1] === 'video' && m.length === 2) return { view: 'video' };
     if (m[1] === 'shots' && m.length === 2) return { view: 'shots' };
     if (m[1] === 'brief' && m.length === 2) return { view: 'picker' };
-    if (m[1] === 'bulk') return m.length === 2 ? { view: 'studio', section: 'collections' } : m.length === 3 && m[2] !== 'collections' && STUDIO_SECTIONS.some(([id]) => id === m[2]) ? { view: 'studio', section: m[2] } : { view: 'notfound' };
+    if (m[1] === 'bulk') return m.length === 2 ? { view: 'studio', section: 'create' } : m.length === 3 && (STUDIO_ALIASES[m[2]] || STUDIO_SECTIONS.some(([id]) => id === m[2])) ? { view: 'studio', section: STUDIO_ALIASES[m[2]] ?? m[2], from: m[2] } : { view: 'notfound' };
     if (m.length === 2) return { view: 'quick', cat: m[1] };
     if (m.length === 3 && m[2] === 'templates') return { view: 'category', cat: m[1] };
     if (m.length === 3) return { view: 'use', cat: m[1], use: m[2] };
@@ -89,7 +89,7 @@ async function render({ keepScroll = false } = {}) {
   const token = ++renderToken; stopPlayer();
   const route = parse(location.pathname);
   main.replaceChildren(); updateNav();
-  const views = { home: viewHome, index: viewHome, quick: (r) => (findCategory(r.cat) && setCrumbs([{ text: 'Create' }, { text: 'New video', href: '/' }, { text: findCategory(r.cat).title }]), viewQuick({ cat: r.cat, go, announce })) ?? viewNotFound({}, 0, `There is no purpose called “${r.cat.slice(0, 40)}”.`), picker: viewPicker, category: viewCategory, use: viewUse, role: viewRole, wizard: viewWizard, explain: () => viewExplain({ announce, go }), teacher: () => viewTeacher({ go, announce }), video: () => viewVideo({ go, announce }), shots: () => viewShots({ announce }), studio: ({ section }) => viewStudio({ section, announce }), notfound: viewNotFound };
+  const views = { home: viewHome, index: viewHome, quick: (r) => (findCategory(r.cat) && setCrumbs([{ text: 'Create' }, { text: 'New video', href: '/' }, { text: findCategory(r.cat).title }]), viewQuick({ cat: r.cat, go, announce })) ?? viewNotFound({}, 0, `There is no purpose called “${r.cat.slice(0, 40)}”.`), picker: viewPicker, category: viewCategory, use: viewUse, role: viewRole, wizard: viewWizard, explain: () => viewExplain({ announce, go }), teacher: () => viewTeacher({ go, announce }), video: () => viewVideo({ go, announce }), shots: () => viewShots({ announce }), studio: ({ section, from }) => viewStudio({ section, from, announce }), notfound: viewNotFound };
   const node = await views[route.view](route, token);
   if (token !== renderToken || !node) return;
   main.replaceChildren(node);
@@ -170,7 +170,7 @@ function viewHome() {
     h('ul', { class: 'purposes' },
       card('', 'board', 'Quick Teacher', '/create/explanation/teacher', 'One lesson: explain a concept, solve a problem or set practice.'),
       card('', 'steps', 'Curriculum', '/curriculum', 'Chapters and topics, and what has been made for each.'),
-      card('', 'bars', 'Teacher Studio', '/create/bulk', 'Many lessons: collections, library, audio and exports.')),
+      card('', 'bars', 'Teacher Studio', '/create/bulk', 'Many lessons at once: create, library and export.')),
     h('h2', { class: 'section-label', text: 'Create a video' }),
     h('ul', { class: 'purposes' }, PURPOSE_CARDS.map((p) => card('', findCategory(p.id).icon, p.title, `/create/${p.id}`, p.card)))));
 }

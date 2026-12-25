@@ -326,7 +326,9 @@ function coachScene(scene, ps, layout, character, opts = {}) {
  * Returns { ok, errors, warnings, notes, lesson, mainTicks, requiredTicks, requestedTicks }. Nothing is returned for compile unless `ok`.
  */
 export function prepareCoachLesson(reply, settings) {
-  const { aspect = 'wide', character = 'teacher', pace = 'normal', duration = { mode: 'auto' }, requestId, subtitles = false, photo = null, audience = null, style = null, teachingIds = null, semantic = null, dependencyDigest = null, interactive = true } = settings;
+  const { aspect = 'wide', character = 'teacher', pace = 'normal', duration = { mode: 'auto' }, requestId, subtitles = false, photo = null, audience = null, style = null, teachingIds = null, semantic: context = null, dependencyDigest = null, interactive = true, identity = null } = settings;
+  // A planned lesson (Content Factory job) has its id before the reply exists. A semantic reply takes it here; a lesson the model wrote must already carry it.
+  const semantic = identity && context ? { ...context, lesson: { ...context.lesson, lessonId: identity.lessonId } } : context;
   const fail = (errors, extra = {}) => ({ ok: false, errors, warnings: [], notes: [], lesson: null, ...extra });
   const fixed = ASPECTS[aspect] ?? ASPECTS.wide, who = character === 'none' ? null : character === 'photo' && photo ? 'photo' : (COACH_ART[character] ? character : 'teacher');
   const layout = coachLayout(fixed[0], fixed[1], who ?? 'none'), notes = [];
@@ -339,6 +341,7 @@ export function prepareCoachLesson(reply, settings) {
   }
   const env = parseEnvelope(src, { requestId, fixed });
   if (env.errors.length) return fail(env.errors);
+  if (identity) { const wrong = identityErrors(env.lesson.metadata, identity); if (wrong.length) return fail(wrong); }
   let plan; try { plan = planTiming(env.lesson, env.teaching, { pace, duration }, (text) => chunkCue(text, layout.bubble)); } catch (e) { return fail([e.message]); }
   if (plan.errors.length) return fail(plan.errors, { requiredTicks: plan.requiredTicks, requestedTicks: plan.requestedTicks });
   const timed = remapLesson(env.lesson, plan);
@@ -394,6 +397,17 @@ export function prepareCoachLesson(reply, settings) {
   return { ok: true, errors: [], lesson, ...base };
 }
 
+/** A reply for a planned lesson must carry the planned id, revision, locale and only the listed sources. It is refused, never corrected here. */
+function identityErrors(m, identity) {
+  const out = [];
+  if (m?.lessonId !== identity.lessonId) out.push(`metadata.lessonId must be exactly "${identity.lessonId}" (it is ${JSON.stringify(m?.lessonId ?? null)}).`);
+  if (m?.revision !== identity.revision) out.push(`metadata.revision must be ${identity.revision} (it is ${JSON.stringify(m?.revision ?? null)}).`);
+  if (m?.locale !== identity.locale) out.push(`metadata.locale must be "${identity.locale}" (it is ${JSON.stringify(m?.locale ?? null)}).`);
+  const allowed = ['teacher-material', ...identity.sourceIds], bad = (Array.isArray(m?.sourceRefs) ? m.sourceRefs : [null]).filter((r) => !allowed.includes(r));
+  if (bad.length) out.push(`metadata.sourceRefs may only list ${allowed.map((x) => `"${x}"`).join(', ')} (found ${JSON.stringify(bad[0])}).`);
+  return out;
+}
+
 /** Optional second reply in semantic mode (v3 offers): lowered to the canonical scenario reply that mergeScenarios (scenario.mjs) already accepts. */
 export function lowerOfferReply(obj, settings, main) {
   const fixed = ASPECTS[settings.aspect] ?? ASPECTS.wide, who = settings.character === 'none' ? 'none' : (COACH_ART[settings.character] ? settings.character : 'teacher');
@@ -446,8 +460,8 @@ export function visualCoachRules({ aspect, character = 'teacher', pace = 'normal
 }
 
 /** The brief sent to the existing /api/authoring-prompt. One shared builder for all seven formats and the variants. */
-export function teacherBrief({ format, variant = null, idea, audience = '', minutes = 4, aspect = 'wide', interactive = false, character = 'teacher', pace = 'normal', duration = { mode: 'auto' }, objective = null, presentation = null, mistakes = false, guided = false, subtitles = false, scenarios = false, scenarioKind = 'auto', photo = null, resolved = null }) {
-  if (resolved) return teacherBriefV4(resolved, { duration, minutes, photo });
+export function teacherBrief({ format, variant = null, idea, audience = '', minutes = 4, aspect = 'wide', interactive = false, character = 'teacher', pace = 'normal', duration = { mode: 'auto' }, objective = null, presentation = null, mistakes = false, guided = false, subtitles = false, scenarios = false, scenarioKind = 'auto', photo = null, resolved = null, planned = null }) {
+  if (resolved) return teacherBriefV4(resolved, { duration, minutes, photo, planned });
   const f = findFormat(format) ?? TEACHER_FORMATS[0], v = variant ? findVariant(variant)?.variant : null, text = String(idea ?? '').trim();
   const o = findObjective(objective) ?? objectiveOfVariant(v?.id), pr = findPresentation(presentation) ?? (o ? defaultPresentation(o.card, o.id) : null);
   const requestId = requestIdOf({ idea: text, format: f.id, variant: v?.id ?? null, audience: audience.trim(), pace, duration, aspect, character, interactive, objective: o?.id ?? null, presentation: pr?.id ?? null, mistakes, guided, subtitles, scenarios, scenarioKind, photo });
@@ -471,9 +485,9 @@ export function teacherBrief({ format, variant = null, idea, audience = '', minu
 }
 
 /** The request id of a Teacher V4 prompt: binds the resolved policy, audience, content, sources and presentation. */
-export function requestIdOfResolved(resolved, { duration = { mode: 'auto' }, photo = null } = {}) {
+export function requestIdOfResolved(resolved, { duration = { mode: 'auto' }, photo = null, planned = null } = {}) {
   const r = resolved;
-  return `rq-${hash64(JSON.stringify(['tv4', r.policyVersion, r.policies, r.card, r.audience, r.subject, r.topic, r.content, r.locale, r.sources, r.presentation, r.depth, duration, photo?.sha256 ?? null, ...(r.teachingIds ? [r.teachingIds] : []), ...(r.semantic ? [r.semantic.knowledgeUsed, r.semantic.expected, r.semantic.manifestRevision] : [])]))}`;
+  return `rq-${hash64(JSON.stringify(['tv4', r.policyVersion, r.policies, r.card, r.audience, r.subject, r.topic, r.content, r.locale, r.sources, r.presentation, r.depth, duration, photo?.sha256 ?? null, ...(r.teachingIds ? [r.teachingIds] : []), ...(r.semantic ? [r.semantic.knowledgeUsed, r.semantic.expected, r.semantic.manifestRevision] : []), ...(planned ? [['planned', planned.lessonId, planned.revision]] : [])]))}`;
 }
 
 /**
@@ -481,9 +495,13 @@ export function requestIdOfResolved(resolved, { duration = { mode: 'auto' }, pho
  * envelope and validators as V3; only the teaching plan comes from the resolver instead of the V3 goal/presentation pages. The main lesson
  * never contains offers or branches; optional examples are the separate second reply (scenario.mjs).
  */
-function teacherBriefV4(resolved, { duration, minutes, photo }) {
+function teacherBriefV4(resolved, { duration, minutes, photo, planned = null }) {
   const r = resolved, pr = r.presentation, f = findFormat(r.format) ?? TEACHER_FORMATS[0];
-  const requestId = requestIdOfResolved(r, { duration, photo }), dependencyDigest = r.semantic ? dependencyDigestOf(requestId, r.semantic) : null;
+  const requestId = requestIdOfResolved(r, { duration, photo, planned }), dependencyDigest = r.semantic ? dependencyDigestOf(requestId, r.semantic) : null;
+  // `planned` { lessonId, revision }: the permanent identity of a lesson in a job. Quick Teacher has none, and its prompt is unchanged.
+  const identity = planned ? { lessonId: planned.lessonId, revision: planned.revision ?? 1, locale: r.locale, sourceIds: r.sources.refs.map((x) => x.id) } : null;
+  const example = r.semantic ? semanticExample({ requestId, dependencyDigest, interactive: pr.interactive }) : teacherExample(f.id, { aspect: pr.aspect, character: pr.character === 'photo' ? 'teacher' : pr.character, requestId, interactive: pr.interactive });
+  if (identity && !r.semantic) Object.assign(example.lesson.metadata, { lessonId: identity.lessonId, revision: identity.revision, locale: identity.locale, sourceRefs: ['teacher-material'] });
   const plan = [
     `TEACHING TASK: ${f.title}. Teach the request below for this audience.`,
     ...r.plan,
@@ -492,19 +510,20 @@ function teacherBriefV4(resolved, { duration, minutes, photo }) {
       : 'INTERACTIVITY: off. A passive lesson: no INTERACT events and no questions; answers are taught on the board.',
     ENHANCEMENT_NOTES.scenarios,
     `METADATA: set "locale" to "${r.locale}", "subject" to ${JSON.stringify(r.subject.slice(0, 60))} and "audience" to exactly ${JSON.stringify(r.audience)}; omit "classLevel". List the ids of the sources you relied on in "sourceRefs"${r.sources.refs.length ? ` (only: ${r.sources.refs.map((x) => x.id).join(', ')}, or "teacher-material")` : ' ("teacher-material")'}.`,
+    identity && !r.semantic ? `IDENTITY: set metadata.lessonId to exactly "${identity.lessonId}" and metadata.revision to ${identity.revision}. A reply with another id is refused.` : '',
     r.semantic ? semanticRules({ requestId, dependencyDigest, interactive: pr.interactive, aspect: pr.aspect, example: semanticExample({ requestId, dependencyDigest, interactive: pr.interactive }), sourceIds: r.semantic.sourceIds })
       : visualCoachRules({ aspect: pr.aspect, character: pr.character === 'photo' ? 'teacher' : pr.character, pace: pr.pace, duration, requestId, subtitles: pr.subtitles, styleRule: STYLE_RULE_OF(pr.style), style: pr.style }),
-  ].join('\n\n');
+  ].filter(Boolean).join('\n\n');
   return {
     title: r.topic.slice(0, 120), grade: r.audienceLabel, locale: r.locale, minutes: Number(minutes) || 4,
     objectives: r.content, chapter: r.content, plan, coach: true, requestId,
-    example: JSON.stringify(r.semantic ? semanticExample({ requestId, dependencyDigest, interactive: pr.interactive }) : teacherExample(f.id, { aspect: pr.aspect, character: pr.character === 'photo' ? 'teacher' : pr.character, requestId, interactive: pr.interactive })),
+    example: JSON.stringify(example),
     feedback: [
       r.semantic ? 'ONE semantic reply (coachContractVersion 3) as shown in the example: meaning only, no coordinates, no lesson scenes.' : 'ONE self-contained native lesson (schemaVersion 1) that needs no images, audio or 3D models, inside the coachContractVersion 2 envelope shown in the example.',
       'Use only features marked IMPLEMENTED in the contract. Every number, label and coordinate must be mathematically correct.',
       'Reply in the chat as plain JSON text. Do NOT create a PDF, file, document, canvas, artifact or attachment. Reply with ONE complete JSON object only: no prose, no code fence, no HTML, no scripts, no SVG and no external URLs.',
     ].join('\n'),
     /** Settings for prepareCoachLesson: the same values the prompt promised. */
-    settings: { aspect: pr.aspect, character: pr.character, pace: pr.pace, duration, requestId, subtitles: pr.subtitles, photo, audience: r.audience, interactive: pr.interactive, style: pr.style, teachingIds: r.teachingIds ?? null, ...(r.semantic ? { semantic: r.semantic, dependencyDigest } : {}) },
+    settings: { aspect: pr.aspect, character: pr.character, pace: pr.pace, duration, requestId, subtitles: pr.subtitles, photo, audience: r.audience, interactive: pr.interactive, style: pr.style, teachingIds: r.teachingIds ?? null, ...(identity ? { identity } : {}), ...(r.semantic ? { semantic: r.semantic, dependencyDigest } : {}) },
   };
 }

@@ -1,6 +1,6 @@
 # ADR 0149: one workspace shell and the Teacher Studio pages
 
-Date: 2026-12-25. Status: accepted by the owner for the experimental branch; not released.
+Date: 2026-12-25. Status: accepted by the owner for the experimental branch; not released. The five Teacher Studio sections were replaced by three in ADR 0150.
 
 ## What changed
 

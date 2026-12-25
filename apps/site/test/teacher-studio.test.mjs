@@ -1,10 +1,10 @@
 // @vitest-environment jsdom
-/* global document, window, location, history, KeyboardEvent, Event */
+/* global document, window, location, history, KeyboardEvent, Event, setTimeout */
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { STUDIO_SECTIONS, activeNav, crumbsFor, navFor, studioPath } from '../workspace.mjs';
-import { NOT_YET, STATUS, actionsFor, audioText, collectionRows, filterRows, lengthText, libraryRows, optionsOf, stateText } from '../teacher-studio.mjs';
+import { STUDIO_ALIASES, STUDIO_SECTIONS, activeNav, crumbsFor, navFor, studioPath } from '../workspace.mjs';
+import { NOT_YET, STATUS, actionsFor, audioText, collectionRows, fileUrl, filterRows, lengthText, libraryRows, optionsOf, stateText } from '../teacher-studio.mjs';
 
 const ROOT = resolve(import.meta.dirname, '../../..'), read = (p) => readFileSync(resolve(ROOT, p), 'utf8');
 const item = (id, more = {}) => ({ id, title: `Lesson ${id}`, state: 'compiled', review: 'unreviewed', location: `local/x/${id}`, durationTicks: 2222, recordedAudio: false, ...more });
@@ -13,6 +13,13 @@ const DATA = { chapters: [
   chapter('c10-prob', 10, 'Probability', [item('a'), item('b', { recordedAudio: true, review: 'reviewed', state: 'reviewed' }), item('z', { location: null, state: 'planned' })]),
   chapter('c12-prob', 12, 'Probability', [item('c', { state: 'stale', recordedAudio: null })]),
 ] };
+
+const lesson = (lessonId, title, state, more = {}) => ({ job: 'j1', lessonId, title, variant: 'v1', chapter: 'Ch', state, error: '', seconds: 60, audio: false, collectionId: 'col1', collection: 'Term 1', subject: 'Physics', audience: 'Class 9', ...more });
+const BATCH = [lesson('l1', 'One', 'review'), lesson('l2', 'Two', 'approved', { variant: 'v2' }), lesson('l3', 'Three', 'failed', { error: 'Reply refused', seconds: null, audio: null })];
+const COLLECTION = { id: 'col1', name: 'Term 1', subject: 'Physics', profile: 'physics', audience: { kind: 'school', class: 9 }, details: {}, archived: false, topics: 3 };
+const topic = (id, title, material, more = {}) => ({ id, key: null, title, chapter: '', material, size: 9, archived: false, choices: {}, variants: [], curriculum: false, linked: null, ...more });
+const JOB = { id: 'j1', name: 'Term 1, 3 lessons', collectionId: 'col1', createdAt: '2026-12-25', run: { state: 'idle', message: '' }, counts: { review: 1, waiting: 1, failed: 1 }, total: 3 };
+let HOME, ROWS;
 
 describe('workspace navigation', () => {
   it('groups the entries by intent and keeps every existing tool', () => {
@@ -29,13 +36,15 @@ describe('workspace navigation', () => {
     expect(activeNav('/create/explanation', '?teacher=4').href).toBe('/create/explanation/teacher');
     expect(activeNav('/create/explanation').href).toBe('/create/explanation');
     expect(activeNav('/about').href).toBe('/about');
-    expect(crumbsFor('/create/bulk/audio').map((c) => c.text)).toEqual(['Teaching', 'Teacher Studio', 'Audio']);
+    expect(crumbsFor('/create/bulk').map((c) => c.text)).toEqual(['Teaching', 'Teacher Studio', 'Create']);
+    for (const [old, now] of [['collections', 'Create'], ['batches', 'Create'], ['audio', 'Library'], ['exports', 'Export']]) expect(crumbsFor(`/create/bulk/${old}`).at(-1).text).toBe(now);
     expect(crumbsFor('/nowhere')).toEqual([]);
   });
   it('is served by the Console: every page file is on the static allowlist and every section matches the site route', () => {
     const server = read('apps/console/server.mjs'), file = new RegExp(/const SITE_FILE = \/(.*)\/;/.exec(server)[1]), route = new RegExp(/const SITE_ROUTE = \/(.*)\/;/.exec(server)[1]);
-    for (const f of ['theme.css', 'nav.js', 'teacher-studio.js', 'teacher-studio.mjs']) expect(file.test(`/apps/site/${f}`)).toBe(true);
+    for (const f of ['theme.css', 'nav.js', 'teacher-studio.js', 'teacher-studio.mjs', 'studio-create.js', 'studio-ui.js', 'bulk.mjs']) expect(file.test(`/apps/site/${f}`)).toBe(true);
     for (const [id] of STUDIO_SECTIONS) expect(route.test(studioPath(id))).toBe(true);
+    for (const old of Object.keys(STUDIO_ALIASES)) expect(route.test(`/create/bulk/${old}`)).toBe(true);
   });
   it('uses one theme on every workspace page', () => {
     for (const p of ['apps/site/index.html', 'apps/console/curriculum.html', 'apps/console/about.html', 'apps/console/dev/index.html']) expect(read(p)).toContain('/apps/site/theme.css');
@@ -52,6 +61,11 @@ describe('Teacher Studio data', () => {
     expect(filterRows(rows, { status: 'approved' })).toEqual([]);
     expect(STATUS.find((s) => s.id === 'approved').note).toMatch(/not approval/);
   });
+  it('takes the status of a batch lesson from the Content Factory and gives a failed lesson no file', () => {
+    const all = libraryRows(DATA, BATCH); expect(all.slice(0, 3).map(stateText)).toEqual(['Draft', 'Approved', 'Failed']); expect(filterRows(all, { status: 'approved' }).map((r) => r.itemId)).toEqual(['l2']);
+    expect(filterRows(all, { status: 'failed' }).map((r) => r.error)).toEqual(['Reply refused']); expect(filterRows(all, { status: 'draft' }).length).toBe(4); expect(all[1].title).toBe('Two (v2)');
+    expect(actionsFor([all[2]]).bar[0].reason).toMatch(/no file/); expect(fileUrl(all[0], 'lesson.ves')).toBe('/api/studio/file?job=j1&lesson=l1&name=lesson.ves');
+  });
   it('says unknown when the audio could not be read, and does not count it as no audio', () => {
     expect(rows.map(audioText)).toEqual(['None', 'Recorded', 'Unknown']);
     expect(filterRows(rows, { status: 'no-audio' }).map((r) => r.itemId)).toEqual(['a']);
@@ -67,7 +81,7 @@ describe('Teacher Studio data', () => {
     expect(collectionRows(null)).toEqual([]);
   });
   it('gives a reason for every action that cannot run', () => {
-    const works = (n) => { const a = actionsFor(n); return [...a.bar, ...a.more].filter((x) => x.reason === null).map((x) => x.id); };
+    const works = (n) => { const a = actionsFor(rows.slice(0, n)); return [...a.bar, ...a.more].filter((x) => x.reason === null).map((x) => x.id); };
     expect(works(1)).toEqual(['preview', 'edit', 'saveVes', 'saveManifest']);
     expect(works(0)).toEqual([]); expect(works(2)).toEqual([]);
     for (const t of Object.values(NOT_YET)) expect(t.length).toBeGreaterThan(20);
@@ -77,21 +91,47 @@ describe('Teacher Studio data', () => {
 describe('Teacher Studio pages', () => {
   const calls = [];
   beforeEach(() => {
+    HOME = { collections: [COLLECTION], jobs: [JOB], provider: { configured: true, name: 'command:claude' }, profiles: [] };
+    ROWS = [topic('t1', 'Ohm law', 'ready', { variants: [{ id: 'v1', job: 'j1', lessonId: 'l1', state: 'review', label: 'Ready to review', error: '' }] }), topic('t2', 'Lenses', 'ready', { variants: [{ id: 'v1', job: 'j1', lessonId: 'l3', state: 'failed', label: 'Failed', error: 'Reply refused: wrong id' }] }), topic('t3', 'Waves', 'needed')];
+    window.HTMLDialogElement.prototype.showModal ??= function () { this.open = true; }; window.HTMLDialogElement.prototype.close ??= function () { this.open = false; this.dispatchEvent(new Event('close')); };
     calls.length = 0; document.head.innerHTML = '<meta name="vession-api-token" content="t">'; document.body.innerHTML = '<header id="top"></header><main id="main" tabindex="-1"></main>';
-    vi.stubGlobal('fetch', vi.fn(async (url, init) => { calls.push([String(url), init?.method ?? 'GET']); const body = String(url) === '/api/curriculum' ? DATA : { roles: ['public'] }; return { ok: true, status: 200, json: async () => body, arrayBuffer: async () => new ArrayBuffer(2) }; }));
+    vi.stubGlobal('fetch', vi.fn(async (url, init) => { calls.push([String(url), init?.method ?? 'GET']); const path = String(url).split('?')[0], body = { '/api/curriculum': DATA, '/api/studio/home': HOME, '/api/studio/lessons': { lessons: [] }, '/api/studio/collection': { ...COLLECTION, rows: ROWS }, '/api/studio/check': { error: null, notes: [], digest: 'd', rows: [{ n: 1, title: 'Ohm law', state: 'ask', match: 't1', message: 'Same?' }], counts: { topics: 1, needMaterial: 1, new: 0, update: 0, same: 0, ask: 1, error: 0 } }, '/api/studio/estimate': { lessons: 1, maxCalls: 2, promptChars: 90000, provider: { name: 'command:claude' }, costInr: null } }[path] ?? { roles: ['public'] }; return { ok: true, status: 200, json: async () => body, arrayBuffer: async () => new ArrayBuffer(2) }; }));
   });
   afterEach(() => { vi.unstubAllGlobals(); history.replaceState({}, '', '/'); });
   const show = async (section, search = '') => { history.replaceState({}, '', `${studioPath(section)}${search}`); const { viewStudio } = await import('../teacher-studio.js'); const node = await viewStudio({ section, announce: () => {} }); document.getElementById('main').replaceChildren(node); return node; };
   const button = (root, text) => [...root.querySelectorAll('button')].find((b) => b.textContent === text);
 
   it('opens every section by reading only', async () => {
-    for (const [id] of STUDIO_SECTIONS) { const node = await show(id); expect(node.querySelector('h1')).not.toBeNull(); expect(node.querySelectorAll('.ts-tabs a').length).toBe(5); expect(node.textContent).not.toMatch(/null|undefined/); }
-    expect(calls.every(([url, method]) => url === '/api/curriculum' && method === 'GET')).toBe(true);
+    for (const [id] of STUDIO_SECTIONS) { const node = await show(id); expect(node.querySelector('h1')).not.toBeNull(); expect(node.querySelectorAll('.ts-tabs a').length).toBe(3); expect(node.textContent).not.toMatch(/null|undefined/); }
+    expect(calls.length).toBeGreaterThan(4); expect(calls.every(([, method]) => method === 'GET')).toBe(true);
   });
-  it('says why New batch does nothing', async () => {
-    const node = await show('batches'), b = button(node, 'New batch');
-    expect(b.getAttribute('aria-disabled')).toBe('true'); b.click();
-    expect(node.querySelector('[role=status]').textContent).toBe(NOT_YET.newBatch);
+  const tick = () => new Promise((r) => setTimeout(r, 0));
+  it('shows each topic with its material, its state from the batch, the reason of a failure, and one next action', async () => {
+    const node = await show('create'), rows = [...node.querySelectorAll('table[class], .ts-table table')].at(-1).querySelectorAll('tbody tr');
+    expect([...rows].map((r) => [...r.querySelectorAll('.ts-do button')].map((b) => b.textContent))).toEqual([['Play', 'Edit'], ['Edit'], ['Add material']]);
+    expect(rows[0].textContent).toContain('Ready to review'); expect(rows[1].querySelector('.ts-err p').textContent).toBe('Reply refused: wrong id'); expect(rows[2].textContent).toContain('Needed');
+    expect(node.textContent).toContain('3 topics | 1 needs teaching material'); expect(node.querySelector('.ts-job').textContent).toContain('1 of 3 ready to review · 1 waiting · 1 failed');
+    expect([...node.querySelectorAll('.ts-setup option:disabled')].length).toBe(3);
+  });
+  it('asks before importing a topic that shares a title, and sends nothing until it is answered', async () => {
+    const node = await show('create'); node.querySelector('.ts-card textarea').value = 'Ohm law'; button(node, 'Check & import').click(); await tick(); await tick();
+    expect(node.querySelector('.ts-card strong').textContent).toBe('1 topic | 1 needs teaching material'); button(node, 'Import').click(); await tick();
+    expect(calls.some(([url]) => url === '/api/studio/import')).toBe(false); expect(node.querySelector('.ts-why').textContent).toMatch(/Choose what to do with 1 topic/);
+  });
+  it('opens Start with an unknown cost and two unticked confirmations', async () => {
+    const node = await show('create'); button(node, 'Start batch').click(); await tick(); await tick();
+    const dlg = document.querySelector('dialog'); expect(dlg.textContent).toContain('Cost or usage: UNKNOWN'); expect([...dlg.querySelectorAll('input[type=checkbox]')].map((x) => x.checked)).toEqual([false, false]); expect(calls.some(([url]) => url === '/api/studio/start')).toBe(false);
+  });
+  it('says why Start cannot run without a local AI tool, and shows Pause while a batch runs', async () => {
+    HOME.provider = { configured: false }; let node = await show('create'); expect(button(node, 'Start batch').getAttribute('aria-disabled')).toBe('true'); button(node, 'Start batch').click(); expect(node.querySelector('.ts-why').textContent).toMatch(/Export the prompts/);
+    HOME.jobs = [{ ...JOB, run: { state: 'running', message: '', startedAt: 'x' } }]; node = await show('create'); expect(button(node, 'Pause')).toBeTruthy(); expect(button(node, 'Start batch')).toBeUndefined();
+  });
+  it('starts with a collection when there is none', async () => {
+    HOME.collections = []; HOME.jobs = []; const node = await show('create'); expect(node.textContent).toContain('Start with a collection.'); expect(button(node, 'New collection').className).toContain('primary');
+  });
+  it('exports drafts only for a batch that has some, and never an approved package', async () => {
+    HOME.jobs = [JOB, { ...JOB, id: 'j2', name: 'Empty', counts: { waiting: 3 } }]; const node = await show('export'), b = [...node.querySelectorAll('.ts-do button')].slice(0, 4);
+    expect(b.map((x) => x.getAttribute('aria-disabled'))).toEqual([null, 'true', 'true', 'true']);
   });
   it('selects, enables single-lesson actions, and drops a selection that a filter hides', async () => {
     const node = await show('library'), boxes = () => [...node.querySelectorAll('tbody input')];
@@ -101,7 +141,7 @@ describe('Teacher Studio pages', () => {
     node.querySelector('thead input').click(); expect(node.querySelector('.ts-act strong').textContent).toBe('3 selected'); expect(button(node, 'Preview').getAttribute('aria-disabled')).toBe('true');
     const search = node.querySelector('input[type=search]'); search.value = 'class 12'; search.dispatchEvent(new Event('input'));
     expect(node.querySelector('.ts-act strong').textContent).toBe('1 selected');
-    expect(calls.length).toBe(1); // nothing was sent
+    expect(calls.every(([, method]) => method === 'GET')).toBe(true); // nothing was sent
   });
   it('opens one collection from its link', async () => {
     const node = await show('library', '?collection=c12-prob');
@@ -109,7 +149,7 @@ describe('Teacher Studio pages', () => {
   });
   it('explains a failed read instead of showing an empty library', async () => {
     vi.stubGlobal('fetch', vi.fn(async () => ({ ok: false, status: 500, json: async () => ({ error: 'broken' }) })));
-    expect((await show('library')).textContent).toMatch(/could not be read.*broken/);
+    expect((await show('library')).textContent).toMatch(/could not be read.*broken/s);
   });
   it('builds the shell: current entry, breadcrumb, and a drawer that opens, closes on Escape and returns focus', async () => {
     window.matchMedia = () => ({ matches: true, addEventListener: () => {} }); history.replaceState({}, '', '/create/bulk/library');

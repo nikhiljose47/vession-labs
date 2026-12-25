@@ -25,6 +25,13 @@ export interface Topic extends Overrides {
   kinds?: string[];
   references?: string[];
   sessions?: Session[];
+  /**
+   * A permanent identity assigned once by the caller. When present, the lesson id, concept id and folder come from it (with the variant and
+   * locale) and never from the position in the chapter, so topics can be reordered or renamed. Absent: the original position-based ids.
+   */
+  permanentId?: string;
+  /** Distinguishes several lessons on the same concept. Needs permanentId; default "v1". */
+  variant?: string;
 }
 
 export interface Chapter extends Overrides {
@@ -60,6 +67,7 @@ export interface PlannedLesson {
   title: string;
   /** Stable across language variants of the same lesson. */
   conceptId?: string;
+  variant?: string;
   objectives: string[];
   /** Session parts to cover; guidance for the author, not runtime behaviour. */
   kinds: string[];
@@ -167,6 +175,7 @@ export interface CatalogueEntry {
   status: LessonStatus;
   approved: boolean;
   conceptId?: string;
+  variant?: string;
   revision?: number;
   approvedRevisions?: number[];
   durationTicks?: number;

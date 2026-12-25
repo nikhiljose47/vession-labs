@@ -1,16 +1,51 @@
-// The Workspace menu: short labels only. What is SHOWN depends on the role the server reports for this identity; it is a
+/* global URLSearchParams */
+// The workspace navigation, grouped by what a person wants to do. What is SHOWN depends on the role the server reports for this identity; it is a
 // convenience. Every Workshop and API route is still authorised by the server (token, roster role, 403), never by this list.
 // There is no separate review page, Settings, Help or Sign out in this build, so none is listed.
 const STAFF = ['owner', 'contributor', 'reviewer', 'publisher', 'evaluator'];
 export const hasTeamRole = (roles) => Array.isArray(roles) && roles.some((r) => STAFF.includes(r));
 
-/** Menu entries [label, route] for a set of roles. Unknown or empty roles get the public menu (fail closed). */
-export function menuFor(roles) {
+/** The five sections of the Teacher Studio, in order. The first one is the landing page. */
+export const STUDIO_ROUTE = '/create/bulk';
+export const STUDIO_SECTIONS = Object.freeze([['collections', 'Collections'], ['batches', 'Batches'], ['library', 'Library'], ['audio', 'Audio'], ['exports', 'Exports']]);
+export const studioPath = (id) => (id === 'collections' ? STUDIO_ROUTE : `${STUDIO_ROUTE}/${id}`);
+
+/** Grouped entries `{ label, href, children? }` for a set of roles. Unknown or empty roles get the public entries only (fail closed). */
+export function navFor(roles) {
   const has = (...r) => Array.isArray(roles) && roles.some((x) => r.includes(x));
-  const out = [['My videos', '/create/video'], ['Templates & styles', '/create/brief']];
-  if (has(...STAFF)) out.push(['Improve Vession', '/workshop']);
-  if (has('owner', 'reviewer', 'publisher', 'evaluator')) out.push(['Examples', '/showcase/']);
-  if (has('owner')) out.push(['Advanced tools', '/dev']);
-  out.push(['Story production (street scene)', '/create/directed'], ['Shot editor', '/create/shots'], ['Release log', '/about#log'], ['About', '/about']);
-  return out;
+  const item = (label, href, more) => ({ label, href, ...more });
+  return [
+    { group: 'Create', items: [item('New video', '/'), item('My videos', '/create/video'), item('Templates & styles', '/create/brief')] },
+    { group: 'Teaching', items: [item('Quick Teacher', '/create/explanation/teacher'), item('Curriculum', '/curriculum'),
+      item('Teacher Studio', STUDIO_ROUTE, { children: STUDIO_SECTIONS.map(([id, label]) => item(label, studioPath(id))) })] },
+    { group: 'Tools', items: [item('Quick Explanation', '/create/explanation'), item('Shot editor', '/create/shots'), item('Story production (street scene)', '/create/directed')] },
+    { group: 'Other', items: [
+      ...(has(...STAFF) ? [item('Improve Vession', '/workshop')] : []),
+      ...(has('owner', 'reviewer', 'publisher', 'evaluator') ? [item('Examples', '/showcase/')] : []),
+      ...(has('owner') ? [item('Advanced tools', '/dev')] : []),
+      item('Release log', '/about#log'), item('About', '/about')] },
+  ];
+}
+
+const trim = (p) => p.replace(/\/+$/, '') || '/';
+/** The entry (and Studio section) a page belongs to. Purpose pages such as /create/education belong to "New video"; the lesson workspace (?teacher=) to Quick Teacher. */
+export function activeNav(pathname, search = '') {
+  const p = trim(pathname);
+  if (p === STUDIO_ROUTE || p.startsWith(`${STUDIO_ROUTE}/`)) return { href: STUDIO_ROUTE, child: p };
+  if (p === '/create/explanation' && new URLSearchParams(search).has('teacher')) return { href: '/create/explanation/teacher', child: null };
+  const exact = navFor(STAFF).flatMap((g) => g.items).find((i) => trim(i.href) === p);
+  if (exact) return { href: exact.href, child: null };
+  if (p.startsWith('/intelligence')) return { href: '/workshop', child: null };
+  return { href: p === '/create' || p.startsWith('/create/') || p.startsWith('/for/') ? '/' : null, child: null };
+}
+
+/** Default breadcrumb: the group, the entry and the Studio section. A page may replace it with its own. */
+export function crumbsFor(pathname, search = '') {
+  const a = activeNav(pathname, search);
+  for (const g of navFor(STAFF)) for (const i of g.items) {
+    if (i.href !== a.href) continue;
+    const child = a.child && i.children?.find((c) => c.href === a.child);
+    return [{ text: g.group }, ...(child ? [{ text: i.label, href: i.href }, { text: child.label }] : [{ text: i.label }])];
+  }
+  return [];
 }

@@ -44,28 +44,35 @@ function metrics(c) {
   ];
 }
 
+const open = new Set(), find = document.getElementById('find');
+/** Show only the chapters that contain the words typed in the search box. */
+function filter() { const q = find.value.trim().toLowerCase(); for (const d of app.querySelectorAll('details[data-find]')) d.hidden = !!q && !q.split(/\s+/).every((w) => d.dataset.find.includes(w)); }
+find.addEventListener('input', filter);
 function render(data) {
   app.replaceChildren();
   if (data.editionDependent.length) app.append(h('div', { class: 'warn' }, `Edition-dependent topics to check against a real textbook: ${data.editionDependent.join('; ')}.`));
   for (const c of data.chapters) {
     const unverified = c.sourceStatus !== 'verified';
-    app.append(
-      h('h2', {}, `${c.board} Class ${c.class} ${c.subject}: ${c.title}`),
+    const made = c.items.filter((i) => i.location).length, stale = c.items.filter((i) => i.state === 'stale').length;
+    const box = h('details', { open: data.chapters.length === 1 || open.has(c.manifestId), ontoggle: () => (box.open ? open.add(c.manifestId) : open.delete(c.manifestId)) },
+      h('summary', {}, `Class ${c.class} ${c.subject}: ${c.title}`, h('span', { class: 'muted' }, `${c.board} · ${made} of ${c.items.length} made${stale ? ` · ${stale} stale` : ''}${unverified ? ' · unverified source' : ''}`)),
       h('div', { class: 'warn' }, unverified ? `UNVERIFIED reference (${c.sourceStatus}, manifest ${c.status}). ${c.note} This is not official NCERT alignment.` : c.note),
       ...(c.errors.length ? [h('div', { class: 'warn err' }, `Manifest problems: ${c.errors.join('; ')}`)] : []),
       h('p', { class: 'muted' }, `Output folder: ${c.location}/ (git-ignored; hand the files over yourself). `, dl(c, null, 'chapter.json', 'Download chapter.json')),
       h('div', { class: 'scroll' }, h('table', {}, h('thead', {}, h('tr', {}, ['#', 'Item', 'Kind', 'Status', 'Length', 'Saved', 'Action'].map((t) => h('th', { scope: 'col' }, t)))),
         h('tbody', {}, c.items.map((item, i) => h('tr', {},
-          h('td', {}, String(i + 1)), h('td', {}, h('b', {}, item.title ?? item.id), h('br'), h('span', { class: 'muted' }, item.id)),
+          h('td', {}, String(i + 1)), h('td', {}, item.title ?? item.id, h('br'), h('span', { class: 'id' }, item.id)),
           h('td', {}, item.kind), h('td', {}, h('span', { class: `tag ${item.state}` }, item.state), item.draftKnowledge ? h('span', { class: 'muted' }, ' draft knowledge') : null),
-          h('td', {}, secs(item.durationTicks)), h('td', {}, item.location ? [h('span', { class: 'muted' }, item.location), h('br'), dl(c, item, 'lesson.ves', 'lesson.ves'), ' ', dl(c, item, 'manifest.json', 'manifest')] : '—'),
-          h('td', {}, h('button', { class: 'main', onclick: () => createOrResume(c, item) }, item.state === 'planned' ? 'Create' : 'Resume / redo'),
-            item.state === 'compiled' || item.state === 'reviewed' ? [' ', h('button', { onclick: async () => { await api('/api/curriculum/mark', { manifestId: c.manifestId, itemId: item.id, review: item.state === 'reviewed' ? 'unreviewed' : 'reviewed' }); load(); } }, item.state === 'reviewed' ? 'Unmark review' : 'I reviewed this')] : null)))))),
-      ...metrics(c));
+          h('td', {}, secs(item.durationTicks)), h('td', { title: item.location ?? '' }, item.location ? [dl(c, item, 'lesson.ves', 'lesson.ves'), ' ', dl(c, item, 'manifest.json', 'manifest')] : '—'),
+          h('td', {}, h('div', { class: 'act' }, h('button', { onclick: () => createOrResume(c, item) }, item.state === 'planned' ? 'Create' : 'Resume / redo'),
+            item.state === 'compiled' || item.state === 'reviewed' ? [' ', h('button', { onclick: async () => { await api('/api/curriculum/mark', { manifestId: c.manifestId, itemId: item.id, review: item.state === 'reviewed' ? 'unreviewed' : 'reviewed' }); load(); } }, item.state === 'reviewed' ? 'Unmark review' : 'I reviewed this')] : null))))))),
+      h('details', {}, h('summary', {}, 'Counts for this chapter'), ...metrics(c).slice(1)));
+    box.dataset.find = `${c.board} class ${c.class} ${c.subject} ${c.title} ${c.items.map((i) => `${i.id} ${i.title ?? ''}`).join(' ')}`.toLowerCase();
+    app.append(box);
   }
   app.append(h('h2', {}, 'Sources'), h('ul', {}, data.sources.map((s) => h('li', {}, `${s.sourceId}: ${s.publisher} ${s.title}${s.edition ? ` (${s.edition})` : ' (edition unverified)'} — review status: ${s.reviewStatus}`))),
     h('p', { class: 'muted' }, `Reusable knowledge records held: ${data.knowledgeCount} (all draft until a person approves them in the Intelligence workspace).`));
-  statusEl.textContent = 'Ready.'; statusEl.className = 'muted';
+  statusEl.textContent = `${data.chapters.length} chapter(s).`; statusEl.className = 'muted'; filter();
 }
 async function load() { try { render(await api('/api/curriculum')); } catch (e) { statusEl.textContent = `Could not load: ${e.message}`; statusEl.className = 'err'; } }
 load();

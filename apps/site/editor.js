@@ -185,11 +185,11 @@ export function planStep(ctx) {
   };
   setTimeout(drawStills, 0);
   showProblems();
-  return [h('h1', { style: 'font-size:2rem', text: 'Your scene plan' }), h('p', { class: 'muted', text: `${project.scenes.length} scene(s) · about ${total(project)} s (estimate)` }), status,
+  return [h('h1', { text: 'Your scene plan' }), h('p', { class: 'muted', text: `${project.scenes.length} scene(s) · about ${total(project)} s (estimate)` }), status,
     h('div', { class: 'row' }, h('button', { class: 'btn sm', type: 'button', onclick: drawStills }, 'Redraw pictures'),
       h('button', { class: 'btn sm quiet', type: 'button', onclick: () => ctx.update({ scenes: planStoryboard(ctx.project()) }, { keepUndo: true, redraw: true }) }, 'Start the plan again'), ctx.undoButton()),
     project.scenes.map((scene, i) => h('section', { class: 'section-card scene', 'aria-label': `Scene ${i + 1}` }, frames[i],
-      h('div', {}, h('h2', { style: 'font-size:1.1rem', text: `Scene ${i + 1}` }), sceneFields(ctx, scene, stale),
+      h('div', {}, h('h2', { text: `Scene ${i + 1}` }), sceneFields(ctx, scene, stale),
         ctx.textField(`v-${scene.id}`, 'Visual note (for you and your AI tool)', scene.visualNote, PROJECT_LIMITS.text, (v) => ctx.update({ scenes: ctx.project().scenes.map((s) => (s.id === scene.id ? { ...s, visualNote: v } : s)) })),
         sceneOps(ctx, i, project.scenes.length, scene)))),
     problems, assistant(ctx),
@@ -311,7 +311,7 @@ function layerPanel(ctx, scene, patch) {
     };
     const hidden = h('input', { type: 'checkbox', id: `l-${role}-hide`, checked: now().hidden });
     hidden.addEventListener('change', () => set({ hidden: hidden.checked }));
-    return [h('h3', { style: 'font-size:1rem', text: label }), h('div', { class: 'row' }, number('dx', 'Right %', -50, 50), number('dy', 'Down %', -50, 50), number('scale', 'Size %', 30, 200), h('label', {}, hidden, ' Hide'))];
+    return [h('h3', { text: label }), h('div', { class: 'row' }, number('dx', 'Right %', -50, 50), number('dy', 'Down %', -50, 50), number('scale', 'Size %', 30, 200), h('label', {}, hidden, ' Hide'))];
   });
   return h('details', { class: 'adv' }, h('summary', { text: 'Move, resize or hide layers' }), rows);
 }
@@ -371,7 +371,7 @@ export function editStep(ctx) {
   };
   const motion = scene.layers.find((l) => l.motion !== 'none')?.motion ?? '';
   const drawn = project.themeId !== 'whiteboard' && !scene.data;
-  const inspector = h('div', { class: 'panel' }, h('h2', { style: 'font-size:1.2rem', text: `Scene ${index + 1} of ${project.scenes.length}` }),
+  const inspector = h('div', { class: 'panel' }, h('h2', { text: `Scene ${index + 1} of ${project.scenes.length}` }),
     sceneFields(ctx, scene, preview.stale),
     select('block', 'Scene layout', [['', 'Automatic'], ...blocksFor(project.themeId).map(([id, b]) => [id, b.label])], BLOCKS[scene.block]?.themes.includes(project.themeId) ? scene.block : '', (v) => useBlock(v, false)),
     scene.block && scene.block !== 'evidence' && project.scenes.length > 1 ? h('button', { class: 'btn sm', type: 'button', id: 'block-all', onclick: () => useBlock(scene.block, true) }, `Apply this layout to all ${project.scenes.filter((s) => !s.data).length} picture scenes`) : null,
@@ -394,7 +394,7 @@ export function editStep(ctx) {
       thumbs[i], h('span', { text: `${i + 1}. ${s.onScreenText || sceneText(ctx.project(), s).trim().slice(0, 30)}` })))));
   const made = built.get(project.id);
   if (made) thumbs.forEach((t, i) => t.replaceChildren(still(made.thumbs[i], '', project)));
-  return [h('h1', { style: 'font-size:2rem', text: 'Edit video' }), h('div', { class: 'editor' }, h('div', {}, preview.node, list), inspector),
+  return [h('h1', { text: 'Edit video' }), h('div', { class: 'editor' }, h('div', {}, preview.node, list), inspector),
     h('div', { class: 'actions' }, h('a', { class: 'btn', href: ctx.url(project.id, 3), text: 'Back' }), h('button', { class: 'btn primary', type: 'button', onclick: () => ctx.go(ctx.url(project.id, 5)) }, 'Get video'))];
 }
 

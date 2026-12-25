@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { createPage } from '../../../lessons/catalog/cf035-page.mjs';
 import { CATEGORIES, findTemplate } from '../registry.mjs';
-import { menuFor } from '../workspace.mjs';
+import { navFor } from '../workspace.mjs';
 import { MACHINE_STARTERS, PURPOSE_CARDS, soundOf, startersFor } from '../purposes.mjs';
 
 describe('Create UX V1 purposes', () => {
@@ -42,7 +42,7 @@ describe('Directed Create page inside the Console', () => {
 });
 
 describe('Workspace menu by role (display only; the server authorises every request)', () => {
-  const names = (roles) => menuFor(roles).map((i) => i[0]);
+  const names = (roles) => navFor(roles).flatMap((g) => g.items.map((i) => i.label));
   it('shows no Team or Dev entries without a role, and fails closed on bad input', () => {
     for (const r of [[], ['public'], undefined, null, 'owner']) {
       expect(names(r)).not.toContain('Improve Vession'); expect(names(r)).not.toContain('Advanced tools'); expect(names(r)).toContain('My videos');

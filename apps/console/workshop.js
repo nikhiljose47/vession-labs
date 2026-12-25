@@ -45,7 +45,7 @@ async function route() {
   $('who').textContent = me.actor && me.roles.some((r) => r !== 'public') ? `${me.actor} (${me.roles.join(', ')})` : 'No identity with a Workshop role';
   $('nav-review').hidden = !has('owner', 'reviewer'); $('adv').hidden = !has('owner');
   const [view, ...rest] = (window.location.hash.slice(1) || 'explore').split('/');
-  for (const a of document.querySelectorAll('nav a')) { if (a.getAttribute('href') === `#${view}`) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); }
+  for (const a of document.querySelectorAll('.wrap nav a')) { if (a.getAttribute('href') === `#${view}`) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); }
   const v = $('view'); v.replaceChildren(h('p', { className: 'muted', textContent: 'Loading…' }));
   try {
     if (!me.roles.some((r) => r !== 'public')) { v.replaceChildren(h('p', { textContent: 'Choose an identity that has a Workshop role to continue.' })); return; }

@@ -189,5 +189,5 @@ export function viewShots({ announce }) {
   draw();
   if (state.production) preview();
   announce('3D shots', { focus: false });
-  return root;
+  return h('div', { class: 'page' }, root);
 }

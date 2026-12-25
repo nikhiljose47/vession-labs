@@ -1,0 +1,70 @@
+/* global document, window, fetch, location */
+// The one workspace shell: compact header, breadcrumbs and grouped sidebar. The site mounts it from app.js; server pages (Curriculum, Workshop,
+// About, Intelligence) opt in with <body data-shell>. If this file cannot load (the standalone review Studio), those pages work without it.
+import { activeNav, crumbsFor, navFor } from './workspace.mjs';
+import { h, mark, svg } from './ui.js';
+
+const NARROW = '(max-width: 900px)', KEY = 'vession.nav.off';
+const narrow = () => window.matchMedia?.(NARROW).matches ?? false;
+const saved = () => { try { return window.localStorage.getItem(KEY) === '1'; } catch { return false; } };
+const save = (off) => { try { window.localStorage.setItem(KEY, off ? '1' : '0'); } catch { /* storage optional */ } };
+
+/** The roles the server reports for this identity. Any failure means no role (fail closed). */
+async function workspaceRoles() {
+  try {
+    const token = document.querySelector('meta[name="vession-api-token"], meta[name="console-token"]')?.getAttribute('content') ?? document.body.dataset.token ?? '';
+    const headers = { 'x-console-token': token };
+    let who = ''; try { who = window.localStorage.getItem('ws-identity') || ''; } catch { /* optional */ }
+    if (who) headers['x-dev-actor'] = `${who}:owner,contributor,reviewer,publisher,evaluator`; // the server roster decides the real roles
+    const r = await fetch('/api/intel/workshop/me', { headers });
+    return r.ok ? ((await r.json()).roles ?? []) : [];
+  } catch { return []; }
+}
+
+let crumbHost = null, navHost = null, roles = [];
+/** Replace the breadcrumb: items are { text, href? }; the last one is the current page. */
+export function setCrumbs(items) {
+  crumbHost?.replaceChildren(h('ol', {}, items.map((it, i) => h('li', {}, it.href && i < items.length - 1 ? h('a', { href: it.href, text: it.text }) : h('span', { 'aria-current': i === items.length - 1 ? 'page' : false, text: it.text })))));
+}
+function drawNav() {
+  if (!navHost) return;
+  const at = activeNav(location.pathname, location.search);
+  const link = (i, current, cls) => h('a', { href: i.href, class: cls, 'aria-current': current ? 'page' : false, text: i.label });
+  navHost.replaceChildren(...navFor(roles).map((g, n) => h('div', {}, h('h2', { id: `vs-g${n}`, text: g.group }),
+    h('ul', { 'aria-labelledby': `vs-g${n}` }, g.items.map((i) => {
+      const here = i.href === at.href, kids = here && i.children;
+      return h('li', {}, link(i, here && !kids, kids ? 'vs-open' : false), kids ? h('ul', { 'aria-label': `${i.label} sections` }, kids.map((c) => h('li', {}, link(c, c.href === at.child)))) : null);
+    })))));
+}
+/** Call after every in-page navigation: marks the current entry, resets the breadcrumb and closes the small-screen drawer. */
+export function updateNav() { drawNav(); setCrumbs(crumbsFor(location.pathname, location.search)); drawer(false); }
+
+let toggle = null;
+function drawer(open, focus = false) {
+  document.body.classList.toggle('nav-open', open);
+  if (narrow()) toggle?.setAttribute('aria-expanded', String(open));
+  if (focus) (open ? navHost.querySelector('a[aria-current]') ?? navHost.querySelector('a') : toggle)?.focus();
+}
+function sync() { toggle.setAttribute('aria-expanded', String(narrow() ? document.body.classList.contains('nav-open') : !document.body.classList.contains('nav-off'))); }
+
+/** Build the shell. `header` is an existing <header> to fill, or null to add one at the top of the page. */
+export function mountShell(header = null) {
+  const head = header ?? h('header', {});
+  head.className = 'vs-head';
+  crumbHost = h('nav', { class: 'vs-crumbs', 'aria-label': 'Breadcrumb' });
+  navHost = h('nav', { class: 'vs-nav', id: 'vs-nav', 'aria-label': 'Workspace' });
+  toggle = h('button', { class: 'vs-toggle', type: 'button', 'aria-label': 'Menu', 'aria-controls': 'vs-nav', onclick: () => {
+    if (narrow()) return drawer(!document.body.classList.contains('nav-open'), true);
+    save(document.body.classList.toggle('nav-off')); sync();
+  } }, svg([['path', { d: 'M3 5h14M3 10h14M3 15h14' }]], { viewBox: '0 0 20 20', sw: '1.6' }));
+  head.replaceChildren(toggle, h('a', { class: 'vs-brand', href: '/', 'aria-label': 'Vession home' }, mark(), 'Vession'), crumbHost);
+  if (!header) { const skip = document.querySelector('.skip'); if (skip) skip.after(head); else document.body.prepend(head); }
+  head.after(navHost, h('div', { class: 'vs-shade', onclick: () => drawer(false, true) }));
+  document.body.classList.add('has-nav'); document.body.classList.toggle('nav-off', saved());
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && document.body.classList.contains('nav-open')) drawer(false, true); });
+  navHost.addEventListener('click', (e) => { if (e.target.closest('a')) drawer(false); });
+  window.matchMedia?.(NARROW).addEventListener?.('change', () => { drawer(false); sync(); });
+  updateNav(); sync();
+  workspaceRoles().then((r) => { roles = r; drawNav(); });
+}
+if (document.body?.hasAttribute('data-shell')) mountShell();

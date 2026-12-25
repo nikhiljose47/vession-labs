@@ -2,28 +2,19 @@
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Vession Intelligence Studio (local developer mode)</title>
 <style>
-body{font:15px/1.5 system-ui,sans-serif;margin:0;color:#14213d;background:#f4f8ff}
-header{background:#1d4ed8;color:#fff;padding:10px 16px}
-.warn{background:#fff3cd;color:#664d03;padding:8px 16px;border-bottom:1px solid #e0c36a}
-main{display:grid;gap:16px;padding:16px;grid-template-columns:repeat(auto-fill,minmax(min(440px,100%),1fr))}
-section{background:#fff;border:1px solid #c9d8f5;border-radius:8px;padding:12px}
-label{display:block;margin:8px 0 2px;font-weight:600}
-input,select,textarea,button{font:inherit;padding:6px;max-width:100%;box-sizing:border-box}
-input,select,textarea{width:100%}
-button{cursor:pointer;margin:4px 4px 0 0}
-:focus-visible{outline:3px solid #f59e0b;outline-offset:2px}
-.err{color:#b00020}.ok{color:#146c2e}pre{white-space:pre-wrap;word-break:break-word;background:#f0f4fb;padding:8px;border-radius:6px}
-table{border-collapse:collapse;width:100%}td,th{border-bottom:1px solid #e3eaf8;padding:4px;text-align:left;vertical-align:top;overflow-wrap:break-word}#dssum{overflow-wrap:anywhere}
-section{min-width:0;overflow-x:auto}h3{margin-bottom:4px}
-[hidden]{display:none!important}
+/*__THEME__*/
+body>h1,body>.warn{margin:12px 20px 0!important}
+main{display:grid;gap:10px;padding:10px 20px 40px;grid-template-columns:repeat(auto-fill,minmax(min(420px,100%),1fr))}
+section{background:var(--v-panel);border:1px solid var(--v-line);border-radius:var(--v-radius);padding:10px 12px;min-width:0;overflow-x:auto}section h2:first-child{margin-top:0}
+.v-page :is(input:not([type=checkbox]):not([type=radio]),select,textarea){width:100%}button{margin:4px 4px 0 0}td{vertical-align:top!important;overflow-wrap:break-word}#dssum{overflow-wrap:anywhere}
 </style></head>
-<body data-token="__TOKEN__" data-header="__HEADER__">
-<header><h1 style="margin:0;font-size:1.2rem">Intelligence Studio</h1></header>
+<body class="v-page" data-shell data-token="__TOKEN__" data-header="__HEADER__">
+<h1>Intelligence Studio</h1>
 <div class="warn" role="note"><strong>Local developer mode.</strong> There is no authentication: the identity below is a development convenience, not access control. Storage is a temporary local file. Nothing is deployed or sent to any provider.</div>
 <main>
 <section aria-labelledby="h-today" style="grid-column:1/-1"><h2 id="h-today">Today</h2>
 <p id="hm-store" role="status"></p>
-<p><button id="hm-next" type="button" style="font-weight:700;font-size:1.1rem">Next contribution</button> <span id="hm-nexttext" role="status">Loading…</span></p>
+<p><button id="hm-next" type="button" style="font-weight:600">Next contribution</button> <span id="hm-nexttext" role="status">Loading…</span></p>
 <p id="hm-counts"></p>
 <table><thead><tr><th>Family</th><th>Records</th><th>Missing</th><th>Add</th></tr></thead><tbody id="hm-fam"></tbody></table>
 <h3>My queue</h3><div id="hm-queue"></div>
@@ -267,4 +258,4 @@ section{min-width:0;overflow-x:auto}h3{margin-bottom:4px}
 <label for="gmockreply">Mock reply (mock only)</label><textarea id="gmockreply" rows="2"></textarea>
 <button id="grun" type="button">Run provider path</button><pre id="grunout">Not run.</pre></details></section>
 </main>
-<script src="/intelligence.js"></script></body></html>
+<script src="/intelligence.js"></script><script type="module" src="/apps/site/nav.js"></script></body></html>

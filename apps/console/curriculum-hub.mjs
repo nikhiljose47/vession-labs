@@ -39,7 +39,8 @@ export function overview(root) {
       const stale = !!have && meta.planDigest !== planDigest(m, item, index), intel = have ? readJson(join(dir, 'lesson.intel.json'), null) : null;
       if (have && intel && !stale) records.push(intel);
       const state = !have ? 'planned' : stale ? 'stale' : meta.review === 'released' ? 'released' : meta.review === 'reviewed' ? 'reviewed' : 'compiled';
-      return { ...item, prev: items[i - 1]?.id ?? null, next: items[i + 1]?.id ?? null, state, review: meta?.review ?? 'unreviewed', durationTicks: meta?.durationTicks ?? null, compiledSha: meta?.compiledSha ?? null, savedAt: meta?.savedAt ?? null,
+      const assets = have ? readJson(join(dir, 'manifest.json'), null)?.assets : null; // asset kind 2 is recorded audio; null means the manifest could not be read
+      return { ...item, recordedAudio: Array.isArray(assets) ? assets.some((a) => a?.kind === 2) : null, prev: items[i - 1]?.id ?? null, next: items[i + 1]?.id ?? null, state, review: meta?.review ?? 'unreviewed', durationTicks: meta?.durationTicks ?? null, compiledSha: meta?.compiledSha ?? null, savedAt: meta?.savedAt ?? null,
         location: have ? relative(root, dir).split(sep).join('/') : null, optionalExamples: meta?.optionalExamples ?? 0, interactive: !!intel?.interaction?.functional, draftKnowledge: (intel?.knowledgeUsed ?? []).some((k) => k.reviewState === 'draft') };
     });
     const reviewed = rows.filter((r) => r.state === 'reviewed' || r.state === 'released').length;

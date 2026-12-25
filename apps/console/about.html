@@ -5,13 +5,14 @@
     <meta name="viewport" content="width=device-width,initial-scale=1">
     <meta name="console-token" content="__CONSOLE_TOKEN__">
     <title>About Vession</title>
+    <link rel="stylesheet" href="/apps/site/theme.css">
     <link rel="stylesheet" href="/apps/console/about.css">
+    <script type="module" src="/apps/site/nav.js"></script>
   </head>
-  <body>
+  <body data-shell>
     <a class="skip" href="#main">Skip to content</a>
-    <header class="top">
+    <div class="top">
       <div class="wrap top-row">
-        <a class="back" href="/">&larr; Vession home</a>
         <nav aria-label="On this page">
           <ul>
             <li><a href="#see">See it</a></li>
@@ -28,7 +29,7 @@
           </ul>
         </nav>
       </div>
-    </header>
+    </div>
 
     <main id="main" class="wrap">
       <!-- 1. Hero -->
@@ -323,6 +324,9 @@
 
         <h3>Timeline</h3>
         <ol class="timeline">
+          <li><details open><summary><time datetime="2026-12-25">2026-12-25</time> Compact workspace, grouped navigation and Teacher Studio pages (implemented, experimental)</summary>
+            <p><strong>Implemented.</strong> The workspace has one grey, compact look, a sidebar in four groups (Create, Teaching, Tools, Other) that can be collapsed, and a breadcrumb. Curriculum is in the menu, its chapters fold, and it can be searched. Teacher Studio (<code>/create/bulk</code>) has Collections, Batches, Library, Audio and Exports. The Library lists the saved Curriculum lessons with search, filters and selection; one lesson at a time can be previewed, opened for editing or saved as a file. Lessons and the player look the same as before (ADR 0149).</p>
+            <p><strong>Limits and NOT RUN.</strong> New batch, Import content, Regenerate, Make variants, Change theme, Add audio, Export and Approve are shown disabled with the reason: they are not built here. Checked in headless desktop Chrome at widths from 320 to 1366 px. Touch devices, screen readers and other browsers are NOT RUN. Nothing was approved or deployed.</p></details></li>
           <li><details open><summary><time datetime="2026-12-25">2026-12-25</time> Player 0.12: reasons for each wrong option, hints, saved progress, learning events, revision screen, branding (implemented, experimental)</summary>
             <p>A question can now explain the mistake behind each wrong option, offer up to three hints, carry a difficulty and ids, and point to the moment that teaches it (<em>Explain again</em>). The lesson ends with a revision screen: questions answered, right first time, concepts to revise, missed questions to retry without replaying the lesson, and the next lesson if the host gives one. Hosts can receive learning events, save progress in the browser or their own store, and set an accent colour, font and logo. Answer sounds are optional and off. If a call or unplugged headphones stop the recording, the lesson now pauses too. Older lessons play as before and compile to the same bytes (ADR 0148).</p>
             <p>Limits: no server or sign-in ships with the player; the curriculum semantic replies do not carry the new question fields yet; touch was emulated in desktop Chrome. Real phones, screen readers and other browsers were not run.</p></details></li>

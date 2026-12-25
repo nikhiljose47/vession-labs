@@ -345,7 +345,7 @@ export function viewExplain({ announce, go }) {
       if (f.size > 8_000_000) { sStatus.replaceChildren(bar('That file is larger than 8 MB.', 'bad')); return; }
       try { sReply.value = await f.text(); d.scenarioReply = sReply.value; save(); await acceptScenarios(); } catch (e) { sStatus.replaceChildren(bar(`Could not read the file: ${e.message}`, 'bad')); }
     });
-    enhanceBox.append(h('section', { 'aria-labelledby': 'ex4' }, h('h2', { id: 'ex4', style: 'font-size:1.05rem;margin:14px 0 6px', text: v4 ? '3. Optional examples (not required)' : '4. Optional scenarios' }),
+    enhanceBox.append(h('section', { 'aria-labelledby': 'ex4' }, h('h2', { id: 'ex4', style: 'margin:14px 0 6px', text: v4 ? '3. Optional examples (not required)' : '4. Optional scenarios' }),
       h('p', { class: 'small', text: 'The lesson above is complete on its own. Optional scenarios add a button during a step that opens a short example in the same player; the student can close it and carry on from the same moment.' }),
       steps === 0 ? bar('No step can host an example (each needs about 3 seconds without a question). Finish without examples.', 'warn')
         : h('div', {}, h('div', { class: 'row', style: 'gap:8px;flex-wrap:wrap' }, h('button', { class: 'btn primary', type: 'button', onclick: prepareScenarios }, 'Prepare optional scenario instructions'),
@@ -428,7 +428,7 @@ export function viewExplain({ announce, go }) {
   ] : [];
 
   step2.append(
-    h('section', { 'aria-labelledby': 'ex2' }, h('h2', { id: 'ex2', style: 'font-size:1.05rem;margin:14px 0 6px', text: v4 ? '1. Create using your AI tool' : '2. Get the lesson from your AI' }),
+    h('section', { 'aria-labelledby': 'ex2' }, h('h2', { id: 'ex2', style: 'margin:14px 0 6px', text: v4 ? '1. Create using your AI tool' : '2. Get the lesson from your AI' }),
       ...(v4 ? [h('ol', { class: 'small tf-how' }, h('li', { text: 'Copy the instructions.' }), h('li', { text: 'Paste them into the AI tool you use, outside Vession.' }), h('li', { text: 'Bring its whole reply back here: paste it or upload the .json file. Vession then checks it and shows a preview.' })), h('p', { class: 'small', text: 'Vession does not write the lesson in this version. If the reply is accepted, it is your AI tool’s lesson that Vession checked.' })] : []),
       h('div', { class: 'row', style: 'gap:8px' }, h('button', { class: 'btn primary', type: 'button', onclick: prepare }, v4 ? 'Copy instructions' : format ? 'Prepare AI instructions' : 'Copy instructions'), promptNote), promptOut,
       h('div', { class: 'row', style: 'gap:8px;margin-top:8px' }, fileInput,
@@ -436,20 +436,20 @@ export function viewExplain({ announce, go }) {
         h('button', { class: 'btn sm', type: 'button', onclick: fromClipboard }, 'Paste from clipboard'),
         h('button', { class: 'btn sm quiet', type: 'button', onclick: accept }, 'Check now')),
       h('label', { for: 'ex-reply', class: 'small', text: 'The AI’s reply (JSON)' }), reply, status),
-    h('section', { 'aria-labelledby': 'ex3' }, h('h2', { id: 'ex3', style: 'font-size:1.05rem;margin:14px 0 6px', text: v4 ? '2. Your main lesson' : '3. Preview' }), result), enhanceBox);
+    h('section', { 'aria-labelledby': 'ex3' }, h('h2', { id: 'ex3', style: 'margin:14px 0 6px', text: v4 ? '2. Your main lesson' : '3. Preview' }), result), enhanceBox);
   syncGate();
   if (v4 && resumed && d.reply?.trim()) setTimeout(accept, 0);
 
   return h('div', { class: 'page' }, h('div', { class: 'wrap', style: 'max-width:820px' },
     ...(v4 ? [h('p', {}, h('a', { class: 'tf-link', href: '/create/explanation/teacher?step=review', text: 'Back' })),
-      h('h1', { style: 'font-size:1.6rem;margin-bottom:4px', text: 'Create your lesson' }),
+      h('h1', { style: 'margin-bottom:4px', text: 'Create your lesson' }),
       h('dl', { class: 'tf-review', 'aria-label': 'Your choices' }, summaryRows(v4draft, { characters: characterChoices(), resolved: v4res.resolved }).map((r) => h('div', { class: 'tf-review-row' }, h('dt', { text: r.label }), h('dd', { text: r.value }),
         h('a', { class: 'tf-link', href: `/create/explanation/teacher?step=${r.step}&return=review`, 'aria-label': `Change ${r.label}`, text: 'Change' })))),
       h('p', { class: 'small', text: 'Changing a choice makes the instructions new. A reply written for the old instructions is not accepted.' })] : [
-    h('h1', { style: 'font-size:1.6rem;margin-bottom:4px', text: format ? (card?.title ?? 'Teach') : 'Quick Explanation' }),
+    h('h1', { style: 'margin-bottom:4px', text: format ? (card?.title ?? 'Teach') : 'Quick Explanation' }),
     h('p', { class: 'small' }, format ? `${variant?.label ?? format.title}. ` : 'Explain a topic, solve a problem or make an interactive lesson. One request to your own AI, one reply back; Vession sends nothing.', ...(format ? [h('a', { href: '/create/explanation/teacher', text: 'Change card' })] : [])),
     ...(format ? [choiceRow()] : []),
-    h('section', { 'aria-labelledby': 'ex1' }, h('h2', { id: 'ex1', style: 'font-size:1.05rem;margin:14px 0 6px', text: format ? '1. What are you teaching?' : '1. What would you like to explain?' }),
+    h('section', { 'aria-labelledby': 'ex1' }, h('h2', { id: 'ex1', style: 'margin:14px 0 6px', text: format ? '1. What are you teaching?' : '1. What would you like to explain?' }),
       field('ex-brief', 'Your topic or problem (plain text or maths; kept exactly as typed)', briefEl),
       h('div', { class: 'row', style: 'align-items:flex-end;gap:12px' }, h('div', { style: 'flex:1;min-width:200px' }, field('ex-aud', 'Audience or class (optional)', audience)), ...(format ? [] : [h('div', {}, field('ex-min', 'Length', minutes))])),
       ...teacherSettings)]),

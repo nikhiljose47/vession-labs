@@ -198,7 +198,7 @@ export function savedTemplates(ctx) {
         h('button', { class: 'btn sm', type: 'button', onclick: () => { file.value = ''; result.replaceChildren(); } }, 'Cancel'))));
   });
   const rows = templates.list();
-  return h('section', { class: 'section-card', 'aria-labelledby': 'saved-templates' }, h('h2', { id: 'saved-templates', style: 'font-size:1.2rem', text: 'Use a saved template' }),
+  return h('section', { class: 'section-card', 'aria-labelledby': 'saved-templates' }, h('h2', { id: 'saved-templates', text: 'Use a saved template' }),
     rows.length ? h('ul', { class: 'drafts' }, rows.map((t) => {
       let armed = false;
       return h('li', {}, h('div', {}, h('strong', { text: t.title }), h('div', { class: 'small muted', text: `${findTemplate(t.templateId).displayName} · ${findLook(t.themeId)?.displayName ?? t.themeId} · version ${t.version}. Reuses the look and layout, not the old story.` })),

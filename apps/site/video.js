@@ -78,7 +78,7 @@ export function videoStep(ctx) {
 
   const purposeOf = PURPOSE_CARDS.find((p) => p.templateId === project.templateId);
   const changesHref = () => (purposeOf ? `/create/${purposeOf.id}?id=${encodeURIComponent(project.id)}&stage=4` : ctx.url(project.id, 4));
-  const heading = h('h1', { style: 'font-size:2rem', text: 'Your video' });
+  const heading = h('h1', { text: 'Your video' });
   const idle = () => {
     const last = memory[project.id];
     const current = last?.file && last.revision === ctx.project().revision;

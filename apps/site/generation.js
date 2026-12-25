@@ -24,7 +24,7 @@ export async function api(path, body) {
     try { message = (await response.json()).error ?? message; } catch { /* not JSON */ }
     throw new Error(message);
   }
-  return path.startsWith('/api/output') || path.startsWith('/api/bundle') || path.startsWith('/api/image-asset') || path.startsWith('/api/surface/') || path.startsWith('/api/video') ? response.arrayBuffer() : response.json();
+  return path.startsWith('/api/output') || path.startsWith('/api/bundle') || path.startsWith('/api/image-asset') || path.startsWith('/api/surface/') || path.startsWith('/api/video') || path.startsWith('/api/curriculum/file') ? response.arrayBuffer() : response.json();
 }
 
 async function job(action, ref) {

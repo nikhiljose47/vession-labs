@@ -2,33 +2,16 @@
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Vession Workshop</title>
 <style>
-body{font:16px/1.55 system-ui,sans-serif;margin:0;color:#16181d;background:#fff}
-.wrap{max-width:1120px;margin:0 auto;padding:16px 20px 48px}
-header{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between;border-bottom:1px solid #e4e7ee;padding-bottom:10px}
-h1{font-size:1.4rem;margin:0}h2{font-size:1.2rem;margin:24px 0 8px}h3{font-size:1rem;margin:0 0 4px}
-nav{display:flex;flex-wrap:wrap;gap:4px}nav a{padding:6px 12px;border-radius:8px;text-decoration:none;color:#16181d}nav a[aria-current=page]{background:#eef3ff;color:#1d4ed8;font-weight:600}
-a{color:#1d4ed8}.muted{color:#5f6673;font-size:.9rem}
-input,select,textarea,button{font:inherit;padding:8px 10px;border:1px solid #cfd4dd;border-radius:8px;background:#fff;color:inherit;box-sizing:border-box;max-width:100%}
-textarea{width:100%}label{display:block;margin:10px 0 4px;font-weight:600}
-button{cursor:pointer}button.main{background:#1d4ed8;border-color:#1d4ed8;color:#fff}button[disabled]{opacity:.5;cursor:not-allowed}
-button[aria-pressed=true]{border-color:#1d4ed8;background:#eef3ff}
-:focus-visible{outline:3px solid #f59e0b;outline-offset:2px}
-.bar{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0;align-items:center}.bar input[type=search]{flex:1;min-width:200px}
-.grid{display:grid;gap:14px;grid-template-columns:repeat(auto-fill,minmax(min(250px,100%),1fr))}
-.card{border:1px solid #e4e7ee;border-radius:12px;padding:12px 14px;display:flex;flex-direction:column;gap:6px}
-.tag{display:inline-block;border:1px solid #cfd4dd;border-radius:99px;padding:0 10px;font-size:.8rem;margin-right:6px}
-.pair{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(min(420px,100%),1fr))}.pair video,.pair img,.demo video{width:100%;background:#000;border-radius:8px}
-.cols{display:grid;gap:0 28px;grid-template-columns:repeat(auto-fit,minmax(min(320px,100%),1fr))}
-ul{padding-left:20px;margin:6px 0}li{margin-bottom:4px}
-.box{border:1px solid #e4e7ee;border-radius:12px;padding:16px;margin-top:12px}
-pre{white-space:pre-wrap;word-break:break-word;background:#f5f7fa;padding:12px;border-radius:8px;font-size:.85rem}
-details{margin-top:12px}summary{cursor:pointer;font-weight:600}
-.steps{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0 4px;padding:0;list-style:none}.steps li{padding:4px 10px;border-radius:99px;border:1px solid #cfd4dd;font-size:.85rem}.steps li[aria-current=step]{background:#1d4ed8;color:#fff;border-color:#1d4ed8}
-table{border-collapse:collapse;width:100%;font-size:.9rem}td,th{border-bottom:1px solid #e4e7ee;padding:6px 8px;text-align:left;vertical-align:top}
-.err{color:#b00020}.ok{color:#146c2e}.warn{background:#fff7e6;border:1px solid #f5c26b;border-radius:8px;padding:8px 12px;font-size:.9rem}[hidden]{display:none!important}
+/*__THEME__*/
+.wrap nav{display:flex;flex-wrap:wrap;gap:2px}.wrap nav a{padding:5px 10px;border-radius:var(--v-radius);text-decoration:none}.wrap nav a:hover{background:var(--v-side)}.wrap nav a[aria-current=page]{background:var(--v-selected);font-weight:600}
+.bar{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0;align-items:center}.bar input[type=search]{flex:1;min-width:200px;max-width:420px}
+.pair{display:grid;gap:10px;grid-template-columns:repeat(auto-fit,minmax(min(420px,100%),1fr))}.pair video,.pair img,.demo video{width:100%;background:#000;border-radius:var(--v-radius)}
+.cols{display:grid;gap:0 20px;grid-template-columns:repeat(auto-fit,minmax(min(320px,100%),1fr))}
+ul{padding-left:18px;margin:4px 0}li{margin-bottom:2px}details{margin-top:8px}
+.steps{display:flex;flex-wrap:wrap;gap:4px;margin:6px 0 4px;padding:0;list-style:none}.steps li{padding:2px 10px;border-radius:4px;border:1px solid var(--v-line);font-size:12px}.steps li[aria-current=step]{background:var(--v-selected);font-weight:600}
 </style></head>
 <script type="importmap">__IMPORTMAP__</script>
-<body data-token="__TOKEN__" data-header="__HEADER__">
+<body class="v-page" data-shell data-token="__TOKEN__" data-header="__HEADER__">
 <div class="wrap">
 <header>
   <h1>Workshop</h1>
@@ -39,4 +22,5 @@ table{border-collapse:collapse;width:100%;font-size:.9rem}td,th{border-bottom:1p
 <p id="status" role="status" aria-live="polite" class="muted"></p>
 <main id="view" tabindex="-1"></main>
 </div>
+<script type="module" src="/apps/site/nav.js"></script>
 <script src="/workshop.js"></script></body></html>

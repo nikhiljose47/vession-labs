@@ -92,7 +92,7 @@ function page({ go, announce, project: initial, step }) {
     const made = rows.map((r) => ({ ...r, ex: loadRecord(r.project.id).exported })).filter((r) => r.ex?.file);
     if (!made.length) return null;
     const get = async (file) => { const bytes = await api(`/api/video?name=${encodeURIComponent(file)}`); return new Blob([bytes], { type: 'video/mp4' }); };
-    return h('section', { 'aria-labelledby': 'created' }, h('h2', { id: 'created', style: 'font-size:1.2rem', text: 'Your created videos' }),
+    return h('section', { 'aria-labelledby': 'created' }, h('h2', { id: 'created', text: 'Your created videos' }),
       h('ul', { class: 'drafts' }, made.map(({ project: p, updatedAt, ex }) => {
         const slot = h('div', { class: 'player-host' }), note = h('p', { class: 'small', role: 'status' });
         const watch = async () => { try { const v = h('video', { controls: '', src: URL.createObjectURL(await get(ex.file)), 'aria-label': `Video: ${titleOf(p)}` }); v.style.maxWidth = '100%'; slot.replaceChildren(v); } catch (e) { note.textContent = `This video is no longer here. Make it again. (${e.message})`; } };
@@ -105,7 +105,7 @@ function page({ go, announce, project: initial, step }) {
   function savedDrafts() {
     const rows = store.list();
     if (project || rows.length === 0) return null;
-    return h('div', {}, createdVideos(rows), h('section', { 'aria-labelledby': 'resume' }, h('h2', { id: 'resume', style: 'font-size:1.2rem', text: 'Continue a draft on this device' }),
+    return h('div', {}, createdVideos(rows), h('section', { 'aria-labelledby': 'resume' }, h('h2', { id: 'resume', text: 'Continue a draft on this device' }),
       h('ul', { class: 'drafts' }, rows.map(({ project: p, updatedAt }) => {
         let armed = false;
         return h('li', {}, h('div', {}, h('strong', { text: titleOf(p) }), h('div', { class: 'small muted', text: `${findTemplate(p.templateId).displayName} · ${new Date(updatedAt).toLocaleString()}` })),
@@ -158,7 +158,7 @@ function page({ go, announce, project: initial, step }) {
     const sources = () => textField('sources', needsSources ? 'Sources and confirmed facts' : 'Sources and facts (optional)', project.sources, PROJECT_LIMITS.sources, (v) => { update({ sources: v }); showMissing(); }, { area: true, hint: 'Nothing is fetched from links.' });
     const detail = (key, label) => textField(`d-${key}`, label, project.details[key], PROJECT_LIMITS.text, (v) => update({ details: { ...project.details, [key]: v } }));
 
-    const out = [savedDrafts(), project ? null : savedTemplates(context()), project?.templateRef ? h('p', { class: 'note', text: `Using the template “${project.templateRef.title}”. Add your own script; nothing from the earlier video is copied.` }) : null, h('h1', { style: 'font-size:2rem', text: 'What video do you want to make?' }),
+    const out = [savedDrafts(), project ? null : savedTemplates(context()), project?.templateRef ? h('p', { class: 'note', text: `Using the template “${project.templateRef.title}”. Add your own script; nothing from the earlier video is copied.` }) : null, h('h1', { text: 'What video do you want to make?' }),
       radios('I am making it as', 'purpose', PURPOSES.map((p) => ({ id: p.id, label: p.label, hint: p.examples })), purpose, pickPurpose),
       h('p', { class: 'small' }, 'Not sure? ', h('a', { href: '/create', text: 'Browse every template' }), '.'),
       purpose ? radios('Goal', 'goal', templatesFor(purpose).map((t) => ({ id: t.id, label: t.displayName, hint: t.description })), project?.templateId, choose) : null];
@@ -200,7 +200,7 @@ function page({ go, announce, project: initial, step }) {
     const accent = h('input', { type: 'color', id: 'accent', value: sel.tokens.accent.toLowerCase() });
     accent.addEventListener('change', () => update({ overrides: { ...project.overrides, accent: accent.value } }, { redraw: true, keepUndo: true }));
     const target = project.minutes * 60_000; const reading = readingMs(project);
-    return [h('h1', { style: 'font-size:2rem', text: 'Choose a look' }),
+    return [h('h1', { text: 'Choose a look' }),
       h('p', {}, h('strong', { text: `${sel.theme.displayName}${sel.theme.id === recommended ? ' (recommended)' : ''}. ` }), sel.theme.why),
       lookPicker(context()),
       looks.length > 1 ? h('button', { class: 'btn sm', id: 'change-look', type: 'button', 'aria-expanded': String(showLooks), onclick: () => { showLooks = !showLooks; draw(); } }, 'Change look') : null,

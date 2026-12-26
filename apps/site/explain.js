@@ -15,6 +15,7 @@ import { baseDigestOf, eligibleAnchors, mergeScenarios, scenarioBrief, scenarioR
 import { makeZip } from './zip.mjs';
 import { COACH_ART } from './coach-art.mjs';
 import { FLOW_VERSION } from './coach-flow.mjs';
+import { MAX_MINUTES, MINUTE_CHOICES } from './coach-timing.mjs';
 import { resolveTeaching } from './teaching-policy.mjs';
 import { lowerOfferReply } from './teacher.mjs';
 import { semanticOffersBrief } from './semantic.mjs';
@@ -128,7 +129,7 @@ export function viewExplain({ announce, go }) {
   };
 
   const field = (id, label, control, hint) => [h('label', { for: id, text: label }), control, hint ? h('p', { class: 'hint', text: hint }) : null];
-  const minutes = h('select', { id: 'ex-min' }, [1, 2, 3, 4, 5, 6, 8, 10, 12, 15].map((m) => h('option', { value: String(m), text: `${m} minute${m > 1 ? 's' : ''}` })));
+  const minutes = h('select', { id: 'ex-min' }, MINUTE_CHOICES.map((m) => h('option', { value: String(m), text: `${m} minute${m > 1 ? 's' : ''}` })));
   minutes.value = String(d.minutes);
   const changed = () => { save(); promptOut.hidden = true; invalidate(); };
   const check = (id, label, on, set, after) => { const c = h('input', { type: 'checkbox', id, checked: on }); c.addEventListener('change', () => { set(c.checked); changed(); after?.(); }); return h('label', { class: 'row small', for: id, style: 'gap:6px;align-items:center' }, c, label); };
@@ -139,9 +140,9 @@ export function viewExplain({ announce, go }) {
       return h('label', { class: 'small coach-choice' }, r, preview ?? '', ` ${label}`);
     })));
   const customBox = h('div', { class: 'row small', style: 'gap:8px;align-items:center;margin-top:6px', hidden: '' });
-  const minIn = h('input', { type: 'number', id: 'ex-dmin', min: '0', max: '15', step: '1', value: String(d.durMin), 'aria-label': 'Minutes', style: 'width:5em' });
+  const minIn = h('input', { type: 'number', id: 'ex-dmin', min: '0', max: String(MAX_MINUTES), step: '1', value: String(d.durMin), 'aria-label': 'Minutes', style: 'width:5em' });
   const secIn = h('input', { type: 'number', id: 'ex-dsec', min: '0', max: '59', step: '5', value: String(d.durSec), 'aria-label': 'Seconds', style: 'width:5em' });
-  customBox.append(minIn, ' min ', secIn, ' s', h('span', { class: 'muted', text: ' (1 file holds at most 15 minutes; it must be long enough to read)' }));
+  customBox.append(minIn, ' min ', secIn, ' s', h('span', { class: 'muted', text: ` (1 file holds at most ${MAX_MINUTES} minutes; it must be long enough to read)` }));
   const syncDur = () => { customBox.hidden = d.durMode !== 'custom'; };
   [minIn, secIn].forEach((el) => el.addEventListener('input', () => { d.durMin = Number(minIn.value) || 0; d.durSec = Number(secIn.value) || 0; changed(); }));
   syncDur();

@@ -55,7 +55,7 @@ write `job.json` hold `job.lock`, so only one process works on a job at a time.
 
 **Decomposition:** one topic is one lesson unless it declares `sessions`; `revision: true` appends one revision lesson per
 chapter. `kinds` (prerequisites, foundation, definitions, visual, derivation, worked-example, misconceptions, interactive,
-exam-application, revision) shape the brief, not the code. `targetMinutes` is 1–15 (the lesson cap is 15 minutes).
+exam-application, revision) shape the brief, not the code. `targetMinutes` is 1–25 (the lesson cap is 25 minutes).
 
 ## Briefs stay current without losing your edits
 Each brief records a hash of the lesson's effective configuration (title, objectives, kinds, profiles, language, duration,

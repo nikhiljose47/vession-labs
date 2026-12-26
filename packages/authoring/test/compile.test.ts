@@ -168,7 +168,7 @@ describe('diagnostics are JSON pointers into the source', () => {
 
   it('never emits bytes when there is an error', () => {
     const s = starter();
-    s.scenes[0]!.durationTicks = 9001;
+    s.scenes[0]!.durationTicks = 15_001;
     const r = compile(s);
     expect(errorsOf(r).length).toBeGreaterThan(0);
     expect(r.bytes).toBeUndefined();

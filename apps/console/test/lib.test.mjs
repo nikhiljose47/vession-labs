@@ -99,7 +99,7 @@ describe('buildIntake', () => {
     expect(parsed.intake?.objectives).toEqual(["A 'quoted' goal"]);
   });
   it.each([
-    [{ lessonId: '../x' }, 'slug'], [{ classLevel: 13 }, 'Class'], [{ seconds: 5 }, 'Length'], [{ seconds: 901 }, 'Length'],
+    [{ lessonId: '../x' }, 'slug'], [{ classLevel: 13 }, 'Class'], [{ seconds: 5 }, 'Length'], [{ seconds: 1501 }, 'Length'],
     [{ locale: 'not a tag' }, 'Language'], [{ assessmentCount: 99 }, 'Questions'], [{ subject: '' }, 'required'],
     [{ objectives: '  \n ' }, 'objective'],
   ])('refuses %j', (patch, why) => { expect(buildIntake({ ...form, ...patch }).error).toContain(why); });

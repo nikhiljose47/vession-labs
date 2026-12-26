@@ -137,8 +137,8 @@ teeth collide. Turning speeds follow the tooth counts exactly: the driven gear t
 ## Limits
 
 Source at most 256 KiB (262,144 bytes); a line at most 16 KiB; JSON nested at most 12 deep; at most 64 scenes; at most 256 objects
-per scene and 2,048 in the lesson; at most 512 tracks and 128 labels per scene; a lesson at most **900 seconds** (the format's
-timeline holds 9,000 ticks; this is tighter than the 1,200 s of the source contract). Numbers must be finite and are checked again
+per scene and 2,048 in the lesson; at most 512 tracks and 128 labels per scene; a lesson at most **1,200 seconds** (the
+source contract; the format itself holds 1,500 s). Numbers must be finite and are checked again
 by the protocol validator after conversion; the diagnostics name the line.
 
 ## What VSI/1 cannot say

@@ -92,7 +92,7 @@ export function buildIntake(brief) {
   const classLevel = Number(brief.classLevel);
   if (!Number.isInteger(classLevel) || classLevel < 1 || classLevel > 12) return { error: 'Class must be a whole number from 1 to 12.' };
   const seconds = Number(brief.seconds);
-  if (!Number.isInteger(seconds) || seconds < 10 || seconds > 900) return { error: 'Length must be 10 to 900 seconds.' };
+  if (!Number.isInteger(seconds) || seconds < 10 || seconds > 1500) return { error: 'Length must be 10 to 1500 seconds.' };
   const assessmentCount = Number(brief.assessmentCount ?? 3);
   if (!Number.isInteger(assessmentCount) || assessmentCount < 0 || assessmentCount > 20) return { error: 'Questions must be 0 to 20.' };
   const subject = oneLine(brief.subject, 100);

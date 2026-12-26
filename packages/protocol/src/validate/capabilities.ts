@@ -1,6 +1,7 @@
 import { MANDATORY_CAPABILITIES } from '../capabilities.js';
 import type { CborValue } from '../cbor.js';
 import type { IrLesson } from '../ir.js';
+import { LIMITS } from '../limits.js';
 import { AnimProperty, AssetKind, CLOTH2_MIME, InteractionFlag, InteractionMode, KTX2_MIMES, PARTICLES2_MIME, MESHOPT_MIMES, ObjectType, SimTemplate } from '../objects.js';
 import { Op } from '../opcodes.js';
 import { SpatialGenerator, SpatialTrackOp } from '../spatial.js';
@@ -29,6 +30,7 @@ export function deriveCapabilities(lesson: IrLesson): string[] {
   // ADR 0048 (circuit playback): derived from actual template use, so an older runtime refuses it.
   if (lesson.simulations.some((sim) => sim.templateId === SimTemplate.CIRCUIT_DC)) caps.add('circuit1');
   if (lesson.simulations.some((sim) => sim.templateId === SimTemplate.BEAM_STATICS)) caps.add('statics1');
+  if (lesson.metadata.durationTicks > LIMITS.longMainTicks) caps.add('longlesson1');
   if (lesson.questions.length > 0) caps.add('assessment');
   for (const a of lesson.assets) {
     if (a.kind === AssetKind.IMAGE) caps.add('images');

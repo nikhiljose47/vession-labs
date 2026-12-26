@@ -3,8 +3,8 @@
   "rule": "quoted-name-reference-v2",
   "disclaimer": "Name references only. Not proof a test ran, passed or exercises the capability; a person reviews the listed files.",
   "summary": {
-    "total": 58,
-    "referenced": 33,
+    "total": 59,
+    "referenced": 34,
     "unreferenced": [
       "audio-tts",
       "solids2",
@@ -630,6 +630,15 @@
       "mandatory": false,
       "status": "unreferenced",
       "tests": [],
+      "fixtures": []
+    },
+    {
+      "capability": "longlesson1",
+      "mandatory": false,
+      "status": "referenced",
+      "tests": [
+        "packages/protocol/test/validate.test.ts"
+      ],
       "fixtures": []
     }
   ]

@@ -999,7 +999,7 @@ function revealInvalid() {
     return;
   }
   const minutes = Number($('spatial-minutes').value);
-  if (!(minutes >= 1 && minutes <= 15)) { $('spatial-minutes').setAttribute('aria-invalid', 'true'); $('spatial-minutes').focus(); }
+  if (!(minutes >= 1 && minutes <= 25)) { $('spatial-minutes').setAttribute('aria-invalid', 'true'); $('spatial-minutes').focus(); }
 }
 $('settings-toggle').onclick = () => setSettings($('composer-settings').hidden);
 $('requirements-link').onclick = () => {
@@ -1080,7 +1080,7 @@ $('spatial-prompt').addEventListener('click', async () => {
     const minutes = Number(brief.minutes);
     if (!brief.topic.trim()) throw new Error('Describe the lesson first.');
     // The review request needs only the subject; the other two stages need the whole brief.
-    if (stage !== 'REVIEW' && (brief.points.length < 6 || brief.points.length > 10 || brief.points.some(p => p.length > 500) || !Number.isFinite(minutes) || minutes < 1 || minutes > 15)) throw new Error('Enter a topic, 6–10 points of at most 500 characters, and 1–15 minutes.');
+    if (stage !== 'REVIEW' && (brief.points.length < 6 || brief.points.length > 10 || brief.points.some(p => p.length > 500) || !Number.isFinite(minutes) || minutes < 1 || minutes > 25)) throw new Error('Enter a topic, 6–10 points of at most 500 characters, and 1–15 minutes.');
     if (stage === 'REVISE' && $('spatial-source').value.trim() === '') throw new Error('Paste the VSI/1 source to revise into the box below first.');
     const result = mode === 'PURE_3D' ? await api('/api/spatial-prompt', {
       ...brief, variant: stage,
@@ -1533,7 +1533,7 @@ function kitSlug() { return (kitSubject()?.name ?? 'general').toLowerCase().repl
 
 function kitBrief() {
   const subject = kitSubject();
-  const minutes = Math.max(1, Math.min(15, Number($('canon-minutes').value) || 6));
+  const minutes = Math.max(1, Math.min(25, Number($('canon-minutes').value) || 6));
   const topic = $('kit-topic').value.trim() || subject?.topic || '[state the exact concept]';
   const level = $('canon-grade').value.trim() || '[class or experience level]';
   const extra = $('kit-extra').value.trim();

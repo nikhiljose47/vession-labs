@@ -46,7 +46,7 @@ describe('ADR 0102 live particles', () => {
     expect(r.groupsAt(40)).toEqual([]);
   });
   it('is not part of a plan unless the lesson declares it', () => {
-    const empty = { scenes: [], simulations: [], questions: [], narration: [], assets: [] as { id: number; kind: number }[] };
+    const empty = { metadata: { durationTicks: 0 }, scenes: [], simulations: [], questions: [], narration: [], assets: [] as { id: number; kind: number }[] };
     expect(planRuntime(empty as never).modules).not.toContain('particles');
     expect(planRuntime({ ...empty, assets: [{ id: 1, kind: 7 }] } as never).modules).toContain('particles');
   });

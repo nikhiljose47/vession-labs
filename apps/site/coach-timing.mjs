@@ -3,7 +3,8 @@
 // Order (see teacher.mjs prepareCoachLesson): parseEnvelope -> planTiming -> remapLesson -> attention -> coach layer -> lintCoach -> existing validate/compile.
 
 export const TICKS_PER_SECOND = 10; // docs/external-authoring/authoring-reference.md: 1 tick = 100 ms
-export const MAX_MAIN_TICKS = 9000, MAX_BRANCH_TICKS = 1800;
+/** The most one lesson file holds: 25 minutes (LIMITS.maxMainTicks, ADR 0153; a test keeps them equal). */
+export const MAX_MAIN_TICKS = 15_000, MAX_MINUTES = MAX_MAIN_TICKS / 600, MINUTE_CHOICES = Object.freeze([1, 2, 3, 4, 5, 6, 8, 10, 12, 15, 20, 25]), MAX_BRANCH_TICKS = 1800;
 export const POSES = Object.freeze(['explaining', 'pointing', 'thinking', 'questioning', 'celebrating']);
 export const MODES = Object.freeze(['coach', 'board', 'observe', 'answer']);
 // Product heuristics, NOT validated human reading-speed claims. Holds are in ticks (100 ms): text / new calculation or diagram.

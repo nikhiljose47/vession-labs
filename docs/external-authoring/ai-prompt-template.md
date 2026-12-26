@@ -90,8 +90,8 @@ template in [`lessons/templates/`](../../lessons/templates/README.md).
 Paste this after the contract when the brief is Class 9 or 10 Maths or Science. It adds teaching requirements only; it does not add a
 capability. Everything must still be expressible in the contract above.
 
-> **Mode.** The brief states one of: *concept lesson*, *chapter notes*, *problem solving*, or *combined*. Divide anything over 15 minutes
-> into divisions of at most 15 minutes each (the format caps a lesson at 9000 ticks). Use only the supplied chapter/edition text. If it
+> **Mode.** The brief states one of: *concept lesson*, *chapter notes*, *problem solving*, or *combined*. Divide anything over 25 minutes
+> into divisions of at most 25 minutes each (the format caps a lesson at 15000 ticks). Use only the supplied chapter/edition text. If it
 > is missing, label every example **illustrative**, list the gap under `risks`, and never invent chapter, exercise or page numbers.
 >
 > **Concept lesson.** Open with a learning question. Then, one idea at a time: show, point/label, explain, demonstrate, check. Clear the

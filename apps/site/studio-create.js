@@ -3,6 +3,7 @@
 // plan, then either take the prompts to any AI and import the replies, or start the local AI tool. Every rule lives on the server side (apps/console/studio-hub.mjs)
 // and in bulk.mjs; this file only shows it.
 import { audienceLabel } from '@vession/protocol';
+import { MINUTE_CHOICES } from './coach-timing.mjs';
 import { INTAKE_LIMITS, MAX_VARIANTS, PROFILES, TYPES, VISUAL_LABEL, audienceOf, profileOfLabel, typeChoices, typeOf } from './bulk.mjs';
 import { api } from './generation.js';
 import { action, choicePicker, dialog, empty, exportDialog, field, plural, popup, preview, put, saveBytes, select, table, th } from './studio-ui.js';
@@ -97,7 +98,7 @@ export async function viewCreate(say) {
   // ---- settings and plan --------------------------------------------------------------------------------------------------------------------
   function choiceFields(c, set) {
     return [field('Type', select(TYPE_OPTIONS, typeOf(c), (v) => { const t = typeChoices(v) ?? {}; set('card', t.card ?? ''); set('approach', t.approach ?? ''); })), ...choicePicker(c),
-      field('Activities', select([['', 'On (usual)'], ['off', 'Off']], c.interactive === false ? 'off' : '', (v) => set('interactive', v === 'off' ? false : ''))), field('Length', select([['', 'Automatic'], ...[1, 2, 3, 4, 5, 6, 8, 10, 12, 15].map((m) => [m, `${m} min`])], c.minutes, (v) => set('minutes', v ? Number(v) : '')))];
+      field('Activities', select([['', 'On (usual)'], ['off', 'Off']], c.interactive === false ? 'off' : '', (v) => set('interactive', v === 'off' ? false : ''))), field('Length', select([['', 'Automatic'], ...MINUTE_CHOICES.map((m) => [m, `${m} min`])], c.minutes, (v) => set('minutes', v ? Number(v) : '')))];
   }
   const setter = (c) => (k, v) => { if (v === '') delete c[k]; else c[k] = v; };
   function drawSetup() {

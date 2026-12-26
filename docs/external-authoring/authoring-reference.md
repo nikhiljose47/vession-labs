@@ -38,7 +38,7 @@ it alone. It is safe to paste whole into a prompt.
 | Thing | Rule |
 |---|---|
 | Time | 1 tick = 100 ms. Ticks are integers. Authoring ticks are **absolute within their scene** (scene tick 0 = scene start). The encoder converts them to delta times. |
-| Lesson duration | Sum of the `durationTicks` of the scenes named in `main`. Maximum 9000 ticks (15 min). A branch scene is capped at 1800 ticks. |
+| Lesson duration | Sum of the `durationTicks` of the scenes named in `main`. Maximum 15000 ticks (25 min). A lesson over 9000 ticks (15 min) needs a player with `longlesson1` (added by the compiler). A branch scene is capped at 1800 ticks. |
 | Event time | `0 <= tick < durationTicks` of its scene. Events must be listed in non-decreasing tick order; events sharing a tick run in listed order. |
 | Coordinates | Integer logical units inside the scene's `view` box, origin top-left, **y increases downward**. Range ±32768. |
 | Angles | Tenths of a degree (900 = 90°), positive clockwise on screen. |
@@ -466,7 +466,7 @@ the lesson must still teach with the sound off.
 
 ## 12. Limits and known limitations
 
-Hard caps (exceeding one is a compile error): main ≤ 9000 ticks, branch ≤ 1800; ≤ 100 scenes;
+Hard caps (exceeding one is a compile error): main ≤ 15000 ticks, branch ≤ 1800; ≤ 100 scenes;
 ≤ 50 000 events; ≤ 2000 live objects per scene; ≤ 4096 path commands; ≤ 100 000 points;
 nesting depth ≤ 16; ≤ 10 000 strings, each ≤ 16 384 bytes; ≤ 200 questions; ≤ 50 simulations with
 ≤ 32 variables and ≤ 128 bindings each; ≤ 128 assets; canonical lesson ≤ 2 MB.

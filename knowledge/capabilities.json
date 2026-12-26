@@ -62,7 +62,8 @@
     "cloth2",
     "particles2",
     "physics1",
-    "branchoffer1"
+    "branchoffer1",
+    "longlesson1"
   ],
   "mandatory": [
     "core2d",

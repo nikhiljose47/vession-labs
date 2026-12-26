@@ -630,7 +630,7 @@ $('spatial-prompt').addEventListener('click', async () => {
     const brief = spatialBrief();
     const mode = $('visual-mode').value;
     const minutes = Number(brief.minutes);
-    if (!brief.topic.trim() || brief.points.length < 6 || brief.points.length > 10 || brief.points.some(p => p.length > 500) || !Number.isFinite(minutes) || minutes < 1 || minutes > 15) throw new Error('Enter a topic, 6–10 points of at most 500 characters, and 1–15 minutes.');
+    if (!brief.topic.trim() || brief.points.length < 6 || brief.points.length > 10 || brief.points.some(p => p.length > 500) || !Number.isFinite(minutes) || minutes < 1 || minutes > 25) throw new Error('Enter a topic, 6–10 points of at most 500 characters, and 1–15 minutes.');
     const normalTheme = brief.theme !== 'AUTO' ? brief.theme : ['CHILD_U8', 'CHILD_8_12'].includes(brief.audience) ? 'CLASSROOM' : 'WHITEBOARD';
     const result = mode === 'PURE_3D' ? await api('/api/spatial-prompt', brief) : await api('/api/authoring-prompt', {
       title: brief.title, grade: brief.audience, locale: brief.locale, minutes,
@@ -1054,7 +1054,7 @@ function kitSlug() { return (kitSubject()?.name ?? 'general').toLowerCase().repl
 
 function kitBrief() {
   const subject = kitSubject();
-  const minutes = Math.max(1, Math.min(15, Number($('canon-minutes').value) || 6));
+  const minutes = Math.max(1, Math.min(25, Number($('canon-minutes').value) || 6));
   const topic = $('kit-topic').value.trim() || subject?.topic || '[state the exact concept]';
   const level = $('canon-grade').value.trim() || '[class or experience level]';
   const extra = $('kit-extra').value.trim();

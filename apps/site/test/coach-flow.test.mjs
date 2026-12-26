@@ -2,6 +2,9 @@
 import { cwd } from 'node:process';
 import { describe, expect, it } from 'vitest';
 import { compile } from '@vession/authoring';
+import { decodeLessonStrict } from '@vession/codec';
+import { LIMITS } from '@vession/protocol';
+import { MAX_MAIN_TICKS } from '../coach-timing.mjs';
 import { FLOW_VERSION, addEntrances, holdBoard } from '../coach-flow.mjs';
 import { ASPECTS, TEACHER_FORMATS, boundsOf, prepareCoachLesson, refreshCards, teacherBrief, teacherExample } from '../teacher.mjs';
 import { eligibleAnchors } from '../scenario.mjs';
@@ -14,6 +17,12 @@ import { newProject } from '../project.mjs';
 import { PURPOSE_CARDS } from '../purposes.mjs';
 
 const make = (format, o = {}, mutate) => { const s = { aspect: 'wide', character: 'teacher', style: 'coloured', ...o }, env = teacherExample(format, { ...s, requestId: 'rq-t' }); mutate?.(env); return prepareCoachLesson(env, { ...s, requestId: 'rq-t', flow: o.flow === undefined ? FLOW_VERSION : o.flow }); };
+/** The same two scenes `n` times, with their own ids: enough real content for a long lesson. */
+const repeat = (n) => (env) => {
+  const { scenes, narration, main } = env.lesson, teaching = env.teaching, c = globalThis.structuredClone, k = (id, i) => `${id}-r${i}`, all = Array.from({ length: n }, (_, i) => i);
+  env.lesson.scenes = all.flatMap((i) => scenes.map((s) => ({ ...c(s), id: k(s.id, i), events: s.events.map((e) => (e.op === 'NARRATE' ? { ...e, cue: k(e.cue, i) } : c(e))) }))); env.lesson.main = all.flatMap((i) => main.map((id) => k(id, i)));
+  env.lesson.narration = all.flatMap((i) => narration.map((x) => ({ ...x, id: k(x.id, i), scene: k(x.scene, i) }))); env.teaching = all.flatMap((i) => teaching.map((t) => ({ ...c(t), sceneIndex: t.sceneIndex + i * scenes.length, beats: t.beats.map((b) => ({ ...c(b), ...(b.cueId ? { cueId: k(b.cueId, i) } : {}) })) })));
+};
 const adds = (scene, prefix) => scene.events.filter((e) => e.op === 'ADD' && e.id.startsWith(prefix));
 const errorsOf = (lesson) => compile(JSON.stringify(lesson)).diagnostics.filter((d) => d.severity === 'error');
 
@@ -34,6 +43,11 @@ describe('opening, headings, changes and closing', () => {
   it('counts the cards in a custom length, and offers no example on them', () => {
     const auto = make('chapter'), seconds = Math.ceil(auto.requiredTicks / 10) + 10, r = make('chapter', { duration: { mode: 'custom', seconds } }); expect(r.ok).toBe(true); expect(r.mainTicks).toBe(seconds * 10);
     expect(eligibleAnchors(r).map((a) => a.sceneId)).toEqual(['section', 'check']);
+  });
+  it('holds a lesson of 25 minutes and refuses a longer one, at the same limit as the format', () => {
+    expect(MAX_MAIN_TICKS).toBe(LIMITS.maxMainTicks); const twelve = make('chapter', {}, repeat(12)); expect(twelve.errors).toEqual([]); expect(twelve.mainTicks).toBeGreaterThan(9000);
+    const built = compile(JSON.stringify(twelve.lesson)); expect(built.diagnostics.filter((d) => d.severity === 'error')).toEqual([]); expect(decodeLessonStrict(built.bytes).metadata.requiredCapabilities).toContain('longlesson1');
+    expect(make('chapter', {}, repeat(20)).errors.join()).toMatch(/at most 25 min/);
   });
   it('an earlier request gives exactly the lesson it gave before', () => { const r = make('chapter', { flow: null }); expect(r.lesson.main).toEqual(['section', 'check']); expect(JSON.stringify(r.lesson)).not.toMatch(/vc-(opening|closing|head|next|veil)/); });
   it('writes the cards again after an edit without moving any timing', () => {

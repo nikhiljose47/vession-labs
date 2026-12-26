@@ -228,7 +228,7 @@ need later phases and are NOT RUN.
 `validateLesson()` never throws; it returns every independent problem with a path such as
 `/scenes/0/events/3/fields/4/2`. It checks, per spec 02 §3–§8:
 
-- **Structure and limits** — scene order and durations, the 9,000-tick main cap, 1,800-tick
+- **Structure and limits** — scene order and durations, the 15,000-tick main cap, 1,800-tick
   branches, event/object/point/string/asset caps, field counts per opcode.
 - **Objects** — unique never-reused IDs, group-only parents, nesting depth, geometry for all
   16 object types, deleted-object references, recursive delete, region-aware `CLEAR` scopes.

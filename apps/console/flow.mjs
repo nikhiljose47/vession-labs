@@ -10,7 +10,7 @@ const OUTPUTS = ['interactive', 'mp4', 'both'];
 const DEPTHS = ['overview', 'standard', 'deep'];
 const NARRATION = ['none', 'script'];
 export const VISUAL_KINDS = ['diagram', 'illustration', 'model', 'animation', 'simulation', 'table', 'formula', 'text', 'image'];
-const LIMITS = { planChars: 100_000, sections: 20, subsections: 12, visuals: 8, list: 12, durationSec: 900, beats: 12, beatLines: 10 };
+const LIMITS = { planChars: 100_000, sections: 20, subsections: 12, visuals: 8, list: 12, durationSec: 1500, beats: 12, beatLines: 10 };
 
 /** C01: what the lesson is for. Non-instructional content is never forced into a teaching layout. */
 export const PURPOSES = ['instructional', 'non-instructional'];
@@ -64,7 +64,7 @@ export function normalizeBrief(input) {
   const locale = line(b.locale, 20) || 'en-IN';
   if (!/^[A-Za-z]{2,3}(-[A-Za-z0-9]{2,8})*$/.test(locale)) return { error: 'Language must be a tag such as en-IN.' };
   const durationSec = Number(b.durationSec || 180);
-  if (!Number.isInteger(durationSec) || durationSec < 10 || durationSec > LIMITS.durationSec) return { error: 'Duration must be 10 to 900 seconds.' };
+  if (!Number.isInteger(durationSec) || durationSec < 10 || durationSec > LIMITS.durationSec) return { error: 'Duration must be 10 to 1500 seconds.' };
   const classLevel = Number(b.classLevel || cat.classLevel);
   if (!Number.isInteger(classLevel) || classLevel < 1 || classLevel > 12) return { error: 'Class level must be 1 to 12.' };
   const slug = title.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 56).replace(/-+$/, '');

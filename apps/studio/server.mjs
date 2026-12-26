@@ -197,7 +197,7 @@ function recordFeedback(input) {
   if (typeof input !== 'object' || input === null || Array.isArray(input)) return { error: 'feedback must be an object' };
   const record = {
     lessonId: short(input.lessonId, 100), lessonRevision: Number.isSafeInteger(input.lessonRevision) && input.lessonRevision > 0 ? input.lessonRevision : null,
-    scene: short(input.scene, 100), tick: Number.isSafeInteger(input.tick) && input.tick >= 0 && input.tick <= 9000 ? input.tick : null,
+    scene: short(input.scene, 100), tick: Number.isSafeInteger(input.tick) && input.tick >= 0 && input.tick <= 15000 ? input.tick : null,
     object: input.object === null ? null : short(input.object, 100), device: short(input.device, 40),
     category: CATEGORIES.includes(input.category) ? input.category : null, severity: SEVERITIES.includes(input.severity) ? input.severity : null,
     observed: short(input.observed, 2000), expected: short(input.expected, 2000),

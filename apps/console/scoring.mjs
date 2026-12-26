@@ -306,7 +306,7 @@ function buildPqs(def, ctx) {
         const gap = registry.gaps?.find((g) => g.capability === u.capability);
         diag(`unsupported.${u.capability}`, { severity: 'warning', simpleMessage: `The brief seems to ask for "${u.capability}", which this engine cannot do yet.`, why: gap ? `${gap.status}: ${gap.why}` : 'Not listed as implemented.', hint: 'Ask for a simpler alternative that Vession can show, for example a question with choices.', action: { type: 'focus-field', field: 'canon-objectives' }, evidenceIds: [], impact: d.weight, engineGap: true });
       }
-      if (conflict) diag('conflict', { severity: 'warning', simpleMessage: 'The length and the number of objectives do not fit together.', why: Number(brief.minutes) > 15 ? 'A lesson can be at most 15 minutes.' : 'Too many objectives for the time given leaves no room to explain each one.', hint: 'Shorten the list of objectives or make the lesson longer (up to 15 minutes).', action: { type: 'focus-field', field: 'canon-minutes' }, evidenceIds: [], impact: d.weight });
+      if (conflict) diag('conflict', { severity: 'warning', simpleMessage: 'The length and the number of objectives do not fit together.', why: Number(brief.minutes) > 25 ? 'A lesson can be at most 25 minutes.' : 'Too many objectives for the time given leaves no room to explain each one.', hint: 'Shorten the list of objectives or make the lesson longer (up to 25 minutes).', action: { type: 'focus-field', field: 'canon-minutes' }, evidenceIds: [], impact: d.weight });
     } else if (d.id === 'pqs.output') {
       add('output format described', has('## Authoring contract') || has('native source'), 'inherited');
       add('worked example included', has('## Example native source'), 'inherited');

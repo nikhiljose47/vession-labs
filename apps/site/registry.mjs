@@ -48,11 +48,11 @@ export const LANGUAGES = Object.freeze([
 
 export const DURATIONS = Object.freeze([
   { id: 0.5, label: '30 seconds' }, { id: 0.75, label: '45 seconds' }, { id: 1, label: '1 minute' }, { id: 2, label: '2 minutes' }, { id: 3, label: '3 minutes' },
-  { id: 5, label: '5 minutes' }, { id: 10, label: '10 minutes' }, { id: 15, label: '15 minutes' },
+  { id: 5, label: '5 minutes' }, { id: 10, label: '10 minutes' }, { id: 15, label: '15 minutes' }, { id: 20, label: '20 minutes' }, { id: 25, label: '25 minutes' },
 ]);
-/** The authoring prompt supports 1–15 minutes (apps/console/quality.mjs); shorter presets round up there and say so. */
+/** The authoring prompt supports 1–25 minutes (apps/console/quality.mjs); shorter presets round up there and say so. */
 export const MIN_PROMPT_MINUTES = 1;
-export const MAX_PROMPT_MINUTES = 15;
+export const MAX_PROMPT_MINUTES = 25;
 
 /**
  * Question families: which extra questions a use case asks. Each answer becomes one labelled requirement in the prompt.

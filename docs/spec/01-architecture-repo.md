@@ -2,7 +2,7 @@
 
 ## 1. Invariants
 
-Build a local creation system and an independently shippable student runtime in the same Git repository. A chapter is divided into one or more Vessions, each with an ordered primary scene playlist of at most 9,000 ticks (15 minutes). Additional optional remediation branches can add time, but primary duration remains bounded. Every rendering action is data, not an executable script. White canvas, black defaults, colour highlights, multiple font sizes, text reflow, math and diagram rendering, local interactions, video-style controls, optional audio and assessment are supported. Avoid lock-in to an AI provider, backend, framework or device.
+Build a local creation system and an independently shippable student runtime in the same Git repository. A chapter is divided into one or more Vessions, each with an ordered primary scene playlist of at most 15,000 ticks (25 minutes; ADR 0153). Additional optional remediation branches can add time, but primary duration remains bounded. Every rendering action is data, not an executable script. White canvas, black defaults, colour highlights, multiple font sizes, text reflow, math and diagram rendering, local interactions, video-style controls, optional audio and assessment are supported. Avoid lock-in to an AI provider, backend, framework or device.
 
 ```text
 chapter brief -> local author/AI -> Vession script -> validate -> optimize

@@ -1,3 +1,4 @@
+import { LIMITS } from '@vession/protocol';
 import type { SourceEvent, SourceLesson, SourceStyle } from './source.js';
 
 /**
@@ -84,7 +85,7 @@ export function convertProposal(value: unknown): ProposalConversion {
   const subject = typeof meta['subject'] === 'string' && meta['subject'].trim() !== '' ? meta['subject'].trim().slice(0, 100) : '';
   if (subject === '') fail('meta.subject is required');
   const durationTicks = meta['durationTicks'];
-  if (!(Number.isInteger(durationTicks) && (durationTicks as number) >= 1 && (durationTicks as number) <= 9000)) fail('meta.durationTicks must be a whole number of ticks from 1 to 9000');
+  if (!(Number.isInteger(durationTicks) && (durationTicks as number) >= 1 && (durationTicks as number) <= LIMITS.maxMainTicks)) fail(`meta.durationTicks must be a whole number of ticks from 1 to ${LIMITS.maxMainTicks}`);
   if (meta['tickMs'] !== undefined && meta['tickMs'] !== 100) fail('meta.tickMs must be 100 (one tick is 0.1 second)');
   const objectives = Array.isArray(meta['objectives']) && meta['objectives'].every((o) => typeof o === 'string' && o.trim() !== '')
     ? (meta['objectives'] as string[]).map((o) => o.trim().slice(0, 300)) : null;
@@ -209,7 +210,7 @@ export function convertProposal(value: unknown): ProposalConversion {
     } else if (op === 'D') {
       const ids = idList(raw[2], at);
       const duration = raw[3];
-      if (!(Number.isInteger(duration) && (duration as number) > 0 && (duration as number) <= 9000) || raw.length !== 4) { fail(`${at} must be [tick, "D", id, durationTicks]`); return; }
+      if (!(Number.isInteger(duration) && (duration as number) > 0 && (duration as number) <= LIMITS.maxMainTicks) || raw.length !== 4) { fail(`${at} must be [tick, "D", id, durationTicks]`); return; }
       if (ids?.length === 1) steps.push({ tick, op, ids, duration: duration as number, text: '', at }); else if (ids) fail(`${at} draws one object at a time`);
     } else if (op === 'T') {
       const ids = idList(raw[2], at);

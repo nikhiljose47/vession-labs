@@ -32,8 +32,8 @@ export const VSI_LIMITS = {
   lineBytes: 16_384,
   jsonDepth: 12,
   scenes: Math.min(64, LIMITS.maxScenes),
-  /** The contract allows 1200 s; the wire's main timeline holds this many 100 ms ticks, which is tighter. */
-  lessonTicks: LIMITS.maxMainTicks,
+  /** The contract allows 1200 s in 100 ms ticks; the wire's main timeline holds more (ADR 0153). */
+  lessonTicks: Math.min(12_000, LIMITS.maxMainTicks),
   titleChars: 200,
   /** Model assets one document may declare (the format allows 128; a lesson rarely needs more than a few). */
   assets: 16,

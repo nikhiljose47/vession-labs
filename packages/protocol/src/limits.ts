@@ -19,7 +19,10 @@ export const LIMITS = {
   maxPhysicsBytes: 65_536,
   maxTotalAssetBytes: 60_000_000,
   maxImagePixels: 16_000_000,
-  maxMainTicks: 9000,
+  /** 25 minutes (ADR 0153). A main playlist over `longMainTicks` needs the `longlesson1` capability, so an older player says it is too old. */
+  maxMainTicks: 15_000,
+  /** 15 minutes: the most a player without `longlesson1` accepts. */
+  longMainTicks: 9000,
   maxBranchTicks: 1800,
   maxScenes: 100,
   maxTotalEvents: 50_000,

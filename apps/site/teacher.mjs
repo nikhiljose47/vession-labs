@@ -44,7 +44,7 @@ export const TEACHER_FORMATS = Object.freeze([
     capabilities: ['Short recall points, one at a time', 'A worked example with highlights', 'Closing summary'] },
   { id: 'chapter', title: 'Complete lesson', card: 'Teach a whole topic or chapter.', interactive: false,
     steps: 'goals, short coherent sections, periodic checks and recaps, a final summary',
-    guide: 'Several scenes, one per section, each with a goal and a recap. Keep to what fits one file (15 minutes at most).',
+    guide: 'Several scenes, one per section, each with a goal and a recap. Keep to what fits one file (25 minutes at most).',
     capabilities: ['Several connected sections', 'The same character and colours throughout', 'Recaps and a closing summary'] },
 ]);
 export const findFormat = (id) => TEACHER_FORMATS.find((f) => f.id === id) ?? null;

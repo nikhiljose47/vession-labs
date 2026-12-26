@@ -1,6 +1,7 @@
 // Teacher Studio bulk creation (experimental): the pure part. It reads a pasted list, CSV or JSON into rows, compares them with a collection, and turns one
 // topic plus the batch settings into the SAME Teacher request, policy and prompt that Quick Teacher builds. No DOM, no network, no clock, no storage.
 // It invents no teaching content: a topic with only a title is kept, but it cannot be generated until the owner adds material or objectives.
+import { MAX_MINUTES } from './coach-timing.mjs';
 import { classLevelOf } from '@vession/protocol';
 import { COACH_ART } from './coach-art.mjs';
 import { audienceOfDraft, emptyDraft, toRequest } from './teacher-flow.mjs';
@@ -71,7 +72,7 @@ function cleanRow(raw, n) {
   if (row.objectives.length > INTAKE_LIMITS.objectives || row.objectives.some((o) => o.length > INTAKE_LIMITS.objective)) row.errors.push(`Use up to ${INTAKE_LIMITS.objectives} objectives of ${INTAKE_LIMITS.objective} characters.`);
   if (contentOf(row).length > LIMITS.content) row.errors.push(`The material is longer than ${LIMITS.content} characters. Split the topic; nothing is cut off for you.`);
   if (str(raw.card)) { const t = typeChoices(str(raw.card).toLowerCase()); if (t) Object.assign(row.choices, t); else row.errors.push(`Type must be one of ${TYPES.map((x) => x.id).join(', ')}.`); }
-  if (str(raw.minutes)) { const m = Number(raw.minutes); if (Number.isFinite(m) && m >= 1 && m <= 15) row.choices.minutes = m; else row.errors.push('Minutes must be from 1 to 15.'); }
+  if (str(raw.minutes)) { const m = Number(raw.minutes); if (Number.isFinite(m) && m >= 1 && m <= MAX_MINUTES) row.choices.minutes = m; else row.errors.push(`Minutes must be from 1 to ${MAX_MINUTES}.`); }
   return row;
 }
 
@@ -148,7 +149,7 @@ export function materialState(t) {
 export const ROSTER = Object.freeze([...Object.keys(COACH_ART), 'none']);
 const CHOICE = Object.freeze({ card: (v) => CARDS.includes(v), approach: (v) => APPROACH_IDS.includes(v), visual: (v) => VISUAL_IDS.includes(v), style: (v) => STYLES.includes(v), character: (v) => ROSTER.includes(v), interactive: (v) => typeof v === 'boolean',
   pace: (v) => ['slow', 'normal', 'fast'].includes(v), detail: (v) => ['less', 'standard', 'more'].includes(v), difficulty: (v) => ['easier', 'standard', 'harder'].includes(v),
-  minutes: (v) => typeof v === 'number' && v >= 1 && v <= 15 });
+  minutes: (v) => typeof v === 'number' && v >= 1 && v <= MAX_MINUTES });
 /** Keep only known, valid choices. An absent choice means "Vession decides", exactly as in Quick Teacher. */
 export const cleanChoices = (c) => Object.fromEntries(Object.entries(c && typeof c === 'object' ? c : {}).filter(([k, v]) => Object.hasOwn(CHOICE, k) && CHOICE[k](v)));
 export function cleanSettings(s) {

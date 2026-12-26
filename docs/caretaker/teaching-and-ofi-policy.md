@@ -14,7 +14,7 @@ or a video without evidence.
   content; never invent a chapter. Use original explanations and visuals.
 - Reveal gradually, keep context, align narration with attention, never reveal an answer before the learner can think.
 - White board, black content, sparing semantic colour; never colour alone for correctness. Respect reduced motion.
-- Each division is at most 15 minutes of automatic playback; learner-paused interaction may extend elapsed time.
+- Each division is at most 25 minutes of automatic playback; learner-paused interaction may extend elapsed time.
 - Text-only, generated and recorded narration all stay supported. No live AI for students.
 
 ## Chapter workflow (existing `create` and `improve` commands; nothing new to run)

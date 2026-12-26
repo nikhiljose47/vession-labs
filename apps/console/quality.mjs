@@ -146,7 +146,7 @@ const coachContract = (text) => text.replace(/Each\s+cue needs a matching `NARRA
 export function buildAuthoringPrompt(root, brief = {}) {
   const b = {
     chapter: clean(brief.chapter, 60_000), grade: clean(brief.grade, 80), objectives: clean(brief.objectives, 3000),
-    locale: clean(brief.locale, 20) || 'en-IN', minutes: num(brief.minutes, 1, 15, 6), feedback: clean(brief.feedback, 4000), plan: clean(brief.plan, PLAN_CHARS),
+    locale: clean(brief.locale, 20) || 'en-IN', minutes: num(brief.minutes, 1, 25, 6), feedback: clean(brief.feedback, 4000), plan: clean(brief.plan, PLAN_CHARS),
     title: clean(brief.title, 200),
   };
   const warnings = [];

@@ -23,10 +23,11 @@ import { TEACHER_VOICES } from '../../tools/build/dist/narration/voices.js';
 import { reviewInteractions } from '../../tools/caretaker/dist/ofi-check.js';
 import { audienceOf, cleanChoices } from '../site/bulk.mjs';
 import { COACH_ART } from '../site/coach-art.mjs';
+import { MAX_MAIN_TICKS } from '../site/coach-timing.mjs';
 import { prepareCoachLesson, readReplyObject, refreshCards } from '../site/teacher.mjs';
 import { makeZip } from '../site/zip.mjs';
 
-const MAX_TICKS = 9000, MAX_BUDGET_INR = 500, MAX_EXPORT_BYTES = 400_000_000;
+const MAX_BUDGET_INR = 500, MAX_EXPORT_BYTES = 400_000_000;
 const b64 = (bytes) => Buffer.from(bytes).toString('base64');
 const clone = (v) => JSON.parse(JSON.stringify(v));
 const at = (o, path) => path.split('.').reduce((v, k) => v?.[k], o);
@@ -91,7 +92,7 @@ export function libraryOps(ctx) {
     let m; try { m = prepareCoachLesson(obj, s); } catch (e) { return { errors: [e.message] }; }
     if (!m.ok) return { errors: m.errors };
     if (m.lesson.metadata.revision !== revision) m.lesson.metadata.revision = revision; // a semantic reply carries no revision of its own
-    return m.mainTicks > MAX_TICKS ? { errors: ['The lesson is longer than 15 minutes.'] } : { errors: [], body: JSON.stringify(m.lesson), reply: JSON.stringify(obj), settings: s, warnings: m.warnings };
+    return m.mainTicks > MAX_MAIN_TICKS ? { errors: [`The lesson is longer than ${MAX_MAIN_TICKS / 600} minutes.`] } : { errors: [], body: JSON.stringify(m.lesson), reply: JSON.stringify(obj), settings: s, warnings: m.warnings };
   }
   /** Compile without saving anything: what the person sees before a change is kept. */
   function trial(next) {

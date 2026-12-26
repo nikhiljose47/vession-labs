@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  hasErrors, LIMITS, Op, validateLesson, deriveCapabilities,
+  CAPABILITIES, PROTOCOL_SUPPORT, checkCompatibility, hasErrors, LIMITS, Op, validateLesson, deriveCapabilities,
   type CborValue, type IrEvent, type IrLesson, type IrScene,
 } from '../src/index.js';
 import {
@@ -30,9 +30,15 @@ describe('scene structure and limits', () => {
     expect(has(one([circle(100, 1)]), /outside scene duration/)).toBe(true);
     expect(has(one([circle(5, 1), circle(4, 2)]), /ordered by tick/)).toBe(true);
   });
+  it('needs longlesson1 for more than 15 minutes, and nothing new up to 15 minutes', () => {
+    expect(deriveCapabilities(lesson([{ id: 1, durationTicks: 9000, events: [init()] }]))).not.toContain('longlesson1');
+    const long = lesson([{ id: 1, durationTicks: 15_000, events: [init()] }]); expect(deriveCapabilities(long)).toContain('longlesson1');
+    expect(has({ ...long, metadata: { ...long.metadata, requiredCapabilities: ['core2d', 'responsive'] } }, /uses longlesson1 but does not declare it/)).toBe(true);
+    expect(checkCompatibility({ major: 1, minor: 0, requiredCapabilities: deriveCapabilities(long) }, { ...PROTOCOL_SUPPORT, capabilities: CAPABILITIES.filter((c) => c !== 'longlesson1') })).toMatchObject({ ok: false, code: 'UNSUPPORTED_CAPABILITY', missing: ['longlesson1'] });
+  });
   it('enforces main duration cap and metadata sum', () => {
-    const big = lesson([{ id: 1, durationTicks: 9001, events: [init()] }]);
-    expect(has(big, /exceeds 9000/)).toBe(true);
+    const big = lesson([{ id: 1, durationTicks: 15_001, events: [init()] }]);
+    expect(has(big, /exceeds 15000/)).toBe(true);
     const l = one([]);
     l.metadata.durationTicks = 5;
     expect(has(l, /durationTicks/)).toBe(true);

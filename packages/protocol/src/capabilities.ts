@@ -32,6 +32,8 @@ export const CAPABILITIES = [
   'physics1',
   // Teacher V3 (ADR 0130): optional student-opened branch offers (opcode OFFER). Derived from content.
   'branchoffer1',
+  // Owner request 2026-12-26 (ADR 0153): a main playlist of more than 15 and at most 25 minutes. Derived from content: metadata.durationTicks.
+  'longlesson1',
 ] as const;
 
 export type Capability = (typeof CAPABILITIES)[number];

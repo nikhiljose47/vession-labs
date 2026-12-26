@@ -17,6 +17,7 @@ import { runLessons } from '../../tools/build/dist/factory/run.js';
 import { writeAtomic } from '../../tools/build/dist/narration/cache.js';
 import { CommandProvider, loadProviderConfig } from '../../tools/caretaker/dist/provider.js';
 import { typeOf, LESSON_STATE, MIX_VERSION, PROFILES, audienceOf, buildRequest, choicesFor, classLevelFor, cleanChoices, cleanSettings, contentOf, draftFor, matchIntake, materialState, parseIntake, profileOfLabel } from '../site/bulk.mjs';
+import { MAX_MAIN_TICKS } from '../site/coach-timing.mjs';
 import { prepareCoachLesson, readReplyObject } from '../site/teacher.mjs';
 import { teachingRecordOf } from '../site/teaching-policy.mjs';
 import { makeZip } from '../site/zip.mjs';
@@ -24,7 +25,7 @@ import { createDraft, overview, readOutput } from './curriculum-hub.mjs';
 import { buildAuthoringPrompt } from './quality.mjs';
 import { libraryOps } from './studio-library.mjs';
 
-const ID = /^[a-z][a-z0-9]{5,23}$/, MAX_REPLY = 4_000_000, MAX_TICKS = 9000, LOCALE = 'en-IN';
+const ID = /^[a-z][a-z0-9]{5,23}$/, MAX_REPLY = 4_000_000, LOCALE = 'en-IN';
 const sha256 = (b) => createHash('sha256').update(b).digest('hex');
 const json = (p, dflt = null) => { try { return JSON.parse(readFileSync(p, 'utf8')); } catch { return dflt; } };
 const save = (p, v) => { mkdirSync(join(p, '..'), { recursive: true }); writeAtomic(p, typeof v === 'string' ? v : `${JSON.stringify(v, null, 1)}\n`); };
@@ -202,7 +203,7 @@ export function createStudio(root, { base = 'local/teacher-studio', provider = n
     const obj = readReplyObject(raw); if (!obj) return refuse(['The reply has no complete JSON object.']);
     let made; try { made = prepareCoachLesson(obj, r.settings); } catch (e) { return refuse([`The reply could not be read: ${e.message}`]); } // one odd reply never stops the batch
     if (!made.ok) return refuse(made.errors);
-    if (made.mainTicks > MAX_TICKS) return refuse(['The lesson is longer than 15 minutes.']);
+    if (made.mainTicks > MAX_MAIN_TICKS) return refuse([`The lesson is longer than ${MAX_MAIN_TICKS / 600} minutes.`]);
     const body = JSON.stringify(made.lesson), built = compile(body); if (!built.bytes) return refuse(built.diagnostics.filter((d) => d.severity === 'error').slice(0, 5).map((d) => `${d.path}: ${d.message}`));
     save(join(o.dir, 'replies', `${lessonId}.json`), { version: 1, lessonId, requestId: r.settings.requestId, via, receivedAt: new Date().toISOString(), replySha256: sha256(raw), sourceSha256: sha256(body), warnings: made.warnings, notes: made.notes, settings: r.settings, reply: raw });
     save(resolve(lesson.sourcePath), body);

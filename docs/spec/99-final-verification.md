@@ -11,7 +11,7 @@
 
 ## B. Protocol, authoring and storage
 
-- [ ] Chapter metadata, divisions, scene playlist <=9000 ticks, 100ms timing with canonical delta varints, exact same-tick ordering, smooth interpolation.
+- [ ] Chapter metadata, divisions, scene playlist <=15000 ticks, 100ms timing with canonical delta varints, exact same-tick ordering, smooth interpolation.
 - [ ] All mandatory sections/opcodes, defaults, object IDs, property flag byte, 8 palette colours, custom RGB, sizes/weights, fill, stroke, rotation/dash implemented as specified; version/capabilities validated.
 - [ ] Human-readable source schema, manual input, AI input, validation/diagnostics, optimizer equivalence, deterministic binary compile, decoder round trip, pinned golden hashes.
 - [ ] Raw, Brotli HTTP, gzip fallback and supported explicit offline compression envelope tested; bounded decompression, integrity checks and cache by hash; hash never treated as reversible payload.

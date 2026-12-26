@@ -74,7 +74,7 @@ export function parseIntake(text: string): IntakeResult {
       lessonId, locale, subject: str('subject'), chapter: str('chapter'), division: str('division'),
       classLevel: int('classLevel', 1, 12, 1),
       // The primary playlist is capped at 9,000 ticks (spec 02 section 2).
-      maxDurationTicks: int('maxDurationTicks', 1, 9000, 9000),
+      maxDurationTicks: int('maxDurationTicks', 1, 15_000, 9000),
       objectives: list('objectives', true), sourceRefs: list('sourceRefs', true),
       voiceModes: (voiceModes.length > 0 ? voiceModes : ['none']) as VoiceMode[],
       assessmentCount: int('assessmentCount', 0, 200, 5),

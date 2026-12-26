@@ -20,7 +20,7 @@ async function gpuLook(look) {
 }
 
 /** `advanced` is a deliberate choice: creator previews (default) show the optional tools; visitor-facing pages pass false for the clean player. */
-export async function playBytes(host, bytes, look = null, { advanced = true, questionPopup = false, tutorHelp = false } = {}) {
+export async function playBytes(host, bytes, look = null, { advanced = true, questionPopup = false, tutorHelp = false, assetUrl = null } = {}) {
   stopPlayer();
   const [{ decodeLessonStrict }, player] = await Promise.all([import('@vession/codec'), import('@vession/player')]);
   const lesson = decodeLessonStrict(bytes);
@@ -29,7 +29,7 @@ export async function playBytes(host, bytes, look = null, { advanced = true, que
   const asset = async (id) => {
     const a = lesson.assets.find((x) => x.id === id);
     if (!a) return null;
-    try { return new Uint8Array(await api(`/api/image-asset?sha=${hex(a.sha256)}`)); } catch { return null; }
+    try { return new Uint8Array(await api(assetUrl ? assetUrl(hex(a.sha256)) : `/api/image-asset?sha=${hex(a.sha256)}`)); } catch { return null; }
   };
   const needs = new Set(lesson.metadata?.requiredCapabilities ?? []);
   const modules = {

@@ -94,6 +94,7 @@ export const SCENARIO_OUTPUT = `## Output contract
  * any that do not, so a wording change in the generic rules fails loudly instead of silently dropping a Teacher override.
  */
 export const COACH_EDITS = Object.freeze([
+  [/## Opening, headings and flow[\s\S]*?(?=\n## Visual requirements)/, '## Opening, headings and flow\n- Follow FILM FLOW in the lesson plan. Vession adds the opening card, the animated headings, the change between scenes and the closing card.\n'],
   [/## Visual requirements[\s\S]*?(?=\n## Text-only)/, COACH_VISUAL],
   [/- Default sequence:[^\n]*/, '- Follow the TEACHING FORMAT progression in the lesson plan, one meaningful new focus at a time; do not repeat yourself.'],
   [/- Teach progressively\.[^\n]*/, '- Teach progressively and keep related objects connected. Vession hides earlier text for you; keep only essential context visible, listed in contextIds.'],

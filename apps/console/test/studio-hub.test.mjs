@@ -105,8 +105,8 @@ describe('ten fixture requests', () => {
       const view = studio.jobView(job); expect(view.counts.review ?? 0).toBe(titles.length - (titles.includes('Surds') ? 1 : 0)); expect(view.lessons.some((l) => l.state === 'approved')).toBe(false);
       const done = view.lessons.find((l) => l.state === 'review'), lesson = decodeLessonStrict(studio.file(job, done.lessonId, 'lesson.ves')); expect(lesson.metadata.lessonId).toBe(done.lessonId);
       const kept = JSON.parse(readFileSync(join(dir, 'jobs', job, 'replies', `${done.lessonId}.json`), 'utf8')); expect(kept.requestId).toBe(requestFor(job, done.lessonId).settings.requestId);
-      const made = await studio.exportDrafts(job); expect(made.folder).toMatch(/-drafts$/); expect(made.lessons).toBe(view.counts.review);
-      expect(readdirSync(join(dir, 'exports', `${job}-drafts`)).sort()).toEqual(['NOT-DISTRIBUTABLE.txt', `local-${c}`]);
+      const made = await studio.exportLessons({ scope: { collections: [c] }, kind: 'drafts' }); expect(made.folder).toMatch(/-drafts$/); expect(made.lessons).toBe(view.counts.review);
+      expect(readdirSync(join(dir, 'exports', `${made.id}-drafts`)).sort()).toEqual(['NOT-DISTRIBUTABLE.txt', 'catalogue.json', `local-${c}`]);
       expect(await studio.importReply(job, 'again.txt', kept.reply)).toMatchObject({ ok: false, kept: true });
     }
     expect([ok, refused]).toEqual([9, 1]);

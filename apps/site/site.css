@@ -364,6 +364,10 @@ fieldset.plain { border: 0; padding: 0; margin: 0; min-width: 0; } fieldset.plai
 .ts-check { display: flex; align-items: flex-start; gap: 8px; margin: 0 0 8px; font-size: 13px; } .ts-check input { margin: 2px 0 0; accent-color: var(--v-action); } .ts-menu .ts-check, .ts-menu.ts-fields > p { grid-column: 1 / -1; margin: 0; } .ts-options .ts-menu { width: min(420px, 88vw); }
 .ts-job progress { flex: 1 1 90px; max-width: 200px; height: 6px; accent-color: var(--v-action); } .ts-bad { color: #8f1d22; } .ts-err summary { font-size: 12px; color: #8f1d22; cursor: pointer; } .ts-err p { margin: 2px 0 4px; font-size: 12px; overflow-wrap: anywhere; } .ts-table .ts-do { text-align: right; } .ts-table td.ts-do { white-space: nowrap; } .ts-do .btn { margin-left: 4px; } .ts-table .w { white-space: normal; } .ts-pages { justify-content: center; margin: 8px 0; font-size: 13px; }
 dialog.ts-preview { width: min(980px, 96vw); max-height: 92vh; padding: 0; border: 1px solid #8a8a8a; border-radius: var(--radius); } dialog.ts-preview > header { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 6px 6px 6px 14px; border-bottom: 1px solid var(--line); } dialog.ts-preview::backdrop { background: rgba(0,0,0,.4); }
+dialog.ts-drawer { width: min(620px, 100vw); height: 100dvh; max-height: 100dvh; margin: 0 0 0 auto; border-width: 0 0 0 1px; border-radius: 0; overflow-y: auto; } dialog.ts-drawer > header { position: sticky; top: 0; z-index: 3; background: var(--paper); } .ts-drawer .ts-status { margin: 0 16px; } .ts-drawer .ts-why { margin: 10px 16px 0; min-height: 18px; overflow-wrap: anywhere; } .ts-drawer h3, .ts-form h3 { margin: 16px 0 6px; font-size: 13px; } .ts-drawer .ts-table .t, .ts-drawer .ts-table .w { min-width: 110px; }
+.ts-facts { display: grid; grid-template-columns: 110px minmax(0, 1fr); gap: 5px 12px; margin: 0 0 14px; font-size: 13px; } .ts-facts dt { color: var(--muted); } .ts-facts dd { margin: 0; overflow-wrap: anywhere; } .ts-code { margin: 0; padding: 8px 10px; background: var(--v-bg); border: 1px solid var(--line); border-radius: 4px; font-size: 12px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.ts-name { padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; } .ts-name:hover { text-decoration: underline; } .ts-lines { margin: 0; padding-left: 22px; font-size: 13px; } .ts-lines li { margin: 0 0 12px; } .ts-lines textarea, .ts-field textarea { min-height: 0; } .ts-lines textarea { width: 100%; box-sizing: border-box; font: 13px var(--font); resize: vertical; } .ts-lines .row { margin-top: 4px; } .ts-lines small { display: block; }
+.ts-form .ts-card .ts-field { margin-bottom: 8px; } .ts-run progress { width: 100%; height: 8px; margin-bottom: 10px; accent-color: var(--v-action); } .ts-h2 { margin: 18px 0 8px; font-size: 14px; }
 
 /* Small screens and touch: 44px targets, 16px fields (a phone zooms in on smaller ones), the filters as a bottom drawer. */
 @media (max-width: 720px) {
@@ -374,7 +378,7 @@ dialog.ts-preview { width: min(980px, 96vw); max-height: 92vh; padding: 0; borde
 }
 @media (max-width: 720px), (pointer: coarse) {
   .btn, .btn.sm, .quick .btn.link, .quick .btn.chip, .pill, .iconbtn, .switcher a, .tf-link, .tf-sum, .tf-check-row, .tf-input, .quick .side .step, .ts-tabs a, .ts-status button, .ts-more .ts-menu button, input[type=text], input[type=number], .ts-bar input[type=search], select, details.adv summary { min-height: 44px; }
-  .iconbtn { min-width: 44px; } .ts-table .c input { width: 22px; height: 22px; }
+  .iconbtn { min-width: 44px; } .ts-name { min-height: 44px; } .ts-facts { grid-template-columns: 90px minmax(0, 1fr); } .ts-table .c input { width: 22px; height: 22px; }
 }
 
 /* The player keeps the element styles it had before the workspace became compact: this look never changes a lesson. */

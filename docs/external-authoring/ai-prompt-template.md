@@ -34,6 +34,12 @@ template in [`lessons/templates/`](../../lessons/templates/README.md).
 >   change it rather than redrawing it. Use a fresh board only for a genuinely new example.
 > - Every visible state must be mathematically correct, including part-way through an animation and
 >   at the end of an interaction.
+> - The lesson plays as one continuous film. Begin with a short opening scene (40 to 60 ticks) in which the title enters with an
+>   animation, a line is drawn under it and the steps of the lesson appear in order. Begin every scene with its heading, animated in the
+>   same way at the same place. Each scene starts from the result just reached and says why this step follows; each one except the last
+>   ends with what is still open. End with a closing scene that answers the opening question and lists what was covered.
+> - Never leave the board empty while something is explained. Draw unfilled lines and curves on with `REVEAL` mode 0; fade in text,
+>   arrows, dashed lines and filled shapes with mode 2. Where a scene shows a relationship or a process, let the drawing itself change.
 > - On-screen text is short. Narration is optional: the lesson must teach completely with the sound
 >   off, because the narration text is also the caption.
 > - Give the learner time to read. For a fixed duration, cut content rather than speeding up.

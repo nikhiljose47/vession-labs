@@ -5,7 +5,7 @@ import { classLevelOf } from '@vession/protocol';
 import { COACH_ART } from './coach-art.mjs';
 import { audienceOfDraft, emptyDraft, toRequest } from './teacher-flow.mjs';
 import { hash64 } from './teacher-config.mjs';
-import { CARDS, LIMITS, STYLES } from './teaching-request.mjs';
+import { APPROACH_IDS, CARDS, LIMITS, STYLES, VISUAL_IDS } from './teaching-request.mjs';
 import { STAGE_PROFILES, SUBJECT_METHODS, resolveTeaching } from './teaching-policy.mjs';
 import { teacherBrief } from './teacher.mjs';
 
@@ -15,6 +15,16 @@ export const MIX_VERSION = 'mix/1';
 const str = (v) => (typeof v === 'string' ? v : typeof v === 'number' ? String(v) : '').trim();
 export const titleKey = (t) => str(t).toLowerCase().replace(/\s+/g, ' ');
 const KEY = /^[A-Za-z0-9][A-Za-z0-9._:-]{0,63}$/;
+
+// ---- lesson types ---------------------------------------------------------------------------------------------------------------
+/** What a person picks as "Type": an existing Teacher card, sharpened by an approach of the shared policy where there is one. */
+export const TYPES = Object.freeze([
+  ['concept', 'Concept explanation', { card: 'concept' }], ['worked-example', 'Worked example', { card: 'problem' }], ['practice', 'Practice questions', { card: 'practice' }], ['derivation', 'Derivation', { card: 'concept', approach: 'derivation' }],
+  ['demonstration', 'Demonstration', { card: 'concept', approach: 'demonstration' }], ['engineering', 'Engineering explanation', { card: 'concept', approach: 'engineering' }], ['chapter', 'Whole chapter', { card: 'chapter' }],
+].map(([id, label, choices]) => Object.freeze({ id, label, choices: Object.freeze(choices) })));
+export const typeOf = (c) => (c?.approach ? c.approach : c?.card === 'problem' ? 'worked-example' : c?.card ?? '');
+export const typeChoices = (id) => TYPES.find((t) => t.id === id)?.choices ?? (CARDS.includes(id) ? { card: id } : null);
+export const VISUAL_LABEL = Object.freeze({ '': 'Native 2D', layered: '2.5D layers', solid: 'Basic 3D solids' });
 
 // ---- subjects ------------------------------------------------------------------------------------------------------------------
 /** The Teacher subject methods that exist (teaching-policy.mjs), with the Content Factory subject each one is filed under. */
@@ -60,7 +70,7 @@ function cleanRow(raw, n) {
   if (row.chapter.length > INTAKE_LIMITS.chapter) row.errors.push(`The chapter name is longer than ${INTAKE_LIMITS.chapter} characters.`);
   if (row.objectives.length > INTAKE_LIMITS.objectives || row.objectives.some((o) => o.length > INTAKE_LIMITS.objective)) row.errors.push(`Use up to ${INTAKE_LIMITS.objectives} objectives of ${INTAKE_LIMITS.objective} characters.`);
   if (contentOf(row).length > LIMITS.content) row.errors.push(`The material is longer than ${LIMITS.content} characters. Split the topic; nothing is cut off for you.`);
-  if (str(raw.card)) { if (CARDS.includes(str(raw.card).toLowerCase())) row.choices.card = str(raw.card).toLowerCase(); else row.errors.push(`Type must be one of ${CARDS.join(', ')}.`); }
+  if (str(raw.card)) { const t = typeChoices(str(raw.card).toLowerCase()); if (t) Object.assign(row.choices, t); else row.errors.push(`Type must be one of ${TYPES.map((x) => x.id).join(', ')}.`); }
   if (str(raw.minutes)) { const m = Number(raw.minutes); if (Number.isFinite(m) && m >= 1 && m <= 15) row.choices.minutes = m; else row.errors.push('Minutes must be from 1 to 15.'); }
   return row;
 }
@@ -136,7 +146,7 @@ export function materialState(t) {
 }
 
 export const ROSTER = Object.freeze([...Object.keys(COACH_ART), 'none']);
-const CHOICE = Object.freeze({ card: (v) => CARDS.includes(v), style: (v) => STYLES.includes(v), character: (v) => ROSTER.includes(v), interactive: (v) => typeof v === 'boolean',
+const CHOICE = Object.freeze({ card: (v) => CARDS.includes(v), approach: (v) => APPROACH_IDS.includes(v), visual: (v) => VISUAL_IDS.includes(v), style: (v) => STYLES.includes(v), character: (v) => ROSTER.includes(v), interactive: (v) => typeof v === 'boolean',
   pace: (v) => ['slow', 'normal', 'fast'].includes(v), detail: (v) => ['less', 'standard', 'more'].includes(v), difficulty: (v) => ['easier', 'standard', 'harder'].includes(v),
   minutes: (v) => typeof v === 'number' && v >= 1 && v <= 15 });
 /** Keep only known, valid choices. An absent choice means "Vession decides", exactly as in Quick Teacher. */
@@ -159,7 +169,8 @@ function shuffled(items, words) {
  * not repeated until all have been used. "Recommended" leaves the first lesson to the policy and mixes only the extra ones.
  */
 export function choicesFor(topic, audience, settings, nth) {
-  const fixed = { ...settings.choices, ...cleanChoices(topic.choices) }, stage = STAGE_PROFILES.find((s) => s.match(audience)).character, plain = settings.mode === 'recommended';
+  const own = cleanChoices(topic.choices), base = own.card && !own.approach ? { ...settings.choices, approach: undefined } : settings.choices; // a type is one choice: a row's type replaces the batch's whole
+  const fixed = cleanChoices({ ...base, ...own }), stage = STAGE_PROFILES.find((s) => s.match(audience)).character, plain = settings.mode === 'recommended';
   if (plain && nth === 1) return { choices: fixed, mixed: null, combinations: 1 };
   const tutors = fixed.character ? [fixed.character] : stage === 'none' ? ['none', 'teacher', 'teacher-female'] : ROSTER, styles = fixed.style ? [fixed.style] : STYLES;
   const all = styles.flatMap((style) => tutors.map((character) => ({ style, character }))), usual = (c) => c.style === (fixed.style ?? 'whiteboard') && c.character === (fixed.character ?? stage);
@@ -178,7 +189,7 @@ export function draftFor(topic, collection, choices, base = null) {
 }
 /** Request, resolved policy and prompt brief for one planned lesson, by the shared Teacher path. `planned` is { lessonId, revision } from the Factory plan. */
 export function buildRequest(draft, choices, planned) {
-  const request = toRequest(draft), caps = { interactive: true, characters: Object.keys(COACH_ART), scenarios: true, ...(draft.curriculum ? { curriculum: draft.curriculum.context } : {}) };
+  const plain = toRequest(draft), extra = Object.fromEntries(['approach', 'visual'].filter((k) => choices[k]).map((k) => [k, choices[k]])), request = Object.keys(extra).length ? { ...plain, preferences: { ...plain.preferences, ...extra } } : plain, caps = { interactive: true, characters: Object.keys(COACH_ART), scenarios: true, ...(draft.curriculum ? { curriculum: draft.curriculum.context } : {}) };
   const res = resolveTeaching(request, caps);
   if (!res.ok) return { ok: false, errors: res.errors };
   const minutes = choices.minutes ?? null, { settings, ...brief } = teacherBrief({ resolved: res.resolved, minutes: minutes ?? 4, duration: minutes ? { mode: 'custom', seconds: Math.round(minutes * 60) } : { mode: 'auto' }, planned });

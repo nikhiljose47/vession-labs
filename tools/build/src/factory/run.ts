@@ -264,7 +264,15 @@ export async function runLessons(lessons: readonly PlannedLesson[], job: Job, o:
   return totals;
 }
 
-/** Plain local index of what exists on disk. Packaging and revision management are later phases. */
+/** Entries another job wrote into the same catalogue. A file that cannot be read is replaced, as before. */
+function othersIn(path: string, mine: ReadonlySet<string>): Catalogue['lessons'] {
+  try {
+    const old = JSON.parse(readFileSync(path, 'utf8')) as Catalogue;
+    return old.version === 1 && Array.isArray(old.lessons) ? old.lessons.filter((l) => typeof l?.lessonId === 'string' && !mine.has(l.lessonId)) : [];
+  } catch { return []; }
+}
+
+/** Plain local index of what exists on disk. Jobs that share an output folder share the file: each replaces only its own lessons. */
 export function writeCatalogue(plan: FactoryPlan, job: Job, outputRoot: string, path: string): Catalogue {
   const catalogue: Catalogue = {
     version: 1, updatedAt: new Date().toISOString(),
@@ -283,6 +291,8 @@ export function writeCatalogue(plan: FactoryPlan, job: Job, outputRoot: string, 
       };
     }),
   };
+  const others = othersIn(path, new Set(catalogue.lessons.map((l) => l.lessonId)));
+  if (others.length > 0) catalogue.lessons = [...others, ...catalogue.lessons].sort((a, b) => (a.path ?? '~').localeCompare(b.path ?? '~') || a.lessonId.localeCompare(b.lessonId));
   mkdirSync(dirname(path), { recursive: true });
   writeAtomic(path, `${JSON.stringify(catalogue, null, 2)}\n`);
   return catalogue;

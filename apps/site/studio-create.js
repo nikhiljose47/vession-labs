@@ -3,16 +3,16 @@
 // plan, then either take the prompts to any AI and import the replies, or start the local AI tool. Every rule lives on the server side (apps/console/studio-hub.mjs)
 // and in bulk.mjs; this file only shows it.
 import { audienceLabel } from '@vession/protocol';
-import { INTAKE_LIMITS, MAX_VARIANTS, PROFILES, ROSTER, audienceOf, profileOfLabel } from './bulk.mjs';
+import { INTAKE_LIMITS, MAX_VARIANTS, PROFILES, TYPES, VISUAL_LABEL, audienceOf, profileOfLabel, typeChoices, typeOf } from './bulk.mjs';
 import { api } from './generation.js';
-import { action, dialog, empty, field, plural, popup, preview, put, saveBytes, select, table, th } from './studio-ui.js';
-import { AUDIENCE_KINDS, CARD_TEXT, ENGINEERING_CHOICES, OTHER_STAGES, PROFICIENCIES } from './teacher-flow.mjs';
+import { action, choicePicker, dialog, empty, exportDialog, field, plural, popup, preview, put, saveBytes, select, table, th } from './studio-ui.js';
+import { AUDIENCE_KINDS, ENGINEERING_CHOICES, OTHER_STAGES, PROFICIENCIES } from './teacher-flow.mjs';
 import { characterChoices } from './teacher.mjs';
 import { h } from './ui.js';
 
 const PAGE = 50, INPUTS = [['paste', 'Paste topics'], ['file', 'CSV / JSON'], ['curriculum', 'Curriculum'], ['sources', 'Existing sources']];
 const tutorName = (id) => characterChoices().find((c) => c.id === id)?.label ?? id, STYLE = { whiteboard: 'Whiteboard', coloured: 'Coloured' };
-const CARD_OPTIONS = [['', 'Teach a concept (usual)'], ...Object.entries(CARD_TEXT).filter(([k]) => k !== 'concept').map(([k, v]) => [k, v.title])];
+const TYPE_OPTIONS = [['', 'Concept explanation (usual)'], ...TYPES.filter((t) => t.id !== 'concept').map((t) => [t.id, t.label])], typeName = (id) => TYPES.find((t) => t.id === id)?.label ?? id;
 const studio = (name, body) => api(`/api/studio/${name}`, body), enc = encodeURIComponent;
 
 export async function viewCreate(say) {
@@ -96,22 +96,22 @@ export async function viewCreate(say) {
 
   // ---- settings and plan --------------------------------------------------------------------------------------------------------------------
   function choiceFields(c, set) {
-    return [field('Type', select(CARD_OPTIONS, c.card, (v) => set('card', v))), field('Style', select([['', 'Vession decides'], ...Object.entries(STYLE)], c.style, (v) => set('style', v))), field('Tutor', select([['', 'Vession decides'], ...ROSTER.map((r) => [r, r === 'none' ? 'No tutor' : tutorName(r)])], c.character, (v) => set('character', v))),
+    return [field('Type', select(TYPE_OPTIONS, typeOf(c), (v) => { const t = typeChoices(v) ?? {}; set('card', t.card ?? ''); set('approach', t.approach ?? ''); })), ...choicePicker(c),
       field('Activities', select([['', 'On (usual)'], ['off', 'Off']], c.interactive === false ? 'off' : '', (v) => set('interactive', v === 'off' ? false : ''))), field('Length', select([['', 'Automatic'], ...[1, 2, 3, 4, 5, 6, 8, 10, 12, 15].map((m) => [m, `${m} min`])], c.minutes, (v) => set('minutes', v ? Number(v) : '')))];
   }
   const setter = (c) => (k, v) => { if (v === '') delete c[k]; else c[k] = v; };
   function drawSetup() {
     const s = st.settings, set = setter(s.choices), menu = h('div', { class: 'ts-menu ts-fields' }, choiceFields(s.choices, set), field('Pace', select([['', 'Vession decides'], ['slow', 'Slow'], ['normal', 'Normal'], ['fast', 'Fast']], s.choices.pace, (v) => set('pace', v))), field('Detail', select([['', 'Standard'], ['less', 'Less'], ['more', 'More']], s.choices.detail, (v) => set('detail', v))),
       field('Difficulty', select([['', 'Standard'], ['easier', 'Easier'], ['harder', 'Harder']], s.choices.difficulty, (v) => set('difficulty', v))), field('Mix number', h('input', { type: 'text', value: s.seed, maxlength: 32, oninput: (e) => { s.seed = e.target.value.trim(); } }), 'The same words give the same mix of looks. An AI reply can still differ.'),
-      h('label', { class: 'ts-check' }, h('input', { type: 'checkbox', checked: s.again, onchange: (e) => { s.again = e.target.checked; } }), 'Include topics already in a batch'), h('p', { class: 'small muted', text: 'Optional examples are not made in a batch. Add them to one lesson in Quick Teacher.' }));
+      h('label', { class: 'ts-check' }, h('input', { type: 'checkbox', checked: s.again, onchange: (e) => { s.again = e.target.checked; } }), 'Include topics already in a batch'), h('p', { class: 'small muted', text: 'Optional examples are not made in a batch. Add them to one lesson in Quick Teacher. Sound is added later, in Library.' }));
     put(setupHost, h('div', { class: 'ts-bar ts-setup', role: 'group', 'aria-label': 'Settings for the next batch' },
       select([['recommended', 'Same look'], ['mix', 'Auto mix']], s.mode, (v) => { s.mode = v; }, 'Look of the lessons'), select(Array.from({ length: MAX_VARIANTS }, (_, i) => [i + 1, plural(i + 1, 'variant')]), s.variants, (v) => { s.variants = Number(v); }, 'Variants of each topic'),
-      select([['native', 'Native 2D'], ['25d', '2.5D (not verified here)', true], ['3d', 'Basic 3D (not verified here)', true]], 'native', null, 'Drawing'), select([['none', 'No audio'], ['voice', 'Narration (not in batches)', true]], 'none', null, 'Audio'),
+      select(TYPE_OPTIONS, typeOf(s.choices), (v) => { const t = typeChoices(v) ?? {}; set('card', t.card ?? ''); set('approach', t.approach ?? ''); drawSetup(); }, 'Type of lesson'), select(Object.entries(VISUAL_LABEL), s.choices.visual, (v) => { set('visual', v); drawSetup(); }, 'Drawing'),
       popup('ts-options', 'More options', menu), h('button', { class: 'btn primary', type: 'button', onclick: showPlan }, 'Preview plan')));
   }
   async function showPlan() {
     const b = { collection: st.col.id, settings: st.settings, topics: [...st.picked] }, plan = await attempt(() => studio('plan', b)); if (!plan) return;
-    const looks = (l) => `${CARD_TEXT[l.card].short}, ${STYLE[l.style].toLowerCase()}, ${l.tutor === 'none' ? 'no tutor' : tutorName(l.tutor)}`, method = (id) => PROFILES.find((p) => p.id === id)?.label ?? id, msg = h('p', { class: 'ts-why', role: 'status' });
+    const looks = (l) => `${typeName(l.type)}, ${STYLE[l.style].toLowerCase()}${l.visual ? `, ${VISUAL_LABEL[l.visual]}` : ''}, ${l.tutor === 'none' ? 'no tutor' : tutorName(l.tutor)}`, method = (id) => PROFILES.find((p) => p.id === id)?.label ?? id, msg = h('p', { class: 'ts-why', role: 'status' });
     const odd = plan.lessons.filter((l) => l.method !== plan.profile).length;
     const dlg = dialog('Plan', h('div', { class: 'ts-form' }, h('p', {}, h('strong', { text: `${plural(plan.lessons.length, 'lesson')} will be planned` }), plan.left.length ? `, ${plural(plan.left.length, 'topic')} left out` : ''), h('p', { class: 'small muted', text: 'Nothing is sent and no lesson is made yet. The plan fixes the permanent ids and the exact requests.' }),
       odd ? h('p', { class: 'small', text: `${plural(odd, 'lesson')} will use a different teaching method because of the words in the title. See the Method column.` }) : null,
@@ -136,7 +136,7 @@ export async function viewCreate(say) {
       going ? action({ label: 'Pause', reason: no(j.run.state === 'running', 'Already pausing. It stops after this lesson.') }, () => acts.control('pause'), say, 'btn primary')
         : action({ label: j.run.startedAt && wait ? 'Resume' : 'Start batch', reason: !wait ? 'No lesson is waiting.' : !ai.configured ? 'No local AI tool is set up on this computer. Export the prompts and import the replies instead.' : null }, () => showStart(j), say, 'btn primary'),
       popup('ts-more', 'More', h('div', { class: 'ts-menu' }, [['retry', 'Retry failed and cancelled', (k.failed ?? 0) + (k.cancelled ?? 0), 'Nothing failed or was cancelled.'], ['cancel', 'Cancel waiting lessons', wait, 'No lesson is waiting.']].map(([id, label, n, why]) => h('button', { type: 'button', 'aria-disabled': n ? false : 'true', onclick: () => (n ? acts.control(id) : say(why)) }, label, n ? null : h('small', { text: why }))),
-        h('button', { type: 'button', onclick: () => { window.location.href = `/create/bulk/export?job=${j.id}`; } }, 'Export drafts'))),
+        h('button', { type: 'button', onclick: () => attempt(async () => { const all = await studio(`job?id=${j.id}`); exportDialog({ lessons: all.lessons.map((l) => ({ job: j.id, lesson: l.lessonId })) }, j.name, say); }) }, 'Export this batch'))),
       j.run.message ? h('p', { class: 'ts-why', text: j.run.message }) : null));
     if (focus) [...jobHost.querySelectorAll('button')].find((b) => b.textContent === focus || (focus === 'Pause' && b.textContent === 'Resume'))?.focus();
   }

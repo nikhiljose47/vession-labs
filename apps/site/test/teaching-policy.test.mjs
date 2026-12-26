@@ -47,7 +47,7 @@ describe('policy resolver', () => {
     const a = resolveTeaching(eye()), b = resolveTeaching(eye());
     expect(a).toEqual(b);
     expect(a.resolved.policyVersion).toBe(POLICY_VERSION);
-    expect(a.resolved.policies.map((p) => p.id)).toEqual(['intent.problem', 'method.physics', 'stage.senior-secondary', 'style.whiteboard', 'planning.core']);
+    expect(a.resolved.policies.map((p) => p.id)).toEqual(['intent.problem', 'method.physics', 'stage.senior-secondary', 'style.whiteboard', 'planning.core', 'planning.flow']);
     expect(a.resolved.legacyClassLevel).toBe(11);
   });
   it('treats engineering as a first-class audience', () => {
@@ -132,7 +132,7 @@ describe('presentation style in the Visual Coach chrome', () => {
   it('whiteboard note panel (no character) is dashed black, not blue', () => {
     const resolved = resolveTeaching(beam()).resolved, brief = teacherBrief({ resolved });
     const out = prepareCoachLesson(teacherExample('problem', { aspect: 'wide', character: 'none', requestId: brief.requestId }), brief.settings);
-    expect(out.lesson.scenes[0].events.find((e) => e.id === 'vc-bubble').style).toMatchObject({ color: '#111111', dash: [10, 6] });
+    expect(out.lesson.scenes[1].events.find((e) => e.id === 'vc-bubble').style).toMatchObject({ color: '#111111', dash: [10, 6] });
   });
   it('optional examples inherit the style of the main lesson', () => {
     const resolved = resolveTeaching(eye()).resolved, brief = teacherBrief({ resolved });

@@ -113,6 +113,11 @@ Used records, their content dependencies and files must be published with commer
 The package digest, revisions and rights are recorded privately in the Intelligence store (`--intel`, default
 `local/intelligence`). `--drafts` skips this and marks the folder `NOT-DISTRIBUTABLE.txt`.
 
+**Teacher Studio packages** (ADR 0151, experimental) use the same packager from the page. They add one `catalogue.json` at the root of the package that lists
+every lesson, with optional `courseTitle`, `subjectTitle` and `audienceTitle`. A changed-only package copies only added and changed bundles, lists all lessons in
+its catalogues, and has a `changes.json` (`vession.package-changes/1`: `since`, `added`, `changed`, `removed`, `unchanged`). It never deletes anything: the client
+decides about removed lessons, and a client without the earlier package needs the full one. Jobs that share an output folder now share its `catalogue.json`.
+
 | Need | Command |
 |---|---|
 | What exists | `factory list --job J [--job J2] [scope]` |

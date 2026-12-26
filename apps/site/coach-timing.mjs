@@ -35,6 +35,21 @@ export function readTicks(words, pace = 'normal', kind = 'text') {
   return Math.ceil(Math.max(kind === 'calc' ? p.calc : p.text, (600 * words) / p.wpm));
 }
 
+// ---- text fitting (estimate only; never exact glyph metrics) ----------------------------------------------------
+export const textWidth = (text, size, bold = false) => Math.ceil(String(text).length * size * (bold ? 0.6 : 0.54));
+
+export function wrapLines(text, size, width, maxLines) {
+  const words = String(text).replace(/\s+/g, ' ').trim().split(' ').filter(Boolean);
+  const lines = []; let cur = '';
+  for (const w of words) {
+    const next = cur ? `${cur} ${w}` : w;
+    if (textWidth(next, size) <= width || !cur) cur = next; else { lines.push(cur); cur = w; }
+  }
+  if (cur) lines.push(cur);
+  if (lines.length > maxLines) { const kept = lines.slice(0, maxLines); kept[maxLines - 1] = `${kept[maxLines - 1].replace(/[ ,.;:]+$/, '')}…`; return { lines: kept, clipped: true }; }
+  return { lines, clipped: false };
+}
+
 // ---- envelope --------------------------------------------------------------------------------------------------------------
 const sceneAdds = (scene) => new Map((scene.events ?? []).filter((e) => isObj(e) && e.op === 'ADD' && typeof e.id === 'string').map((e) => [e.id, e]));
 export const textOf = (add) => (Array.isArray(add?.geom) ? add.geom.find((g) => typeof g === 'string') ?? '' : '');
@@ -106,9 +121,10 @@ export function parseEnvelope(reply, { requestId, fixed = null } = {}) {
 // ---- timing plan -----------------------------------------------------------------------------------------------------------
 /**
  * Work out each beat's reading-aware length. `chunkCue(text)` (from teacher.mjs) splits a cue into complete bubble-sized chunks or throws.
- * settings: { pace, duration: {mode:'auto'} | {mode:'custom', seconds} }. Returns { errors, scenes, mainTicks, requiredTicks, requestedTicks }.
+ * settings: { pace, duration: {mode:'auto'} | {mode:'custom', seconds}, reserve (ticks of the cards around the lesson), tail (ticks of the change after
+ * each main scene but the last) }. Returns { errors, scenes, mainTicks, requiredTicks, requestedTicks }.
  */
-export function planTiming(lesson, teaching, { pace = 'normal', duration = { mode: 'auto' } }, chunkCue) {
+export function planTiming(lesson, teaching, { pace = 'normal', duration = { mode: 'auto' }, reserve = 0, tail = 0 }, chunkCue) {
   const errors = [], mains = new Set(Array.isArray(lesson.main) ? lesson.main : []);
   const questions = new Map((Array.isArray(lesson.questions) ? lesson.questions : []).filter(isObj).map((q) => [q.id, q]));
   const scenes = lesson.scenes.map((scene, si) => {
@@ -138,7 +154,9 @@ export function planTiming(lesson, teaching, { pace = 'normal', duration = { mod
     return { id: scene.id, main: mains.has(scene.id), beats, oldDur: scene.durationTicks };
   });
   const lenOf = (s) => s.beats.reduce((n, b) => n + b.trans + b.hold + b.extra, 0);
-  const required = scenes.filter((s) => s.main).reduce((n, s) => n + lenOf(s), 0);
+  const mainScenes = scenes.filter((s) => s.main), around = reserve + tail * Math.max(0, mainScenes.length - 1);
+  mainScenes.forEach((s) => { s.tail = s.id === lesson.main.at(-1) ? 0 : tail; });
+  const required = mainScenes.reduce((n, s) => n + lenOf(s), around);
   let requested = null;
   if (duration.mode === 'custom') {
     requested = Math.round(Number(duration.seconds) * TICKS_PER_SECOND);
@@ -151,9 +169,9 @@ export function planTiming(lesson, teaching, { pace = 'normal', duration = { mod
       else { const extra = requested - required; slots.forEach((b, i) => { b.extra = Math.floor(extra / slots.length) + (i < extra % slots.length ? 1 : 0); }); }
     }
   }
-  const mainTicks = scenes.filter((s) => s.main).reduce((n, s) => n + lenOf(s), 0);
+  const mainTicks = mainScenes.reduce((n, s) => n + lenOf(s), around);
   if (mainTicks > MAX_MAIN_TICKS) errors.push(`The lesson needs ${fmt(mainTicks)} but one file holds at most ${fmt(MAX_MAIN_TICKS)}. Reduce the scope, split it into two lessons, or choose a faster pace.`);
-  for (const s of scenes) { s.newDur = lenOf(s); if (!s.main && s.newDur > MAX_BRANCH_TICKS) errors.push(`Branch scene "${s.id}" needs ${fmt(s.newDur)}; a branch holds at most ${fmt(MAX_BRANCH_TICKS)}.`); let at = 0; for (const b of s.beats) { b.newFrom = at; b.newLen = b.trans + b.hold + b.extra; at += b.newLen; } }
+  for (const s of scenes) { s.newDur = lenOf(s); if (!s.main && s.newDur > MAX_BRANCH_TICKS) errors.push(`Branch scene "${s.id}" needs ${fmt(s.newDur)}; a branch holds at most ${fmt(MAX_BRANCH_TICKS)}.`); let at = 0; for (const b of s.beats) { b.newFrom = at; b.newLen = b.trans + b.hold + b.extra; at += b.newLen; } s.newDur += s.tail ?? 0; }
   return { errors, scenes, mainTicks, requiredTicks: required, requestedTicks: requested };
 }
 export function fmt(ticks) { const s = Math.round(ticks / TICKS_PER_SECOND); return s >= 60 ? `${Math.floor(s / 60)} min ${s % 60} s` : `${s} s`; }

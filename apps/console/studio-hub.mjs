@@ -1,6 +1,6 @@
 // Console side of the Teacher Studio (experimental): private collections of topics, and batches that ARE Content Factory jobs. It plans with buildPlan, checks
 // replies with the Quick Teacher path (prepareCoachLesson), compiles with runLessons and copies drafts with packageLessons. Everything is written under
-// local/teacher-studio (git-ignored). It never approves, publishes, pays or narrates, and it calls the configured local AI only while a started batch runs.
+// local/teacher-studio (git-ignored). It never approves or publishes. Work on finished lessons (edit, revise, sound, export) is in studio-library.mjs. It calls the configured local AI only while a started batch runs.
 //
 //   collections/<id>.json                     topics with their permanent ids (written once at intake, never derived from a name or an order)
 //   jobs/<id>/{curriculum,plan,job}.json      the Factory's own files; job.json is the only lesson status
@@ -12,17 +12,17 @@ import { isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { compile } from '../../packages/authoring/dist/index.js';
 import { audienceLabel, checkAudience } from '../../packages/protocol/dist/index.js';
 import { buildPlan, validateCurriculum } from '../../tools/build/dist/factory/curriculum.js';
-import { DONE, PLAN_FILE, lockJob, openJob, readJob, readPlan, setState, writeJob } from '../../tools/build/dist/factory/job.js';
-import { packageLessons } from '../../tools/build/dist/factory/package.js';
-import { runLessons, writeCatalogue } from '../../tools/build/dist/factory/run.js';
+import { DONE, PLAN_FILE, allRevisions, lockJob, openJob, readJob, readPlan, setState, writeJob } from '../../tools/build/dist/factory/job.js';
+import { runLessons } from '../../tools/build/dist/factory/run.js';
 import { writeAtomic } from '../../tools/build/dist/narration/cache.js';
 import { CommandProvider, loadProviderConfig } from '../../tools/caretaker/dist/provider.js';
-import { LESSON_STATE, MIX_VERSION, PROFILES, audienceOf, buildRequest, choicesFor, classLevelFor, cleanChoices, cleanSettings, contentOf, draftFor, matchIntake, materialState, parseIntake, profileOfLabel } from '../site/bulk.mjs';
+import { typeOf, LESSON_STATE, MIX_VERSION, PROFILES, audienceOf, buildRequest, choicesFor, classLevelFor, cleanChoices, cleanSettings, contentOf, draftFor, matchIntake, materialState, parseIntake, profileOfLabel } from '../site/bulk.mjs';
 import { prepareCoachLesson, readReplyObject } from '../site/teacher.mjs';
 import { teachingRecordOf } from '../site/teaching-policy.mjs';
 import { makeZip } from '../site/zip.mjs';
 import { createDraft, overview, readOutput } from './curriculum-hub.mjs';
 import { buildAuthoringPrompt } from './quality.mjs';
+import { libraryOps } from './studio-library.mjs';
 
 const ID = /^[a-z][a-z0-9]{5,23}$/, MAX_REPLY = 4_000_000, MAX_TICKS = 9000, LOCALE = 'en-IN';
 const sha256 = (b) => createHash('sha256').update(b).digest('hex');
@@ -34,8 +34,8 @@ const ALPHA = 'abcdefghijkmnpqrstuvwxyz23456789';
 const newId = (kind) => kind + [...randomBytes(10)].map((b) => ALPHA[b % ALPHA.length]).join('');
 const no = (message) => { throw new Error(message); };
 
-export function createStudio(root, { base = 'local/teacher-studio', provider = null, lessonsDir = 'local/lessons' } = {}) {
-  const home = resolve(root, base), out = join(home, 'out'), cacheRoot = join(root, 'local', 'vession-audio');
+export function createStudio(root, { base = 'local/teacher-studio', provider = null, lessonsDir = 'local/lessons', tts = null, intelDir = 'local/intelligence', audioCache = 'local/vession-audio' } = {}) {
+  const home = resolve(root, base), out = join(home, 'out'), cacheRoot = resolve(root, audioCache);
   const portable = (p) => { const r = relative(process.cwd(), p); return (r.startsWith('..') || isAbsolute(r) ? p : r).split(sep).join('/'); };
   const shown = (p) => relative(root, resolve(p)).split(sep).join('/');
   const colFile = (id) => (ID.test(id ?? '') ? join(home, 'collections', `${id}.json`) : no('Unknown collection.'));
@@ -143,32 +143,40 @@ export function createStudio(root, { base = 'local/teacher-studio', provider = n
       for (let k = 1; k <= settings.variants; k++) {
         const variant = `v${first + k}`, pick = choicesFor(t, audience, settings, first + k), test = buildRequest(draftFor(t, c, pick.choices, from), pick.choices, { lessonId: 'preview', revision: 1 });
         if (!test.ok) { left(test.errors.join(' ')); break; }
-        lessons.push({ topicId: t.id, title: t.title, chapter: t.chapter, variant, choices: pick.choices, mixed: pick.mixed, method: test.method, style: test.resolved.presentation.style, tutor: test.resolved.presentation.character, card: test.request.card, chars: test.brief.plan.length + test.brief.chapter.length });
+        lessons.push({ topicId: t.id, title: t.title, chapter: t.chapter, variant, choices: pick.choices, mixed: pick.mixed, method: test.method, style: test.resolved.presentation.style, tutor: test.resolved.presentation.character, card: test.request.card, type: typeOf({ card: test.request.card, approach: pick.choices.approach }), visual: test.resolved.presentation.visual ?? '', chars: test.brief.plan.length + test.brief.chapter.length });
       }
     }
     return { settings, lessons, left: out_, profile: c.profile };
   }
 
-  /** Turn the plan into one Content Factory job with position-independent ids, and store each exact request under its planned lesson id. */
-  function createBatch(b) {
-    const { settings, lessons, left } = planBatch(b); if (!lessons.length) no(`Nothing to make. ${left[0]?.reason ?? 'Add a topic first.'}`);
-    const c = loadCollection(b.collection), id = newId('b'), dir = jobDir(id), byId = new Map(c.topics.map((t) => [t.id, t])), chapters = new Map();
+  /** One Content Factory job for these lessons, with position-independent ids. Writes the Factory's files and the studio record, and links the topics. */
+  function openPlan(c, lessons, { settings, name, requestIds = {} }) {
+    const id = newId('b'), dir = jobDir(id), byId = new Map(c.topics.map((t) => [t.id, t])), chapters = new Map();
     for (const l of lessons) { const name = l.chapter || c.name; if (!chapters.has(name)) chapters.set(name, { id: `ch-${sha256(`${c.id}|${name}`).slice(0, 10)}`, title: name, topics: [] }); const t = byId.get(l.topicId); chapters.get(name).topics.push({ id: `${t.id}-${l.variant}`, title: t.title, objectives: t.objectives, permanentId: t.id, variant: l.variant, targetMinutes: l.choices.minutes ?? 4, interactive: l.choices.interactive ?? true }); }
     const curriculum = validateCurriculum({ version: 1, board: 'Local', syllabusEdition: c.id, classLevel: classLevelFor(c), subject: PROFILES.find((p) => p.id === c.profile).factory, language: c.locale, chapters: [...chapters.values()] }, cacheRoot);
     const body = `${JSON.stringify(curriculum, null, 1)}\n`, plan = buildPlan(curriculum, id, portable(dir), portable(out), cacheRoot, sha256(body));
-    const at = new Map(plan.lessons.map((p) => [`${p.conceptId}-${p.variant}`, p]));
-    for (const l of lessons) {
-      const t = byId.get(l.topicId), p = at.get(`${l.topicId}-${l.variant}`), from = t.curriculum ? createDraft(root, t.curriculum.manifestId, t.curriculum.itemId) : null;
-      const made = buildRequest(draftFor(t, c, l.choices, from), l.choices, { lessonId: p.lessonId, revision: 1 });
-      if (!made.ok) no(`${l.title}: ${made.errors.join(' ')}`);
-      save(join(dir, 'requests', `${p.lessonId}.json`), { version: 1, lessonId: p.lessonId, revision: 1, conceptId: t.id, variant: l.variant, collectionId: c.id, topicKey: t.key, details: c.details, choices: l.choices, mixed: l.mixed, seed: settings.seed, mixVersion: MIX_VERSION, contentSha256: sha256(made.request.content), request: made.request, record: teachingRecordOf(made.resolved, made.settings.requestId), settings: made.settings, brief: made.brief });
-      l.lessonId = p.lessonId; l.requestId = made.settings.requestId;
-    }
-    save(join(dir, 'curriculum.json'), body); save(join(dir, PLAN_FILE), `${JSON.stringify(plan, null, 2)}\n`);
-    writeJob(dir, openJob(dir, plan, readPlan(dir).sha256));
-    for (const l of lessons) byId.get(l.topicId).variants.push({ id: l.variant, job: id, lessonId: l.lessonId });
-    save(join(dir, 'studio.json'), { version: 1, id, collectionId: c.id, name: text(b.name, 80) || `${c.name}, ${lessons.length} lesson${lessons.length === 1 ? '' : 's'}`, createdAt: new Date().toISOString(), settings, lessons: Object.fromEntries(lessons.map((l) => [l.lessonId, { topicId: l.topicId, requestId: l.requestId }])), run: { state: 'idle', message: '' }, cancelled: [], notes: {} });
-    saveCollection(c); return { job: id, lessons: lessons.length, left };
+    const at = new Map(plan.lessons.map((p) => [`${p.conceptId}-${p.variant}`, p])); for (const l of lessons) l.lessonId = at.get(`${l.topicId}-${l.variant}`).lessonId;
+    const finish = () => {
+      save(join(dir, 'curriculum.json'), body); save(join(dir, PLAN_FILE), `${JSON.stringify(plan, null, 2)}\n`);
+      writeJob(dir, openJob(dir, plan, readPlan(dir).sha256));
+      for (const l of lessons) byId.get(l.topicId).variants.push({ id: l.variant, job: id, lessonId: l.lessonId });
+      save(join(dir, 'studio.json'), { version: 1, id, collectionId: c.id, name: text(name, 80) || `${c.name}, ${lessons.length} lesson${lessons.length === 1 ? '' : 's'}`, createdAt: new Date().toISOString(), settings, lessons: Object.fromEntries(lessons.map((l) => [l.lessonId, { topicId: l.topicId, requestId: requestIds[l.lessonId] ?? null }])), run: { state: 'idle', message: '' }, cancelled: [], notes: {} });
+      saveCollection(c); return id;
+    };
+    return { id, dir, plan, finish };
+  }
+  /** The exact request of one planned lesson, from the topic as it is now. */
+  function requestFor(c, t, l, revision, settings) {
+    const from = t.curriculum ? createDraft(root, t.curriculum.manifestId, t.curriculum.itemId) : null, made = buildRequest(draftFor(t, c, l.choices, from), l.choices, { lessonId: l.lessonId, revision });
+    if (!made.ok) no(`${t.title}: ${made.errors.join(' ')}`);
+    return { version: 1, lessonId: l.lessonId, revision, conceptId: t.id, variant: l.variant, collectionId: c.id, topicKey: t.key, details: c.details, choices: l.choices, mixed: l.mixed ?? null, seed: settings.seed, mixVersion: MIX_VERSION, contentSha256: sha256(made.request.content), request: made.request, record: teachingRecordOf(made.resolved, made.settings.requestId), settings: made.settings, brief: made.brief };
+  }
+  /** Turn the plan into one job and store each exact request under its planned lesson id. */
+  function createBatch(b) {
+    const { settings, lessons, left } = planBatch(b); if (!lessons.length) no(`Nothing to make. ${left[0]?.reason ?? 'Add a topic first.'}`);
+    const c = loadCollection(b.collection), byId = new Map(c.topics.map((t) => [t.id, t])), requestIds = {}, job = openPlan(c, lessons, { settings, name: b.name, requestIds });
+    for (const l of lessons) { const r = requestFor(c, byId.get(l.topicId), l, 1, settings); requestIds[l.lessonId] = r.settings.requestId; save(join(job.dir, 'requests', `${l.lessonId}.json`), r); }
+    return { job: job.finish(), lessons: lessons.length, left };
   }
 
   // ---- jobs: one writer at a time -----------------------------------------------------------------------------------------------------
@@ -181,8 +189,9 @@ export function createStudio(root, { base = 'local/teacher-studio', provider = n
   const promptOf = (r) => buildAuthoringPrompt(root, r.brief).text;
   const isDone = (s) => DONE.includes(s?.status);
 
-  async function compileOne(o, lesson) {
-    await runLessons([lesson], o.job, { jobDir: o.dir, outputRoot: resolve(out), cacheRoot, withAudio: false, allowPaid: false, force: false, monthlyBudgetInr: 1, log: () => {} });
+  /** Compile the saved source into its revision folder. `more` adds sound (studio-library.mjs); without it nothing is narrated and nothing is paid. */
+  async function compileOne(o, lesson, more = {}) {
+    await runLessons([lesson], o.job, { jobDir: o.dir, outputRoot: resolve(out), cacheRoot, withAudio: false, allowPaid: false, force: false, monthlyBudgetInr: 1, log: () => {}, ...more });
     const s = o.job.lessons[lesson.lessonId]; return isDone(s) ? [] : [s?.error || 'The lesson did not compile.'];
   }
   /** Check one reply with the Quick Teacher path, keep it with its request, save the source for the Factory and compile. A refused reply changes no source. */
@@ -195,7 +204,7 @@ export function createStudio(root, { base = 'local/teacher-studio', provider = n
     if (!made.ok) return refuse(made.errors);
     if (made.mainTicks > MAX_TICKS) return refuse(['The lesson is longer than 15 minutes.']);
     const body = JSON.stringify(made.lesson), built = compile(body); if (!built.bytes) return refuse(built.diagnostics.filter((d) => d.severity === 'error').slice(0, 5).map((d) => `${d.path}: ${d.message}`));
-    save(join(o.dir, 'replies', `${lessonId}.json`), { version: 1, lessonId, requestId: r.settings.requestId, via, receivedAt: new Date().toISOString(), replySha256: sha256(raw), sourceSha256: sha256(body), warnings: made.warnings, notes: made.notes, reply: raw });
+    save(join(o.dir, 'replies', `${lessonId}.json`), { version: 1, lessonId, requestId: r.settings.requestId, via, receivedAt: new Date().toISOString(), replySha256: sha256(raw), sourceSha256: sha256(body), warnings: made.warnings, notes: made.notes, settings: r.settings, reply: raw });
     save(resolve(lesson.sourcePath), body);
     const errors = await compileOne(o, lesson); delete o.meta.notes[lessonId]; o.meta.cancelled = o.meta.cancelled.filter((x) => x !== lessonId); o.saveMeta();
     return errors.length ? { ok: false, errors } : { ok: true, errors: [], warnings: made.warnings };
@@ -281,18 +290,22 @@ export function createStudio(root, { base = 'local/teacher-studio', provider = n
     if (m.cancelled.includes(lesson.lessonId)) return 'cancelled'; if (s?.status === 'failed') return 'failed';
     return s?.status === 'source-available' || s?.status === 'compiled' ? 'compile' : 'waiting';
   }
+  /** The newest revision that has a bundle on disk: while a new revision is being made, the earlier one is still there to play. */
+  const made = (lesson, s) => allRevisions(lesson, s).filter((r) => r.outputDir).at(-1) ?? null;
   /** One batch as the page shows it. Lesson states come from the Factory's job.json; a run that was cut off by a restart is shown as interrupted. */
   function jobView(id, { full = true } = {}) {
     const live = running.get(id), m = live?.meta ?? meta(id), { plan } = live ?? readPlan(jobDir(id)), job = live?.job ?? readJob(jobDir(id));
     const cut = !live && ['running', 'pausing'].includes(m.run.state), run = cut ? { ...m.run, state: 'interrupted', message: 'The Console stopped while this batch was running. Finished lessons are safe. Press Resume to continue.' } : m.run;
-    const lessons = plan.lessons.map((l) => { const s = job?.lessons[l.lessonId], state = stateOf(m, job, l, !!live); return { lessonId: l.lessonId, topicId: l.conceptId, variant: l.variant, title: l.title, chapter: l.chapterTitle, state, label: LESSON_STATE[state], error: s?.status === 'failed' ? s.error : m.notes[l.lessonId] ?? '', seconds: isDone(s) && s.durationTicks ? s.durationTicks / 10 : null, audio: isDone(s) ? (s.audioBytes ?? 0) > 0 : null, revision: s?.revision ?? 1 }; });
+    const lessons = plan.lessons.map((l) => { const s = job?.lessons[l.lessonId], state = stateOf(m, job, l, !!live); const shownRev = made(l, s), rev = s?.revision ?? 1; return { lessonId: l.lessonId, topicId: l.conceptId, variant: l.variant, title: l.title, chapter: l.chapterTitle, state, label: LESSON_STATE[state], error: s?.status === 'failed' ? s.error : m.notes[l.lessonId] ?? '', seconds: shownRev?.durationTicks ? shownRev.durationTicks / 10 : null, audio: shownRev ? (shownRev.audioBytes ?? 0) > 0 : null, revision: rev, playable: shownRev?.revision ?? null, approvedRevision: allRevisions(l, s).filter((r) => r.status === 'approved').at(-1)?.revision ?? null, archived: (m.archived ?? []).includes(l.lessonId) }; });
     const counts = {}; for (const l of lessons) counts[l.state] = (counts[l.state] ?? 0) + 1;
     return { id, name: m.name, collectionId: m.collectionId, createdAt: m.createdAt, settings: m.settings, run, counts, total: lessons.length, ...(full ? { lessons, folder: shown(jobDir(id)) } : {}) };
   }
   const jobs = () => idsIn(join(home, 'jobs'), '').filter((id) => existsSync(join(home, 'jobs', id, 'studio.json')));
   const collectionRow = (c) => ({ id: c.id, name: c.name, subject: c.subject, profile: c.profile, audience: c.audience, level: classLevelFor(c), details: c.details, archived: c.archived, topics: c.topics.filter((t) => !t.archived).length });
 
+  const library = libraryOps({ root, home, out: resolve(out), cacheRoot, tts, intelDir: resolve(root, intelDir), sha256, json, save, newId, no, shown, text, loadCollection, collections, openPlan, requestFor, withJob, openLive: (id) => running.get(id) ?? openAll(id), compileOne, isDone, made, jobs, jobView, savedSources, jobDir });
   return {
+    ...library,
     putCollection, checkIntake, importTopics, putTopic, planBatch, createBatch, importReply, estimate, start, control, jobView, savedSources,
     /** Test hook: resolves when the batch that is running now has stopped. */
     settled: (id) => running.get(id)?.finished ?? Promise.resolve(),
@@ -304,11 +317,13 @@ export function createStudio(root, { base = 'local/teacher-studio', provider = n
       return { ...collectionRow(c), rows: c.topics.map((t) => ({ id: t.id, key: t.key, title: t.title, chapter: t.chapter, material: materialState(t), size: contentOf(t).length, archived: t.archived, choices: t.choices, variants: t.variants.map(variant), curriculum: !!t.curriculum, linked: t.linked ? { ...t.linked, changed: changed(t.linked) } : null })) };
     },
     topic: (collection, id) => loadCollection(collection).topics.find((t) => t.id === id) ?? no('Unknown topic.'),
-    /** Every batch lesson that has a compiled draft or failed, for the Library. */
-    lessons: () => { const names = new Map(collections().map((c) => [c.id, c])); return jobs().flatMap((id) => { const j = jobView(id), c = names.get(j.collectionId); return j.lessons.filter((l) => ['review', 'approved', 'failed'].includes(l.state)).map((l) => ({ ...l, job: id, collectionId: j.collectionId, collection: c?.name ?? 'Unknown', subject: c?.subject ?? '', audience: c ? audienceLabel(audienceOf(c)) : '' })); }); },
-    file(id, lessonId, name) {
-      const lesson = readPlan(jobDir(id)).plan.lessons.find((l) => l.lessonId === lessonId), dir = lesson && readJob(jobDir(id))?.lessons[lessonId]?.outputDir;
-      if (!dir || !['lesson.ves', 'manifest.json'].includes(name)) return null;
+    /** Every batch lesson that has a bundle or failed, for the Library, under the collection its topic is in now. */
+    lessons: () => { const where = new Map(collections().flatMap((c) => c.topics.map((t) => [t.id, c.id]))); const names = new Map(collections().map((c) => [c.id, c])); return jobs().flatMap((id) => { const j = jobView(id), sources = meta(id).lessons; return j.lessons.filter((l) => l.playable || l.state === 'failed').map((l) => { const c = names.get(where.get(l.topicId) ?? j.collectionId); return { ...l, job: id, copy: sources[l.lessonId]?.requestId === null, collectionId: c?.id ?? j.collectionId, collection: c?.name ?? 'Unknown', subject: c?.subject ?? '', audience: c ? audienceLabel(audienceOf(c)) : '' }; }); }); },
+    /** A file of a finished bundle: the newest revision, or the one that is named. Assets go by their hash. */
+    file(id, lessonId, name, revision = null) {
+      const lesson = readPlan(jobDir(id)).plan.lessons.find((l) => l.lessonId === lessonId), s = readJob(jobDir(id))?.lessons[lessonId];
+      const dir = lesson && (revision ? allRevisions(lesson, s).find((r) => r.revision === Number(revision)) : made(lesson, s))?.outputDir;
+      if (!dir || !/^(?:lesson\.ves|manifest\.json|assets\/[0-9a-f]{64})$/.test(name)) return null;
       const f = join(resolve(dir), name); return existsSync(f) ? readFileSync(f) : null;
     },
     /** All prompts of the lessons still open, one file each, in a ZIP. The person takes them to an AI of their choice; nothing is sent from here. */
@@ -317,7 +332,5 @@ export function createStudio(root, { base = 'local/teacher-studio', provider = n
       const enc = new TextEncoder(), list = open.map((l, i) => { const r = requestOf(o, l.lessonId); return { file: `prompts/${String(i + 1).padStart(4, '0')}-${l.lessonId}.md`, lessonId: l.lessonId, title: l.title, requestId: r.settings.requestId, body: promptOf(r) }; });
       return makeZip([{ name: 'requests.json', bytes: enc.encode(JSON.stringify({ version: 1, job: id, howTo: 'Give each prompt file to an AI. Save each reply as its own text or JSON file and import them together. A reply is matched by its requestId.', requests: list.map(({ body, ...r }) => ({ ...r, chars: body.length })) }, null, 1)) }, ...list.map((l) => ({ name: l.file, bytes: enc.encode(l.body) }))]);
     },
-    /** Copy the compiled drafts with the Factory's own packager into a local-only drafts folder. */
-    exportDrafts: (id) => withJob(id, (o) => { const s = packageLessons([{ plan: o.plan, job: o.job, lessons: o.plan.lessons }], { outputRoot: resolve(out), exportRoot: join(home, 'exports', id), drafts: true }); writeCatalogue(o.plan, o.job, resolve(out), join(o.dir, 'catalogue.json')); return { folder: shown(s.exportRoot), lessons: s.lessons, missing: s.missing.length, bytes: s.totalBytes }; }),
   };
 }

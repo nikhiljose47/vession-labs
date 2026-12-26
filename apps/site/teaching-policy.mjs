@@ -35,6 +35,23 @@ export const INTENTS = Object.freeze({
     sequence: 'varied questions (retrieval, then transfer) → a chance to think → a hint → the explained answer' },
 });
 
+/** A sharper intent inside a card. Absent = the card's own sequence, and then nothing in a prompt or request id changes. */
+export const APPROACHES = Object.freeze({
+  derivation: { id: 'approach.derivation', revision: 1, basis: 'T3 bulk options, 2026-12-25; reviewed by no one yet', reviewState: 'draft', format: 'concept',
+    rule: 'APPROACH: derivation. State the result to be reached and the assumptions first. Then derive it line by line: one justified transformation per beat, each naming the rule used, with the previous line kept in view. End by checking the result with a special or limiting case and saying when it does not hold. Never write "it can be shown".' },
+  demonstration: { id: 'approach.demonstration', revision: 1, basis: 'T3 bulk options, 2026-12-25; reviewed by no one yet', reviewState: 'draft', format: 'demonstration',
+    rule: 'APPROACH: demonstration. Draw and name the parts, then change one thing at a time in observe beats and let the student watch the effect before it is explained. State the cause and effect in words after each change. The drawing is schematic: never call it a simulation or a measurement.' },
+  engineering: { id: 'approach.engineering', revision: 1, basis: 'T3 bulk options, 2026-12-25; reviewed by no one yet', reviewState: 'draft', format: 'concept',
+    rule: 'APPROACH: engineering explanation. Start from what the component or system must do. Draw a labelled schematic, state the idealisations and loads or inputs, follow the force, energy, signal or data path through it, give the governing relation with units, then its limits and typical failure. Use only values that are in the request; never state a code, standard or rating that was not supplied.' },
+});
+/** How the board is drawn beyond plain 2D. Both use existing objects and events (primitive3d, group, ANIMATE); neither adds a renderer or a camera. */
+export const VISUALS = Object.freeze({
+  solid: { id: 'visual.solid', revision: 1, basis: 'ADR 0151', reviewState: 'draft',
+    rule: 'DRAWING: basic 3D solids. Where the idea is spatial, draw the main object as a native primitive3d: {"op":"ADD","id":"box","kind":"primitive3d","layer":5,"geom":[x,y,w,h,shape,params]} with shape 1 [edge] or [width,height,depth], 2 [r], 3 [r,h], 4 [r,h] or 7 [base,height], its whole box inside the teaching canvas. At the tick it appears set its pose with {"op":"ANIMATE","id":"box","property":5,"to":[350,250],"duration":0,"easing":0}, and turn it once, in an observe beat, with property 5 and duration 30 to 60 (tenths of a degree; [3950,250] is one full turn). At least one primitive3d is required. Put dimensions in diagramText beside the solid; labels do not follow a turning solid. The projection is not to scale: say so. These are native outlines, not model assets.' },
+  layered: { id: 'visual.layered', revision: 1, basis: 'ADR 0151', reviewState: 'draft',
+    rule: 'DRAWING: layered 2.5D. In at least one observe beat show the scene as two or three depth planes: give each plane its own group (kind "group", geom exactly [0,0,1280,720,0,1280,720], so that its shapes keep the ordinary board coordinates) and add its shapes with "parent" set to that group; far planes have low layer numbers, near planes high ones. Then move all planes together, at the same tick and for the same duration (30 to 60), with one ANIMATE property 1 on each group. A plane at depth d (0 far, 1 near) moves by the camera shift times (0.2 + 0.8 d), so the near plane moves most, for example [-30,0], [-90,0] and [-150,0]. Every plane must stay inside the teaching canvas before and after the move. It is a flat illusion of depth: never call it a 3D model. Keep equations and labels outside the moving planes.' },
+});
+
 // ---- 2. audience profiles (TV4-01 table; age is never a proxy for ability) ------------------------------------------------------------
 export const STAGE_PROFILES = Object.freeze([
   { id: 'stage.primary', revision: 1, ...PROV, match: (a) => a.stage === 'school' && a.class <= 5, character: 'teacher', pace: 'slow',
@@ -118,6 +135,22 @@ export const PLANNING_RULES = Object.freeze({ id: 'planning.core', revision: 1, 
   'The main lesson is complete on its own; optional examples are extra, never required for the answer.',
 ].join(' ') });
 
+/** The rules every Teacher prompt carries. Vession's part is stated so that the AI does not draw it again. */
+export const FLOW_RULES = [
+  'FILM FLOW. The lesson plays as one continuous film: an opening, connected scenes and a closing. Vession adds these, so do NOT draw them: an animated opening card (metadata.title, the subject and your scene titles as the route), an animated heading for every scene, a soft change between scenes that names the next one, a simple entrance for every object you ADD without a REVEAL, and a closing card when there are two or more scenes.',
+  'YOU WRITE THE CONNECTION. metadata.title is specific and at most 60 characters. Every scene "title" is a short, specific step of the journey (at most 40 characters; never "Introduction" or "Part 1"), so that the titles read in order as a route. The FIRST coach cue of the lesson raises the question the lesson will answer and says what the learner will be able to do. The first cue of every LATER scene starts from the result just reached and says why this step follows from it. The last cue of every scene except the last says what is now known and what is still open. The LAST cue of the lesson answers the opening question. Use the real quantities and ideas of this lesson, never stock phrases such as "let us move on".',
+  'NO EMPTY BOARD. While the tutor speaks, the learner must be looking at the thing being discussed. Start a scene by drawing its main object in the first coach beat (shapes may be ADDed there), or open with a board beat that shows the result carried over from the scene before. When a later scene still needs a diagram or an equation, draw it again at the same place and size. List the equation being discussed in the contextIds of the coach beat that discusses it. Use the whole teaching canvas: the main drawing should fill most of it.',
+  'MOVEMENT WITH A REASON. In every scene that shows a relationship, a process or a change, include at least one observe beat where the drawing itself changes: MORPH a shape (same kind and same number of points), move an object with ANIMATE property 1 (to: [dx, dy] from its place), or draw it on. Use REVEAL mode 0 with duration 10 to 30 for unfilled lines, paths and curves, in the order you explain them (a ray travels from the object, a curve grows along its axis); use REVEAL mode 2 for text, arrows, dashed lines and filled shapes. Use easing 3 for movement. Say what to watch before it moves and what it showed afterwards. No decorative movement.',
+].join('\n');
+/** The same rules for a curriculum reply (semantic v3), which writes meaning only: no drawing operations, titles or timing fields that the reply may not contain. */
+export const SEMANTIC_FLOW_RULES = [
+  'FILM FLOW. The lesson plays as one continuous film. Vession adds an animated opening card, an animated heading for every step (from its "purpose"), a soft change that names the next step, and a closing card. Do not write these yourself.',
+  'YOU WRITE THE CONNECTION. "title" is specific and at most 60 characters. Every "purpose" is a short, specific step of the journey (never "Introduction" or "Part 1"), so that the purposes read in order as a route. The first "explanation" raises the question the lesson will answer. Every later explanation starts from the result just reached and says why this step follows; it ends with what is still open. "answer.reason" answers the opening question. Use the real quantities of this problem, never stock phrases.',
+  'NO EMPTY BOARD. Every step has a block that shows what its explanation is about. Prefer a recipe that draws the idea over text where one fits honestly.',
+].join('\n');
+/** How the scenes become one film (coach-flow.mjs). Drafted by an agent on the owner's request; the wording is reviewed by no one yet. */
+export const FLOW_POLICY = Object.freeze({ id: 'planning.flow', revision: 1, basis: 'ADR 0152, owner request 2026-12-26', reviewState: 'draft', text: FLOW_RULES });
+
 // ---- the resolver ---------------------------------------------------------------------------------------------------------------------
 const firstMatch = (list, pred) => list.find(pred) ?? list[list.length - 1];
 const SAFE_CHARACTER = /^[a-z][a-z0-9-]{0,30}$/;
@@ -139,6 +172,10 @@ export function resolveTeaching(request, capabilities = { interactive: true, cha
   rationale.push(`sources: ${r.sources.mode}${r.sources.refs.length ? ` (${r.sources.refs.map((s) => s.id).join(', ')})` : ''}`);
   // 2. outcome
   const intent = use(INTENTS[r.card], `card "${r.card}"`);
+  const approach = p.approach ? use(APPROACHES[p.approach], 'teacher choice') : null;
+  // A curriculum recipe lays out its own drawing, so a drawing preference cannot be honoured there and is not promised.
+  const visual = p.visual && !capabilities.curriculum?.sem ? use(VISUALS[p.visual], 'teacher choice') : null;
+  if (p.visual && !visual) rationale.push(`visual "${p.visual}" is not available for curriculum recipes; native 2D used`);
   // 3. subject method: the subject field first, then the topic and content
   const hay = `${r.subject} ${r.topic}`.toLowerCase(), hay2 = `${hay} ${r.content.slice(0, 2000)}`.toLowerCase();
   const method = use(SUBJECT_METHODS.find((m) => m.id !== 'method.general' && m.keys.test(hay)) ?? firstMatch(SUBJECT_METHODS, (m) => m.keys.test(hay2)), `subject "${r.subject}"`);
@@ -158,21 +195,23 @@ export function resolveTeaching(request, capabilities = { interactive: true, cha
   if (extras && !capabilities.scenarios) { extras = false; rationale.push('optional examples unavailable here'); }
   if (p.examGuidance) rationale.push('exam working follows the teacher\'s marking guidance');
   use(PLANNING_RULES);
+  use(FLOW_POLICY);
 
   const resolved = {
     resolvedVersion: 1, policyVersion: POLICY_VERSION, policies, rationale,
-    card: r.card, format: intent.format, locale: r.locale ?? 'en-IN',
+    card: r.card, format: approach?.format ?? intent.format, locale: r.locale ?? 'en-IN',
     audience: a, audienceLabel: audienceLabel(a), ...(r.teachingIds ? { teachingIds: r.teachingIds } : {}),
     // Compatibility only: the wire code old players accept. Every teaching decision above reads `audience`, never this number.
     legacyClassLevel: classLevelOf(a),
     subject: r.subject, topic: r.topic, content: r.content,
     sources: { mode: r.sources.mode, refs: r.sources.refs.map((s) => ({ ...s })) },
-    presentation: { style, interactive, character, extras, extraKinds: p.extraKinds ?? [], aspect: p.aspect ?? 'wide', pace: p.pace ?? stage.pace, subtitles: p.subtitles ?? false },
+    presentation: { style, interactive, character, extras, extraKinds: p.extraKinds ?? [], aspect: p.aspect ?? 'wide', pace: p.pace ?? stage.pace, subtitles: p.subtitles ?? false, ...(visual ? { visual: p.visual } : {}) },
     depth: { detail: p.detail ?? 'standard', difficulty: p.difficulty ?? 'standard', proficiency },
     ...(capabilities.curriculum?.sem ? { semantic: capabilities.curriculum.sem } : {}),
     plan: [
       `OUTCOME: ${intent.outcome}`,
       `SEQUENCE (adapt to the task; not a ritual): ${intent.sequence}.`,
+      approach?.rule ?? '',
       `METHOD (${method.id}): ${method.steps}. CHECKS: ${method.checks}.`,
       `AUDIENCE: ${audienceLabel(a)}${a.specialisation ? `, ${a.specialisation}` : ''}. Focus on ${stage.focus}. Density: ${stage.density}.`,
       a.prerequisites?.length ? `KNOWN PREREQUISITES: ${a.prerequisites.join('; ')}.` : '',
@@ -180,8 +219,10 @@ export function resolveTeaching(request, capabilities = { interactive: true, cha
       DEPTH_RULES.detail[p.detail ?? 'standard'], DEPTH_RULES.difficulty[p.difficulty ?? 'standard'],
       p.examGuidance ? `EXAM WORKING: follow this marking guidance from the teacher exactly; do not invent any other: ${p.examGuidance}` : 'Do not present working as an exam marking scheme.',
       STYLE_TOKENS[style].rule,
+      visual?.rule ?? '',
       ...(capabilities.curriculum?.planLines ?? []),
       PLANNING_RULES.text,
+      FLOW_POLICY.text,
       sourceRule,
       r.sources.refs.length ? `AUTHORISED SOURCES (ids only; cite by id in metadata.sourceRefs):\n${r.sources.refs.map((s) => `- ${s.id}: ${s.title} [${s.licence}; ${s.rights}]${s.excerpt ? `\n  Licensed excerpt: ${s.excerpt}` : ''}`).join('\n')}` : '',
     ].filter(Boolean),

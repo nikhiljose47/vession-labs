@@ -58,6 +58,12 @@ const RULES = `## Teaching requirements
 - Prefer motion that explains a relationship (a value changing, a point moving along a path) over decoration. Use anchors, local simulations, mathematics, focus/zoom, comparisons, interactions, flow or 3D only when they help the objective AND appear as IMPLEMENTED below.
 - Include questions with correct answers and short feedback for right and wrong choices. Verify every number, answer key and geometry yourself.
 
+## Opening, headings and flow
+- The lesson plays as one continuous film. Begin with a short opening scene (40 to 60 ticks): the lesson title enters with REVEAL mode 2 and a small ANIMATE of property 1, a line is drawn under it with REVEAL mode 0, and the steps of the lesson appear one after another.
+- Begin every scene with its heading, animated in the same way and always at the same place. Never leave the board empty while something is being explained.
+- Connect the scenes: each one starts from the result just reached and says why this step follows; each one except the last ends with what is still open. Draw a diagram that is still needed again at the same place and size. End with a closing scene that answers the opening question and lists what was covered.
+- Draw unfilled lines and curves on with REVEAL mode 0 in the order they are explained; fade in text, arrows, dashed lines and filled shapes with REVEAL mode 2. In every scene about a relationship or a process, let the drawing itself change (MORPH, or ANIMATE property 1 with easing 3).
+
 ## Visual requirements
 - Pure white board, black text and drawings by default. Add an accent colour only for a purpose (the thing being compared, the answer). Keep a clear font hierarchy (heading, label, note), adequate spacing, and a layout that stays readable on a 390 px wide phone: no label may sit on a line or another label.
 
@@ -118,6 +124,9 @@ export function chooseExample(root) {
 
 const num = (v, lo, hi, d) => { const n = Number(v); return Number.isFinite(n) ? Math.max(lo, Math.min(hi, Math.round(n))) : d; };
 
+/** Room for the whole Teacher plan. It was 8,000, which silently cut the last rules off most Teacher prompts. */
+const PLAN_CHARS = 24_000;
+
 /** Build the one canonical prompt. `brief` fields are untrusted text; they go in a fenced data block. */
 /**
  * Teacher mode (brief.coach): the Visual Coach owns the canvas, teacher, bubble, title and NARRATE events, so the generic rules that say otherwise
@@ -137,10 +146,11 @@ const coachContract = (text) => text.replace(/Each\s+cue needs a matching `NARRA
 export function buildAuthoringPrompt(root, brief = {}) {
   const b = {
     chapter: clean(brief.chapter, 60_000), grade: clean(brief.grade, 80), objectives: clean(brief.objectives, 3000),
-    locale: clean(brief.locale, 20) || 'en-IN', minutes: num(brief.minutes, 1, 15, 6), feedback: clean(brief.feedback, 4000), plan: clean(brief.plan, 8000),
+    locale: clean(brief.locale, 20) || 'en-IN', minutes: num(brief.minutes, 1, 15, 6), feedback: clean(brief.feedback, 4000), plan: clean(brief.plan, PLAN_CHARS),
     title: clean(brief.title, 200),
   };
   const warnings = [];
+  if (typeof brief.plan === 'string' && brief.plan.trim().length > PLAN_CHARS) warnings.push(`The lesson plan is longer than ${PLAN_CHARS} characters and was cut.`);
   if (!b.chapter) warnings.push('No chapter content supplied: the AI must not invent curriculum facts.');
   if (!b.grade) warnings.push('No grade supplied.');
   if (!b.objectives) warnings.push('No learning objectives supplied.');

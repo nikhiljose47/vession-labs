@@ -27,6 +27,8 @@
 //     difficulty: 'easier' | 'standard' | 'harder',
 //     subtitles: boolean,
 //     examGuidance: string,       // only teacher-supplied marking guidance; never invented
+//     approach: 'derivation' | 'demonstration' | 'engineering',   // a sharper intent inside the card (teaching-policy.mjs APPROACHES)
+//     visual: 'solid' | 'layered',                                // basic 3D solids or depth planes, both drawn with existing objects
 //   }
 // }
 //
@@ -43,6 +45,8 @@ export const SOURCE_MODES = Object.freeze(['supplied-only', 'authorised-referenc
 export const SOURCE_KINDS = Object.freeze(['teacher-material', 'textbook', 'open-resource', 'standard', 'other']);
 export const SOURCE_RIGHTS = Object.freeze(['verify-only', 'excerpt-licensed', 'original']);
 export const STYLES = Object.freeze(['whiteboard', 'coloured']);
+export const APPROACH_IDS = Object.freeze(['derivation', 'demonstration', 'engineering']);
+export const VISUAL_IDS = Object.freeze(['solid', 'layered']);
 export const LIMITS = Object.freeze({ content: 20000, topic: 120, subject: 60, sources: 12, excerpt: 4000, examGuidance: 2000 });
 
 const PREF_KEYS = Object.freeze({
@@ -50,6 +54,7 @@ const PREF_KEYS = Object.freeze({
   extras: (v) => typeof v === 'boolean', extraKinds: (v) => Array.isArray(v) && v.length <= 4 && v.every((k) => typeof k === 'string' && /^[a-z-]{1,40}$/.test(k)),
   aspect: (v) => v === 'wide' || v === 'portrait', pace: (v) => ['slow', 'normal', 'fast'].includes(v), detail: (v) => ['less', 'standard', 'more'].includes(v),
   difficulty: (v) => ['easier', 'standard', 'harder'].includes(v), subtitles: (v) => typeof v === 'boolean',
+  approach: (v) => APPROACH_IDS.includes(v), visual: (v) => VISUAL_IDS.includes(v),
   examGuidance: (v) => typeof v === 'string' && v.trim().length > 0 && v.length <= LIMITS.examGuidance,
 });
 const REQ_KEYS = ['teachingRequestVersion', 'card', 'audience', 'subject', 'topic', 'content', 'locale', 'sources', 'preferences', 'teachingIds'];

@@ -68,7 +68,9 @@ export function retime(original: SourceLesson, plan: AudioPlan, timings: Readonl
         if (!DURATION_OPS.has(e.op)) fail(i, 'duration', 'unknown temporal field');
         const d = e['duration'] as number;
         const end = map(e.tick + d);
-        const nd = end - next.tick;
+        let nd = end - next.tick;
+        // A very short recording can squeeze an entrance or a small movement to nothing. It then takes one tick; only other events refuse.
+        if (nd === 0 && d > 0 && (e.op === 'REVEAL' || e.op === 'ANIMATE')) nd = 1;
         if (nd < 0 || (d > 0 && nd === 0)) fail(i, 'duration', 'mapped duration collapses');
         next['duration'] = nd;
       }

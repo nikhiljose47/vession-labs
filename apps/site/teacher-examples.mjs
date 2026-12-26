@@ -115,12 +115,17 @@ const BUILDERS = {
     ] }] }),
   chapter: (k) => ({ meta: { id: 'example-linear-section', title: 'Linear equations: one section', subject: 'Mathematics', chapter: 'Linear equations', objective: 'Solve x + 5 = 9 by doing the same to both sides' },
     scenes: [{ id: 'section', title: 'Solving x + 5 = 9', beats: [
-      { id: 'goal', mode: 'coach', cue: 'In this section you will learn to solve an equation such as x plus 5 equals 9.', events: [] },
+      { id: 'goal', mode: 'coach', cue: 'Which number plus 5 makes 9? By the end you will be able to find it and prove that it is right.', events: [] },
       { id: 'goal-t', mode: 'board', reading: ['gl-0', 'gl-1'], events: k.row('gl', k.fy(0.15), ['Goal:', 'find x']) },
       { id: 'rule', mode: 'coach', cue: 'Whatever we do to one side of an equation, we must do to the other side.', events: [] },
       { id: 'step', mode: 'board', reading: ['s-0', 's-1', 's-2'], events: k.row('s', k.fy(0.4), ['x', '+ 5', '= 9']) },
       { id: 'result', mode: 'board', pose: 'pointing', reading: ['r-0', 'r-1', 'r-2'], focus: ['r-0'], events: k.row('r', k.fy(0.65), ['x', '= 9 − 5', '= 4'], GREEN) },
-      { id: 'recap', mode: 'coach', pose: 'celebrating', cue: 'Recap: subtract 5 from both sides to get x equals 4. Next you can try the same idea with other equations.', events: [] },
+      { id: 'recap', mode: 'coach', pose: 'thinking', cue: 'So subtracting 5 from both sides gives x equals 4. We have a value, but we have not yet shown that it is right.', context: ['r-0', 'r-1', 'r-2'], events: [] },
+    ] }, { id: 'check', title: 'Checking x = 4', beats: [
+      { id: 'carried', mode: 'board', reading: ['c-0', 'c-1'], events: k.row('c', k.fy(0.2), ['x', '= 4'], GREEN) },
+      { id: 'why', mode: 'coach', pose: 'pointing', cue: 'We found x equals 4 by moving numbers. To be sure, put 4 back into the equation we started with.', context: ['c-0', 'c-1'], focus: ['c-1'], events: [] },
+      { id: 'test', mode: 'board', reading: ['t-0', 't-1', 't-2'], context: ['c-0', 'c-1'], events: k.row('t', k.fy(0.5), ['4', '+ 5', '= 9'], GREEN) },
+      { id: 'answer', mode: 'coach', pose: 'celebrating', cue: 'Four plus five is nine, so the equation is true. You can now solve an equation like this one and prove your answer.', context: ['c-0', 'c-1', 't-0', 't-1', 't-2'], events: [] },
     ] }] }),
 };
 

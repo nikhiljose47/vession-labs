@@ -182,6 +182,10 @@ export interface CatalogueEntry {
   visualBytes?: number;
   audioBytes?: number;
   path?: string;
+  /** Names for a person, where the source of the lesson has them. Optional: an older reader ignores them. */
+  courseTitle?: string;
+  subjectTitle?: string;
+  audienceTitle?: string;
 }
 
 export interface Catalogue {

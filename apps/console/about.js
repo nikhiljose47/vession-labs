@@ -19,6 +19,17 @@ fetch('/api/about', { headers: { 'x-console-token': token } })
   })
   .catch(() => { /* version line is optional; omit it */ });
 
+// Tabs: one section at a time, chosen by the address (#log), so links and Back keep working. Without this script the page is one long page.
+const tabs = [...doc.querySelectorAll('.top nav a[href^="#"]')], parts = [...doc.querySelectorAll('main > section, body > section')];
+const tabOf = (el) => el?.dataset.tab ?? el?.id;
+function showTab() {
+  const target = doc.getElementById(location.hash.slice(1)), asked = tabOf(target?.closest('main > section, body > section')), id = tabs.some((a) => a.hash === `#${asked}`) ? asked : tabs[0].hash.slice(1);
+  for (const s of parts) { s.hidden = tabOf(s) !== id; if (!s.hidden) s.classList.add('in'); } // shown at once: a very long section never reaches the reveal threshold
+  for (const a of tabs) { if (a.hash === `#${id}`) { a.setAttribute('aria-current', 'true'); a.scrollIntoView({ block: 'nearest', inline: 'nearest' }); } else a.removeAttribute('aria-current'); }
+  if (target && !parts.includes(target)) target.scrollIntoView(); else window.scrollTo(0, 0);
+}
+if (tabs.length) { addEventListener('hashchange', showTab); addEventListener('load', showTab); showTab(); }
+
 // One-time reveal on entering the viewport. Skipped for reduced motion or without IntersectionObserver.
 if (!reduce && 'IntersectionObserver' in window) {
   const sections = [...doc.querySelectorAll('main section.reveal')];

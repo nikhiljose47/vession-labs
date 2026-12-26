@@ -33,7 +33,7 @@ export const STATUS = Object.freeze([
   { id: 'all', label: 'All', test: () => true },
   { id: 'draft', label: 'Awaiting review', test: (r) => !r.approved && !r.failed && r.kind !== 'import' },
   { id: 'approved', label: 'Approved', test: (r) => r.approved || !!r.approvedRevision, note: 'No lesson is approved. Approval is a person’s step in the Content Factory; a review mark in Curriculum is not approval.' },
-  { id: 'no-audio', label: 'No audio', test: (r) => r.audio === false && !r.failed },
+  { id: 'no-audio', label: 'No voice', test: (r) => r.audio === false && !r.failed },
   { id: 'failed', label: 'Failed', test: (r) => r.failed, note: 'No batch lesson has failed.' },
 ]);
 export function filterRows(rows, { status = 'all', query = '', classLevel = '', subject = '', collection = '', source = '', archived = false } = {}) {

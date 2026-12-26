@@ -4,7 +4,7 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width,initial-scale=1">
     <meta name="console-token" content="__CONSOLE_TOKEN__">
-    <title>About Vession</title>
+    <title>About & releases — Vession</title>
     <link rel="stylesheet" href="/apps/site/theme.css">
     <link rel="stylesheet" href="/apps/console/about.css">
     <script type="module" src="/apps/site/nav.js"></script>
@@ -13,9 +13,9 @@
     <a class="skip" href="#main">Skip to content</a>
     <div class="top">
       <div class="wrap top-row">
-        <nav aria-label="On this page">
+        <nav aria-label="Sections">
           <ul>
-            <li><a href="#see">See it</a></li>
+            <li><a href="#see">Overview</a></li>
             <li><a href="#how">How it works</a></li>
             <li><a href="#teaching">Visual teaching</a></li>
             <li><a href="#touch">Learn by touching</a></li>
@@ -33,7 +33,7 @@
 
     <main id="main" class="wrap">
       <!-- 1. Hero -->
-      <section class="hero" aria-labelledby="h-hero">
+      <section class="hero" data-tab="see" aria-labelledby="h-hero">
         <div class="hero-copy">
           <p class="eyebrow">Vession &middot; guide &amp; updates</p>
           <h1 id="h-hero">Vession &mdash; lessons that come alive</h1>
@@ -324,6 +324,12 @@
 
         <h3>Timeline</h3>
         <ol class="timeline">
+          <li><details open><summary><time datetime="2026-12-26">2026-12-26</time> Native, 2.5D and 3D sections (implemented, experimental)</summary>
+            <p><strong>Implemented.</strong> Three buttons at the top of the sidebar choose the kind of picture: Native, 2.5D or 3D. The sidebar and the home page then show the tools that can make it, and say what draws it. Quick Teacher has a new Drawing choice (Native 2D, 2.5D layers or basic 3D solids), which starts from that button and uses the same teaching rules as Teacher Studio. Improve Vession, Examples, Advanced tools and About &amp; releases are now at the top right. About and the release log are one page, and each section is a tab. Tools that can make several kinds appear under each. The choice is remembered in the browser.</p>
+            <p><strong>Limits.</strong> No new 2.5D or 3D drawing feature was added. No AI has yet written a Quick Teacher lesson with the new choice. Curriculum lessons stay Native 2D. The Library still lists every lesson, whatever its kind, and Teacher Studio and New video still ask for the kind themselves. Phones and screen readers are NOT RUN. Not deployed.</p></details></li>
+          <li><details open><summary><time datetime="2026-12-26">2026-12-26</time> Clearer home page, import and voice screens (implemented, experimental)</summary>
+            <p><strong>Implemented.</strong> The home page has titled sections: teach a lesson, work with your lessons, create a video, how a lesson is made, and good to know. It links straight to import, voice and export. Each Teacher Studio page has a short guide. Import explains what you can do with a lesson source (.json) and with a finished lesson (.ves). Adding a voice is three named steps. The features themselves are the same.</p>
+            <p><strong>Limits.</strong> A .ves without its source can still only be played. Checked in headless desktop Chrome at 1366 and 390 px; phones and screen readers are NOT RUN. Not deployed.</p></details></li>
           <li><details open><summary><time datetime="2026-12-26">2026-12-26</time> Lessons of up to 25 minutes (implemented, experimental)</summary>
             <p><strong>Implemented.</strong> One lesson can now last 25 minutes instead of 15, in Quick Teacher, Teacher Studio, the Console and the Content Factory. Lessons of 15 minutes or less are unchanged (ADR 0153).</p>
             <p><strong>Limits and NOT RUN.</strong> A lesson over 15 minutes needs an updated player; an older one says that it needs a newer player. The packed client player was not rebuilt. No AI has written a lesson of this length, and phones were not tested. Not deployed.</p></details></li>
@@ -509,7 +515,7 @@
           </details></li>
           <li><details><summary><time datetime="2026-12-12">2026-12-12</time> CF03.5 Create: four-stage story workflow, Story Bible, scoped edits, profiles (experimental, PARTIAL)</summary>
             <p>The CF03 review server now serves <code>/create</code>: one page per stage (Story, Production design, Direction, Review) with a generated copy-ready prompt, a paste-and-check area that rejects stale, wrong-stage, locked, out-of-inventory or script-like replies with field-level reasons, and accept/undo/redo on the CF03 revision path. It shows sequences, scenes and shots, per-shot coverage (READY / MISSING ASSET / UNSUPPORTED) from the real inventory, continuity checks (wardrobe, ownership, teleport), typed direct edits with locks, a scoped &ldquo;Improve this&hellip;&rdquo; prompt, and reusable profile records pinned by version. Core logic is in <code>lessons/catalog/cf035-*.mjs</code> and has no HTTP or DOM dependency.</p>
-            <p><strong>Added since: a dependency report (22 blocked shots grouped into 8 unique requirements), a story-to-native compiler (Create has Compile, native-preview link and Export 1080p MP4; proven on a 43 s ready-only smoke production), and a courtyard environment profile built from parameters (draft v1 reproduces the original courtyard byte for byte; draft v2 is denser and softer, pinned in two productions).</p>
+            <p><strong>Added since:</strong> a dependency report (22 blocked shots grouped into 8 unique requirements), a story-to-native compiler (Create has Compile, native-preview link and Export 1080p MP4; proven on a 43 s ready-only smoke production), and a courtyard environment profile built from parameters (draft v1 reproduces the original courtyard byte for byte; draft v2 is denser and softer, pinned in two productions).</p>
             <p><strong>Limits.</strong> The "A Special Delivery" story is not compiled or exported: Maya's motion is one baked clip, so the parcel, friend character, step-over, knock, hand-over and joy are reported MISSING ASSET and no motion library is imported yet. Profile v2 is a draft, not approved, with a known defect (a foreground plant overlaps Maya's legs in one camera). The native preview opened but its first frame was not visually verified; the MP4 export button is wired but was not run. Sample replies are labelled fixtures, not external AI output; no real external reply has been used. Profiles are records and scene/shot defaults; their effect on the garden pictures is not wired or compared yet. Tests and the ADR are owed. Checked in one headless browser only.</p>
             <p><strong>Motion baker and two fixture films (experimental).</strong> Build-time scripts (<code>cf035-motion.mjs</code>, <code>cf035-assemble.mjs</code>, <code>build-cf035-delivery.mjs</code>; ADR 0132) bake one clip per character from plan data and assemble an ordinary Production: walking a route, carrying a box, pressing and taping a lid, knocking, stepping over a branch, a two-character handover, joy, with contact fitting against the box. Two films were made from the same code and different data, each rendered by the existing exporter at 1080p30, silent: <em>A Special Delivery</em> (180.0 s, room, garden, street, Maya and Priya, 10 scenes) and <em>The Thank-You Parcel</em> (48 s). Measured in the baker: finger penetration up to 8 mm (film B 5.6 mm), forearm/hand up to 38.7 mm during a lift/handover transition, grip gaps up to 9.9 mm. <strong>Limits.</strong> Doors and the parcel never open; turns are in place; box-shaped objects and straight step-over paths only; Create does not run the baker yet (its compile refuses those actions rather than substituting); Priya is a recolour of Maya; the branch is a plain prism; no sound; the films are fixtures, not external-AI replies. No person has watched or approved them; devices and the garden profile approval are NOT RUN.</p>
           </details></li>
@@ -1141,7 +1147,7 @@
           </div>
         </div>
       </section>
-    <section><h2>New immersive drafts</h2><p>Local showcase drafts cover anatomy, aviation, biotechnology, mechanical engineering, physics and crystallography. Build them with lessons/catalog/build-immersive-showcases.mjs, then load the outputs from local/lessons in the Console.</p><p>These drafts remain experimental and subject-expert review is pending. Native Vession playback remains primary; optional local MP4 export exists for authoring via FFmpeg (<code>tools/video/export.mjs</code>).</p><a href="/dev">Open advanced tools</a></section></main>
+    <section data-tab="see"><h2>New immersive drafts</h2><p>Local showcase drafts cover anatomy, aviation, biotechnology, mechanical engineering, physics and crystallography. Build them with lessons/catalog/build-immersive-showcases.mjs, then load the outputs from local/lessons in the Console.</p><p>These drafts remain experimental and subject-expert review is pending. Native Vession playback remains primary; optional local MP4 export exists for authoring via FFmpeg (<code>tools/video/export.mjs</code>).</p><a href="/dev">Open advanced tools</a></section></main>
 
     <footer class="wrap foot">
       <p>Illustrations are original conceptual drawings, kept as editable SVG files in <code>apps/console/assets/</code>. They show ideas, not proof that a feature works. This page makes no network calls beyond this local Console.</p>

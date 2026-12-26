@@ -1,10 +1,10 @@
 /* global document, window, fetch, location */
 // The one workspace shell: compact header, breadcrumbs and grouped sidebar. The site mounts it from app.js; server pages (Curriculum, Workshop,
 // About, Intelligence) opt in with <body data-shell>. If this file cannot load (the standalone review Studio), those pages work without it.
-import { activeNav, crumbsFor, navFor } from './workspace.mjs';
+import { KINDS, activeNav, crumbsFor, kindById, navFor, navForKind } from './workspace.mjs';
 import { h, mark, svg } from './ui.js';
 
-const NARROW = '(max-width: 900px)', KEY = 'vession.nav.off';
+const NARROW = '(max-width: 900px)', KEY = 'vession.nav.off', KIND_KEY = 'vession.nav.kind';
 const narrow = () => window.matchMedia?.(NARROW).matches ?? false;
 const saved = () => { try { return window.localStorage.getItem(KEY) === '1'; } catch { return false; } };
 const save = (off) => { try { window.localStorage.setItem(KEY, off ? '1' : '0'); } catch { /* storage optional */ } };
@@ -21,7 +21,15 @@ async function workspaceRoles() {
   } catch { return []; }
 }
 
-let crumbHost = null, navHost = null, roles = [];
+let crumbHost = null, navHost = null, kindHost = null, listHost = null, topHost = null, roles = [], kind = KINDS[0].id;
+const savedKind = () => { try { return window.localStorage.getItem(KIND_KEY); } catch { return null; } };
+/** The kind of picture the sidebar shows now (native, layered or solid). */
+export const currentKind = () => kind;
+/** The page stays where it is; the home page listens for the event and shows the matching content. */
+function pickKind(id) {
+  kind = id; try { window.localStorage.setItem(KIND_KEY, id); } catch { /* storage optional */ }
+  drawNav(); window.dispatchEvent(new window.Event('vession:kind'));
+}
 /** Replace the breadcrumb: items are { text, href? }; the last one is the current page. */
 export function setCrumbs(items) {
   crumbHost?.replaceChildren(h('ol', {}, items.map((it, i) => h('li', {}, it.href && i < items.length - 1 ? h('a', { href: it.href, text: it.text }) : h('span', { 'aria-current': i === items.length - 1 ? 'page' : false, text: it.text })))));
@@ -30,14 +38,16 @@ function drawNav() {
   if (!navHost) return;
   const at = activeNav(location.pathname, location.search);
   const link = (i, current, cls) => h('a', { href: i.href, class: cls, 'aria-current': current ? 'page' : false, text: i.label });
-  navHost.replaceChildren(...navFor(roles).map((g, n) => h('div', {}, h('h2', { id: `vs-g${n}`, text: g.group }),
+  for (const b of kindHost.children) b.setAttribute('aria-pressed', String(b.dataset.kind === kind));
+  listHost.replaceChildren(...navForKind(kind, roles, at.href).map((g, n) => h('div', { class: g.items.every((i) => i.top) ? 'vs-small' : false }, h('h2', { id: `vs-g${n}`, text: g.group }),
     h('ul', { 'aria-labelledby': `vs-g${n}` }, g.items.map((i) => {
       const here = i.href === at.href, kids = here && i.children;
-      return h('li', {}, link(i, here && !kids, kids ? 'vs-open' : false), kids ? h('ul', { 'aria-label': `${i.label} sections` }, kids.map((c) => h('li', {}, link(c, c.href === at.child)))) : null);
+      return h('li', { class: i.top ? 'vs-small' : false }, link(i, here && !kids, kids ? 'vs-open' : false), kids ? h('ul', { 'aria-label': `${i.label} sections` }, kids.map((c) => h('li', {}, link(c, c.href === at.child)))) : null);
     })))));
+  topHost.replaceChildren(...navFor(roles).flatMap((g) => g.items).filter((i) => i.top).map((i) => link(i, i.href === at.href, false)));
 }
 /** Call after every in-page navigation: marks the current entry, resets the breadcrumb and closes the small-screen drawer. */
-export function updateNav() { drawNav(); setCrumbs(crumbsFor(location.pathname, location.search)); drawer(false); }
+export function updateNav() { kind = kindById(savedKind() ?? kind).id; drawNav(); setCrumbs(crumbsFor(location.pathname, location.search)); drawer(false); }
 
 let toggle = null;
 function drawer(open, focus = false) {
@@ -52,12 +62,15 @@ export function mountShell(header = null) {
   const head = header ?? h('header', {});
   head.className = 'vs-head';
   crumbHost = h('nav', { class: 'vs-crumbs', 'aria-label': 'Breadcrumb' });
+  topHost = h('nav', { class: 'vs-top', 'aria-label': 'About Vession' });
   navHost = h('nav', { class: 'vs-nav', id: 'vs-nav', 'aria-label': 'Workspace' });
+  kindHost = h('div', { class: 'vs-kinds', role: 'group', 'aria-label': 'Kind of picture' }, KINDS.map((k) => h('button', { type: 'button', 'data-kind': k.id, 'aria-pressed': 'false', title: k.what, onclick: () => pickKind(k.id) }, k.label)));
+  listHost = h('div', {}); navHost.append(kindHost, listHost);
   toggle = h('button', { class: 'vs-toggle', type: 'button', 'aria-label': 'Menu', 'aria-controls': 'vs-nav', onclick: () => {
     if (narrow()) return drawer(!document.body.classList.contains('nav-open'), true);
     save(document.body.classList.toggle('nav-off')); sync();
   } }, svg([['path', { d: 'M3 5h14M3 10h14M3 15h14' }]], { viewBox: '0 0 20 20', sw: '1.6' }));
-  head.replaceChildren(toggle, h('a', { class: 'vs-brand', href: '/', 'aria-label': 'Vession home' }, mark(), 'Vession'), crumbHost);
+  head.replaceChildren(toggle, h('a', { class: 'vs-brand', href: '/', 'aria-label': 'Vession home' }, mark(), 'Vession'), crumbHost, topHost);
   if (!header) { const skip = document.querySelector('.skip'); if (skip) skip.after(head); else document.body.prepend(head); }
   head.after(navHost, h('div', { class: 'vs-shade', onclick: () => drawer(false, true) }));
   document.body.classList.add('has-nav'); document.body.classList.toggle('nav-off', saved());

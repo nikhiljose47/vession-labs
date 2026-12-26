@@ -21,9 +21,14 @@
 .vs-crumbs li { white-space: nowrap; margin: 0; } .vs-crumbs li:last-child { overflow: hidden; text-overflow: ellipsis; min-width: 0; color: var(--v-text); }
 .vs-crumbs li::before { content: "/"; margin: 0 8px; color: var(--v-muted); }
 .vs-crumbs a { color: inherit; text-decoration: none; } .vs-crumbs a:hover { text-decoration: underline; }
+.vs-top { display: flex; gap: 2px; flex: none; font-size: 13px; } .vs-top a { display: flex; align-items: center; min-height: 32px; padding: 0 10px; border-radius: var(--v-radius); color: var(--v-muted-strong); text-decoration: none; white-space: nowrap; }
+.vs-top a:hover { background: var(--v-bg); } .vs-top a[aria-current] { color: var(--v-text); font-weight: 600; } .vs-small { display: none; }
 
 /* sidebar */
 .vs-nav { position: fixed; z-index: 35; left: 0; top: var(--v-head); bottom: 0; width: var(--v-nav); overflow-y: auto; background: var(--v-side); color: var(--v-text); border-right: 1px solid var(--v-line); padding: 8px 8px 16px; box-sizing: border-box; font: 13px/1.35 var(--v-font); }
+.vs-kinds { position: sticky; top: -8px; z-index: 1; display: grid; grid-template-columns: repeat(3, 1fr); gap: 2px; margin: -8px -8px 0; padding: 8px; background: var(--v-side); border-bottom: 1px solid var(--v-line); }
+.vs-kinds button { min-height: 32px; margin: 0; padding: 0 4px; border: 1px solid transparent; border-radius: var(--v-radius); background: none; color: inherit; font: 500 13px/1.2 var(--v-font); cursor: pointer; }
+.vs-kinds button:hover { background: #dcdcdc; } nav.vs-nav .vs-kinds button[aria-pressed=true] { background: var(--v-panel); color: var(--v-text); border-color: var(--v-field); font-weight: 700; }
 nav.vs-nav h2 { margin: 12px 8px 3px; font: 600 11px/1.4 var(--v-font); letter-spacing: .04em; text-transform: uppercase; color: var(--v-muted-strong); }
 .vs-nav ul { list-style: none; margin: 0; padding: 0; } .vs-nav li { margin: 0; }
 .vs-nav a { display: flex; align-items: center; min-height: 30px; padding: 0 8px; border-radius: var(--v-radius); color: inherit; text-decoration: none; }
@@ -40,9 +45,10 @@ body.has-nav.nav-off { padding-left: 0; } body.has-nav.nav-off > .vs-head { marg
   body.nav-open .vs-nav { visibility: visible; transform: none; transition: transform .16s ease; } body.nav-open { overflow: hidden; }
   body.nav-open .vs-shade { display: block; position: fixed; z-index: 34; inset: var(--v-head) 0 0; background: rgba(0,0,0,.32); }
   .vs-nav a, .vs-nav li ul a { min-height: 44px; } .vs-head .vs-toggle { width: 44px; height: 44px; margin-left: -6px; } .vs-brand { min-height: 44px; }
+  .vs-kinds button { min-height: 44px; } .vs-top { display: none; } .vs-small { display: block; }
   .vs-crumbs li:not(:last-child) { display: none; }
 }
-@media (pointer: coarse) { .vs-nav a, .vs-nav li ul a { min-height: 44px; } }
+@media (pointer: coarse) { .vs-kinds button, .vs-nav a, .vs-nav li ul a { min-height: 44px; } }
 @media (prefers-reduced-motion: reduce) { .vs-nav { transition: none; } }
 :where(.vs-head, .vs-nav) :focus-visible { outline: 2px solid var(--v-focus); outline-offset: 1px; }
 

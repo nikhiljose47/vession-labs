@@ -71,6 +71,11 @@ describe('request', () => {
     const r = toRequest(eye());
     expect(r.preferences).toEqual({});
     expect(r.sources).toEqual({ mode: 'supplied-only', refs: [] });
+    // the drawing: native sends nothing, 2.5D and 3D reach the shared policy, junk is dropped, and a Curriculum lesson stays native
+    expect(toRequest(eye({ visual: 'native' })).preferences).toEqual({});
+    for (const visual of ['layered', 'solid']) { const q = toRequest(sanitizeDraft(eye({ visual }))); expect(q.preferences).toEqual({ visual }); expect(checkTeachingRequest(q).ok).toBe(true); }
+    expect(sanitizeDraft(eye({ visual: 'hologram' })).visual).toBeNull();
+    expect(toRequest(eye({ visual: 'layered', curriculum: { topicId: 't', source: null } })).preferences).toEqual({});
     expect(checkTeachingRequest(r)).toEqual({ ok: true, errors: [] });
     expect(r.content).toBe(eye().content);
   });

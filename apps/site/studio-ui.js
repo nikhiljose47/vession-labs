@@ -37,6 +37,10 @@ export function saveBytes(bytes, name) {
   const url = URL.createObjectURL(new Blob([bytes])), link = h('a', { href: url, download: name });
   link.click(); setTimeout(() => URL.revokeObjectURL(url), 4000);
 }
+/** One part of a form: a title that says what it does, one plain sentence, then its controls. */
+export const section = (title, text, ...body) => h('section', { class: 'ts-sec' }, h('h3', { text: title }), text ? h('p', { class: 'small', text }) : null, ...body);
+/** Closed help at the top of a page: [title, text] pairs in the order a person needs them. */
+export const guide = (title, parts) => h('details', { class: 'ts-card ts-guide' }, h('summary', { text: title }), h('dl', {}, parts.map(([t, text]) => h('div', {}, h('dt', { text: t }), h('dd', { text })))));
 let seq = 0;
 /** A labelled control: field('Style', h('select', …), 'help'). */
 export function field(label, control, help) { control.id ||= `ts-f-${++seq}`; const id = control.id; if (help) control.setAttribute('aria-describedby', `${id}-h`); return h('div', { class: 'ts-field' }, h('label', { for: id, text: label }), control, help ? h('small', { id: `${id}-h`, text: help }) : null); }

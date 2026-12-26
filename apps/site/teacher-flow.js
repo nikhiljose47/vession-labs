@@ -4,12 +4,13 @@
 // Every step is an address (?step=), so reload and the browser Back button return to the same page with the same answers.
 // Text enters the page only through textContent (ui.js h): nothing typed or uploaded is parsed as HTML.
 import { h, toast } from './ui.js';
+import { currentKind } from './nav.js';
 import { characterChoices } from './teacher.mjs';
 import { COACH_ART } from './coach-art.mjs';
 import { resolveTeaching } from './teaching-policy.mjs';
 import { LIMITS } from './teaching-request.mjs';
 import {
-  AUDIENCE_KINDS, CARD_TEXT, ENGINEERING_CHOICES, OTHER_STAGES, PROFICIENCIES, applyLegacyParams, applyPrefs, checkDraft, checkStep, createFlowStore, nextStep, prefsOfDraft,
+  AUDIENCE_KINDS, CARD_TEXT, DRAWINGS, ENGINEERING_CHOICES, OTHER_STAGES, PROFICIENCIES, applyLegacyParams, applyPrefs, checkDraft, checkStep, createFlowStore, nextStep, prefsOfDraft,
   prevStep, readRoute, runningSummary, stepLabel, summaryRows, toRequest, topicOf,
 } from './teacher-flow.mjs';
 
@@ -173,6 +174,10 @@ export function viewTeacher({ go, announce }) {
         h('div', { class: 'tf-row' }, h('button', { class: 'btn sm primary', type: 'button', onclick: () => { content.value = content.value.trim() ? `${content.value}\n\n${text}` : text; if (content.value.length > LIMITS.content) { content.value = d.content; fail('Adding this would pass the length limit. Nothing was changed.'); return; } d.content = content.value; recount(); save(); preview.hidden = true; toast('Text added'); } }, 'Use this text'),
           h('button', { class: 'btn sm', type: 'button', onclick: () => { preview.hidden = true; } }, 'Discard')));
     });
+    // Until the teacher chooses here, the drawing follows the kind of picture chosen in the sidebar. A later choice there counts too.
+    if (!d.curriculum && d.visual === null) d.visual = currentKind();
+    const drawing = d.curriculum ? null : select('drawing', DRAWINGS, d.visual, (v) => { d.visual = v; save(); });
+    if (drawing) { const follow = () => { if (!drawing.isConnected) { window.removeEventListener('vession:kind', follow); return; } d.visual = currentKind(); drawing.value = d.visual; save(); }; window.addEventListener('vession:kind', follow); }
     const adv = d.advanced;
     const advanced = h('details', { class: 'tf-adv' }, h('summary', { class: 'tf-sum', text: 'More options' }),
       fieldRow('adv-locale', 'Language of the lesson', select('adv-locale', [['en-IN', 'English (India)'], ['en-GB', 'English (UK)'], ['en-US', 'English (US)']], d.locale, (v) => { d.locale = v; save(); }), { hint: 'Only languages the lesson writer supports are listed.' }),
@@ -193,6 +198,8 @@ export function viewTeacher({ go, announce }) {
       h('div', { class: 'tf-row' }, fileIn, h('button', { class: 'btn sm', type: 'button', onclick: () => fileIn.click() }, 'Upload a text file'),
         h('span', { class: 'tf-hint', text: 'Text files only (.txt, .md). Pictures and PDFs are not read: paste the text.' })), preview,
       h('p', { class: 'tf-source', text: 'Source: only the question or material you give here. Vession adds no outside references. If it is not enough to teach from, you will be told what to add.' }),
+      drawing ? fieldRow('drawing', 'Drawing', drawing, { hint: '2.5D shows flat pictures at different depths. Basic 3D shows simple solids such as a box, ball, cylinder or cone.' })
+        : h('p', { class: 'tf-hint', text: 'Drawing: Native 2D. A Curriculum lesson has its own drawings, so 2.5D and 3D are not offered.' }),
       advanced,
       back ? foot(h('a', { class: 'btn', href: href('review'), text: 'Back' }), nextBtn('Save and return to review', () => { if (!showErrors(checkStep(d, 'content'))) { save(); open('review'); } }))
         : foot(h('a', { class: 'btn', href: href('type'), text: 'Back' }), h('button', { class: 'btn', type: 'button', onclick: () => go2('custom') }, 'Choose settings'),

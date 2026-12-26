@@ -7,8 +7,8 @@ import { PROVIDERS, api, providerById } from './generation.js';
 import { playBundle, playBytes, stopPlayer } from './player.js';
 import { h, icon, toast } from './ui.js';
 import { PURPOSE_CARDS } from './purposes.mjs';
-import { STUDIO_ALIASES, STUDIO_SECTIONS } from './workspace.mjs';
-import { mountShell, setCrumbs, updateNav } from './nav.js';
+import { STUDIO_ALIASES, STUDIO_SECTIONS, kindById } from './workspace.mjs';
+import { currentKind, mountShell, setCrumbs, updateNav } from './nav.js';
 import { viewStudio } from './teacher-studio.js';
 import { viewQuick } from './quick.js';
 import { viewExplain } from './explain.js';
@@ -77,6 +77,7 @@ document.addEventListener('click', (e) => {
   e.preventDefault();
   go(u.pathname + u.search + u.hash);
 });
+window.addEventListener('vession:kind', () => { if (['home', 'index'].includes(parse(location.pathname).view)) main.replaceChildren(viewHome()); });
 window.addEventListener('popstate', () => render({ keepScroll: true }));
 
 function announce(title, { focus = true } = {}) {
@@ -163,16 +164,40 @@ function examplesSection({ filterable = true, limit = 6, use = null } = {}) {
 // ---- views -----------------------------------------------------------------------------------------------
 function viewHome() {
   announce('What would you like to make?', { focus: false });
+  const kind = kindById(currentKind()), native = kind.id === 'native';
   const card = (cls, ic, title, href, text) => h('li', {}, h('div', { class: `card purpose ${cls}` }, icon(ic), h('h3', {}, h('a', { href, text: title })), h('p', { text })));
+  const head = (title, text = null) => h('div', { class: 'home-sec' }, h('h2', { text: title }), text ? h('p', { text }) : null);
   return h('div', { class: 'page home' }, h('div', { class: 'wrap' },
-    h('div', { class: 'home-head' }, h('h1', { text: 'What would you like to make?' }), h('a', { class: 'btn', href: '/create/brief', text: 'Start with my own idea' })),
-    h('h2', { class: 'section-label', text: 'Teaching' }),
+    h('div', { class: 'home-head' }, h('div', {}, h('h1', { text: 'What would you like to make?' }), h('p', { text: 'Turn a topic or an idea into an animated lesson or video. Your own AI writes it, and Vession checks, draws and plays it.' })), h('a', { class: 'btn', href: '/create/brief', text: 'Start with my own idea' })),
+    h('section', { class: 'home-kind', 'aria-label': `About ${kind.title}` }, h('h2', { text: kind.title }), h('p', { text: kind.what }), h('p', { text: kind.engine })),
+    head('Teach a lesson', 'Animated lessons with a tutor, a board and questions, up to 25 minutes each.'),
     h('ul', { class: 'purposes' },
-      card('', 'board', 'Quick Teacher', '/create/explanation/teacher', 'One lesson: explain a concept, solve a problem or set practice.'),
-      card('', 'steps', 'Curriculum', '/curriculum', 'Chapters and topics, and what has been made for each.'),
-      card('', 'bars', 'Teacher Studio', '/create/bulk', 'Many lessons at once: create, library and export.')),
-    h('h2', { class: 'section-label', text: 'Create a video' }),
-    h('ul', { class: 'purposes' }, PURPOSE_CARDS.map((p) => card('', findCategory(p.id).icon, p.title, `/create/${p.id}`, p.card)))));
+      card('', 'board', 'Quick Teacher', '/create/explanation/teacher', 'Make one lesson now. Explain an idea, solve a problem or set practice.'),
+      native ? card('', 'steps', 'Curriculum', '/curriculum', 'Go chapter by chapter, and see which lessons are made.') : null,
+      card('', 'bars', 'Teacher Studio', '/create/bulk', native ? 'Make many lessons together from a list of topics.' : `Make many lessons together. Set “Drawing” to “${kind.id === 'layered' ? '2.5D layers' : 'Basic 3D solids'}”.`)),
+    kind.id === 'solid' ? [head('3D tools', 'For work that is only in 3D.'), h('ul', { class: 'purposes' },
+      card('', 'screen', 'Shot editor', '/create/shots', 'Open a production file and set its camera, movement and lighting.'),
+      card('', 'screen', 'Story production', '/create/directed', 'Make a street scene with 3D people, in four stages.'))] : null,
+    head('Work with your lessons', 'Everything you have made, and files from elsewhere.'),
+    h('ul', { class: 'purposes' },
+      card('', 'screen', 'Play and edit', '/create/bulk/library', 'Open any lesson to watch it, change its words or change its look.'),
+      card('', 'inbox', 'Import a file', '/create/bulk/library?do=import', 'Bring in a lesson source (.json) to edit, or a finished lesson (.ves) to play.'),
+      card('', 'voice', 'Add a voice', '/create/bulk/library?do=voice', 'Upload your own recordings, line by line, or use the paid voice.'),
+      card('', 'share', 'Export and share', '/create/bulk/export', 'Pack lessons into a folder and a ZIP file.'),
+      card('', 'screen', 'My videos', '/create/video', 'Go on with a video you have started.')),
+    head('Create a video', `Short films in four steps: story, look, scenes and finish. ${kind.video}`),
+    h('ul', { class: 'purposes' }, PURPOSE_CARDS.map((p) => card('', findCategory(p.id).icon, p.title, `/create/${p.id}`, p.card))),
+    head('How a lesson is made', 'The same four steps every time.'),
+    h('ol', { class: 'home-steps' }, [['Say what to teach', 'Give the topic, the class and the text or question.'], ['Copy the instructions', 'Vession writes them for you. Paste them into your own AI.'], ['Paste the answer back', 'Vession checks its form, then draws and times the lesson.'], ['Watch, correct, share', 'Check every fact and number yourself before students see it.']]
+      .map(([t, text]) => h('li', {}, h('h3', { text: t }), h('p', { text })))),
+    head('Good to know'),
+    h('div', { class: 'home-faq' }, [
+      ['Which files can I bring in?', 'A lesson source (.json) can be played, edited and given a voice. A finished lesson (.ves) can only be played, unless you also have its .json file.'],
+      ['Can I add or change the voice?', 'Yes. In the Library, tick a lesson and press “Add voice”. You upload one recording for each spoken line, and you can replace any of them later.'],
+      ['Does it cost anything?', 'Vession itself charges nothing. Your own AI may have a cost. The computer voice is paid, and it asks for your agreement and a budget each time.'],
+      ['Where is my work kept?', 'On this computer. It leaves only when you copy or export it, or when you start an AI tool or the paid voice.'],
+      ['Is the content checked?', 'Vession checks the form and the timing, not whether every fact is right. A person must watch each lesson and approve it.'],
+    ].map(([q, a]) => h('details', { class: 'ts-card' }, h('summary', { text: q }), h('p', { text: a }))))));
 }
 
 function viewPicker() {

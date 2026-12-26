@@ -3,7 +3,7 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { STUDIO_ALIASES, STUDIO_SECTIONS, activeNav, crumbsFor, navFor, studioPath } from '../workspace.mjs';
+import { KINDS, STUDIO_ALIASES, STUDIO_SECTIONS, activeNav, crumbsFor, navFor, navForKind, studioPath } from '../workspace.mjs';
 import { nameOf, WHY, matchRecordings, recordingName, scriptCsv, STATUS, actionsFor, audioText, collectionRows, fileUrl, filterRows, lengthText, libraryRows, optionsOf, stateText } from '../teacher-studio.mjs';
 
 const ROOT = resolve(import.meta.dirname, '../../..'), read = (p) => readFileSync(resolve(ROOT, p), 'utf8');
@@ -29,8 +29,25 @@ describe('workspace navigation', () => {
     expect(nav.map((g) => g.group)).toEqual(['Create', 'Teaching', 'Tools', 'Other']);
     expect(nav[1].items.map((i) => i.href)).toEqual(['/create/explanation/teacher', '/curriculum', '/create/bulk']);
     const all = nav.flatMap((g) => g.items.map((i) => i.href));
-    for (const href of ['/create/video', '/create/brief', '/workshop', '/showcase/', '/dev', '/create/directed', '/create/shots', '/about#log', '/about']) expect(all).toContain(href);
+    for (const href of ['/create/video', '/create/brief', '/workshop', '/showcase/', '/dev', '/create/directed', '/create/shots', '/about']) expect(all).toContain(href);
     expect(new Set(all).size).toBe(all.length);
+  });
+  it('splits the entries by kind of picture and loses no tool', () => {
+    const hrefs = (nav) => nav.flatMap((g) => g.items.map((i) => i.href)), of = (id) => hrefs(navForKind(id, ['owner']));
+    expect(KINDS.map((k) => k.label)).toEqual(['Native', '2.5D', '3D']);
+    expect(new Set(KINDS.flatMap((k) => of(k.id)))).toEqual(new Set(hrefs(navFor(['owner']))));
+    for (const k of KINDS) for (const shared of ['/', '/create/video', '/create/bulk', '/about']) expect(of(k.id)).toContain(shared);
+    expect(of('solid')).toContain('/create/shots'); expect(of('native')).not.toContain('/create/shots');
+    for (const k of KINDS) expect(of(k.id)).toContain('/create/explanation/teacher');
+    expect(of('layered')).not.toContain('/curriculum'); expect(hrefs(navForKind('layered', ['owner'], '/curriculum'))).toContain('/curriculum'); // the open page is listed, the kind stays
+    expect(navFor(['owner']).flatMap((g) => g.items).filter((i) => i.top).map((i) => i.label)).toEqual(['Improve Vession', 'Examples', 'Advanced tools', 'About & releases']);
+  });
+  it('gives every section of About & releases a tab, and keeps the release log address', () => {
+    const page = read('apps/console/about.html'), tabs = [.../<li><a href="#([a-z]+)">/g[Symbol.matchAll](page)].map((m) => m[1]);
+    expect(tabs).toContain('log'); expect(new Set(tabs).size).toBe(tabs.length);
+    expect(page.split('<strong>').length).toBe(page.split('</strong>').length); // an unclosed tag once swallowed a section
+    for (const id of tabs) expect(page).toContain(`<section id="${id}"`);
+    for (const [tag, at] of /<section(?: id="([a-z]+)")?[^>]*>/g[Symbol.matchAll](page)) expect(tabs, tag).toContain(at ?? /data-tab="([a-z]+)"/.exec(tag)?.[1]);
   });
   it('marks one entry for a page and names it in the breadcrumb', () => {
     expect(activeNav('/create/bulk/library/')).toEqual({ href: '/create/bulk', child: '/create/bulk/library' });
@@ -154,11 +171,16 @@ describe('Teacher Studio pages', () => {
     LESSONS = Array.from({ length: 60 }, (_, i) => lesson(`l${i}`, `Lesson ${i}`, 'review')); const node = await show('library', '?collection=col1'); expect(node.querySelectorAll('tbody tr').length).toBe(50); node.querySelector('thead input').click(); expect(node.querySelector('.ts-act strong').textContent).toBe('60 selected, 10 on other pages');
   });
   it('opens a lesson in a drawer with its sections, and shows approval only as a command for a person', async () => {
-    LESSONS = BATCH; const node = await show('library'); button(node, 'One').click(); await tick(); await tick(); const dlg = document.querySelector('dialog'), tabs = [...dlg.querySelectorAll('[data-tab]')]; expect(tabs.map((x) => x.textContent)).toEqual(['Details', 'Edit', 'Sound', 'History']); expect(dlg.querySelector('.ts-code').textContent).toContain('factory approve');
+    LESSONS = BATCH; const node = await show('library'); button(node, 'One').click(); await tick(); await tick(); const dlg = document.querySelector('dialog'), tabs = [...dlg.querySelectorAll('[data-tab]')]; expect(tabs.map((x) => x.textContent)).toEqual(['Details', 'Edit', 'Voice', 'Versions']); expect(dlg.querySelector('.ts-code').textContent).toContain('factory approve');
     expect([...dlg.querySelectorAll('button')].some((x) => /approve/i.test(x.textContent))).toBe(false); for (const x of ['edit', 'sound', 'history']) { dlg.querySelector(`[data-tab="${x}"]`).click(); expect(dlg.textContent).not.toMatch(/undefined|null/); } expect(dlg.textContent).toContain('Approved by P'); expect(calls.every(([, m]) => m === 'GET')).toBe(true);
   });
+  it('explains each kind of file before it is imported, and says what is missing', async () => {
+    LESSONS = BATCH; const node = await show('library'); expect([...node.querySelectorAll('.ts-guide dt')].map((x) => x.textContent)).toEqual(['Play and edit', 'Import a file', 'Add or change the voice', 'Share']); button(node, 'Import a file').click(); await tick();
+    const dlg = document.querySelector('dialog'); expect([...dlg.querySelectorAll('.ts-sec h3')].map((x) => x.textContent)).toEqual(['Lesson source (.json)', 'Finished lesson (.ves)', 'Answer from an AI']);
+    button(dlg, 'Import to edit').click(); await tick(); expect(dlg.querySelector('.ts-why').textContent).toMatch(/Choose one or more .json files first/); button(dlg, 'Import to play').click(); await tick(); expect(dlg.querySelector('.ts-why').textContent).toMatch(/Choose a .ves file or a folder first/); dlg.remove();
+  });
   it('shows no payment as agreed until the person ticks it', async () => {
-    LESSONS = BATCH; const node = await show('library'); button(node, 'One').click(); await tick(); await tick(); const dlg = document.querySelector('dialog'); dlg.querySelector('[data-tab="sound"]').click(); const from = dlg.querySelector('select'); from.value = 'voice'; from.dispatchEvent(new Event('change')); expect(dlg.querySelector('input[type=checkbox]').checked).toBe(false); expect(dlg.textContent).toMatch(/No voice key/);
+    LESSONS = BATCH; const node = await show('library'); button(node, 'One').click(); await tick(); await tick(); const dlg = document.querySelector('dialog'); dlg.querySelector('[data-tab="sound"]').click(); const from = dlg.querySelector('select'); from.value = 'voice'; from.dispatchEvent(new Event('change')); expect(dlg.querySelector('input[type=checkbox]').checked).toBe(false); expect(dlg.textContent).toMatch(/paid voice is not set up/);
   });
   it('opens one collection from its link', async () => {
     const node = await show('library', '?collection=c12-prob');

@@ -29,6 +29,9 @@ export function svg(markup, attrs = {}) {
 
 const p = (d) => ['path', { d }]; const c = (cx, cy, r) => ['circle', { cx, cy, r }]; const r = (x, y, w, hh, rx = 0) => ['rect', { x, y, width: w, height: hh, rx }];
 export const ICONS = {
+  inbox: [p('M32 8v28M22 26l10 10 10-10'), p('M10 38v14h44V38')],
+  share: [p('M32 36V8M22 18L32 8l10 10'), p('M10 38v14h44V38')],
+  voice: [r(25, 8, 14, 28, 7), p('M16 30a16 16 0 0 0 32 0M32 46v10M23 56h18')],
   board: [r(8, 10, 48, 32, 3), p('M20 52h24M32 42v10'), p('M16 32l8-10 8 6 10-12 6 8')],
   screen: [r(6, 12, 52, 34, 4), p('M26 22l14 7-14 7z'), p('M20 54h24')],
   chart: [p('M10 52V12'), p('M10 52h46'), r(18, 34, 8, 18), r(32, 22, 8, 30), r(46, 28, 8, 24)],

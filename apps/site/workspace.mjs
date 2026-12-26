@@ -12,7 +12,7 @@ export const STUDIO_ALIASES = Object.freeze({ collections: 'create', batches: 'c
 export const studioPath = (id) => (id === 'create' ? STUDIO_ROUTE : `${STUDIO_ROUTE}/${id}`);
 
 /** Grouped entries `{ label, href, children? }` for a set of roles. Unknown or empty roles get the public entries only (fail closed). */
-export function navFor(roles) {
+export function navFor(roles) { // `top`: shown at the right of the header; on a small screen, in the menu
   const has = (...r) => Array.isArray(roles) && roles.some((x) => r.includes(x));
   const item = (label, href, more) => ({ label, href, ...more });
   return [
@@ -21,12 +21,23 @@ export function navFor(roles) {
       item('Teacher Studio', STUDIO_ROUTE, { children: STUDIO_SECTIONS.map(([id, label]) => item(label, studioPath(id))) })] },
     { group: 'Tools', items: [item('Quick Explanation', '/create/explanation'), item('Shot editor', '/create/shots'), item('Story production (street scene)', '/create/directed')] },
     { group: 'Other', items: [
-      ...(has(...STAFF) ? [item('Improve Vession', '/workshop')] : []),
-      ...(has('owner', 'reviewer', 'publisher', 'evaluator') ? [item('Examples', '/showcase/')] : []),
-      ...(has('owner') ? [item('Advanced tools', '/dev')] : []),
-      item('Release log', '/about#log'), item('About', '/about')] },
+      ...(has(...STAFF) ? [item('Improve Vession', '/workshop', { top: true })] : []),
+      ...(has('owner', 'reviewer', 'publisher', 'evaluator') ? [item('Examples', '/showcase/', { top: true })] : []),
+      ...(has('owner') ? [item('Advanced tools', '/dev', { top: true })] : []),
+      item('About & releases', '/about', { top: true })] },
   ];
 }
+
+/** The three kinds of picture, chosen at the top of the sidebar. `omit` lists tools that cannot make that kind; tools that can make several appear under each. */
+const TEACH_2D = ['/curriculum', '/create/explanation'], TOOLS_3D = ['/create/shots', '/create/directed'];
+export const KINDS = Object.freeze([
+  { id: 'native', label: 'Native', title: 'Native 2D', omit: TOOLS_3D, what: 'Flat drawings, diagrams and a tutor on a board.', engine: 'Drawn by Vession. Blender is not used.', video: 'In step 2, choose “Simple 2D slides” or “Animated diagrams”.' },
+  { id: 'layered', label: '2.5D', title: '2.5D', omit: [...TEACH_2D, ...TOOLS_3D], what: 'Flat pictures placed at different depths. When the camera moves, near things move more than far things, so the scene looks deep.', engine: 'Drawn by Vession. Blender is not used, and there are no 3D models.', video: 'In step 2, choose the card that includes “Layered 2.5D”, then choose it under Picture style.' },
+  { id: 'solid', label: '3D', title: '3D', omit: TEACH_2D, what: 'Real 3D shapes, objects and people, seen by a moving camera.', engine: 'Drawn by Vession. Blender is an optional, slower renderer for some object videos, and it prepares some of the 3D people and places.', video: 'In step 2, choose “Existing 3D”. It is offered only when the 3D files are on this computer.' },
+]);
+export const kindById = (id) => KINDS.find((k) => k.id === id) ?? KINDS[0];
+/** The sidebar for one kind: the same entries as navFor, without the tools that cannot make it. The open page (`here`) is always listed: opening a page never changes the chosen kind. */
+export const navForKind = (id, roles, here = null) => navFor(roles).map((g) => ({ ...g, items: g.items.filter((i) => i.href === here || !kindById(id).omit.includes(i.href)) })).filter((g) => g.items.length);
 
 const trim = (p) => p.replace(/\/+$/, '') || '/';
 /** The entry (and Studio section) a page belongs to. Purpose pages such as /create/education belong to "New video"; the lesson workspace (?teacher=) to Quick Teacher. */

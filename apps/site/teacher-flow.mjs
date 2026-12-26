@@ -8,7 +8,7 @@
 //   draft  - this lesson: type, audience, topic, the exact question or material. Cleared by "Start again". Never reused for another lesson.
 //   prefs  - presentation choices the teacher chose to remember: style, interactions, character, extras. Source content is never in here.
 import { ENGINEERING_DISCIPLINES, audienceLabel, checkAudience } from '@vession/protocol';
-import { CARDS, LIMITS, STYLES, checkTeachingRequest } from './teaching-request.mjs';
+import { CARDS, LIMITS, STYLES, VISUAL_IDS, VISUAL_LABEL, checkTeachingRequest } from './teaching-request.mjs';
 
 export const DRAFT_KEY = 'vession.teacher.v4.draft';
 export const PREFS_KEY = 'vession.teacher.v4.prefs';
@@ -45,8 +45,13 @@ export function stepLabel(path, step) {
   return path === 'quick' || path === 'custom' ? `Step ${i + 1} of ${s.length}` : `Step ${i + 1}`;
 }
 
+/** How a lesson is drawn. The ids are those of the sidebar's kinds of picture (workspace.mjs KINDS); 'native' is the default and sends no preference. */
+export const DRAWINGS = Object.freeze([['native', VISUAL_LABEL['']], ...VISUAL_IDS.map((id) => [id, VISUAL_LABEL[id]]).reverse()]);
+/** A Curriculum lesson lays out its own drawing, so it is always native 2D. null = not chosen yet. */
+export const drawingOf = (d) => (d.curriculum ? 'native' : d.visual ?? 'native');
+
 export const emptyDraft = () => ({ flowVersion: FLOW_VERSION, card: null, path: null, aud: { kind: null, class: 10, year: '', discipline: '', other: 'postgraduate', proficiency: 'beginner' },
-  subject: '', topic: '', content: '', locale: 'en-IN', style: null, interactive: null, character: null, extras: null, advanced: { pace: '', detail: '', difficulty: '', examGuidance: '' }, curriculum: null, updatedAt: 0 });
+  subject: '', topic: '', content: '', locale: 'en-IN', style: null, interactive: null, character: null, extras: null, visual: null, advanced: { pace: '', detail: '', difficulty: '', examGuidance: '' }, curriculum: null, updatedAt: 0 });
 export const emptyPrefs = () => ({ style: null, interactive: null, character: null, extras: null });
 
 const isObj = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
@@ -75,7 +80,7 @@ export function sanitizeDraft(x) {
   d.locale = /^[A-Za-z]{2,3}(-[A-Za-z0-9]{2,8})*$/.test(x.locale ?? '') ? x.locale : 'en-IN';
   d.style = oneOf(x.style, STYLES); d.interactive = typeof x.interactive === 'boolean' ? x.interactive : null;
   d.character = typeof x.character === 'string' && /^[a-z][a-z0-9-]{0,30}$/.test(x.character) ? x.character : null;
-  d.extras = typeof x.extras === 'boolean' ? x.extras : null;
+  d.extras = typeof x.extras === 'boolean' ? x.extras : null; d.visual = oneOf(x.visual, DRAWINGS.map(([id]) => id));
   if (isObj(x.advanced)) {
     d.advanced.pace = oneOf(x.advanced.pace, ['', 'slow', 'normal', 'fast']) ?? ''; d.advanced.detail = oneOf(x.advanced.detail, ['', 'less', 'standard', 'more']) ?? '';
     d.advanced.difficulty = oneOf(x.advanced.difficulty, ['', 'easier', 'standard', 'harder']) ?? ''; d.advanced.examGuidance = str(x.advanced.examGuidance, LIMITS.examGuidance);
@@ -165,6 +170,7 @@ export function toRequest(d) {
   if (d.interactive !== null) preferences.interactive = d.interactive;
   if (d.character) preferences.character = d.character;
   if (d.extras !== null) preferences.extras = d.extras;
+  if (drawingOf(d) !== 'native') preferences.visual = d.visual;
   for (const k of ['pace', 'detail', 'difficulty']) if (d.advanced[k]) preferences[k] = d.advanced[k];
   if (d.advanced.examGuidance.trim()) preferences.examGuidance = d.advanced.examGuidance.trim();
   return { teachingRequestVersion: 1, card: d.card, audience: audienceOfDraft(d), subject: d.subject.trim(), topic: topicOf(d), content: d.content, locale: d.locale,
@@ -187,6 +193,7 @@ export function summaryRows(d, { characters = [], resolved = null } = {}) {
     { key: 'type', label: 'Teaching', value: d.card ? CARD_TEXT[d.card].title : 'Not chosen', step: 'type' },
     { key: 'aud', label: 'Audience', value: [audienceText(d), d.subject.trim()].filter(Boolean).join(' · ') || 'Not chosen', step: 'content' },
     { key: 'content', label: 'Content', value: topicOf(d), step: 'content' },
+    { key: 'visual', label: 'Drawing', value: DRAWINGS.find(([id]) => id === drawingOf(d))[1], step: 'content' },
     { key: 'style', label: 'Style', value: STYLE_LABEL[style] + (d.style ? '' : ' (recommended)'), step: 'style' },
     { key: 'interactive', label: 'Activities', value: inter ? 'On' : 'Off', step: 'interactive' },
     { key: 'character', label: 'Visual tutor', value: ch === 'none' ? 'No character' : name(ch) + (d.character ? '' : ' (recommended)'), step: 'character' },

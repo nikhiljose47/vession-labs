@@ -47,6 +47,8 @@ export const SOURCE_RIGHTS = Object.freeze(['verify-only', 'excerpt-licensed', '
 export const STYLES = Object.freeze(['whiteboard', 'coloured']);
 export const APPROACH_IDS = Object.freeze(['derivation', 'demonstration', 'engineering']);
 export const VISUAL_IDS = Object.freeze(['solid', 'layered']);
+/** What a person reads for each drawing; '' is the default. */
+export const VISUAL_LABEL = Object.freeze({ '': 'Native 2D', layered: '2.5D layers', solid: 'Basic 3D solids' });
 export const LIMITS = Object.freeze({ content: 20000, topic: 120, subject: 60, sources: 12, excerpt: 4000, examGuidance: 2000 });
 
 const PREF_KEYS = Object.freeze({

@@ -6,7 +6,7 @@ import { classLevelOf } from '@vession/protocol';
 import { COACH_ART } from './coach-art.mjs';
 import { audienceOfDraft, emptyDraft, toRequest } from './teacher-flow.mjs';
 import { hash64 } from './teacher-config.mjs';
-import { APPROACH_IDS, CARDS, LIMITS, STYLES, VISUAL_IDS } from './teaching-request.mjs';
+import { APPROACH_IDS, CARDS, LIMITS, STYLES, VISUAL_IDS, VISUAL_LABEL } from './teaching-request.mjs';
 import { STAGE_PROFILES, SUBJECT_METHODS, resolveTeaching } from './teaching-policy.mjs';
 import { teacherBrief } from './teacher.mjs';
 
@@ -25,7 +25,7 @@ export const TYPES = Object.freeze([
 ].map(([id, label, choices]) => Object.freeze({ id, label, choices: Object.freeze(choices) })));
 export const typeOf = (c) => (c?.approach ? c.approach : c?.card === 'problem' ? 'worked-example' : c?.card ?? '');
 export const typeChoices = (id) => TYPES.find((t) => t.id === id)?.choices ?? (CARDS.includes(id) ? { card: id } : null);
-export const VISUAL_LABEL = Object.freeze({ '': 'Native 2D', layered: '2.5D layers', solid: 'Basic 3D solids' });
+export { VISUAL_LABEL };
 
 // ---- subjects ------------------------------------------------------------------------------------------------------------------
 /** The Teacher subject methods that exist (teaching-policy.mjs), with the Content Factory subject each one is filed under. */
@@ -185,7 +185,7 @@ export function choicesFor(topic, audience, settings, nth) {
 /** The same draft a person fills in Quick Teacher. `base` is the Curriculum draft when the topic came from Curriculum (it keeps its knowledge context). */
 export function draftFor(topic, collection, choices, base = null) {
   const d = base ? { ...emptyDraft(), ...base } : { ...emptyDraft(), card: 'concept', aud: { ...emptyDraft().aud, ...collection.audience }, subject: subjectFor(collection.subject, collection.profile), topic: topic.title, content: contentOf(topic), locale: collection.locale };
-  return { ...d, path: 'quick', card: choices.card ?? d.card, style: choices.style ?? null, character: choices.character ?? null, interactive: choices.interactive ?? null, extras: false,
+  return { ...d, path: 'quick', card: choices.card ?? d.card, style: choices.style ?? null, character: choices.character ?? null, interactive: choices.interactive ?? null, extras: false, visual: null,
     advanced: { ...emptyDraft().advanced, pace: choices.pace ?? '', detail: choices.detail ?? '', difficulty: choices.difficulty ?? '' } };
 }
 /** Request, resolved policy and prompt brief for one planned lesson, by the shared Teacher path. `planned` is { lessonId, revision } from the Factory plan. */

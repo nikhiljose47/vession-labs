@@ -22,6 +22,8 @@ import { semanticOffersBrief } from './semantic.mjs';
 import { intelligenceRecord } from './intelligence.mjs';
 import { checkDraft, createFlowStore, summaryRows, toRequest } from './teacher-flow.mjs';
 import { viewTeacher } from './teacher-flow.js';
+import { experimentStore, viewExperiment } from './experiment.js';
+import { EXPERIMENT_ROUTE, experimentDraft, experimentReady, experimentRows } from './experiment.mjs';
 
 const KEY = 'vession-explain-draft';
 const store = (() => { try { return window.localStorage; } catch { return null; } })();
@@ -74,7 +76,10 @@ export function viewExplain({ announce, go }) {
   // Teacher V4 (?teacher=4): the request comes from the wizard draft (teacher-flow.js) and the resolver decides how to teach it.
   const v4 = params.get('teacher') === '4';
   const flow = createFlowStore((() => { try { return window.sessionStorage; } catch { return null; } })(), store);
-  const v4draft = v4 ? flow.loadDraft() : null, v4check = v4 ? checkDraft(v4draft) : null;
+  // Quick Experiment (?teacher=4&from=experiment) has its own page and stored draft; everything after this line is the same.
+  const lab = v4 && params.get('from') === 'experiment' ? experimentStore().load() : null;
+  if (lab && !experimentReady(lab)) { try { window.history.replaceState({}, '', EXPERIMENT_ROUTE); } catch { /* the page still works */ } return viewExperiment({ go, announce }); }
+  const v4draft = lab ? experimentDraft(lab) : v4 ? flow.loadDraft() : null, v4check = v4 ? checkDraft(v4draft) : null;
   if (v4 && !v4check.ok) { try { window.history.replaceState({}, '', `/create/explanation/teacher?step=${v4check.step ?? 'type'}`); } catch { /* the page still works */ } return viewTeacher({ go, announce }); }
   const caps = { interactive: true, characters: characterChoices().map((c) => c.id).filter((c) => c !== 'photo'), scenarios: true, ...(v4draft?.curriculum ? { curriculum: v4draft.curriculum.context } : {}) };
   const v4res = v4 ? resolveTeaching(toRequest(v4draft), caps) : null;
@@ -104,7 +109,7 @@ export function viewExplain({ announce, go }) {
   if (!format) { d.format = null; d.variant = null; }
   if (!isCharacter(d.character)) d.character = 'teacher';
   if (v4) { d.scenarios = !!v4res.resolved.presentation.extras; d.scenarioKind = 'auto'; d.brief = v4res.resolved.content; d.audience = v4res.resolved.audienceLabel; }
-  announce(v4 ? 'Create your lesson' : format ? `Teacher: ${variant?.label ?? format.title}` : 'Quick Explanation');
+  announce(lab ? 'Create your experiment video' : v4 ? 'Create your lesson' : format ? `Teacher: ${variant?.label ?? format.title}` : 'Quick Explanation');
   const save = () => { try { store?.setItem(KEY, JSON.stringify({ ...d, goal: goal?.id ?? null, style: style?.id ?? null, ...(v4 ? { v4Id: v4brief.requestId } : {}) })); } catch { /* storage full or blocked: the page still works */ } };
   save();
   const interactive = () => (d.interactive === null || d.interactive === undefined ? !!(variant?.interactive ?? format?.interactive) : !!d.interactive);
@@ -443,7 +448,10 @@ export function viewExplain({ announce, go }) {
   if (v4 && resumed && d.reply?.trim()) setTimeout(accept, 0);
 
   return h('div', { class: 'page' }, h('div', { class: 'wrap', style: 'max-width:820px' },
-    ...(v4 ? [h('p', {}, h('a', { class: 'tf-link', href: '/create/explanation/teacher?step=review', text: 'Back' })),
+    ...(lab ? [h('p', {}, h('a', { class: 'tf-link', href: EXPERIMENT_ROUTE, text: 'Back' })),
+      h('h1', { style: 'margin-bottom:4px', text: 'Create your experiment video' }),
+      h('dl', { class: 'tf-review', 'aria-label': 'Your choices' }, experimentRows(lab).map((r) => h('div', { class: 'tf-review-row' }, h('dt', { text: r.label }), h('dd', { text: r.value }), h('a', { class: 'tf-link', href: EXPERIMENT_ROUTE, 'aria-label': `Change ${r.label}`, text: 'Change' })))),
+      h('p', { class: 'small', text: 'Changing the experiment makes the instructions new. A reply written for the old instructions is not accepted.' })] : v4 ? [h('p', {}, h('a', { class: 'tf-link', href: '/create/explanation/teacher?step=review', text: 'Back' })),
       h('h1', { style: 'margin-bottom:4px', text: 'Create your lesson' }),
       h('dl', { class: 'tf-review', 'aria-label': 'Your choices' }, summaryRows(v4draft, { characters: characterChoices(), resolved: v4res.resolved }).map((r) => h('div', { class: 'tf-review-row' }, h('dt', { text: r.label }), h('dd', { text: r.value }),
         h('a', { class: 'tf-link', href: `/create/explanation/teacher?step=${r.step}&return=review`, 'aria-label': `Change ${r.label}`, text: 'Change' })))),

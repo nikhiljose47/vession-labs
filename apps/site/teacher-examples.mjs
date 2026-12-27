@@ -44,7 +44,37 @@ function envelope({ requestId, view, meta, scenes, questions = [] }) {
     teaching };
 }
 
+/** A spring drawn as one path: the same points at any length, so MORPH can stretch it. */
+const coil = (x, y, length, half) => [[0, L(x), L(y)], ...Array.from({ length: 13 }, (_, i) => [1, L(x + (i === 0 || i === 12 ? 0 : i % 2 ? half : -half)), L(y + (length * (i + 1)) / 14)]), [1, L(x), L(y + length)]];
+
 const BUILDERS = {
+  // Quick Experiment. Spring of stiffness 20 N/m: 1 N stretches it 1/20 = 0.05 m = 5 cm and 2 N stretches it 10 cm. Drawn to one scale (natural length 15 cm).
+  experiment: (k, c, portrait) => {
+    const cm = (c.h * 0.6) / 25, x = k.fx(portrait ? 0.24 : 0.26), top = k.fy(0.06), rest = 15 * cm, half = L(c.w * 0.035), bw = L(c.w * 0.13), bh = L(c.h * 0.12), tx = k.fx(portrait ? 0.46 : 0.5), sz = portrait ? 34 : 36;
+    const spring = (id) => ({ op: 'ADD', id, kind: 'path', layer: 6, geom: [coil(x, top, rest, half)], style: { fill: null, color: BLUE, width: 5 } }), stretch = (id, by) => ({ op: 'MORPH', id, geom: [coil(x, top, rest + by * cm, half)], duration: 20, easing: 3 });
+    const support = (id) => k.line(id, x - c.w * 0.12, top, x + c.w * 0.12, top, INK, 10), mark = (id) => k.line(id, x + c.w * 0.09, top + rest, x + c.w * 0.17, top + rest, INK, 3);
+    const weight = (id, y = top + rest) => k.rect(id, x - bw / 2, y, bw, bh, NAVY, INK, 3), drop = (id, by) => ({ op: 'ANIMATE', id, property: 1, to: [0, L(by * cm)], duration: 20, easing: 3 });
+    const label = (id, y, text, color = NAVY) => k.T(id, tx, y, text, sz, color);
+    return { meta: { id: 'example-spring-experiment', title: 'Does double the weight double the stretch?', subject: 'Physics', chapter: 'Forces', classLevel: 9, objective: 'See that the stretch of a spring is proportional to the force' },
+      scenes: [{ id: 'ask', title: 'A spring and a question', beats: [
+        { id: 'question', mode: 'coach', pose: 'questioning', cue: 'A weight stretches a spring. If the weight is doubled, is the stretch doubled too? By the end you will be able to answer and say why.', events: [support('a-top'), spring('a-spring')] },
+        { id: 'parts', mode: 'board', pose: 'pointing', focus: ['a-spring'], reading: ['a-t0', 'a-t1', 'a-t2'], events: [mark('a-mark'), label('a-t0', k.fy(0.2), 'fixed support'), label('a-t1', k.fy(0.36), 'spring: 20 N/m'), label('a-t2', k.fy(0.52), 'mark: 0 cm stretch')] },
+        { id: 'predict', mode: 'coach', pose: 'thinking', cue: 'Make your prediction before we try it. We will hang one newton and then two newtons on this same spring.', context: ['a-t1'], events: [] },
+      ] }, { id: 'do', title: 'One newton, then two', beats: [
+        { id: 'ready', mode: 'coach', cue: 'You have a prediction, so now we test it. First hang the one newton weight and watch how far its top moves below the mark.', events: [support('b-top'), spring('b-spring'), mark('b-mark'), weight('b-w')] },
+        { id: 'first', mode: 'observe', pose: 'pointing', focus: ['b-w'], events: [stretch('b-spring', 5), drop('b-w', 5)] },
+        { id: 'read1', mode: 'board', reading: ['b-r1'], events: [label('b-r1', k.fy(0.3), '1 N → 5 cm')] },
+        { id: 'change', mode: 'coach', cue: 'Now add a second weight of one newton, which makes two newtons. The spring and the mark stay the same, so only the weight has changed.', context: ['b-r1'], events: [weight('b-w2', top + rest + 5 * cm + bh)] },
+        { id: 'second', mode: 'observe', pose: 'pointing', focus: ['b-w'], events: [stretch('b-spring', 10), drop('b-w', 10), drop('b-w2', 5)] },
+        { id: 'read2', mode: 'board', reading: ['b-r2', 'b-note'], context: ['b-r1'], events: [label('b-r2', k.fy(0.46), '2 N → 10 cm', GREEN), label('b-note', k.fy(0.62), '(calculated)', INK)] },
+        { id: 'seen', mode: 'coach', pose: 'thinking', cue: 'The stretch went from five to ten centimetres, so it doubled. We have seen it happen, but not yet why.', context: ['b-r1', 'b-r2', 'b-note'], events: [] },
+      ] }, { id: 'why', title: 'Why the stretch doubled', beats: [
+        { id: 'law', mode: 'board', reading: ['c-l0', 'c-l1'], events: [k.T('c-l0', k.fx(0.06), k.fy(0.18), 'stretch = force ÷ stiffness', sz), k.T('c-l1', k.fx(0.06), k.fy(0.34), 'stiffness = 20 N/m', sz)] },
+        { id: 'reason', mode: 'coach', cue: 'The stretch depends on the force and the stiffness. The spring is the same, so its stiffness is the same, and only the force changes the stretch.', context: ['c-l0', 'c-l1'], events: [] },
+        { id: 'numbers', mode: 'board', reading: ['c-n1', 'c-n2'], context: ['c-l0', 'c-l1'], events: [k.T('c-n1', k.fx(0.06), k.fy(0.54), '1 ÷ 20 = 0.05 m = 5 cm', sz), k.T('c-n2', k.fx(0.06), k.fy(0.7), '2 ÷ 20 = 0.10 m = 10 cm', sz, GREEN)] },
+        { id: 'answer', mode: 'coach', pose: 'celebrating', cue: 'So yes: double the weight gives double the stretch. This is true only while the spring can still return to its first length.', context: ['c-l0', 'c-l1', 'c-n1', 'c-n2'], events: [] },
+      ] }] };
+  },
   concept: (k, c) => {
     const cx = k.fx(0.5), cy = k.fy(0.5), R = L(Math.min(c.w, c.h) * 0.3), pt = (a) => [cx + R * Math.cos((a * Math.PI) / 180), cy + R * Math.sin((a * Math.PI) / 180)];
     const [ax, ay] = pt(215), [bx, by] = pt(325);

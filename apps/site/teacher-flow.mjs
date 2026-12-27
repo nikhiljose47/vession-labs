@@ -8,7 +8,7 @@
 //   draft  - this lesson: type, audience, topic, the exact question or material. Cleared by "Start again". Never reused for another lesson.
 //   prefs  - presentation choices the teacher chose to remember: style, interactions, character, extras. Source content is never in here.
 import { ENGINEERING_DISCIPLINES, audienceLabel, checkAudience } from '@vession/protocol';
-import { CARDS, LIMITS, STYLES, VISUAL_IDS, VISUAL_LABEL, checkTeachingRequest } from './teaching-request.mjs';
+import { APPROACH_IDS, CARDS, LIMITS, STYLES, VISUAL_IDS, VISUAL_LABEL, checkTeachingRequest } from './teaching-request.mjs';
 
 export const DRAFT_KEY = 'vession.teacher.v4.draft';
 export const PREFS_KEY = 'vession.teacher.v4.prefs';
@@ -51,7 +51,7 @@ export const DRAWINGS = Object.freeze([['native', VISUAL_LABEL['']], ...VISUAL_I
 export const drawingOf = (d) => (d.curriculum ? 'native' : d.visual ?? 'native');
 
 export const emptyDraft = () => ({ flowVersion: FLOW_VERSION, card: null, path: null, aud: { kind: null, class: 10, year: '', discipline: '', other: 'postgraduate', proficiency: 'beginner' },
-  subject: '', topic: '', content: '', locale: 'en-IN', style: null, interactive: null, character: null, extras: null, visual: null, advanced: { pace: '', detail: '', difficulty: '', examGuidance: '' }, curriculum: null, updatedAt: 0 });
+  subject: '', topic: '', content: '', locale: 'en-IN', style: null, interactive: null, character: null, extras: null, visual: null, approach: null, advanced: { pace: '', detail: '', difficulty: '', examGuidance: '' }, curriculum: null, updatedAt: 0 });
 export const emptyPrefs = () => ({ style: null, interactive: null, character: null, extras: null });
 
 const isObj = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
@@ -80,7 +80,7 @@ export function sanitizeDraft(x) {
   d.locale = /^[A-Za-z]{2,3}(-[A-Za-z0-9]{2,8})*$/.test(x.locale ?? '') ? x.locale : 'en-IN';
   d.style = oneOf(x.style, STYLES); d.interactive = typeof x.interactive === 'boolean' ? x.interactive : null;
   d.character = typeof x.character === 'string' && /^[a-z][a-z0-9-]{0,30}$/.test(x.character) ? x.character : null;
-  d.extras = typeof x.extras === 'boolean' ? x.extras : null; d.visual = oneOf(x.visual, DRAWINGS.map(([id]) => id));
+  d.extras = typeof x.extras === 'boolean' ? x.extras : null; d.visual = oneOf(x.visual, DRAWINGS.map(([id]) => id)); d.approach = oneOf(x.approach, APPROACH_IDS);
   if (isObj(x.advanced)) {
     d.advanced.pace = oneOf(x.advanced.pace, ['', 'slow', 'normal', 'fast']) ?? ''; d.advanced.detail = oneOf(x.advanced.detail, ['', 'less', 'standard', 'more']) ?? '';
     d.advanced.difficulty = oneOf(x.advanced.difficulty, ['', 'easier', 'standard', 'harder']) ?? ''; d.advanced.examGuidance = str(x.advanced.examGuidance, LIMITS.examGuidance);
@@ -171,6 +171,7 @@ export function toRequest(d) {
   if (d.character) preferences.character = d.character;
   if (d.extras !== null) preferences.extras = d.extras;
   if (drawingOf(d) !== 'native') preferences.visual = d.visual;
+  if (d.approach) preferences.approach = d.approach;
   for (const k of ['pace', 'detail', 'difficulty']) if (d.advanced[k]) preferences[k] = d.advanced[k];
   if (d.advanced.examGuidance.trim()) preferences.examGuidance = d.advanced.examGuidance.trim();
   return { teachingRequestVersion: 1, card: d.card, audience: audienceOfDraft(d), subject: d.subject.trim(), topic: topicOf(d), content: d.content, locale: d.locale,

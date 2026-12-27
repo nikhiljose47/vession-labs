@@ -17,7 +17,7 @@ export function navFor(roles) { // `top`: shown at the right of the header; on a
   const item = (label, href, more) => ({ label, href, ...more });
   return [
     { group: 'Create', items: [item('New video', '/'), item('My videos', '/create/video'), item('Templates & styles', '/create/brief')] },
-    { group: 'Teaching', items: [item('Quick Teacher', '/create/explanation/teacher'), item('Curriculum', '/curriculum'),
+    { group: 'Teaching', items: [item('Quick Teacher', '/create/explanation/teacher'), item('Quick Experiment', '/create/experiment'), item('Curriculum', '/curriculum'),
       item('Teacher Studio', STUDIO_ROUTE, { children: STUDIO_SECTIONS.map(([id, label]) => item(label, studioPath(id))) })] },
     { group: 'Tools', items: [item('Quick Explanation', '/create/explanation'), item('Shot editor', '/create/shots'), item('Story production (street scene)', '/create/directed')] },
     { group: 'Other', items: [
@@ -29,7 +29,7 @@ export function navFor(roles) { // `top`: shown at the right of the header; on a
 }
 
 /** The three kinds of picture, chosen at the top of the sidebar. `omit` lists tools that cannot make that kind; tools that can make several appear under each. */
-const TEACH_2D = ['/curriculum', '/create/explanation'], TOOLS_3D = ['/create/shots', '/create/directed'];
+const TEACH_2D = ['/curriculum', '/create/experiment', '/create/explanation'], TOOLS_3D = ['/create/shots', '/create/directed'];
 export const KINDS = Object.freeze([
   { id: 'native', label: 'Native', title: 'Native 2D', omit: TOOLS_3D, what: 'Flat drawings, diagrams and a tutor on a board.', engine: 'Drawn by Vession. Blender is not used.', video: 'In step 2, choose “Simple 2D slides” or “Animated diagrams”.' },
   { id: 'layered', label: '2.5D', title: '2.5D', omit: [...TEACH_2D, ...TOOLS_3D], what: 'Flat pictures placed at different depths. When the camera moves, near things move more than far things, so the scene looks deep.', engine: 'Drawn by Vession. Blender is not used, and there are no 3D models.', video: 'In step 2, choose the card that includes “Layered 2.5D”, then choose it under Picture style.' },
@@ -44,7 +44,7 @@ const trim = (p) => p.replace(/\/+$/, '') || '/';
 export function activeNav(pathname, search = '') {
   const p = trim(pathname);
   if (p === STUDIO_ROUTE || p.startsWith(`${STUDIO_ROUTE}/`)) { const id = p.slice(STUDIO_ROUTE.length + 1) || 'create'; return { href: STUDIO_ROUTE, child: studioPath(STUDIO_ALIASES[id] ?? id) }; }
-  if (p === '/create/explanation' && new URLSearchParams(search).has('teacher')) return { href: '/create/explanation/teacher', child: null };
+  if (p === '/create/explanation' && new URLSearchParams(search).has('teacher')) return { href: new URLSearchParams(search).get('from') === 'experiment' ? '/create/experiment' : '/create/explanation/teacher', child: null };
   const exact = navFor(STAFF).flatMap((g) => g.items).find((i) => trim(i.href) === p);
   if (exact) return { href: exact.href, child: null };
   if (p.startsWith('/intelligence')) return { href: '/workshop', child: null };

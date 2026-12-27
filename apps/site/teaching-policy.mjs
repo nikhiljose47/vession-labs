@@ -43,6 +43,17 @@ export const APPROACHES = Object.freeze({
     rule: 'APPROACH: demonstration. Draw and name the parts, then change one thing at a time in observe beats and let the student watch the effect before it is explained. State the cause and effect in words after each change. The drawing is schematic: never call it a simulation or a measurement.' },
   engineering: { id: 'approach.engineering', revision: 1, basis: 'T3 bulk options, 2026-12-25; reviewed by no one yet', reviewState: 'draft', format: 'concept',
     rule: 'APPROACH: engineering explanation. Start from what the component or system must do. Draw a labelled schematic, state the idealisations and loads or inputs, follow the force, energy, signal or data path through it, give the governing relation with units, then its limits and typical failure. Use only values that are in the request; never state a code, standard or rating that was not supplied.' },
+  // `sequence` replaces the card's own; `example` names the example reply (teacher-examples.mjs) shown instead of the format's.
+  experiment: { id: 'approach.experiment', revision: 1, basis: 'Quick Experiment, owner request 2026-12-27; reviewed by no one yet', reviewState: 'draft', format: 'demonstration', example: 'experiment',
+    sequence: 'the question the experiment answers → the apparatus, drawn and named → a safety note where there is a real hazard → a prediction → the steps, one at a time → what is seen → why it happens → the answer, with one limit or source of error',
+    rule: [
+      'APPROACH: experiment. Show the experiment as if it were being done on the board. Use about three scenes: the question, apparatus and prediction; doing it and seeing the result; the reason and the answer. Ask the learner to predict before the result is shown, and do not give the result away earlier.',
+      'DOING IT: one action per observe beat, in the order given. Say in the coach beat before it what will be changed and what is kept the same; show the change; then give the reading in a board beat. Say what is seen before saying why.',
+      'APPARATUS: draw it large, from native shapes, in proportion, and keep it in the same place in every scene that uses it. Draw a vessel as an unfilled outline and its liquid as a separate filled shape, so that the level or colour can change. Parts that touch must stay joined: move them in the same beat with the same duration and easing (MORPH a string, spring or wire to its new end while the object on it moves with ANIMATE property 1). Give each object at most one movement in a beat; a swing to and fro is one beat for each direction.',
+      'RESULTS: use only the readings and results in the request. Label a number worked out from a law as calculated, never as measured. Never invent a reading, a colour change, a product or a hazard. The drawing is schematic: never call it a simulation, a recording or a measurement.',
+      'SAFETY: where the experiment has a real hazard (heat, flame, acid, mains electricity, glass, pressure, living things), say the precaution before the step that needs it and that a teacher does it or supervises. Otherwise add no safety note.',
+      'If INTERACTIVITY is on, put the question after the answer and ask about a new case, so that it does not reveal the result early.',
+    ].join('\n') },
 });
 /** How the board is drawn beyond plain 2D. Both use existing objects and events (primitive3d, group, ANIMATE); neither adds a renderer or a camera. */
 export const VISUALS = Object.freeze({
@@ -199,7 +210,7 @@ export function resolveTeaching(request, capabilities = { interactive: true, cha
 
   const resolved = {
     resolvedVersion: 1, policyVersion: POLICY_VERSION, policies, rationale,
-    card: r.card, format: approach?.format ?? intent.format, locale: r.locale ?? 'en-IN',
+    card: r.card, format: approach?.format ?? intent.format, ...(approach?.example ? { example: approach.example } : {}), locale: r.locale ?? 'en-IN',
     audience: a, audienceLabel: audienceLabel(a), ...(r.teachingIds ? { teachingIds: r.teachingIds } : {}),
     // Compatibility only: the wire code old players accept. Every teaching decision above reads `audience`, never this number.
     legacyClassLevel: classLevelOf(a),
@@ -210,7 +221,7 @@ export function resolveTeaching(request, capabilities = { interactive: true, cha
     ...(capabilities.curriculum?.sem ? { semantic: capabilities.curriculum.sem } : {}),
     plan: [
       `OUTCOME: ${intent.outcome}`,
-      `SEQUENCE (adapt to the task; not a ritual): ${intent.sequence}.`,
+      `SEQUENCE (adapt to the task; not a ritual): ${approach?.sequence ?? intent.sequence}.`,
       approach?.rule ?? '',
       `METHOD (${method.id}): ${method.steps}. CHECKS: ${method.checks}.`,
       `AUDIENCE: ${audienceLabel(a)}${a.specialisation ? `, ${a.specialisation}` : ''}. Focus on ${stage.focus}. Density: ${stage.density}.`,

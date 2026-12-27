@@ -521,7 +521,7 @@ function teacherBriefV4(resolved, { duration, minutes, photo, planned = null }) 
   const requestId = requestIdOfResolved(r, { duration, photo, planned }), dependencyDigest = r.semantic ? dependencyDigestOf(requestId, r.semantic) : null;
   // `planned` { lessonId, revision }: the permanent identity of a lesson in a job. Quick Teacher has none, and its prompt is unchanged.
   const identity = planned ? { lessonId: planned.lessonId, revision: planned.revision ?? 1, locale: r.locale, sourceIds: r.sources.refs.map((x) => x.id) } : null;
-  const example = r.semantic ? semanticExample({ requestId, dependencyDigest, interactive: pr.interactive }) : teacherExample(f.id, { aspect: pr.aspect, character: pr.character === 'photo' ? 'teacher' : pr.character, requestId, interactive: pr.interactive });
+  const example = r.semantic ? semanticExample({ requestId, dependencyDigest, interactive: pr.interactive }) : teacherExample(r.example ?? f.id, { aspect: pr.aspect, character: pr.character === 'photo' ? 'teacher' : pr.character, requestId, interactive: pr.interactive });
   if (identity && !r.semantic) Object.assign(example.lesson.metadata, { lessonId: identity.lessonId, revision: identity.revision, locale: identity.locale, sourceRefs: ['teacher-material'] });
   const plan = [
     `TEACHING TASK: ${f.title}. Teach the request below for this audience.`,

@@ -13,6 +13,7 @@ import { viewStudio } from './teacher-studio.js';
 import { viewQuick } from './quick.js';
 import { viewExplain } from './explain.js';
 import { viewTeacher } from './teacher-flow.js';
+import { viewExperiment } from './experiment.js';
 import { viewVideo } from './create.js';
 import { viewShots } from './shot-editor.js';
 
@@ -52,6 +53,7 @@ function parse(path) {
     if (m.length === 1) return { view: 'index' };
     if (m[1] === 'explanation' && m.length === 2) return { view: 'explain' };
     if (m[1] === 'explanation' && m.length === 3 && m[2] === 'teacher') return { view: 'teacher' };
+    if (m[1] === 'experiment' && m.length === 2) return { view: 'experiment' };
     if (m[1] === 'video' && m.length === 2) return { view: 'video' };
     if (m[1] === 'shots' && m.length === 2) return { view: 'shots' };
     if (m[1] === 'brief' && m.length === 2) return { view: 'picker' };
@@ -90,7 +92,7 @@ async function render({ keepScroll = false } = {}) {
   const token = ++renderToken; stopPlayer();
   const route = parse(location.pathname);
   main.replaceChildren(); updateNav();
-  const views = { home: viewHome, index: viewHome, quick: (r) => (findCategory(r.cat) && setCrumbs([{ text: 'Create' }, { text: 'New video', href: '/' }, { text: findCategory(r.cat).title }]), viewQuick({ cat: r.cat, go, announce })) ?? viewNotFound({}, 0, `There is no purpose called “${r.cat.slice(0, 40)}”.`), picker: viewPicker, category: viewCategory, use: viewUse, role: viewRole, wizard: viewWizard, explain: () => viewExplain({ announce, go }), teacher: () => viewTeacher({ go, announce }), video: () => viewVideo({ go, announce }), shots: () => viewShots({ announce }), studio: ({ section, from }) => viewStudio({ section, from, announce }), notfound: viewNotFound };
+  const views = { home: viewHome, index: viewHome, quick: (r) => (findCategory(r.cat) && setCrumbs([{ text: 'Create' }, { text: 'New video', href: '/' }, { text: findCategory(r.cat).title }]), viewQuick({ cat: r.cat, go, announce })) ?? viewNotFound({}, 0, `There is no purpose called “${r.cat.slice(0, 40)}”.`), picker: viewPicker, category: viewCategory, use: viewUse, role: viewRole, wizard: viewWizard, explain: () => viewExplain({ announce, go }), teacher: () => viewTeacher({ go, announce }), experiment: () => viewExperiment({ go, announce }), video: () => viewVideo({ go, announce }), shots: () => viewShots({ announce }), studio: ({ section, from }) => viewStudio({ section, from, announce }), notfound: viewNotFound };
   const node = await views[route.view](route, token);
   if (token !== renderToken || !node) return;
   main.replaceChildren(node);
@@ -173,6 +175,7 @@ function viewHome() {
     head('Teach a lesson', 'Animated lessons with a tutor, a board and questions, up to 25 minutes each.'),
     h('ul', { class: 'purposes' },
       card('', 'board', 'Quick Teacher', '/create/explanation/teacher', 'Make one lesson now. Explain an idea, solve a problem or set practice.'),
+      native ? card('', 'atom', 'Quick Experiment', '/create/experiment', 'Show a science experiment step by step: predict, do, see and explain.') : null,
       native ? card('', 'steps', 'Curriculum', '/curriculum', 'Go chapter by chapter, and see which lessons are made.') : null,
       card('', 'bars', 'Teacher Studio', '/create/bulk', native ? 'Make many lessons together from a list of topics.' : `Make many lessons together. Set “Drawing” to “${kind.id === 'layered' ? '2.5D layers' : 'Basic 3D solids'}”.`)),
     kind.id === 'solid' ? [head('3D tools', 'For work that is only in 3D.'), h('ul', { class: 'purposes' },

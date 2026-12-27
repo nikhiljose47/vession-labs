@@ -52,7 +52,7 @@ describe('workspace navigation', () => {
   it('groups the entries by intent and keeps every existing tool', () => {
     const nav = navFor(['owner']);
     expect(nav.map((g) => g.group)).toEqual(['Create', 'Teaching', 'Tools', 'Other']);
-    expect(nav[1].items.map((i) => i.href)).toEqual(['/create/explanation/teacher', '/curriculum', '/create/bulk']);
+    expect(nav[1].items.map((i) => i.href)).toEqual(['/create/explanation/teacher', '/create/experiment', '/curriculum', '/create/bulk']);
     const all = nav.flatMap((g) => g.items.map((i) => i.href));
     for (const href of ['/create/video', '/create/brief', '/workshop', '/showcase/', '/dev', '/create/directed', '/create/shots', '/about']) expect(all).toContain(href);
     expect(new Set(all).size).toBe(all.length);
@@ -78,6 +78,7 @@ describe('workspace navigation', () => {
     expect(activeNav('/create/bulk/library/')).toEqual({ href: '/create/bulk', child: '/create/bulk/library' });
     expect(activeNav('/create/education').href).toBe('/');
     expect(activeNav('/create/explanation', '?teacher=4').href).toBe('/create/explanation/teacher');
+    expect(activeNav('/create/experiment').href).toBe('/create/experiment'); expect(activeNav('/create/explanation', '?teacher=4&from=experiment').href).toBe('/create/experiment');
     expect(activeNav('/create/explanation').href).toBe('/create/explanation');
     expect(activeNav('/about').href).toBe('/about');
     expect(crumbsFor('/create/bulk').map((c) => c.text)).toEqual(['Teaching', 'Teacher Studio', 'Create']);

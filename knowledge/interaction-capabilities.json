@@ -391,7 +391,7 @@
     {
       "capability": "Interactive science experiments",
       "status": "DEFERRED",
-      "why": "Only as far as the existing allowlisted simulation templates reach. There is no general experiment engine and none is planned here."
+      "why": "Only as far as the existing allowlisted simulation templates reach. There is no general experiment engine and none is planned here. Quick Experiment (/create/experiment) makes a passive demonstration video from a written experiment with ordinary drawings; it is not a virtual lab."
     },
     {
       "capability": "Automatic pause and resume",

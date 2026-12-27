@@ -27,7 +27,7 @@
 //     difficulty: 'easier' | 'standard' | 'harder',
 //     subtitles: boolean,
 //     examGuidance: string,       // only teacher-supplied marking guidance; never invented
-//     approach: 'derivation' | 'demonstration' | 'engineering',   // a sharper intent inside the card (teaching-policy.mjs APPROACHES)
+//     approach: 'derivation' | 'demonstration' | 'engineering' | 'experiment',   // a sharper intent inside the card (teaching-policy.mjs APPROACHES)
 //     visual: 'solid' | 'layered',                                // basic 3D solids or depth planes, both drawn with existing objects
 //   }
 // }
@@ -45,7 +45,7 @@ export const SOURCE_MODES = Object.freeze(['supplied-only', 'authorised-referenc
 export const SOURCE_KINDS = Object.freeze(['teacher-material', 'textbook', 'open-resource', 'standard', 'other']);
 export const SOURCE_RIGHTS = Object.freeze(['verify-only', 'excerpt-licensed', 'original']);
 export const STYLES = Object.freeze(['whiteboard', 'coloured']);
-export const APPROACH_IDS = Object.freeze(['derivation', 'demonstration', 'engineering']);
+export const APPROACH_IDS = Object.freeze(['derivation', 'demonstration', 'engineering', 'experiment']);
 export const VISUAL_IDS = Object.freeze(['solid', 'layered']);
 /** What a person reads for each drawing; '' is the default. */
 export const VISUAL_LABEL = Object.freeze({ '': 'Native 2D', layered: '2.5D layers', solid: 'Basic 3D solids' });

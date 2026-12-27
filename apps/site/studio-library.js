@@ -6,6 +6,7 @@ import { api } from './generation.js';
 import { bulkRun, choicePicker, dialog, empty, exportDialog, videoDialog, field, plural, popup, action, preview, put, saveBytes, section, select, table, th } from './studio-ui.js';
 import { layoutPanel } from './studio-layout.js';
 import { DRAWING, STATUS, actionsFor, audioText, fileUrl, filterRows, lengthText, libraryRows, matchRecordings, nameOf, optionsOf, scriptCsv, stateText } from './teacher-studio.mjs';
+import { currentKind } from './nav.js';
 import { characterChoices } from './teacher.mjs';
 import { h } from './ui.js';
 import { studioPath } from './workspace.mjs';
@@ -19,7 +20,7 @@ const bytesOf = (b64) => Uint8Array.from(window.atob(b64), (c) => c.charCodeAt(0
 const play = (r, revision = null, name = nameOf(r)) => preview(name, () => api(fileUrl(r, 'lesson.ves', revision)), r.kind === 'saved' ? null : (sha) => fileUrl(r, `assets/${sha}`, revision));
 
 export async function viewLibrary(say, { status: first = 'all', why }) {
-  const params = new URLSearchParams(window.location.search), host = h('div', {}), f = { status: first, query: '', classLevel: '', subject: '', collection: params.get('collection') ?? '', source: '', drawing: '', archived: false }, picked = new Set();
+  const params = new URLSearchParams(window.location.search), host = h('div', {}), f = { status: first, query: '', classLevel: '', subject: '', collection: params.get('collection') ?? '', source: '', drawing: '', section: currentKind(), archived: false }, picked = new Set();
   let rows = [], page = 0, home = null;
   async function load() { const [data, batch, h_] = await Promise.all([api('/api/curriculum'), studio('lessons'), studio('home')]); home = h_; rows = libraryRows(data, batch.lessons, batch.imports ?? []); if (!rows.some((r) => r.collection === f.collection)) f.collection = ''; }
   const again = async (message) => { await load(); drawFilters(); draw(); if (message) say(message); };
@@ -106,7 +107,7 @@ export async function viewLibrary(say, { status: first = 'all', why }) {
   }
   const copyTo = (list, texts = null) => askCollection('Copy to a collection', `${plural(texts?.length ?? list.length, 'lesson')} will be added as new drafts with their own ids. The originals are not changed.`, 'Copy', async (collection) => {
     say('Copying…'); const from = texts ?? list.map((r) => (r.kind === 'saved' ? { manifestId: r.manifestId, itemId: r.itemId } : r.kind === 'import' ? { import: r.import } : { job: r.job, lesson: r.lessonId }));
-    const bad = [], done = await studio('copy', { collection, from }), failed = done.results.filter((x) => !x.ok); for (const x of failed) bad.push([x.title, x.errors[0]]); picked.clear(); await again(report(done.results.length - failed.length, failed.length, 'copied')); if (bad.length) dialog('Not copied', h('ul', { class: 'small ts-form' }, bad.map(([n, e]) => h('li', { text: `${n}: ${e}` }))));
+    const bad = [], done = await studio('copy', { collection, from }), failed = done.results.filter((x) => !x.ok); for (const x of failed) bad.push([x.title, x.errors[0]]); picked.clear(); f.drawing = f.section = ''; await again(report(done.results.length - failed.length, failed.length, 'copied')); if (bad.length) dialog('Not copied', h('ul', { class: 'small ts-form' }, bad.map(([n, e]) => h('li', { text: `${n}: ${e}` }))));
   });
   const moveTo = (list) => askCollection('Move to a collection', `${plural(new Set(list.map((r) => r.topicId)).size, 'topic')} will move with all their variants. Ids, files and revisions stay the same.`, 'Move', async (to) => {
     const topics = [...new Map(list.filter((r) => r.collection !== to).map((r) => [r.topicId, r])).values()], r = await bulkRun('Moving topics', topics, nameOf, (x) => studio('topic', { collection: x.collection, id: x.topicId, to })); await again(report(r.ok, r.bad, 'moved'));
@@ -146,7 +147,7 @@ export async function viewLibrary(say, { status: first = 'all', why }) {
     const pack = async (list) => Promise.all(list.map(async (x) => ({ path: x.webkitRelativePath || x.name, data: await base64(x) })));
     /** A chosen folder may hold many lesson folders; each lesson.ves with its own manifest and assets is one import. */
     const groups = (all) => { const at = (x) => (x.webkitRelativePath || x.name).split('/').slice(0, -1).join('/'), heads = all.filter((x) => x.name.endsWith('.ves')); return heads.map((v) => ({ name: at(v) || v.name, files: all.filter((x) => x === v || (at(x) === at(v) && x.name === 'manifest.json') || at(x) === `${at(v)}/assets`) })); };
-    const go = async (list) => { if (!list.length) return; dlg.close(); const r = await bulkRun('Importing', list, (x) => x.name, async (x) => studio('import-ves', { name: x.name, files: await pack(x.files) })); f.archived = false; await again(report(r.ok, r.bad, 'imported for preview')); };
+    const go = async (list) => { if (!list.length) return; dlg.close(); const r = await bulkRun('Importing', list, (x) => x.name, async (x) => studio('import-ves', { name: x.name, files: await pack(x.files) })); f.archived = false; f.drawing = f.section = ''; await again(report(r.ok, r.bad, 'imported for preview')); };
     const msg = h('p', { class: 'ts-why', role: 'status' }), button = (text, cls, onclick) => h('div', { class: 'row' }, h('button', { class: cls, type: 'button', onclick }, text));
     const dlg = dialog('Import lessons', h('div', { class: 'ts-form' }, h('p', { text: 'Bring in lessons that were made somewhere else. Choose by the kind of file you have.' }), msg,
       section('Lesson source (.json)', 'You can play it, edit it, add a voice and export it. Each file becomes a new draft in a collection you choose.', field('Choose .json files', src),
@@ -169,9 +170,9 @@ export async function viewLibrary(say, { status: first = 'all', why }) {
 
   // ---- the table ------------------------------------------------------------------------------------------------------------------------------------
   const status = h('ul', { class: 'ts-status', 'aria-label': 'Status' }), list = h('div', {}), bar = h('div', { class: 'ts-act', role: 'group', 'aria-label': 'Actions for the selected lessons' }), count = h('span', { class: 'ts-count', role: 'status' }), change = () => { page = 0; draw(); };
-  const menu = h('div', { class: 'ts-menu' }), filters = popup('ts-filters', 'Filters', menu), filterButton = filters.querySelector('summary'), KEYS = [['drawing', 'Kind of picture'], ['classLevel', 'Class'], ['subject', 'Subject'], ['collection', 'Collection'], ['source', 'Source']];
-  const drawFilters = () => put(menu, KEYS.map(([key, text]) => field(text, select([['', 'All'], ...(key === 'drawing' ? Object.entries(DRAWING) : optionsOf(rows, key))], f[key], (v) => { f[key] = v; change(); }))), h('label', { class: 'ts-check' }, h('input', { type: 'checkbox', checked: f.archived, onchange: (e) => { f.archived = e.target.checked; picked.clear(); change(); } }), 'Show archived lessons'),
-    h('div', { class: 'row' }, h('button', { class: 'btn', type: 'button', onclick: () => { Object.assign(f, { classLevel: '', subject: '', collection: '', source: '', drawing: '', archived: false }); drawFilters(); change(); menu.querySelector('select').focus(); } }, 'Clear'), h('button', { class: 'btn primary', type: 'button', onclick: () => { filters.open = false; filterButton.focus(); } }, 'Done')));
+  const kindLine = h('p', { class: 'small muted', role: 'status' }), menu = h('div', { class: 'ts-menu' }), filters = popup('ts-filters', 'Filters', menu), filterButton = filters.querySelector('summary'), KEYS = [['drawing', 'Kind of picture'], ['classLevel', 'Class'], ['subject', 'Subject'], ['collection', 'Collection'], ['source', 'Source']];
+  const drawFilters = () => put(menu, KEYS.map(([key, text]) => field(text, select([['', 'All'], ...(key === 'drawing' ? Object.entries(DRAWING) : optionsOf(rows, key))], f[key], (v) => { f[key] = v; if (key === 'drawing') f.section = ''; change(); }))), h('label', { class: 'ts-check' }, h('input', { type: 'checkbox', checked: f.archived, onchange: (e) => { f.archived = e.target.checked; picked.clear(); change(); } }), 'Show archived lessons'),
+    h('div', { class: 'row' }, h('button', { class: 'btn', type: 'button', onclick: () => { Object.assign(f, { classLevel: '', subject: '', collection: '', source: '', drawing: '', section: '', archived: false }); drawFilters(); change(); menu.querySelector('select').focus(); } }, 'Clear'), h('button', { class: 'btn primary', type: 'button', onclick: () => { filters.open = false; filterButton.focus(); } }, 'Done')));
   function drawBar(here) {
     const n = picked.size, a = actionsFor(chosen()), away = n - here; bar.classList.toggle('none', !n);
     put(bar, h('strong', { text: `${n} selected${away > 0 ? `, ${away} on other pages` : ''}` }), a.bar.map((x) => action(x, run, say)), popup('ts-more', 'More', h('div', { class: 'ts-menu' }, a.more.map((x) => h('button', { type: 'button', 'aria-disabled': x.reason ? 'true' : false, onclick: () => (x.reason ? say(x.reason) : run(x.id)) }, x.label, x.reason && n ? h('small', { text: x.reason }) : null)))), n ? h('button', { class: 'btn quiet', type: 'button', onclick: () => { picked.clear(); draw(); } }, 'Clear') : null, why);
@@ -181,6 +182,8 @@ export async function viewLibrary(say, { status: first = 'all', why }) {
     const base = filterRows(rows, { ...f, status: 'all' }), shown = filterRows(rows, f), current = STATUS.find((s) => s.id === f.status), set = KEYS.filter(([k]) => f[k]).length + Number(f.archived), pages = Math.ceil(shown.length / PAGE), keys = new Set(shown.map((r) => r.key)); page = Math.min(page, Math.max(0, pages - 1));
     for (const k of [...picked]) if (!keys.has(k)) picked.delete(k); // an action never touches a lesson that a filter hides
     const focus = status.contains(document.activeElement) ? f.status : null; put(status, STATUS.map((s) => h('li', {}, h('button', { type: 'button', 'data-status': s.id, 'aria-pressed': String(s.id === f.status), onclick: () => { f.status = s.id; change(); } }, s.label, h('span', { class: 'n', text: String(filterRows(base, { status: s.id, archived: f.archived }).length) })))));
+    const other = f.section ? filterRows(rows, { ...f, section: '' }).length - shown.length : 0;
+    put(kindLine, other > 0 ? [`You are in the ${DRAWING[f.section]} section. ${plural(other, 'lesson')} of another kind ${other === 1 ? 'is' : 'are'} hidden. `, h('button', { class: 'btn sm', type: 'button', onclick: () => { f.section = ''; change(); } }, 'Show all kinds')] : null);
     if (focus) status.querySelector(`[data-status="${focus}"]`)?.focus(); filterButton.textContent = set ? `Filters (${set})` : 'Filters'; count.textContent = `${shown.length} of ${rows.length} lessons`;
     const now = shown.slice(page * PAGE, (page + 1) * PAGE), all = h('input', { type: 'checkbox', 'aria-label': `Select all ${plural(shown.length, 'lesson')} in this list`, onchange: () => { for (const r of shown) { if (all.checked) picked.add(r.key); else picked.delete(r.key); } paintAll(); } });
     const paint = [() => { const n = shown.filter((r) => picked.has(r.key)).length; all.checked = n > 0 && n === shown.length; all.indeterminate = n > 0 && n < shown.length; }], paintAll = () => { for (const p of paint) p(); drawBar(now.filter((r) => picked.has(r.key)).length); };
@@ -195,7 +198,8 @@ export async function viewLibrary(say, { status: first = 'all', why }) {
     bar.hidden = !shown.length; paintAll();
   }
   await load(); drawFilters(); draw();
-  put(host, status, h('div', { class: 'ts-bar' }, h('input', { type: 'search', 'aria-label': 'Search lessons', placeholder: 'Search lessons', oninput: (e) => { f.query = e.target.value; change(); } }), filters, h('button', { class: 'btn', type: 'button', onclick: bringIn }, 'Import a file'), count), bar, list);
+  put(host, status, h('div', { class: 'ts-bar' }, h('input', { type: 'search', 'aria-label': 'Search lessons', placeholder: 'Search lessons', oninput: (e) => { f.query = e.target.value; change(); } }), filters, h('button', { class: 'btn', type: 'button', onclick: bringIn }, 'Import a file'), count), kindLine, bar, list);
+  window.addEventListener('vession:kind', function follow() { if (!host.isConnected) { window.removeEventListener('vession:kind', follow); return; } f.section = currentKind(); f.drawing = ''; drawFilters(); change(); });
   // links from the home page: ?do=import opens the form; ?do=voice and ?do=export say what to press
   const todo = params.get('do'); if (todo === 'import') window.setTimeout(bringIn, 0); else if (todo === 'voice') say('To add a voice: tick one or more lessons in the list, then press Add voice.'); else if (todo === 'export') say('To export: tick one or more lessons in the list, then press Export.');
   const asked = params.get('open'), row = asked && rows.find((r) => r.key === asked); if (row) window.setTimeout(() => open(row, params.get('tab') ?? 'details'), 0);

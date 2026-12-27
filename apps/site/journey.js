@@ -13,6 +13,8 @@ import { buildPlanPart, planParts, runFilmJob } from './film.js';
 import { FIX_CHOICES, MODES, buildPlanPrompt, buildSceneFixPrompt, checkPlanReply, checkSceneFixReply, lessonOf, pinsOf, reviewFacts, sceneNeeds, stalePins, storyPart, workshopDraft } from './sceneroute.mjs';
 import { addCutout, assignPicture, coverage, cutoutAssets, illustratedPlan, pictureAssets, pictureBrief, sanitizeCutouts, sanitizePictures, subjectBrief } from './pictures.mjs';
 import { uploadPhoto } from './editor.js';
+import { currentKind } from './nav.js';
+import { kindById } from './workspace.mjs';
 import { ASSETS } from './recipes.mjs';
 import { PURPOSE_CARDS } from './purposes.mjs';
 import { h, toast } from './ui.js';
@@ -226,7 +228,9 @@ export function createJourney(ctx) {
   // ---------------------------------------------------------------- Stage 2: route + appearance
   const storyForAdapters = () => ({ id: S.story.id, revision: S.story.revision, title: S.story.title, scenes: S.story.scenes });
   async function chooseRoute(route) {
-    const r = await c35('execution', { route }); if (!r.ok) throw new Error(r.reason); S.story = r.state; keep({ route, design: null, plan: null, built: null, exported: null });
+    const r = await c35('execution', { route }); if (!r.ok) throw new Error(r.reason); S.story = r.state; S.kindUsed = true;
+    // Animated diagrams start flat in the Native section and layered elsewhere; a style that was already chosen is kept.
+    keep({ route, ...(route === 'native25d' && !rec.planMode ? { planMode: currentKind() === 'native' ? '2d' : '2.5d' } : {}), design: null, plan: null, built: null, exported: null });
   }
   /** Native 2D: derive the Create project from the story (whole story, or an explicitly accepted shorter part). */
   function derive2D(only, { film = false } = {}) {
@@ -247,18 +251,23 @@ export function createJourney(ctx) {
         r.detail ? h('details', {}, h('summary', { class: 'small', text: 'Technical detail' }), h('small', { style: 'overflow-wrap:anywhere', text: r.detail })) : null));
     const card = (id, title, blurb, img, styles, body, off) => h('section', { class: `kind-card${off ? ' muted' : ''}`, 'aria-labelledby': `k-${id}` },
       img ? h('img', { src: img, alt: `A real frame made with ${title}`, width: '320', height: '180' }) : h('div', { class: 'kind-none', role: 'img', 'aria-label': 'No sample available' }, 'No sample'),
-      h('div', {}, h('h2', { id: `k-${id}`, text: title }), h('p', { text: blurb }), styles ? h('p', { class: 'small', text: `Styles: ${styles}` }) : null, ...body));
-    const three = [R.object3d, R.character3d, R.mechanism].filter(Boolean);
-    return [
+      h('div', {}, h('h2', { id: `k-${id}`, text: title }), id === mine ? h('p', { class: 'small', text: `Matches your section: ${kindById(currentKind()).title}` }) : null, h('p', { text: blurb }), styles ? h('p', { class: 'small', text: `Styles: ${styles}` }) : null, ...body));
+    const three = [R.object3d, R.character3d, R.mechanism].filter(Boolean), mine = { native: '2d', layered: '25d', solid: '3d' }[currentKind()];
+    const first = (list) => { const at = { '2d': 0, '25d': 1, '3d': 2 }[mine]; return [list[at], ...list.filter((_, i) => i !== at)]; }; // the sidebar's kind of picture comes first; the others stay available
+    return first([
       card('2d', 'Simple 2D slides', 'Flat illustrations with your words as on-screen text over drawn scenes.', '/apps/site/samples/mode-2d.jpg', looks || 'recommended for your purpose', [sub(R.native2d, 'Drawn scenes with text.')], !R.native2d.available),
       card('25d', 'Animated diagrams · Illustrated videos · Layered 2.5D', 'Animated diagrams: mathematics, science, engineering and school lessons drawn step by step on one canvas, with graphs, geometry, equations and linear-programming regions computed by Vession. Illustrated videos: stories and cartoons from drawn parts or your own pictures. Layered 2.5D: the same scenes with depth and camera movement (choose it under Picture style).', null, 'math-plane, function-plot, circle-geometry, lever, graphs, circuits', [sub(R.native25d, 'You paste one AI plan; it is checked, then drawn.')], !R.native25d?.available),
       card('3d', 'Existing 3D', 'Supported technical demonstrations: three-dimensional characters, objects and environments.', '/apps/site/samples/mode-3d.jpg', 'Studio, Technical, Explainer lighting', three.map((r) => sub(r, r.id === 'character3d' ? 'People in rooms, a garden or a street.' : r.id === 'object3d' ? 'One approved object, moving camera.' : '')), three.every((r) => !r.available)),
-      card('hybrid', 'Hybrid 2D and 3D (upcoming)', 'Drawn and 3D scenes in one film.', null, null, [h('p', { class: 'note warn', text: `Upcoming capability, not available yet: ${hybrid?.reason ?? 'one film cannot mix the 2D and 3D pipelines yet.'} Nothing is made in its place.` })], true)];
+      card('hybrid', 'Hybrid 2D and 3D (upcoming)', 'Drawn and 3D scenes in one film.', null, null, [h('p', { class: 'note warn', text: `Upcoming capability, not available yet: ${hybrid?.reason ?? 'one film cannot mix the 2D and 3D pipelines yet.'} Nothing is made in its place.` })], true)]);
   }
   function appearanceIntro() {
     const total = S.story?.seconds ?? 0;
     if (!S.caps) { caps().then(() => ctx.redraw(), (e) => err(e.message)); return [h('h1', { id: 'stage-h', text: 'How should your video look and sound?' }), h('p', { role: 'status', text: 'Checking what this computer can make…' })]; }
-    return [h('h1', { id: 'stage-h', text: 'How should your video look and sound?' }), h('p', { class: 'lead', text: 'Choose the kind of picture. Only kinds this computer can really make are offered; the rest say why.' }),
+    // 2.5D has one way to make a video, so that section chooses it once. A person can still pick another, or press Change.
+    if (!rec.route && !S.kindUsed && currentKind() === 'layered' && S.caps.routes.native25d?.available) { S.kindUsed = true; setTimeout(() => { if (!rec.route) busy(async () => { await chooseRoute('native25d'); }); }, 0); }
+    const lead = h('p', { class: 'lead', text: 'Choose the kind of picture. Only kinds this computer can really make are offered; the rest say why.' });
+    window.addEventListener('vession:kind', function follow() { if (!lead.isConnected) { window.removeEventListener('vession:kind', follow); return; } if (!rec.route) ctx.redraw(); });
+    return [h('h1', { id: 'stage-h', text: 'How should your video look and sound?' }), lead,
       ...modeCards(total),
       errorBox(), loading()];
   }

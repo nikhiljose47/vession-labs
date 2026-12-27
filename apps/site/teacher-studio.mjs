@@ -37,9 +37,10 @@ export const STATUS = Object.freeze([
   { id: 'no-audio', label: 'No voice', test: (r) => r.audio === false && !r.failed },
   { id: 'failed', label: 'Failed', test: (r) => r.failed, note: 'No batch lesson has failed.' },
 ]);
-export function filterRows(rows, { status = 'all', query = '', classLevel = '', subject = '', collection = '', source = '', drawing = null, archived = false } = {}) {
+/** `drawing` is an exact filter; `section` is the sidebar's kind and hides only lessons known to be of another kind. */
+export function filterRows(rows, { status = 'all', query = '', classLevel = '', subject = '', collection = '', source = '', drawing = '', section = '', archived = false } = {}) {
   const words = query.trim().toLowerCase().split(/\s+/).filter(Boolean), test = (STATUS.find((s) => s.id === status) ?? STATUS[0]).test;
-  return rows.filter((r) => !!r.archived === archived && test(r) && (!classLevel || r.classLevel === classLevel) && (!subject || r.subject === subject) && (!collection || r.collection === collection) && (!source || r.source === source) && (!drawing || (r.drawing || 'unknown') === drawing)
+  return rows.filter((r) => !!r.archived === archived && test(r) && (!classLevel || r.classLevel === classLevel) && (!subject || r.subject === subject) && (!collection || r.collection === collection) && (!source || r.source === source) && (!drawing || (r.drawing || 'unknown') === drawing) && (!section || !r.drawing || r.drawing === section)
     && words.every((w) => `${nameOf(r)} ${r.itemId} ${r.chapter} ${r.collectionName} ${r.classLevel} ${r.subject} ${r.locale}`.toLowerCase().includes(w)));
 }
 /** Filter choices [value, label]. Two chapters may share a title (Probability), so a collection is chosen by its id and shown with its class. */

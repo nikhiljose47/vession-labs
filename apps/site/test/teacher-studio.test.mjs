@@ -44,6 +44,7 @@ describe('layout and kinds of picture', () => {
   it('filters lessons by kind and never guesses an unknown one', () => {
     const rows = libraryRows(null, [{ job: 'j', lessonId: 'a', title: 'A', drawing: 'layered', state: 'review' }, { job: 'j', lessonId: 'b', title: 'B', drawing: null, state: 'review' }], []);
     expect(filterRows(rows, { drawing: 'layered' }).map((r) => r.title)).toEqual(['A']); expect(filterRows(rows, { drawing: 'unknown' }).map((r) => r.title)).toEqual(['B']); expect(filterRows(rows, {}).length).toBe(2);
+    expect(filterRows(rows, { section: 'layered' }).length).toBe(2); expect(filterRows(rows, { section: 'solid' }).map((r) => r.title)).toEqual(['B']); // a section never hides a lesson whose kind is not known
   });
 });
 

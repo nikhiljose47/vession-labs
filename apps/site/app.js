@@ -8,7 +8,7 @@ import { playBundle, playBytes, stopPlayer } from './player.js';
 import { h, icon, toast } from './ui.js';
 import { PURPOSE_CARDS } from './purposes.mjs';
 import { STUDIO_ALIASES, STUDIO_SECTIONS, kindById } from './workspace.mjs';
-import { currentKind, mountShell, setCrumbs, updateNav } from './nav.js';
+import { currentKind, mountShell, openKindInfo, setCrumbs, updateNav } from './nav.js';
 import { viewStudio } from './teacher-studio.js';
 import { viewQuick } from './quick.js';
 import { viewExplain } from './explain.js';
@@ -169,7 +169,7 @@ function viewHome() {
   const head = (title, text = null) => h('div', { class: 'home-sec' }, h('h2', { text: title }), text ? h('p', { text }) : null);
   return h('div', { class: 'page home' }, h('div', { class: 'wrap' },
     h('div', { class: 'home-head' }, h('div', {}, h('h1', { text: 'What would you like to make?' }), h('p', { text: 'Turn a topic or an idea into an animated lesson or video. Your own AI writes it, and Vession checks, draws and plays it.' })), h('a', { class: 'btn', href: '/create/brief', text: 'Start with my own idea' })),
-    h('section', { class: 'home-kind', 'aria-label': `About ${kind.title}` }, h('h2', { text: kind.title }), h('p', { text: kind.what }), h('p', { text: kind.engine })),
+    h('section', { class: 'home-kind', 'aria-label': `About ${kind.title}` }, h('h2', { text: kind.title }), h('p', { text: kind.what }), h('p', { text: kind.engine }), h('button', { class: 'btn sm', type: 'button', onclick: () => openKindInfo() }, `What ${kind.label} can and cannot do`)),
     head('Teach a lesson', 'Animated lessons with a tutor, a board and questions, up to 25 minutes each.'),
     h('ul', { class: 'purposes' },
       card('', 'board', 'Quick Teacher', '/create/explanation/teacher', 'Make one lesson now. Explain an idea, solve a problem or set practice.'),

@@ -12,12 +12,12 @@ export const WHY = Object.freeze({
 /** One Library row per batch lesson that was made or failed, per imported lesson, and per saved curriculum lesson. */
 export function libraryRows(data, batch = [], imports = []) {
   const saved = (data?.chapters ?? []).flatMap((c) => c.items.filter((i) => i.location).map((i) => ({
-    key: `${c.manifestId}/${i.id}`, kind: 'saved', manifestId: c.manifestId, itemId: i.id, title: i.title ?? i.id, variant: '', collection: c.manifestId, collectionName: `Class ${c.class}: ${c.title}`, chapter: c.title, classLevel: `Class ${c.class}`, subject: c.subject, source: 'Curriculum', locale: 'en-IN',
+    key: `${c.manifestId}/${i.id}`, kind: 'saved', manifestId: c.manifestId, itemId: i.id, title: i.title ?? i.id, variant: '', collection: c.manifestId, collectionName: `Class ${c.class}: ${c.title}`, chapter: c.title, classLevel: `Class ${c.class}`, subject: c.subject, source: 'Curriculum', drawing: 'native', locale: 'en-IN',
     stale: i.state === 'stale', reviewed: i.review === 'reviewed' || i.review === 'released', approved: false, failed: false, archived: false, revision: null, audio: typeof i.recordedAudio === 'boolean' ? i.recordedAudio : null, seconds: i.durationTicks ? i.durationTicks / 10 : null,
   })));
-  const own = batch.map((l) => ({ key: `${l.job}/${l.lessonId}`, kind: 'batch', job: l.job, lessonId: l.lessonId, itemId: l.lessonId, topicId: l.topicId, title: l.title, variant: l.variant, collection: l.collectionId, collectionName: l.collection, chapter: l.chapter, classLevel: l.audience, subject: l.subject, source: 'Editable', locale: 'en-IN', copy: l.copy === true,
+  const own = batch.map((l) => ({ key: `${l.job}/${l.lessonId}`, kind: 'batch', job: l.job, lessonId: l.lessonId, itemId: l.lessonId, topicId: l.topicId, title: l.title, variant: l.variant, collection: l.collectionId, collectionName: l.collection, chapter: l.chapter, classLevel: l.audience, subject: l.subject, source: 'Editable', drawing: l.drawing ?? '', locale: 'en-IN', copy: l.copy === true,
     stale: false, reviewed: false, approved: l.state === 'approved', failed: l.state === 'failed' && !l.playable, waiting: !['review', 'approved'].includes(l.state), archived: l.archived === true, error: l.error, revision: l.playable ?? l.revision ?? 1, approvedRevision: l.approvedRevision ?? null, audio: l.audio, seconds: l.seconds }));
-  const outside = imports.map((m) => ({ key: `import/${m.id}`, kind: 'import', import: m.id, itemId: m.lessonId, title: m.title, variant: '', collection: 'imports', collectionName: 'Imported', chapter: m.chapter, classLevel: m.classLevel ? `Level ${m.classLevel}` : 'Not given', subject: m.subject || 'Not given', source: m.source ? 'Source attached' : 'Read-only', locale: '',
+  const outside = imports.map((m) => ({ key: `import/${m.id}`, kind: 'import', import: m.id, itemId: m.lessonId, title: m.title, variant: '', collection: 'imports', collectionName: 'Imported', chapter: m.chapter, classLevel: m.classLevel ? `Level ${m.classLevel}` : 'Not given', subject: m.subject || 'Not given', source: m.source ? 'Source attached' : 'Read-only', drawing: '', locale: '',
     stale: false, reviewed: false, approved: false, failed: false, archived: m.archived === true, sourced: !!m.source, revision: m.revision, audio: m.audio, seconds: m.seconds }));
   return [...own, ...outside, ...saved];
 }
@@ -26,6 +26,7 @@ export const fileUrl = (r, name, revision = null) => (r.job ? `/api/studio/file?
 export const nameOf = (r) => (r.variant && r.variant !== 'v1' ? `${r.title} (${r.variant})` : r.title);
 export const stateText = (r) => (r.failed ? 'Failed' : r.approved ? 'Approved' : r.kind === 'import' ? 'Imported' : r.approvedRevision ? `Draft, r${r.approvedRevision} approved` : r.stale ? 'Draft, out of date' : r.reviewed ? 'Draft, reviewed' : 'Draft');
 export const audioText = (r) => (r.failed ? '—' : r.audio === null ? 'Unknown' : r.audio ? 'Recorded' : 'None');
+export const DRAWING = Object.freeze({ native: 'Native 2D', layered: '2.5D', solid: '3D', unknown: 'Not known' });
 export const lengthText = (s) => (s === null || s === undefined ? '—' : `${Math.floor(Math.round(s) / 60)}:${String(Math.round(s) % 60).padStart(2, '0')}`);
 export const sizeText = (n) => (n >= 1_048_576 ? `${(n / 1_048_576).toFixed(1)} MB` : `${Math.max(1, Math.round(n / 1024))} KB`);
 
@@ -36,9 +37,9 @@ export const STATUS = Object.freeze([
   { id: 'no-audio', label: 'No voice', test: (r) => r.audio === false && !r.failed },
   { id: 'failed', label: 'Failed', test: (r) => r.failed, note: 'No batch lesson has failed.' },
 ]);
-export function filterRows(rows, { status = 'all', query = '', classLevel = '', subject = '', collection = '', source = '', archived = false } = {}) {
+export function filterRows(rows, { status = 'all', query = '', classLevel = '', subject = '', collection = '', source = '', drawing = null, archived = false } = {}) {
   const words = query.trim().toLowerCase().split(/\s+/).filter(Boolean), test = (STATUS.find((s) => s.id === status) ?? STATUS[0]).test;
-  return rows.filter((r) => !!r.archived === archived && test(r) && (!classLevel || r.classLevel === classLevel) && (!subject || r.subject === subject) && (!collection || r.collection === collection) && (!source || r.source === source)
+  return rows.filter((r) => !!r.archived === archived && test(r) && (!classLevel || r.classLevel === classLevel) && (!subject || r.subject === subject) && (!collection || r.collection === collection) && (!source || r.source === source) && (!drawing || (r.drawing || 'unknown') === drawing)
     && words.every((w) => `${nameOf(r)} ${r.itemId} ${r.chapter} ${r.collectionName} ${r.classLevel} ${r.subject} ${r.locale}`.toLowerCase().includes(w)));
 }
 /** Filter choices [value, label]. Two chapters may share a title (Probability), so a collection is chosen by its id and shown with its class. */
@@ -50,11 +51,11 @@ export function actionsFor(rows) {
   const file = bad((r) => r.failed, WHY.failed), own = some ?? bad((r) => r.kind === 'saved', WHY.saved) ?? bad((r) => r.kind === 'import', WHY.imported) ?? file, ready = own ?? bad((r) => r.waiting, WHY.waiting), again = ready ?? bad((r) => r.copy, WHY.copy);
   const archived = rows.length > 0 && rows.every((r) => r.archived);
   return {
-    bar: [{ id: 'preview', label: 'Play', reason: one ?? file }, { id: 'edit', label: 'Edit', reason: one ?? ready }, { id: 'audio', label: 'Add voice', reason: ready }, { id: 'export', label: 'Export', reason: own }],
+    bar: [{ id: 'preview', label: 'Play', reason: one ?? file }, { id: 'edit', label: 'Edit', reason: one ?? ready }, { id: 'layout', label: 'Move and align', reason: one ?? ready }, { id: 'audio', label: 'Add voice', reason: ready }, { id: 'export', label: 'Export', reason: own }],
     more: [{ id: 'variants', label: 'Make variants', reason: own ?? bad((r) => r.copy, WHY.copy) }, { id: 'look', label: 'Change look', reason: ready }, { id: 'remake', label: 'Make again', reason: again },
       { id: 'copy', label: 'Copy to a collection', reason: some ?? file ?? bad((r) => r.kind === 'import' && !r.sourced, WHY.imported) }, { id: 'move', label: 'Move to a collection', reason: own },
       { id: 'archive', label: archived ? 'Restore from archive' : 'Archive', reason: some ?? bad((r) => r.kind === 'saved', 'Curriculum lessons are managed in Curriculum.') },
-      { id: 'quick', label: 'Open in Quick Teacher', reason: one ?? bad((r) => r.kind !== 'saved', 'Only for Curriculum lessons. Use Edit here.') }, { id: 'saveVes', label: 'Save lesson.ves', reason: one ?? file }, { id: 'saveManifest', label: 'Save manifest.json', reason: one ?? file }],
+      { id: 'quick', label: 'Open in Quick Teacher', reason: one ?? bad((r) => r.kind !== 'saved', 'Only for Curriculum lessons. Use Edit here.') }, { id: 'video', label: 'Make a video (MP4)', reason: one ?? own }, { id: 'saveVes', label: 'Save lesson.ves', reason: one ?? file }, { id: 'saveManifest', label: 'Save manifest.json', reason: one ?? file }],
   };
 }
 

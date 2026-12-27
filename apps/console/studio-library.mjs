@@ -11,7 +11,7 @@ import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, renameS
 import { join, resolve } from 'node:path';
 import { compile } from '../../packages/authoring/dist/index.js';
 import { decodeLessonStrict } from '../../packages/codec/dist/index.js';
-import { classLevelOf, audienceLabel } from '../../packages/protocol/dist/index.js';
+import { Op, classLevelOf, audienceLabel } from '../../packages/protocol/dist/index.js';
 import { verifyBundle } from '../../tools/build/dist/factory/bundle.js';
 import { PLAN_FILE, addSpend, allRevisions, currentRevision } from '../../tools/build/dist/factory/job.js';
 import { packageLessons, reviseLesson } from '../../tools/build/dist/factory/package.js';
@@ -20,6 +20,7 @@ import { probeDuration } from '../../tools/build/dist/narration/media.js';
 import { estimate as voiceEstimate, runPipeline } from '../../tools/build/dist/narration/pipeline.js';
 import { checkSpeakable, makePlan, parseSource } from '../../tools/build/dist/narration/script.js';
 import { TEACHER_VOICES } from '../../tools/build/dist/narration/voices.js';
+import { layoutOf, moveObjects } from './studio-layout.mjs';
 import { reviewInteractions } from '../../tools/caretaker/dist/ofi-check.js';
 import { audienceOf, cleanChoices } from '../site/bulk.mjs';
 import { COACH_ART } from '../site/coach-art.mjs';
@@ -157,6 +158,22 @@ export function libraryOps(ctx) {
     if (f.mode === 'reply') return { ...prepare({ ...f.reply, lesson: applyFields(f.reply.lesson, 'reply', changes, no) }, f.settings, id, revision), titleChanged };
     const lesson = applyFields(f.source, 'source', changes, no); lesson.metadata.revision = revision; if (f.settings) refreshCards(lesson, f.settings); return { errors: [], body: JSON.stringify(lesson), titleChanged };
   }
+  /** The next revision with things moved on the board. The words, the timing and the questions are not touched. */
+  function moved(o, id, moves) {
+    const f = origin(o, id), revision = nextRevision(o, id); if (!f.source) no('This lesson has no source yet.');
+    if (f.mode === 'reply') return prepare(moves.length ? { ...f.reply, lesson: moveObjects(f.reply.lesson, moves, no) } : f.reply, f.settings, id, revision);
+    const lesson = moves.length ? moveObjects(f.source, moves, no) : clone(f.source); lesson.metadata.revision = revision; return { errors: [], body: JSON.stringify(lesson) };
+  }
+  /** Where each scene starts in the finished lesson, and the number the player gives each movable object, so the page can find it in the picture. */
+  function boardMap(o, id, body) {
+    const f = origin(o, id), done = JSON.parse(body), ir = compile(body).lesson, order = done.main ?? done.scenes.map((s) => s.id); let start = 0; const starts = new Map();
+    for (const x of order) { starts.set(x, start); start += done.scenes.find((s) => s.id === x)?.durationTicks ?? 0; }
+    return layoutOf(f.mode === 'reply' ? f.reply.lesson : f.source).filter((s) => starts.has(s.id)).map((s) => {
+      const i = done.scenes.findIndex((x) => x.id === s.id), slugs = done.scenes[i].events.filter((e) => e.op === 'ADD').map((e) => e.id), nums = ir.scenes[i].events.filter((e) => e.opcode === Op.ADD).map((e) => e.fields[0]), n = new Map(slugs.map((x, k) => [x, nums[k]]));
+      return { ...s, start: starts.get(s.id) / 10, seconds: done.scenes[i].durationTicks / 10, objects: s.objects.map((x) => ({ ...x, n: n.get(x.id) ?? null })) };
+    });
+  }
+
   /** Can the look change without asking an AI again? Only when nothing on the board depends on it. */
   function relook(f, choices) {
     const c = cleanChoices(choices), cur = f.settings; if (!f.reply) return { reason: 'This lesson has no stored reply that matches its source, so its look cannot be changed without making it again.' };
@@ -253,6 +270,13 @@ export function libraryOps(ctx) {
     },
     /** Check changed words (`save` false: nothing is written, the compiled preview comes back) or keep them as the next revision. */
     edit: (job, id, changes, keep) => withJob(job, async (o) => { const next = edited(o, id, changes), t = trial(next); return !keep || !t.ok ? t : commit(o, id, next, { via: 'edit', note: 'Edited in the Teacher Studio' }); }),
+    /** Move or resize things on the board. With no moves it returns the board as it is now; `keep` saves the next revision. */
+    layout: (job, id, moves, keep) => withJob(job, async (o) => { const list = Array.isArray(moves) ? moves : []; if (keep && !list.length) no('Nothing was moved.'); const next = moved(o, id, list), t = trial(next); return !t.ok ? t : keep ? commit(o, id, next, { via: 'edit', note: 'Layout changed in the Teacher Studio' }) : { ...t, scenes: boardMap(o, id, next.body) }; }),
+    /** What an MP4 is made from: the newest finished file of the lesson and its shape. */
+    videoSource(job, id) {
+      const o = openLive(job), l = find(o, id), dir = made(l, o.job.lessons[id])?.outputDir; if (!dir) no('This lesson has no finished file yet.');
+      const path = join(resolve(dir), 'lesson.ves'); return { path, aspect: (json(join(o.dir, 'replies', `${id}.json`))?.settings?.aspect ?? 'wide') === 'portrait' ? '9:16' : '16:9' };
+    },
     /** Another tutor or style without an AI, where the board does not depend on it. Otherwise it says that the lesson must be made again. */
     look: (job, id, choices, keep) => withJob(job, async (o) => { const f = origin(o, id), r = relook(f, choices); if (!r.settings) return { ok: false, remake: !!r.remake, errors: [r.reason] }; const next = prepare(f.reply, r.settings, id, nextRevision(o, id)), t = trial(next); return !keep || !t.ok ? { remake: !t.ok, ...t } : commit(o, id, next, { via: 'look', note: 'Look changed' }); }),
     /** Put a lesson back in the queue as a new revision, with the topic's present material and, if given, other choices. Nothing is sent until the batch is started or a reply is imported. */

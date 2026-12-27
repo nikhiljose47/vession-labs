@@ -3,6 +3,12 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { KIND_INFO } from '../kind-info.mjs';
+import { DIAGRAM_RECIPES } from '../diagrams.mjs';
+import { LAYER_RECIPES } from '../layers.mjs';
+import { MATH_RECIPES } from '../math.mjs';
+import { VISUALS } from '../teaching-policy.mjs';
+import { alignMoves } from '../studio-layout.js';
 import { KINDS, STUDIO_ALIASES, STUDIO_SECTIONS, activeNav, crumbsFor, navFor, navForKind, studioPath } from '../workspace.mjs';
 import { nameOf, WHY, matchRecordings, recordingName, scriptCsv, STATUS, actionsFor, audioText, collectionRows, fileUrl, filterRows, lengthText, libraryRows, optionsOf, stateText } from '../teacher-studio.mjs';
 
@@ -22,6 +28,24 @@ const JOB = { id: 'j1', name: 'Term 1, 3 lessons', collectionId: 'col1', created
 let HOME, ROWS, LESSONS;
 const DETAIL = { job: 'j1', lessonId: 'l1', title: 'One', chapter: 'Ch', variant: 'v1', locale: 'en-IN', revision: 2, waiting: false, note: '', error: '', made: 'Edited here', copiedFrom: null, warnings: [], mode: 'reply', look: { style: 'coloured', character: 'teacher', visual: '' }, canRemake: true, choices: {}, fields: [{ path: 'metadata.title', group: 'Lesson', label: 'Title', max: 120, value: 'One' }], source: { path: 'local/x.json', sha256: 'a' }, playable: 2,
   revisions: [{ revision: 2, status: 'awaiting-review', seconds: 60, audio: false, approvedBy: null, note: '', playable: true, source: false }, { revision: 1, status: 'approved', seconds: 60, audio: false, approvedBy: 'P', note: '', playable: true, source: true }], sound: { on: false, source: 'files', voice: 'v', pace: 1, voices: ['v'], key: false, cues: [{ id: 'n1', scene: 's', board: 'Hello', text: 'Hello', file: null }] }, approve: 'npm run vession -- factory approve --job x' };
+
+describe('layout and kinds of picture', () => {
+  it('claims for each kind only what the registries or the code can show', () => {
+    const caps = JSON.parse(read('knowledge/capabilities.json')).capabilities, modes = JSON.parse(read('knowledge/interaction-capabilities.json')).modes, recipes = { ...DIAGRAM_RECIPES, ...LAYER_RECIPES, ...MATH_RECIPES };
+    const shown = (p) => { const [kind, name] = p.split(':'); return !name ? caps.includes(p) : kind === 'mode' ? modes.some((m) => [m.name, m.mode, m.id].includes(name) && m.status === 'IMPLEMENTED') : kind === 'recipe' ? Object.hasOwn(recipes, name) : kind === 'visual' && Object.hasOwn(VISUALS, name); };
+    expect(Object.keys(KIND_INFO)).toEqual(KINDS.map((k) => k.id));
+    for (const i of Object.values(KIND_INFO)) { expect(i.cannot.length && i.where.length).toBeGreaterThan(0); for (const [text, ...proof] of i.can) { expect(proof.length, text).toBeGreaterThan(0); for (const p of proof) expect(shown(p), `${text}: ${p}`).toBe(true); } }
+  });
+  it('lines one box up with the teaching area, several with each other, and spaces three equally', () => {
+    const b = [{ id: 'a', x: 10, y: 0, w: 20, h: 10 }, { id: 'b', x: 50, y: 15, w: 40, h: 10 }, { id: 'c', x: 30, y: 90, w: 20, h: 10 }], area = { x: 100, y: 100, w: 200, h: 100 };
+    expect(alignMoves([b[0]], 'centre', area).get('a')).toEqual([180, 0]); expect([...alignMoves(b, 'left', area).values()]).toEqual([[0, 0], [-40, 0], [-20, 0]]); expect(alignMoves(b, 'right', area).get('a')).toEqual([60, 0]);
+    expect(alignMoves(b, 'rows', area).get('b')).toEqual([0, 30]); expect(alignMoves(b, 'bottom', area).get('c')).toEqual([0, 0]);
+  });
+  it('filters lessons by kind and never guesses an unknown one', () => {
+    const rows = libraryRows(null, [{ job: 'j', lessonId: 'a', title: 'A', drawing: 'layered', state: 'review' }, { job: 'j', lessonId: 'b', title: 'B', drawing: null, state: 'review' }], []);
+    expect(filterRows(rows, { drawing: 'layered' }).map((r) => r.title)).toEqual(['A']); expect(filterRows(rows, { drawing: 'unknown' }).map((r) => r.title)).toEqual(['B']); expect(filterRows(rows, {}).length).toBe(2);
+  });
+});
 
 describe('workspace navigation', () => {
   it('groups the entries by intent and keeps every existing tool', () => {
@@ -103,7 +127,7 @@ describe('Teacher Studio data', () => {
     const works = (n) => { const a = actionsFor(rows.slice(0, n)); return [...a.bar, ...a.more].filter((x) => x.reason === null).map((x) => x.id); };
     expect(works(1)).toEqual(['preview', 'copy', 'quick', 'saveVes', 'saveManifest']); expect(works(0)).toEqual([]); expect(works(2)).toEqual(['copy']);
     const ids = (list) => { const a = actionsFor(list); return [...a.bar, ...a.more].filter((x) => x.reason === null).map((x) => x.id); }, own = libraryRows(null, BATCH);
-    expect(ids(own.slice(0, 1))).toEqual(['preview', 'edit', 'audio', 'export', 'variants', 'look', 'remake', 'copy', 'move', 'archive', 'saveVes', 'saveManifest']); expect(ids(own.slice(0, 2))).toEqual(['audio', 'export', 'variants', 'look', 'remake', 'copy', 'move', 'archive']);
+    expect(ids(own.slice(0, 1))).toEqual(['preview', 'edit', 'layout', 'audio', 'export', 'variants', 'look', 'remake', 'copy', 'move', 'archive', 'video', 'saveVes', 'saveManifest']); expect(ids(own.slice(0, 2))).toEqual(['audio', 'export', 'variants', 'look', 'remake', 'copy', 'move', 'archive']);
     expect(actionsFor([own[0], rows[0]]).bar.at(-1).reason).toBe(`${WHY.saved} (1 of the selected lessons)`); const [ro] = libraryRows(null, [], [{ id: 'i1', lessonId: 'x', title: 'X', source: null, audio: false }]); expect(ids([ro])).toEqual(['preview', 'archive', 'saveVes', 'saveManifest']); expect(stateText(ro)).toBe('Imported');
   });
 });
@@ -171,7 +195,7 @@ describe('Teacher Studio pages', () => {
     LESSONS = Array.from({ length: 60 }, (_, i) => lesson(`l${i}`, `Lesson ${i}`, 'review')); const node = await show('library', '?collection=col1'); expect(node.querySelectorAll('tbody tr').length).toBe(50); node.querySelector('thead input').click(); expect(node.querySelector('.ts-act strong').textContent).toBe('60 selected, 10 on other pages');
   });
   it('opens a lesson in a drawer with its sections, and shows approval only as a command for a person', async () => {
-    LESSONS = BATCH; const node = await show('library'); button(node, 'One').click(); await tick(); await tick(); const dlg = document.querySelector('dialog'), tabs = [...dlg.querySelectorAll('[data-tab]')]; expect(tabs.map((x) => x.textContent)).toEqual(['Details', 'Edit', 'Voice', 'Versions']); expect(dlg.querySelector('.ts-code').textContent).toContain('factory approve');
+    LESSONS = BATCH; const node = await show('library'); button(node, 'One').click(); await tick(); await tick(); const dlg = document.querySelector('dialog'), tabs = [...dlg.querySelectorAll('[data-tab]')]; expect(tabs.map((x) => x.textContent)).toEqual(['Details', 'Edit', 'Layout', 'Voice', 'Versions']); expect(dlg.querySelector('.ts-code').textContent).toContain('factory approve');
     expect([...dlg.querySelectorAll('button')].some((x) => /approve/i.test(x.textContent))).toBe(false); for (const x of ['edit', 'sound', 'history']) { dlg.querySelector(`[data-tab="${x}"]`).click(); expect(dlg.textContent).not.toMatch(/undefined|null/); } expect(dlg.textContent).toContain('Approved by P'); expect(calls.every(([, m]) => m === 'GET')).toBe(true);
   });
   it('explains each kind of file before it is imported, and says what is missing', async () => {

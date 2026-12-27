@@ -57,7 +57,7 @@ export function crumbsFor(pathname, search = '') {
   for (const g of navFor(STAFF)) for (const i of g.items) {
     if (i.href !== a.href) continue;
     const child = a.child && i.children?.find((c) => c.href === a.child);
-    return [{ text: g.group }, ...(child ? [{ text: i.label, href: i.href }, { text: child.label }] : [{ text: i.label }])];
+    return [...(i.top ? [] : [{ text: g.group }]), ...(child ? [{ text: i.label, href: i.href }, { text: child.label }] : [{ text: i.label }])];
   }
   return [];
 }

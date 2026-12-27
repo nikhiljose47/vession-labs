@@ -304,6 +304,16 @@ export function createStudio(root, { base = 'local/teacher-studio', provider = n
   const jobs = () => idsIn(join(home, 'jobs'), '').filter((id) => existsSync(join(home, 'jobs', id, 'studio.json')));
   const collectionRow = (c) => ({ id: c.id, name: c.name, subject: c.subject, profile: c.profile, audience: c.audience, level: classLevelFor(c), details: c.details, archived: c.archived, topics: c.topics.filter((t) => !t.archived).length });
 
+  /** How a lesson is drawn, from its reply or request settings: 'native', 'layered', 'solid', or null when nothing says so. Read again only when the file changes. */
+  const drawn = new Map();
+  function drawingOfLesson(dir, id) {
+    for (const f of [join(dir, 'replies', `${id}.json`), join(dir, 'requests', `${id}.json`)]) {
+      if (!existsSync(f)) continue; const at = statSync(f).mtimeMs, had = drawn.get(f); if (had?.at === at) { if (had.value) return had.value; continue; }
+      const settings = json(f)?.settings, value = settings ? settings.visual ?? 'native' : null; drawn.set(f, { at, value }); if (value) return value;
+    }
+    return null;
+  }
+
   const library = libraryOps({ root, home, out: resolve(out), cacheRoot, tts, intelDir: resolve(root, intelDir), sha256, json, save, newId, no, shown, text, loadCollection, collections, openPlan, requestFor, withJob, openLive: (id) => running.get(id) ?? openAll(id), compileOne, isDone, made, jobs, jobView, savedSources, jobDir });
   return {
     ...library,
@@ -319,7 +329,7 @@ export function createStudio(root, { base = 'local/teacher-studio', provider = n
     },
     topic: (collection, id) => loadCollection(collection).topics.find((t) => t.id === id) ?? no('Unknown topic.'),
     /** Every batch lesson that has a bundle or failed, for the Library, under the collection its topic is in now. */
-    lessons: () => { const where = new Map(collections().flatMap((c) => c.topics.map((t) => [t.id, c.id]))); const names = new Map(collections().map((c) => [c.id, c])); return jobs().flatMap((id) => { const j = jobView(id), sources = meta(id).lessons; return j.lessons.filter((l) => l.playable || l.state === 'failed').map((l) => { const c = names.get(where.get(l.topicId) ?? j.collectionId); return { ...l, job: id, copy: sources[l.lessonId]?.requestId === null, collectionId: c?.id ?? j.collectionId, collection: c?.name ?? 'Unknown', subject: c?.subject ?? '', audience: c ? audienceLabel(audienceOf(c)) : '' }; }); }); },
+    lessons: () => { const where = new Map(collections().flatMap((c) => c.topics.map((t) => [t.id, c.id]))); const names = new Map(collections().map((c) => [c.id, c])); return jobs().flatMap((id) => { const j = jobView(id), sources = meta(id).lessons; return j.lessons.filter((l) => l.playable || l.state === 'failed').map((l) => { const c = names.get(where.get(l.topicId) ?? j.collectionId); return { ...l, job: id, drawing: drawingOfLesson(jobDir(id), l.lessonId), copy: sources[l.lessonId]?.requestId === null, collectionId: c?.id ?? j.collectionId, collection: c?.name ?? 'Unknown', subject: c?.subject ?? '', audience: c ? audienceLabel(audienceOf(c)) : '' }; }); }); },
     /** A file of a finished bundle: the newest revision, or the one that is named. Assets go by their hash. */
     file(id, lessonId, name, revision = null) {
       const lesson = readPlan(jobDir(id)).plan.lessons.find((l) => l.lessonId === lessonId), s = readJob(jobDir(id))?.lessons[lessonId];

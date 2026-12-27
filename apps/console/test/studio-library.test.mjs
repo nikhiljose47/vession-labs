@@ -7,6 +7,7 @@ import { decodeLessonStrict } from '../../../packages/codec/dist/index.js';
 import { verifyBundle } from '../../../tools/build/dist/factory/bundle.js';
 import { drawingReply } from '../../site/test/fixtures/drawing.mjs';
 import { createStudio } from '../studio-hub.mjs';
+import { layoutOf, moveObjects } from '../studio-layout.mjs';
 
 const ROOT = resolve(import.meta.dirname, '../../..'), SCHOOL = { kind: 'school', class: 10 };
 const hasFfmpeg = spawnSync('ffmpeg', ['-version']).status === 0 && spawnSync('ffprobe', ['-version']).status === 0;
@@ -28,6 +29,31 @@ async function made(titles = ['Aa topic'], more = {}, choices = {}, reply = (r) 
 /** Stands in for a person's approval, in a temporary fixture job only. */
 const approveFixture = (job, id) => { const f = path(job, 'job.json'), j = readJson(f); Object.assign(j.lessons[id], { status: 'approved', approvedBy: 'Fixture', approvedAt: new Date().toISOString() }); writeFileSync(f, JSON.stringify(j)); };
 const titleOf = (bytes) => decodeLessonStrict(bytes).metadata.title;
+
+describe('layout', () => {
+  const freeOf = (r) => r.scenes.flatMap((s) => s.objects.filter((o) => !o.fixed).map((o) => ({ ...o, scene: s.id })));
+  const geomOf = (job, id, x) => JSON.parse(readJson(path(job, 'replies', `${id}.json`)).reply).lesson.scenes.find((s) => s.id === x.scene).events.find((e) => e.op === 'ADD' && e.id === x.id);
+  it('shows what can be moved, previews without saving, and keeps a move as a new revision', async () => {
+    const { job, ids: [id] } = await made(), first = studio.file(job, id, 'lesson.ves'), before = readFileSync(path(job, 'job.json'), 'utf8'), now = await studio.layout(job, id, [], false); expect(now.ok).toBe(true);
+    const all = freeOf(now), x = all.find((o) => o.kind === 'Text'), was = geomOf(job, id, x); expect(all.every((o) => Number.isInteger(o.n) && !o.id.startsWith('vc-'))).toBe(true); expect(now.scenes[0].start).toBeGreaterThan(0); // after the opening card
+    const move = { scene: x.scene, id: x.id, dx: 6, dy: 4, scale: 110 }, seen = await studio.layout(job, id, [move], false); expect(seen.ok).toBe(true); expect(seen.ves).not.toBe(now.ves); expect(seen.seconds).toBe(now.seconds); expect(readFileSync(path(job, 'job.json'), 'utf8')).toBe(before);
+    expect(await studio.layout(job, id, [move], true)).toMatchObject({ ok: true, revision: 2 }); const is = geomOf(job, id, x); expect(is.geom).toEqual([was.geom[0] + 6, was.geom[1] + 4, ...was.geom.slice(2)]); expect(is.style.fontSize[1]).toBeGreaterThan(was.style?.fontSize?.[1] ?? 24);
+    expect(studio.file(job, id, 'lesson.ves', 1)).toEqual(first); expect(studio.lessons()[0].drawing).toBe('native'); expect(existsSync(studio.videoSource(job, id).path)).toBe(true);
+  });
+  it('refuses a move that is not on the board, leaves the picture or is not a whole number', async () => {
+    const { job, ids: [id] } = await made(), x = freeOf(await studio.layout(job, id, [], false))[0], go = (m) => studio.layout(job, id, [{ scene: x.scene, id: x.id, ...m }], false);
+    for (const [m, why] of [[{ id: 'vc-bubble' }, /not on this board/], [{ scene: 'nowhere' }, /not on this board/], [{ dx: 1.5 }, /whole number/], [{ dx: 1280 }, /leave the picture/], [{ scale: 5 }, /size from/]]) await expect(go(m)).rejects.toThrow(why);
+    await expect(studio.layout(job, id, [], true)).rejects.toThrow(/Nothing was moved/);
+  });
+  it('moves every kind by whole numbers, keeps later shapes in step, and holds what a rule or a simulation places', () => {
+    const add = (id, kind, geom, more = {}) => ({ tick: 0, op: 'ADD', id, kind, geom, ...more }), no = (m) => { throw new Error(m); };
+    const kinds = { circle: [[100, 100, 10], [110, 90, 20]], line: [[90, 100, 110, 100], [90, 90, 130, 90]], rect: [[90, 90, 20, 20, 4], [90, 70, 40, 40, 8]], ellipse: [[100, 100, 10, 6], [110, 90, 20, 12]], arrow: [[90, 100, 110, 100, 6], [90, 90, 130, 90, 12]], polygon: [[[[90, 90], [110, 110]], true], [[[90, 70], [130, 110]], true]],
+      path: [[[[0, 90, 90], [5, 10, 10, 0, 0, 1, 110, 110], [4]]], [[[0, 90, 70], [5, 20, 20, 0, 0, 1, 130, 110], [4]]]], image: [['a', 90, 90, 20, 20, 0], ['a', 90, 70, 40, 40, 0]], primitive3d: [[90, 90, 20, 20, 1, [5]], [90, 70, 40, 40, 1, [5]]], arc: [[100, 100, 10, 0, 900, true], [110, 90, 20, 0, 900, true]] };
+    for (const [kind, [geom, want]] of Object.entries(kinds)) { const l = { scenes: [{ id: 's', view: [1280, 720], events: [add('a', kind, geom), { tick: 5, op: 'MORPH', id: 'a', geom, duration: 5, easing: 0 }] }] }, r = moveObjects(l, [{ scene: 's', id: 'a', dx: 10, dy: -10, scale: 200 }], no).scenes[0].events; expect(r[0].geom, kind).toEqual(want); expect(r[1].geom, kind).toEqual(want); expect(l.scenes[0].events[0].geom).toEqual(geom); }
+    const held = { simulations: [{ bindings: [{ object: 'sim' }] }], scenes: [{ id: 's', view: [1280, 720], events: [add('dot', 'circle', [1, 1, 1]), add('sim', 'circle', [1, 1, 1]), add('box', 'group', [0, 0, 100, 100, 0, 50, 50]), add('in', 'circle', [1, 1, 1], { parent: 'box' }), add('plane', 'group', [0, 0, 1280, 720, 0, 1280, 720]), add('on', 'circle', [1, 1, 1], { parent: 'plane' }), add('tag', 'diagramText', [1, 1, 'A', 0]), { tick: 1, op: 'ANCHOR', id: 'tag', property: 1, anchor: {} }, { tick: 1, op: 'INTERACT', object: 'dot', target: null, bounds: [0, 0, 9, 9] }] }] };
+    expect(Object.fromEntries(layoutOf(held)[0].objects.map((o) => [o.id, !!o.fixed]))).toEqual({ dot: true, sim: true, box: false, in: true, plane: false, on: false, tag: true });
+  });
+});
 
 describe('editing and revisions', () => {
   it('previews without saving, then keeps the change as a new revision and leaves the old one alone', async () => {

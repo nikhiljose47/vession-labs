@@ -62,5 +62,21 @@ export function exportDialog(scope, label, say, done = () => {}) {
   const go = async () => { msg.textContent = 'Checking and copying…'; try { const r = await api('/api/studio/export', { scope, kind: kind.value, zip: zip.checked, name: title.value, by: by.value, declare: agree.checked }); dlg.close(); say(`${plural(r.lessons, 'lesson')} copied to ${r.folder}${r.zipBytes ? ' and to a ZIP' : ''}. ${kind.value === 'drafts' ? 'Drafts are not for distribution.' : 'Nothing was sent or published.'}${r.missing.length ? ` ${plural(r.missing.length, 'lesson')} left out.` : ''}${r.note ? ` ${r.note}` : ''}`); if (r.zipBytes) await saveZip(r); await done(); } catch (e) { msg.textContent = e.message; } };
   const dlg = dialog('Export', h('div', { class: 'ts-form' }, h('div', { class: 'ts-fields' }, field('Name', title), field('Contents', kind)), who, h('label', { class: 'ts-check' }, zip, 'Also make a ZIP'), msg, h('div', { class: 'row' }, h('button', { class: 'btn primary', type: 'button', onclick: go }, 'Export')))); check(); return dlg;
 }
+/** Make an MP4 of a finished lesson on this computer. The work goes on if the dialog is closed; the file stays in local/video. */
+export function videoDialog(r) {
+  const base = { studio: { job: r.job, lesson: r.lessonId } }, size = select([['720p', '720p, quicker'], ['1080p', '1080p, sharper and slower']], '720p'), msg = h('p', { class: 'ts-why', role: 'status' }), bar = h('progress', { max: 100, value: 0, 'aria-label': 'Video progress', hidden: true }), out = h('div', {}), buttons = h('div', { class: 'row' });
+  const ready = () => put(buttons, h('button', { class: 'btn primary', type: 'button', onclick: go }, 'Make the video'));
+  async function go() {
+    put(out); msg.textContent = 'Preparing…';
+    try {
+      let j = await api('/api/run', { action: 'export-video', ...base, resolution: size.value }); bar.hidden = false; put(buttons, h('button', { class: 'btn', type: 'button', onclick: () => api('/api/cancel', {}).catch(() => {}) }, 'Cancel'));
+      while (j.status === 'running') { await new Promise((done) => setTimeout(done, 1000)); if (!dlg.open) return; j = await api(`/api/job?id=${encodeURIComponent(j.id)}`); const n = [...j.output.matchAll(/progress\s+(\d+)%/g)].pop()?.[1]; bar.value = Number(n ?? 0); msg.textContent = n ? `Making the video: ${n}% of the pictures are done.` : 'Preparing…'; }
+      if (j.exitCode === 0 && j.file) { msg.textContent = `The video is ready: local/video/${j.file}. It is a private preview; nothing was sent.`; put(out, h('button', { class: 'btn', type: 'button', onclick: async () => { try { saveBytes(await api(`/api/video?name=${encodeURIComponent(j.file)}`), j.file); } catch (e) { msg.textContent = e.message; } } }, 'Download the video')); }
+      else { msg.textContent = 'The video was not made. It needs FFmpeg, and Chrome or Edge, on this computer.'; put(out, h('details', {}, h('summary', { text: 'See details' }), h('pre', { class: 'ts-code', text: j.output.trim().split('\n').slice(-8).join('\n') }))); }
+    } catch (e) { msg.textContent = e.message; }
+    bar.hidden = true; ready();
+  }
+  const dlg = dialog(`Make a video: ${r.title}`, h('div', { class: 'ts-form ts-run' }, h('p', { text: 'The lesson is recorded as an MP4, with its voice if it has one. Students cannot answer questions in a video; each question waits a few seconds and then shows its answer. A long lesson can take many minutes.' }), field('Size', size), msg, bar, out, buttons)); ready(); return dlg;
+}
 export const saveZip = async (r) => saveBytes(await api(`/api/studio/zip?id=${r.id}`), `${r.kind}-${r.name.replace(/[^A-Za-z0-9]+/g, '-').slice(0, 40).toLowerCase()}.zip`);
 export const plural = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;

@@ -3,8 +3,9 @@
 // side (apps/console/studio-library.mjs); this file shows it. One lesson opens in a drawer; many lessons run one by one, so one failure never stops the rest.
 import { TYPES, VISUAL_LABEL, typeChoices } from './bulk.mjs';
 import { api } from './generation.js';
-import { bulkRun, choicePicker, dialog, empty, exportDialog, field, plural, popup, action, preview, put, saveBytes, section, select, table, th } from './studio-ui.js';
-import { STATUS, actionsFor, audioText, fileUrl, filterRows, lengthText, libraryRows, matchRecordings, nameOf, optionsOf, scriptCsv, stateText } from './teacher-studio.mjs';
+import { bulkRun, choicePicker, dialog, empty, exportDialog, videoDialog, field, plural, popup, action, preview, put, saveBytes, section, select, table, th } from './studio-ui.js';
+import { layoutPanel } from './studio-layout.js';
+import { DRAWING, STATUS, actionsFor, audioText, fileUrl, filterRows, lengthText, libraryRows, matchRecordings, nameOf, optionsOf, scriptCsv, stateText } from './teacher-studio.mjs';
 import { characterChoices } from './teacher.mjs';
 import { h } from './ui.js';
 import { studioPath } from './workspace.mjs';
@@ -18,7 +19,7 @@ const bytesOf = (b64) => Uint8Array.from(window.atob(b64), (c) => c.charCodeAt(0
 const play = (r, revision = null, name = nameOf(r)) => preview(name, () => api(fileUrl(r, 'lesson.ves', revision)), r.kind === 'saved' ? null : (sha) => fileUrl(r, `assets/${sha}`, revision));
 
 export async function viewLibrary(say, { status: first = 'all', why }) {
-  const params = new URLSearchParams(window.location.search), host = h('div', {}), f = { status: first, query: '', classLevel: '', subject: '', collection: params.get('collection') ?? '', source: '', archived: false }, picked = new Set();
+  const params = new URLSearchParams(window.location.search), host = h('div', {}), f = { status: first, query: '', classLevel: '', subject: '', collection: params.get('collection') ?? '', source: '', drawing: '', archived: false }, picked = new Set();
   let rows = [], page = 0, home = null;
   async function load() { const [data, batch, h_] = await Promise.all([api('/api/curriculum'), studio('lessons'), studio('home')]); home = h_; rows = libraryRows(data, batch.lessons, batch.imports ?? []); if (!rows.some((r) => r.collection === f.collection)) f.collection = ''; }
   const again = async (message) => { await load(); drawFilters(); draw(); if (message) say(message); };
@@ -34,10 +35,10 @@ export async function viewLibrary(say, { status: first = 'all', why }) {
     const attempt = async (work) => { tell('Working…'); try { return await work(); } catch (e) { tell(e.message); return null; } };
     const outcome = (x, words) => (x.ok ? renew([`${words} Saved as revision ${x.revision}. It is a draft until a person approves it.`, ...(x.notes ?? [])].join(' ')) : tell(`Not saved. ${x.errors.join(' ')}`));
     function show(id) {
-      tab = id; put(heads, [['details', 'Details'], ['edit', 'Edit'], ['sound', 'Voice'], ['history', 'Versions']].map(([k, t]) => h('li', {}, h('button', { type: 'button', 'aria-pressed': String(k === id), 'data-tab': k, onclick: () => { show(k); heads.querySelector(`[data-tab="${k}"]`).focus(); } }, t)))); tell(''); put(body, { details, edit, sound, history }[id]());
+      tab = id; put(heads, [['details', 'Details'], ['edit', 'Edit'], ['layout', 'Layout'], ['sound', 'Voice'], ['history', 'Versions']].map(([k, t]) => h('li', {}, h('button', { type: 'button', 'aria-pressed': String(k === id), 'data-tab': k, onclick: () => { show(k); heads.querySelector(`[data-tab="${k}"]`).focus(); } }, t)))); tell(''); put(body, { details, edit, layout, sound, history }[id]());
     }
     function details() {
-      const facts = [['Status', stateText(r)], ['Revision', d.playable ? `${d.playable}${d.waiting ? `, and revision ${d.revision} is waiting to be made` : ''}` : 'None made yet'], ['Collection', r.collectionName], ['Chapter', d.chapter], ['Class', r.classLevel], ['Language', d.locale], ['Look', d.look ? `${STYLE[d.look.style] ?? 'Coloured'}, ${tutor(d.look.character).toLowerCase()}, ${VISUAL_LABEL[d.look.visual]}` : 'Set in the source'], ['Length', lengthText(r.seconds)], ['Voice', audioText(r)], ['Made', d.made || 'Not known'], ['Source', d.source?.path ?? 'None']];
+      const facts = [['Status', stateText(r)], ['Revision', d.playable ? `${d.playable}${d.waiting ? `, and revision ${d.revision} is waiting to be made` : ''}` : 'None made yet'], ['Collection', r.collectionName], ['Kind of picture', DRAWING[r.drawing || 'unknown']], ['Chapter', d.chapter], ['Class', r.classLevel], ['Language', d.locale], ['Look', d.look ? `${STYLE[d.look.style] ?? 'Coloured'}, ${tutor(d.look.character).toLowerCase()}, ${VISUAL_LABEL[d.look.visual]}` : 'Set in the source'], ['Length', lengthText(r.seconds)], ['Voice', audioText(r)], ['Made', d.made || 'Not known'], ['Source', d.source?.path ?? 'None']];
       const style = select(LOOKS.styles, '', null, 'Style'), who = select(LOOKS.tutors(), '', null, 'Tutor'), look = () => ({ ...(style.value ? { style: style.value } : {}), ...(who.value ? { character: who.value } : {}) });
       const change = () => attempt(async () => {
         const seen = await studio('look', { job: r.job, lesson: r.lessonId, choices: look() });
@@ -46,7 +47,7 @@ export async function viewLibrary(say, { status: first = 'all', why }) {
       });
       const remake = (choices) => attempt(async () => { const x = await studio('remake', { job: r.job, lesson: r.lessonId, choices }); await renew(`Revision ${x.revision} is waiting in Create. Start the batch there, or export its prompt. The earlier revision stays playable.`); });
       return [d.error ? h('p', { class: 'ts-bad', text: d.error }) : null, d.note ? h('p', { class: 'small', text: d.note }) : null, h('dl', { class: 'ts-facts' }, facts.map(([k, v]) => [h('dt', { text: k }), h('dd', { text: v })])),
-        h('div', { class: 'row' }, d.playable ? h('button', { class: 'btn primary', type: 'button', onclick: () => play(r) }, 'Play') : null, h('button', { class: 'btn', type: 'button', onclick: () => remake({}) }, 'Make again')),
+        h('div', { class: 'row' }, d.playable ? h('button', { class: 'btn primary', type: 'button', onclick: () => play(r) }, 'Play') : null, h('button', { class: 'btn', type: 'button', onclick: () => remake({}) }, 'Make again'), d.playable ? h('button', { class: 'btn', type: 'button', onclick: () => videoDialog(r) }, 'Make a video (MP4)') : null),
         d.warnings.length ? h('details', {}, h('summary', { text: `Layout notes (${d.warnings.length})` }), h('ul', { class: 'small' }, d.warnings.slice(0, 30).map((w) => h('li', { text: w })))) : null,
         h('h3', { text: 'Look' }), h('div', { class: 'ts-fields' }, field('Style', style), field('Tutor', who)), h('div', { class: 'row' }, h('button', { class: 'btn', type: 'button', onclick: change }, 'Preview this look')),
         d.approve ? [h('h3', { text: 'Approval' }), h('p', { class: 'small', text: 'After you have watched the whole lesson, and listened to it, a person records the approval in a terminal:' }), h('pre', { class: 'ts-code', tabindex: '0', text: d.approve })] : null];
@@ -60,6 +61,10 @@ export async function viewLibrary(say, { status: first = 'all', why }) {
       return [h('p', { class: 'small', text: `${words} Vession checks the structure, not the mathematics: check numbers and the right option yourself.` }), h('div', { class: 'ts-act' }, h('button', { class: 'btn', type: 'button', onclick: () => attempt(async () => { const x = await send(false); if (!x.ok) { tell(`This cannot be used. ${x.errors.join(' ')}`); return; } tell(`Preview only, ${lengthText(x.seconds)}. Nothing is saved yet.`); await preview(`${nameOf(r)}, changed`, async () => bytesOf(x.ves)); }) }, 'Preview'),
         h('button', { class: 'btn primary', type: 'button', onclick: () => attempt(async () => outcome(await send(true), 'Your changes were kept.')) }, 'Save as a new revision'), h('button', { class: 'btn', type: 'button', onclick: () => { show('edit'); tell('Changes discarded.'); } }, 'Discard'), left),
       [...groups].map(([g, list], i) => h('details', { class: 'ts-card', open: i < 2 }, h('summary', { text: g }), list.map(box)))];
+    }
+    function layout() {
+      if (!d.fields.length) return h('p', { text: 'There is no source to change yet.' });
+      return layoutPanel({ job: r.job, lesson: r.lessonId, name: nameOf(r), assetUrl: (sha) => fileUrl(r, `assets/${sha}`), tell, saved: (x) => outcome(x, 'The layout was changed.') });
     }
     function sound() {
       const s = d.sound; if (!s) return h('p', { text: 'There is no source to narrate yet.' }); if (!s.cues.length) return h('p', { text: 'This lesson has no spoken lines.' });
@@ -154,7 +159,7 @@ export async function viewLibrary(say, { status: first = 'all', why }) {
   const run = async (id) => {
     const list = chosen(), [r] = list;
     try {
-      if (id === 'preview') await play(r); else if (id === 'edit') await open(r, 'edit'); else if (id === 'audio') { if (list.length === 1) await open(r, 'sound'); else await voices(list); }
+      if (id === 'preview') await play(r); else if (id === 'edit' || id === 'layout') await open(r, id); else if (id === 'video') videoDialog(r); else if (id === 'audio') { if (list.length === 1) await open(r, 'sound'); else await voices(list); }
       else if (id === 'export') exportDialog({ lessons: itemsOf(list) }, plural(list.length, 'selected lesson'), say); else if (id === 'variants') variants(list); else if (id === 'look') look(list); else if (id === 'remake') await remakeAll(list, {}); else if (id === 'copy') copyTo(list); else if (id === 'move') moveTo(list);
       else if (id === 'archive') { const on = !list.every((x) => x.archived), n = (await studio('archive', { items: itemsOf(list), on })).changed; picked.clear(); await again(on ? `${plural(n, 'lesson')} archived. Nothing was deleted; Filters can show them.` : `${plural(n, 'lesson')} restored.`); }
       else if (id === 'quick') { say('Opening the lesson…'); const d = await api('/api/curriculum/draft', { manifestId: r.manifestId, itemId: r.itemId }); sessionStorage.setItem(DRAFT_KEY, JSON.stringify({ ...d, flowVersion: 1, updatedAt: Date.now() })); window.location.href = '/create/explanation?teacher=4'; }
@@ -164,9 +169,9 @@ export async function viewLibrary(say, { status: first = 'all', why }) {
 
   // ---- the table ------------------------------------------------------------------------------------------------------------------------------------
   const status = h('ul', { class: 'ts-status', 'aria-label': 'Status' }), list = h('div', {}), bar = h('div', { class: 'ts-act', role: 'group', 'aria-label': 'Actions for the selected lessons' }), count = h('span', { class: 'ts-count', role: 'status' }), change = () => { page = 0; draw(); };
-  const menu = h('div', { class: 'ts-menu' }), filters = popup('ts-filters', 'Filters', menu), filterButton = filters.querySelector('summary'), KEYS = [['classLevel', 'Class'], ['subject', 'Subject'], ['collection', 'Collection'], ['source', 'Source']];
-  const drawFilters = () => put(menu, KEYS.map(([key, text]) => field(text, select([['', 'All'], ...optionsOf(rows, key)], f[key], (v) => { f[key] = v; change(); }))), h('label', { class: 'ts-check' }, h('input', { type: 'checkbox', checked: f.archived, onchange: (e) => { f.archived = e.target.checked; picked.clear(); change(); } }), 'Show archived lessons'),
-    h('div', { class: 'row' }, h('button', { class: 'btn', type: 'button', onclick: () => { Object.assign(f, { classLevel: '', subject: '', collection: '', source: '', archived: false }); drawFilters(); change(); menu.querySelector('select').focus(); } }, 'Clear'), h('button', { class: 'btn primary', type: 'button', onclick: () => { filters.open = false; filterButton.focus(); } }, 'Done')));
+  const menu = h('div', { class: 'ts-menu' }), filters = popup('ts-filters', 'Filters', menu), filterButton = filters.querySelector('summary'), KEYS = [['drawing', 'Kind of picture'], ['classLevel', 'Class'], ['subject', 'Subject'], ['collection', 'Collection'], ['source', 'Source']];
+  const drawFilters = () => put(menu, KEYS.map(([key, text]) => field(text, select([['', 'All'], ...(key === 'drawing' ? Object.entries(DRAWING) : optionsOf(rows, key))], f[key], (v) => { f[key] = v; change(); }))), h('label', { class: 'ts-check' }, h('input', { type: 'checkbox', checked: f.archived, onchange: (e) => { f.archived = e.target.checked; picked.clear(); change(); } }), 'Show archived lessons'),
+    h('div', { class: 'row' }, h('button', { class: 'btn', type: 'button', onclick: () => { Object.assign(f, { classLevel: '', subject: '', collection: '', source: '', drawing: '', archived: false }); drawFilters(); change(); menu.querySelector('select').focus(); } }, 'Clear'), h('button', { class: 'btn primary', type: 'button', onclick: () => { filters.open = false; filterButton.focus(); } }, 'Done')));
   function drawBar(here) {
     const n = picked.size, a = actionsFor(chosen()), away = n - here; bar.classList.toggle('none', !n);
     put(bar, h('strong', { text: `${n} selected${away > 0 ? `, ${away} on other pages` : ''}` }), a.bar.map((x) => action(x, run, say)), popup('ts-more', 'More', h('div', { class: 'ts-menu' }, a.more.map((x) => h('button', { type: 'button', 'aria-disabled': x.reason ? 'true' : false, onclick: () => (x.reason ? say(x.reason) : run(x.id)) }, x.label, x.reason && n ? h('small', { text: x.reason }) : null)))), n ? h('button', { class: 'btn quiet', type: 'button', onclick: () => { picked.clear(); draw(); } }, 'Clear') : null, why);

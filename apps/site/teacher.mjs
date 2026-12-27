@@ -235,7 +235,7 @@ export function boundsOf(add) {
     default: return null;
   }
 }
-const markGeom = (b) => { const pad = 8; return [L(b[0] - pad), L(b[1] - pad), L(Math.max(8, b[2] + 2 * pad)), L(Math.max(8, b[3] + 2 * pad)), 10]; };
+export const markGeom = (b) => { const pad = 8; return [L(b[0] - pad), L(b[1] - pad), L(Math.max(8, b[2] + 2 * pad)), L(Math.max(8, b[3] + 2 * pad)), 10]; };
 
 // ---- the coach layer ---------------------------------------------------------------------------------------------------
 const isObj = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);

@@ -50,7 +50,7 @@ const studio = createStudio(ROOT, process.env.VESSION_STUDIO_DIR ? { base: proce
 const STUDIO_POST = {
   collection: (b) => ({ id: studio.putCollection(b) }), check: studio.checkIntake, import: studio.importTopics, topic: studio.putTopic, plan: studio.planBatch, batch: studio.createBatch,
   reply: (b) => studio.importReply(b.job, String(b.name ?? '').slice(0, 120), b.text), start: (b) => studio.start(b.job, b), control: (b) => studio.control(b.job, b.action, Array.isArray(b.lessons) ? b.lessons.map(String) : []),
-  edit: (b) => studio.edit(b.job, b.lesson, b.changes, b.keep === true), look: (b) => studio.look(b.job, b.lesson, b.choices, b.keep === true), remake: (b) => studio.remake(b.job, b.lesson, b.choices), restore: (b) => studio.restore(b.job, b.lesson, b.revision), archive: (b) => studio.archive(b.items, b.on), copy: (b) => studio.copyIn(b),
+  layout: (b) => studio.layout(b.job, b.lesson, b.moves, b.keep === true), edit: (b) => studio.edit(b.job, b.lesson, b.changes, b.keep === true), look: (b) => studio.look(b.job, b.lesson, b.choices, b.keep === true), remake: (b) => studio.remake(b.job, b.lesson, b.choices), restore: (b) => studio.restore(b.job, b.lesson, b.revision), archive: (b) => studio.archive(b.items, b.on), copy: (b) => studio.copyIn(b),
   recording: (b) => studio.recording(b.job, b.lesson, b.cue, b.name, b.data), 'sound-plan': (b) => studio.soundPlan(b.job, b.lesson, b), sound: (b) => studio.sound(b.job, b.lesson, b), sample: (b) => studio.sample(b.job, b.lesson, b),
   'import-ves': (b) => studio.importBundle(b), 'attach-source': (b) => studio.attachSource(b.id, b.text), 'export-plan': (b) => studio.exportPlan(b.scope, b.kind), export: (b) => studio.exportLessons(b),
 };
@@ -75,7 +75,7 @@ const importMap = /<script type="importmap">([\s\S]*?)<\/script>/.exec(devHtml)?
 // Public site (apps/site): static shell + modules, deployable separately from this workspace. It shares the import map so the CSP hash matches.
 const siteHtml = readFileSync(join(ROOT, 'apps/site/index.html'), 'utf8').replace('__IMPORTMAP__', () => importMap);
 const SITE_ROUTE = /^\/(?:create(?:\/[a-z0-9-]{1,41}){0,2}(?:\/brief)?|for\/[a-z]{1,20})\/?$/;
-const SITE_FILE = /^\/apps\/site\/(?:site\.css|theme\.css|nav\.js|teacher-studio\.m?js|studio-create\.js|studio-library\.js|studio-ui\.js|bulk\.mjs|app\.js|purposes\.mjs|assist\.mjs|progress\.mjs|story\.mjs|scene3d\.mjs|journey\.js|film\.js|scenes\.mjs|expand\.mjs|diagrams\.mjs|science\.mjs|math\.mjs|pictures\.mjs|compose\.mjs|attach\.mjs|place\.mjs|layers\.mjs|promo\.mjs|rig2d\.mjs|motion\.mjs|assets2d\.mjs|sceneroute\.mjs|workspace\.mjs|quick\.js|explain\.js|teacher\.mjs|teacher-examples.mjs|teacher-config.mjs|teacher-flow.js|teacher-flow.mjs|prob.mjs|semantic.mjs|intelligence.mjs|curriculum.mjs|teaching-request.mjs|teaching-policy.mjs|scenario.mjs|zip.mjs|coach-timing\.mjs|coach-flow\.mjs|coach-art\.mjs|machine\.js|brief\.mjs|registry\.mjs|looks\.mjs|drafts\.mjs|create\.js|project\.mjs|storyboard\.mjs|recipes\.mjs|shots\.mjs|production\.mjs|shot-editor\.js|data\.mjs|land\.mjs|templates\.mjs|kits\.mjs|reuse\.js|art-vector\.mjs|library\.mjs|editor\.js|video\.js|generation\.js|player\.js|showcase\.js|ui\.js)$/;
+const SITE_FILE = /^\/apps\/site\/(?:site\.css|theme\.css|nav\.js|teacher-studio\.m?js|studio-create\.js|studio-library\.js|studio-ui\.js|studio-layout\.js|bulk\.mjs|app\.js|purposes\.mjs|assist\.mjs|progress\.mjs|story\.mjs|scene3d\.mjs|journey\.js|film\.js|scenes\.mjs|expand\.mjs|diagrams\.mjs|science\.mjs|math\.mjs|pictures\.mjs|compose\.mjs|attach\.mjs|place\.mjs|layers\.mjs|promo\.mjs|rig2d\.mjs|motion\.mjs|assets2d\.mjs|sceneroute\.mjs|workspace\.mjs|kind-info\.mjs|quick\.js|explain\.js|teacher\.mjs|teacher-examples.mjs|teacher-config.mjs|teacher-flow.js|teacher-flow.mjs|prob.mjs|semantic.mjs|intelligence.mjs|curriculum.mjs|teaching-request.mjs|teaching-policy.mjs|scenario.mjs|zip.mjs|coach-timing\.mjs|coach-flow\.mjs|coach-art\.mjs|machine\.js|brief\.mjs|registry\.mjs|looks\.mjs|drafts\.mjs|create\.js|project\.mjs|storyboard\.mjs|recipes\.mjs|shots\.mjs|production\.mjs|shot-editor\.js|data\.mjs|land\.mjs|templates\.mjs|kits\.mjs|reuse\.js|art-vector\.mjs|library\.mjs|editor\.js|video\.js|generation\.js|player\.js|showcase\.js|ui\.js)$/;
 const CSP = [
   "default-src 'none'", `script-src 'self' 'wasm-unsafe-eval' 'sha256-${createHash('sha256').update(importMap.replace(/\r\n?/g, '\n')).digest('base64')}'`,
   "style-src 'self' 'unsafe-inline'", "img-src 'self' data: blob:", "media-src 'self' blob:", "connect-src 'self' blob:", // blob: lets the 3D adapter read textures embedded in a verified model
@@ -408,6 +408,11 @@ function argvFor(action, body) {
     return { args: [CARETAKER_CLI, 'improve', '--feedback', id], label: 'Improve lesson (proposal only, no AI)' };
   }
   if (action === 'export-film') return filmSpec(body);
+  if (action === 'export-video' && body.studio) { // a Teacher Studio lesson: its newest finished file, with the sound and pictures beside it; a private preview, nothing is sent
+    let from; try { from = studio.videoSource(String(body.studio.job ?? ''), String(body.studio.lesson ?? '')); } catch (error) { return { error: error.message }; }
+    const size = body.resolution === '1080p' ? '1080p' : '720p', name = String(body.studio.lesson).replace(/[^A-Za-z0-9_-]/g, '').slice(0, 60), file = `${name}-${size}-${new Date().toISOString().replace(/[-:]/g, '').slice(0, 15)}.mp4`;
+    return { args: [join(ROOT, 'tools/video/export.mjs'), from.path, '--resolution', size, '--aspect', from.aspect, '--fps', '30', '--quality', 'standard', '--subtitles', 'srt', '--stdin-cancel', '--out', `local/video/${file}`], label: `Export MP4 of ${name}`, file };
+  }
   const ref = parseRef(body.ref);
   if (!ref || !existsSync(join(ROOT, ref.rel))) return { error: 'Choose a lesson first.' };
   const ap = audioPaths(ref);

@@ -9,6 +9,7 @@ import { api } from './generation.js';
 import { action, choicePicker, dialog, empty, exportDialog, field, plural, popup, preview, put, saveBytes, select, table, th } from './studio-ui.js';
 import { AUDIENCE_KINDS, ENGINEERING_CHOICES, OTHER_STAGES, PROFICIENCIES } from './teacher-flow.mjs';
 import { characterChoices } from './teacher.mjs';
+import { currentKind } from './nav.js';
 import { h } from './ui.js';
 
 const PAGE = 50, INPUTS = [['paste', 'Paste topics'], ['file', 'CSV / JSON'], ['curriculum', 'Curriculum'], ['sources', 'Existing sources']];
@@ -18,7 +19,7 @@ const studio = (name, body) => api(`/api/studio/${name}`, body), enc = encodeURI
 
 export async function viewCreate(say) {
   const host = h('div', {}), params = new URLSearchParams(window.location.search);
-  const st = { home: await studio('home'), col: null, jobId: null, input: 'paste', page: 0, picked: new Set(), query: '', settings: { mode: 'recommended', variants: 1, seed: 'vession-1', again: false, choices: {} } };
+  const st = { home: await studio('home'), col: null, jobId: null, input: 'paste', page: 0, picked: new Set(), query: '', settings: { mode: 'recommended', variants: 1, seed: 'vession-1', again: false, choices: currentKind() === 'native' ? {} : { visual: currentKind() } } }; // the drawing starts from the kind of picture chosen in the sidebar
   let timer = null;
   const attempt = async (work) => { try { return await work(); } catch (e) { say(e.message); return null; } };
   const jobs = () => st.home.jobs.filter((j) => j.collectionId === st.col?.id), job = () => jobs().find((j) => j.id === st.jobId) ?? null;
@@ -199,6 +200,7 @@ export async function viewCreate(say) {
     put(inHost, drawInput()); drawSetup(); drawJob(); drawTopics(); poll();
     put(host, colHost, inHost, setupHost, jobHost, tools, topicHost);
   }
+  window.addEventListener('vession:kind', function follow() { if (!host.isConnected) { window.removeEventListener('vession:kind', follow); return; } if (currentKind() === 'native') delete st.settings.choices.visual; else st.settings.choices.visual = currentKind(); if (st.col) drawSetup(); });
   await load(params.get('collection')); draw();
   return host;
 }

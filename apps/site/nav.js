@@ -2,6 +2,7 @@
 // The one workspace shell: compact header, breadcrumbs and grouped sidebar. The site mounts it from app.js; server pages (Curriculum, Workshop,
 // About, Intelligence) opt in with <body data-shell>. If this file cannot load (the standalone review Studio), those pages work without it.
 import { KINDS, activeNav, crumbsFor, kindById, navFor, navForKind } from './workspace.mjs';
+import { KIND_INFO } from './kind-info.mjs';
 import { h, mark, svg } from './ui.js';
 
 const NARROW = '(max-width: 900px)', KEY = 'vession.nav.off', KIND_KEY = 'vession.nav.kind';
@@ -34,17 +35,31 @@ function pickKind(id) {
 export function setCrumbs(items) {
   crumbHost?.replaceChildren(h('ol', {}, items.map((it, i) => h('li', {}, it.href && i < items.length - 1 ? h('a', { href: it.href, text: it.text }) : h('span', { 'aria-current': i === items.length - 1 ? 'page' : false, text: it.text })))));
 }
+/** What one kind of picture is, can do and cannot do. The three buttons only change what is read here, not the chosen section. */
+export function openKindInfo(id = kind) {
+  const from = document.activeElement, body = h('div', { class: 'vs-info-body' }), tabs = h('div', { class: 'vs-kinds', role: 'group', 'aria-label': 'Read about' }), title = h('h2', { id: 'vs-info-t' });
+  const show = (now) => {
+    const k = kindById(now), i = KIND_INFO[k.id], list = (head, items) => h('section', {}, h('h3', { text: head }), h('ul', {}, items.map((t) => h('li', { text: t }))));
+    title.textContent = `About ${k.title}`; for (const b of tabs.children) b.setAttribute('aria-pressed', String(b.dataset.kind === k.id));
+    body.replaceChildren(h('p', { text: k.what }), h('dl', {}, [['Drawn by', k.engine.replace(/^Drawn by /, '')], ['Best for', i.best], ['State', i.state]].map(([t, d]) => h('div', {}, h('dt', { text: t }), h('dd', { text: d })))),
+      h('div', { class: 'vs-info-two' }, list('What it can do', i.can.map(([t]) => t)), list('What it cannot do', i.cannot)), h('section', {}, h('h3', { text: 'Where to choose it' }), h('ul', {}, i.where.map(([t, d]) => h('li', {}, h('strong', { text: t }), `: ${d}`)))));
+  };
+  tabs.append(...KINDS.map((k) => h('button', { type: 'button', 'data-kind': k.id, onclick: () => show(k.id) }, k.label)));
+  const dlg = h('dialog', { class: 'vs-info', 'aria-labelledby': 'vs-info-t' }, h('header', {}, title, h('button', { type: 'button', onclick: () => dlg.close() }, 'Close')), tabs, body);
+  dlg.addEventListener('close', () => { dlg.remove(); if (from?.isConnected) from.focus(); }); show(id); document.body.append(dlg); dlg.showModal();
+}
+const infoButton = (cls) => h('button', { type: 'button', class: cls, 'aria-haspopup': 'dialog', onclick: () => openKindInfo() }, `About ${kindById(kind).label}`);
 function drawNav() {
   if (!navHost) return;
   const at = activeNav(location.pathname, location.search);
   const link = (i, current, cls) => h('a', { href: i.href, class: cls, 'aria-current': current ? 'page' : false, text: i.label });
   for (const b of kindHost.children) b.setAttribute('aria-pressed', String(b.dataset.kind === kind));
-  listHost.replaceChildren(...navForKind(kind, roles, at.href).map((g, n) => h('div', { class: g.items.every((i) => i.top) ? 'vs-small' : false }, h('h2', { id: `vs-g${n}`, text: g.group }),
+  listHost.replaceChildren(infoButton('vs-ask vs-small'), ...navForKind(kind, roles, at.href).map((g, n) => h('div', { class: g.items.every((i) => i.top) ? 'vs-small' : false }, h('h2', { id: `vs-g${n}`, text: g.group }),
     h('ul', { 'aria-labelledby': `vs-g${n}` }, g.items.map((i) => {
       const here = i.href === at.href, kids = here && i.children;
       return h('li', { class: i.top ? 'vs-small' : false }, link(i, here && !kids, kids ? 'vs-open' : false), kids ? h('ul', { 'aria-label': `${i.label} sections` }, kids.map((c) => h('li', {}, link(c, c.href === at.child)))) : null);
     })))));
-  topHost.replaceChildren(...navFor(roles).flatMap((g) => g.items).filter((i) => i.top).map((i) => link(i, i.href === at.href, false)));
+  topHost.replaceChildren(infoButton('vs-ask'), ...navFor(roles).flatMap((g) => g.items).filter((i) => i.top).map((i) => link(i, i.href === at.href, false)));
 }
 /** Call after every in-page navigation: marks the current entry, resets the breadcrumb and closes the small-screen drawer. */
 export function updateNav() { kind = kindById(savedKind() ?? kind).id; drawNav(); setCrumbs(crumbsFor(location.pathname, location.search)); drawer(false); }
@@ -62,7 +77,7 @@ export function mountShell(header = null) {
   const head = header ?? h('header', {});
   head.className = 'vs-head';
   crumbHost = h('nav', { class: 'vs-crumbs', 'aria-label': 'Breadcrumb' });
-  topHost = h('nav', { class: 'vs-top', 'aria-label': 'About Vession' });
+  topHost = h('nav', { class: 'vs-top', 'aria-label': 'Help and team' });
   navHost = h('nav', { class: 'vs-nav', id: 'vs-nav', 'aria-label': 'Workspace' });
   kindHost = h('div', { class: 'vs-kinds', role: 'group', 'aria-label': 'Kind of picture' }, KINDS.map((k) => h('button', { type: 'button', 'data-kind': k.id, 'aria-pressed': 'false', title: k.what, onclick: () => pickKind(k.id) }, k.label)));
   listHost = h('div', {}); navHost.append(kindHost, listHost);

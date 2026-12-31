@@ -57,13 +57,15 @@ export const ENHANCEMENT_NOTES = Object.freeze({
 
 /** Optional scenario kinds: `label` is the OFFER wire value (protocol OfferLabel); the button text is fixed by the player, never authored. */
 export const SCENARIO_KINDS = Object.freeze([
-  { id: 'real-world', label: 1, name: 'Real-world application', note: 'a familiar object or situation that shows why the step works' },
+  { id: 'real-world', label: 1, name: 'Real-world problem', note: 'a real situation the learner may meet, stated as a short problem and solved with exactly this step' },
+  // The button text comes from the closed wire list (OfferLabel), which has no word for a related problem yet: the nearest one is used and the example's own heading names it.
+  { id: 'related-problem', label: 4, name: 'Related problem', note: 'a NEW problem on the same idea with different numbers, a little easier or a little harder than the lesson: state the question first, then solve it step by step' },
   { id: 'mathematical-visualization', label: 2, name: 'Mathematical visualization', note: 'an animated mathematical picture (graph, geometry, regions) of why the step works' },
   { id: 'scientific-demonstration', label: 3, name: 'Scientific demonstration', note: 'a schematic demonstration of the principle; no claim of a physical simulation' },
   { id: 'technical-application', label: 4, name: 'Technical application', note: 'a technical use of the principle that can be drawn with native shapes' },
 ]);
 export const findScenarioKind = (id) => SCENARIO_KINDS.find((k) => k.id === id) ?? null;
-export const MAX_SCENARIOS = 3;
+export const MAX_SCENARIOS = 6;
 
 /** Depth and tone from the audience text. Guidance for the AI, not a separate engine. */
 export function audienceGuidance(text) {

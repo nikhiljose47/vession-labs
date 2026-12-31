@@ -54,6 +54,50 @@ export function holdBoard(lesson, teaching) {
 export const stillScenes = (lesson) => lesson.scenes.filter((s) => !s.events.some((e) => ['MORPH', 'REVEAL', 'PATH_FOLLOW', 'ANIMATE_REPEAT'].includes(e.op) || (e.op === 'ANIMATE' && e.property !== 4 && e.duration > 0)))
   .map((s) => `Scene "${s.title ?? s.id}": nothing in the drawing moves. Watch it and decide whether it needs a movement.`);
 
+// ---- hands-on steps (ADR 0157) ---------------------------------------------------------------------------------------------------------
+/**
+ * Make each INTERACT of a reply one the format accepts. Only settings with one possible right value are filled in (numbering, fields the mode does not use);
+ * a step that names an object that is not on the board is left out, with a note, because the lesson teaches the same idea without it. Changes `lesson`.
+ */
+export function tidyInteractions(lesson) {
+  const notes = [], sims = new Map((Array.isArray(lesson.simulations) ? lesson.simulations : []).map((s) => [s?.id, s])), int = (v) => (Number.isInteger(v) ? v : 0), str = (v, or) => (typeof v === 'string' && v.trim() ? v : or);
+  for (const scene of lesson.scenes) {
+    let n = 0; const live = new Map(), out = [];
+    for (const e of [...scene.events].sort((a, b) => a.tick - b.tick)) {
+      if (e.op === 'ADD') live.set(e.id, e); else if (e.op === 'DELETE') live.delete(e.id); else if (e.op === 'CLEAR') live.clear();
+      if (e.op !== 'INTERACT') { out.push(e); continue; }
+      const o = live.get(e.object), t = live.get(e.target), m = e.mode, b = Array.isArray(e.bounds) && e.bounds.length === 4 && e.bounds.every(Number.isInteger) && e.bounds[0] < e.bounds[2] && e.bounds[1] < e.bounds[3] ? e.bounds : [];
+      const why = !o ? `"${String(e.object).slice(0, 40)}" is not on the board` : !(m >= 1 && m <= 8 && Number.isInteger(m)) ? 'its mode does not exist' : (m === 3 || m === 5) && (!t || t === o) ? 'its target is not on the board'
+        : m === 5 && (o.kind !== 'line' || t.kind !== 'circle' || (o.parent ?? null) !== (t.parent ?? null)) ? 'a chord must be a line in a circle' : m >= 6 && m <= 7 && o.kind !== 'primitive3d' ? 'only a solid can be turned or have a face picked'
+          : m === 8 && (!sims.get(e.target)?.variables?.some((v) => v?.[0] === e.snap) || !b.length) ? 'its simulation, variable or track is missing' : m === 8 && !out.some((x) => x.op === 'SIM_START' && x.sim === e.target) ? 'its simulation has not started' : n >= 32 ? 'a scene holds at most 32' : null;
+      if (why) { notes.push(`Scene "${scene.title ?? scene.id}": one hands-on step was left out (${why}).`); continue; }
+      let flags = int(e.flags) & 31; if (m !== 2 && m !== 8) flags &= ~6; if ((flags & 6) === 6) flags &= ~4; if (m !== 5 && m !== 8) flags &= ~16;
+      const prompt = str(e.prompt, 'Try it on the drawing.');
+      out.push({ ...e, interaction: ++n, target: m === 3 || m === 5 || m === 7 || m === 8 ? e.target : null, prompt, flags, snap: m === 8 ? e.snap : m === 5 ? Math.max(1, int(e.snap) || 8) : m === 3 ? Math.max(0, int(e.snap)) : m === 6 ? Math.min(3600, Math.max(0, int(e.snap))) : 0,
+        bounds: m === 2 || m === 8 ? b : [], success: str(e.success, 'Yes.'), retry: str(e.retry, prompt) });
+    }
+    // A simulation that waits for "Continue" would hold the video before the drag it belongs to is offered: the drag does the waiting.
+    const dragged = new Set(out.filter((e) => e.op === 'INTERACT' && e.mode === 8 && (e.flags & 1)).map((e) => e.target));
+    const done = out.map((e) => (e.op === 'SIM_START' && e.policy === 1 && dragged.has(e.sim) ? { ...e, policy: 2 } : e));
+    if (n || out.length !== scene.events.length) scene.events = done;
+  }
+  return notes;
+}
+/** What a finished lesson really holds, counted from its events (nothing Vession adds is counted). */
+export function lessonFacts(lesson) {
+  const own = (s) => s.events.filter((e) => !String(e.id ?? '').startsWith('vc-')), main = lesson.scenes.filter((s) => lesson.main.includes(s.id) && !s.id.startsWith('vc-')), all = main.flatMap(own), count = (op) => all.filter((e) => e.op === op).length;
+  const moves = (s) => own(s).some((e) => ['MORPH', 'PATH_FOLLOW', 'ANIMATE_REPEAT', 'SIM_START'].includes(e.op) || (e.op === 'ANIMATE' && e.property !== 4 && e.duration > 0));
+  return { scenes: main.length, moving: main.filter(moves).length, still: main.filter((s) => !moves(s)).map((s) => String(s.title ?? s.id)), handsOn: count('INTERACT'), questions: count('QUESTION_SHOW'), offers: count('OFFER') };
+}
+export const factsText = (f) => `In this video: ${f.moving} of ${f.scenes} scene${f.scenes === 1 ? '' : 's'} with a moving drawing, ${f.handsOn} hands-on step${f.handsOn === 1 ? '' : 's'}, ${f.questions} question${f.questions === 1 ? '' : 's'}, ${f.offers} related or real-world part${f.offers === 1 ? '' : 's'}.`;
+/** A short follow-up for the same AI chat, which already has the full instructions; null when there is nothing to ask for. */
+export function improveRequest(f, { requestId, interactive }) {
+  const asks = [];
+  if (f.moving * 2 < f.scenes) asks.push(`Movement: the drawing never moves in ${f.still.length === 1 ? 'this scene' : 'these scenes'}: ${f.still.slice(0, 12).map((t) => `"${t}"`).join(', ')}. Where the scene shows a relationship, a process or a change, add an observe beat in which the drawing itself changes (MORPH, or ANIMATE property 1). Leave a scene still if movement would teach nothing.`);
+  if (interactive && f.handsOn * 5 < f.scenes) asks.push(`Hands-on: there ${f.handsOn === 1 ? 'is 1 step' : `are ${f.handsOn} steps`} in which the learner acts on the drawing. Add ${Math.max(1, Math.min(4, Math.round(f.scenes / 3) - f.handsOn))} more as described under HANDS-ON, best of all one where the learner changes a value and watches the drawing follow.`);
+  return asks.length ? [`The lesson was accepted. Improve it and send the whole reply again as plain JSON text in the chat (one JSON object only). Keep the same requestId (${requestId}), the same facts, numbers, answers and scene order, and everything that is good already.`, ...asks.map((a, i) => `${i + 1}. ${a}`)].join('\n') : null;
+}
+
 // ---- cards and headings ----------------------------------------------------------------------------------------------------------------
 const text = (tick, id, x, y, value, size, color, { anchor = 0, bold = false, layer = 205 } = {}) => ({ tick, op: 'ADD', id, kind: 'diagramText', layer, geom: [L(x), L(y), value, anchor], style: { color, fontSize: [1, size], extended: { fontWeight: bold ? 700 : 400 } } });
 const fade = (tick, id, duration = 6) => ({ tick, op: 'REVEAL', id, duration, mode: 2 });

@@ -24,7 +24,7 @@ function kit(c, portrait) {
 }
 
 /** Build the envelope. Each beat: { id, mode, cue?, pose, events: [ADD/other events with optional `t` offset], reading?, context?, focus? }. */
-function envelope({ requestId, view, meta, scenes, questions = [] }) {
+function envelope({ requestId, view, meta, scenes, questions = [], simulations = [] }) {
   const narration = [], teaching = [];
   const out = scenes.map((s) => {
     const events = [], beats = []; let cues = 0;
@@ -40,9 +40,13 @@ function envelope({ requestId, view, meta, scenes, questions = [] }) {
   });
   return { coachContractVersion: 2, requestId,
     lesson: { schemaVersion: 1, metadata: { lessonId: meta.id, revision: 1, title: meta.title, locale: 'en-IN', classLevel: meta.classLevel ?? 8, subject: meta.subject, chapter: meta.chapter, division: '', objectives: [meta.objective], sourceRefs: ['Vession Teacher example'], layout: 0 },
-      main: out.map((s) => s.id), scenes: out, narration, ...(questions.length ? { questions } : {}) },
+      main: out.map((s) => s.id), scenes: out, narration, ...(questions.length ? { questions } : {}), ...(simulations.length ? { simulations } : {}) },
     teaching };
 }
+
+/** A hands-on step: the video waits until the learner has acted on the object, or skips. */
+const act = (o) => ({ op: 'INTERACT', interaction: 1, mode: 1, target: null, flags: 1, snap: 0, bounds: [], ...o });
+const when = (on, ...beats) => (on ? beats : []);
 
 /** A spring drawn as one path: the same points at any length, so MORPH can stretch it. */
 const coil = (x, y, length, half) => [[0, L(x), L(y)], ...Array.from({ length: 13 }, (_, i) => [1, L(x + (i === 0 || i === 12 ? 0 : i % 2 ? half : -half)), L(y + (length * (i + 1)) / 14)]), [1, L(x), L(y + length)]];
@@ -75,7 +79,7 @@ const BUILDERS = {
         { id: 'answer', mode: 'coach', pose: 'celebrating', cue: 'So yes: double the weight gives double the stretch. This is true only while the spring can still return to its first length.', context: ['c-l0', 'c-l1', 'c-n1', 'c-n2'], events: [] },
       ] }] };
   },
-  concept: (k, c) => {
+  concept: (k, c, portrait, interactive) => {
     const cx = k.fx(0.5), cy = k.fy(0.5), R = L(Math.min(c.w, c.h) * 0.3), pt = (a) => [cx + R * Math.cos((a * Math.PI) / 180), cy + R * Math.sin((a * Math.PI) / 180)];
     const [ax, ay] = pt(215), [bx, by] = pt(325);
     return { meta: { id: 'example-radius-chord', title: 'Radius and chord', subject: 'Mathematics', chapter: 'Circles', objective: 'Tell a radius from a chord' },
@@ -85,22 +89,29 @@ const BUILDERS = {
         { id: 'radius-name', mode: 'board', reading: ['rad-t'], events: [k.T('rad-t', cx + R / 2, cy - 14, 'radius', k.lab + 6, BLUE, 1)] },
         { id: 'chord', mode: 'coach', cue: 'A chord joins two points on the circle. It does not have to pass through the centre.', events: [k.line('chord', ax, ay, bx, by, RED, 6)] },
         { id: 'chord-name', mode: 'board', pose: 'pointing', reading: ['chord-t'], focus: ['chord'], events: [k.T('chord-t', cx, ay - 16, 'chord', k.lab + 6, RED, 1)] },
+        ...when(interactive, { id: 'try', mode: 'observe', pose: 'questioning', events: [act({ mode: 5, object: 'chord', target: 'circ', snap: 8, prompt: 'Drag the red chord up or down. Where is it longest?', success: 'Yes. It is longest when it passes through the centre.', retry: 'Not yet. Move it closer to the centre and watch its length.' })] }),
+        { id: 'longest', mode: 'observe', pose: 'pointing', events: [{ op: 'MORPH', id: 'chord', geom: [cx - R, cy, cx + R, cy], duration: 25, easing: 3 }] },
         { id: 'recap', mode: 'coach', pose: 'celebrating', cue: 'So a radius starts at the centre, while a chord joins two points on the circle. The longest chord passes through the centre.', events: [] },
       ] }] };
   },
-  problem: (k) => ({ meta: { id: 'example-solve-2x-3', title: 'Solve 2x + 3 = 11', subject: 'Mathematics', chapter: 'Linear equations', objective: 'Solve a one-variable linear equation step by step' },
+  problem: (k, c, portrait, interactive) => { const u = L(c.w * 0.07), x0 = L(c.x + (c.w - 11 * u) / 2), by = k.fy(0.1), bh = L(c.h * 0.08), names = ['b-x1', 'b-x2', 'b-3'], name = (id, x, t) => k.T(id, x, by - 12, t, k.lab, INK, 1); return { meta: { id: 'example-solve-2x-3', title: 'Solve 2x + 3 = 11', subject: 'Mathematics', chapter: 'Linear equations', objective: 'Solve a one-variable linear equation step by step' },
     scenes: [{ id: 'solve', title: 'Solve 2x + 3 = 11', beats: [
-      { id: 'goal', mode: 'coach', cue: 'We want x on its own, so we undo each operation in reverse order. The equation is two x plus three equals eleven.', events: [] },
-      { id: 'eq1', mode: 'board', reading: ['eq1-0', 'eq1-1', 'eq1-2'], events: k.row('eq1', k.fy(0.2), ['2x', '+ 3', '= 11']) },
-      { id: 'sub', mode: 'coach', pose: 'pointing', cue: 'Subtract 3 from both sides, so the equation stays balanced.', context: ['eq1-0', 'eq1-1', 'eq1-2'], focus: ['eq1-1'], events: [] },
-      { id: 'eq2', mode: 'board', reading: ['eq2-0', 'eq2-1'], events: k.row('eq2', k.fy(0.42), ['2x', '= 8']) },
-      { id: 'div', mode: 'coach', pose: 'thinking', cue: 'Now divide both sides by 2 to get x alone.', context: ['eq2-0', 'eq2-1'], events: [] },
-      { id: 'eq3', mode: 'board', reading: ['eq3-0', 'eq3-1'], events: k.row('eq3', k.fy(0.64), ['x', '= 4'], GREEN) },
+      { id: 'goal', mode: 'coach', cue: 'We want x on its own, so we undo each operation in reverse order. The bar is eleven units long: two equal parts of x, and three more.', events: [k.rect('p-x1', x0, by, 4 * u, bh, '#EAF3FB'), k.rect('p-x2', x0 + 4 * u, by, 4 * u, bh, '#EAF3FB'), k.rect('p-3', x0 + 8 * u, by, 3 * u, bh, '#F6DADB', RED)] },
+      { id: 'eq1', mode: 'board', reading: ['eq1-0', 'eq1-1', 'eq1-2', ...names], events: [name('b-x1', x0 + 2 * u, 'x'), name('b-x2', x0 + 6 * u, 'x'), name('b-3', x0 + 9.5 * u, '3'), ...k.row('eq1', k.fy(0.34), ['2x', '+ 3', '= 11'])] },
+      ...when(interactive, { id: 'try', mode: 'observe', pose: 'questioning', context: ['eq1-0', 'eq1-1', 'eq1-2', ...names], events: [act({ object: 'p-3', prompt: 'Tap the marked part to take away 3. What is left?', success: 'Yes. Taking away 3 leaves the two equal parts of x.', retry: 'Look for the part that is not an x.' })] }),
+      { id: 'sub', mode: 'coach', pose: 'pointing', cue: 'Subtract 3 from both sides, so the equation stays balanced. Watch the bar: the part of three goes, and eight is left.', context: ['eq1-0', 'eq1-1', 'eq1-2', ...names], focus: ['eq1-1'], events: [] },
+      { id: 'take', mode: 'observe', context: ['b-x1', 'b-x2', 'eq1-0', 'eq1-1', 'eq1-2'], events: [{ op: 'ANIMATE', id: 'p-3', property: 1, to: [0, L(c.h * 0.1)], duration: 15, easing: 3 }, { op: 'ANIMATE', id: 'p-3', property: 4, to: 0, duration: 20, easing: 1 }] },
+      { id: 'eq2', mode: 'board', reading: ['eq2-0', 'eq2-1'], context: ['b-x1', 'b-x2'], events: k.row('eq2', k.fy(0.5), ['2x', '= 8']) },
+      { id: 'div', mode: 'coach', pose: 'thinking', cue: 'Now divide both sides by 2 to get x alone.', context: ['eq2-0', 'eq2-1', 'b-x1', 'b-x2'], events: [] },
+      { id: 'eq3', mode: 'board', reading: ['eq3-0', 'eq3-1'], events: k.row('eq3', k.fy(0.66), ['x', '= 4'], GREEN) },
       { id: 'check', mode: 'board', pose: 'celebrating', reading: ['chk-0', 'chk-1', 'chk-2', 'chk-3', 'chk-4', 'chk-5'], context: ['eq3-0', 'eq3-1'], events: k.row('chk', k.fy(0.86), ['Check:', '2 × 4', '+ 3', '= 8', '+ 3', '= 11'], GREEN, k.eq - 12, 14) },
-    ] }] }),
-  demonstration: (k, c, portrait) => {
+    ] }] }; },
+  demonstration: (k, c, portrait, interactive) => {
+    // The knob runs along a track from 2 V to 12 V; the bar is the current, I = V / 2.
+    const tx = k.fx(0.14), tw = 10 * L(c.w * 0.05), per = tw / 10, bar = L((c.w * 0.7) / 12), M = (v) => [0, L(v * 1000)], V = [1, 0], live = (id, y, v, d, pre, post) => ({ op: 'ADD', id, kind: 'numericLabel', layer: 20, geom: [tx, L(y), v * 1000, d, pre, post], style: { color: NAVY, fontSize: [1, k.lab + 4] } });
     const x1 = k.fx(0.14), x2 = k.fx(0.86), ty = k.fy(0.12), by = k.fy(0.5), mx = (x1 + x2) / 2, ry = k.fy(0.62), sz = portrait ? 34 : 36, rows = (key, ts) => ts.map((t, i) => k.T(`${key}-${i}`, k.fx(0.08), ry + 40 + i * 52, t, sz, i === 2 ? GREEN : NAVY));
-    return { meta: { id: 'example-ohms-law', title: 'Ohm’s law', subject: 'Physics', chapter: 'Electricity', classLevel: 10, objective: 'See that current is proportional to voltage at fixed resistance' },
+    return { simulations: interactive ? [{ id: 'ohm-live', templateId: 5, description: 'Current for a chosen voltage at 2 ohms', variables: [[0, 'Voltage (V)', 2000, 12000, 1000, 6000]], bindings: [['knob', 1, [2, M(tx), [4, M(per), [3, V, M(2)]]]], ['i-bar', 8, [4, M(bar), V]], ['v-live', 13, V], ['i-live', 13, [5, V, M(2)]]] }] : [],
+      meta: { id: 'example-ohms-law', title: 'Ohm’s law', subject: 'Physics', chapter: 'Electricity', classLevel: 10, objective: 'See that current is proportional to voltage at fixed resistance' },
       scenes: [{ id: 'ohm', title: 'Ohm’s law', beats: [
         { id: 'intro', mode: 'coach', cue: 'Ohm’s law links voltage, current and resistance in a simple circuit. Let us build one.', events: [] },
         { id: 'circuit', mode: 'observe', pose: 'pointing', focus: ['res'], events: [k.line('w-tl', x1, ty, mx - 60, ty), k.line('w-tr', mx + 60, ty, x2, ty), k.line('w-r', x2, ty, x2, by), k.line('w-b', x1, by, x2, by), k.line('w-lt', x1, ty, x1, (ty + by) / 2 - 36), k.line('w-lb', x1, (ty + by) / 2 + 36, x1, by),
@@ -109,7 +120,9 @@ const BUILDERS = {
         { id: 'case1', mode: 'board', pose: 'pointing', focus: ['c1-2'], reading: ['c1-0', 'c1-1', 'c1-2'], events: rows('c1', ['V = 6 V', 'R = 2 Ω', 'I = 6 ÷ 2 = 3 A']) },
         { id: 'double', mode: 'coach', pose: 'thinking', cue: 'Now double the voltage and keep the resistance the same.', events: [] },
         { id: 'case2', mode: 'board', focus: ['c2-2'], reading: ['c2-0', 'c2-1', 'c2-2'], events: rows('c2', ['V = 12 V', 'R = 2 Ω', 'I = 12 ÷ 2 = 6 A']) },
-        { id: 'conclude', mode: 'coach', pose: 'celebrating', cue: 'The current doubled from 3 amperes to 6 amperes. So with a fixed resistance, the current is proportional to the voltage.', events: [] },
+        ...when(interactive, { id: 'try', mode: 'observe', pose: 'questioning', context: ['v-live', 'i-live'], events: [live('v-live', ry + 34, 6, 0, 'V = ', ' V'), k.line('track', tx, ry + 74, tx + tw, ry + 74, INK, 6), { ...k.circle('knob', tx + 4 * per, ry + 74, 20, BLUE, NAVY), layer: 8 }, live('i-live', ry + 134, 3, 1, 'I = ', ' A'), k.rect('i-bar', tx, ry + 152, 6 * bar, 28, GREEN, GREEN, 1, 0),
+          { op: 'SIM_START', sim: 'ohm-live', policy: 2 }, act({ mode: 8, object: 'knob', target: 'ohm-live', flags: 3, bounds: [tx, ry + 34, tx + tw, ry + 114], prompt: 'Drag the knob to change the voltage. What happens to the current?', success: 'The current follows the voltage: it is always half of it here.', retry: 'Drag the round knob left or right.' })] }),
+        { id: 'conclude', mode: 'coach', pose: 'celebrating', cue: 'The current doubled from 3 amperes to 6 amperes. So with a fixed resistance, the current is proportional to the voltage.', events: interactive ? [{ op: 'SIM_END', sim: 'ohm-live', reset: false }] : [] },
       ] }] };
   },
   story: (k) => {
@@ -117,11 +130,11 @@ const BUILDERS = {
     return { meta: { id: 'example-water-cycle-story', title: 'Asha and the puddle', subject: 'Science', chapter: 'Water cycle', objective: 'Describe evaporation, condensation and precipitation' },
       scenes: [{ id: 'story', title: 'Asha and the puddle', beats: [
         { id: 'puddle', mode: 'coach', cue: 'Meet Asha. After the rain, a puddle sits in the sunshine near her school.', events: [k.circle('sun', sx, sy, 46, '#F5C65A', '#D9A33D'), k.ellipse('pud', px, py, 110, 20, '#BFE3F8', BLUE)] },
-        { id: 'vapour', mode: 'coach', pose: 'pointing', cue: 'Hours later the puddle is smaller. The Sun’s heat turned some water into invisible vapour that rose into the air.', focus: ['vap'], events: [k.arrow('vap', px, py - 30, px, k.fy(0.42))] },
+        { id: 'vapour', mode: 'coach', pose: 'pointing', cue: 'Hours later the puddle is smaller. The Sun’s heat turned some water into invisible vapour that rose into the air.', focus: ['vap'], events: [{ op: 'MORPH', id: 'pud', geom: [px, py, 60, 12], duration: 25, easing: 3 }, k.arrow('vap', px, py - 30, px, k.fy(0.42))] },
         { id: 'evap', mode: 'board', pose: 'pointing', reading: ['evap-t'], focus: ['vap'], events: [k.T('evap-t', px + 20, k.fy(0.6), 'Evaporation', k.lab + 6, BLUE)] },
         { id: 'cloud', mode: 'coach', cue: 'High in the cold air the vapour cooled and gathered into a cloud.', events: [k.ellipse('cl1', cxx, cyy, 90, 38, '#EEF4FA', BLUE), k.ellipse('cl2', cxx + 70, cyy + 12, 66, 30, '#EEF4FA', BLUE)] },
         { id: 'cond', mode: 'board', reading: ['cond-t'], focus: ['cl1'], events: [k.T('cond-t', cxx, cyy + 78, 'Condensation', k.lab + 6, BLUE, 1)] },
-        { id: 'rain', mode: 'coach', cue: 'When the cloud became heavy, the water fell as rain and filled the puddle again.', events: [k.arrow('rn1', cxx - 30, cyy + 50, cxx - 30, k.fy(0.78), BLUE, 4), k.arrow('rn2', cxx + 40, cyy + 50, cxx + 40, k.fy(0.78), BLUE, 4)] },
+        { id: 'rain', mode: 'coach', cue: 'When the cloud became heavy, the water fell as rain and filled the puddle again.', events: [{ op: 'MORPH', id: 'pud', geom: [px, py, 110, 20], duration: 25, easing: 3 }, k.arrow('rn1', cxx - 30, cyy + 50, cxx - 30, k.fy(0.78), BLUE, 4), k.arrow('rn2', cxx + 40, cyy + 50, cxx + 40, k.fy(0.78), BLUE, 4)] },
         { id: 'prec', mode: 'board', reading: ['prec-t'], events: [k.T('prec-t', cxx, k.fy(0.62), 'Precipitation', k.lab + 6, BLUE, 1)] },
         { id: 'cycle', mode: 'coach', pose: 'celebrating', cue: 'The same water moves in a cycle: evaporation, condensation and precipitation. That is the water cycle.', events: [] },
       ] }] };
@@ -143,20 +156,22 @@ const BUILDERS = {
       { id: 'check', mode: 'board', pose: 'celebrating', reading: ['ck-0'], context: ['g-2'], events: [k.T('ck-0', k.fx(0.1), k.fy(0.84), 'Check: 50 × 3 = 150 km', k.lab + 8, GREEN)] },
       { id: 'sum', mode: 'coach', cue: 'To find speed, divide the distance by the time. To check it, multiply the speed by the time.', events: [] },
     ] }] }),
-  chapter: (k) => ({ meta: { id: 'example-linear-section', title: 'Linear equations: one section', subject: 'Mathematics', chapter: 'Linear equations', objective: 'Solve x + 5 = 9 by doing the same to both sides' },
+  chapter: (k, c, portrait, interactive) => { const nx = (v) => L(c.x + c.w * (0.1 + 0.08 * v)), ny = k.fy(0.86), end = (id, v) => k.T(id, nx(v), ny + 48, String(v), k.lab, INK, 1); return { meta: { id: 'example-linear-section', title: 'Linear equations: one section', subject: 'Mathematics', chapter: 'Linear equations', objective: 'Solve x + 5 = 9 by doing the same to both sides' },
     scenes: [{ id: 'section', title: 'Solving x + 5 = 9', beats: [
       { id: 'goal', mode: 'coach', cue: 'Which number plus 5 makes 9? By the end you will be able to find it and prove that it is right.', events: [] },
-      { id: 'goal-t', mode: 'board', reading: ['gl-0', 'gl-1'], events: k.row('gl', k.fy(0.15), ['Goal:', 'find x']) },
-      { id: 'rule', mode: 'coach', cue: 'Whatever we do to one side of an equation, we must do to the other side.', events: [] },
-      { id: 'step', mode: 'board', reading: ['s-0', 's-1', 's-2'], events: k.row('s', k.fy(0.4), ['x', '+ 5', '= 9']) },
-      { id: 'result', mode: 'board', pose: 'pointing', reading: ['r-0', 'r-1', 'r-2'], focus: ['r-0'], events: k.row('r', k.fy(0.65), ['x', '= 9 − 5', '= 4'], GREEN) },
+      { id: 'goal-t', mode: 'board', reading: ['gl-0', 'gl-1', 'n-0', 'n-9'], events: [k.line('axis', nx(0), ny, nx(10), ny), ...[3, 4, 5].map((v) => ({ ...k.circle(`at-${v}`, nx(v), ny, 13, '#FFFFFF'), layer: 7 })), { ...k.circle('dot', nx(9), ny, 13, RED, RED), layer: 8 }, ...k.row('gl', k.fy(0.15), ['Goal:', 'find x']), end('n-0', 0), end('n-9', 9)] },
+      ...when(interactive, { id: 'try', mode: 'observe', pose: 'questioning', context: ['n-0', 'n-9'], events: [act({ mode: 3, object: 'dot', target: 'at-4', snap: 30, prompt: 'The red dot is at 9. Drag it 5 steps back.', success: 'Yes. Five steps back from 9 is 4.', retry: 'Not there. Count five steps to the left of 9.' })] }),
+      { id: 'rule', mode: 'coach', cue: 'Whatever we do to one side of an equation, we must do to the other side. Taking away 5 moves the dot five steps back.', context: ['n-0', 'n-9'], events: [] },
+      { id: 'back', mode: 'observe', context: ['n-0', 'n-9'], events: [{ op: 'ANIMATE', id: 'dot', property: 1, to: [nx(4) - nx(9), 0], duration: 25, easing: 3 }] },
+      { id: 'step', mode: 'board', reading: ['s-0', 's-1', 's-2'], events: k.row('s', k.fy(0.36), ['x', '+ 5', '= 9']) },
+      { id: 'result', mode: 'board', pose: 'pointing', reading: ['r-0', 'r-1', 'r-2'], focus: ['r-0'], events: k.row('r', k.fy(0.58), ['x', '= 9 − 5', '= 4'], GREEN) },
       { id: 'recap', mode: 'coach', pose: 'thinking', cue: 'So subtracting 5 from both sides gives x equals 4. We have a value, but we have not yet shown that it is right.', context: ['r-0', 'r-1', 'r-2'], events: [] },
     ] }, { id: 'check', title: 'Checking x = 4', beats: [
       { id: 'carried', mode: 'board', reading: ['c-0', 'c-1'], events: k.row('c', k.fy(0.2), ['x', '= 4'], GREEN) },
       { id: 'why', mode: 'coach', pose: 'pointing', cue: 'We found x equals 4 by moving numbers. To be sure, put 4 back into the equation we started with.', context: ['c-0', 'c-1'], focus: ['c-1'], events: [] },
       { id: 'test', mode: 'board', reading: ['t-0', 't-1', 't-2'], context: ['c-0', 'c-1'], events: k.row('t', k.fy(0.5), ['4', '+ 5', '= 9'], GREEN) },
       { id: 'answer', mode: 'coach', pose: 'celebrating', cue: 'Four plus five is nine, so the equation is true. You can now solve an equation like this one and prove your answer.', context: ['c-0', 'c-1', 't-0', 't-1', 't-2'], events: [] },
-    ] }] }),
+    ] }] }; },
 };
 
 /**
@@ -182,7 +197,7 @@ export function scenarioExample({ content, view, portrait, requestId = 'rq-scena
 }
 
 /** The compact example envelope for one format, laid out in `content` (the real teaching canvas of the request). */
-export function buildExample(format, { content, view, portrait, requestId = 'rq-example' }) {
-  const k = kit(content, portrait), make = BUILDERS[format] ?? BUILDERS.concept, spec = make(k, content, portrait);
-  return envelope({ requestId, view, meta: spec.meta, scenes: spec.scenes, questions: spec.questions });
+export function buildExample(format, { content, view, portrait, requestId = 'rq-example', interactive = false }) {
+  const k = kit(content, portrait), make = BUILDERS[format] ?? BUILDERS.concept, spec = make(k, content, portrait, interactive);
+  return envelope({ requestId, view, meta: spec.meta, scenes: spec.scenes, questions: spec.questions, simulations: spec.simulations });
 }

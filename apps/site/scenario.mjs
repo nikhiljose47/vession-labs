@@ -52,9 +52,9 @@ export function eligibleAnchors(made) {
 const INSTRUCTIONS = [
   'The accepted main teaching lesson is immutable data. Create short optional visual scenarios that deepen a specific existing teaching step. The student chooses whether to open a scenario; the main explanation must still make sense without it.',
   'Anchor each example to an exact supplied scene index and beat ID. Use class-appropriate representations: familiar objects for young students, accurate graphs and mathematical reasoning for advanced mathematics, scientific demonstrations for science, technical applications for engineering when they can be drawn.',
-  'Preserve the exact facts, values, formulas and units of the main lesson. Do not re-solve the entire question unless the example needs it. Demonstrate why the step works with animated native objects, progressive reveals and one readable group at a time.',
+  'Preserve the exact facts, values, formulas and units of the main lesson. Do not solve the question of the main lesson again; a related or real-world problem is a different question, answered completely, with every number checked. Demonstrate why the step works with animated native objects, progressive reveals and one readable group at a time.',
   'Give complete explanations, not duplicate captions or generic illustrations. Use only the capabilities listed as IMPLEMENTED. Do not request a nested branch, a blocking question, an external URL, SVG source, a title or teacher drawing, or a NARRATE event: Vession supplies those.',
-  `Return a small number of genuinely helpful scenarios (usually 1 to 3, at most ${MAX_SCENARIOS}; not one for every step), at most one per beat. Each scenario is ONE scene that lasts at most ${fmt(MAX_BRANCH_TICKS)}; if an idea needs more, offer it at separate steps or report the limitation. If no useful scenario can be drawn, return an empty "scenarios" list and say why in "unavailable".`,
+  `Return a small number of genuinely helpful scenarios (usually 2 to 4, at most ${MAX_SCENARIOS}; not one for every step), spread over the lesson, at most one per beat. Each scenario is ONE scene that lasts at most ${fmt(MAX_BRANCH_TICKS)}; if an idea needs more, offer it at separate steps or report the limitation. If no useful scenario can be drawn, return an empty "scenarios" list and say why in "unavailable".`,
   'Reply exactly in the supplied JSON shape, with no prose and no code fence.',
 ];
 
@@ -67,7 +67,7 @@ export function scenarioBrief({ made, settings, kind = 'auto', baseRequestId, ba
   const anchorText = anchors.length
     ? anchors.map((a) => `Scene ${a.sceneIndex} "${a.title}" (id ${a.sceneId}):\n${a.beats.map((b) => `  - beatId "${b.beatId}" (${b.mode}): ${b.text || '(diagram only)'}`).join('\n')}`).join('\n')
     : '(none)';
-  const kindText = k ? `REQUESTED KIND: ${k.name} ("kind": "${k.id}"): ${k.note}.` : `REQUESTED KIND: automatic. Choose the best of ${SCENARIO_KINDS.map((x) => `"${x.id}"`).join(', ')} for this audience and step.`;
+  const kindText = k ? `REQUESTED KIND: ${k.name} ("kind": "${k.id}"): ${k.note}.` : `REQUESTED KIND: automatic. Give at least one "related-problem" and one "real-world" problem where the lesson allows it, each beside the step it practises, so that the learner can switch to another level and come back. Otherwise choose the best of ${SCENARIO_KINDS.map((x) => `"${x.id}"`).join(', ')} for this audience and step.`;
   const plan = [
     ...INSTRUCTIONS,
     kindText,

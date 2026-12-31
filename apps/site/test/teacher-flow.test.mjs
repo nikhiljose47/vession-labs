@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { checkTeachingRequest } from '../teaching-request.mjs';
 import { resolveTeaching } from '../teaching-policy.mjs';
 import {
-  applyLegacyParams, applyPrefs, audienceOfDraft, checkDraft, checkStep, createFlowStore, drawingLabel, emptyDraft, firstIncomplete, prefsOfDraft, readRoute,
+  applyLegacyParams, applyPrefs, audienceOfDraft, checkDraft, checkStep, createFlowStore, drawingLabel, emptyDraft, firstIncomplete, notesPrompt, prefsOfDraft, readRoute,
   sanitizeDraft, sanitizePrefs, settingsRows, toRequest,
 } from '../teacher-flow.mjs';
 
@@ -36,7 +36,7 @@ describe('checks', () => {
     expect(checkStep(emptyDraft(), 'type')).toHaveLength(1);
     expect(checkStep(eye({ subject: '' }), 'content').map((e) => e.field)).toEqual(['subject']);
     expect(checkStep(eye({ content: '  ' }), 'content')[0].message).toBe('Paste or type the question.');
-    expect(checkStep(eye({ card: 'chapter', content: '' }), 'content')[0].message).toMatch(/material or topic/);
+    expect(checkStep(eye({ card: 'chapter', content: '' }), 'content')[0].message).toMatch(/notes for the lesson/);
     const long = eye({ content: 'x'.repeat(20001) });
     expect(checkStep(long, 'content')[0].message).toMatch(/Split it/);
     expect(long.content).toHaveLength(20001);
@@ -110,6 +110,15 @@ describe('old V3 addresses', () => {
     const out = applyLegacyParams(d, params('card=problem&goal=method&keep=1')).draft;
     expect(out.content).toBe(d.content); expect(out.subject).toBe('Physics'); expect(out.card).toBe('problem');
     expect(applyLegacyParams(emptyDraft(), params('card=bogus')).draft.card).toBeNull();
+  });
+});
+
+describe('prompt for better notes', () => {
+  it('states only what the teacher entered, follows the bar, and always asks for short plain text', () => {
+    const d = eye({ card: 'concept', content: '', chapter: 'Eye', division: 'Defects' }), a = notesPrompt(d, { length: '5 to 8' });
+    expect(a).toMatch(/Chapter: Eye/); expect(a).not.toMatch(/Book or board|NCERT/); expect(a).toMatch(/at most 1000 words/); expect(a).toMatch(/never more than 8/); expect(a).toMatch(/1 or 2 quick questions/);
+    expect(notesPrompt({ ...d, interactive: false }, { book: 'NCERT' })).toMatch(/Book or board: NCERT[\s\S]*Do not add questions/);
+    const p = notesPrompt(eye()); expect(p).toMatch(/exact question, word for word/); expect(p).toContain(eye().content);
   });
 });
 

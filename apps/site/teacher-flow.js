@@ -3,7 +3,7 @@
 // the settings bar above those two pages and opens in the shared pop-up (studio-ui.js dialog). All state is in teacher-flow.mjs (pure, tested).
 // The kind of picture is not a choice in here: Native and 2.5D are chosen in the sidebar, 3D at the top right of the header.
 // Text enters the page only through textContent (ui.js h): nothing typed or uploaded is parsed as HTML.
-import { h, toast } from './ui.js';
+import { h, icon, toast } from './ui.js';
 import { currentKind } from './nav.js';
 import { dialog } from './studio-ui.js';
 import { characterChoices, requestIdOfResolved } from './teacher.mjs';
@@ -12,7 +12,7 @@ import { resolveTeaching } from './teaching-policy.mjs';
 import { LIMITS } from './teaching-request.mjs';
 import {
   AUDIENCE_KINDS, CARD_TEXT, ENGINEERING_CHOICES, OTHER_STAGES, PROFICIENCIES, applyLegacyParams, applyPrefs, audienceOfDraft, checkDraft, checkStep, createFlowStore, drawingLabel, prefsOfDraft,
-  readRoute, settingsRows, toRequest, topicOf,
+  NOTE_LENGTHS, PART_MAX, notesPrompt, readRoute, settingsRows, toRequest, topicOf,
 } from './teacher-flow.mjs';
 
 const ROUTE = '/create/explanation/teacher', WORK_KEY = 'vession-explain-draft';
@@ -79,7 +79,8 @@ let filling = false; // the bar fills in one by one only when a card was just pr
 /** What the policy chooses where the teacher has not. It depends on the audience and the choices, not on the material, so it is known before anything is typed. */
 const presentationOf = (d) => { const r = resolveTeaching(toRequest({ ...d, card: d.card ?? 'concept', subject: 'x', topic: 'x', content: 'x' }), flowCaps(d)); return r.ok ? r.resolved.presentation : null; };
 const PREF_KEYS = ['style', 'interactive', 'character', 'extras'];
-const TITLES = { card: 'What would you like to teach?', aud: 'Who is this for?', style: 'Choose a visual style', interactive: 'Student activities', character: 'Choose a visual tutor', extras: 'Extra examples', more: 'More options' };
+const TITLES = { card: 'What would you like to teach?', aud: 'Who is this for?', style: 'Choose a visual style', interactive: 'Student activities', character: 'Choose a visual tutor', extras: 'Related problems', more: 'More options' };
+const CARD_ICON = { concept: 'bulb', problem: 'pencil', chapter: 'book', practice: 'tick' };
 const cardOptions = () => Object.entries(CARD_TEXT).map(([value, t]) => ({ value, title: t.title, line: t.line }));
 
 /** Language, pace, detail, difficulty and marking guidance. */
@@ -95,8 +96,8 @@ function settingBody(key, c, step) {
   const now = c[key] ?? presentationOf(c)?.[key], onOff = (legend, yes, no) => radioCards({ name: `set-${key}`, legend, value: now === false ? 'no' : 'yes', onPick: (v) => { c[key] = v === 'yes'; }, options: [{ value: 'yes', title: 'On', line: yes }, { value: 'no', title: 'Off', line: no }] });
   if (key === 'card') return radioCards({ name: 'set-card', legend: 'Lesson', value: c.card, onPick: (v) => { c.card = v; }, options: cardOptions() });
   if (key === 'style') return radioCards({ name: 'set-style', legend: 'Style', value: now, onPick: (v) => { c.style = v; }, options: [{ value: 'whiteboard', title: 'Whiteboard', line: 'Black and white' }, { value: 'coloured', title: 'Coloured', line: 'Colour diagrams' }] });
-  if (key === 'interactive') return onOff('Activities', 'Questions and simple activities. A student may skip any of them.', 'Watch without questions. The answers are still taught on the board.');
-  if (key === 'extras') return onOff('Extra examples', 'After the main lesson you can add short real-world examples. You can skip that step.', 'The main lesson only. It is always complete by itself.');
+  if (key === 'interactive') return onOff('Activities', 'Questions, and steps where the student moves the drawing. A student may skip any of them.', 'Watch without questions. The answers are still taught on the board.');
+  if (key === 'extras') return onOff('Related problems', 'After the teaching video you can add related and real-world problems. The student opens one during the video and comes back. You can skip that step.', 'The main lesson only. It is always complete by itself.');
   if (key === 'character') return radioCards({ name: 'set-character', legend: 'Visual tutor', value: now, onPick: (v) => { c.character = v; }, options: [...roster().filter((x) => x.id !== 'none').map((x) => ({ value: x.id, title: x.label, lead: COACH_ART[x.id] ? characterPreview(x.id, x.label) : null })), { value: 'none', title: 'No tutor', line: 'The board teaches on its own' }] });
   const a = c.aud, more = h('div', {});
   const discipline = (label) => fieldRow('aud-disc', label, h('input', { id: 'aud-disc', class: 'tf-input', type: 'text', maxlength: '60', value: a.discipline, autocomplete: 'off', oninput: (e) => { a.discipline = e.target.value; } }));
@@ -143,7 +144,19 @@ export function settingsBar(d, { mine = lessonId(d), changed, info, material = n
   return bar;
 }
 
-/** A new lesson starts as School with the class and subject of the last one. A subject already there means the draft has begun, so nothing is changed. */
+/** The pop-up with a request for the teacher's own AI, which writes better notes for the text box. Vession sends nothing. */
+function notesDialog(d) {
+  const last = store.loadLast(), opt = { book: last.book, length: '5 to 8', presentation: presentationOf(d) }, out = h('textarea', { class: 'tf-input tf-area', id: 'notes-prompt', rows: '9', readonly: '' }), done = h('p', { class: 'tf-hint', role: 'status' });
+  const draw = () => { out.value = notesPrompt(d, opt); done.textContent = ''; };
+  const book = h('input', { id: 'notes-book', class: 'tf-input', type: 'text', maxlength: '60', value: opt.book, placeholder: 'For example NCERT', autocomplete: 'off', oninput: (e) => { opt.book = e.target.value; store.saveBook(opt.book.trim()); draw(); } });
+  const copy = async () => { try { await window.navigator.clipboard.writeText(out.value); done.textContent = 'Copied. Paste it into your AI chat, and add photos of the book pages there.'; } catch { out.focus(); out.select(); done.textContent = 'Press Ctrl+C to copy.'; } };
+  draw();
+  const dlg = dialog('Get better notes from your AI', h('div', { class: 'ts-form' }, h('ol', { class: 'ts-steps' }, ['Copy this prompt and paste it into the AI chat you use.', 'Add photos or text of the book pages there. The AI turns them into words.', 'Check its answer, copy it, and paste it into the notes here.'].map((text) => h('li', { text }))),
+    h('div', { class: 'tf-two' }, fieldRow('notes-book', 'Book or board (optional)', book), fieldRow('notes-length', 'Length to plan for', select('notes-length', NOTE_LENGTHS, opt.length, (v) => { opt.length = v; draw(); }))),
+    fieldRow('notes-prompt', 'Prompt', out), done, h('div', { class: 'tf-foot' }, h('button', { class: 'btn', type: 'button', onclick: () => dlg.close() }, 'Close'), h('button', { class: 'btn primary tf-next', type: 'button', onclick: copy }, 'Copy prompt'))));
+}
+
+/** A new lesson starts as School with the class and subject of the last one. The first time the subject is empty. A subject already there means the draft has begun, so nothing is changed. */
 function prefill(d) {
   if (d.subject.trim() || d.curriculum) return d;
   const last = store.loadLast(), kind = d.aud.kind ?? 'school';
@@ -174,8 +187,8 @@ export function viewTeacher({ go, announce }) {
       guard(mine, next, () => { d = next; save(); filling = true; go(href('content')); });
     };
     return h('div', { class: 'page' }, h('div', { class: 'wrap tf-wrap tf-home' }, h('h1', { class: 'tf-h1', text: TITLES.card }),
-      h('div', { class: 'tf-start' }, cardOptions().map((o) => h('button', { class: 'tf-big', type: 'button', 'data-card': o.value, onclick: () => start(o.value) }, h('strong', { text: o.title }), h('span', { text: o.line })))),
-      d.content.trim() ? h('div', { class: 'tf-resume', style: 'margin-top:20px' }, h('p', { text: `You have a draft: ${topicOf(d)}.` }), h('div', { class: 'tf-row' }, h('a', { class: 'btn sm', href: href('content'), text: 'Continue the draft' }),
+      h('div', { class: 'tf-start' }, cardOptions().map((o) => h('button', { class: 'tf-big', type: 'button', 'data-card': o.value, onclick: () => start(o.value) }, icon(CARD_ICON[o.value]), h('strong', { text: o.title }), h('span', { text: o.line })))),
+      d.content.trim() ? h('div', { class: 'tf-resume', style: 'margin:18px 0 0' }, h('p', { text: `You have a draft: ${topicOf(d)}.` }), h('div', { class: 'tf-row' }, h('a', { class: 'btn sm', href: href('content'), text: 'Continue the draft' }),
         h('button', { class: 'btn sm quiet', type: 'button', onclick: () => { store.clearDraft(); go(ROUTE); } }, 'Start again'))) : null, saveNote));
   }
 
@@ -205,17 +218,16 @@ export function viewTeacher({ go, announce }) {
     return true;
   };
   const subject = h('input', { id: 'subject', class: 'tf-input', type: 'text', maxlength: String(LIMITS.subject), value: d.subject, list: 'subject-list', autocomplete: 'off' });
-  subject.addEventListener('input', () => { d.subject = subject.value; save(); });
+  subject.addEventListener('input', () => { d.subject = subject.value; save(); gate(); });
   const subjects = h('datalist', { id: 'subject-list' }, ['Mathematics', 'Physics', 'Chemistry', 'Biology', 'Science', 'Computer science', 'Mechanics', 'Electrical circuits', 'Strength of materials'].map((s) => h('option', { value: s })));
-  const topic = h('input', { id: 'topic', class: 'tf-input', type: 'text', maxlength: String(LIMITS.topic), value: d.topic || (d.content.trim() ? topicOf(d) : ''), placeholder: 'Fills in from your text', autocomplete: 'off' });
-  topic.addEventListener('input', () => { d.topic = topic.value; save(); });
+  const part = (key, example) => h('input', { id: key, class: 'tf-input', type: 'text', maxlength: String(PART_MAX), value: d[key], placeholder: example, autocomplete: 'off', oninput: (e) => { d[key] = e.target.value; save(); } });
+  const chapter = part('chapter', 'Name or number'), division = part('division', 'Part of the chapter');
   const content = h('textarea', { id: 'content', class: 'tf-input tf-area', rows: '8', 'aria-describedby': 'content-count',
-    placeholder: problem ? 'Paste or type the question here…' : 'Paste or type the topic or teaching material here…' });
+    placeholder: problem ? 'Paste or type the question here…' : 'Paste or type your notes here, or use “Get a prompt for better notes”.' });
   content.value = d.content;
   const count = h('p', { class: 'tf-hint', id: 'content-count', 'aria-live': 'off' }); // shown only near the limit
-  const refill = () => { if (!d.topic.trim()) topic.value = d.content.trim() ? topicOf(d) : ''; }; // until the teacher writes a name
   const recount = () => { count.hidden = content.value.length < LIMITS.content * 0.8; count.textContent = `${content.value.length.toLocaleString('en-IN')} of ${LIMITS.content.toLocaleString('en-IN')} characters. It is kept exactly as written; nothing is shortened.`; };
-  content.addEventListener('input', () => { d.content = content.value; refill(); recount(); save(); });
+  content.addEventListener('input', () => { d.content = content.value; recount(); save(); });
   recount();
 
   // text upload: only plain text is really supported. Scanned pictures and PDFs are not read; we say so instead of pretending.
@@ -233,23 +245,31 @@ export function viewTeacher({ go, announce }) {
     if (text.includes('\u0000')) { fail('That does not look like a text file. Type or paste the text instead.'); return; }
     if (text.length > LIMITS.content) { fail(`That text has ${text.length.toLocaleString('en-IN')} characters; the limit is ${LIMITS.content.toLocaleString('en-IN')}. Nothing was loaded.`); return; }
     preview.replaceChildren(h('p', { class: 'tf-label', text: `${f.name.slice(0, 60)}: ${text.length.toLocaleString('en-IN')} characters` }), h('pre', { class: 'tf-pre', tabindex: '0', 'aria-label': 'Start of the file', text: text.slice(0, 600) + (text.length > 600 ? '\n…' : '') }),
-      h('div', { class: 'tf-row' }, h('button', { class: 'btn sm primary', type: 'button', onclick: () => { content.value = content.value.trim() ? `${content.value}\n\n${text}` : text; if (content.value.length > LIMITS.content) { content.value = d.content; fail('Adding this would pass the length limit. Nothing was changed.'); return; } d.content = content.value; refill(); recount(); save(); preview.hidden = true; toast('Text added'); } }, 'Use this text'),
+      h('div', { class: 'tf-row' }, h('button', { class: 'btn sm primary', type: 'button', onclick: () => { content.value = content.value.trim() ? `${content.value}\n\n${text}` : text; if (content.value.length > LIMITS.content) { content.value = d.content; fail('Adding this would pass the length limit. Nothing was changed.'); return; } d.content = content.value; recount(); save(); preview.hidden = true; toast('Text added'); } }, 'Use this text'),
         h('button', { class: 'btn sm', type: 'button', onclick: () => { preview.hidden = true; } }, 'Discard')));
   });
   const barHost = h('div', {}), drawBar = () => barHost.replaceChildren(settingsBar(d, { mine, changed: () => go(href('content'), { replace: true }), info: { step: 2, lines: [
-    'Check the class and the subject, then type or paste your question or text. The topic name fills in from it, and you can change it.',
+    'Fill in the class and the subject first: the rest opens after that. The chapter and the division (the part of the chapter) name the lesson.', 'Then paste your notes. “Get a prompt for better notes” gives you a request for your own AI, which turns book pages into good notes for the video.',
     `The text is kept exactly as you write it, up to ${LIMITS.content.toLocaleString('en-IN')} characters. You can upload a text file (.txt or .md). Pictures and PDFs are not read: paste the text.`,
     'The lesson uses only what you give here. Vession adds no outside references.', 'Press any item in the bar to change it. Native, 2.5D and 3D are chosen outside the lesson: at the top left, and at the top right.'] } }));
-  drawBar();
-  const school = d.aud.kind === 'school' ? fieldRow('aud-class', 'Class', select('aud-class', Array.from({ length: 12 }, (_, i) => [i + 1, `Class ${i + 1}`]), d.aud.class, (v) => { d.aud.class = Number(v); save(); drawBar(); })) : null; // the class can change the recommended tutor
+  const drawAll = () => { drawBar(); gate(); };
+  const school = d.aud.kind === 'school' ? fieldRow('aud-class', 'Class', select('aud-class', Array.from({ length: 12 }, (_, i) => [i + 1, `Class ${i + 1}`]), d.aud.class, (v) => { d.aud.class = Number(v); save(); drawAll(); })) : null; // the class can change the recommended tutor
+  const upload = h('button', { class: 'btn', type: 'button', onclick: () => fileIn.click() }, 'Upload a text file'), hint = h('button', { class: 'btn sm', type: 'button', id: 'notes-help', 'aria-haspopup': 'dialog', onclick: () => notesDialog(d) }, 'Get a prompt for better notes');
   const next = () => {
     if (showErrors(checkStep(d, 'content'))) return;
     const c = checkDraft(d);
     if (!c.ok) { showErrors(c.errors.map((message) => ({ field: 'content', message }))); return; }
     guard(mine, d, () => { save(); store.saveLast(d); go(GENERATE_ROUTE); }, () => { store.saveDraft(JSON.parse(before)); go(GENERATE_ROUTE); });
   };
+  const nextBtn = h('button', { class: 'btn primary tf-next', type: 'button', onclick: next }, 'Next');
+  // Class and subject come first: until they are there, only they, the lesson type and the learners can be used.
+  const gate = () => {
+    const off = !d.subject.trim() || !audienceOfDraft(d), why = d.subject.trim() ? 'Complete the details of the learners first' : 'Fill in the class and the subject first';
+    for (const el of [chapter, division, content, upload, hint, nextBtn, ...barHost.querySelectorAll('.tf-bar button:not(#card, #aud, #step-info)')]) { el.disabled = off; el.title = off ? why : ''; }
+  };
+  drawAll();
   return h('div', { class: 'page' }, h('div', { class: 'wrap tf-wrap' }, barHost, notice ? h('p', { class: 'note warn', role: 'status', text: notice }) : null, h('h1', { class: 'sr', text: title }), errBox,
-    h('div', { class: `tf-line3${school ? '' : ' two'}` }, school, fieldRow('subject', 'Subject', subject), fieldRow('topic', 'Topic', topic)), subjects,
-    fieldRow('content', problem ? 'Question' : 'Teaching material', content), count, preview,
-    h('div', { class: 'tf-foot' }, h('div', { class: 'row' }, h('a', { class: 'btn', href: href('type'), text: 'Back' }), fileIn, h('button', { class: 'btn', type: 'button', onclick: () => fileIn.click() }, 'Upload a text file')), h('button', { class: 'btn primary tf-next', type: 'button', onclick: next }, 'Next')), saveNote));
+    h('div', { class: `tf-line3${school ? '' : ' two'}` }, school, fieldRow('subject', 'Subject', subject), fieldRow('chapter', 'Chapter', chapter), fieldRow('division', 'Division', division)), subjects,
+    h('div', { class: 'tf-field' }, h('div', { class: 'tf-labelrow' }, h('label', { for: 'content', class: 'tf-label', text: problem ? 'Question and notes' : 'Lesson notes' }), hint), content), count, preview,
+    h('div', { class: 'tf-foot' }, h('div', { class: 'row' }, h('a', { class: 'btn', href: href('type'), text: 'Back' }), fileIn, upload), nextBtn), saveNote));
 }

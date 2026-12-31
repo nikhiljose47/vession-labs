@@ -29,6 +29,10 @@ export function svg(markup, attrs = {}) {
 
 const p = (d) => ['path', { d }]; const c = (cx, cy, r) => ['circle', { cx, cy, r }]; const r = (x, y, w, hh, rx = 0) => ['rect', { x, y, width: w, height: hh, rx }];
 export const ICONS = {
+  bulb: [p('M24 44c0-6-8-9-8-20a16 16 0 0 1 32 0c0 11-8 14-8 20z'), p('M25 50h14M28 56h8')],
+  pencil: [p('M12 52l4-14 28-28 10 10-28 28zM38 16l10 10')],
+  book: [p('M32 16c-6-5-14-6-22-5v38c8-1 16 0 22 5 6-5 14-6 22-5V11c-8-1-16 0-22 5zM32 16v38')],
+  tick: [r(10, 10, 44, 44, 5), p('M20 33l9 9 16-19')],
   inbox: [p('M32 8v28M22 26l10 10 10-10'), p('M10 38v14h44V38')],
   share: [p('M32 36V8M22 18L32 8l10 10'), p('M10 38v14h44V38')],
   voice: [r(25, 8, 14, 28, 7), p('M16 30a16 16 0 0 0 32 0M32 46v10M23 56h18')],

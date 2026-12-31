@@ -15,7 +15,7 @@ import { baseDigestOf, eligibleAnchors, mergeScenarios, scenarioBrief, scenarioR
 import { makeZip } from './zip.mjs';
 import { videoDialog } from './studio-ui.js';
 import { COACH_ART } from './coach-art.mjs';
-import { FLOW_VERSION } from './coach-flow.mjs';
+import { FLOW_VERSION, factsText, improveRequest, lessonFacts } from './coach-flow.mjs';
 import { MAX_MINUTES, MINUTE_CHOICES } from './coach-timing.mjs';
 import { resolveTeaching } from './teaching-policy.mjs';
 import { lowerOfferReply } from './teacher.mjs';
@@ -70,6 +70,9 @@ function characterPreview(who, label) {
   }
   return root;
 }
+
+/** The two inputs of the lesson page (ADR 0157): the teaching video, then problems that open inside it. */
+const FIRST_INPUT = '1. The teaching video', SECOND_INPUT = '2. Related and real-world problems (you can skip this)';
 
 const savedDraft = () => { try { const v = JSON.parse(store?.getItem(KEY) ?? 'null'); return v && typeof v === 'object' ? v : null; } catch { return null; } };
 export function viewExplain({ announce, go }) {
@@ -166,7 +169,7 @@ export function viewExplain({ announce, go }) {
 
   const step2 = h('div', { hidden: '' });
   const syncGate = () => { step2.hidden = !briefEl.value.trim(); };
-  const invalidate = () => { gen++; current = null; main = null; stopPlayer(); result.replaceChildren(); enhanceBox.replaceChildren(); };
+  const invalidate = () => { gen++; current = null; main = null; stopPlayer(); result.replaceChildren(); renderEnhance(); };
   [briefEl, audience, minutes].forEach((el) => el.addEventListener('input', () => { d.brief = briefEl.value; d.audience = audience.value; d.minutes = Number(minutes.value); changed(); syncGate(); }));
 
   const photoReady = () => d.character !== 'photo' || (d.photo && d.consent);
@@ -190,7 +193,7 @@ export function viewExplain({ announce, go }) {
     working = true; promptNote.textContent = 'Preparing…';
     try {
       const r = await buildPrompt(); if (!r) return;
-      promptOut.value = r.text; reply.value = ''; d.reply = ''; d.copied = true; save(); status.replaceChildren(); result.replaceChildren(); enhanceBox.replaceChildren(); stopPlayer(); main = null;
+      promptOut.value = r.text; reply.value = ''; d.reply = ''; d.copied = true; save(); status.replaceChildren(); result.replaceChildren(); stopPlayer(); main = null; renderEnhance();
       const copied = await copy(r.text, 'Instructions copied');
       promptOut.hidden = copied;
       promptNote.textContent = (copied ? 'Copied. Paste into your AI, then bring its whole reply back below.' : 'Copy these instructions into your AI, then bring its whole reply back below.')
@@ -232,8 +235,17 @@ export function viewExplain({ announce, go }) {
       main = madeOk ? { out, made: madeOk, s, digest: baseDigestOf(s.requestId, madeOk.lesson), hash } : null;
       await playPreview(out, hash, mine);
       if (v4 && hadExamples) status.append(bar('The optional examples made for the earlier main lesson are out of date, so they were removed from this lesson. Ask for new examples below if you want them.', 'warn'));
+      if (madeOk) showFacts(madeOk, s);
       renderEnhance();
     } catch (e) { if (mine === gen) failed([`The lesson compiled but could not be played: ${e.message}`], repairRequest([e.message]), hadPrevious); return; }
+  };
+
+  /** Counted from the accepted lesson, never a score. The short request goes to the same AI chat, which still has the full instructions. */
+  const showFacts = (made, s) => {
+    const f = lessonFacts(made.lesson), ask = made.semantic ? null : improveRequest(f, { requestId: s.requestId, interactive: s.interactive ?? true });
+    status.append(bar(factsText(f)), ...(ask ? [h('details', { id: 'ex-improve' }, h('summary', { class: 'small', text: 'Make this video better: a short request for the same AI chat' }),
+      h('textarea', { rows: '5', readonly: '', 'aria-label': 'Improvement request', text: ask }),
+      h('div', { class: 'row' }, h('button', { class: 'btn sm primary', type: 'button', onclick: () => copy(ask, 'Improvement request copied') }, 'Copy improvement request'), h('span', { class: 'small', text: 'Paste the AI’s new reply above. This lesson stays until the new one is accepted.' })))] : []));
   };
 
   const failed = (errors, fix, kept = false) => {
@@ -298,11 +310,15 @@ export function viewExplain({ announce, go }) {
   // ---- optional scenarios (step 4, only when asked for on the brief page) --------------------------------------------------------------
   const renderEnhance = () => {
     enhanceBox.replaceChildren();
-    if (!format || !d.scenarios || !main) return;
+    if (!format || !d.scenarios) return;
+    if (!main) {
+      if (v4) enhanceBox.append(h('section', { 'aria-labelledby': 'ex4' }, h('h2', { id: 'ex4', style: 'margin:14px 0 6px', text: SECOND_INPUT }), h('p', { class: 'small', text: 'Opens when the teaching video above is accepted, because each problem belongs to one step of that video. You can skip it.' })));
+      return;
+    }
     const anchors = eligibleAnchors(main.made), steps = anchors.reduce((n, a) => n + a.beats.length, 0);
     const sPrompt = h('textarea', { rows: '5', readonly: '', hidden: '', 'aria-label': 'Instructions for the optional scenarios' });
     const sNote = h('p', { class: 'small', role: 'status', 'aria-live': 'polite' });
-    const sReply = h('textarea', { id: 'ex-sreply', rows: '5', placeholder: 'Paste the AI’s whole scenario reply here.' }); sReply.value = d.scenarioReply ?? '';
+    const sReply = h('textarea', { id: 'ex-sreply', rows: '5', placeholder: v4 ? 'Paste the AI’s whole second reply here.' : 'Paste the AI’s whole scenario reply here.' }); sReply.value = d.scenarioReply ?? '';
     const sStatus = h('div', { role: 'status', 'aria-live': 'polite' });
     const sFile = h('input', { type: 'file', accept: '.json,application/json,text/plain', hidden: '', 'aria-label': 'Upload the scenario reply as a JSON file' });
     const kind = d.scenarioKind;
@@ -314,7 +330,7 @@ export function viewExplain({ announce, go }) {
           : scenarioBrief({ made: main.made, settings: main.s, kind, baseRequestId: main.s.requestId, baseDigest: main.digest, audience: audience.value, topic: briefEl.value });
         const r = await api('/api/authoring-prompt', brief);
         sPrompt.value = r.text; const copied = await copy(r.text, 'Scenario instructions copied'); sPrompt.hidden = copied;
-        sNote.textContent = `${copied ? 'Copied.' : 'Copy these instructions.'} Paste them into the same AI chat, then bring its whole scenario reply back below. (${Math.round(r.bytes / 1024)} KB)`;
+        sNote.textContent = `${copied ? 'Copied.' : 'Copy these instructions.'} Paste them into the same AI chat, then bring its whole reply back below. (${Math.round(r.bytes / 1024)} KB)`;
       } catch (e) { sNote.textContent = `Could not prepare instructions: ${e.message}`; }
     };
     const acceptScenarios = async () => {
@@ -342,7 +358,7 @@ export function viewExplain({ announce, go }) {
       if (!out.ok) { refuse(out.errors, fixText(out.errors)); return; }
       out.coachNotes = main.out.coachNotes; out.coachInfo = main.out.coachInfo;
       try { await playPreview(out, await hex(out.bytes), mine, { offers: merged.offers }); } catch (e) { refuse([`The lesson compiled but could not be played: ${e.message}`], fixText([e.message])); return; }
-      enhanced = true;
+      enhanced = true; status.append(bar(factsText(lessonFacts(merged.lesson))));
       sStatus.replaceChildren(bar(`Added ${merged.offers.length} optional example${merged.offers.length === 1 ? '' : 's'}. Play the lesson: the button appears at the top right during the step.`, 'ok'),
         ...(merged.unavailable.length ? [list(merged.unavailable.map((u) => `Step ${u.anchor.beatId}: ${u.reason}`), 'Not offered')] : []));
     };
@@ -354,13 +370,13 @@ export function viewExplain({ announce, go }) {
       if (f.size > 8_000_000) { sStatus.replaceChildren(bar('That file is larger than 8 MB.', 'bad')); return; }
       try { sReply.value = await f.text(); d.scenarioReply = sReply.value; save(); await acceptScenarios(); } catch (e) { sStatus.replaceChildren(bar(`Could not read the file: ${e.message}`, 'bad')); }
     });
-    enhanceBox.append(h('section', { 'aria-labelledby': 'ex4' }, h('h2', { id: 'ex4', style: 'margin:14px 0 6px', text: v4 ? '3. Optional examples (not required)' : '4. Optional scenarios' }),
-      h('p', { class: 'small', text: 'The lesson above is complete on its own. Optional scenarios add a button during a step that opens a short example in the same player; the student can close it and carry on from the same moment.' }),
+    enhanceBox.append(h('section', { 'aria-labelledby': 'ex4' }, h('h2', { id: 'ex4', style: 'margin:14px 0 6px', text: v4 ? SECOND_INPUT : '4. Optional scenarios' }),
+      h('p', { class: 'small', text: v4 ? 'A second, separate reply from the same AI. A button appears during the step it belongs to: the student opens the problem, sees it solved, and goes back to the same moment. The teaching video is complete without it.' : 'The lesson above is complete on its own. Optional scenarios add a button during a step that opens a short example in the same player; the student can close it and carry on from the same moment.' }),
       steps === 0 ? bar('No step can host an example (each needs about 3 seconds without a question). Finish without examples.', 'warn')
-        : h('div', {}, h('div', { class: 'row', style: 'gap:8px;flex-wrap:wrap' }, h('button', { class: 'btn primary', type: 'button', onclick: prepareScenarios }, 'Prepare optional scenario instructions'),
-          h('button', { class: 'btn', type: 'button', onclick: () => { d.scenarios = false; save(); enhanceBox.replaceChildren(bar('Finished without examples. The main lesson above is the result.', 'ok')); } }, 'Finish without examples'), sNote), sPrompt,
-        h('div', { class: 'row', style: 'gap:8px;margin-top:8px' }, sFile, h('button', { class: 'btn sm primary', type: 'button', onclick: () => sFile.click() }, 'Upload scenario reply (.json)'), h('button', { class: 'btn sm quiet', type: 'button', onclick: acceptScenarios }, 'Check scenarios')),
-        h('label', { for: 'ex-sreply', class: 'small', text: 'The AI’s scenario reply (JSON)' }), sReply, sStatus)));
+        : h('div', {}, h('div', { class: 'row', style: 'gap:8px;flex-wrap:wrap' }, h('button', { class: 'btn primary', type: 'button', onclick: prepareScenarios }, v4 ? 'Copy instructions for the problems' : 'Prepare optional scenario instructions'),
+          h('button', { class: 'btn', type: 'button', onclick: () => { d.scenarios = false; save(); enhanceBox.replaceChildren(bar('Finished without examples. The main lesson above is the result.', 'ok')); } }, v4 ? 'Finish without problems' : 'Finish without examples'), sNote), sPrompt,
+        h('div', { class: 'row', style: 'gap:8px;margin-top:8px' }, sFile, h('button', { class: 'btn sm primary', type: 'button', onclick: () => sFile.click() }, v4 ? 'Upload second reply (.json)' : 'Upload scenario reply (.json)'), h('button', { class: 'btn sm quiet', type: 'button', onclick: acceptScenarios }, v4 ? 'Check now' : 'Check scenarios')),
+        h('label', { for: 'ex-sreply', class: 'small', text: v4 ? 'The AI’s second reply (JSON)' : 'The AI’s scenario reply (JSON)' }), sReply, sStatus)));
   };
 
   // Check automatically once the text looks like a finished reply. The server reads the lesson tolerantly (fences, wrapper, prose), so a
@@ -437,7 +453,7 @@ export function viewExplain({ announce, go }) {
   ] : [];
 
   step2.append(
-    h('section', { 'aria-labelledby': 'ex2' }, h('h2', { id: 'ex2', class: v4 && !lab ? 'sr' : null, style: 'margin:14px 0 6px', text: v4 ? '1. Create using your AI tool' : '2. Get the lesson from your AI' }),
+    h('section', { 'aria-labelledby': 'ex2' }, h('h2', { id: 'ex2', style: 'margin:14px 0 6px', text: v4 ? FIRST_INPUT : '2. Get the lesson from your AI' }),
       ...(lab ? [h('ol', { class: 'small tf-how' }, h('li', { text: 'Copy the instructions.' }), h('li', { text: 'Paste them into the AI tool you use, outside Vession.' }), h('li', { text: 'Bring its whole reply back here: paste it or upload the .json file. Vession then checks it and shows a preview.' })), h('p', { class: 'small', text: 'Vession does not write the lesson in this version. If the reply is accepted, it is your AI tool’s lesson that Vession checked.' })] : []),
       h('div', { class: 'row', style: 'gap:8px' }, h('button', { class: 'btn primary', type: 'button', onclick: prepare }, v4 ? 'Copy instructions' : format ? 'Prepare AI instructions' : 'Copy instructions'), promptNote), promptOut,
       h('div', { class: 'row', style: 'gap:8px;margin-top:8px' }, fileInput,
@@ -445,8 +461,8 @@ export function viewExplain({ announce, go }) {
         h('button', { class: 'btn sm', type: 'button', onclick: fromClipboard }, 'Paste from clipboard'),
         h('button', { class: 'btn sm quiet', type: 'button', onclick: accept }, 'Check now')),
       h('label', { for: 'ex-reply', class: 'small', text: 'The AI’s reply (JSON)' }), reply, status),
-    h('section', { 'aria-labelledby': 'ex3' }, h('h2', { id: 'ex3', class: v4 && !lab ? 'sr' : null, style: 'margin:14px 0 6px', text: v4 ? '2. Your main lesson' : '3. Preview' }), result), enhanceBox);
-  syncGate();
+    h('section', { 'aria-labelledby': 'ex3' }, h('h2', { id: 'ex3', class: v4 && !lab ? 'sr' : null, style: 'margin:14px 0 6px', text: v4 ? 'Your main lesson' : '3. Preview' }), result), enhanceBox);
+  syncGate(); if (v4) renderEnhance();
   if (v4 && resumed && d.reply?.trim()) setTimeout(accept, 0);
 
   return h('div', { class: 'page' }, h('div', { class: v4 && !lab ? 'wrap tf-wrap' : 'wrap', style: v4 && !lab ? null : 'max-width:820px' },

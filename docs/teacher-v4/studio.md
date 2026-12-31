@@ -7,11 +7,12 @@ Files: `apps/site/teacher-flow.mjs` (pure state), `apps/site/teacher-flow.js` (p
 | Address | Page |
 |---|---|
 | `/create/explanation/teacher` | Home: four large cards. One press goes on. No Back, no settings |
-| `/create/explanation/teacher?step=content` | The material: class, subject and topic in one prefilled row, then the exact question or text, under the settings bar |
-| `/create/explanation?teacher=4` | The lesson workspace, under the same settings bar: copy instructions, bring the reply back, preview, optional examples, downloads |
+| `/create/explanation/teacher?step=content` | The material: class, subject, chapter and division in one row, then the lesson notes or the exact question, under the settings bar |
+| `/create/explanation?teacher=4` | The lesson workspace, under the same settings bar: input 1 (the teaching video: copy instructions, bring the reply back, counted facts, preview, downloads) and input 2 (related and real-world problems, a second reply; ADR 0157) |
 
-**Settings bar** (`settingsBar`): lesson type, learners, style, activities, visual tutor, extra examples, more options (language, pace, detail, difficulty, marking guidance). A column at the right end shows the step and the kind of picture, and opens the help for that step, so the pages have no visible titles or notes. Each opens the shared pop-up (`dialog` in `studio-ui.js`).
-A new lesson starts as School with the class and subject of the last lesson (`vession.teacher.v4.last` in `localStorage`; Class 10 and Mathematics the first time). The topic fills in from the first line of the text until the teacher writes one. A change that alters the request id asks before it starts again, but only when instructions were copied or a reply was pasted (`guard`).
+**Settings bar** (`settingsBar`): lesson type, learners, style, activities, visual tutor, related problems, more options (language, pace, detail, difficulty, marking guidance). A column at the right end shows the step and the kind of picture, and opens the help for that step, so the pages have no visible titles or notes. Each opens the shared pop-up (`dialog` in `studio-ui.js`).
+A new lesson starts as School with the class and subject of the last lesson (`vession.teacher.v4.last` in `localStorage`; Class 10 and no subject the first time). Everything except the class, subject, lesson type and learners is disabled until class and subject are there. The chapter and division make the topic of the request; without them it is the first line of the text.
+**Get a prompt for better notes** (`notesPrompt`) gives a request for the teacher's own AI: at most 1000 words of plain text that plan the whole video, with book pages turned into words. Vession sends nothing. A change that alters the request id asks before it starts again, but only when instructions were copied or a reply was pasted (`guard`).
 Old addresses `?step=style|interactive|character|extras|review` open the material page.
 
 **Kind of picture** is not asked here. It follows the workspace: Native and 2.5D at the top of the sidebar, 3D at the top right of the header (it opens the 3D home page).

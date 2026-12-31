@@ -6,8 +6,8 @@
 import { COACH_ART, COACH_FRAME } from './coach-art.mjs';
 import { PACES, TICKS_PER_SECOND, applyAttention, fmt, lintCoach, parseEnvelope, planTiming, remapLesson, textOf, textWidth, wordsOf, wrapLines } from './coach-timing.mjs';
 import { buildExample } from './teacher-examples.mjs';
-import { FLOW_RULES, SEMANTIC_FLOW_RULES, STYLE_TOKENS } from './teaching-policy.mjs';
-import { FLOW_VERSION, TAIL_TICKS, addEntrances, cardTicks, cards, handover, headingCard, holdBoard, rise, stillScenes } from './coach-flow.mjs';
+import { FLOW_RULES, HANDS_ON_RULES, SEMANTIC_FLOW_RULES, STYLE_TOKENS } from './teaching-policy.mjs';
+import { FLOW_VERSION, TAIL_TICKS, addEntrances, cardTicks, cards, handover, headingCard, holdBoard, rise, stillScenes, tidyInteractions } from './coach-flow.mjs';
 import { SEMANTIC_VERSION, dependencyDigestOf, lowerOffers, lowerSemantic, semanticExample, semanticRules } from './semantic.mjs';
 import { ENHANCEMENT_NOTES, audienceGuidance, defaultPresentation, findObjective, findPresentation, hash64, objectiveOfVariant } from './teacher-config.mjs';
 
@@ -334,6 +334,7 @@ export function prepareCoachLesson(reply, settings) {
   if (identity) { const wrong = identityErrors(env.lesson.metadata, identity); if (wrong.length) return fail(wrong); }
   if (visual) { const wrong = visualErrors(env.lesson, visual); if (wrong.length) return fail(wrong); }
   // Film flow (coach-flow.mjs): only for a request that asked for it, so earlier replies give the lesson they always gave.
+  notes.push(...tidyInteractions(env.lesson));
   const film = flow === FLOW_VERSION, beats = film ? globalThis.structuredClone(env.teaching) : env.teaching, still = film ? stillScenes(env.lesson) : [];
   let opening = [], ends = null;
   if (film) { for (const s of env.lesson.scenes) delete s.transition; /* Vession makes the change between scenes */ opening = holdBoard(env.lesson, beats); addEntrances(env.lesson); ends = cardTicks(env.lesson, pace); }
@@ -355,18 +356,20 @@ export function prepareCoachLesson(reply, settings) {
         const bb = adds.has(e.id) && boundsOf(adds.get(e.id)); if (!bb) { notes.push(`Scene ${ps.id}: ${e.id} could not be measured, so it keeps the outline highlight.`); continue; }
         dropped.add(e); coach.marks.push({ id: e.id, tick: e.tick, end: e.tick + e.duration });
       }
+      // The learner may move a marked object, so no marker stays on the board while a hands-on step waits.
+      const acts = scene.events.filter((e) => e.op === 'INTERACT' && (e.flags & 1)).map((e) => e.tick), actAfter = (t) => acts.find((a) => a > t) ?? Infinity;
       const chains = []; let n = 0;
       for (const m of coach.marks.sort((a, b) => a.tick - b.tick)) {
         const bb = adds.has(m.id) && boundsOf(adds.get(m.id)); if (!bb || m.end <= m.tick) continue;
         // A marker moves on only after it has arrived. Targets marked together (or while it is still moving) each get their own marker.
-        const last = chains.findLast((c) => m.tick <= c.end + 3 && m.tick > c.start && m.tick >= c.busy);
+        const last = chains.findLast((c) => m.tick <= c.end + 3 && m.tick > c.start && m.tick >= c.busy && m.tick < actAfter(c.start));
         if (last) { marker.push({ tick: m.tick, op: 'MORPH', id: last.id, geom: markGeom(bb), duration: 6, easing: 2 }); last.end = Math.max(last.end, m.end); last.busy = m.tick + 6; last.target = m.id; continue; }
-        const same = chains.find((c) => c.target === m.id && m.tick <= c.end); if (same) { same.end = Math.max(same.end, m.end); continue; }
+        const same = chains.find((c) => c.target === m.id && m.tick <= c.end && m.tick < actAfter(c.start)); if (same) { same.end = Math.max(same.end, m.end); continue; }
         const id = `vc-mark-${++n}`;
         marker.push({ tick: m.tick, op: 'ADD', id, kind: 'rect', layer: layerOf(adds.get(m.id).layer) - 1, geom: markGeom(bb), style: { ...chromeOf(style).mark, opacity: 0 } }, { tick: m.tick, op: 'ANIMATE', id, property: 4, to: 700, duration: 4, easing: 1 });
         chains.push({ id, target: m.id, start: m.tick, busy: 0, end: m.end });
       }
-      for (const c of chains) { const at = Math.max(c.start + 4, Math.min(c.end, scene.durationTicks - 6)); if (at < scene.durationTicks - 1) marker.push({ tick: at, op: 'ANIMATE', id: c.id, property: 4, to: 0, duration: Math.min(4, scene.durationTicks - 1 - at), easing: 1 }); }
+      for (const c of chains) { const at = Math.max(c.start + 4, Math.min(c.end, scene.durationTicks - 6, actAfter(c.start) - 5)); if (at < scene.durationTicks - 1) marker.push({ tick: at, op: 'ANIMATE', id: c.id, property: 4, to: 0, duration: Math.min(4, scene.durationTicks - 1 - at), easing: 1 }); }
       const rest = scene.events.filter((e) => !dropped.has(e));
       scene.events = [...coach.front, ...coach.extra, ...marker, ...rest].map((e, i) => ({ e, i })).sort((a, b) => (a.e.tick - b.e.tick) || (a.i - b.i)).map((x) => x.e);
       // ADR 0145 (amended): everything Vession adds here (id starts with vc-; the model may not use that prefix) is the tutor layer. Marking it is explicit and
@@ -437,9 +440,9 @@ export function lowerOfferReply(obj, settings, main) {
 }
 
 /** The compact example envelope for one format at the request's aspect and character (the real teaching canvas). */
-export function teacherExample(format, { aspect = 'wide', character = 'teacher', requestId = 'rq-example' } = {}) {
+export function teacherExample(format, { aspect = 'wide', character = 'teacher', requestId = 'rq-example', interactive = false } = {}) {
   const view = [...(ASPECTS[aspect] ?? ASPECTS.wide)], l = coachLayout(view[0], view[1], character);
-  return buildExample(format, { content: l.content, view, portrait: l.portrait, requestId });
+  return buildExample(format, { content: l.content, view, portrait: l.portrait, requestId, interactive });
 }
 
 /** Read the first complete JSON object out of a reply (the server also reads fences and prose; this only needs the object). */
@@ -473,7 +476,7 @@ export function visualCoachRules({ aspect, character = 'teacher', pace = 'normal
       ? `YOU WRITE: for each optional scenario one complete one-scene lesson (its teaching objects and its own top-level "narration" array) and its "teaching" beat map (one entry, sceneIndex 0). Reply with ONE JSON object {"coachScenarioVersion": 1, "requestId": "${requestId}", "baseRequestId": "${scenario.baseRequestId}", "baseDigest": "${scenario.baseDigest}", "scenarios": [{"id", "anchor": {"sceneIndex", "beatId"}, "kind", "reason", "lesson", "teaching"}], "unavailable": [{"anchor": {"sceneIndex", "beatId"}, "reason"}]}. No other keys. Use a short lowercase id (letters, digits and hyphens, at most 20 characters) for each scenario; each scenario scene has its own "title" and "view", and its "main" lists its one scene.`
       : 'YOU WRITE: the teaching objects, the top-level "narration" array and the "teaching" beat map. Reply with ONE JSON object {"coachContractVersion": 2, "requestId": "' + requestId + '", "lesson": {…the schemaVersion 1 lesson…}, "teaching": […one entry per scene…]}. No other keys.',
     'BEATS: "teaching" has one entry {"sceneIndex": n, "beats": [...]} per scene. Beats are consecutive and non-empty: the first starts at tick 0, each starts where the last ended, the last ends at the scene durationTicks. Each beat is {id, fromTick, toTick, mode, cueIndex, newIds, readingIds, contextIds, focusIds, pose}. Ticks are 100 ms; use plain source ticks (for example 100 per beat). Vession replaces them with reading-aware timing, so do not try to set the final length.',
-    'MODES: "coach" = the learner reads the speech bubble (cueIndex is the index of one of this scene\'s narration cues; no readingIds; add no new board text). "board" = the learner reads one coherent group of board text or maths (readingIds lists its objects). "observe" = the learner watches a diagram or an action (no readingIds). "answer" = a real question (QUESTION_SHOW of a question in "questions") inside the beat. Use exactly one mode per beat; never ask the learner to read a new formula and a different explanation at the same time.',
+    'MODES: "coach" = the learner reads the speech bubble (cueIndex is the index of one of this scene\'s narration cues; no readingIds; add no new board text). "board" = the learner reads one coherent group of board text or maths (readingIds lists its objects). "observe" = the learner watches a diagram or an action (no readingIds). "answer" = a real question (QUESTION_SHOW of a question in "questions") inside the beat; an INTERACT goes in an observe beat. Use exactly one mode per beat; never ask the learner to read a new formula and a different explanation at the same time.',
     'IDS: each list holds at most 64 ids, so draw repeated marks (axis ticks, grid lines) as one path rather than many objects, and never redraw axes that an earlier scene or beat already shows. newIds = every object ADDed inside this beat (all of them). readingIds = the board text to read now. contextIds = existing text that must stay visible for the maths (for example axis labels; use sparingly). focusIds = existing objects to mark with the amber marker now. VISIBLE TEXT RULE: every text object on screen during a beat must be named in that beat. Text ADDed in a board beat goes in readingIds; text that stays from earlier beats (axis labels, tick numbers, origin, legends, tags, corner labels) must be listed again in contextIds of EVERY later beat where it should stay visible, otherwise it is hidden. An observe beat adds no text: put diagram labels in their own board beat first (or, if they belong to the drawing, list them in that observe beat’s contextIds). Every other text of earlier beats is hidden by Vession. ADD each object at the tick it should appear; never add it early and reveal later. pose is one of explaining, pointing (only toward a focus object on a wide board), thinking, questioning, celebrating.',
     'NARRATION: each "narration" entry is {id, scene, startTick, durationTicks, text, audio null, offsetTicks 0}: one cue per coach beat, 8 to 28 words, complete sentences that say the action and the reason. Every cue must be mapped by exactly one coach beat. Vession splits long cues into readable parts; it never cuts words. Write maths as words. Vession sets startTick and durationTicks, so any plausible values will do.',
     'HIGHLIGHTS: put each term in its own diagramText object so it can be marked alone. List the target in focusIds, or add an ordinary HIGHLIGHT event on a rect, circle, ellipse, line, arrow, polygon, path or diagramText inside the beat.',
@@ -491,7 +494,7 @@ export function teacherBrief({ format, variant = null, idea, audience = '', minu
     `TEACHING FORMAT: ${f.title}. Progression: ${f.steps}. ${f.guide}${v?.note ? `\n${v.note}` : ''}${o?.note ? `\n${o.note}` : ''}${pr?.note ? `\n${pr.note}` : ''}`,
     ...[audienceGuidance(audience), mistakes ? ENHANCEMENT_NOTES.mistakes : '', guided ? ENHANCEMENT_NOTES.guided : '', scenarios ? ENHANCEMENT_NOTES.scenarios : ''].filter(Boolean),
     'Create a faithful, genuinely explanatory lesson for the requested audience using only the capabilities provided. Preserve the exact question or data in the request and develop a logical learning sequence suited to the format. One meaningful new teaching focus per beat. Map every explanation cue to its own readable window; never require reading a new formula and a different explanation at the same time. Introduce diagrams and equations progressively, with the reason before the calculation where useful. Keep only stationary essential context. Split long thoughts into short complete explanations. Use real native objects, supported events and interactions and meaningful focus ids. Do not rush, pad, omit any part of the request or invent unavailable capabilities.',
-    interactive ? 'INTERACTIVITY: on. Add at least one real supported interaction (a question in "questions" shown with QUESTION_SHOW in an answer beat) where it advances the objective; the idea must still be taught if the student skips it.' + QUESTION_DETAILS
+    interactive ? 'INTERACTIVITY: on. Add at least one real supported interaction (a question in "questions" shown with QUESTION_SHOW in an answer beat) where it advances the objective; the idea must still be taught if the student skips it.' + QUESTION_DETAILS + '\n' + HANDS_ON_RULES
       : 'INTERACTIVITY: off. Make a passive video: no INTERACT events and no questions unless the request below asks for them.',
     FLOW_RULES,
     visualCoachRules({ aspect, character, pace, duration, requestId, subtitles }),
@@ -529,7 +532,7 @@ function teacherBriefV4(resolved, { duration, minutes, photo, planned = null }) 
     `TEACHING TASK: ${f.title}. Teach the request below for this audience.`,
     ...(r.semantic ? r.plan.map((x) => x.replace(FLOW_RULES, () => SEMANTIC_FLOW_RULES)) : r.plan),
     'Preserve the exact question and data in the request. Give the exact answer, with units, and check it. Every coordinate of every diagram is computed and mathematically valid. Every ADD id is listed in its beat; every label is real text. Use no assets.',
-    pr.interactive ? 'INTERACTIVITY: on. Add a real supported question (questions[] with QUESTION_SHOW in an answer beat) where it advances the objective; the idea must still be taught if the student skips it.' + QUESTION_DETAILS
+    pr.interactive ? 'INTERACTIVITY: on. Add a real supported question (questions[] with QUESTION_SHOW in an answer beat) where it advances the objective; the idea must still be taught if the student skips it.' + QUESTION_DETAILS + (r.semantic ? '' : '\n' + HANDS_ON_RULES)
       : 'INTERACTIVITY: off. A passive lesson: no INTERACT events and no questions; answers are taught on the board.',
     ENHANCEMENT_NOTES.scenarios,
     `METADATA: set "locale" to "${r.locale}", "subject" to ${JSON.stringify(r.subject.slice(0, 60))} and "audience" to exactly ${JSON.stringify(r.audience)}; omit "classLevel". List the ids of the sources you relied on in "sourceRefs"${r.sources.refs.length ? ` (only: ${r.sources.refs.map((x) => x.id).join(', ')}, or "teacher-material")` : ' ("teacher-material")'}.`,

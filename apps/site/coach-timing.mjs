@@ -126,6 +126,8 @@ const channelsOf = (e) => {
   if (e.op === 'PATH_FOLLOW') return [`${e.id}:p1`, ...(e.flags & 1 ? [`${e.id}:p2`] : [])];
   return e.op === 'MORPH' || e.op === 'REVEAL' ? [`${e.id}:${e.op}`] : [];
 };
+/** Does the video stop here until the learner has acted? */
+const waits = (e) => ((e.op === 'QUESTION_SHOW' || e.op === 'SIM_START') && e.policy === 1) || (e.op === 'INTERACT' && Number.isInteger(e.flags) && (e.flags & 1) === 1);
 const whole = (v) => (Number.isInteger(v) && v > 0 ? v : 0);
 /** Back and forth needs two passes to come home. */
 const leastPasses = (e) => (e.op === 'ANIMATE_REPEAT' && e.mode === 1 && e.repeat > 1 ? 2 : 1);
@@ -149,8 +151,9 @@ function scheduleBeat(evs, b, lesson) {
     const tick = order[k].e.tick, group = []; while (k < order.length && order[k].e.tick === tick) group.push(order[k++]);
     at = Math.max(at, Math.round((tick - b.fromTick) * ratio));
     at = Math.max(at, ...group.map(({ e }) => free(e, at)));
+    if (group.some(({ e }) => waits(e))) at = Math.max(at, end); // the video never stops for the learner with a drawing half made
     for (const { e, i } of group) {
-      at = free(e, at); offsets.set(i, at); // two movements of one property written at the same tick play one after the other
+      at = waits(e) ? Math.max(at, end) : free(e, at); offsets.set(i, at); // two movements of one property written at the same tick play one after the other
       const span = spanOf(e, lesson); for (const c of channelsOf(e)) busy.set(c, at + span);
       if (['ANIMATE', 'MORPH', 'REVEAL'].includes(e.op)) settled = Math.max(settled, at + Math.min(100, span));
       if (['ADD', 'SET_TEXT', 'REVEAL'].includes(e.op)) settled = Math.max(settled, at + 1); // new text appears before the reading hold
@@ -199,7 +202,8 @@ export function planTiming(lesson, teaching, { pace = 'normal', duration = { mod
       } else if (b.mode === 'observe') hold = readTicks(0, pace, 'calc');
       else {
         const qs = evs.find((e) => e.op === 'QUESTION_SHOW'), q = qs && questions.get(qs.question);
-        if (!q) { errors.push(`${where}: an answer beat needs a QUESTION_SHOW of a question listed in "questions" inside the beat. Add it, or use another mode.`); hold = readTicks(0, pace, 'calc'); }
+        if (!q && evs.some((e) => e.op === 'INTERACT')) hold = readTicks(0, pace, 'calc');
+        else if (!q) { errors.push(`${where}: an answer beat needs a QUESTION_SHOW of a question listed in "questions" inside the beat. Add it, or use another mode.`); hold = readTicks(0, pace, 'calc'); }
         else hold = Math.max(readTicks(0, pace, 'calc'), readTicks(wordsOf(`${q.prompt} ${(q.options ?? []).join(' ')}`), pace, 'text'));
       }
       // Long enough for every movement of the beat to finish inside it, so the next beat never meets one that is still running.

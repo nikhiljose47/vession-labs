@@ -4,6 +4,7 @@
 // Touch, real layout at 320/390/430 px, screen readers and zoom are NOT RUN here (see docs/teacher-v4/studio.md).
 import { beforeEach, describe, expect, it } from 'vitest';
 import { lessonId, viewTeacher } from '../teacher-flow.js';
+import { toRequest } from '../teacher-flow.mjs';
 
 const announced = [];
 let main;
@@ -39,7 +40,7 @@ describe('home page', () => {
   it('one press opens the material page with the bar filled in and School chosen; the bar fills only then', () => {
     start();
     expect(location.search).toBe('?step=content');
-    expect([...main.querySelectorAll('.tf-bar small')].map((x) => x.textContent)).toEqual(['Lesson', 'Learners', 'Style', 'Activities', 'Visual tutor', 'Extra examples', 'More options', 'Step 2 of 3']);
+    expect([...main.querySelectorAll('.tf-bar small')].map((x) => x.textContent)).toEqual(['Lesson', 'Learners', 'Style', 'Activities', 'Visual tutor', 'Related problems', 'More options', 'Step 2 of 3']);
     expect(chip('aud').textContent).toBe('LearnersSchool'); expect(main.querySelector('.tf-bar.fill')).not.toBeNull();
     render(); expect(main.querySelector('.tf-bar.fill')).toBeNull();
   });
@@ -89,14 +90,25 @@ describe('settings pop-ups', () => {
 });
 
 describe('material page', () => {
-  it('puts class, subject and topic in one row and fills them in', () => {
-    start(); const row = main.querySelector('.tf-line3');
-    expect([...row.querySelectorAll('label')].map((x) => x.textContent)).toEqual(['Class', 'Subject', 'Topic']); expect(row.querySelector('#subject').value).toBe('Mathematics');
-    type('content', 'Lens power\nmore'); expect(row.querySelector('#topic').value).toBe('Lens power'); expect(stored().topic).toBe('');
-    type('topic', 'Lenses'); type('content', 'Other text'); expect(row.querySelector('#topic').value).toBe('Lenses');
-    type('subject', 'Physics'); const c = main.querySelector('#aud-class'); c.value = '8'; c.dispatchEvent(new window.Event('change')); click(button('Next'));
-    sessionStorage.clear(); start('concept'); expect(main.querySelector('#subject').value).toBe('Physics'); expect(main.querySelector('#aud-class').value).toBe('8'); expect(main.querySelector('#topic').value).toBe('');
-    expect(localStorage.getItem('vession.teacher.v4.last')).not.toMatch(/Other text|Lenses/);
+  it('puts class, subject, chapter and division in one row; the last class and subject fill the next lesson', () => {
+    start(); expect([...main.querySelectorAll('.tf-line3 label')].map((x) => x.textContent)).toEqual(['Class', 'Subject', 'Chapter', 'Division']); expect(main.querySelector('#topic')).toBeNull();
+    expect(main.querySelector('#subject').value).toBe('');
+    type('subject', 'Physics'); type('chapter', 'Light'); type('division', 'Lens power'); type('content', 'Notes');
+    expect(toRequest(stored()).topic).toBe('Light: Lens power');
+    const c = main.querySelector('#aud-class'); c.value = '8'; c.dispatchEvent(new window.Event('change')); click(button('Next'));
+    sessionStorage.clear(); start('concept'); expect(main.querySelector('#subject').value).toBe('Physics'); expect(main.querySelector('#aud-class').value).toBe('8'); expect(main.querySelector('#chapter').value).toBe('');
+    expect(localStorage.getItem('vession.teacher.v4.last')).not.toMatch(/Light|Notes/);
+  });
+  it('opens everything else only after class and subject', () => {
+    start(); const rest = () => [...main.querySelectorAll('#chapter, #division, #content, #notes-help, .tf-next, #style, #more')];
+    expect(rest()).toHaveLength(7); expect(rest().every((e) => e.disabled)).toBe(true); expect(chip('aud').disabled || chip('card').disabled || chip('step-info').disabled).toBe(false);
+    type('subject', 'Physics'); expect(rest().some((e) => e.disabled)).toBe(false);
+    type('subject', ' '); expect(rest().every((e) => e.disabled)).toBe(true);
+  });
+  it('gives a prompt for better notes with the details filled in', () => {
+    start('concept'); type('subject', 'Mathematics'); type('chapter', 'Circles'); type('division', 'Chords'); click(main.querySelector('#notes-help'));
+    const text = () => pop().querySelector('#notes-prompt').value; expect(text()).toMatch(/Learners: Class 10\nSubject: Mathematics\nChapter: Circles\nDivision \(the part to teach\): Chords/);
+    const book = pop().querySelector('#notes-book'); book.value = 'NCERT'; book.dispatchEvent(new window.Event('input')); expect(text()).toMatch(/Book or board: NCERT/); expect(inPop('Copy prompt')).toBeTruthy();
   });
   it('offers no kind of picture: it says which one the workspace has chosen', () => {
     localStorage.setItem('vession.nav.kind', 'layered'); start();
@@ -104,11 +116,11 @@ describe('material page', () => {
     expect(main.querySelector('h1').className).toBe('sr'); click(chip('step-info')); expect(pop().textContent).toMatch(/only what you give here/);
   });
   it('lists every missing field with a link and next to the field, and never truncates the question', () => {
-    start(); type('subject', ''); expect(main.querySelectorAll('.tf-error, [role=alert]:not([hidden])')).toHaveLength(0);
+    start(); type('subject', 'Physics'); expect(main.querySelectorAll('.tf-error, [role=alert]:not([hidden])')).toHaveLength(0);
     click(button('Next'));
-    expect([...main.querySelectorAll('[role=alert] a')].map((a) => a.textContent)).toEqual(['Write the subject, for example Physics.', 'Paste or type the question.']);
-    const subject = main.querySelector('#subject'); expect(subject.getAttribute('aria-invalid')).toBe('true'); expect(subject.getAttribute('aria-describedby')).toBe('subject-err');
-    type('subject', 'Physics'); expect(main.querySelector('#subject-err')).toBeNull();
+    expect([...main.querySelectorAll('[role=alert] a')].map((a) => a.textContent)).toEqual(['Paste or type the question.']);
+    const content = main.querySelector('#content'); expect(content.getAttribute('aria-invalid')).toBe('true'); expect(content.getAttribute('aria-describedby')).toBe('content-err');
+    type('content', 'Q'); expect(main.querySelector('#content-err')).toBeNull();
     const long = 'Q'.repeat(5000); type('content', long); expect(stored().content).toBe(long);
     click(button('Next')); expect(location.pathname + location.search).toBe('/create/explanation?teacher=4');
   });

@@ -61,7 +61,8 @@ describe('the board while the tutor speaks', () => {
   const boardAt = (scene, tick) => { const on = new Set(); for (const e of scene.events) { if (e.tick > tick) break; if (/^vc-(c-|say|bubble|banner|mark|photo)/.test(e.id ?? '')) continue; if (e.op === 'ADD' || (e.op === 'SET_VISIBLE' && e.visible)) on.add(e.id); else if (e.op === 'DELETE' || e.op === 'SET_VISIBLE') on.delete(e.id); } return on.size; };
   for (const f of TEACHER_FORMATS) it(`${f.id}: is never empty during a beat`, () => { const { lesson, timeline } = make(f.id); timeline.forEach((t, i) => t.beats.forEach((b) => expect(boardAt(lesson.scenes[i], b.from + b.transition)).toBeGreaterThan(0))); });
   it('keeps the text of the beat before when a later beat would hide everything', () => {
-    const env = teacherExample('problem', {}), beats = env.teaching.map((t) => t.beats), at = beats[0].findIndex((b) => b.id === 'div'); beats[0][at].contextIds = []; expect(holdBoard(env.lesson, beats)).toEqual([1]); expect(beats[0][at].contextIds).toEqual(['eq2-0', 'eq2-1']);
+    const env = teacherExample('problem', {}); env.lesson.scenes[0].events = env.lesson.scenes[0].events.filter((e) => !/^[pb]-/.test(e.id ?? '')); // without the bar only text is left
+    const beats = env.teaching.map((t) => t.beats), at = beats[0].findIndex((b) => b.id === 'div'); beats[0][at].contextIds = []; expect(holdBoard(env.lesson, beats)).toEqual([1]); expect(beats[0][at].contextIds).toEqual(['eq2-0', 'eq2-1']);
   });
   it('draws lines on and fades in what a stroke would damage', () => {
     const add = (id, kind, style = {}) => ({ tick: 0, op: 'ADD', id, kind, geom: [], style }), events = [add('a', 'line'), add('b', 'arrow'), add('c', 'rect', { fill: '#fff' }), add('d', 'line', { dash: [4, 4] }), add('e', 'line'), { tick: 0, op: 'REVEAL', id: 'e', duration: 20, mode: 0 }, add('f', 'arrow'), { tick: 0, op: 'REVEAL', id: 'f', duration: 20, mode: 0 }], lesson = { scenes: [{ events }] };

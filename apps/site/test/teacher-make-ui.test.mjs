@@ -19,7 +19,7 @@ describe('lesson workspace', () => {
     expect(main.querySelector('h1').textContent).toBe('Create your lesson');
     expect([...main.querySelectorAll('.tf-bar button')].map((b) => b.getAttribute('aria-label'))).toEqual(expect.arrayContaining(['Change Lesson: Solve a problem', 'Change Learners: School', 'Change Style: Coloured', 'Change Activities: On']));
     expect(main.querySelector('.tf-mat').getAttribute('href')).toBe('/create/explanation/teacher?step=content');
-    expect([...main.querySelectorAll('h2')].map((h) => h.textContent)).toEqual(['1. Create using your AI tool', '2. Your main lesson']);
+    expect([...main.querySelectorAll('h2')].map((h) => h.textContent)).toEqual(['1. The teaching video', 'Your main lesson', '2. Related and real-world problems (you can skip this)']);
     expect(main.querySelector('.tf-mat').textContent).toBe('MaterialClass 10 · Physics · Near point 1 m. Find the lens power.'); expect(main.querySelector('#step-info').textContent).toMatch(/^Step 3 of 3/);
     expect(main.querySelector('#ex-brief')).toBeNull();
     expect([...main.querySelectorAll('button')].map((b) => b.textContent)).toContain('Copy instructions');

@@ -1,0 +1,46 @@
+VESSION: MAKE A LESSON VIDEO
+============================
+
+START
+1. Right-click the ZIP file, choose "Extract All", then open the new folder.
+   (Do not run Vession from inside the ZIP.)
+2. Double-click "Start Vession".
+   If Windows shows "Windows protected your PC", click "More info",
+   then "Run anyway". Only do this if you got the ZIP from the person
+   you expected.
+3. A black window opens, then your browser. Keep the black window open
+   while you work.
+
+MAKE A VIDEO
+1. Press what you want to teach.
+2. Check the class and the subject, and type your topic or question.
+   The bar at the top shows the style, the tutor and more. Press any of
+   them to change it. Then press "Next".
+3. Press "Copy instructions".
+4. Open the AI chat you normally use, such as ChatGPT, Claude or Gemini.
+   Paste the instructions and send them. They are long: if the chat says
+   they are too long, try another AI chat.
+5. Copy the AI's WHOLE answer. In Vession, paste it into the box
+   "The AI's reply". Vession checks it by itself: wait a moment.
+   If it finds a mistake, press "Copy correction request", send that to
+   the same AI chat, and paste the new answer.
+6. Watch the lesson. Check that the facts are right: an AI can be wrong.
+7. Press "Save as video (MP4)", then "Make the video". This can take
+   several minutes. Keep that box open until it says the video is ready.
+
+FIND YOUR VIDEO
+Double-click "Open my videos".
+
+STOP
+Close the black window.
+
+GOOD TO KNOW
+- You need Windows 10 or 11 (64-bit), and Microsoft Edge or Google Chrome.
+- You need the internet for the AI chat. Vession itself runs on your computer.
+- Whatever you paste into an AI chat is sent to that AI company.
+- The videos have words on the screen. A recorded voice is not included.
+
+GETTING A NEW VERSION
+Extract the new ZIP to a new folder. Close Vession. To keep your work, copy
+the folder "app\local" from the old folder into "app" in the new one.
+Keep the old folder until you have checked that your work is there.

@@ -13,7 +13,7 @@ import { buildPlanPart, planParts, runFilmJob } from './film.js';
 import { FIX_CHOICES, MODES, buildPlanPrompt, buildSceneFixPrompt, checkPlanReply, checkSceneFixReply, lessonOf, pinsOf, reviewFacts, sceneNeeds, stalePins, storyPart, workshopDraft } from './sceneroute.mjs';
 import { addCutout, assignPicture, coverage, cutoutAssets, illustratedPlan, pictureAssets, pictureBrief, sanitizeCutouts, sanitizePictures, subjectBrief } from './pictures.mjs';
 import { uploadPhoto } from './editor.js';
-import { currentKind } from './nav.js';
+import { currentKind, nativeOnly } from './nav.js';
 import { kindById } from './workspace.mjs';
 import { ASSETS } from './recipes.mjs';
 import { PURPOSE_CARDS } from './purposes.mjs';
@@ -254,11 +254,12 @@ export function createJourney(ctx) {
       h('div', {}, h('h2', { id: `k-${id}`, text: title }), id === mine ? h('p', { class: 'small', text: `Matches your section: ${kindById(currentKind()).title}` }) : null, h('p', { text: blurb }), styles ? h('p', { class: 'small', text: `Styles: ${styles}` }) : null, ...body));
     const three = [R.object3d, R.character3d, R.mechanism].filter(Boolean), mine = { native: '2d', layered: '25d', solid: '3d' }[currentKind()];
     const first = (list) => { const at = { '2d': 0, '25d': 1, '3d': 2 }[mine]; return [list[at], ...list.filter((_, i) => i !== at)]; }; // the sidebar's kind of picture comes first; the others stay available
-    return first([
+    const cards = first([
       card('2d', 'Simple 2D slides', 'Flat illustrations with your words as on-screen text over drawn scenes.', '/apps/site/samples/mode-2d.jpg', looks || 'recommended for your purpose', [sub(R.native2d, 'Drawn scenes with text.')], !R.native2d.available),
       card('25d', 'Animated diagrams · Illustrated videos · Layered 2.5D', 'Animated diagrams: mathematics, science, engineering and school lessons drawn step by step on one canvas, with graphs, geometry, equations and linear-programming regions computed by Vession. Illustrated videos: stories and cartoons from drawn parts or your own pictures. Layered 2.5D: the same scenes with depth and camera movement (choose it under Picture style).', null, 'math-plane, function-plot, circle-geometry, lever, graphs, circuits', [sub(R.native25d, 'You paste one AI plan; it is checked, then drawn.')], !R.native25d?.available),
       card('3d', 'Existing 3D', 'Supported technical demonstrations: three-dimensional characters, objects and environments.', '/apps/site/samples/mode-3d.jpg', 'Studio, Technical, Explainer lighting', three.map((r) => sub(r, r.id === 'character3d' ? 'People in rooms, a garden or a street.' : r.id === 'object3d' ? 'One approved object, moving camera.' : '')), three.every((r) => !r.available)),
       card('hybrid', 'Hybrid 2D and 3D (upcoming)', 'Drawn and 3D scenes in one film.', null, null, [h('p', { class: 'note warn', text: `Upcoming capability, not available yet: ${hybrid?.reason ?? 'one film cannot mix the 2D and 3D pipelines yet.'} Nothing is made in its place.` })], true)]);
+    return nativeOnly() ? cards.slice(0, 2) : cards; // Native comes first there, so these are the two drawn kinds
   }
   function appearanceIntro() {
     const total = S.story?.seconds ?? 0;

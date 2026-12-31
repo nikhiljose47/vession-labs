@@ -13,15 +13,14 @@ const draft = (o = {}) => ({ ...emptyDraft(), card: 'problem', path: 'quick', su
 beforeEach(() => { sessionStorage.clear(); localStorage.clear(); seen.length = 0; main = document.createElement('main'); document.body.replaceChildren(main); });
 
 describe('lesson workspace', () => {
-  it('shows the choices with Change links, plain steps and no JSON or V3 fields', () => {
+  it('shows the settings bar, plain steps and no JSON or V3 fields', () => {
     sessionStorage.setItem('vession.teacher.v4.draft', JSON.stringify(draft({ style: 'coloured' })));
     show('/create/explanation?teacher=4');
     expect(main.querySelector('h1').textContent).toBe('Create your lesson');
-    const rows = Object.fromEntries([...main.querySelectorAll('.tf-review-row')].map((r) => [r.querySelector('dt').textContent, r.querySelector('dd').textContent]));
-    expect(rows).toMatchObject({ Teaching: 'Solve a problem', Style: 'Coloured', Activities: 'On' });
-    expect(main.querySelector('a[aria-label="Change Style"]').getAttribute('href')).toBe('/create/explanation/teacher?step=style&return=review');
+    expect([...main.querySelectorAll('.tf-bar button')].map((b) => b.getAttribute('aria-label'))).toEqual(expect.arrayContaining(['Change Lesson: Solve a problem', 'Change Learners: School', 'Change Style: Coloured', 'Change Activities: On']));
+    expect(main.querySelector('.tf-mat').getAttribute('href')).toBe('/create/explanation/teacher?step=content');
     expect([...main.querySelectorAll('h2')].map((h) => h.textContent)).toEqual(['1. Create using your AI tool', '2. Your main lesson']);
-    expect(main.textContent).toMatch(/Vession does not write the lesson in this version/);
+    expect(main.querySelector('.tf-mat').textContent).toBe('MaterialClass 10 · Physics · Near point 1 m. Find the lens power.'); expect(main.querySelector('#step-info').textContent).toMatch(/^Step 3 of 3/);
     expect(main.querySelector('#ex-brief')).toBeNull();
     expect([...main.querySelectorAll('button')].map((b) => b.textContent)).toContain('Copy instructions');
   });
@@ -37,9 +36,9 @@ describe('lesson workspace', () => {
     localStorage.setItem('vession-explain-draft', JSON.stringify({ brief: 'Old question text', audience: 'Class 9' }));
     show('/create/explanation?format=problem&variant=steps&goal=difficult&style=steps');
     expect(location.pathname).toBe('/create/explanation/teacher');
-    expect(main.querySelector('h1').textContent).toBe('Who is this for, and what is the material?');
+    expect(main.querySelector('h1').textContent).toBe('What is the question?');
     expect(main.querySelector('#content').value).toBe('Old question text');
-    expect(main.querySelector('#adv-diff').value).toBe('harder');
+    expect(main.querySelector('#more').textContent).toBe('More options1 changed');
   });
   it('leaves the plain Quick Explanation page unchanged', () => {
     show('/create/explanation');

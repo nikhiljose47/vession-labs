@@ -25,6 +25,11 @@ files, prompts, test fixtures. A client bundle contains only the three items abo
 boundaries (`docs/spec/01-architecture-repo.md` section 3); keep the shipped list in `tools/quality/pack-runtime.mjs` as is and move code
 rather than widening a rule.
 
+## One exception: a ready-to-run copy for a named teacher (ADR 0155)
+`npm run pack:desktop` makes `dist/desktop/Vession-2D`, a Windows folder with the authoring app, Node and FFmpeg, for a person the owner gives it
+to directly. It is not a client application and not a public release. It contains authoring source code, so the list above does not hold for it, but
+`local/`, `reports/`, keys, recordings and provider settings are still never included, and the script stops if it finds any.
+
 ## Versioning and compatibility
 Runtime version and wire version are recorded in `release-manifest.json`; the lesson's manifest lists required capabilities and a client
 refuses a lesson that needs a feature it lacks (wire major 1, protocol `interaction` and `audio-recorded` among the supported capabilities).

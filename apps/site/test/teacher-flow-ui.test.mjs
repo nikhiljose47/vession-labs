@@ -3,7 +3,7 @@
 // Teacher V4 wizard pages in jsdom. jsdom cannot hit-test or lay out: this checks structure, semantics, navigation and saved state only.
 // Touch, real layout at 320/390/430 px, screen readers and zoom are NOT RUN here (see docs/teacher-v4/studio.md).
 import { beforeEach, describe, expect, it } from 'vitest';
-import { viewTeacher } from '../teacher-flow.js';
+import { lessonId, viewTeacher } from '../teacher-flow.js';
 
 const announced = [];
 let main;
@@ -11,65 +11,106 @@ const go = (url) => { history.pushState({}, '', url); render(); };
 const render = () => { main.replaceChildren(viewTeacher({ go, announce: (t) => announced.push(t) })); };
 const at = (url) => { history.replaceState({}, '', url); render(); };
 const click = (el) => el.dispatchEvent(new window.MouseEvent('click', { bubbles: true, cancelable: true }));
-const radio = (name, value) => main.querySelector(`input[name="${name}"][value="${value}"]`);
-const pick = (name, value) => { const r = radio(name, value); r.checked = true; r.dispatchEvent(new window.Event('change', { bubbles: true })); };
 const button = (text) => [...main.querySelectorAll('button, a.btn')].find((b) => b.textContent.trim() === text);
 const type = (id, value) => { const el = main.querySelector(`#${id}`); el.value = value; el.dispatchEvent(new window.Event('input', { bubbles: true })); };
 
+// jsdom has no modal dialogs: opened and closed are enough here
+window.HTMLDialogElement.prototype.showModal = function () { this.setAttribute('open', ''); };
+window.HTMLDialogElement.prototype.close = function () { this.removeAttribute('open'); this.dispatchEvent(new window.Event('close')); };
 beforeEach(() => { sessionStorage.clear(); localStorage.clear(); announced.length = 0; main = document.createElement('main'); document.body.replaceChildren(main); });
 
-describe('first page', () => {
-  it('shows four text-only radio cards in order, no images, nothing selected, and does not navigate on selection', () => {
+const DRAFT = 'vession.teacher.v4.draft', WORK = 'vession-explain-draft';
+const stored = () => JSON.parse(sessionStorage.getItem(DRAFT));
+const pop = () => [...document.querySelectorAll('dialog')].at(-1);
+const inPop = (text) => [...pop().querySelectorAll('button')].find((b) => b.textContent.trim() === text);
+const chip = (key) => main.querySelector(`.tf-bar #${key}`);
+const change = (key, value) => { click(chip(key)); const r = pop().querySelector(`input[value="${value}"]`); r.checked = true; r.dispatchEvent(new window.Event('change', { bubbles: true })); };
+const submit = () => pop().querySelector('form').dispatchEvent(new window.Event('submit', { bubbles: true, cancelable: true }));
+const start = (card = 'problem') => { at('/create/explanation/teacher'); click(main.querySelector(`[data-card=${card}]`)); };
+const complete = () => { start(); type('subject', 'Physics'); type('content', 'Near point 1 m. Find the lens power.'); at('/create/explanation/teacher?step=content'); };
+
+describe('home page', () => {
+  it('has four large cards and nothing to go back to', () => {
     at('/create/explanation/teacher');
-    const titles = [...main.querySelectorAll('.tf-title')].map((t) => t.textContent);
-    expect(titles).toEqual(['Teach a concept', 'Solve a problem', 'Teach a chapter', 'Practice & revision']);
-    expect(main.querySelectorAll('img, svg, ol, li')).toHaveLength(0);
-    expect(main.querySelector('fieldset legend').textContent).toBe('Choose one');
-    expect([...main.querySelectorAll('input[type=radio]')].filter((r) => r.checked)).toHaveLength(0);
-    pick('card', 'problem');
-    expect(location.search).toBe('');
     expect(main.querySelector('h1').textContent).toBe('What would you like to teach?');
+    expect([...main.querySelectorAll('.tf-big strong')].map((t) => t.textContent)).toEqual(['Teach a concept', 'Solve a problem', 'Teach a chapter', 'Practice & revision']);
+    expect(main.querySelectorAll('a')).toHaveLength(0); expect(main.querySelectorAll('button')).toHaveLength(4); expect(main.querySelector('.tf-bar')).toBeNull();
   });
-  it('explains what is needed when Next is pressed with no choice, then moves on with one', () => {
-    at('/create/explanation/teacher');
-    click(button('Next'));
-    expect(main.querySelector('[role=alert]').textContent).toMatch(/Choose what you would like to teach/);
-    pick('card', 'problem'); click(button('Next'));
+  it('one press opens the material page with the bar filled in and School chosen; the bar fills only then', () => {
+    start();
     expect(location.search).toBe('?step=content');
+    expect([...main.querySelectorAll('.tf-bar small')].map((x) => x.textContent)).toEqual(['Lesson', 'Learners', 'Style', 'Activities', 'Visual tutor', 'Extra examples', 'More options', 'Step 2 of 3']);
+    expect(chip('aud').textContent).toBe('LearnersSchool'); expect(main.querySelector('.tf-bar.fill')).not.toBeNull();
+    render(); expect(main.querySelector('.tf-bar.fill')).toBeNull();
+  });
+  it('is the plain address even with a draft, which can be continued or cleared', () => {
+    complete(); at('/create/explanation/teacher');
+    expect(main.querySelectorAll('.tf-big')).toHaveLength(4); expect(main.querySelector('.tf-resume')).not.toBeNull();
+    click(button('Start again')); expect(main.querySelector('.tf-resume')).toBeNull();
   });
 });
 
-describe('content page', () => {
-  const start = () => { at('/create/explanation/teacher'); pick('card', 'problem'); click(button('Next')); };
-  it('shows school fields for School, branch for Engineering, and never a class picker for engineering', () => {
-    start();
-    pick('aud', 'school'); expect(main.querySelector('#aud-class')).not.toBeNull();
-    pick('aud', 'engineering'); expect(main.querySelector('#aud-class')).toBeNull(); expect(main.querySelector('#aud-disc option[value=civil]')).not.toBeNull();
+describe('settings pop-ups', () => {
+  it('save a choice into the draft and the bar, and Cancel changes nothing', () => {
+    start(); change('style', 'coloured'); click(inPop('Cancel')); expect(stored().style).toBeNull();
+    change('style', 'coloured'); submit(); expect(stored().style).toBe('coloured'); expect(chip('style').textContent).toBe('StyleColoured');
+    change('interactive', 'no'); submit(); change('character', 'none'); submit(); change('extras', 'no'); submit(); change('card', 'chapter'); submit();
+    expect(stored()).toMatchObject({ card: 'chapter', interactive: false, character: 'none', extras: false });
+    expect(document.querySelectorAll('dialog')).toHaveLength(0);
   });
-  it('shows no error on arrival; after a failed Next the message sits next to the field, tied to it, and goes when the field changes', () => {
-    start();
-    expect(main.querySelectorAll('.tf-error, [role=alert]:not([hidden])')).toHaveLength(0);
-    click(button('Use recommended settings'));
-    const subject = main.querySelector('#subject');
-    expect(subject.getAttribute('aria-invalid')).toBe('true');
-    expect(subject.getAttribute('aria-describedby')).toBe('subject-err');
-    expect(main.querySelector('#subject-err').textContent).toMatch(/Write the subject/);
-    type('subject', 'Physics');
-    expect(main.querySelector('#subject-err')).toBeNull(); expect(subject.hasAttribute('aria-invalid')).toBe(false);
+  it('the class is on the page, for School only', () => {
+    start(); expect(main.querySelector('.tf-line3 #aud-class').value).toBe('10');
+    change('aud', 'engineering'); expect(pop().querySelector('#aud-class')).toBeNull(); expect(pop().querySelector('#aud-disc option[value=civil]')).not.toBeNull();
+    submit(); expect(stored().aud.kind).toBe('engineering'); expect(chip('aud').textContent).toMatch(/engineering/i); expect(main.querySelector('#aud-class')).toBeNull();
   });
-  it('lists every missing field with a link to it, keeps what was typed, and never truncates the question', () => {
-    start();
-    click(button('Use recommended settings'));
-    const links = [...main.querySelectorAll('[role=alert] a')].map((a) => a.textContent);
-    expect(links).toEqual(['Choose who this is for.', 'Write the subject, for example Physics.', 'Paste or type the question.']);
-    const long = 'Q'.repeat(5000);
-    pick('aud', 'school'); type('subject', 'Physics'); type('content', long);
-    expect(JSON.parse(sessionStorage.getItem('vession.teacher.v4.draft')).content).toBe(long);
+  it('keep what was typed, and remember choices for new lessons only when asked', () => {
+    start(); type('subject', 'Physics'); change('style', 'coloured'); submit();
+    expect(main.querySelector('#subject').value).toBe('Physics'); expect(localStorage.getItem('vession.teacher.v4.prefs')).toBeNull();
+    change('style', 'coloured'); pop().querySelector('#remember').checked = true; submit();
+    expect(JSON.parse(localStorage.getItem('vession.teacher.v4.prefs'))).toMatchObject({ style: 'coloured' });
+    sessionStorage.clear(); start('concept'); expect(chip('style').textContent).toBe('StyleColoured');
   });
-  it('Quick goes straight to review; Custom opens the style step', () => {
-    start(); pick('aud', 'school'); type('subject', 'Physics'); type('content', 'Find the power of the lens.');
-    click(button('Use recommended settings')); expect(location.search).toBe('?step=review');
-    at('/create/explanation/teacher?step=content'); click(button('Choose settings')); expect(location.search).toBe('?step=style');
+  it('ask before a change that makes copied instructions or a reply useless, and only then', () => {
+    complete(); const id = lessonId(stored()); expect(id).toMatch(/^rq-/);
+    localStorage.setItem(WORK, JSON.stringify({ v4Id: id, copied: true }));
+    change('style', 'whiteboard'); submit(); // what the policy had chosen already: the instructions are the same
+    expect(document.querySelectorAll('dialog')).toHaveLength(0); expect(localStorage.getItem(WORK)).not.toBeNull();
+    change('style', 'coloured'); submit();
+    expect(pop().getAttribute('aria-label')).toBe('Start this lesson again?'); expect(stored().style).toBe('whiteboard');
+    click(inPop('Keep my lesson')); expect(stored().style).toBe('whiteboard'); expect(localStorage.getItem(WORK)).not.toBeNull();
+    change('style', 'coloured'); submit(); click(inPop('Change and start again'));
+    expect(stored().style).toBe('coloured'); expect(localStorage.getItem(WORK)).toBeNull();
+  });
+  it('ask in the same way when the material was changed, and Keep puts the old material back', () => {
+    complete(); localStorage.setItem(WORK, JSON.stringify({ v4Id: lessonId(stored()), reply: '{}' }));
+    type('content', 'Another question.'); click(button('Next')); expect(location.search).toBe('?step=content');
+    click(inPop('Keep my lesson')); expect(stored().content).toBe('Near point 1 m. Find the lens power.'); expect(location.search).toBe('?teacher=4');
+  });
+});
+
+describe('material page', () => {
+  it('puts class, subject and topic in one row and fills them in', () => {
+    start(); const row = main.querySelector('.tf-line3');
+    expect([...row.querySelectorAll('label')].map((x) => x.textContent)).toEqual(['Class', 'Subject', 'Topic']); expect(row.querySelector('#subject').value).toBe('Mathematics');
+    type('content', 'Lens power\nmore'); expect(row.querySelector('#topic').value).toBe('Lens power'); expect(stored().topic).toBe('');
+    type('topic', 'Lenses'); type('content', 'Other text'); expect(row.querySelector('#topic').value).toBe('Lenses');
+    type('subject', 'Physics'); const c = main.querySelector('#aud-class'); c.value = '8'; c.dispatchEvent(new window.Event('change')); click(button('Next'));
+    sessionStorage.clear(); start('concept'); expect(main.querySelector('#subject').value).toBe('Physics'); expect(main.querySelector('#aud-class').value).toBe('8'); expect(main.querySelector('#topic').value).toBe('');
+    expect(localStorage.getItem('vession.teacher.v4.last')).not.toMatch(/Other text|Lenses/);
+  });
+  it('offers no kind of picture: it says which one the workspace has chosen', () => {
+    localStorage.setItem('vession.nav.kind', 'layered'); start();
+    expect(main.querySelector('#drawing')).toBeNull(); expect(chip('step-info').textContent).toMatch(/^Step 2 of 3/);
+    expect(main.querySelector('h1').className).toBe('sr'); click(chip('step-info')); expect(pop().textContent).toMatch(/only what you give here/);
+  });
+  it('lists every missing field with a link and next to the field, and never truncates the question', () => {
+    start(); type('subject', ''); expect(main.querySelectorAll('.tf-error, [role=alert]:not([hidden])')).toHaveLength(0);
+    click(button('Next'));
+    expect([...main.querySelectorAll('[role=alert] a')].map((a) => a.textContent)).toEqual(['Write the subject, for example Physics.', 'Paste or type the question.']);
+    const subject = main.querySelector('#subject'); expect(subject.getAttribute('aria-invalid')).toBe('true'); expect(subject.getAttribute('aria-describedby')).toBe('subject-err');
+    type('subject', 'Physics'); expect(main.querySelector('#subject-err')).toBeNull();
+    const long = 'Q'.repeat(5000); type('content', long); expect(stored().content).toBe(long);
+    click(button('Next')); expect(location.pathname + location.search).toBe('/create/explanation?teacher=4');
   });
   it('rejects a picture or PDF upload with a plain sentence instead of pretending to read it', async () => {
     start();
@@ -82,62 +123,13 @@ describe('content page', () => {
   });
 });
 
-describe('custom path and review', () => {
-  const custom = () => {
-    at('/create/explanation/teacher'); pick('card', 'problem'); click(button('Next'));
-    pick('aud', 'school'); type('subject', 'Physics'); type('content', 'Near point 1 m. Find the lens power.'); click(button('Choose settings'));
-  };
-  it('style defaults to Whiteboard with a Recommended label, has a running summary and a step total only now that it is known', () => {
-    custom();
-    expect(main.querySelector('h1').textContent).toBe('Choose a visual style');
-    expect(radio('style', 'whiteboard').checked).toBe(true);
-    expect(main.querySelector('.tf-badge').textContent).toBe('Recommended');
-    expect(main.querySelector('.tf-steplabel').textContent).toBe('Step 3 of 7');
-    expect(main.querySelector('.tf-summary').textContent).toBe('Problem · Class 10 · Physics');
-  });
-  it('walks style, activities, character, extras to a review that can change each choice and return', () => {
-    custom();
-    pick('style', 'coloured'); click(button('Next')); expect(location.search).toBe('?step=interactive');
-    pick('inter', 'no'); click(button('Next')); expect(location.search).toBe('?step=character');
-    expect(main.querySelector('h1').textContent).toBe('Show a visual tutor?');
-    pick('char', 'none'); click(button('Next')); expect(location.search).toBe('?step=extras');
-    expect(main.querySelector('input[role=switch]').checked).toBe(true);
-    main.querySelector('input[role=switch]').click(); click(button('Next'));
-    expect(location.search).toBe('?step=review');
-    const rows = Object.fromEntries([...main.querySelectorAll('.tf-review-row')].map((r) => [r.querySelector('dt').textContent, r.querySelector('dd').textContent]));
-    expect(rows).toMatchObject({ Teaching: 'Solve a problem', Style: 'Coloured', Activities: 'Off', 'Visual tutor': 'No character', 'Extra examples': 'Off' });
-    go(main.querySelector('a[aria-label="Change Style"]').getAttribute('href')); expect(location.search).toBe('?step=style&return=review');
-    pick('style', 'whiteboard'); click(button('Next')); expect(location.search).toBe('?step=review');
-    expect(main.querySelector('.tf-review-row dd:nth-child(2)') && [...main.querySelectorAll('dd')].map((x) => x.textContent)).toContain('Whiteboard');
-  });
-  it('restores every value after a reload and keeps Back working on the same page', () => {
-    custom(); pick('style', 'coloured'); click(button('Next'));
-    at('/create/explanation/teacher?step=style'); expect(radio('style', 'coloured').checked).toBe(true); // saved when Next was pressed
-    at('/create/explanation/teacher?step=content'); expect(main.querySelector('#content').value).toBe('Near point 1 m. Find the lens power.');
-    expect(main.querySelector('#subject').value).toBe('Physics');
-  });
-  it('shows no Create button error for a complete draft and goes to the lesson workspace', () => {
-    custom(); click(button('Use recommended settings')); expect(location.search).toBe('?step=review');
-    click(button('Create lesson')); expect(location.pathname + location.search).toBe('/create/explanation?teacher=4');
-  });
-  it('remembers presentation choices only when asked and can forget them', () => {
-    custom(); pick('style', 'coloured'); click(button('Next')); click(button('Next')); click(button('Next')); click(button('Next'));
-    expect(localStorage.getItem('vession.teacher.v4.prefs')).toBeNull();
-    const box = main.querySelector('#remember'); box.checked = true; box.dispatchEvent(new window.Event('change', { bubbles: true }));
-    expect(JSON.parse(localStorage.getItem('vession.teacher.v4.prefs'))).toMatchObject({ style: 'coloured' });
-    expect(localStorage.getItem('vession.teacher.v4.prefs')).not.toMatch(/Near point/);
-    click(button('Forget saved choices')); expect(localStorage.getItem('vession.teacher.v4.prefs')).toBeNull();
-  });
-});
-
 describe('old addresses', () => {
   it('opens the card with the goal mapped and never shows the goal page', () => {
     at('/create/explanation/teacher?card=problem&goal=difficult');
-    expect(main.querySelector('h1').textContent).toBe('Who is this for, and what is the material?');
+    expect(main.querySelector('h1').textContent).toBe('What is the question?');
     expect(location.search).toBe('?step=content');
     expect(main.querySelector('.note').textContent).toMatch(/difficult/);
-    expect(main.querySelector('details').open).toBe(true);
-    expect(main.querySelector('#adv-diff').value).toBe('harder');
+    expect(chip('more').textContent).toBe('More options1 changed'); click(chip('more')); expect(pop().querySelector('#adv-difficulty').value).toBe('harder');
   });
   it('keeps the typed topic when an old keep link is opened', () => {
     at('/create/explanation/teacher?card=problem'); type('subject', 'Physics');

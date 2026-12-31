@@ -12,6 +12,7 @@ import { APPROACH_IDS, CARDS, LIMITS, STYLES, VISUAL_IDS, VISUAL_LABEL, checkTea
 
 export const DRAFT_KEY = 'vession.teacher.v4.draft';
 export const PREFS_KEY = 'vession.teacher.v4.prefs';
+export const LAST_KEY = 'vession.teacher.v4.last';
 export const FLOW_VERSION = 1;
 
 export const CARD_TEXT = Object.freeze({
@@ -28,22 +29,6 @@ export const OTHER_STAGES = Object.freeze([
 ]);
 export const PROFICIENCIES = Object.freeze(['beginner', 'intermediate', 'advanced']);
 export const ENGINEERING_CHOICES = Object.freeze(ENGINEERING_DISCIPLINES.map((d) => ({ id: d, label: d === 'engineering' ? 'Other engineering' : `${d[0].toUpperCase()}${d.slice(1)}` })));
-
-/** The step ids in order. `quick` skips the preference steps; an unchosen path shows only the steps that are certain. */
-export const CUSTOM_STEPS = Object.freeze(['style', 'interactive', 'character', 'extras']);
-export function stepsFor(path) {
-  if (path === 'custom') return ['type', 'content', ...CUSTOM_STEPS, 'review'];
-  if (path === 'quick') return ['type', 'content', 'review'];
-  return ['type', 'content'];
-}
-export const nextStep = (path, step) => { const s = stepsFor(path), i = s.indexOf(step); return i >= 0 && i < s.length - 1 ? s[i + 1] : step === 'content' ? (path === 'quick' ? 'review' : 'style') : null; };
-export const prevStep = (path, step) => { const s = stepsFor(path), i = s.indexOf(step); return step === 'review' && path !== 'custom' ? 'content' : i > 0 ? s[i - 1] : null; };
-/** "Step 3 of 7" only once the total is certain; before that "Step 2". Never a false total. */
-export function stepLabel(path, step) {
-  const s = stepsFor(path), i = s.indexOf(step);
-  if (i < 0) return '';
-  return path === 'quick' || path === 'custom' ? `Step ${i + 1} of ${s.length}` : `Step ${i + 1}`;
-}
 
 /** How a lesson is drawn. The ids are those of the sidebar's kinds of picture (workspace.mjs KINDS); 'native' is the default and sends no preference. */
 export const DRAWINGS = Object.freeze([['native', VISUAL_LABEL['']], ...VISUAL_IDS.map((id) => [id, VISUAL_LABEL[id]]).reverse()]);
@@ -112,6 +97,9 @@ export function createFlowStore(draftStorage, prefsStorage = draftStorage) {
     loadPrefs: () => sanitizePrefs(read(prefsStorage, PREFS_KEY)),
     hasPrefs: () => { const p = read(prefsStorage, PREFS_KEY); return !!p && Object.values(sanitizePrefs(p)).some((v) => v !== null); },
     savePrefs: (p) => write(prefsStorage, PREFS_KEY, sanitizePrefs(p)),
+    /** The class and subject of the last lesson, to fill in the next one. Never the topic or the material. */
+    loadLast() { const x = read(prefsStorage, LAST_KEY); return { class: Number.isInteger(x?.class) && x.class >= 1 && x.class <= 12 ? x.class : 10, subject: str(x?.subject, LIMITS.subject).trim() || 'Mathematics' }; },
+    saveLast: (d) => write(prefsStorage, LAST_KEY, { class: d.aud.class, subject: d.subject.trim() }),
     clearPrefs() { try { prefsStorage?.removeItem(PREFS_KEY); } catch { /* storage blocked */ } },
   };
 }
@@ -186,30 +174,22 @@ export function checkDraft(d) {
 }
 
 const STYLE_LABEL = { whiteboard: 'Whiteboard', coloured: 'Coloured' };
-/** Review rows: { key, label, value, step }. Every value is what will really happen, not an uninitialised word. */
-export function summaryRows(d, { characters = [], resolved = null } = {}) {
-  const pr = resolved?.presentation, name = (id) => characters.find((c) => c.id === id)?.label ?? id;
-  const style = d.style ?? pr?.style ?? 'whiteboard', inter = d.interactive ?? pr?.interactive ?? true, ch = d.character ?? pr?.character ?? 'none', ex = d.extras ?? pr?.extras ?? true;
+const moreText = (d) => { const n = Object.values(d.advanced).filter((v) => v.trim()).length + (d.locale === 'en-IN' ? 0 : 1); return n ? `${n} changed` : 'Automatic'; };
+/** The settings bar: { key, label, value } for each thing the teacher can change at any time. `presentation` is what the policy resolved, so every value is what will really happen. */
+export function settingsRows(d, { characters = [], presentation = null } = {}) {
+  const pr = presentation, ch = d.character ?? pr?.character ?? 'none';
   return [
-    { key: 'type', label: 'Teaching', value: d.card ? CARD_TEXT[d.card].title : 'Not chosen', step: 'type' },
-    { key: 'aud', label: 'Audience', value: [audienceText(d), d.subject.trim()].filter(Boolean).join(' · ') || 'Not chosen', step: 'content' },
-    { key: 'content', label: 'Content', value: topicOf(d), step: 'content' },
-    { key: 'visual', label: 'Drawing', value: DRAWINGS.find(([id]) => id === drawingOf(d))[1], step: 'content' },
-    { key: 'style', label: 'Style', value: STYLE_LABEL[style] + (d.style ? '' : ' (recommended)'), step: 'style' },
-    { key: 'interactive', label: 'Activities', value: inter ? 'On' : 'Off', step: 'interactive' },
-    { key: 'character', label: 'Visual tutor', value: ch === 'none' ? 'No character' : name(ch) + (d.character ? '' : ' (recommended)'), step: 'character' },
-    { key: 'extras', label: 'Extra examples', value: ex ? 'On' : 'Off', step: 'extras' },
+    { key: 'card', label: 'Lesson', value: d.card ? CARD_TEXT[d.card].title : 'Not chosen' },
+    { key: 'aud', label: 'Learners', value: d.aud.kind === 'school' ? 'School' : audienceText(d) || 'Not chosen' },
+    { key: 'style', label: 'Style', value: STYLE_LABEL[d.style ?? pr?.style ?? 'whiteboard'] },
+    { key: 'interactive', label: 'Activities', value: d.interactive ?? pr?.interactive ?? true ? 'On' : 'Off' },
+    { key: 'character', label: 'Visual tutor', value: ch === 'none' ? 'No tutor' : characters.find((c) => c.id === ch)?.label ?? ch },
+    { key: 'extras', label: 'Extra examples', value: d.extras ?? pr?.extras ?? true ? 'On' : 'Off' },
+    { key: 'more', label: 'More options', value: moreText(d) },
   ];
 }
-/** The one-line summary shown on every step after the first: "Problem · Class 11 · Physics · Whiteboard · Activities on". */
-export function runningSummary(d, step) {
-  const order = ['type', 'content', 'style', 'interactive', 'character', 'extras'], upto = Math.max(order.indexOf(step), 0), parts = [];
-  if (d.card && upto >= 1) parts.push(CARD_TEXT[d.card].short);
-  if (upto >= 2) { const a = audienceText(d); if (a) parts.push(a); if (d.subject.trim()) parts.push(d.subject.trim()); }
-  if (upto >= 3 && d.style) parts.push(STYLE_LABEL[d.style]);
-  if (upto >= 4 && d.interactive !== null) parts.push(d.interactive ? 'Activities on' : 'Activities off');
-  return parts.join(' · ');
-}
+/** The kind of picture, in words. It is chosen by the Native, 2.5D and 3D buttons of the workspace, never inside a lesson. */
+export const drawingLabel = (d) => DRAWINGS.find(([id]) => id === drawingOf(d))[1];
 
 /**
  * Old V3 address: ?card=problem&goal=method|difficult|exams (and ?format=&variant=&style= on /create/explanation). Opens the right card, never
@@ -229,13 +209,8 @@ export function applyLegacyParams(d, params, v3 = null) {
   return { draft: out, notice };
 }
 
-/** Route state from the address: ?step=. An unknown step, or one that needs earlier answers, falls back to the first step still open. */
-export function readRoute(params, d) {
-  const all = ['type', 'content', ...CUSTOM_STEPS, 'review'], asked = params.get('step');
-  const open = firstIncomplete(d);
-  if (!all.includes(asked)) return { step: open ?? (d.card ? 'content' : 'type') };
-  if (asked !== 'type' && open && all.indexOf(asked) > all.indexOf(open)) return { step: open };
-  if (CUSTOM_STEPS.includes(asked) && !d.path) return { step: 'content' };
-  if (asked === 'review' && !d.path) return { step: 'content' };
-  return { step: asked };
-}
+/**
+ * Route state from the address. The plain address is the Quick Teacher home (what to teach). Every other step, including the settings and
+ * review pages of older links, is now the material page: the settings live in the bar above it. Nothing opens before a card is chosen.
+ */
+export const readRoute = (params, d) => ({ step: [null, 'type'].includes(params.get('step')) || !d.card ? 'type' : 'content' });

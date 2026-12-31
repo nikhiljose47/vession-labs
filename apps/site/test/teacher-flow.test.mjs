@@ -4,32 +4,14 @@ import { describe, expect, it } from 'vitest';
 import { checkTeachingRequest } from '../teaching-request.mjs';
 import { resolveTeaching } from '../teaching-policy.mjs';
 import {
-  applyLegacyParams, applyPrefs, audienceOfDraft, checkDraft, checkStep, createFlowStore, emptyDraft, firstIncomplete, nextStep, prefsOfDraft, prevStep, readRoute,
-  runningSummary, sanitizeDraft, sanitizePrefs, stepLabel, stepsFor, summaryRows, toRequest,
+  applyLegacyParams, applyPrefs, audienceOfDraft, checkDraft, checkStep, createFlowStore, drawingLabel, emptyDraft, firstIncomplete, prefsOfDraft, readRoute,
+  sanitizeDraft, sanitizePrefs, settingsRows, toRequest,
 } from '../teacher-flow.mjs';
 
 const memory = () => { const m = new Map(); return { getItem: (k) => m.get(k) ?? null, setItem: (k, v) => { m.set(k, String(v)); }, removeItem: (k) => { m.delete(k); }, m }; };
 const eye = (o = {}) => ({ ...emptyDraft(), card: 'problem', subject: 'Physics', content: 'The near point of a hypermetropic eye is 1 m. What lens power corrects it?', aud: { ...emptyDraft().aud, kind: 'school', class: 11 }, ...o });
 const beam = (o = {}) => eye({ subject: 'Strength of materials', content: 'A 6 m simply supported beam carries 12 kN at 2 m. Find reactions, SFD and BMD.', aud: { ...emptyDraft().aud, kind: 'engineering', discipline: 'civil', year: '2' }, ...o });
 const params = (q) => new URLSearchParams(q);
-
-describe('steps and labels', () => {
-  it('lists only the steps that are certain and never shows a false total', () => {
-    expect(stepsFor(null)).toEqual(['type', 'content']);
-    expect(stepLabel(null, 'content')).toBe('Step 2');
-    expect(stepsFor('quick')).toEqual(['type', 'content', 'review']);
-    expect(stepLabel('quick', 'review')).toBe('Step 3 of 3');
-    expect(stepsFor('custom')).toEqual(['type', 'content', 'style', 'interactive', 'character', 'extras', 'review']);
-    expect(stepLabel('custom', 'character')).toBe('Step 5 of 7');
-  });
-  it('moves forward and back along the chosen path', () => {
-    expect(nextStep('custom', 'content')).toBe('style');
-    expect(nextStep('quick', 'content')).toBe('review');
-    expect(prevStep('quick', 'review')).toBe('content');
-    expect(prevStep('custom', 'review')).toBe('extras');
-    expect(prevStep('custom', 'type')).toBeNull();
-  });
-});
 
 describe('audience', () => {
   it('builds a school audience from the class and no class for engineering', () => {
@@ -100,21 +82,17 @@ describe('request', () => {
   });
 });
 
-describe('review and summary', () => {
-  it('shows real resolved values, marked recommended when the teacher did not choose', () => {
-    const d = eye(), { resolved } = resolveTeaching(toRequest(d));
-    const rows = Object.fromEntries(summaryRows(d, { characters: [{ id: 'teacher', label: 'Teacher 1' }], resolved }).map((r) => [r.key, r.value]));
-    expect(rows).toMatchObject({ type: 'Solve a problem', style: 'Whiteboard (recommended)', interactive: 'On', extras: 'On', aud: 'Class 11 · Physics' });
-    expect(rows.character).toMatch(/recommended/);
-    const chosen = Object.fromEntries(summaryRows({ ...d, style: 'coloured', interactive: false, character: 'none', extras: false }, { resolved }).map((r) => [r.key, r.value]));
-    expect(chosen).toMatchObject({ style: 'Coloured', interactive: 'Off', character: 'No character', extras: 'Off' });
+describe('settings bar', () => {
+  const rows = (d, extra) => Object.fromEntries(settingsRows(d, extra).map((r) => [r.key, r.value]));
+  it('shows real resolved values before and after the teacher chooses', () => {
+    const d = eye(), { presentation } = resolveTeaching(toRequest(d)).resolved;
+    expect(rows(d, { presentation })).toMatchObject({ card: 'Solve a problem', aud: 'School', more: 'Automatic', style: 'Whiteboard', interactive: 'On', extras: 'On' });
+    expect(rows(d, { presentation, characters: [{ id: presentation.character, label: 'Teacher 1' }] }).character).toBe(presentation.character === 'none' ? 'No tutor' : 'Teacher 1');
+    expect(rows({ ...d, style: 'coloured', interactive: false, character: 'none', extras: false }, { presentation })).toMatchObject({ style: 'Coloured', interactive: 'Off', character: 'No tutor', extras: 'Off' });
   });
-  it('keeps a running summary that grows with each step', () => {
-    const d = eye({ style: 'whiteboard', interactive: true });
-    expect(runningSummary(d, 'content')).toBe('Problem');
-    expect(runningSummary(d, 'style')).toBe('Problem · Class 11 · Physics');
-    expect(runningSummary(d, 'interactive')).toBe('Problem · Class 11 · Physics · Whiteboard');
-    expect(runningSummary(d, 'character')).toBe('Problem · Class 11 · Physics · Whiteboard · Activities on');
+  it('names the kind of picture and never lists it as a setting', () => {
+    expect(settingsRows(eye({ visual: 'solid' })).map((r) => r.key)).toEqual(['card', 'aud', 'style', 'interactive', 'character', 'extras', 'more']);
+    expect(drawingLabel(eye())).toBe('Native 2D'); expect(drawingLabel(eye({ visual: 'layered' }))).toMatch(/2\.5D/);
   });
 });
 
@@ -136,14 +114,10 @@ describe('old V3 addresses', () => {
 });
 
 describe('routing', () => {
-  it('never skips an unanswered question and never opens a custom step without a path', () => {
-    expect(readRoute(params('step=review'), emptyDraft()).step).toBe('type');
-    expect(readRoute(params('step=review'), eye({ card: 'problem', content: '' })).step).toBe('content');
-    expect(readRoute(params('step=style'), eye()).step).toBe('content');
-    expect(readRoute(params('step=style'), eye({ path: 'custom' })).step).toBe('style');
-    expect(readRoute(params('step=review'), eye({ path: 'quick' })).step).toBe('review');
-    expect(readRoute(params('step=nonsense'), eye()).step).toBe('content');
-    expect(readRoute(params(''), emptyDraft()).step).toBe('type');
+  it('has a home and a material page; older setting and review links open the material page', () => {
+    expect(readRoute(params(''), eye()).step).toBe('type');
+    expect(readRoute(params('step=content'), emptyDraft()).step).toBe('type');
+    for (const step of ['content', 'style', 'character', 'review']) expect(readRoute(params(`step=${step}`), eye()).step).toBe('content');
   });
 });
 

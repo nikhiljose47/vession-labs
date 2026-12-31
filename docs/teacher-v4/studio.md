@@ -3,17 +3,18 @@
 Status: implemented on the shared contracts ([contracts.md](contracts.md), ADR 0145), 2026-12-18. Experimental: not released. Owner: Studio.
 Files: `apps/site/teacher-flow.mjs` (pure state), `apps/site/teacher-flow.js` (pages), `apps/site/explain.js` (lesson workspace, `?teacher=4`), `apps/site/site.css` (`.tf-*`).
 
-## Route map
+## Route map (simplified 2026-12-31)
 | Address | Page |
 |---|---|
-| `/create/explanation/teacher` | Step 1, what to teach (four text-only radio cards, nothing selected, no navigation on selection) |
-| `/create/explanation/teacher?step=content` | Step 2, audience, subject, the exact question or material; **Use recommended settings** (primary) or **Choose settings** |
-| `?step=style`, `interactive`, `character`, `extras` | Custom path only, one question each |
-| `?step=review` | Review, every row has **Change**; the page you change returns here (`&return=review`) |
-| `/create/explanation?teacher=4` | The lesson workspace: copy instructions, bring the reply back, preview, optional examples, downloads |
+| `/create/explanation/teacher` | Home: four large cards. One press goes on. No Back, no settings |
+| `/create/explanation/teacher?step=content` | The material: class, subject and topic in one prefilled row, then the exact question or text, under the settings bar |
+| `/create/explanation?teacher=4` | The lesson workspace, under the same settings bar: copy instructions, bring the reply back, preview, optional examples, downloads |
 
-Every step is an address, so reload and the browser Back button return to the same page. A step that needs earlier answers falls back to the
-first open step. "Step N of M" appears only once the path (Quick 3, Custom 7) is chosen; before that it says "Step 2".
+**Settings bar** (`settingsBar`): lesson type, learners, style, activities, visual tutor, extra examples, more options (language, pace, detail, difficulty, marking guidance). A column at the right end shows the step and the kind of picture, and opens the help for that step, so the pages have no visible titles or notes. Each opens the shared pop-up (`dialog` in `studio-ui.js`).
+A new lesson starts as School with the class and subject of the last lesson (`vession.teacher.v4.last` in `localStorage`; Class 10 and Mathematics the first time). The topic fills in from the first line of the text until the teacher writes one. A change that alters the request id asks before it starts again, but only when instructions were copied or a reply was pasted (`guard`).
+Old addresses `?step=style|interactive|character|extras|review` open the material page.
+
+**Kind of picture** is not asked here. It follows the workspace: Native and 2.5D at the top of the sidebar, 3D at the top right of the header (it opens the 3D home page).
 
 ## Old addresses
 - `?card=<id>&goal=method|difficult|exams[&keep=1]` opens that card at the content step. `difficult` becomes the optional override
@@ -24,12 +25,12 @@ first open step. "Step N of M" appears only once the path (Quick 3, Custom 7) is
 
 ## Storage (all browser-local)
 - **Draft** `vession.teacher.v4.draft` in `sessionStorage`: survives reload and Back, not a closed tab (a shared computer does not keep a student's question). "Start again" clears it.
-- **Remembered choices** `vession.teacher.v4.prefs` in `localStorage`, only when the teacher ticks *Remember…* on the review page. Holds style, activities, tutor and extras only, never content, topic or audience. *Forget saved choices* removes it.
+- **Remembered choices** `vession.teacher.v4.prefs` in `localStorage`, only when the teacher ticks *Use my style, … for new lessons too* in a pop-up. Holds style, activities, tutor and extras only, never content, topic or audience. Saving with the box clear removes it.
 - The lesson workspace keeps its replies under the existing `vession-explain-draft` key, bound to the request id; a changed choice makes the saved reply unusable (the checker refuses it). After a reload the saved reply is **checked again**, nothing is trusted from storage.
 
 ## What the Studio decides, and does not
 It builds a `TeachingRequest` (`toRequest`) and shows `resolveTeaching` results; there is no education table in the Studio. Unchosen preferences stay absent and the
-policy fills them (shown as "recommended"). Interactions Off sends `interactive: false`, so the prompt forbids questions. Style and character reach the lesson through `brief.settings`.
+policy fills them, and the bar shows the resolved value. Interactions Off sends `interactive: false`, so the prompt forbids questions. Style and character reach the lesson through `brief.settings`.
 
 ## Manual AI, stated honestly
 There is no provider in this build. The workspace says "Create using your AI tool": copy instructions, paste them into your own tool, bring the reply back (paste or `.json`). A reply
@@ -48,6 +49,6 @@ A new main reply removes examples made for the old one and says so (their digest
 
 ## Verified, and NOT RUN
 Verified: `teacher-flow.test.mjs`, `teacher-flow-ui.test.mjs`, `teacher-make-ui.test.mjs` (jsdom: structure, semantics, navigation, storage, old links);
-real Chrome/Edge (headless, local server) at 320, 390, 430 and 1280 px: the seven custom pages have no horizontal overflow and no visible control under 44 px; browser Back returns to the previous step with its value kept.
+real Chrome/Edge (headless, local server) at 320, 390, 430 and 1280 px: the earlier seven pages had no horizontal overflow and no visible control under 44 px. The 2026-12-31 pages: headless walk at 320, 390, 768 and 1280 px without horizontal overflow, up to the copied instructions.
 NOT RUN: touch devices, screen readers, 200 % zoom and OS text scaling, reduced motion in a real browser, landscape, a novice completing creation unaided (no participants were involved; nothing is claimed), the
 whiteboard/coloured difference on a freshly generated lesson through this workspace, Primary and Class 11 benchmark runs through this UI, main-only versus enhanced download integrity in a browser, host/provider integration.

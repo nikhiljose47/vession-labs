@@ -96,8 +96,11 @@ function findAsset(sha) {
   return null;
 }
 
+// The packaged copy for one teacher (tools/desktop/pack.mjs) starts with VESSION_ONLY=native: pages then offer Native 2D and hide the 2.5D and 3D choices. A view switch, not access control.
+const NATIVE_ONLY = process.env.VESSION_ONLY === 'native';
 const send = (res, status, body, type = 'application/json; charset=utf-8') => {
-  const data = typeof body === 'string' || body instanceof Uint8Array ? body : JSON.stringify(body);
+  let data = typeof body === 'string' || body instanceof Uint8Array ? body : JSON.stringify(body);
+  if (NATIVE_ONLY && type === MIME['.html'] && typeof data === 'string') data = data.replace('<head>', '<head><meta name="vession-only" content="native">');
   res.writeHead(status, { 'Content-Type': type, 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff', 'Content-Security-Policy': CSP });
   res.end(data);
 };

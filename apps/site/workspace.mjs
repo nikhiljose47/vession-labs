@@ -28,7 +28,7 @@ export function navFor(roles) { // `top`: shown at the right of the header; on a
   ];
 }
 
-/** The three kinds of picture, chosen at the top of the sidebar. `omit` lists tools that cannot make that kind; tools that can make several appear under each. */
+/** The three kinds of picture: Native and 2.5D are chosen at the top of the sidebar, 3D at the top right of the header. `omit` lists tools that cannot make that kind; tools that can make several appear under each. */
 const TEACH_2D = ['/curriculum', '/create/experiment', '/create/explanation'], TOOLS_3D = ['/create/shots', '/create/directed'];
 export const KINDS = Object.freeze([
   { id: 'native', label: 'Native', title: 'Native 2D', omit: TOOLS_3D, what: 'Flat drawings, diagrams and a tutor on a board.', engine: 'Drawn by Vession. Blender is not used.', video: 'In step 2, choose “Simple 2D slides” or “Animated diagrams”.' },

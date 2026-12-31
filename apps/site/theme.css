@@ -25,17 +25,22 @@
 .vs-top a:hover { background: var(--v-bg); } .vs-top a[aria-current] { color: var(--v-text); font-weight: 600; } .vs-small { display: none; }
 .vs-head .vs-top .vs-ask, .vs-nav .vs-ask { min-height: 32px; margin: 0 4px 0 0; padding: 0 10px; border: 1px solid var(--v-field); border-radius: var(--v-radius); background: var(--v-panel); color: var(--v-text); font: 600 13px/1.2 var(--v-font); cursor: pointer; white-space: nowrap; } .vs-ask:hover { background: var(--v-bg); }
 
+.vs-solid { display: flex; align-items: center; justify-content: center; flex: none; min-width: 48px; min-height: 32px; padding: 0 10px; border: 1px solid var(--v-field); border-radius: var(--v-radius); color: var(--v-text); font-weight: 700; font-size: 13px; text-decoration: none; box-sizing: border-box; } .vs-solid:hover { background: var(--v-bg); } .vs-solid[aria-current] { background: var(--v-action); border-color: var(--v-action); color: #fff; }
+
+/* Every pop-up of the workspace has the same dark title bar */
+dialog:is(.vs-info, .ts-preview) > header { background: var(--v-action); color: #fff; border-bottom-color: var(--v-action); } dialog:is(.vs-info, .ts-preview) > header button { border-color: #8a8a8a; background: transparent; color: #fff; } dialog:is(.vs-info, .ts-preview) > header button:hover { background: #3a3a3a; } dialog:is(.vs-info, .ts-preview) > header button:focus-visible { outline: 2px solid #fff; outline-offset: -4px; }
+
 /* About one kind of picture */
 dialog.vs-info { width: min(720px, 94vw); max-height: 90vh; padding: 0; border: 1px solid var(--v-field); border-radius: var(--v-radius); background: var(--v-panel); color: var(--v-text); font: 14px/1.45 var(--v-font); } dialog.vs-info::backdrop { background: rgba(0,0,0,.4); }
-.vs-info > header { position: sticky; top: 0; z-index: 2; display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 0; padding: 8px 8px 8px 16px; background: var(--v-panel); border-bottom: 1px solid var(--v-line); } .vs-info h2 { margin: 0; font-size: 17px; } .vs-info h3 { margin: 14px 0 4px; font-size: 14px; }
-dialog.vs-info > header button { min-height: 32px; margin: 0; padding: 0 12px; border: 1px solid var(--v-field); border-radius: var(--v-radius); background: var(--v-panel); color: inherit; font: 500 13px var(--v-font); cursor: pointer; }
+.vs-info > header { position: sticky; top: 0; z-index: 2; display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 0; padding: 8px 8px 8px 16px; border-bottom: 1px solid; } .vs-info h2 { margin: 0; font-size: 17px; } .vs-info h3 { margin: 14px 0 4px; font-size: 14px; }
+dialog.vs-info > header button { min-height: 32px; margin: 0; padding: 0 12px; border: 1px solid; border-radius: var(--v-radius); font: 500 13px var(--v-font); cursor: pointer; }
 dialog.vs-info > .vs-kinds { position: static; max-width: 280px; margin: 0; padding: 10px 16px 0; background: none; border: 0; } dialog.vs-info .vs-kinds button[aria-pressed=true] { background: var(--v-panel); color: var(--v-text); border-color: var(--v-field); font-weight: 700; }
 .vs-info-body { padding: 10px 16px 18px; } .vs-info p { margin: 0 0 8px; } .vs-info ul { margin: 0; padding-left: 18px; } .vs-info li { margin: 0 0 4px; } .vs-info dl { margin: 0; } .vs-info dl > div { display: grid; grid-template-columns: 80px minmax(0, 1fr); gap: 8px; margin: 0 0 3px; } .vs-info dt { color: var(--v-muted-strong); } .vs-info dd { margin: 0; }
 .vs-info-two { display: grid; grid-template-columns: 3fr 2fr; gap: 0 24px; }
 
 /* sidebar */
 .vs-nav { position: fixed; z-index: 35; left: 0; top: var(--v-head); bottom: 0; width: var(--v-nav); overflow-y: auto; background: var(--v-side); color: var(--v-text); border-right: 1px solid var(--v-line); padding: 8px 8px 16px; box-sizing: border-box; font: 13px/1.35 var(--v-font); }
-.vs-kinds { position: sticky; top: -8px; z-index: 1; display: grid; grid-template-columns: repeat(3, 1fr); gap: 2px; margin: -8px -8px 0; padding: 8px; background: var(--v-side); border-bottom: 1px solid var(--v-line); }
+.vs-kinds { position: sticky; top: -8px; z-index: 1; display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 2px; margin: -8px -8px 0; padding: 8px; background: var(--v-side); border-bottom: 1px solid var(--v-line); }
 .vs-kinds button { min-height: 32px; margin: 0; padding: 0 4px; border: 1px solid transparent; border-radius: var(--v-radius); background: none; color: inherit; font: 500 13px/1.2 var(--v-font); cursor: pointer; }
 .vs-kinds button:hover { background: #dcdcdc; } nav.vs-nav .vs-kinds button[aria-pressed=true] { background: var(--v-panel); color: var(--v-text); border-color: var(--v-field); font-weight: 700; }
 nav.vs-nav h2 { margin: 12px 8px 3px; font: 600 11px/1.4 var(--v-font); letter-spacing: .04em; text-transform: uppercase; color: var(--v-muted-strong); }
@@ -54,10 +59,10 @@ body.has-nav.nav-off { padding-left: 0; } body.has-nav.nav-off > .vs-head { marg
   body.nav-open .vs-nav { visibility: visible; transform: none; transition: transform .16s ease; } body.nav-open { overflow: hidden; }
   body.nav-open .vs-shade { display: block; position: fixed; z-index: 34; inset: var(--v-head) 0 0; background: rgba(0,0,0,.32); }
   .vs-nav a, .vs-nav li ul a { min-height: 44px; } .vs-head .vs-toggle { width: 44px; height: 44px; margin-left: -6px; } .vs-brand { min-height: 44px; }
-  .vs-kinds button { min-height: 44px; } .vs-info-two { grid-template-columns: 1fr; } .vs-nav .vs-ask { width: 100%; min-height: 44px; margin: 8px 0 0; } dialog.vs-info > header button { min-height: 44px; } .vs-top { display: none; } .vs-small { display: block; }
+  .vs-solid, .vs-kinds button { min-height: 44px; } .vs-info-two { grid-template-columns: 1fr; } .vs-nav .vs-ask { width: 100%; min-height: 44px; margin: 8px 0 0; } dialog.vs-info > header button { min-height: 44px; } .vs-top { display: none; } .vs-small { display: block; }
   .vs-crumbs li:not(:last-child) { display: none; }
 }
-@media (pointer: coarse) { .vs-kinds button, .vs-nav a, .vs-nav li ul a { min-height: 44px; } }
+@media (pointer: coarse) { .vs-solid, .vs-kinds button, .vs-nav a, .vs-nav li ul a { min-height: 44px; } }
 @media (prefers-reduced-motion: reduce) { .vs-nav { transition: none; } }
 :where(.vs-head, .vs-nav) :focus-visible { outline: 2px solid var(--v-focus); outline-offset: 1px; }
 

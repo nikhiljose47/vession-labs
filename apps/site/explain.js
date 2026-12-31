@@ -13,6 +13,7 @@ import { CHARACTERS, PACES, PHOTO_LIMITS, characterChoices, findFormat, findVari
 import { SCENARIO_KINDS, defaultPresentation, findObjective, findPresentation, objectiveOfVariant, objectivesOf, presentationsOf } from './teacher-config.mjs';
 import { baseDigestOf, eligibleAnchors, mergeScenarios, scenarioBrief, scenarioRequestFor } from './scenario.mjs';
 import { makeZip } from './zip.mjs';
+import { videoDialog } from './studio-ui.js';
 import { COACH_ART } from './coach-art.mjs';
 import { FLOW_VERSION } from './coach-flow.mjs';
 import { MAX_MINUTES, MINUTE_CHOICES } from './coach-timing.mjs';
@@ -20,8 +21,8 @@ import { resolveTeaching } from './teaching-policy.mjs';
 import { lowerOfferReply } from './teacher.mjs';
 import { semanticOffersBrief } from './semantic.mjs';
 import { intelligenceRecord } from './intelligence.mjs';
-import { checkDraft, createFlowStore, summaryRows, toRequest } from './teacher-flow.mjs';
-import { viewTeacher } from './teacher-flow.js';
+import { checkDraft, createFlowStore, toRequest } from './teacher-flow.mjs';
+import { flowCaps, settingsBar, viewTeacher } from './teacher-flow.js';
 import { experimentStore, viewExperiment } from './experiment.js';
 import { EXPERIMENT_ROUTE, experimentDraft, experimentReady, experimentRows } from './experiment.mjs';
 
@@ -81,8 +82,7 @@ export function viewExplain({ announce, go }) {
   if (lab && !experimentReady(lab)) { try { window.history.replaceState({}, '', EXPERIMENT_ROUTE); } catch { /* the page still works */ } return viewExperiment({ go, announce }); }
   const v4draft = lab ? experimentDraft(lab) : v4 ? flow.loadDraft() : null, v4check = v4 ? checkDraft(v4draft) : null;
   if (v4 && !v4check.ok) { try { window.history.replaceState({}, '', `/create/explanation/teacher?step=${v4check.step ?? 'type'}`); } catch { /* the page still works */ } return viewTeacher({ go, announce }); }
-  const caps = { interactive: true, characters: characterChoices().map((c) => c.id).filter((c) => c !== 'photo'), scenarios: true, ...(v4draft?.curriculum ? { curriculum: v4draft.curriculum.context } : {}) };
-  const v4res = v4 ? resolveTeaching(toRequest(v4draft), caps) : null;
+  const v4res = v4 ? resolveTeaching(toRequest(v4draft), flowCaps(v4draft)) : null;
   const v4brief = v4 && v4res.ok ? teacherBrief({ resolved: v4res.resolved, minutes: 4 }) : null;
   if (v4 && !v4brief) { try { window.history.replaceState({}, '', '/create/explanation/teacher?step=content'); } catch { /* ignore */ } return viewTeacher({ go, announce }); }
   // An old Teacher V3 generation address (?format=&variant=&goal=&style=) opens the matching card in the wizard; the obsolete goal page is gone.
@@ -190,7 +190,7 @@ export function viewExplain({ announce, go }) {
     working = true; promptNote.textContent = 'Preparing…';
     try {
       const r = await buildPrompt(); if (!r) return;
-      promptOut.value = r.text; reply.value = ''; d.reply = ''; save(); status.replaceChildren(); result.replaceChildren(); enhanceBox.replaceChildren(); stopPlayer(); main = null;
+      promptOut.value = r.text; reply.value = ''; d.reply = ''; d.copied = true; save(); status.replaceChildren(); result.replaceChildren(); enhanceBox.replaceChildren(); stopPlayer(); main = null;
       const copied = await copy(r.text, 'Instructions copied');
       promptOut.hidden = copied;
       promptNote.textContent = (copied ? 'Copied. Paste into your AI, then bring its whole reply back below.' : 'Copy these instructions into your AI, then bring its whole reply back below.')
@@ -282,6 +282,8 @@ export function viewExplain({ announce, go }) {
     const buttons = [
       needsFiles ? h('button', { class: 'btn primary', type: 'button', onclick: downloadPackage }, 'Download lesson with photo assets (.zip)') : null,
       h('button', { class: needsFiles ? 'btn' : 'btn primary', type: 'button', onclick: () => saveBytes(current.bytes, fileName(current.id)) }, needsFiles ? 'Download .ves only (photo not included)' : (enh ? (v4 ? 'Download complete lesson (VES)' : 'Download .ves with examples') : (v4 ? 'Download main lesson (VES)' : 'Download .ves'))),
+      // The portrait is a separate file that the local exporter is not given here, so a photo lesson has no video button.
+      needsFiles ? null : h('button', { class: 'btn', type: 'button', id: 'save-mp4', onclick: () => videoDialog({ ref: out.ref, title: lesson.metadata?.title ?? out.id, aspect: ci?.s.aspect === 'portrait' ? '9:16' : '16:9' }) }, 'Save as video (MP4)'),
       v4draft?.curriculum && main ? h('button', { class: 'btn', type: 'button', onclick: saveToCurriculum }, 'Save to curriculum folder') : null,
       enh && main ? h('button', { class: 'btn', type: 'button', onclick: () => saveBytes(main.out.bytes, fileName(main.out.id, '-main')) }, v4 ? 'Download main lesson only (VES)' : 'Download main-only .ves') : null,
       h('button', { class: 'btn', type: 'button', onclick: () => { reply.focus(); reply.select(); status.replaceChildren(bar('Paste a new reply, or edit your brief above and prepare new instructions.')); window.scrollTo(0, 0); } }, 'Change explanation')].filter(Boolean);
@@ -435,27 +437,26 @@ export function viewExplain({ announce, go }) {
   ] : [];
 
   step2.append(
-    h('section', { 'aria-labelledby': 'ex2' }, h('h2', { id: 'ex2', style: 'margin:14px 0 6px', text: v4 ? '1. Create using your AI tool' : '2. Get the lesson from your AI' }),
-      ...(v4 ? [h('ol', { class: 'small tf-how' }, h('li', { text: 'Copy the instructions.' }), h('li', { text: 'Paste them into the AI tool you use, outside Vession.' }), h('li', { text: 'Bring its whole reply back here: paste it or upload the .json file. Vession then checks it and shows a preview.' })), h('p', { class: 'small', text: 'Vession does not write the lesson in this version. If the reply is accepted, it is your AI tool’s lesson that Vession checked.' })] : []),
+    h('section', { 'aria-labelledby': 'ex2' }, h('h2', { id: 'ex2', class: v4 && !lab ? 'sr' : null, style: 'margin:14px 0 6px', text: v4 ? '1. Create using your AI tool' : '2. Get the lesson from your AI' }),
+      ...(lab ? [h('ol', { class: 'small tf-how' }, h('li', { text: 'Copy the instructions.' }), h('li', { text: 'Paste them into the AI tool you use, outside Vession.' }), h('li', { text: 'Bring its whole reply back here: paste it or upload the .json file. Vession then checks it and shows a preview.' })), h('p', { class: 'small', text: 'Vession does not write the lesson in this version. If the reply is accepted, it is your AI tool’s lesson that Vession checked.' })] : []),
       h('div', { class: 'row', style: 'gap:8px' }, h('button', { class: 'btn primary', type: 'button', onclick: prepare }, v4 ? 'Copy instructions' : format ? 'Prepare AI instructions' : 'Copy instructions'), promptNote), promptOut,
       h('div', { class: 'row', style: 'gap:8px;margin-top:8px' }, fileInput,
         h('button', { class: 'btn sm primary', type: 'button', onclick: () => fileInput.click() }, 'Upload reply (.json)'),
         h('button', { class: 'btn sm', type: 'button', onclick: fromClipboard }, 'Paste from clipboard'),
         h('button', { class: 'btn sm quiet', type: 'button', onclick: accept }, 'Check now')),
       h('label', { for: 'ex-reply', class: 'small', text: 'The AI’s reply (JSON)' }), reply, status),
-    h('section', { 'aria-labelledby': 'ex3' }, h('h2', { id: 'ex3', style: 'margin:14px 0 6px', text: v4 ? '2. Your main lesson' : '3. Preview' }), result), enhanceBox);
+    h('section', { 'aria-labelledby': 'ex3' }, h('h2', { id: 'ex3', class: v4 && !lab ? 'sr' : null, style: 'margin:14px 0 6px', text: v4 ? '2. Your main lesson' : '3. Preview' }), result), enhanceBox);
   syncGate();
   if (v4 && resumed && d.reply?.trim()) setTimeout(accept, 0);
 
-  return h('div', { class: 'page' }, h('div', { class: 'wrap', style: 'max-width:820px' },
+  return h('div', { class: 'page' }, h('div', { class: v4 && !lab ? 'wrap tf-wrap' : 'wrap', style: v4 && !lab ? null : 'max-width:820px' },
     ...(lab ? [h('p', {}, h('a', { class: 'tf-link', href: EXPERIMENT_ROUTE, text: 'Back' })),
       h('h1', { style: 'margin-bottom:4px', text: 'Create your experiment video' }),
       h('dl', { class: 'tf-review', 'aria-label': 'Your choices' }, experimentRows(lab).map((r) => h('div', { class: 'tf-review-row' }, h('dt', { text: r.label }), h('dd', { text: r.value }), h('a', { class: 'tf-link', href: EXPERIMENT_ROUTE, 'aria-label': `Change ${r.label}`, text: 'Change' })))),
-      h('p', { class: 'small', text: 'Changing the experiment makes the instructions new. A reply written for the old instructions is not accepted.' })] : v4 ? [h('p', {}, h('a', { class: 'tf-link', href: '/create/explanation/teacher?step=review', text: 'Back' })),
-      h('h1', { style: 'margin-bottom:4px', text: 'Create your lesson' }),
-      h('dl', { class: 'tf-review', 'aria-label': 'Your choices' }, summaryRows(v4draft, { characters: characterChoices(), resolved: v4res.resolved }).map((r) => h('div', { class: 'tf-review-row' }, h('dt', { text: r.label }), h('dd', { text: r.value }),
-        h('a', { class: 'tf-link', href: `/create/explanation/teacher?step=${r.step}&return=review`, 'aria-label': `Change ${r.label}`, text: 'Change' })))),
-      h('p', { class: 'small', text: 'Changing a choice makes the instructions new. A reply written for the old instructions is not accepted.' })] : [
+      h('p', { class: 'small', text: 'Changing the experiment makes the instructions new. A reply written for the old instructions is not accepted.' })] : v4 ? [settingsBar(v4draft, { changed: () => go('/create/explanation?teacher=4', { replace: true }), material: '/create/explanation/teacher?step=content', info: { step: 3, lines: [
+        '1. Press “Copy instructions”.', '2. Paste them into the AI tool you use, outside Vession.', '3. Bring its whole reply back here: paste it or upload the .json file. Vession then checks it and shows a preview.',
+        'Vession does not write the lesson in this version. If the reply is accepted, it is your AI tool’s lesson that Vession checked.', 'A change in the bar can make the instructions new. A reply written for the old instructions is not accepted.'] } }),
+      h('h1', { class: 'sr', text: 'Create your lesson' })] : [
     h('h1', { style: 'margin-bottom:4px', text: format ? (card?.title ?? 'Teach') : 'Quick Explanation' }),
     h('p', { class: 'small' }, format ? `${variant?.label ?? format.title}. ` : 'Explain a topic, solve a problem or make an interactive lesson. One request to your own AI, one reply back; Vession sends nothing.', ...(format ? [h('a', { href: '/create/explanation/teacher', text: 'Change card' })] : [])),
     ...(format ? [choiceRow()] : []),

@@ -22,14 +22,17 @@ async function workspaceRoles() {
   } catch { return []; }
 }
 
-let crumbHost = null, navHost = null, kindHost = null, listHost = null, topHost = null, roles = [], kind = KINDS[0].id;
-const savedKind = () => { try { return window.localStorage.getItem(KIND_KEY); } catch { return null; } };
+/** True in the packaged Native 2D copy (the server adds the tag): the other kinds of picture are not offered there. */
+export const nativeOnly = () => !!document.querySelector('meta[name="vession-only"][content="native"]');
+
+let crumbHost = null, navHost = null, kindHost = null, listHost = null, topHost = null, solidLink = null, roles = [], kind = KINDS[0].id;
+const savedKind = () => { if (nativeOnly()) return 'native'; try { return window.localStorage.getItem(KIND_KEY); } catch { return null; } };
 /** The kind of picture the sidebar shows now (native, layered or solid). */
 export const currentKind = () => kind;
 /** The page stays where it is; the home page listens for the event and shows the matching content. */
+function setKind(id) { kind = id; try { window.localStorage.setItem(KIND_KEY, id); } catch { /* storage optional */ } }
 function pickKind(id) {
-  kind = id; try { window.localStorage.setItem(KIND_KEY, id); } catch { /* storage optional */ }
-  drawNav(); window.dispatchEvent(new window.Event('vession:kind'));
+  setKind(id); drawNav(); window.dispatchEvent(new window.Event('vession:kind'));
 }
 /** Replace the breadcrumb: items are { text, href? }; the last one is the current page. */
 export function setCrumbs(items) {
@@ -44,8 +47,8 @@ export function openKindInfo(id = kind) {
     body.replaceChildren(h('p', { text: k.what }), h('dl', {}, [['Drawn by', k.engine.replace(/^Drawn by /, '')], ['Best for', i.best], ['State', i.state]].map(([t, d]) => h('div', {}, h('dt', { text: t }), h('dd', { text: d })))),
       h('div', { class: 'vs-info-two' }, list('What it can do', i.can.map(([t]) => t)), list('What it cannot do', i.cannot)), h('section', {}, h('h3', { text: 'Where to choose it' }), h('ul', {}, i.where.map(([t, d]) => h('li', {}, h('strong', { text: t }), `: ${d}`)))));
   };
-  tabs.append(...KINDS.map((k) => h('button', { type: 'button', 'data-kind': k.id, onclick: () => show(k.id) }, k.label)));
-  const dlg = h('dialog', { class: 'vs-info', 'aria-labelledby': 'vs-info-t' }, h('header', {}, title, h('button', { type: 'button', onclick: () => dlg.close() }, 'Close')), tabs, body);
+  if (!nativeOnly()) tabs.append(...KINDS.map((k) => h('button', { type: 'button', 'data-kind': k.id, onclick: () => show(k.id) }, k.label)));
+  const dlg = h('dialog', { class: 'vs-info', 'aria-labelledby': 'vs-info-t' }, h('header', {}, title, h('button', { type: 'button', onclick: () => dlg.close() }, 'Close')), nativeOnly() ? null : tabs, body);
   dlg.addEventListener('close', () => { dlg.remove(); if (from?.isConnected) from.focus(); }); show(id); document.body.append(dlg); dlg.showModal();
 }
 const infoButton = (cls) => h('button', { type: 'button', class: cls, 'aria-haspopup': 'dialog', onclick: () => openKindInfo() }, `About ${kindById(kind).label}`);
@@ -54,6 +57,7 @@ function drawNav() {
   const at = activeNav(location.pathname, location.search);
   const link = (i, current, cls) => h('a', { href: i.href, class: cls, 'aria-current': current ? 'page' : false, text: i.label });
   for (const b of kindHost.children) b.setAttribute('aria-pressed', String(b.dataset.kind === kind));
+  if (kind === 'solid') solidLink.setAttribute('aria-current', 'true'); else solidLink.removeAttribute('aria-current');
   listHost.replaceChildren(infoButton('vs-ask vs-small'), ...navForKind(kind, roles, at.href).map((g, n) => h('div', { class: g.items.every((i) => i.top) ? 'vs-small' : false }, h('h2', { id: `vs-g${n}`, text: g.group }),
     h('ul', { 'aria-labelledby': `vs-g${n}` }, g.items.map((i) => {
       const here = i.href === at.href, kids = here && i.children;
@@ -79,13 +83,15 @@ export function mountShell(header = null) {
   crumbHost = h('nav', { class: 'vs-crumbs', 'aria-label': 'Breadcrumb' });
   topHost = h('nav', { class: 'vs-top', 'aria-label': 'Help and team' });
   navHost = h('nav', { class: 'vs-nav', id: 'vs-nav', 'aria-label': 'Workspace' });
-  kindHost = h('div', { class: 'vs-kinds', role: 'group', 'aria-label': 'Kind of picture' }, KINDS.map((k) => h('button', { type: 'button', 'data-kind': k.id, 'aria-pressed': 'false', title: k.what, onclick: () => pickKind(k.id) }, k.label)));
-  listHost = h('div', {}); navHost.append(kindHost, listHost);
+  kindHost = h('div', { class: 'vs-kinds', role: 'group', 'aria-label': 'Kind of picture' }, KINDS.filter((k) => k.id !== 'solid').map((k) => h('button', { type: 'button', 'data-kind': k.id, 'aria-pressed': 'false', title: k.what, onclick: () => pickKind(k.id) }, k.label)));
+  // 3D is a place of its own: the link opens the 3D home page, so pressing it never changes the lesson that is open.
+  solidLink = h('a', { class: 'vs-solid', href: '/', 'data-kind': 'solid', title: kindById('solid').what, onclick: () => setKind('solid') }, '3D');
+  listHost = h('div', {}); navHost.append(...(nativeOnly() ? [] : [kindHost]), listHost);
   toggle = h('button', { class: 'vs-toggle', type: 'button', 'aria-label': 'Menu', 'aria-controls': 'vs-nav', onclick: () => {
     if (narrow()) return drawer(!document.body.classList.contains('nav-open'), true);
     save(document.body.classList.toggle('nav-off')); sync();
   } }, svg([['path', { d: 'M3 5h14M3 10h14M3 15h14' }]], { viewBox: '0 0 20 20', sw: '1.6' }));
-  head.replaceChildren(toggle, h('a', { class: 'vs-brand', href: '/', 'aria-label': 'Vession home' }, mark(), 'Vession'), crumbHost, topHost);
+  head.replaceChildren(toggle, h('a', { class: 'vs-brand', href: '/', 'aria-label': 'Vession home' }, mark(), 'Vession'), crumbHost, topHost, ...(nativeOnly() ? [] : [solidLink]));
   if (!header) { const skip = document.querySelector('.skip'); if (skip) skip.after(head); else document.body.prepend(head); }
   head.after(navHost, h('div', { class: 'vs-shade', onclick: () => drawer(false, true) }));
   document.body.classList.add('has-nav'); document.body.classList.toggle('nav-off', saved());

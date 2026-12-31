@@ -3,6 +3,7 @@
 import { ROSTER, VISUAL_LABEL } from './bulk.mjs';
 import { api } from './generation.js';
 import { playBytes, stopPlayer } from './player.js';
+import { nativeOnly } from './nav.js';
 import { characterChoices } from './teacher.mjs';
 import { h } from './ui.js';
 
@@ -47,7 +48,7 @@ export function field(label, control, help) { control.id ||= `ts-f-${++seq}`; co
 /** options: [value, text, disabled?] */
 export const select = (options, value, onchange, label) => h('select', { 'aria-label': label, onchange: (e) => onchange?.(e.target.value) }, options.map(([v, t, off]) => h('option', { value: v, selected: String(v) === String(value ?? ''), disabled: !!off, text: t })));
 /** Style, tutor and drawing for new lessons. Writes into `choices`; an empty choice is left out, so the policy decides. */
-export const choicePicker = (choices) => { const set = (k) => (v) => { if (v) choices[k] = v; else delete choices[k]; }; return [field('Style', select([['', 'Vession decides'], ['whiteboard', 'Whiteboard'], ['coloured', 'Coloured']], choices.style, set('style'))), field('Tutor', select([['', 'Vession decides'], ...ROSTER.map((r) => [r, r === 'none' ? 'No tutor' : characterChoices().find((c) => c.id === r)?.label ?? r])], choices.character, set('character'))), field('Drawing', select(Object.entries(VISUAL_LABEL), choices.visual, set('visual')))]; };
+export const choicePicker = (choices) => { const set = (k) => (v) => { if (v) choices[k] = v; else delete choices[k]; }; return [field('Style', select([['', 'Vession decides'], ['whiteboard', 'Whiteboard'], ['coloured', 'Coloured']], choices.style, set('style'))), field('Tutor', select([['', 'Vession decides'], ...ROSTER.map((r) => [r, r === 'none' ? 'No tutor' : characterChoices().find((c) => c.id === r)?.label ?? r])], choices.character, set('character'))), ...(nativeOnly() ? [] : [field('Drawing', select(Object.entries(VISUAL_LABEL), choices.visual, set('visual')))])]; };
 /** Do one thing for each item, one at a time, and show how far it is. A failure is listed and the rest go on. */
 export async function bulkRun(title, items, name, work) {
   const bar = h('progress', { max: items.length || 1, value: 0, 'aria-label': title }), line = h('p', { role: 'status' }), bad = h('ul', { class: 'small' }), stop = { now: false }; let ok = 0, failed = 0;
@@ -62,9 +63,9 @@ export function exportDialog(scope, label, say, done = () => {}) {
   const go = async () => { msg.textContent = 'Checking and copying…'; try { const r = await api('/api/studio/export', { scope, kind: kind.value, zip: zip.checked, name: title.value, by: by.value, declare: agree.checked }); dlg.close(); say(`${plural(r.lessons, 'lesson')} copied to ${r.folder}${r.zipBytes ? ' and to a ZIP' : ''}. ${kind.value === 'drafts' ? 'Drafts are not for distribution.' : 'Nothing was sent or published.'}${r.missing.length ? ` ${plural(r.missing.length, 'lesson')} left out.` : ''}${r.note ? ` ${r.note}` : ''}`); if (r.zipBytes) await saveZip(r); await done(); } catch (e) { msg.textContent = e.message; } };
   const dlg = dialog('Export', h('div', { class: 'ts-form' }, h('div', { class: 'ts-fields' }, field('Name', title), field('Contents', kind)), who, h('label', { class: 'ts-check' }, zip, 'Also make a ZIP'), msg, h('div', { class: 'row' }, h('button', { class: 'btn primary', type: 'button', onclick: go }, 'Export')))); check(); return dlg;
 }
-/** Make an MP4 of a finished lesson on this computer. The work goes on if the dialog is closed; the file stays in local/video. */
+/** Make an MP4 of a finished lesson on this computer: a Studio lesson ({ job, lessonId }) or a compiled one ({ ref, aspect }). The work goes on if the dialog is closed; the file stays in local/video. */
 export function videoDialog(r) {
-  const base = { studio: { job: r.job, lesson: r.lessonId } }, size = select([['720p', '720p, quicker'], ['1080p', '1080p, sharper and slower']], '720p'), msg = h('p', { class: 'ts-why', role: 'status' }), bar = h('progress', { max: 100, value: 0, 'aria-label': 'Video progress', hidden: true }), out = h('div', {}), buttons = h('div', { class: 'row' });
+  const base = r.ref ? { ref: r.ref, aspect: r.aspect ?? '16:9' } : { studio: { job: r.job, lesson: r.lessonId } }, size = select([['720p', '720p, quicker'], ['1080p', '1080p, sharper and slower']], '720p'), msg = h('p', { class: 'ts-why', role: 'status' }), bar = h('progress', { max: 100, value: 0, 'aria-label': 'Video progress', hidden: true }), out = h('div', {}), buttons = h('div', { class: 'row' });
   const ready = () => put(buttons, h('button', { class: 'btn primary', type: 'button', onclick: go }, 'Make the video'));
   async function go() {
     put(out); msg.textContent = 'Preparing…';

@@ -104,3 +104,23 @@ export const COACH_EDITS = Object.freeze([
   [/- Include questions[^\n]*/, '- Include a question only if INTERACTIVITY is on in the lesson plan, as a real question with an explanation. Verify every number, answer key and geometry yourself.'],
   [/- Every scene must be meaningful with narration off\.[^\n]*/, '- Every scene must be meaningful with narration off. The character\'s words go only in the top-level `narration` array.'],
 ]);
+
+// ---- how the reply is delivered -----------------------------------------------------------------------------------------------------------
+const CHAT_WORDS = [/Reply in the chat as plain JSON text(?:\. Do NOT create|: never) a PDF, file, document, canvas, artifact or attachment\./g, /as plain JSON text in the chat \([^)]*\)/g];
+export const replyFileName = (requestId) => `vession-${String(requestId ?? 'lesson').replace(/[^A-Za-z0-9-]/g, '-').slice(0, 60) || 'lesson'}.json`;
+/** A correction or improvement request: the same file again. */
+export const askForFile = (text, name) => String(text).replace(CHAT_WORDS[1], () => `as ONE downloadable JSON file named "${name}" (one JSON object only; if you cannot make files, one single code block)`);
+/**
+ * The same instructions for a person's own AI chat, which can hand over a file: one download instead of a long text to copy. Lessons made by the local AI
+ * tool (Teacher Studio) keep the plain text, because that tool only prints. The last lines of a prompt are followed best, so the rule is stated there.
+ */
+export function deliverAsFile(text, name) {
+  return `${text.replace(CHAT_WORDS[0], () => 'Put the reply in ONE JSON file (see HOW TO HAND IT OVER at the end).').trimEnd()}
+
+## HOW TO HAND IT OVER (this decides the form of your reply)
+1. Before you write, plan the whole lesson. Before you hand it over, check it: every part of the request is taught, every number is calculated again, and every id in "teaching" exists in its scene.
+2. Make ONE downloadable file named "${name}" that holds only the finished JSON object. Use your file or code tool: write the file, read it back, and check that it is complete, valid JSON (nothing cut, no "..." and no comment).
+3. In the chat give only the download link of that file. Do NOT type the JSON line by line in the chat, do not split it into parts, and do not make a PDF, a document or a web page.
+4. Only if you really cannot make files here, put the whole JSON object in one single \`\`\`json code block, so that one press copies all of it, with nothing else in the reply.
+`;
+}

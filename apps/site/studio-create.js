@@ -2,6 +2,7 @@
 // Teacher Studio > Create (experimental): one page that takes a list of topics to playable drafts. Choose a collection, add topics, choose the settings, preview the
 // plan, then either take the prompts to any AI and import the replies, or start the local AI tool. Every rule lives on the server side (apps/console/studio-hub.mjs)
 // and in bulk.mjs; this file only shows it.
+import { downloadName } from './file-name.mjs';
 import { audienceLabel } from '@vession/protocol';
 import { MINUTE_CHOICES } from './coach-timing.mjs';
 import { INTAKE_LIMITS, MAX_VARIANTS, PROFILES, TYPES, VISUAL_LABEL, audienceOf, profileOfLabel, typeChoices, typeOf } from './bulk.mjs';
@@ -133,7 +134,7 @@ export async function viewCreate(say) {
     const acts = { control: (what) => attempt(async () => { const r = await studio('control', { job: j.id, action: what, lessons: [] }); await refresh(); say({ pause: 'Pausing after the lesson that is being made.', cancel: `Cancelled ${plural(r.changed ?? 0, 'waiting lesson')}. Finished drafts are kept.`, retry: `Put ${plural(r.changed ?? 0, 'lesson')} back in the queue. Nothing is sent until you start or import.` }[what]); }) };
     put(jobHost, h('div', { class: 'ts-act ts-job', role: 'group', 'aria-label': 'Batch' },
       jobs().length > 1 ? select(jobs().map((x) => [x.id, x.name]), j.id, (id) => { st.jobId = id; drawJob(); poll(); }, 'Batch') : h('strong', { text: j.name }), h('span', { class: 'ts-count', role: 'status', text }), h('progress', { max: j.total, value: made, 'aria-label': 'Drafts made' }),
-      action({ label: 'Export prompts', reason: no(made < j.total, 'Every lesson in this batch already has a draft.') }, () => attempt(async () => { saveBytes(await api(`/api/studio/prompts?id=${j.id}`), `prompts-${j.id}.zip`); say('Saved a ZIP with one prompt for each open lesson. Give each one to an AI, save the replies as files, then import them together.'); }), say),
+      action({ label: 'Export prompts', reason: no(made < j.total, 'Every lesson in this batch already has a draft.') }, () => attempt(async () => { saveBytes(await api(`/api/studio/prompts?id=${j.id}`), downloadName({ title: j.name ?? j.title ?? 'Batch', part: 'PROMPTS', id: j.id, ext: 'zip' })); say('Saved a ZIP with one prompt for each open lesson. Give each one to an AI, save the replies as files, then import them together.'); }), say),
       action({ label: 'Import replies', reason: no(made < j.total, 'Every lesson in this batch already has a draft.') }, () => replies.click(), say), replies,
       going ? action({ label: 'Pause', reason: no(j.run.state === 'running', 'Already pausing. It stops after this lesson.') }, () => acts.control('pause'), say, 'btn primary')
         : action({ label: j.run.startedAt && wait ? 'Resume' : 'Start batch', reason: !wait ? 'No lesson is waiting.' : !ai.configured ? 'No local AI tool is set up on this computer. Export the prompts and import the replies instead.' : null }, () => showStart(j), say, 'btn primary'),

@@ -18,6 +18,8 @@ import { kindById } from './workspace.mjs';
 import { ASSETS } from './recipes.mjs';
 import { PURPOSE_CARDS } from './purposes.mjs';
 import { h, toast } from './ui.js';
+import { videoName } from './file-name.mjs';
+import { titleOf } from './project.mjs';
 
 const storage = (() => { try { return window.localStorage; } catch { return null; } })();
 const recKey = (id) => `vession.journey.v1.${id}`;
@@ -473,7 +475,7 @@ export function createJourney(ctx) {
       h('p', { class: 'small', text: `Length: requested ${facts.requestedSeconds ?? 'not given'}${facts.requestedSeconds ? ' s' : ''} · approved story ${facts.approvedSeconds} s · planned ${facts.plannedSeconds} s · parts built ${facts.renderedSeconds} s. Plan source: ${facts.promptSource}. ${MODES[planMode()]}.` }), sceneFixer(), edit(),
       errorBox(), loading(), out, ex ? h('p', { class: exCurrent ? 'note ok' : 'note warn', text: exCurrent ? `Your video is ready: ${ex.file}` : 'Your last video is out of date. Make it again; the old file is not offered as current.' }) : null,
       exCurrent ? h('a', { class: 'btn link', href: '/create/video', id: 'my-videos', text: 'Go to My videos (saved here)' }) : null,
-      exCurrent ? h('button', { class: 'btn', type: 'button', id: 'download', onclick: async () => { const bytes = await api(`/api/video?name=${encodeURIComponent(ex.file)}`); const a = h('a', { href: URL.createObjectURL(new Blob([bytes], { type: 'video/mp4' })), download: ex.file }); document.body.append(a); a.click(); a.remove(); } }, 'Download video') : null,
+      exCurrent ? h('button', { class: 'btn', type: 'button', id: 'download', onclick: async () => { const bytes = await api(`/api/video?name=${encodeURIComponent(ex.file)}`); const a = h('a', { href: URL.createObjectURL(new Blob([bytes], { type: 'video/mp4' })), download: videoName(titleOf(ctx.project()), ex.file) }); document.body.append(a); a.click(); a.remove(); } }, 'Download video') : null,
       h('div', { class: 'actions' }, h('button', { class: 'btn', type: 'button', id: 'back', onclick: () => ctx.goStage(3) }, 'Back'), h('button', { class: 'btn primary', type: 'button', id: 'export', onclick: () => exportRun() }, many ? 'Make my film' : 'Make my video'))];
   }
 
@@ -541,7 +543,7 @@ export function createJourney(ctx) {
       h('div', { class: 'row small' }, h('button', { class: 'btn sm', type: 'button', id: 'undo', disabled: (rec.history ?? []).length < 2, onclick: undo }, 'Undo last change')),
       errorBox(), loading(), out,
       ex ? h('p', { class: exCurrent ? 'note ok' : 'note warn', text: exCurrent ? `Your video is ready (${ex.backend === 'blender' ? 'Professional' : 'Standard'}): ${ex.file}` : 'Your last video is out of date: it was made before your latest change. Make it again; the old file is not offered as current.' }) : null,
-      exCurrent ? h('button', { class: 'btn', type: 'button', id: 'download', onclick: async () => { const bytes = await api(`/api/video?name=${encodeURIComponent(ex.file)}`); const a = h('a', { href: URL.createObjectURL(new Blob([bytes], { type: 'video/mp4' })), download: ex.file }); document.body.append(a); a.click(); a.remove(); } }, 'Download video') : null,
+      exCurrent ? h('button', { class: 'btn', type: 'button', id: 'download', onclick: async () => { const bytes = await api(`/api/video?name=${encodeURIComponent(ex.file)}`); const a = h('a', { href: URL.createObjectURL(new Blob([bytes], { type: 'video/mp4' })), download: videoName(titleOf(ctx.project()), ex.file) }); document.body.append(a); a.click(); a.remove(); } }, 'Download video') : null,
       h('div', { class: 'actions' }, h('button', { class: 'btn', type: 'button', id: 'back', onclick: () => ctx.goStage(3) }, 'Back'), h('button', { class: 'btn primary', type: 'button', id: 'export', onclick: () => exportRun('native') }, 'Make my video (Standard)')),
       h('details', { class: 'adv' }, h('summary', { text: 'Professional rendering (Blender)' }),
         elig.dropsCaptions ? h('label', { class: 'row' }, h('input', { type: 'checkbox', id: 'no-captions-ok', checked: !!rec.noCaptionsOk, onchange: (e) => { keep({ noCaptionsOk: e.target.checked }); ctx.redraw(); } }), ' Make it without the caption cards') : null,

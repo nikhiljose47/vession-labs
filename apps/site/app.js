@@ -6,6 +6,7 @@ import { LIMITS, SOURCE_FILE_MAX_BYTES, SOURCE_FILE_TYPES, newDraft, outlineChec
 import { PROVIDERS, api, providerById } from './generation.js';
 import { playBundle, playBytes, stopPlayer } from './player.js';
 import { h, icon, toast } from './ui.js';
+import { downloadName } from './file-name.mjs';
 import { PURPOSE_CARDS } from './purposes.mjs';
 import { STUDIO_ALIASES, STUDIO_SECTIONS, kindById } from './workspace.mjs';
 import { currentKind, mountShell, openKindInfo, setCrumbs, updateNav } from './nav.js';
@@ -418,7 +419,7 @@ function viewStep4({ draft, key, url }) {
         h('label', { for: 'prompt', text: 'Step A — copy this request into your AI assistant' }), h('textarea', { id: 'prompt', class: 'mono', readonly: true, style: 'min-height:160px', 'aria-describedby': 'pnote' }),
         h('p', { class: 'hint', id: 'pnote', text: 'The request includes Vession’s rules and what it can currently show, so the reply fits.' }),
         h('div', { class: 'row' }, h('button', { class: 'btn', type: 'button', onclick: async () => { try { await navigator.clipboard.writeText(r.text); toast('Request copied'); } catch { $('prompt').select(); toast('Press Ctrl+C to copy'); } } }, 'Copy request'),
-          h('button', { class: 'btn quiet', type: 'button', onclick: () => { const a = h('a', { href: URL.createObjectURL(new Blob([r.text], { type: 'text/markdown' })), download: 'vession-request.md' }); a.click(); window.setTimeout(() => URL.revokeObjectURL(a.href), 1000); } }, 'Download as file')),
+          h('button', { class: 'btn quiet', type: 'button', onclick: () => { const a = h('a', { href: URL.createObjectURL(new Blob([r.text], { type: 'text/markdown' })), download: downloadName({ title: draft.title, part: 'REQUEST', id: r.text, ext: 'md' }) }); a.click(); window.setTimeout(() => URL.revokeObjectURL(a.href), 1000); } }, 'Download as file')),
         h('label', { for: 'reply', text: 'Step B — paste the AI’s reply' }), reply,
         h('div', { class: 'row', style: 'margin-top:12px' }, h('button', { class: 'btn primary', id: 'accept', type: 'button', onclick: accept }, 'Check and build my lesson')));
       $('prompt').value = r.text;
@@ -461,8 +462,8 @@ function viewStep5({ draft, key, url }) {
   if (!empty) {
     info.append(h('div', { class: 'row' },
       h('button', { class: 'btn primary', type: 'button', onclick: (e) => play(e.currentTarget) }, 'Play preview'),
-      h('button', { class: 'btn', type: 'button', onclick: async () => { const b = await getBytes(); download([b], `${(ref ?? 'lesson').split('/').pop()}.ves`); } }, 'Download lesson (.ves)'),
-      h('button', { class: 'btn', type: 'button', onclick: async () => { try { download([await api(`/api/output?ref=${encodeURIComponent(ref)}&kind=manifest`)], `${ref.split('/').pop()}.manifest.json`); } catch (e) { toast(e.message); } } }, 'Download manifest')),
+      h('button', { class: 'btn', type: 'button', onclick: async () => { const b = await getBytes(); download([b], downloadName({ title: draft.title, locale: draft.locale, part: 'LESSON', id: ref ?? key, ext: 'ves' })); } }, 'Download lesson (.ves)'),
+      h('button', { class: 'btn', type: 'button', onclick: async () => { try { download([await api(`/api/output?ref=${encodeURIComponent(ref)}&kind=manifest`)], downloadName({ title: draft.title, locale: draft.locale, part: 'MANIFEST', id: ref, ext: 'json' })); } catch (e) { toast(e.message); } } }, 'Download manifest')),
       h('div', { class: 'panel', style: 'margin-top:20px' }, h('h3', { text: 'Video and sharing' }), h('p', { class: 'small', text: `MP4 export is done in the advanced workspace on a computer with FFmpeg (${OUTPUTS.find((o) => o.id === draft.output).native ? 'you chose a native lesson' : 'you chose a video format'}). Nothing is published or uploaded from this page, and sharing follows your own rules.` }), h('a', { href: '/dev', text: 'Open the workspace to export MP4 or edit in detail' })));
     if (params.get('play') === '1') queueMicrotask(() => { history.replaceState({}, '', url(5)); play(null); });
   }

@@ -55,11 +55,14 @@ async function main() {
   const ffmpeg = findExe('ffmpeg.exe', process.env.VESSION_FFMPEG); // before the slow steps
   // A folder someone has tried holds their work: never delete it silently.
   if (existsSync(join(app, 'local'))) throw new Error(`${out} has been used (app\\local exists). Move or delete that folder yourself, then run this again.`);
+  const git = (...args) => execFileSync('git', args, { cwd: root, encoding: 'utf8', maxBuffer: 1 << 26 });
+  // Only tracked files are copied, so a new file that git does not know yet would be missing and its page would not open.
+  const fresh = git('ls-files', '--others', '--exclude-standard', '-z').split('\0').filter((p) => p && wanted(p));
+  if (fresh.length) throw new Error(`Git does not track these new files yet, so they would be missing from the copy. Commit them (or git add them) first:\n  ${fresh.join('\n  ')}`);
   console.log('Building...');
   execFileSync('npm.cmd', ['run', 'build'], { cwd: root, stdio: 'inherit', shell: true });
   rmSync(out, { recursive: true, force: true }); rmSync(zip, { force: true });
 
-  const git = (...args) => execFileSync('git', args, { cwd: root, encoding: 'utf8', maxBuffer: 1 << 26 });
   const files = git('ls-files', '-z').split('\0').filter((p) => p && wanted(p) && existsSync(join(root, p)));
   for (const p of files) copy(join(root, p), join(app, p));
   for (const p of ['packages/protocol', 'packages/codec', 'packages/authoring', 'packages/runtime', 'packages/player', 'packages/gpu3d', 'tools/build', 'tools/caretaker']) {

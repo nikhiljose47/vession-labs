@@ -8,6 +8,7 @@ await ensureSimulationModule();
 import { AREAS, areaNote, areaSection } from './areas.js';
 import { initBriefPlan } from './brief-plan.js';
 import { initFlow } from './flow.js';
+import { downloadName } from '../site/file-name.mjs';
 import { initQualityPanel } from './quality-ui.js';
 
 const TOKEN = document.querySelector('meta[name="console-token"]')?.getAttribute('content') ?? '';
@@ -1230,7 +1231,7 @@ for (const [id, kind, extension] of [['dl-ves', 'ves', 'ves'], ['dl-manifest', '
       const bytes = state.previewBundle?.[kind];
       const blob = bytes ? new Blob([bytes], { type: kind === 'manifest' ? 'application/json' : 'application/octet-stream' })
         : await api(`/api/output?ref=${encodeURIComponent(ref)}&kind=${kind}`);
-      download(blob, `${ref.split('/')[1]}.${extension}`);
+      download(blob, downloadName({ title: ref.split('/')[1], part: kind === 'ves' ? 'LESSON' : '', id: ref, ext: extension }));
     }
     catch { say('Run the lesson first, then download.', 'bad'); }
   });
@@ -1490,7 +1491,7 @@ $('audio-download').onclick = async () => {
     if (manifest.assets.reduce((total, asset) => total + asset.sizeBytes, manifest.canonical.sizeBytes) > 64_000_000) throw new Error('Bundle exceeds the 64 MB browser download limit. Copy the exported folder from local/console instead.');
     const files = [['manifest.json', manifestBytes], ['lesson.ves', await bundleFile('lesson.ves', ref)]];
     for (const hash of new Set(manifest.assets.map(a => a.sha256))) files.push([`assets/${hash}`, await bundleFile(`assets/${hash}`, ref)]);
-    download(zipFiles(files), `${ref.split('/')[1]}-audio-bundle.zip`); audioSay('Bundle downloaded.', 'ok');
+    download(zipFiles(files), downloadName({ title: ref.split('/')[1], part: 'WITH-VOICE', id: ref, ext: 'zip' })); audioSay('Bundle downloaded.', 'ok');
   } catch (error) { audioSay(error.message, 'bad'); } finally { setBusy(false); }
 };
 

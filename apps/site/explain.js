@@ -10,18 +10,19 @@ import { repairRequest } from './brief.mjs';
 import { playBytes, stopPlayer } from './player.js';
 import { h, toast } from './ui.js';
 import { CHARACTERS, PACES, PHOTO_LIMITS, characterChoices, findFormat, findVariant, fmt, isCharacter, prepareCoachLesson, readReplyObject, requestIdOf, teacherBrief, variantOfFormat } from './teacher.mjs';
-import { SCENARIO_KINDS, defaultPresentation, findObjective, findPresentation, objectiveOfVariant, objectivesOf, presentationsOf } from './teacher-config.mjs';
+import { SCENARIO_KINDS, askForFile, defaultPresentation, findObjective, findPresentation, objectiveOfVariant, objectivesOf, presentationsOf, replyFileName } from './teacher-config.mjs';
 import { baseDigestOf, eligibleAnchors, mergeScenarios, scenarioBrief, scenarioRequestFor } from './scenario.mjs';
 import { makeZip } from './zip.mjs';
+import { downloadName } from './file-name.mjs';
 import { videoDialog } from './studio-ui.js';
 import { COACH_ART } from './coach-art.mjs';
-import { FLOW_VERSION, factsText, improveRequest, lessonFacts } from './coach-flow.mjs';
+import { FLOW_VERSION, factsText, handsOnGap, improveRequest, lessonFacts } from './coach-flow.mjs';
 import { MAX_MINUTES, MINUTE_CHOICES } from './coach-timing.mjs';
 import { resolveTeaching } from './teaching-policy.mjs';
 import { lowerOfferReply } from './teacher.mjs';
 import { semanticOffersBrief } from './semantic.mjs';
 import { intelligenceRecord } from './intelligence.mjs';
-import { checkDraft, createFlowStore, toRequest } from './teacher-flow.mjs';
+import { audienceText, checkDraft, createFlowStore, toRequest } from './teacher-flow.mjs';
 import { flowCaps, settingsBar, viewTeacher } from './teacher-flow.js';
 import { experimentStore, viewExperiment } from './experiment.js';
 import { EXPERIMENT_ROUTE, experimentDraft, experimentReady, experimentRows } from './experiment.mjs';
@@ -38,7 +39,6 @@ const REQUIREMENTS = [
   'Use only features marked IMPLEMENTED in the contract. Reply with ONE complete JSON object only, no commentary and no code fence.',
 ].join('\n');
 
-const fileName = (id, suffix = '', ext = 'ves') => `${String(id ?? 'lesson').replace(/[^A-Za-z0-9_-]/g, '-').slice(0, 80) || 'lesson'}${suffix}.${ext}`;
 const hex = async (bytes) => Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', bytes)), (b) => b.toString(16).padStart(2, '0')).join('');
 const PNG_SIGNATURE = [137, 80, 78, 71, 13, 10, 26, 10];
 const base64 = (bytes) => { let s = ''; for (let i = 0; i < bytes.length; i += 0x8000) s += String.fromCharCode(...bytes.subarray(i, i + 0x8000)); return window.btoa(s); };
@@ -178,13 +178,14 @@ export function viewExplain({ announce, go }) {
     if (!text) { promptNote.textContent = 'Write what you would like to teach first.'; briefEl.focus(); return null; }
     if (format && !photoReady()) { promptNote.textContent = 'Choose your portrait and confirm you have the right to use it, or pick another character.'; return null; }
     const s = settingsNow();
-    if (v4) return api('/api/authoring-prompt', Object.fromEntries(Object.entries(v4brief).filter(([k]) => k !== 'settings')));
+    if (v4) return api('/api/authoring-prompt', { ...Object.fromEntries(Object.entries(v4brief).filter(([k]) => k !== 'settings')), replyFile: replyFileName(v4brief.requestId) });
     const r = await api('/api/authoring-prompt', format
       ? teacherBrief({ format: format.id, variant: vid, idea: text, audience: audience.value, minutes: Number(minutes.value), aspect: s.aspect, interactive: s.interactive, character: d.character, pace: d.pace, duration: s.duration,
         objective: s.objective, presentation: s.presentation, mistakes: s.mistakes, guided: s.guided, subtitles: s.subtitles, scenarios: s.scenarios, scenarioKind: s.scenarioKind, photo: s.photo })
       : { title: text.split('\n')[0].slice(0, 120), grade: audience.value.trim() || 'General learners', locale: 'en-IN', minutes: Number(minutes.value), objectives: text, chapter: text, feedback: REQUIREMENTS });
     return r;
   };
+  const asFile = (text, id) => (v4 ? askForFile(text, replyFileName(id)) : text); // the same file again, for a correction or an improvement
   const copy = async (text, ok) => {
     try { await navigator.clipboard.writeText(text); toast(ok); return true; } catch { return false; }
   };
@@ -196,7 +197,7 @@ export function viewExplain({ announce, go }) {
       promptOut.value = r.text; reply.value = ''; d.reply = ''; d.copied = true; save(); status.replaceChildren(); result.replaceChildren(); stopPlayer(); main = null; renderEnhance();
       const copied = await copy(r.text, 'Instructions copied');
       promptOut.hidden = copied;
-      promptNote.textContent = (copied ? 'Copied. Paste into your AI, then bring its whole reply back below.' : 'Copy these instructions into your AI, then bring its whole reply back below.')
+      promptNote.textContent = (copied ? v4 ? 'Copied. Paste into your AI. It gives you a .json file: upload it below.' : 'Copied. Paste into your AI, then bring its whole reply back below.' : 'Copy these instructions into your AI, then bring its whole reply back below.')
         + ` (${Math.round(r.bytes / 1024)} KB${r.warnings?.length ? `; ${r.warnings.join(' ')}` : ''})`;
     } catch (e) { promptNote.textContent = `Could not prepare instructions: ${e.message}`; } finally { working = false; }
   };
@@ -218,10 +219,10 @@ export function viewExplain({ announce, go }) {
       const obj = readReplyObject(text);
       if (!obj) { failed(['The reply has no complete JSON object. Paste the AI’s whole reply.'], null, hadPrevious); return; }
       if (!photoReady()) { failed(['Choose your portrait and confirm you have the right to use it, or pick another character.'], null, hadPrevious); return; }
-      const made = prepareCoachLesson(obj, { aspect: s.aspect, character: s.character, pace: s.pace, duration: s.duration, requestId: s.requestId, subtitles: s.subtitles, photo: s.photo, style: s.style ?? null, audience: s.audience ?? null, teachingIds: s.teachingIds ?? null, semantic: s.semantic ?? null, dependencyDigest: s.dependencyDigest ?? null, interactive: s.interactive ?? true, visual: s.visual ?? null, flow: FLOW_VERSION });
+      const made = prepareCoachLesson(obj, { aspect: s.aspect, character: s.character, pace: s.pace, duration: s.duration, requestId: s.requestId, subtitles: s.subtitles, photo: s.photo, style: s.style ?? null, audience: s.audience ?? null, teachingIds: s.teachingIds ?? null, semantic: s.semantic ?? null, dependencyDigest: s.dependencyDigest ?? null, interactive: s.interactive ?? true, visual: s.visual ?? null, flow: FLOW_VERSION, look: s.look ?? null });
       if (!made.ok) {
         const info = made.requiredTicks ? ` Required at this pace: ${fmt(made.requiredTicks)}.` : '';
-        failed(made.errors, `Correct the lesson and send the whole reply again as plain JSON text in the chat (no PDF, file or attachment; one JSON object only). Keep the same requestId (${s.requestId}). Problems found:${info}\n${made.errors.map((e, i) => `${i + 1}. ${e}`).join('\n')}`, hadPrevious); return;
+        failed(made.errors, asFile(`Correct the lesson and send the whole reply again as plain JSON text in the chat (no PDF, file or attachment; one JSON object only). Keep the same requestId (${s.requestId}). Problems found:${info}\n${made.errors.map((e, i) => `${i + 1}. ${e}`).join('\n')}`, s.requestId), hadPrevious); return;
       }
       source = JSON.stringify(made.lesson); coachNotes = [...made.notes, ...made.warnings]; coachInfo = { ticks: made.mainTicks, required: made.requiredTicks, requested: made.requestedTicks, s }; madeOk = made;
     }
@@ -243,9 +244,10 @@ export function viewExplain({ announce, go }) {
   /** Counted from the accepted lesson, never a score. The short request goes to the same AI chat, which still has the full instructions. */
   const showFacts = (made, s) => {
     const f = lessonFacts(made.lesson), ask = made.semantic ? null : improveRequest(f, { requestId: s.requestId, interactive: s.interactive ?? true });
-    status.append(bar(factsText(f)), ...(ask ? [h('details', { id: 'ex-improve' }, h('summary', { class: 'small', text: 'Make this video better: a short request for the same AI chat' }),
+    const gap = ask && (s.interactive ?? true) ? handsOnGap(f) : null;
+    status.append(bar(factsText(f)), ...(gap ? [bar(`${gap} You can use the lesson as it is, or copy the request below, send it to the same AI chat, and paste the new reply above.`, 'warn')] : []), ...(ask ? [h('details', { id: 'ex-improve', ...(gap ? { open: '' } : {}) }, h('summary', { class: 'small', text: 'Make this video better: a short request for the same AI chat' }),
       h('textarea', { rows: '5', readonly: '', 'aria-label': 'Improvement request', text: ask }),
-      h('div', { class: 'row' }, h('button', { class: 'btn sm primary', type: 'button', onclick: () => copy(ask, 'Improvement request copied') }, 'Copy improvement request'), h('span', { class: 'small', text: 'Paste the AI’s new reply above. This lesson stays until the new one is accepted.' })))] : []));
+      h('div', { class: 'row' }, h('button', { class: 'btn sm primary', type: 'button', onclick: () => copy(asFile(ask, s.requestId), 'Improvement request copied') }, 'Copy improvement request'), h('span', { class: 'small', text: 'Paste the AI’s new reply above. This lesson stays until the new one is accepted.' })))] : []));
   };
 
   const failed = (errors, fix, kept = false) => {
@@ -266,21 +268,23 @@ export function viewExplain({ announce, go }) {
     const lesson = played.lesson;
     const photoAsset = (lesson.assets ?? []).find((a) => a.kind === 1);
     const needsFiles = (lesson.assets?.length ?? 0) > 0;
-    current = { ref: out.ref, id: out.id, bytes: out.bytes, hash };
-    history = [{ id: out.id, file: fileName(out.id), hash }, ...history.filter((x) => x.hash !== hash)].slice(0, 5);
     const ci = out.coachInfo ?? main?.out.coachInfo;
+    const facts = { title: lesson.metadata?.title ?? out.id, level: v4draft ? audienceText(v4draft) : '', subject: v4draft?.subject, locale: lesson.metadata?.locale, aspect: ci ? (ci.s.aspect === 'portrait' ? '9:16' : '16:9') : '', seconds: ci ? ci.ticks / 10 : 0 };
+    const nameOf = (part, ext = 'ves', of = hash) => downloadName({ ...facts, part, code: of.slice(0, 6), ext }), file = nameOf(enh ? 'FULL' : 'MAIN');
+    current = { ref: out.ref, id: out.id, bytes: out.bytes, hash };
+    history = [{ id: out.id, file, hash }, ...history.filter((x) => x.hash !== hash)].slice(0, 5);
     status.replaceChildren(bar(`Compiled and playing: “${lesson.metadata?.title ?? out.id}”. ${out.bytes.byteLength.toLocaleString()} bytes, SHA-256 ${hash.slice(0, 12)}…`, 'ok'),
       ...(ci ? [bar(`Main length ${fmt(ci.ticks)} (${PACES[ci.s.pace].label} pace; ${ci.s.duration.mode === 'custom' ? `custom ${fmt(ci.requested)}` : 'automatic'}; reading time at least ${fmt(ci.required)}). ${CHARACTERS[ci.s.character] ?? ci.s.character}, ${ci.s.aspect === 'portrait' ? 'mobile' : 'wide'}, subtitles ${ci.s.subtitles ? 'on' : 'off'}. A question or pause by the student makes the real watching time longer.`)] : []),
       ...(enh ? [bar(`With ${enh.offers.length} optional example${enh.offers.length === 1 ? '' : 's'}: ${enh.offers.map((o) => `“${o.kind}” opens at ${fmt(o.start)}–${fmt(o.end)} of the main lesson and lasts ${fmt(o.ticks)}`).join('; ')}. The main length does not include them.`, 'ok')] : []));
-    const pathNote = h('p', { class: 'small', style: 'overflow-wrap:anywhere', text: `Download name: ${fileName(out.id)}. The preview and the download are the same bytes.` });
-    api(`/api/compiled-path?ref=${encodeURIComponent(out.ref)}`).then((r) => { if (mine === gen) pathNote.textContent = `Saved on this computer: ${r.path}. Download name: ${fileName(out.id)}. The preview and the download are the same bytes.`; }).catch(() => {});
+    const pathNote = h('p', { class: 'small', style: 'overflow-wrap:anywhere', text: `Download name: ${file}. The preview and the download are the same bytes.` });
+    api(`/api/compiled-path?ref=${encodeURIComponent(out.ref)}`).then((r) => { if (mine === gen) pathNote.textContent = `Saved on this computer: ${r.path}. Download name: ${file}. The preview and the download are the same bytes.`; }).catch(() => {});
     const downloadPackage = async () => {
       try {
         const manifest = new Uint8Array(await api(`/api/output?ref=${encodeURIComponent(out.ref)}&kind=manifest`));
         const sha = Array.from(photoAsset.sha256 ?? [], (b) => b.toString(16).padStart(2, '0')).join('') || d.photo?.sha256;
         const bytes = new Uint8Array(await api(`/api/image-asset?sha=${sha}`));
         if ((await hex(bytes)) !== sha) throw new Error('The stored portrait no longer matches its hash.');
-        saveBytes(makeZip([{ name: 'lesson.ves', bytes: out.bytes }, { name: 'manifest.json', bytes: manifest }, { name: `assets/${sha}`, bytes }]), fileName(out.id, '-with-photo', 'zip'), 'application/zip');
+        saveBytes(makeZip([{ name: 'lesson.ves', bytes: out.bytes }, { name: 'manifest.json', bytes: manifest }, { name: `assets/${sha}`, bytes }]), nameOf(enh ? 'FULL-PHOTO' : 'MAIN-PHOTO', 'zip'), 'application/zip');
       } catch (e) { status.append(bar(`Could not build the photo package: ${e.message}`, 'bad')); }
     };
     const saveToCurriculum = async () => {
@@ -293,11 +297,11 @@ export function viewExplain({ announce, go }) {
     };
     const buttons = [
       needsFiles ? h('button', { class: 'btn primary', type: 'button', onclick: downloadPackage }, 'Download lesson with photo assets (.zip)') : null,
-      h('button', { class: needsFiles ? 'btn' : 'btn primary', type: 'button', onclick: () => saveBytes(current.bytes, fileName(current.id)) }, needsFiles ? 'Download .ves only (photo not included)' : (enh ? (v4 ? 'Download complete lesson (VES)' : 'Download .ves with examples') : (v4 ? 'Download main lesson (VES)' : 'Download .ves'))),
+      h('button', { class: needsFiles ? 'btn' : 'btn primary', type: 'button', onclick: () => saveBytes(current.bytes, file) }, needsFiles ? 'Download .ves only (photo not included)' : (enh ? (v4 ? 'Download complete lesson (VES)' : 'Download .ves with examples') : (v4 ? 'Download main lesson (VES)' : 'Download .ves'))),
       // The portrait is a separate file that the local exporter is not given here, so a photo lesson has no video button.
-      needsFiles ? null : h('button', { class: 'btn', type: 'button', id: 'save-mp4', onclick: () => videoDialog({ ref: out.ref, title: lesson.metadata?.title ?? out.id, aspect: ci?.s.aspect === 'portrait' ? '9:16' : '16:9' }) }, 'Save as video (MP4)'),
+      needsFiles ? null : h('button', { class: 'btn', type: 'button', id: 'save-mp4', onclick: () => videoDialog({ ref: out.ref, title: facts.title, names: facts, aspect: ci?.s.aspect === 'portrait' ? '9:16' : '16:9' }) }, 'Save as video (MP4)'),
       v4draft?.curriculum && main ? h('button', { class: 'btn', type: 'button', onclick: saveToCurriculum }, 'Save to curriculum folder') : null,
-      enh && main ? h('button', { class: 'btn', type: 'button', onclick: () => saveBytes(main.out.bytes, fileName(main.out.id, '-main')) }, v4 ? 'Download main lesson only (VES)' : 'Download main-only .ves') : null,
+      enh && main ? h('button', { class: 'btn', type: 'button', onclick: () => saveBytes(main.out.bytes, nameOf('MAIN', 'ves', main.hash)) }, v4 ? 'Download main lesson only (VES)' : 'Download main-only .ves') : null,
       h('button', { class: 'btn', type: 'button', onclick: () => { reply.focus(); reply.select(); status.replaceChildren(bar('Paste a new reply, or edit your brief above and prepare new instructions.')); window.scrollTo(0, 0); } }, 'Change explanation')].filter(Boolean);
     result.append(
       h('div', { class: 'row', style: 'margin-top:10px;flex-wrap:wrap;gap:8px' }, ...buttons),
@@ -328,7 +332,7 @@ export function viewExplain({ announce, go }) {
         const brief = main.made.semantic
           ? semanticOffersBrief({ requestId: scenarioRequestFor(main.digest, kind, main.s), baseRequestId: main.s.requestId, baseDigest: main.digest, eligible: anchors, mainSummary: main.made.lesson.scenes.map((s, i) => `Step ${i} (id "${s.id}"): ${s.title ?? ''}`).join('\n'), topic: briefEl.value, audience: audience.value })
           : scenarioBrief({ made: main.made, settings: main.s, kind, baseRequestId: main.s.requestId, baseDigest: main.digest, audience: audience.value, topic: briefEl.value });
-        const r = await api('/api/authoring-prompt', brief);
+        const r = await api('/api/authoring-prompt', v4 ? { ...brief, replyFile: replyFileName(brief.requestId) } : brief);
         sPrompt.value = r.text; const copied = await copy(r.text, 'Scenario instructions copied'); sPrompt.hidden = copied;
         sNote.textContent = `${copied ? 'Copied.' : 'Copy these instructions.'} Paste them into the same AI chat, then bring its whole reply back below. (${Math.round(r.bytes / 1024)} KB)`;
       } catch (e) { sNote.textContent = `Could not prepare instructions: ${e.message}`; }
@@ -342,7 +346,7 @@ export function viewExplain({ announce, go }) {
       const keepMain = bar('The main lesson above is unchanged and still plays.', 'warn');
       const refuse = (errors, fix) => sStatus.replaceChildren(bar('This scenario reply could not be used. Nothing was added.', 'bad'), list(errors, 'All problems'), keepMain,
         h('textarea', { rows: '4', readonly: '', 'aria-label': 'Correction request', text: fix }), h('div', { class: 'row' }, h('button', { class: 'btn sm primary', type: 'button', onclick: () => copy(fix, 'Correction request copied') }, 'Copy correction request')));
-      const fixText = (errors) => `Correct the scenario reply and send the whole reply again as plain JSON text in the chat (one JSON object only). Keep requestId ${rs}, baseRequestId ${main.s.requestId} and baseDigest ${main.digest}. Use only the supplied anchors. Problems found:\n${errors.map((e, i) => `${i + 1}. ${e}`).join('\n')}`;
+      const fixText = (errors) => asFile(`Correct the scenario reply and send the whole reply again as plain JSON text in the chat (one JSON object only). Keep requestId ${rs}, baseRequestId ${main.s.requestId} and baseDigest ${main.digest}. Use only the supplied anchors. Problems found:\n${errors.map((e, i) => `${i + 1}. ${e}`).join('\n')}`, rs);
       if (!obj) { refuse(['The reply has no complete JSON object.'], fixText(['The reply has no complete JSON object.'])); return; }
       if (obj.coachContractVersion === 3) { // semantic offers: lowered locally to the scenario reply that the unchanged merge accepts
         const low = lowerOfferReply(obj, { ...main.s, requestId: rs, scenarioKind: kind }, { eligible: anchors, requestId: main.s.requestId, baseDigest: main.digest });
@@ -454,7 +458,7 @@ export function viewExplain({ announce, go }) {
 
   step2.append(
     h('section', { 'aria-labelledby': 'ex2' }, h('h2', { id: 'ex2', style: 'margin:14px 0 6px', text: v4 ? FIRST_INPUT : '2. Get the lesson from your AI' }),
-      ...(lab ? [h('ol', { class: 'small tf-how' }, h('li', { text: 'Copy the instructions.' }), h('li', { text: 'Paste them into the AI tool you use, outside Vession.' }), h('li', { text: 'Bring its whole reply back here: paste it or upload the .json file. Vession then checks it and shows a preview.' })), h('p', { class: 'small', text: 'Vession does not write the lesson in this version. If the reply is accepted, it is your AI tool’s lesson that Vession checked.' })] : []),
+      ...(lab ? [h('ol', { class: 'small tf-how' }, h('li', { text: 'Copy the instructions.' }), h('li', { text: 'Paste them into the AI tool you use, outside Vession.' }), h('li', { text: 'It gives you a .json file to download. Upload that file here, or paste the reply. Vession then checks it and shows a preview.' })), h('p', { class: 'small', text: 'Vession does not write the lesson in this version. If the reply is accepted, it is your AI tool’s lesson that Vession checked.' })] : []),
       h('div', { class: 'row', style: 'gap:8px' }, h('button', { class: 'btn primary', type: 'button', onclick: prepare }, v4 ? 'Copy instructions' : format ? 'Prepare AI instructions' : 'Copy instructions'), promptNote), promptOut,
       h('div', { class: 'row', style: 'gap:8px;margin-top:8px' }, fileInput,
         h('button', { class: 'btn sm primary', type: 'button', onclick: () => fileInput.click() }, 'Upload reply (.json)'),
@@ -470,7 +474,7 @@ export function viewExplain({ announce, go }) {
       h('h1', { style: 'margin-bottom:4px', text: 'Create your experiment video' }),
       h('dl', { class: 'tf-review', 'aria-label': 'Your choices' }, experimentRows(lab).map((r) => h('div', { class: 'tf-review-row' }, h('dt', { text: r.label }), h('dd', { text: r.value }), h('a', { class: 'tf-link', href: EXPERIMENT_ROUTE, 'aria-label': `Change ${r.label}`, text: 'Change' })))),
       h('p', { class: 'small', text: 'Changing the experiment makes the instructions new. A reply written for the old instructions is not accepted.' })] : v4 ? [settingsBar(v4draft, { changed: () => go('/create/explanation?teacher=4', { replace: true }), material: '/create/explanation/teacher?step=content', info: { step: 3, lines: [
-        '1. Press “Copy instructions”.', '2. Paste them into the AI tool you use, outside Vession.', '3. Bring its whole reply back here: paste it or upload the .json file. Vession then checks it and shows a preview.',
+        '1. Press “Copy instructions”.', '2. Paste them into the AI tool you use, outside Vession.', '3. It gives you a .json file to download. Upload that file here, or paste the reply. Vession then checks it and shows a preview.',
         'Vession does not write the lesson in this version. If the reply is accepted, it is your AI tool’s lesson that Vession checked.', 'A change in the bar can make the instructions new. A reply written for the old instructions is not accepted.'] } }),
       h('h1', { class: 'sr', text: 'Create your lesson' })] : [
     h('h1', { style: 'margin-bottom:4px', text: format ? (card?.title ?? 'Teach') : 'Quick Explanation' }),

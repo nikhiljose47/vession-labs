@@ -105,6 +105,20 @@ describe('material page', () => {
     type('subject', 'Physics'); expect(rest().some((e) => e.disabled)).toBe(false);
     type('subject', ' '); expect(rest().every((e) => e.disabled)).toBe(true);
   });
+  it('asks for the question before the prompt of a problem can be copied, and shows when notes need more videos', () => {
+    start(); type('subject', 'Physics'); click(main.querySelector('#notes-help')); expect(inPop('Copy prompt').disabled).toBe(true);
+    const q = pop().querySelector('#notes-question'); q.value = 'Find the power.'; q.dispatchEvent(new window.Event('input'));
+    expect(inPop('Copy prompt').disabled).toBe(false); expect(main.querySelector('#content').value).toBe('Find the power.'); expect(stored().content).toBe('Find the power.'); click(inPop('Close'));
+    const plan = main.querySelector('#length-plan'); expect(plan.textContent).toMatch(/Aim for one division/); expect(plan.classList.contains('split')).toBe(false);
+    type('content', 'FOR THE TEACHER ONLY: minutes 20; videos 3; parts: A | B | C'); expect(plan.textContent).toMatch(/3 videos: A; B; C/); expect(plan.classList.contains('split')).toBe(true);
+    const part = () => [...main.querySelectorAll('#length-parts button')]; expect(part().map((b) => b.textContent)).toEqual(['1. A', '2. B', '3. C']);
+    click(part()[1]); expect(main.querySelector('#division').value).toBe('B'); expect(stored().division).toBe('B'); expect(part()[1].getAttribute('aria-pressed')).toBe('true'); expect(pop().querySelector('#notes-prompt').value).toMatch(/\): B\n/);
+  });
+  it('fills an empty chapter and division from the reply once, and never replaces what the teacher wrote', () => {
+    start(); type('subject', 'Physics'); type('chapter', 'Mine'); type('content', 'Notes\nFOR THE TEACHER ONLY: minutes 6; videos 1; chapter: Optics; division: Lenses; parts: Lenses');
+    expect(main.querySelector('#chapter').value).toBe('Mine'); expect(main.querySelector('#division').value).toBe('Lenses'); expect(main.querySelector('#length-parts').hidden).toBe(true);
+    type('division', ''); type('content', `${main.querySelector('#content').value} `); expect(main.querySelector('#division').value).toBe('');
+  });
   it('gives a prompt for better notes with the details filled in', () => {
     start('concept'); type('subject', 'Mathematics'); type('chapter', 'Circles'); type('division', 'Chords'); click(main.querySelector('#notes-help'));
     const text = () => pop().querySelector('#notes-prompt').value; expect(text()).toMatch(/Learners: Class 10\nSubject: Mathematics\nChapter: Circles\nDivision \(the part to teach\): Chords/);

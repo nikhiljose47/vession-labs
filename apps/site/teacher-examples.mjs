@@ -51,6 +51,8 @@ const when = (on, ...beats) => (on ? beats : []);
 /** A spring drawn as one path: the same points at any length, so MORPH can stretch it. */
 const coil = (x, y, length, half) => [[0, L(x), L(y)], ...Array.from({ length: 13 }, (_, i) => [1, L(x + (i === 0 || i === 12 ? 0 : i % 2 ? half : -half)), L(y + (length * (i + 1)) / 14)]), [1, L(x), L(y + length)]];
 
+const practiceR = (k) => L(Math.min(k.fx(1) - k.fx(0), k.fy(1) - k.fy(0)) * 0.28);
+
 const BUILDERS = {
   // Quick Experiment. Spring of stiffness 20 N/m: 1 N stretches it 1/20 = 0.05 m = 5 cm and 2 N stretches it 10 cm. Drawn to one scale (natural length 15 cm).
   experiment: (k, c, portrait) => {
@@ -139,23 +141,29 @@ const BUILDERS = {
         { id: 'cycle', mode: 'coach', pose: 'celebrating', cue: 'The same water moves in a cycle: evaporation, condensation and precipitation. That is the water cycle.', events: [] },
       ] }] };
   },
-  practice: (k) => ({ meta: { id: 'example-diameter-practice', title: 'Practice: diameter', subject: 'Mathematics', chapter: 'Circles', objective: 'Find the diameter from the radius' },
+  practice: (k, c, portrait, interactive) => ({ meta: { id: 'example-diameter-practice', title: 'Practice: diameter', subject: 'Mathematics', chapter: 'Circles', objective: 'Find the diameter from the radius' },
     questions: [{ id: 'q-diameter', kind: 1, prompt: 'A circle has radius 5 cm. What is its diameter?', options: ['5 cm', '10 cm', '15 cm'], correct: 1, explanation: 'The diameter passes through the centre, so it is two radii long: 2 × 5 cm = 10 cm.', concept: 'diameter' }],
     scenes: [{ id: 'practice', title: 'Practice: diameter', beats: [
       { id: 'intro', mode: 'coach', pose: 'questioning', cue: 'Let us practise. Look at the circle, think about it, and then choose your answer.', events: [k.circle('circ', k.fx(0.5), k.fy(0.45), L(Math.min(k.fx(1) - k.fx(0), k.fy(1) - k.fy(0)) * 0.28)), k.line('rad', k.fx(0.5), k.fy(0.45), k.fx(0.5) + L(Math.min(k.fx(1) - k.fx(0), k.fy(1) - k.fy(0)) * 0.28), k.fy(0.45), BLUE, 6)] },
       { id: 'given', mode: 'board', reading: ['r-t'], events: [k.T('r-t', k.fx(0.5), k.fy(0.95), 'radius = 5 cm', k.lab + 8, BLUE, 1)] },
+      ...when(interactive, { id: 'draw', mode: 'observe', pose: 'pointing', context: ['r-t'], events: [k.line('chord', k.fx(0.5) - practiceR(k) * 0.8, k.fy(0.45) - practiceR(k) * 0.6, k.fx(0.5) + practiceR(k) * 0.8, k.fy(0.45) - practiceR(k) * 0.6, RED, 6)] },
+        { id: 'try', mode: 'observe', pose: 'questioning', context: ['r-t'], events: [act({ mode: 5, object: 'chord', target: 'circ', snap: 8, prompt: 'Drag the red line until it is as long as it can be.', success: 'Yes. The longest line across the circle passes through the centre.', retry: 'Not yet. Move it closer to the centre.' })] }),
       { id: 'ask', mode: 'answer', pose: 'questioning', events: [{ op: 'QUESTION_SHOW', question: 'q-diameter', policy: 1 }] },
       { id: 'explain', mode: 'coach', pose: 'celebrating', cue: 'The diameter passes through the centre, so it is two radii long: ten centimetres. Well done for thinking it through.', events: [] },
     ] }] }),
-  revision: (k) => ({ meta: { id: 'example-speed-revision', title: 'Revision: speed', subject: 'Science', chapter: 'Motion', classLevel: 9, objective: 'Recall speed = distance ÷ time and use it' },
+  revision: (k, c, portrait, interactive) => { const tx = k.fx(0.12), per = L(c.w * 0.15), ry = k.fy(0.42), M = (v) => [0, L(v * 1000)], V = [1, 0], along = [2, M(tx), [4, M(per), [3, V, M(1)]]], live = (id, y, v, pre, post) => ({ op: 'ADD', id, kind: 'numericLabel', layer: 20, geom: [tx, L(y), v * 1000, 0, pre, post], style: { color: NAVY, fontSize: [1, k.lab + 4] } });
+    // The knob is the time, 1 h to 6 h; the car is above it, and the distance is 50 km/h times the time.
+    return { simulations: interactive ? [{ id: 'car', templateId: 5, description: 'Distance for a chosen time at 50 km/h', variables: [[0, 'Time (h)', 1000, 6000, 1000, 3000]], bindings: [['knob', 1, along], ['car-dot', 1, along], ['t-live', 13, V], ['d-live', 13, [4, M(50), V]]] }] : [], meta: { id: 'example-speed-revision', title: 'Revision: speed', subject: 'Science', chapter: 'Motion', classLevel: 9, objective: 'Recall speed = distance ÷ time and use it' },
     scenes: [{ id: 'speed', title: 'Revision: speed', beats: [
       { id: 'recall', mode: 'coach', cue: 'Recall: speed tells us how far something travels in one unit of time.', events: [] },
       { id: 'formula', mode: 'board', reading: ['f-0', 'f-1', 'f-2'], events: k.row('f', k.fy(0.15), ['speed', '= distance', '÷ time']) },
       { id: 'question', mode: 'coach', pose: 'questioning', cue: 'Worked question: a car travels 150 kilometres in 3 hours. Find its speed.', events: [] },
       { id: 'given', mode: 'board', reading: ['g-0', 'g-1', 'g-2'], events: [k.T('g-0', k.fx(0.1), k.fy(0.4), 'distance = 150 km', k.lab + 8), k.T('g-1', k.fx(0.1), k.fy(0.52), 'time = 3 h', k.lab + 8), k.T('g-2', k.fx(0.1), k.fy(0.64), 'speed = 150 ÷ 3 = 50 km/h', k.lab + 8, GREEN)] },
       { id: 'check', mode: 'board', pose: 'celebrating', reading: ['ck-0'], context: ['g-2'], events: [k.T('ck-0', k.fx(0.1), k.fy(0.84), 'Check: 50 × 3 = 150 km', k.lab + 8, GREEN)] },
-      { id: 'sum', mode: 'coach', cue: 'To find speed, divide the distance by the time. To check it, multiply the speed by the time.', events: [] },
-    ] }] }),
+      ...when(interactive, { id: 'try', mode: 'observe', pose: 'questioning', context: ['t-live', 'd-live'], events: [k.line('road', tx, ry, tx + 5 * per, ry, INK, 6), k.circle('car-dot', tx + 2 * per, ry - 22, 18, RED, RED), live('t-live', ry + 70, 3, 'time = ', ' h'), k.line('track', tx, ry + 112, tx + 5 * per, ry + 112, INK, 6), { ...k.circle('knob', tx + 2 * per, ry + 112, 20, BLUE, NAVY), layer: 8 }, live('d-live', ry + 186, 150, 'distance = ', ' km'),
+        { op: 'SIM_START', sim: 'car', policy: 2 }, act({ mode: 8, object: 'knob', target: 'car', flags: 3, bounds: [tx, ry + 72, tx + 5 * per, ry + 152], prompt: 'Drag the knob to change the time. How far does the car go?', success: 'Each hour adds 50 kilometres, because the speed is 50 km/h.', retry: 'Drag the round knob left or right.' })] }),
+      { id: 'sum', mode: 'coach', cue: 'To find speed, divide the distance by the time. To check it, multiply the speed by the time.', events: interactive ? [{ op: 'SIM_END', sim: 'car', reset: false }] : [] },
+    ] }] }; },
   chapter: (k, c, portrait, interactive) => { const nx = (v) => L(c.x + c.w * (0.1 + 0.08 * v)), ny = k.fy(0.86), end = (id, v) => k.T(id, nx(v), ny + 48, String(v), k.lab, INK, 1); return { meta: { id: 'example-linear-section', title: 'Linear equations: one section', subject: 'Mathematics', chapter: 'Linear equations', objective: 'Solve x + 5 = 9 by doing the same to both sides' },
     scenes: [{ id: 'section', title: 'Solving x + 5 = 9', beats: [
       { id: 'goal', mode: 'coach', cue: 'Which number plus 5 makes 9? By the end you will be able to find it and prove that it is right.', events: [] },

@@ -114,17 +114,17 @@ describe('presentation style in the Visual Coach chrome', () => {
     return { brief, events: out.lesson.scenes.flatMap((s) => s.events) };
   };
   const byId = (events, id) => events.find((e) => e.op === 'ADD' && e.id === id);
-  it('whiteboard: outlined banner, black ink, outline-only focus marker', () => {
+  it('whiteboard: plain heading with a short line, black ink, outline-only focus marker', () => {
     const { brief, events } = made('whiteboard');
-    expect(byId(events, 'vc-banner').style).toMatchObject({ fill: '#FFFFFF', color: '#111111' });
+    expect(byId(events, 'vc-banner').geom.slice(2, 4)).toEqual([64, 4]); expect(byId(events, 'vc-banner').style).toMatchObject({ fill: '#111111' });
     expect(byId(events, 'vc-banner-text').style.color).toBe('#111111');
     const mark = events.find((e) => e.op === 'ADD' && e.id.startsWith('vc-mark-'));
     if (mark) expect(mark.style).toMatchObject({ fill: null, color: '#111111' });
-    expect(brief.plan).toMatch(/outlined black-on-white title banner/);
+    expect(brief.plan).toMatch(/plain heading at the top left/);
     expect(brief.plan).not.toMatch(/a blue title banner/);
   });
-  it('coloured keeps the V3 look, and so does a request with no style', () => {
-    expect(byId(made('coloured').events, 'vc-banner').style).toMatchObject(COACH_CHROME.coloured.banner);
+  it('coloured has the plain heading too; a request with no look keeps the V3 banner', () => {
+    expect(byId(made('coloured').events, 'vc-banner').style).toMatchObject(COACH_CHROME.coloured.line);
     const env = teacherExample('problem', { aspect: 'wide', character: 'teacher', requestId: 'rq-x' });
     const v3 = prepareCoachLesson(env, { aspect: 'wide', character: 'teacher', requestId: 'rq-x' });
     expect(v3.lesson.scenes[0].events.find((e) => e.id === 'vc-banner').style.fill).toBe('#114C80');

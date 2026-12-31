@@ -12,7 +12,7 @@ import { resolveTeaching } from './teaching-policy.mjs';
 import { LIMITS } from './teaching-request.mjs';
 import {
   AUDIENCE_KINDS, CARD_TEXT, ENGINEERING_CHOICES, OTHER_STAGES, PROFICIENCIES, applyLegacyParams, applyPrefs, audienceOfDraft, checkDraft, checkStep, createFlowStore, drawingLabel, prefsOfDraft,
-  NOTE_LENGTHS, PART_MAX, notesPrompt, readRoute, settingsRows, toRequest, topicOf,
+  NOTE_LENGTHS, PART_MAX, lengthPlan, lengthText, notesPrompt, teacherLine, readRoute, settingsRows, toRequest, topicOf,
 } from './teacher-flow.mjs';
 
 const ROUTE = '/create/explanation/teacher', WORK_KEY = 'vession-explain-draft';
@@ -145,15 +145,20 @@ export function settingsBar(d, { mine = lessonId(d), changed, info, material = n
 }
 
 /** The pop-up with a request for the teacher's own AI, which writes better notes for the text box. Vession sends nothing. */
-function notesDialog(d) {
-  const last = store.loadLast(), opt = { book: last.book, length: '5 to 8', presentation: presentationOf(d) }, out = h('textarea', { class: 'tf-input tf-area', id: 'notes-prompt', rows: '9', readonly: '' }), done = h('p', { class: 'tf-hint', role: 'status' });
-  const draw = () => { out.value = notesPrompt(d, opt); done.textContent = ''; };
-  const book = h('input', { id: 'notes-book', class: 'tf-input', type: 'text', maxlength: '60', value: opt.book, placeholder: 'For example NCERT', autocomplete: 'off', oninput: (e) => { opt.book = e.target.value; store.saveBook(opt.book.trim()); draw(); } });
+function notesDialog(d, setQuestion) {
+  const last = store.loadLast(), opt = { book: last.book, length: '5 to 8', presentation: presentationOf(d), photo: false }, ask = d.card === 'problem' && !d.content.trim();
+  const out = h('textarea', { class: 'tf-input tf-area', id: 'notes-prompt', rows: '9', readonly: '' }), done = h('p', { class: 'tf-hint', role: 'status' });
   const copy = async () => { try { await window.navigator.clipboard.writeText(out.value); done.textContent = 'Copied. Paste it into your AI chat, and add photos of the book pages there.'; } catch { out.focus(); out.select(); done.textContent = 'Press Ctrl+C to copy.'; } };
+  const copyBtn = h('button', { class: 'btn primary tf-next', type: 'button', onclick: copy }, 'Copy prompt');
+  const draw = () => { out.value = notesPrompt(d, opt); copyBtn.disabled = ask && !d.content.trim() && !opt.photo; done.textContent = copyBtn.disabled ? 'Write the question first, or tick the box if you will attach its photo.' : ''; };
+  const book = h('input', { id: 'notes-book', class: 'tf-input', type: 'text', maxlength: '60', value: opt.book, placeholder: 'For example NCERT', autocomplete: 'off', oninput: (e) => { opt.book = e.target.value; store.saveBook(opt.book.trim()); draw(); } });
   draw();
-  const dlg = dialog('Get better notes from your AI', h('div', { class: 'ts-form' }, h('ol', { class: 'ts-steps' }, ['Copy this prompt and paste it into the AI chat you use.', 'Add photos or text of the book pages there. The AI turns them into words.', 'Check its answer, copy it, and paste it into the notes here.'].map((text) => h('li', { text }))),
+  const dlg = dialog('Get better notes from your AI', h('div', { class: 'ts-form' }, h('ol', { class: 'ts-steps' }, ['Copy this prompt and paste it into the AI chat you use.', 'Add photos or text of the book pages there. The AI turns them into words.', 'Check its answer, copy it, and paste it into the notes here in place of what is there.'].map((text) => h('li', { text }))),
+    ask ? h('div', {}, fieldRow('notes-question', 'The question', h('textarea', { id: 'notes-question', class: 'tf-input', rows: '3', maxlength: String(LIMITS.content), oninput: (e) => { setQuestion(e.target.value); draw(); } })),
+      h('label', { class: 'tf-check-row', for: 'notes-photo' }, h('input', { type: 'checkbox', id: 'notes-photo', onchange: (e) => { opt.photo = e.target.checked; draw(); } }), 'I will attach a photo of the question')) : null,
     h('div', { class: 'tf-two' }, fieldRow('notes-book', 'Book or board (optional)', book), fieldRow('notes-length', 'Length to plan for', select('notes-length', NOTE_LENGTHS, opt.length, (v) => { opt.length = v; draw(); }))),
-    fieldRow('notes-prompt', 'Prompt', out), done, h('div', { class: 'tf-foot' }, h('button', { class: 'btn', type: 'button', onclick: () => dlg.close() }, 'Close'), h('button', { class: 'btn primary tf-next', type: 'button', onclick: copy }, 'Copy prompt'))));
+    fieldRow('notes-prompt', 'Prompt', out), done, h('div', { class: 'tf-foot' }, h('button', { class: 'btn', type: 'button', onclick: () => dlg.close() }, 'Close'), copyBtn)));
+  if (ask) dlg.querySelector('#notes-question').focus();
 }
 
 /** A new lesson starts as School with the class and subject of the last one. The first time the subject is empty. A subject already there means the draft has begun, so nothing is changed. */
@@ -226,8 +231,22 @@ export function viewTeacher({ go, announce }) {
     placeholder: problem ? 'Paste or type the question here…' : 'Paste or type your notes here, or use “Get a prompt for better notes”.' });
   content.value = d.content;
   const count = h('p', { class: 'tf-hint', id: 'content-count', 'aria-live': 'off' }); // shown only near the limit
-  const recount = () => { count.hidden = content.value.length < LIMITS.content * 0.8; count.textContent = `${content.value.length.toLocaleString('en-IN')} of ${LIMITS.content.toLocaleString('en-IN')} characters. It is kept exactly as written; nothing is shortened.`; };
-  content.addEventListener('input', () => { d.content = content.value; recount(); save(); });
+  const parts = h('div', { class: 'tf-parts', id: 'length-parts', role: 'group', 'aria-label': 'Parts of this topic' }); let drawn = '';
+  /** One button for each video the teacher's AI suggested: it names the division and opens the prompt for that part. */
+  const drawParts = () => {
+    const names = lengthPlan(content.value)?.parts ?? [], key = JSON.stringify([names, d.division]); if (key === drawn) return; drawn = key; parts.hidden = names.length < 2;
+    parts.replaceChildren(...(parts.hidden ? [] : names.map((name, i) => h('button', { class: 'btn sm', type: 'button', 'aria-pressed': String(name === d.division.trim()), onclick: () => { d.division = name; division.value = name; save(); drawParts(); parts.children[i].focus(); openNotes(); } }, `${i + 1}. ${name}`))));
+  };
+  /** The chapter and the division named in the reply fill their boxes only while those are empty, and only once for each new reply. */
+  let lineSeen = JSON.stringify(teacherLine(d.content));
+  const fillNames = () => {
+    const said = teacherLine(content.value), key = JSON.stringify(said); if (key === lineSeen) return; lineSeen = key; if (!said) return;
+    for (const [k, box] of [['chapter', chapter], ['division', division]]) if (said[k] && !d[k].trim()) { d[k] = said[k]; box.value = said[k]; }
+  };
+  const openNotes = () => notesDialog(d, (text) => { content.value = text; d.content = text; recount(); save(); });
+  const plan = h('p', { class: 'tf-plan', id: 'length-plan', role: 'status' }); // how long this needs, and into how many videos it should go
+  const recount = () => { const say = lengthText(content.value); if (plan.textContent !== say) plan.textContent = say; drawParts(); plan.classList.toggle('split', (lengthPlan(content.value)?.videos ?? 1) > 1); count.hidden = content.value.length < LIMITS.content * 0.8; count.textContent = `${content.value.length.toLocaleString('en-IN')} of ${LIMITS.content.toLocaleString('en-IN')} characters. It is kept exactly as written; nothing is shortened.`; };
+  content.addEventListener('input', () => { d.content = content.value; fillNames(); recount(); save(); });
   recount();
 
   // text upload: only plain text is really supported. Scanned pictures and PDFs are not read; we say so instead of pretending.
@@ -245,7 +264,7 @@ export function viewTeacher({ go, announce }) {
     if (text.includes('\u0000')) { fail('That does not look like a text file. Type or paste the text instead.'); return; }
     if (text.length > LIMITS.content) { fail(`That text has ${text.length.toLocaleString('en-IN')} characters; the limit is ${LIMITS.content.toLocaleString('en-IN')}. Nothing was loaded.`); return; }
     preview.replaceChildren(h('p', { class: 'tf-label', text: `${f.name.slice(0, 60)}: ${text.length.toLocaleString('en-IN')} characters` }), h('pre', { class: 'tf-pre', tabindex: '0', 'aria-label': 'Start of the file', text: text.slice(0, 600) + (text.length > 600 ? '\n…' : '') }),
-      h('div', { class: 'tf-row' }, h('button', { class: 'btn sm primary', type: 'button', onclick: () => { content.value = content.value.trim() ? `${content.value}\n\n${text}` : text; if (content.value.length > LIMITS.content) { content.value = d.content; fail('Adding this would pass the length limit. Nothing was changed.'); return; } d.content = content.value; recount(); save(); preview.hidden = true; toast('Text added'); } }, 'Use this text'),
+      h('div', { class: 'tf-row' }, h('button', { class: 'btn sm primary', type: 'button', onclick: () => { content.value = content.value.trim() ? `${content.value}\n\n${text}` : text; if (content.value.length > LIMITS.content) { content.value = d.content; fail('Adding this would pass the length limit. Nothing was changed.'); return; } d.content = content.value; fillNames(); recount(); save(); preview.hidden = true; toast('Text added'); } }, 'Use this text'),
         h('button', { class: 'btn sm', type: 'button', onclick: () => { preview.hidden = true; } }, 'Discard')));
   });
   const barHost = h('div', {}), drawBar = () => barHost.replaceChildren(settingsBar(d, { mine, changed: () => go(href('content'), { replace: true }), info: { step: 2, lines: [
@@ -254,7 +273,7 @@ export function viewTeacher({ go, announce }) {
     'The lesson uses only what you give here. Vession adds no outside references.', 'Press any item in the bar to change it. Native, 2.5D and 3D are chosen outside the lesson: at the top left, and at the top right.'] } }));
   const drawAll = () => { drawBar(); gate(); };
   const school = d.aud.kind === 'school' ? fieldRow('aud-class', 'Class', select('aud-class', Array.from({ length: 12 }, (_, i) => [i + 1, `Class ${i + 1}`]), d.aud.class, (v) => { d.aud.class = Number(v); save(); drawAll(); })) : null; // the class can change the recommended tutor
-  const upload = h('button', { class: 'btn', type: 'button', onclick: () => fileIn.click() }, 'Upload a text file'), hint = h('button', { class: 'btn sm', type: 'button', id: 'notes-help', 'aria-haspopup': 'dialog', onclick: () => notesDialog(d) }, 'Get a prompt for better notes');
+  const upload = h('button', { class: 'btn', type: 'button', onclick: () => fileIn.click() }, 'Upload a text file'), hint = h('button', { class: 'btn sm', type: 'button', id: 'notes-help', 'aria-haspopup': 'dialog', onclick: openNotes }, 'Get a prompt for better notes');
   const next = () => {
     if (showErrors(checkStep(d, 'content'))) return;
     const c = checkDraft(d);
@@ -270,6 +289,6 @@ export function viewTeacher({ go, announce }) {
   drawAll();
   return h('div', { class: 'page' }, h('div', { class: 'wrap tf-wrap' }, barHost, notice ? h('p', { class: 'note warn', role: 'status', text: notice }) : null, h('h1', { class: 'sr', text: title }), errBox,
     h('div', { class: `tf-line3${school ? '' : ' two'}` }, school, fieldRow('subject', 'Subject', subject), fieldRow('chapter', 'Chapter', chapter), fieldRow('division', 'Division', division)), subjects,
-    h('div', { class: 'tf-field' }, h('div', { class: 'tf-labelrow' }, h('label', { for: 'content', class: 'tf-label', text: problem ? 'Question and notes' : 'Lesson notes' }), hint), content), count, preview,
+    h('div', { class: 'tf-field' }, h('div', { class: 'tf-labelrow' }, h('label', { for: 'content', class: 'tf-label', text: problem ? 'Question and notes' : 'Lesson notes' }), hint), content), plan, parts, count, preview,
     h('div', { class: 'tf-foot' }, h('div', { class: 'row' }, h('a', { class: 'btn', href: href('type'), text: 'Back' }), fileIn, upload), nextBtn), saveNote));
 }

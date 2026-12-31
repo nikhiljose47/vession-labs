@@ -9,6 +9,7 @@ import { syncScenes } from './storyboard.mjs';
 import { PROJECT_LIMITS, estimateMs, newProject, reblock, sanitizeProject, titleOf } from './project.mjs';
 import { DURATIONS, FORMATS, LANGUAGES, PURPOSES, findLook, findTemplate, looksFor, resolveSelection, templatesFor } from './registry.mjs';
 import { h, toast } from './ui.js';
+import { videoName } from './file-name.mjs';
 import { customizePanel, lookPicker, savedTemplates } from './reuse.js';
 import { applyComposition } from './templates.mjs';
 import { loadRecord } from './journey.js';
@@ -96,7 +97,7 @@ function page({ go, announce, project: initial, step }) {
       h('ul', { class: 'drafts' }, made.map(({ project: p, updatedAt, ex }) => {
         const slot = h('div', { class: 'player-host' }), note = h('p', { class: 'small', role: 'status' });
         const watch = async () => { try { const v = h('video', { controls: '', src: URL.createObjectURL(await get(ex.file)), 'aria-label': `Video: ${titleOf(p)}` }); v.style.maxWidth = '100%'; slot.replaceChildren(v); } catch (e) { note.textContent = `This video is no longer here. Make it again. (${e.message})`; } };
-        const save = async () => { try { const a = h('a', { href: URL.createObjectURL(await get(ex.file)), download: ex.file }); document.body.append(a); a.click(); a.remove(); } catch (e) { note.textContent = `This video is no longer here. Make it again. (${e.message})`; } };
+        const save = async () => { try { const a = h('a', { href: URL.createObjectURL(await get(ex.file)), download: videoName(titleOf(p), ex.file) }); document.body.append(a); a.click(); a.remove(); } catch (e) { note.textContent = `This video is no longer here. Make it again. (${e.message})`; } };
         return h('li', {}, h('div', {}, h('strong', { text: titleOf(p) }), h('div', { class: 'small muted', text: `${findTemplate(p.templateId).displayName} · ${new Date(updatedAt).toLocaleString()} · ${ex.file}` })),
           h('button', { class: 'btn sm primary', type: 'button', onclick: watch }, 'Watch'), h('button', { class: 'btn sm', type: 'button', onclick: save }, 'Download video'),
           h('a', { class: 'btn sm', href: url(p.id, 1), text: 'Open project' }), slot, note);

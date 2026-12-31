@@ -1,6 +1,7 @@
 /* global document, window, fetch, URL, setTimeout */
 // Curriculum workspace client. Shows what the local data really holds; every status is read from files, nothing is self-rated.
 // Text is always set with textContent. Create/Resume prefills the existing Teacher Studio draft and opens it; no model is called here.
+import { downloadName } from '../site/file-name.mjs';
 const token = document.body.dataset.token, app = document.getElementById('app'), statusEl = document.getElementById('status');
 const DRAFT_KEY = 'vession.teacher.v4.draft';
 const h = (tag, { class: cls, ...props } = {}, ...kids) => { const el = Object.assign(document.createElement(tag), props); if (cls) el.className = cls; el.append(...kids.flat().filter((k) => k !== null && k !== undefined && k !== false)); return el; };
@@ -26,7 +27,7 @@ const dl = (c, item, name, label) => h('a', { href: '#', onclick: async (ev) => 
   ev.preventDefault();
   const r = await fetch(`/api/curriculum/file?manifestId=${encodeURIComponent(c.manifestId)}&itemId=${encodeURIComponent(item?.id ?? '')}&name=${name}`, { headers: { 'x-console-token': token } });
   if (!r.ok) { statusEl.textContent = 'That file is not saved yet.'; return; }
-  const a = h('a', { href: URL.createObjectURL(await r.blob()), download: `${item?.id ?? c.manifestId}-${name}` }); a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+  const a = h('a', { href: URL.createObjectURL(await r.blob()), download: downloadName({ title: item ? item.title ?? item.id : c.title, level: `Class ${c.class}`, subject: c.subject, seconds: (item?.durationTicks ?? 0) / 10, part: { 'lesson.ves': 'LESSON', 'manifest.json': 'MANIFEST' }[name] ?? 'CHAPTER-LIST', id: `${c.manifestId}/${item?.id ?? ''}`, ext: name.split('.').pop() }) }); a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
 } }, label);
 
 function metrics(c) {

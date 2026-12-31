@@ -5,6 +5,7 @@ import { api } from './generation.js';
 import { playBytes, stopPlayer } from './player.js';
 import { soundOf, startersFor } from './purposes.mjs';
 import { h } from './ui.js';
+import { videoName } from './file-name.mjs';
 
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 async function run(action, body) {
@@ -44,7 +45,7 @@ export function machineSection(purposeId) {
         const e = await run('export-video', { ref: m.ref, aspect: '16:9', resolution: quality.value, fps: '30', ...(quality.value === '720p' ? { preset: 'preview' } : {}) });
         if (e.exitCode !== 0 || !e.file) throw new Error(e.output.trim().split('\n').slice(-3).join(' ') || 'The export did not finish.');
         const bytes = await api(`/api/video?name=${encodeURIComponent(e.file)}`); const src = URL.createObjectURL(new Blob([bytes], { type: 'video/mp4' }));
-        result.replaceChildren(h('video', { controls: true, preload: 'metadata', src, 'aria-label': `Exported video: ${m.title}` }), h('a', { class: 'btn primary', href: src, download: e.file, text: 'Download video' }));
+        result.replaceChildren(h('video', { controls: true, preload: 'metadata', src, 'aria-label': `Exported video: ${m.title}` }), h('a', { class: 'btn primary', href: src, download: videoName(m.title, e.file, { aspect: '16:9' }), text: 'Download video' }));
         state.textContent = 'Your exported video is ready. It is the finished demonstration, unchanged.';
       } catch (error) { state.textContent = ''; result.replaceChildren(h('p', { class: 'note bad', text: `We couldn’t finish your video. Details: ${error.message}. Making a video needs FFmpeg and Chrome or Edge on this computer.` })); }
       finally { make.disabled = false; }

@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { checkTeachingRequest } from '../teaching-request.mjs';
 import { resolveTeaching } from '../teaching-policy.mjs';
 import {
-  applyLegacyParams, applyPrefs, audienceOfDraft, checkDraft, checkStep, createFlowStore, drawingLabel, emptyDraft, firstIncomplete, notesPrompt, prefsOfDraft, readRoute,
+  applyLegacyParams, applyPrefs, audienceOfDraft, checkDraft, checkStep, createFlowStore, drawingLabel, emptyDraft, firstIncomplete, lengthPlan, lengthText, notesPrompt, teacherLine, prefsOfDraft, readRoute,
   sanitizeDraft, sanitizePrefs, settingsRows, toRequest,
 } from '../teacher-flow.mjs';
 
@@ -118,7 +118,22 @@ describe('prompt for better notes', () => {
     const d = eye({ card: 'concept', content: '', chapter: 'Eye', division: 'Defects' }), a = notesPrompt(d, { length: '5 to 8' });
     expect(a).toMatch(/Chapter: Eye/); expect(a).not.toMatch(/Book or board|NCERT/); expect(a).toMatch(/at most 1000 words/); expect(a).toMatch(/never more than 8/); expect(a).toMatch(/1 or 2 quick questions/);
     expect(notesPrompt({ ...d, interactive: false }, { book: 'NCERT' })).toMatch(/Book or board: NCERT[\s\S]*Do not add questions/);
-    const p = notesPrompt(eye()); expect(p).toMatch(/exact question, word for word/); expect(p).toContain(eye().content);
+    const p = notesPrompt(eye()); expect(p).toMatch(/exact question, word for word/); expect(p).toContain(eye().content); expect(p).toMatch(/unit if it has one/); expect(p.split('Be honest about the length')[0]).not.toMatch(/division/i);
+    expect(notesPrompt(eye({ content: '' }))).toMatch(/Ask me for it before/); expect(notesPrompt(eye({ content: '' }), { photo: true })).toMatch(/in the photo I attach/);
+    expect(a).toMatch(/Plan 6 to 8 scenes/); expect(notesPrompt(d, { length: '3 to 5' })).toMatch(/Plan 4 to 6 scenes/);
+  });
+});
+
+describe('how long the notes need', () => {
+  it('reads the line of the AI first, then the scene times, then the words, and says nothing it cannot know', () => {
+    expect(lengthPlan('Notes\nFOR THE TEACHER ONLY: minutes 14; videos 2; parts: Rate of change | Maxima')).toEqual({ minutes: 14, videos: 2, parts: ['Rate of change', 'Maxima'], from: 'ai' });
+    expect(lengthPlan('**FOR THE TEACHER ONLY:** minutes: 7; videos: 1; parts: all')).toMatchObject({ minutes: 7, videos: 1, parts: [], from: 'ai' });
+    expect(lengthPlan('Scene 1 (60 seconds): a\nScene 2 (90 sec): b\nScene 3 (30 s): c')).toMatchObject({ minutes: 3, videos: 1, from: 'scenes' });
+    expect(lengthPlan('word '.repeat(2400))).toMatchObject({ minutes: 20, videos: 3, from: 'words' });
+    expect(lengthPlan('Lens power')).toBeNull(); expect(lengthText('')).toMatch(/at most 8 minutes/);
+    expect(lengthText('FOR THE TEACHER ONLY: minutes 14; videos 2; parts: A | B')).toBe('This needs about 14 minutes (your AI’s estimate). Better as 2 videos: A; B. Make one lesson for each part: press its name to get its prompt.');
+    expect(teacherLine('x\nFOR THE TEACHER ONLY: minutes 14; videos 2; chapter: Application of Derivatives; division: **Rate of change**; parts: Rate of change | Maxima')).toEqual({ minutes: 14, videos: 2, chapter: 'Application of Derivatives', division: 'Rate of change', parts: ['Rate of change', 'Maxima'] });
+    expect(teacherLine('FOR THE TEACHER ONLY: minutes 7; videos 1; chapter: not given; division: none')).toMatchObject({ chapter: '', division: '', parts: [] }); expect(teacherLine('no line')).toBeNull();
   });
 });
 

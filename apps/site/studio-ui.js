@@ -1,5 +1,6 @@
 /* global document, Blob, URL, setTimeout */
 // Small pieces shared by the Teacher Studio pages (Create, Library, Export): a button that says why it cannot run, menus, tables, dialogs and the preview.
+import { downloadName, videoName } from './file-name.mjs';
 import { ROSTER, VISUAL_LABEL } from './bulk.mjs';
 import { api } from './generation.js';
 import { playBytes, stopPlayer } from './player.js';
@@ -34,6 +35,8 @@ export async function preview(title, load, assetUrl = null) {
   const stage = h('div', { class: 'player-host', text: 'Loading the lesson…' }); dialog(`Preview: ${title}`, stage, stopPlayer);
   try { await playBytes(stage, new Uint8Array(await load()), null, { assetUrl }); } catch (e) { stage.textContent = `This lesson could not be played: ${e.message}`; }
 }
+/** What a Library row says about a lesson, for its download name. */
+export const namesOf = (r) => ({ title: r.title, level: r.classLevel, subject: r.subject, locale: r.locale, seconds: r.seconds });
 export function saveBytes(bytes, name) {
   const url = URL.createObjectURL(new Blob([bytes])), link = h('a', { href: url, download: name });
   link.click(); setTimeout(() => URL.revokeObjectURL(url), 4000);
@@ -72,12 +75,12 @@ export function videoDialog(r) {
     try {
       let j = await api('/api/run', { action: 'export-video', ...base, resolution: size.value }); bar.hidden = false; put(buttons, h('button', { class: 'btn', type: 'button', onclick: () => api('/api/cancel', {}).catch(() => {}) }, 'Cancel'));
       while (j.status === 'running') { await new Promise((done) => setTimeout(done, 1000)); if (!dlg.open) return; j = await api(`/api/job?id=${encodeURIComponent(j.id)}`); const n = [...j.output.matchAll(/progress\s+(\d+)%/g)].pop()?.[1]; bar.value = Number(n ?? 0); msg.textContent = n ? `Making the video: ${n}% of the pictures are done.` : 'Preparing…'; }
-      if (j.exitCode === 0 && j.file) { msg.textContent = `The video is ready: local/video/${j.file}. It is a private preview; nothing was sent.`; put(out, h('button', { class: 'btn', type: 'button', onclick: async () => { try { saveBytes(await api(`/api/video?name=${encodeURIComponent(j.file)}`), j.file); } catch (e) { msg.textContent = e.message; } } }, 'Download the video')); }
+      if (j.exitCode === 0 && j.file) { msg.textContent = `The video is ready: local/video/${j.file}. It is a private preview; nothing was sent.`; put(out, h('button', { class: 'btn', type: 'button', onclick: async () => { try { saveBytes(await api(`/api/video?name=${encodeURIComponent(j.file)}`), videoName(r.title, j.file, r.names ?? namesOf(r))); } catch (e) { msg.textContent = e.message; } } }, 'Download the video')); }
       else { msg.textContent = 'The video was not made. It needs FFmpeg, and Chrome or Edge, on this computer.'; put(out, h('details', {}, h('summary', { text: 'See details' }), h('pre', { class: 'ts-code', text: j.output.trim().split('\n').slice(-8).join('\n') }))); }
     } catch (e) { msg.textContent = e.message; }
     bar.hidden = true; ready();
   }
   const dlg = dialog(`Make a video: ${r.title}`, h('div', { class: 'ts-form ts-run' }, h('p', { text: 'The lesson is recorded as an MP4, with its voice if it has one. Students cannot answer questions in a video; each question waits a few seconds and then shows its answer. A long lesson can take many minutes.' }), field('Size', size), msg, bar, out, buttons)); ready(); return dlg;
 }
-export const saveZip = async (r) => saveBytes(await api(`/api/studio/zip?id=${r.id}`), `${r.kind}-${r.name.replace(/[^A-Za-z0-9]+/g, '-').slice(0, 40).toLowerCase()}.zip`);
+export const saveZip = async (r) => saveBytes(await api(`/api/studio/zip?id=${r.id}`), downloadName({ title: r.name, part: `${r.kind === 'approved' ? 'APPROVED' : 'DRAFTS'}${r.lessons ? `-${r.lessons}L` : ''}`, id: r.id, ext: 'zip' }));
 export const plural = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;

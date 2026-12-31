@@ -73,7 +73,7 @@ export function scenarioBrief({ made, settings, kind = 'auto', baseRequestId, ba
     kindText,
     `ELIGIBLE ANCHORS (use these exact values; no others are valid):\n${anchorText}`,
     `LIMITS: each scenario scene lasts at most ${fmt(MAX_BRANCH_TICKS)}; at most ${MAX_SCENARIOS} scenarios; the main lesson has ${made.lesson.scenes.length} scene(s) and lasts ${fmt(made.mainTicks)}.`,
-    visualCoachRules({ aspect: settings.aspect, character: settings.character === 'photo' ? 'teacher' : settings.character, pace: settings.pace, duration: { mode: 'auto' }, requestId, subtitles: !!settings.subtitles, scenario: { baseRequestId, baseDigest }, styleRule: STYLE_TOKENS[settings.style]?.rule ?? null, style: settings.style ?? null }),
+    visualCoachRules({ aspect: settings.aspect, character: settings.character === 'photo' ? 'teacher' : settings.character, pace: settings.pace, duration: { mode: 'auto' }, requestId, subtitles: !!settings.subtitles, scenario: { baseRequestId, baseDigest }, styleRule: STYLE_TOKENS[settings.style]?.rule ?? null, style: settings.style ?? null, look: settings.look ?? null }),
   ].join('\n\n');
   const example = scenarioExample({ content: layout.content, view: [...fixed], portrait: layout.portrait, requestId });
   return {
@@ -138,7 +138,7 @@ export function mergeScenarios(reply, main, settings) {
     if (typeof sc.reason !== 'string' || !sc.reason.trim()) E(`${wh}: give a short "reason".`);
     // the scenario goes through the same Visual Coach pipeline as the main lesson (character, title banner, reading-aware timing); its length is its own
     const prepared = prepareCoachLesson({ coachContractVersion: 2, requestId: settings.requestId, lesson: sc.lesson, teaching: sc.teaching },
-      { aspect: settings.aspect, character: settings.character, pace: settings.pace, duration: { mode: 'auto' }, requestId: settings.requestId, subtitles: settings.subtitles, photo: settings.photo, style: settings.style ?? null });
+      { aspect: settings.aspect, character: settings.character, pace: settings.pace, duration: { mode: 'auto' }, requestId: settings.requestId, subtitles: settings.subtitles, photo: settings.photo, style: settings.style ?? null, look: settings.look ?? null });
     if (!prepared.ok) return prepared.errors.forEach((m) => E(`${wh}: ${m}`));
     const sl = prepared.lesson, scene = sl.scenes[0];
     if (scene.durationTicks > MAX_BRANCH_TICKS) return E(`${wh}: lasts ${fmt(scene.durationTicks)}; an optional scenario holds at most ${fmt(MAX_BRANCH_TICKS)}. Shorten it or split it across two steps.`);

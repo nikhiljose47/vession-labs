@@ -4,6 +4,7 @@
 // Only existing objects and events are used (rect, line, path, diagramText; ADD, REVEAL, ANIMATE, SET_VISIBLE). It runs only when the settings say so
 // (`flow`), so a reply made for an earlier request still gives exactly the lesson it gave before.
 import { isTextKind, readTicks, textWidth, wordsOf, wrapLines } from './coach-timing.mjs';
+import { HANDS_ON_RULES } from './teaching-policy.mjs';
 
 export const FLOW_VERSION = 'flow/1';
 export const TAIL_TICKS = 16; // the change between two scenes
@@ -87,15 +88,18 @@ export function tidyInteractions(lesson) {
 export function lessonFacts(lesson) {
   const own = (s) => s.events.filter((e) => !String(e.id ?? '').startsWith('vc-')), main = lesson.scenes.filter((s) => lesson.main.includes(s.id) && !s.id.startsWith('vc-')), all = main.flatMap(own), count = (op) => all.filter((e) => e.op === op).length;
   const moves = (s) => own(s).some((e) => ['MORPH', 'PATH_FOLLOW', 'ANIMATE_REPEAT', 'SIM_START'].includes(e.op) || (e.op === 'ANIMATE' && e.property !== 4 && e.duration > 0));
-  return { scenes: main.length, moving: main.filter(moves).length, still: main.filter((s) => !moves(s)).map((s) => String(s.title ?? s.id)), handsOn: count('INTERACT'), questions: count('QUESTION_SHOW'), offers: count('OFFER') };
+  return { scenes: main.length, moving: main.filter(moves).length, still: main.filter((s) => !moves(s)).map((s) => String(s.title ?? s.id)), handsOn: count('INTERACT'), taps: all.filter((e) => e.op === 'INTERACT' && e.mode === 1).length, questions: count('QUESTION_SHOW'), offers: count('OFFER') };
 }
-export const factsText = (f) => `In this video: ${f.moving} of ${f.scenes} scene${f.scenes === 1 ? '' : 's'} with a moving drawing, ${f.handsOn} hands-on step${f.handsOn === 1 ? '' : 's'}, ${f.questions} question${f.questions === 1 ? '' : 's'}, ${f.offers} related or real-world part${f.offers === 1 ? '' : 's'}.`;
+export const factsText = (f) => `In this video: ${f.moving} of ${f.scenes} scene${f.scenes === 1 ? '' : 's'} with a moving drawing, ${f.handsOn} hands-on step${f.handsOn === 1 ? '' : 's'}${f.taps ? ` (${f.taps === f.handsOn ? 'only' : f.taps} to tap)` : ''}, ${f.questions} question${f.questions === 1 ? '' : 's'}, ${f.offers} related or real-world part${f.offers === 1 ? '' : 's'}.`;
+/** What to tell the teacher when Activities is on and the reply has no hands-on step, or only taps; null when there is one to drag. */
+export const handsOnGap = (f) => (f.handsOn === 0 ? 'Activities is on, but the AI did not include any step where the student moves the drawing.' : f.handsOn === (f.taps ?? 0) ? 'The student can only tap the drawing in this lesson; nothing can be dragged or changed.' : null);
 /** A short follow-up for the same AI chat, which already has the full instructions; null when there is nothing to ask for. */
 export function improveRequest(f, { requestId, interactive }) {
   const asks = [];
   if (f.moving * 2 < f.scenes) asks.push(`Movement: the drawing never moves in ${f.still.length === 1 ? 'this scene' : 'these scenes'}: ${f.still.slice(0, 12).map((t) => `"${t}"`).join(', ')}. Where the scene shows a relationship, a process or a change, add an observe beat in which the drawing itself changes (MORPH, or ANIMATE property 1). Leave a scene still if movement would teach nothing.`);
-  if (interactive && f.handsOn * 5 < f.scenes) asks.push(`Hands-on: there ${f.handsOn === 1 ? 'is 1 step' : `are ${f.handsOn} steps`} in which the learner acts on the drawing. Add ${Math.max(1, Math.min(4, Math.round(f.scenes / 3) - f.handsOn))} more as described under HANDS-ON, best of all one where the learner changes a value and watches the drawing follow.`);
-  return asks.length ? [`The lesson was accepted. Improve it and send the whole reply again as plain JSON text in the chat (one JSON object only). Keep the same requestId (${requestId}), the same facts, numbers, answers and scene order, and everything that is good already.`, ...asks.map((a, i) => `${i + 1}. ${a}`)].join('\n') : null;
+  const few = f.handsOn * 5 < f.scenes;
+  if (interactive && (few || handsOnGap(f))) asks.push(!few ? 'Hands-on: the learner can only tap. Add one step in which the learner drags something, best of all one that changes a value while the drawing follows, as described under HANDS-ON. Change nothing if nothing in this topic can be moved honestly.' : `Hands-on: there ${f.handsOn === 1 ? 'is 1 step' : `are ${f.handsOn} steps`} in which the learner acts on the drawing. Add ${Math.max(1, Math.min(4, Math.round(f.scenes / 3) - f.handsOn))} more as described under HANDS-ON, best of all one where the learner changes a value and watches the drawing follow.`);
+  return asks.length ? [`The lesson was accepted. Improve it and send the whole reply again as plain JSON text in the chat (one JSON object only). Keep the same requestId (${requestId}), the same facts, numbers, answers and scene order, and everything that is good already.`, ...asks.map((a, i) => `${i + 1}. ${a}`), ...(asks.some((a) => a.startsWith('Hands-on')) ? [HANDS_ON_RULES] : [])].join('\n') : null;
 }
 
 // ---- cards and headings ----------------------------------------------------------------------------------------------------------------
@@ -126,7 +130,7 @@ export function headingCard(title, layout, P, { index, total, until }) {
 export function handover(next, layout, P, tick) {
   const c = layout.content, t = layout.title, words = `Next: ${next}`; let size = Math.min(t.size, 32); while (size > 20 && textWidth(words, size, true) > t.w - 40) size -= 2;
   return [{ tick, op: 'ADD', id: 'vc-veil', kind: 'rect', layer: 99, geom: [L(c.x - 8), L(c.y - 4), L(c.w + 16), L(c.h + 12), 0], style: { fill: '#FFFFFF', color: '#FFFFFF', width: 1 } }, fade(tick, 'vc-veil', 8),
-    { tick, op: 'SET_VISIBLE', id: 'vc-banner-text', visible: false }, ...rise(text(tick, 'vc-next', t.x + t.w / 2, t.y + t.h * 0.68, oneLine(words, size, t.w - 40), size, P.bannerText, { anchor: 1, bold: true, layer: 206 }), 8, 5)];
+    { tick, op: 'SET_VISIBLE', id: 'vc-banner-text', visible: false }, ...rise(text(tick, 'vc-next', P.plain ? t.x : t.x + t.w / 2, t.y + t.h * (P.plain ? 0.6 : 0.68), oneLine(words, size, t.w - 40), size, P.bannerText, { anchor: P.plain ? 0 : 1, bold: true, layer: 206 }), 8, 5)];
 }
 
 const isMain = (lesson) => { const byId = new Map(lesson.scenes.map((s) => [s.id, s])); return (Array.isArray(lesson.main) ? lesson.main : []).map((id) => byId.get(id)).filter((s) => s && !s.id.startsWith('vc-')); };
@@ -142,7 +146,7 @@ export function cardTicks(lesson, pace) {
  * `tutor(tick)` returns the events that draw the chosen tutor, so the tutor is there from the first moment to the last.
  */
 export function cards(lesson, layout, P, ticks, tutor) {
-  const box = { x: layout.title.x, y: layout.title.y, w: layout.title.w, h: layout.content.y + layout.content.h - layout.title.y }, all = titlesOf(lesson), route = all.length > MAX_ROUTE ? [...all.slice(0, MAX_ROUTE - 1), `and ${all.length - MAX_ROUTE + 1} more steps`] : all;
+  const box = { x: layout.content.x, y: layout.title.y, w: layout.content.w, h: layout.content.y + layout.content.h - layout.title.y }, all = titlesOf(lesson), route = all.length > MAX_ROUTE ? [...all.slice(0, MAX_ROUTE - 1), `and ${all.length - MAX_ROUTE + 1} more steps`] : all;
   const accent = accentOf(P), left = box.x + box.w * 0.04, width = box.w * 0.92, size = layout.portrait ? 34 : 30, row = L(size * 1.75);
   const list = (tick, y, mark) => route.flatMap((t, i) => {
     const at = tick + i * 4, ly = y + i * row, more = all.length > MAX_ROUTE && i === route.length - 1, cy = ly - size * 0.34;

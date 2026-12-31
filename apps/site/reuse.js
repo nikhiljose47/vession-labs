@@ -1,6 +1,7 @@
 /* global document, setTimeout, Blob, URL */
 // Reuse: look cards with real frames, customising, channel kits, saved templates, sharing and import.
 // It extends the same Create steps; the pictures come from the same compiler and player. Author text is text only.
+import { downloadName } from './file-name.mjs';
 import { sampleStill, still, uploadPhoto } from './editor.js';
 import { SHARE_LIMITS, exportTemplate, importTemplate, kitStore, newRecordId, saveTemplate, templateStore } from './kits.mjs';
 import { reblock, sanitizeBrand, sanitizeProject } from './project.mjs';
@@ -145,7 +146,7 @@ const download = (name, text) => {
 async function share(composition, kit, result) {
   try {
     const made = await exportTemplate(composition, { kit });
-    download(`${composition.title.replace(/[^A-Za-z0-9]+/g, '-').toLowerCase() || 'template'}.vession-template.json`, made.text);
+    download(downloadName({ title: composition.title || 'Template', part: 'TEMPLATE', id: made.text, ext: 'vession-template.json' }), made.text);
     result.replaceChildren(h('p', { class: 'small', text: `Downloaded (${made.text.length.toLocaleString()} bytes). It refers to library pictures but does not carry the files, so the other computer needs the same Vession library.` }),
       h('p', { class: 'small', text: `Included: ${made.included.join('; ')}.` }), h('p', { class: 'small', text: `Not included: ${made.excluded.join('; ')}.` }));
   } catch (error) { result.replaceChildren(h('p', { class: 'note bad', text: error.message })); }

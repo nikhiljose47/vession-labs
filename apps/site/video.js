@@ -4,6 +4,8 @@ import { compiled, previewPanel } from './editor.js';
 import { api } from './generation.js';
 import { planProblems } from './storyboard.mjs';
 import { h } from './ui.js';
+import { videoName } from './file-name.mjs';
+import { titleOf } from './project.mjs';
 import { savePanel } from './reuse.js';
 import { PURPOSE_CARDS } from './purposes.mjs';
 import { STATE_TEXT, filmIdOf, makeFilm, planParts } from './film.js';
@@ -14,9 +16,9 @@ const memory = (() => { try { return JSON.parse(window.sessionStorage.getItem(KE
 const remember = () => { try { window.sessionStorage.setItem(KEY, JSON.stringify(memory)); } catch { /* optional */ } };
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
-async function download(file) {
+async function download(file, title) {
   const bytes = await api(`/api/video?name=${encodeURIComponent(file)}`);
-  const a = h('a', { href: URL.createObjectURL(new Blob([bytes], { type: 'video/mp4' })), download: file });
+  const a = h('a', { href: URL.createObjectURL(new Blob([bytes], { type: 'video/mp4' })), download: videoName(title, file) });
   document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
 }
 
@@ -86,7 +88,7 @@ export function videoStep(ctx) {
     state.textContent = current ? 'Watch your video and save a copy if you like it. Saved in My videos.' : last?.file ? 'Your last video is out of date. Make it again to include your changes.' : 'You have not made this video yet.';
     heading.textContent = current ? 'You made a video!' : 'Your video';
     buttons.replaceChildren(
-      current ? h('button', { class: 'btn primary', type: 'button', id: 'download', onclick: () => download(last.file).catch((e) => errors.replaceChildren(h('p', { class: 'note bad', text: e.message }))) }, 'Download video') : '',
+      current ? h('button', { class: 'btn primary', type: 'button', id: 'download', onclick: () => download(last.file, titleOf(ctx.project())).catch((e) => errors.replaceChildren(h('p', { class: 'note bad', text: e.message }))) }, 'Download video') : '',
       h('button', { class: `btn${current ? '' : ' primary'}`, type: 'button', id: 'export', onclick: start }, current ? 'Make it again' : 'Make my video'),
       current ? h('a', { class: 'btn', href: changesHref(), text: 'Make changes' }) : '',
       current ? h('a', { class: 'btn', href: '/create', text: 'Make another video' }) : '');

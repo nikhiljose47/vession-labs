@@ -15,6 +15,8 @@ The 18 saved Class 9 lessons were counted: no hands-on step, no simulation and n
 - **Counted facts.** After a lesson is accepted the page shows how many scenes move, and how many hands-on steps, questions and problems there are. If movement or hands-on steps are few, it offers a short request for the same AI chat. These are counts, not a score.
 - **Two inputs.** The page shows input 1, the teaching video, and input 2, related and real-world problems. Input 2 is the existing optional second reply (ADR 0144) with a new kind, `related-problem`, and up to 6 parts instead of 3. The student opens a part during its step and returns to the same moment.
 
+**Added later on 2026-12-31.** The first real reply after this change had two hands-on steps in eight scenes, both taps. The instructions now end with a count the AI must make (`HANDS_ON_CHECK`), ask for at least one step with a drag, and limit taps to one. The practice and revision examples show a hands-on step. When a reply has none, or only taps, the page says so and opens the request for the same chat, which repeats `HANDS_ON_RULES`. A reply is still never refused for this.
+
 ## Version decision
 
 None needed: no opcode, field, capability or validator rule changes. The button text comes from the closed `OfferLabel` list, which has no entry for a related problem, so label 4 ("Show practical application") is used. A label 5 would make older players refuse the lesson and needs its own decision.

@@ -11,7 +11,7 @@ import { createHash } from 'node:crypto';
 import { appendFileSync, existsSync, mkdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { gzipSync } from 'node:zlib';
-import { COACH_EDITS, COACH_OUTPUT, SCENARIO_OUTPUT } from '../site/teacher-config.mjs';
+import { COACH_EDITS, COACH_OUTPUT, SCENARIO_OUTPUT, deliverAsFile } from '../site/teacher-config.mjs';
 
 export const GROUPS = Object.freeze({ Teaching: 'pedagogy', Visual: 'visual-layout', Interaction: 'interaction', Technical: 'bug-security' });
 export const SEVERITIES = Object.freeze(['blocker', 'major', 'minor', 'enhancement']);
@@ -176,7 +176,7 @@ export function buildAuthoringPrompt(root, brief = {}) {
     b.plan ? `Lesson plan per objective (the teacher's intent: draw, move, learner action, check question; follow it, and use only features marked IMPLEMENTED above):\n${fence(b.plan)}` : '',
     b.feedback ? `Teacher feedback to apply:\n${fence(b.feedback)}` : '',
   ].filter(Boolean);
-  const text = `${parts.join('\n\n')}\n`;
+  const whole = `${parts.join('\n\n')}\n`, text = /^[A-Za-z0-9-]{1,80}\.json$/.test(brief.replyFile ?? '') ? deliverAsFile(whole, brief.replyFile) : whole;
   return { text, hash: sha256(text).slice(0, 12), example: { status: example.status, path: example.path }, warnings, bytes: Buffer.byteLength(text) };
 }
 

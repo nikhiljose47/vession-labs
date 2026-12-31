@@ -1,11 +1,11 @@
 // Hands-on steps, the counted facts and the second input (ADR 0157). What the instructions show must really compile, and a fixable slip must not refuse a reply.
 import { describe, expect, it } from 'vitest';
 import { compile } from '@vession/authoring';
-import { FLOW_VERSION, factsText, improveRequest, lessonFacts, tidyInteractions } from '../coach-flow.mjs';
+import { FLOW_VERSION, factsText, handsOnGap, improveRequest, lessonFacts, tidyInteractions } from '../coach-flow.mjs';
 import { eligibleAnchors, mergeScenarios } from '../scenario.mjs';
 import { ASPECTS, TEACHER_FORMATS, coachLayout, prepareCoachLesson, teacherBrief, teacherExample } from '../teacher.mjs';
 import { scenarioExample } from '../teacher-examples.mjs';
-import { HANDS_ON_RULES, HANDS_ON_SIM } from '../teaching-policy.mjs';
+import { HANDS_ON_CHECK, HANDS_ON_RULES, HANDS_ON_SIM } from '../teaching-policy.mjs';
 
 const settings = (o = {}) => ({ aspect: 'wide', character: 'teacher', requestId: 'rq-t', flow: FLOW_VERSION, ...o });
 const errorsOf = (lesson) => compile(JSON.stringify(lesson)).diagnostics.filter((d) => d.severity === 'error');
@@ -15,9 +15,10 @@ const tidy = (events, simulations = []) => { const scene = { id: 's', title: 'S'
 
 describe('the instructions', () => {
   it('ask for hands-on steps only when Activities is on, and the example shows one', () => {
-    for (const format of ['concept', 'problem', 'demonstration', 'chapter']) {
+    for (const format of ['concept', 'problem', 'demonstration', 'chapter', 'practice', 'revision']) {
       const on = teacherBrief({ format, idea: 'x', interactive: true }), off = teacherBrief({ format, idea: 'x', interactive: false });
       expect(on.plan).toContain(HANDS_ON_RULES); expect(on.example).toContain('"INTERACT"'); expect(off.plan).not.toContain('HANDS-ON'); expect(off.example).not.toContain('"INTERACT"');
+      expect(on.feedback.endsWith(HANDS_ON_CHECK)).toBe(true); expect(off.feedback).not.toContain(HANDS_ON_CHECK); // the last thing the AI reads
     }
   });
   it('show a simulation that compiles exactly as written', () => {
@@ -37,7 +38,7 @@ describe('the examples', () => {
     for (const aspect of ['wide', 'portrait']) for (const interactive of [true, false]) { const r = make(f.id, { aspect, interactive }); expect(r.errors).toEqual([]); expect(errorsOf(r.lesson)).toEqual([]); expect(r.notes.join()).not.toMatch(/hands-on step was left out/); }
   });
   it('stop for the learner only when the drawing is finished and no marker covers the object', () => {
-    for (const f of ['concept', 'problem', 'demonstration', 'chapter']) for (const scene of make(f).lesson.scenes) for (const stop of scene.events.filter((e) => e.op === 'INTERACT')) {
+    for (const f of ['concept', 'problem', 'demonstration', 'chapter', 'practice', 'revision']) for (const scene of make(f).lesson.scenes) for (const stop of scene.events.filter((e) => e.op === 'INTERACT')) {
       for (const e of scene.events) if (['ANIMATE', 'MORPH', 'REVEAL'].includes(e.op) && e.tick <= stop.tick && !/^vc-(?!mark)/.test(e.id)) expect(e.tick + e.duration).toBeLessThanOrEqual(stop.tick);
       for (const m of scene.events.filter((e) => e.op === 'ADD' && /^vc-mark/.test(e.id) && e.tick < stop.tick)) expect(scene.events.some((e) => e.op === 'ANIMATE' && e.id === m.id && e.property === 4 && e.to === 0 && e.tick + e.duration <= stop.tick)).toBe(true);
     }
@@ -65,6 +66,14 @@ describe('what the lesson holds', () => {
     const poor = { scenes: 6, moving: 1, still: ['A', 'B', 'C', 'D', 'E'], handsOn: 0, questions: 3, offers: 0 }, ask = improveRequest(poor, { requestId: 'rq-t', interactive: true });
     expect(ask).toMatch(/rq-t/); expect(ask).toMatch(/"A", "B"/); expect(ask).toMatch(/Add 2 more/); expect(improveRequest(poor, { requestId: 'rq-t', interactive: false })).not.toMatch(/Hands-on/);
   });
+});
+
+it('tells the teacher when a lesson has no hands-on step, or only taps, and repeats the exact form in the request', () => {
+  const at = (o) => ({ scenes: 4, moving: 4, still: [], handsOn: 0, taps: 0, questions: 1, offers: 0, ...o }), ask = (f, interactive = true) => improveRequest(f, { requestId: 'rq-t', interactive });
+  expect(handsOnGap(at())).toMatch(/did not include/); expect(ask(at())).toContain(HANDS_ON_RULES);
+  expect(handsOnGap(at({ handsOn: 2, taps: 2 }))).toMatch(/only tap/); expect(ask(at({ handsOn: 2, taps: 2 }))).toMatch(/drags something/); expect(factsText(at({ handsOn: 2, taps: 2 }))).toMatch(/2 hands-on steps \(only to tap\)/);
+  expect(handsOnGap(at({ handsOn: 2, taps: 1 }))).toBeNull(); expect(ask(at({ handsOn: 2, taps: 1 }))).toBeNull(); expect(ask(at(), false)).toBeNull();
+  expect(lessonFacts(make('problem').lesson)).toMatchObject({ handsOn: 1, taps: 1 }); expect(lessonFacts(make('revision').lesson)).toMatchObject({ handsOn: 1, taps: 0 });
 });
 
 it('a related problem and a real-world problem open inside the teaching video', () => {

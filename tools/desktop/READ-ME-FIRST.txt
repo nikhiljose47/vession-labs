@@ -13,17 +13,22 @@ START
 
 MAKE A VIDEO
 1. Press what you want to teach.
-2. Check the class and the subject, and type your topic or question.
+2. Fill in the class and the subject, then the chapter and the division.
+   Type your notes or question. For better notes, press "Get a prompt for
+   better notes", give that prompt to your AI chat with photos of the book
+   pages, and paste its answer into the notes.
    The bar at the top shows the style, the tutor and more. Press any of
    them to change it. Then press "Next".
 3. Press "Copy instructions".
 4. Open the AI chat you normally use, such as ChatGPT, Claude or Gemini.
    Paste the instructions and send them. They are long: if the chat says
    they are too long, try another AI chat.
-5. Copy the AI's WHOLE answer. In Vession, paste it into the box
-   "The AI's reply". Vession checks it by itself: wait a moment.
+5. The AI gives you a .json file. Download it, then upload it on the same
+   page in Vession. If it wrote text in the chat instead, copy the WHOLE
+   answer and paste it into the box "The AI's reply". Vession checks it by
+   itself: wait a moment.
    If it finds a mistake, press "Copy correction request", send that to
-   the same AI chat, and paste the new answer.
+   the same AI chat, and bring back the new file or answer.
 6. Watch the lesson. Check that the facts are right: an AI can be wrong.
 7. Press "Save as video (MP4)", then "Make the video". This can take
    several minutes. Keep that box open until it says the video is ready.

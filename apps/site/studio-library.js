@@ -1,9 +1,10 @@
 /* global document, window, sessionStorage, URLSearchParams, Blob, URL, Audio */
 // Teacher Studio > Library (experimental): the one place to find, play, edit, vary, narrate, revise and export lessons. Every rule and every write is on the server
 // side (apps/console/studio-library.mjs); this file shows it. One lesson opens in a drawer; many lessons run one by one, so one failure never stops the rest.
+import { downloadName } from './file-name.mjs';
 import { TYPES, VISUAL_LABEL, typeChoices } from './bulk.mjs';
 import { api } from './generation.js';
-import { bulkRun, choicePicker, dialog, empty, exportDialog, videoDialog, field, plural, popup, action, preview, put, saveBytes, section, select, table, th } from './studio-ui.js';
+import { bulkRun, choicePicker, dialog, empty, exportDialog, videoDialog, field, plural, popup, action, namesOf, preview, put, saveBytes, section, select, table, th } from './studio-ui.js';
 import { layoutPanel } from './studio-layout.js';
 import { DRAWING, STATUS, actionsFor, audioText, fileUrl, filterRows, lengthText, libraryRows, matchRecordings, nameOf, optionsOf, scriptCsv, stateText } from './teacher-studio.mjs';
 import { currentKind } from './nav.js';
@@ -133,7 +134,7 @@ export async function viewLibrary(say, { status: first = 'all', why }) {
     const read = []; for (const r of list) { try { const d = await studio(`lesson?job=${r.job}&id=${r.lessonId}`); read.push({ ...r, title: nameOf(r), cues: d.sound?.cues ?? [], voices: d.sound?.voices ?? [], key: d.sound?.key }); } catch (e) { msg.textContent = e.message; } } msg.textContent = '';
     const voice = select((read[0]?.voices ?? []).map((v) => [v, v.replace(/_/g, ' ')]), ''), run = async (title, items, fn) => { dlg.close(); const r = await bulkRun(title, items, (x) => x.title, async (x) => { const a = await fn(x); if (!a.ok) throw new Error(a.errors.join(' ')); }); await again(`${report(r.ok, r.bad, 'done')} Each one is a new draft revision.`); };
     put(body, h('p', { text: `${plural(read.reduce((n, l) => n + l.cues.length, 0), 'spoken line')} in ${plural(read.length, 'lesson')}.` }), section('Use your own recordings (free)', null, h('ol', { class: 'ts-steps' }, h('li', { text: 'Save the script. It lists every line and the file name to use.' }), h('li', { text: 'Record each line and save it under that file name.' }), h('li', { text: 'Choose all the recordings below and add them.' })),
-      h('div', { class: 'row' }, h('button', { class: 'btn', type: 'button', onclick: () => saveBytes(scriptCsv(read), 'narration-script.csv') }, 'Save the script')), field('Your recordings', files, 'WAV, MP3, OGG or M4A. Lines without a recording stay as text.'), h('div', { class: 'row' }, h('button', { class: 'btn primary', type: 'button', onclick: async () => {
+      h('div', { class: 'row' }, h('button', { class: 'btn', type: 'button', onclick: () => saveBytes(scriptCsv(read), downloadName({ ...(read.length === 1 ? namesOf(read[0]) : { title: `${plural(read.length, 'lesson')}` }), part: 'NARRATION-SCRIPT', id: read.map((x) => x.key).join(), ext: 'csv' })) }, 'Save the script')), field('Your recordings', files, 'WAV, MP3, OGG or M4A. Lines without a recording stay as text.'), h('div', { class: 'row' }, h('button', { class: 'btn primary', type: 'button', onclick: async () => {
         const all = [...files.files], m = matchRecordings(all.map((x) => x.name), read); if (!m.hit.length) { msg.textContent = 'No file name matches a line. Use the names in the script.'; return; }
         const by = new Map(); for (const x of m.hit) by.set(x.lessonId, [...(by.get(x.lessonId) ?? []), x]); if (m.miss.length) say(`Not used: ${m.miss.slice(0, 5).join(', ')}${m.miss.length > 5 ? '…' : ''}`);
         await run('Adding recordings', read.filter((l) => by.has(l.lessonId)), async (l) => { for (const x of by.get(l.lessonId)) await studio('recording', { job: x.job, lesson: x.lessonId, cue: x.cue, name: all[x.i].name, data: await base64(all[x.i]) }); return studio('sound', { job: l.job, lesson: l.lessonId, source: 'files' }); });
@@ -164,7 +165,7 @@ export async function viewLibrary(say, { status: first = 'all', why }) {
       else if (id === 'export') exportDialog({ lessons: itemsOf(list) }, plural(list.length, 'selected lesson'), say); else if (id === 'variants') variants(list); else if (id === 'look') look(list); else if (id === 'remake') await remakeAll(list, {}); else if (id === 'copy') copyTo(list); else if (id === 'move') moveTo(list);
       else if (id === 'archive') { const on = !list.every((x) => x.archived), n = (await studio('archive', { items: itemsOf(list), on })).changed; picked.clear(); await again(on ? `${plural(n, 'lesson')} archived. Nothing was deleted; Filters can show them.` : `${plural(n, 'lesson')} restored.`); }
       else if (id === 'quick') { say('Opening the lesson…'); const d = await api('/api/curriculum/draft', { manifestId: r.manifestId, itemId: r.itemId }); sessionStorage.setItem(DRAFT_KEY, JSON.stringify({ ...d, flowVersion: 1, updatedAt: Date.now() })); window.location.href = '/create/explanation?teacher=4'; }
-      else { const name = id === 'saveVes' ? 'lesson.ves' : 'manifest.json'; saveBytes(await api(fileUrl(r, name)), `${r.itemId}-${name}`); say(`Saved ${name} for “${r.title}”.`); }
+      else { const ves = id === 'saveVes', name = ves ? 'lesson.ves' : 'manifest.json', file = downloadName({ ...namesOf(r), part: [r.variant, r.revision ? `R${r.revision}` : '', ves ? '' : 'MANIFEST'].filter(Boolean).join('-'), id: r.key, ext: ves ? 'ves' : 'json' }); saveBytes(await api(fileUrl(r, name)), file); say(`Saved ${file}.`); }
     } catch (e) { say(`That did not work: ${e.message}`); }
   };
 

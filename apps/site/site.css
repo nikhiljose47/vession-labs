@@ -292,7 +292,7 @@ fieldset.plain { border: 0; padding: 0; margin: 0; min-width: 0; } fieldset.plai
 .coach-choice svg { flex: none; } .page .wrap { overflow-wrap: anywhere; }
 
 /* Teacher V4 wizard (TV4-02): compact on a computer; 44px targets and 16px fields on touch and small screens (end of this file). */
-.tf-wrap { max-width: 1020px; } .tf-home { max-width: 740px; }
+.tf-wrap { max-width: 1020px; } .tf-home { max-width: 670px; }
 .tf-link { display: inline-flex; align-items: center; min-height: 28px; color: var(--ink); font-weight: 500; text-decoration: underline; text-underline-offset: 3px; }
 .tf-h1 { margin: 0 0 10px; }
 .tf-creating { margin: 0 0 8px; font-weight: 600; }
@@ -332,11 +332,14 @@ fieldset.plain { border: 0; padding: 0; margin: 0; min-width: 0; } fieldset.plai
 @media (max-width: 560px) { .tf-cols-2 { grid-template-columns: 1fr; } .tf-cols-4 { grid-template-columns: repeat(2, minmax(0, 1fr)); } .tf-review-row { grid-template-columns: minmax(0, 1fr) auto; } .tf-review dt { grid-column: 1 / -1; } .tf-foot .btn { flex: 1 1 100%; } .tf-foot .tf-next { order: -1; } }
 /* Quick Teacher home: four large cards, one press each */
 .page:has(> .tf-home) { min-height: calc(100dvh - var(--v-head) - 48px); display: grid; align-items: center; } .tf-home { width: 100%; }
-.tf-home .tf-h1 { font-size: 30px; line-height: 1.2; margin: 0 0 22px; text-align: center; }
-.tf-start { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
-.tf-big { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; min-height: 146px; padding: 16px 18px; border: 1px solid var(--v-field); border-radius: 10px; background: var(--paper); color: var(--ink); font: 17.5px/1.35 var(--font); text-align: center; cursor: pointer; transition: border-color .15s, box-shadow .15s, transform .15s; }
-.tf-big .icon { width: 34px; height: 34px; margin-bottom: 4px; } .tf-big strong { font-size: 20px; } .tf-big span { color: var(--muted); }
+.tf-home .tf-h1 { font-size: 27px; line-height: 1.2; margin: 0 0 20px; text-align: center; }
+.tf-start { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.tf-big { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; min-height: 130px; padding: 14px 16px; border: 1px solid var(--v-field); border-radius: 10px; background: var(--paper); color: var(--ink); font: 15.75px/1.35 var(--font); text-align: center; cursor: pointer; transition: border-color .15s, box-shadow .15s, transform .15s; }
+.tf-big .icon { width: 30px; height: 30px; margin-bottom: 4px; } .tf-big strong { font-size: 18px; } .tf-big span { color: var(--muted); }
 .tf-big:hover { border-color: var(--v-action); box-shadow: 0 0 0 1px var(--v-action), 0 6px 16px rgba(0,0,0,.08); transform: translateY(-2px); }
+/* How long the notes need */
+.tf-plan { margin: 0 0 8px; padding: 7px 12px; border-left: 3px solid var(--v-field); background: var(--paper); font-size: 13px; } .tf-plan.split { border-left-color: var(--warn); background: #fff8e8; font-weight: 600; }
+.tf-parts { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 10px; } .tf-parts[hidden] { display: none; } .tf-parts .btn { max-width: 100%; white-space: normal; text-align: left; } .tf-parts [aria-pressed="true"] { border-color: var(--v-action); box-shadow: 0 0 0 1px var(--v-action); }
 /* The settings bar: every choice in one row, each opens a pop-up */
 .tf-bar { position: sticky; top: var(--v-head); z-index: 20; display: flex; flex-wrap: wrap; gap: 1px; list-style: none; margin: 0 0 16px; padding: 0; background: var(--line); border: 1px solid var(--v-field); border-radius: var(--radius); overflow: hidden; }
 .tf-bar li { flex: 1 1 auto; min-width: 0; background: var(--paper); } .tf-bar :is(button, a) { display: flex; flex-direction: column; justify-content: center; align-items: stretch; width: 100%; height: 100%; min-height: 48px; padding: 5px 10px; border: 0; background: none; color: var(--ink); font: 600 13px/1.3 var(--font); text-align: left; text-decoration: none; cursor: pointer; }
@@ -348,7 +351,7 @@ fieldset.plain { border: 0; padding: 0; margin: 0; min-width: 0; } fieldset.plai
 .tf-line3 { display: grid; grid-template-columns: 120px repeat(3, minmax(0, 1fr)); gap: 0 12px; } .tf-line3.two { grid-template-columns: repeat(3, minmax(0, 1fr)); } .tf-labelrow { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 12px; margin: 0 0 5px; } .tf-labelrow .tf-label { margin: 0; } .tf-input:disabled { background: var(--soft); cursor: not-allowed; } .tf-bar button:disabled { opacity: .45; cursor: not-allowed; } .tf-two { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 12px; }
 @keyframes tf-fill { from { opacity: 0; transform: translateY(-14px); } }
 @media (max-width: 760px) { .tf-bar { position: static; } .tf-bar li { flex-basis: 30%; } .tf-bar .tf-info { margin-left: 0; } }
-@media (max-width: 560px) { .tf-start { grid-template-columns: 1fr; } .tf-home .tf-h1 { font-size: 24px; } .tf-big { min-height: 112px; } }
+@media (max-width: 560px) { .tf-start { grid-template-columns: 1fr; } .tf-home .tf-h1 { font-size: 22px; } .tf-big { min-height: 100px; } }
 @media (max-width: 480px) { .tf-bar li { flex-basis: 45%; } .tf-mat span { max-width: 80vw; } .tf-line3, .tf-line3.two { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 8px; } }
 
 /* Teacher Studio */

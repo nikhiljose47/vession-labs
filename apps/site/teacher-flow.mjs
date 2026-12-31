@@ -156,35 +156,71 @@ export function topicOf(d) {
   return `${(at > 40 ? cut.slice(0, at) : cut).replace(/[\s,;:]+$/, '')}…`; // a whole word, never "Find the reac"
 }
 
+const NOTE_SCENES = { '3 to 5': '4 to 6', '5 to 8': '6 to 8', '8 to 12': '8 to 10' };
 export const NOTE_LENGTHS = Object.freeze([['3 to 5', '3 to 5 minutes'], ['5 to 8', '5 to 8 minutes'], ['8 to 12', '8 to 12 minutes']]);
 /**
  * The request a teacher gives to their own AI, with pages of the book, to get good notes for the text box. The notes are a high-level plan of the
  * whole video; the lesson instructions (teacher.mjs) turn them into scenes later. Only what the teacher entered is stated: nothing about a syllabus is added.
  */
-export function notesPrompt(d, { book = '', length = '5 to 8', presentation = null } = {}) {
+export function notesPrompt(d, { book = '', length = '5 to 8', presentation = null, photo = false } = {}) {
   const problem = d.card === 'problem', most = length.split(' ').pop(), on = d.interactive ?? presentation?.interactive ?? true, tutor = (d.character ?? presentation?.character ?? 'none') !== 'none';
-  const facts = [['Learners', audienceText(d)], ['Subject', d.subject], ['Book or board', book], ['Chapter', d.chapter], ['Division (the part to teach)', d.division], ['Type of lesson', d.card ? `${CARD_TEXT[d.card].title}: ${CARD_TEXT[d.card].line.toLowerCase()}` : ''], ['Length', `${length} minutes, never more than ${most}`]];
+  const chapter = d.chapter.trim(), division = d.division.trim(), given = d.content.trim(), part = problem ? 'question' : division ? 'division' : 'topic', heading = [chapter && 'the chapter', division && 'the division'].filter(Boolean).join(' and ') || 'the topic';
+  const facts = [['Learners', audienceText(d)], ['Subject', d.subject], ['Book or board', book], ['Chapter', chapter], ['Division (the part to teach)', division], ['Type of lesson', d.card ? `${CARD_TEXT[d.card].title}: ${CARD_TEXT[d.card].line.toLowerCase()}` : ''], ['Length', `${length} minutes, never more than ${most}`]];
   const rules = [
-    'Teach like the best crash-course teachers on YouTube, the kind with more than a million subscribers: a strong hook in the first 10 seconds, simple words, energy, one clear idea at a time and no filler. Do not name or copy a real person or channel.',
-    problem ? 'Begin with the exact question, word for word. Then say what is given and what is asked, solve it step by step with the reason for each step, state the answer with its unit, and check it.' : 'Cover this division only, from the first idea to the last. List what a student must know before it in one line. Give one or two worked examples with every step and the final answer.',
-    'Start with an intro: an animated heading with the chapter and the division, the hook, and what the student will be able to do at the end. Give each new part its own short animated heading.',
-    'Make it flow like a film. Each scene must lead to the next with one linking sentence, keep the same example, names, symbols and colours all through, and come back to the opening hook at the end.',
-    `Plan 6 to 12 scenes. Put one idea in each scene, with at most 3 short lines or 1 formula and 1 drawing on the screen at a time. Give the time of each scene in seconds. The total must stay under ${most} minutes, with a pause after every important line.`,
-    'For each scene write: its heading, what the teacher says in short, what is drawn, what moves or appears and in which order, and the main point to highlight. Use drawings that can be made from simple shapes, arrows, graphs, labels and formulas.',
-    'Mark the main points that should be animated or highlighted. Add short extra notes: a memory tip, one common mistake with its correction, and where the idea is used in real life.',
+    'Teach like the best crash-course teachers on YouTube, the kind with more than a million subscribers: simple words, energy, one clear idea at a time and no filler. Do not name or copy a real person or channel.',
+    `Open in this order: a hook of at most 10 seconds, an animated heading with ${heading}, then ${problem ? 'the exact question, word for word' : 'what the student will be able to do at the end'}.`,
+    problem ? 'After the question, say what is given and what is asked. Solve it step by step with the reason for each step. State the final answer, with its unit if it has one, and check it in a second way.'
+      : `Cover this ${part} only, from the first idea to the last. Say in one line what a student must know before it. Give one worked example with every step and the final answer, and a second one only if there is time.`,
+    'Make it flow like a film. Each scene leads to the next with one linking sentence. Keep the same example, names, symbols and colours all through, and come back to the hook at the end.',
+    `Plan ${NOTE_SCENES[length] ?? '6 to 8'} scenes that together stay under ${most} minutes. Put one idea in each scene, with at most 3 short lines or 1 formula, and 1 drawing, on the screen at a time. Leave a pause after every important line.`,
+    'Write each scene in 3 or 4 short lines: "Scene 1 (40 seconds): its heading", what the teacher says, what is drawn and in which order it appears or moves, and the one point to highlight. Use drawings made from simple shapes, arrows, graphs, labels and formulas.',
+    'Add short extra notes: a memory tip, one common mistake with its correction, and where the idea is used in real life.',
     on ? 'Add 1 or 2 quick questions for the student, with the correct answer and the reason. The lesson must still make sense if the student skips them.' : 'Do not add questions for the student. Ask and answer inside the explanation.',
     ...(tutor ? ['A drawn tutor stands beside the board. Say where the tutor gives a reason, a warning or the summary.'] : []),
     'End with a recap of 3 to 5 points and one closing line.',
-    'If I attach pictures or pages, read them and turn everything needed into text: definitions, the questions with their numbers, tables, and each figure described in words with its labels and measurements. I can only copy text, so do not refer to a picture.',
-    'Use only correct facts. Calculate every number and check it again. Take definitions and questions from the pages I attach. If something is missing or you are not sure, write CHECK beside it. Do not invent page numbers, exam marks or syllabus details.',
-    'Keep it high level: this note is the base from which another AI will make the detailed scenes, so do not write code, JSON or coordinates.',
+    'If I attach pictures or pages, turn everything needed into text: definitions, questions with their numbers, tables, and each figure described in words with its labels and measurements. I can only copy text, so do not refer to a picture.',
+    'Use only correct facts. Calculate every number and check it again. Take definitions and questions from the pages I attach. Write CHECK beside anything that is missing or that you are not sure of, also if the chapter does not seem to belong to this class or book. Do not invent page numbers, exam marks or syllabus details.',
+    'Keep it high level: another AI will make the detailed scenes from this note, so do not write code, JSON or coordinates.',
     'Reply in at most 1000 words, as plain text that I can copy in one go. Write formulas in simple text such as a/b or x^2. No tables, no LaTeX, no file and no words before or after the note.',
+    `Be honest about the length. If this ${part} needs more than ${most} minutes to teach well, do not squeeze it: divide it into parts and write the note for the first part only. Always end with this one line, with your own numbers and short names: FOR THE TEACHER ONLY: minutes 14; videos 2; chapter: name of the chapter; division: name of the part in this note; parts: first part | second part`,
   ];
-  return [`I am making a short crash-course video for my students. Write the note that will be the base for the whole video: its sequence, look and flow.${problem ? '' : ' I will attach photos or text of the book pages for this division if I have them.'}`,
+  const from = teacherLine(given)?.division, other = !!from && !!division && from.toLowerCase() !== division.toLowerCase(); // the notes are of one part and the teacher now asks for the next
+  const have = given ? `${problem ? 'THE QUESTION, AND ANY NOTES I HAVE (use it, and improve the plan around it)' : other ? 'THE NOTE OF ANOTHER PART (keep the same symbols and style and continue from it; do not teach it again)' : 'WHAT I HAVE ALREADY (use it, and improve the plan around it)'}\n${given}` : problem ? `THE QUESTION\n${photo ? 'It is in the photo I attach. Write it out in words first.' : 'I have not given it yet. Ask me for it before you write anything.'}` : '';
+  return [`I am making a short crash-course video for my students. Write the note that will be the base for the whole video: its sequence, look and flow.${problem ? '' : ` I will attach photos or text of the book pages for this ${part} if I have them.`}`,
     `DETAILS\n${facts.filter(([, v]) => v?.trim()).map(([k, v]) => `${k}: ${v.trim()}`).join('\n')}`,
+    ...(have ? [have] : []),
     `WHAT I NEED\n${rules.map((r, i) => `${i + 1}. ${r}`).join('\n')}`,
-    'USE THIS ORDER\nTitle\nGoal and what to know before\nIntro and hook\nScenes, numbered, each with its time\nMain points to animate\nCommon mistake and extra notes\nRecap and closing line',
-    ...(d.content.trim() ? [`${problem ? 'THE QUESTION' : 'WHAT I HAVE ALREADY'} (use it, and improve the plan around it)\n${d.content.trim()}`] : problem ? ['THE QUESTION\n<paste the question here, or attach its photo>'] : [])].join('\n\n');
+    `USE THIS ORDER\nTitle\nGoal and what to know before\nHook and heading\n${problem ? 'The question\n' : ''}Scenes, numbered, each with its time\nCommon mistake and extra notes\nRecap and closing line\nThe line FOR THE TEACHER ONLY`].join('\n\n');
+}
+
+/** The last line the teacher's AI was asked to write: { minutes, videos, chapter, division, parts }, or null. It is data from outside: short plain words only. */
+export function teacherLine(content) {
+  const line = /FOR THE TEACHER ONLY\W+(.*)/i.exec(String(content ?? ''))?.[1]; if (!line) return null;
+  const clean = (v) => { const t = String(v ?? '').replace(/[*_`"“”<>]/g, '').replace(/\s+/g, ' ').trim().replace(/[.;,]+$/, '').slice(0, PART_MAX); return /^(?:|-+|none|n\/a|unknown|not (?:given|known|sure)|check)$/i.test(t) ? '' : t; };
+  const get = (key) => new RegExp(`(?:^|;)\\W*${key}\\W*?[:\\s]\\s*([^;]*)`, 'i').exec(line)?.[1] ?? '', number = (key) => Number(/\d{1,3}/.exec(get(key))?.[0] ?? 0) || null;
+  return { minutes: number('minutes'), videos: number('videos'), chapter: clean(get('chapter')), division: clean(get('division')), parts: get('parts?').split('|').map(clean).filter(Boolean).slice(0, 12) };
+}
+
+export const VIDEO_MINUTES = 8;
+/**
+ * How long the notes need and into how many videos they should go: { minutes, videos, parts, from } or null when there is too little text to say.
+ * It uses the line the teacher's AI was asked to end with, else the times written on the scenes, else the number of words at the normal pace. An estimate, never a promise.
+ */
+export function lengthPlan(content) {
+  const text = String(content ?? ''), fit = (minutes, from, videos = null, parts = []) => { const m = Math.min(600, Math.max(1, Math.round(minutes))); return { minutes: m, videos: Math.min(60, videos || Math.ceil(m / VIDEO_MINUTES)), parts, from }; };
+  const said = teacherLine(text);
+  if (said?.minutes) return fit(said.minutes, 'ai', said.videos, said.videos > 1 ? said.parts : []);
+  const scenes = text.split('\n').map((l) => /^\W*scene\s*\d+\b.*?(\d{1,3})\s*(?:s|secs?|seconds?)\b/i.exec(l)?.[1]).filter(Boolean);
+  if (scenes.length >= 3) return fit(scenes.reduce((n, x) => n + Number(x), 0) / 60, 'scenes');
+  const words = text.split(/\s+/).filter(Boolean).length;
+  return words < 60 ? null : fit(words / 120, 'words');
+}
+/** The same in one or two plain sentences, always something: with no estimate yet it says what to aim for. */
+export function lengthText(content) {
+  const p = lengthPlan(content);
+  if (!p) return `Aim for one division and at most ${VIDEO_MINUTES} minutes in each video.`;
+  const source = { ai: 'your AI’s estimate', scenes: 'from the times of the scenes', words: 'a rough guess from the number of words' }[p.from], need = `This needs about ${p.minutes} minute${p.minutes === 1 ? '' : 's'} (${source}).`;
+  return p.videos > 1 ? `${need} Better as ${p.videos} videos${p.parts.length ? `: ${p.parts.join('; ')}` : `, each up to ${VIDEO_MINUTES} minutes`}. Make one lesson for each part${p.parts.length > 1 ? ': press its name to get its prompt' : ''}.` : `${need} One video is enough.`;
 }
 
 /** Build the TeachingRequest. Absent preferences stay absent; the resolver fills them from policy and records why. */

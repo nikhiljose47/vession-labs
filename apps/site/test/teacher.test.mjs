@@ -107,9 +107,12 @@ describe('the envelope and the lint', () => {
     for (const c of chunks) expect(wrapLines(c, b.size, b.w - 36, b.lines).clipped).toBe(false);
     expect(() => chunkCue('Supercalifragilisticexpialidocious_antidisestablishmentarianism', b)).toThrow(/too wide/);
   });
-  it('refuses a question whose prompt already contains the correct answer', () => {
-    const r = prep({ format: 'practice', variant: 'questions' }, (e) => { e.lesson.questions[0].prompt = 'A circle has radius 5 cm. Is its diameter 10 cm?'; });
-    expect(r.errors.join()).toMatch(/already contains the correct answer/);
+  it('asks a person to look at a question that names its answer, and never refuses the lesson for it (a given value may be the answer)', () => {
+    const ask = (prompt, options) => { const r = prep({ format: 'practice', variant: 'questions' }, (e) => { Object.assign(e.lesson.questions[0], { prompt, ...(options ? { options, correct: 1 } : {}) }); }); expect(r.errors).toEqual([]); return r.warnings.join(); };
+    expect(ask('A circle has radius 5 cm. Is its diameter 10 cm?')).toMatch(/"10 cm" also appears in the question/);
+    expect(ask('Chords AB and CD are equal and angle AOB = 75°. What is angle COD?', ['105°', '75°', '150°'])).toMatch(/check that it does not give the answer away/);
+    expect(ask('A rope is 110 cm long. What is left after one metre is cut off?')).not.toMatch(/also appears/);
+    expect(ask('Which is longer, the radius or the diameter?', ['radius', 'diameter'])).not.toMatch(/also appears/);
   });
   it('estimates bounds for supported shapes only, and reads the first JSON object of a reply', () => {
     expect(boundsOf({ kind: 'circle', geom: [100, 100, 10] })).toEqual([90, 90, 20, 20]);

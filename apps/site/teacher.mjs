@@ -15,7 +15,7 @@ export { PACES, TICKS_PER_SECOND, fmt, textWidth, wrapLines };
 const STYLE_RULE_OF = (style) => STYLE_TOKENS[style]?.rule ?? null;
 
 /** Optional question fields (ADR 0148), shared by every interactive prompt. */
-const QUESTION_DETAILS = ' Question details: give "optionFeedback" (one entry per option: null for a right option, otherwise one or two sentences naming the misconception behind that wrong option), one or two "hints" that do not give the answer away, and "difficulty" ("easy", "medium" or "hard"). Do not write questionId or conceptId unless the request supplies them.';
+const QUESTION_DETAILS = ' Question details: give "optionFeedback" (one entry per option: null for a right option, otherwise one or two sentences naming the misconception behind that wrong option), one or two "hints" that do not give the answer away, and "difficulty" ("easy", "medium" or "hard"). Never state the answer in the question itself; a value that is given may equal it. Do not write questionId or conceptId unless the request supplies them.';
 
 export const TEACHER_FORMATS = Object.freeze([
   { id: 'concept', title: 'Concept explanation', card: 'Help students understand an idea.', interactive: false,
@@ -336,7 +336,7 @@ export function prepareCoachLesson(reply, settings) {
   // Film flow (coach-flow.mjs): only for a request that asked for it, so earlier replies give the lesson they always gave.
   const film = flow === FLOW_VERSION, beats = film ? globalThis.structuredClone(env.teaching) : env.teaching, still = film ? stillScenes(env.lesson) : [];
   let opening = [], ends = null;
-  if (film) { opening = holdBoard(env.lesson, beats); addEntrances(env.lesson); ends = cardTicks(env.lesson, pace); }
+  if (film) { for (const s of env.lesson.scenes) delete s.transition; /* Vession makes the change between scenes */ opening = holdBoard(env.lesson, beats); addEntrances(env.lesson); ends = cardTicks(env.lesson, pace); }
   let plan; try { plan = planTiming(env.lesson, beats, { pace, duration, ...(film ? { reserve: ends.opening + ends.closing, tail: TAIL_TICKS } : {}) }, (text) => chunkCue(text, layout.bubble)); } catch (e) { return fail([e.message]); }
   if (plan.errors.length) return fail(plan.errors, { requiredTicks: plan.requiredTicks, requestedTicks: plan.requestedTicks });
   const timed = remapLesson(env.lesson, plan);
@@ -358,13 +358,15 @@ export function prepareCoachLesson(reply, settings) {
       const chains = []; let n = 0;
       for (const m of coach.marks.sort((a, b) => a.tick - b.tick)) {
         const bb = adds.has(m.id) && boundsOf(adds.get(m.id)); if (!bb || m.end <= m.tick) continue;
-        const last = chains[chains.length - 1];
-        if (last && m.tick <= last.end + 3) { marker.push({ tick: m.tick, op: 'MORPH', id: last.id, geom: markGeom(bb), duration: 6, easing: 2 }); last.end = Math.max(last.end, m.end); continue; }
+        // A marker moves on only after it has arrived. Targets marked together (or while it is still moving) each get their own marker.
+        const last = chains.findLast((c) => m.tick <= c.end + 3 && m.tick > c.start && m.tick >= c.busy);
+        if (last) { marker.push({ tick: m.tick, op: 'MORPH', id: last.id, geom: markGeom(bb), duration: 6, easing: 2 }); last.end = Math.max(last.end, m.end); last.busy = m.tick + 6; last.target = m.id; continue; }
+        const same = chains.find((c) => c.target === m.id && m.tick <= c.end); if (same) { same.end = Math.max(same.end, m.end); continue; }
         const id = `vc-mark-${++n}`;
         marker.push({ tick: m.tick, op: 'ADD', id, kind: 'rect', layer: layerOf(adds.get(m.id).layer) - 1, geom: markGeom(bb), style: { ...chromeOf(style).mark, opacity: 0 } }, { tick: m.tick, op: 'ANIMATE', id, property: 4, to: 700, duration: 4, easing: 1 });
-        chains.push({ id, end: m.end });
+        chains.push({ id, target: m.id, start: m.tick, busy: 0, end: m.end });
       }
-      for (const c of chains) { const at = Math.min(c.end, scene.durationTicks - 6); if (at > 0) marker.push({ tick: at, op: 'ANIMATE', id: c.id, property: 4, to: 0, duration: Math.min(4, scene.durationTicks - 1 - at), easing: 1 }); }
+      for (const c of chains) { const at = Math.max(c.start + 4, Math.min(c.end, scene.durationTicks - 6)); if (at < scene.durationTicks - 1) marker.push({ tick: at, op: 'ANIMATE', id: c.id, property: 4, to: 0, duration: Math.min(4, scene.durationTicks - 1 - at), easing: 1 }); }
       const rest = scene.events.filter((e) => !dropped.has(e));
       scene.events = [...coach.front, ...coach.extra, ...marker, ...rest].map((e, i) => ({ e, i })).sort((a, b) => (a.e.tick - b.e.tick) || (a.i - b.i)).map((x) => x.e);
       // ADR 0145 (amended): everything Vession adds here (id starts with vc-; the model may not use that prefix) is the tutor layer. Marking it is explicit and
@@ -393,7 +395,7 @@ export function prepareCoachLesson(reply, settings) {
     lesson.scenes.unshift(made.opening); lesson.main.unshift(made.opening.id); timeline.unshift(card(made.opening));
     if (made.closing) { const at = lesson.scenes.indexOf(route.at(-1)) + 1; lesson.scenes.splice(at, 0, made.closing); lesson.main.push(made.closing.id); timeline.splice(at, 0, card(made.closing)); }
   }
-  const base = { semantic: lowered?.info ?? null, timeline, notes, warnings: [...lint.warnings.map((w) => `${w} (approximate)`), ...still], mainTicks: plan.mainTicks, requiredTicks: plan.requiredTicks, requestedTicks: plan.requestedTicks };
+  const base = { semantic: lowered?.info ?? null, timeline, notes, warnings: [...lint.warnings.map((w) => `${w} (approximate)`), ...lint.review, ...still], mainTicks: plan.mainTicks, requiredTicks: plan.requiredTicks, requestedTicks: plan.requestedTicks };
   if (lint.errors.length) return { ok: false, errors: lint.errors, lesson: null, ...base };
   return { ok: true, errors: [], lesson, ...base };
 }

@@ -119,6 +119,59 @@ export function parseEnvelope(reply, { requestId, fixed = null } = {}) {
   return { errors, lesson: globalThis.structuredClone(lesson), teaching: reply.teaching.map((t) => t.beats) };
 }
 
+// ---- motion inside a beat (ADR 0156) -----------------------------------------------------------------------------------------------
+/** The properties an event moves. The format allows one movement at a time on each of them. */
+const channelsOf = (e) => {
+  if (e.op === 'ANIMATE' || e.op === 'ANIMATE_REPEAT') return [`${e.id}:p${e.property}`];
+  if (e.op === 'PATH_FOLLOW') return [`${e.id}:p1`, ...(e.flags & 1 ? [`${e.id}:p2`] : [])];
+  return e.op === 'MORPH' || e.op === 'REVEAL' ? [`${e.id}:${e.op}`] : [];
+};
+const whole = (v) => (Number.isInteger(v) && v > 0 ? v : 0);
+/** Back and forth needs two passes to come home. */
+const leastPasses = (e) => (e.op === 'ANIMATE_REPEAT' && e.mode === 1 && e.repeat > 1 ? 2 : 1);
+/** Simulations 6 to 10 play for the time in their variable 5 (milliseconds). */
+const simTicks = (lesson, id) => { const s = (Array.isArray(lesson.simulations) ? lesson.simulations : []).find((x) => x?.id === id); return s && s.templateId >= 6 && s.templateId <= 10 ? Math.ceil(whole(s.variables?.find((v) => v?.[0] === 5)?.[2]) / 100) : 0; };
+/** Ticks an event must be given. A loop needs one round; remapLesson cuts the rest to the time there is. */
+function spanOf(e, lesson) {
+  if (e.op === 'ANIMATE_REPEAT') return whole(e.delay) + whole(e.duration) * leastPasses(e);
+  if (e.op === 'SIM_START') return simTicks(lesson, e.sim);
+  return ['ANIMATE', 'MORPH', 'REVEAL', 'PATH_FOLLOW', 'CAMERA', 'CAMERA_FOLLOW'].includes(e.op) ? whole(e.duration) : 0;
+}
+/**
+ * Where each event of a beat starts, counted from the start of the beat. Starts are squeezed into the first TRANSITION_TICKS; a movement that would then
+ * run into an earlier one on the same property waits for it, and everything written after it (or at the same tick) waits too, so the order the author
+ * wrote and parts that move together are kept. `evs` is [{ e, i }]; returns { offsets: Map(i -> ticks), settled, end }.
+ */
+function scheduleBeat(evs, b, lesson) {
+  const offsets = new Map(), busy = new Map(), ratio = Math.min(1, TRANSITION_TICKS / (b.toTick - b.fromTick)); let at = 0, settled = 0, end = 0;
+  const free = (e, t) => Math.max(t, ...channelsOf(e).map((c) => busy.get(c) ?? 0)), order = [...evs].sort((x, y) => x.e.tick - y.e.tick);
+  for (let k = 0; k < order.length;) {
+    const tick = order[k].e.tick, group = []; while (k < order.length && order[k].e.tick === tick) group.push(order[k++]);
+    at = Math.max(at, Math.round((tick - b.fromTick) * ratio));
+    at = Math.max(at, ...group.map(({ e }) => free(e, at)));
+    for (const { e, i } of group) {
+      at = free(e, at); offsets.set(i, at); // two movements of one property written at the same tick play one after the other
+      const span = spanOf(e, lesson); for (const c of channelsOf(e)) busy.set(c, at + span);
+      if (['ANIMATE', 'MORPH', 'REVEAL'].includes(e.op)) settled = Math.max(settled, at + Math.min(100, span));
+      if (['ADD', 'SET_TEXT', 'REVEAL'].includes(e.op)) settled = Math.max(settled, at + 1); // new text appears before the reading hold
+      end = Math.max(end, at + span);
+    }
+  }
+  return { offsets, settled, end };
+}
+/** Cut loops to the rounds that fit before the next movement of the same property, or the end of the scene. */
+function trimLoops(events, sceneEnd) {
+  const next = new Map();
+  for (const e of [...events].sort((a, b) => a.tick - b.tick).reverse()) {
+    const chans = channelsOf(e);
+    if ((e.op === 'ANIMATE_REPEAT' || e.op === 'PATH_FOLLOW') && whole(e.duration) && whole(e.repeat)) {
+      const limit = Math.min(sceneEnd, ...chans.map((c) => next.get(c) ?? sceneEnd)), n = Math.floor((limit - e.tick - whole(e.delay)) / e.duration);
+      if (n < e.repeat) e.repeat = Math.max(1, e.op === 'ANIMATE_REPEAT' && e.mode === 1 && (e.repeat - n) % 2 ? n - 1 : n);
+    }
+    for (const c of chans) next.set(c, e.tick);
+  }
+}
+
 // ---- timing plan -----------------------------------------------------------------------------------------------------------
 /**
  * Work out each beat's reading-aware length. `chunkCue(text)` (from teacher.mjs) splits a cue into complete bubble-sized chunks or throws.
@@ -132,9 +185,8 @@ export function planTiming(lesson, teaching, { pace = 'normal', duration = { mod
     const adds = sceneAdds(scene), cues = cuesOf(lesson, scene.id);
     const beats = teaching[si].map((b, bi) => {
       const where = `scene ${si}, beat ${bi} (${b.id})`;
-      const evs = scene.events.filter((e) => isObj(e) && e.tick >= b.fromTick && e.tick < b.toTick);
+      const inside = scene.events.map((e, i) => ({ e, i })).filter(({ e }) => isObj(e) && e.tick >= b.fromTick && e.tick < b.toTick), evs = inside.map((x) => x.e), motion = scheduleBeat(inside, b, lesson);
       const maxDur = Math.min(100, Math.max(0, ...evs.filter((e) => ['ANIMATE', 'MORPH', 'REVEAL'].includes(e.op) && Number.isInteger(e.duration)).map((e) => e.duration)));
-      const trans = TRANSITION_TICKS + maxDur;
       let hold = 0, cue = null;
       if (b.mode === 'coach') {
         const c = cues[b.cueIndex]; let chunks;
@@ -150,7 +202,9 @@ export function planTiming(lesson, teaching, { pace = 'normal', duration = { mod
         if (!q) { errors.push(`${where}: an answer beat needs a QUESTION_SHOW of a question listed in "questions" inside the beat. Add it, or use another mode.`); hold = readTicks(0, pace, 'calc'); }
         else hold = Math.max(readTicks(0, pace, 'calc'), readTicks(wordsOf(`${q.prompt} ${(q.options ?? []).join(' ')}`), pace, 'text'));
       }
-      return { ...b, oldLen: b.toTick - b.fromTick, trans, hold, extra: 0, cue, pose: b.pose };
+      // Long enough for every movement of the beat to finish inside it, so the next beat never meets one that is still running.
+      const trans = Math.max(TRANSITION_TICKS + maxDur, motion.settled, motion.end - hold);
+      return { ...b, offsets: motion.offsets, trans, hold, extra: 0, cue, pose: b.pose };
     });
     return { id: scene.id, main: mains.has(scene.id), beats, oldDur: scene.durationTicks };
   });
@@ -179,27 +233,20 @@ export function fmt(ticks) { const s = Math.round(ticks / TICKS_PER_SECOND); ret
 
 // ---- remap -----------------------------------------------------------------------------------------------------------------
 /**
- * Re-time the lesson to the plan. Event starts are squeezed monotonically into the first TRANSITION_TICKS of their beat (reveals first, then a
- * stable hold); durations are kept (they fit the beat's transition); HIGHLIGHT durations are clamped to the beat. Cue windows are rewritten from the
- * plan. A plan that would make two animations of one property overlap is refused rather than guessed.
+ * Re-time the lesson to the plan. Event starts come from scheduleBeat (reveals first, then a stable hold); durations are kept, because the plan made
+ * room for them; HIGHLIGHT and FOCUS are clamped to the beat and loops are cut to the rounds that fit. Cue windows are rewritten from the plan.
  */
 export function remapLesson(lesson, plan) {
   const errors = [], out = globalThis.structuredClone(lesson);
   out.scenes.forEach((scene, si) => {
     const ps = plan.scenes[si], beatAt = (t) => ps.beats.find((b) => t >= b.fromTick && t < b.toTick) ?? ps.beats[ps.beats.length - 1];
-    scene.events = scene.events.map((e) => {
-      const b = beatAt(e.tick), off = e.tick - b.fromTick, sq = Math.round(off * Math.min(1, TRANSITION_TICKS / b.oldLen));
-      const ev = { ...e, tick: b.newFrom + sq };
-      if (e.op === 'HIGHLIGHT' && Number.isInteger(e.duration)) ev.duration = Math.max(1, Math.min(e.duration, b.newFrom + b.newLen - ev.tick - 1));
+    scene.events = scene.events.map((e, i) => {
+      const b = beatAt(e.tick), ev = { ...e, tick: b.newFrom + (b.offsets.get(i) ?? 0) };
+      if ((e.op === 'HIGHLIGHT' || e.op === 'FOCUS') && whole(e.duration)) ev.duration = Math.max(1, Math.min(e.duration, b.newFrom + b.newLen - ev.tick - 1));
       return ev;
     });
-    const last = new Map();
-    for (const e of scene.events) {
-      if (!['ANIMATE', 'MORPH'].includes(e.op) || !Number.isInteger(e.duration)) continue;
-      const key = `${e.op}:${e.id}:${e.property ?? ''}`, end = last.get(key);
-      if (end !== undefined && e.tick < end) errors.push(`scene ${si} (${scene.id}): two ${e.op} animations of "${e.id}" would overlap after retiming. Put each in its own beat.`);
-      last.set(key, e.tick + e.duration);
-    }
+    trimLoops(scene.events, ps.newDur);
+    for (const q of Array.isArray(out.questions) ? out.questions : []) if (isObj(q?.reviewAt) && q.reviewAt.scene === scene.id && Number.isInteger(q.reviewAt.tick)) q.reviewAt.tick = beatAt(q.reviewAt.tick).newFrom;
     scene.durationTicks = ps.newDur;
     for (const e of scene.events) if (e.tick >= ps.newDur) errors.push(`scene ${si}: an event moved past the end of the scene.`);
   });
@@ -232,10 +279,11 @@ export function applyAttention(scene, ps) {
 // ---- lint ------------------------------------------------------------------------------------------------------------------
 /**
  * Check the FINAL lesson (after the coach layer) interval by interval from its real ADD / DELETE / SET_VISIBLE / SET_TEXT / REVEAL events.
- * Returns { errors, warnings }. Errors are confirmed violations (they block compilation); warnings use estimated bounds and are labelled as such.
+ * Returns { errors, warnings, review }. Errors are confirmed violations (they block compilation); warnings use estimated bounds and are labelled as such;
+ * review lists what only a person can judge.
  */
 export function lintCoach(lesson, plan, { chunkFits, boundsOf, regions }) {
-  const errors = [], warnings = [];
+  const errors = [], warnings = [], review = new Set();
   lesson.scenes.forEach((scene, si) => {
     const ps = plan.scenes[si], adds = sceneAdds(scene), isVc = (id) => typeof id === 'string' && id.startsWith('vc-');
     for (const b of ps.beats) {
@@ -251,7 +299,7 @@ export function lintCoach(lesson, plan, { chunkFits, boundsOf, regions }) {
         else if (e.op === 'DELETE' || (e.op === 'SET_VISIBLE' && e.visible === false)) visible.delete(e.id);
         if (inWindow && ['ADD', 'SET_TEXT', 'REVEAL'].includes(e.op)) errors.push(`${w}: "${e.id}" changes at tick ${e.tick}, inside the reading hold (ticks ${from} to ${to}). Reveal it in its own beat.`);
       }
-      const allowed = new Set(b.mode === 'coach' ? b.contextIds : [...b.readingIds, ...b.contextIds, ...b.focusIds, ...(b.mode === 'answer' ? b.newIds : [])]);
+      const allowed = new Set(b.mode === 'coach' ? [...b.contextIds, ...b.focusIds] : [...b.readingIds, ...b.contextIds, ...b.focusIds, ...(b.mode === 'answer' ? b.newIds : [])]);
       for (const id of visible) if (!allowed.has(id) && !(b.mode === 'board' && b.newIds.includes(id))) errors.push(`${w}: "${id}" is visible during the hold but is not in this beat's reading, context or focus ids: two readable groups would compete. Add it to this beat’s contextIds (or readingIds in a board beat) to keep it, or ADD it in a later board beat.`);
       if (b.mode === 'coach' && !bubble.on) errors.push(`${w}: the speech bubble is not visible during a coach beat.`);
       if (b.mode !== 'coach' && bubble.on) errors.push(`${w}: the speech bubble is visible while the learner should read the board.`);
@@ -270,16 +318,26 @@ export function lintCoach(lesson, plan, { chunkFits, boundsOf, regions }) {
       if (hit) (text ? warnings : errors).push(`scene ${si} (${scene.id}): "${id}" ${text ? 'probably ' : ''}overlaps the ${hit[0]} area${text ? ' (estimated text width)' : ''}. Move it into the teaching canvas.`);
       else if (bb[0] < -2 || bb[1] < -2 || bb[0] + bb[2] > scene.view[0] + 2 || bb[1] + bb[3] > scene.view[1] + 2) (text ? warnings : errors).push(`scene ${si} (${scene.id}): "${id}" ${text ? 'probably ' : ''}leaves the picture${text ? ' (estimated)' : ''}.`);
     }
-    // interactions: a question must not give its answer away, and its target must exist
+    // interactions: the question and the target must exist
     const questions = new Map((lesson.questions ?? []).map((q) => [q.id, q]));
     for (const e of scene.events) {
       if (e.op === 'QUESTION_SHOW') {
         const q = questions.get(e.question);
         if (!q) errors.push(`scene ${si}: QUESTION_SHOW names "${e.question}", which is not in "questions".`);
-        else if ([1, 2].includes(q.kind)) { const ans = [].concat(q.correct).map((i) => String(q.options?.[i] ?? '').trim().toLowerCase()).filter((a) => a.length > 2); if (ans.some((a) => String(q.prompt).toLowerCase().includes(a))) errors.push(`question "${q.id}": the prompt already contains the correct answer.`); }
+        else if ([1, 2].includes(q.kind)) {
+          // Not an error: a given value may equal the answer (equal chords, given angle 75°, asked angle 75°), and "a or b?" names every option.
+          const named = (i) => { const a = String(q.options?.[i] ?? '').trim(); return a.length > 2 && hasWords(q.prompt, a); }, right = [].concat(q.correct).find(named);
+          if (right !== undefined && !(q.options ?? []).every((_, i) => named(i))) review.add(`Question "${q.id}": the answer "${String(q.options[right]).trim()}" also appears in the question. That is fine for a given value; check that it does not give the answer away.`);
+        }
       }
       if (e.op === 'INTERACT' && typeof e.object === 'string' && !adds.has(e.object)) errors.push(`scene ${si}: INTERACT names "${e.object}", which is not an object of the scene.`);
     }
   });
-  return { errors, warnings };
+  return { errors, warnings, review: [...review] };
+}
+/** Is `part` in `text` as whole words ("10 cm" is not in "110 cm")? */
+function hasWords(text, part) {
+  const t = String(text ?? '').toLowerCase(), p = part.toLowerCase(), word = (c) => c !== undefined && /[\p{L}\p{N}]/u.test(c);
+  for (let at = t.indexOf(p); at >= 0; at = t.indexOf(p, at + 1)) if (!(word(t[at - 1]) && word(p[0])) && !(word(t[at + p.length]) && word(p.at(-1)))) return true;
+  return false;
 }

@@ -31,6 +31,14 @@ MAKE A LESSON
    the same AI chat, and bring back the new file or answer.
 6. Watch the lesson. Check that the facts are right: an AI can be wrong.
 
+CHANGE A FINISHED LESSON
+1. On the first page (press "Vession" at the top), press "Edit a lesson".
+2. Upload the .ves file you downloaded, or open one from the list.
+3. Press a word to change, move or hide it. Press the tutor to change what
+   the tutor says. Press an empty place to change the colours.
+4. Press "Save". Every save is a new version. Your first file is not changed.
+5. Watch it once. To get the new file, press "More", then download it.
+
 SEND THE LESSON
 1. Under the lesson, press "Download main lesson (VES)". If the button says
    "Download complete lesson (VES)", press that one.
@@ -53,7 +61,9 @@ GOOD TO KNOW
 - You need Windows 10 or 11 (64-bit), and Microsoft Edge or Google Chrome.
 - You need the internet for the AI chat. Vession itself runs on your computer.
 - Whatever you paste into an AI chat is sent to that AI company.
-- The videos have words on the screen. A recorded voice is not included.
+- When you press Play, the computer's own voice reads the tutor's lines, if
+  Windows has a voice for that language.
+- The computer's voice is not in the MP4 videos. They have words on the screen.
 
 GETTING A NEW VERSION
 Extract the new ZIP to a new folder. Close Vession. To keep your work, copy

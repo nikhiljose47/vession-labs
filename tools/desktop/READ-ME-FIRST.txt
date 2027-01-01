@@ -1,5 +1,5 @@
-VESSION: MAKE A LESSON VIDEO
-============================
+VESSION: MAKE A LESSON
+======================
 
 START
 1. Right-click the ZIP file, choose "Extract All", then open the new folder.
@@ -11,7 +11,7 @@ START
 3. A black window opens, then your browser. Keep the black window open
    while you work.
 
-MAKE A VIDEO
+MAKE A LESSON
 1. Press what you want to teach.
 2. Fill in the class and the subject, then the chapter and the division.
    Type your notes or question. For better notes, press "Get a prompt for
@@ -30,11 +30,21 @@ MAKE A VIDEO
    If it finds a mistake, press "Copy correction request", send that to
    the same AI chat, and bring back the new file or answer.
 6. Watch the lesson. Check that the facts are right: an AI can be wrong.
-7. Press "Save as video (MP4)", then "Make the video". This can take
-   several minutes. Keep that box open until it says the video is ready.
 
-FIND YOUR VIDEO
-Double-click "Open my videos".
+SEND THE LESSON
+1. Under the lesson, press "Download main lesson (VES)". If the button says
+   "Download complete lesson (VES)", press that one.
+2. Open your Downloads folder. The new file ends in .ves
+   Windows cannot open it by itself. That is normal.
+3. Send that file to the person who gave you Vession. You can send many
+   files together.
+If you added a photo of a person, press "Download lesson with photo assets
+(.zip)" instead, and send that file.
+
+MAKE A VIDEO FILE (ONLY IF YOU WANT ONE)
+1. Press "Save as video (MP4)", then "Make the video". This can take
+   several minutes. Keep that box open until it says the video is ready.
+2. Double-click "Open my videos" to find it.
 
 STOP
 Close the black window.

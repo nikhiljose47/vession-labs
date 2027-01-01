@@ -5,7 +5,7 @@ import { downloadName } from './file-name.mjs';
 import { TYPES, VISUAL_LABEL, typeChoices } from './bulk.mjs';
 import { api } from './generation.js';
 import { bulkRun, choicePicker, dialog, empty, exportDialog, videoDialog, field, plural, popup, action, namesOf, preview, put, saveBytes, section, select, table, th } from './studio-ui.js';
-import { layoutPanel } from './studio-layout.js';
+import { editHref } from './edit-lesson.js';
 import { DRAWING, STATUS, actionsFor, audioText, fileUrl, filterRows, lengthText, libraryRows, matchRecordings, nameOf, optionsOf, scriptCsv, stateText } from './teacher-studio.mjs';
 import { currentKind } from './nav.js';
 import { characterChoices } from './teacher.mjs';
@@ -37,7 +37,7 @@ export async function viewLibrary(say, { status: first = 'all', why }) {
     const attempt = async (work) => { tell('Working…'); try { return await work(); } catch (e) { tell(e.message); return null; } };
     const outcome = (x, words) => (x.ok ? renew([`${words} Saved as revision ${x.revision}. It is a draft until a person approves it.`, ...(x.notes ?? [])].join(' ')) : tell(`Not saved. ${x.errors.join(' ')}`));
     function show(id) {
-      tab = id; put(heads, [['details', 'Details'], ['edit', 'Edit'], ['layout', 'Layout'], ['sound', 'Voice'], ['history', 'Versions']].map(([k, t]) => h('li', {}, h('button', { type: 'button', 'aria-pressed': String(k === id), 'data-tab': k, onclick: () => { show(k); heads.querySelector(`[data-tab="${k}"]`).focus(); } }, t)))); tell(''); put(body, { details, edit, layout, sound, history }[id]());
+      tab = id; put(heads, [['details', 'Details'], ['sound', 'Voice'], ['history', 'Versions']].map(([k, t]) => h('li', {}, h('button', { type: 'button', 'aria-pressed': String(k === id), 'data-tab': k, onclick: () => { show(k); heads.querySelector(`[data-tab="${k}"]`).focus(); } }, t)))); tell(''); put(body, ({ details, sound, history }[id] ?? details)());
     }
     function details() {
       const facts = [['Status', stateText(r)], ['Revision', d.playable ? `${d.playable}${d.waiting ? `, and revision ${d.revision} is waiting to be made` : ''}` : 'None made yet'], ['Collection', r.collectionName], ['Kind of picture', DRAWING[r.drawing || 'unknown']], ['Chapter', d.chapter], ['Class', r.classLevel], ['Language', d.locale], ['Look', d.look ? `${STYLE[d.look.style] ?? 'Coloured'}, ${tutor(d.look.character).toLowerCase()}, ${VISUAL_LABEL[d.look.visual]}` : 'Set in the source'], ['Length', lengthText(r.seconds)], ['Voice', audioText(r)], ['Made', d.made || 'Not known'], ['Source', d.source?.path ?? 'None']];
@@ -49,24 +49,10 @@ export async function viewLibrary(say, { status: first = 'all', why }) {
       });
       const remake = (choices) => attempt(async () => { const x = await studio('remake', { job: r.job, lesson: r.lessonId, choices }); await renew(`Revision ${x.revision} is waiting in Create. Start the batch there, or export its prompt. The earlier revision stays playable.`); });
       return [d.error ? h('p', { class: 'ts-bad', text: d.error }) : null, d.note ? h('p', { class: 'small', text: d.note }) : null, h('dl', { class: 'ts-facts' }, facts.map(([k, v]) => [h('dt', { text: k }), h('dd', { text: v })])),
-        h('div', { class: 'row' }, d.playable ? h('button', { class: 'btn primary', type: 'button', onclick: () => play(r) }, 'Play') : null, h('button', { class: 'btn', type: 'button', onclick: () => remake({}) }, 'Make again'), d.playable ? h('button', { class: 'btn', type: 'button', onclick: () => videoDialog(r) }, 'Make a video (MP4)') : null),
+        h('div', { class: 'row' }, d.playable ? h('button', { class: 'btn primary', type: 'button', onclick: () => play(r) }, 'Play') : null, d.playable && !r.waiting ? h('a', { class: 'btn', href: editHref(r), onclick: () => dlg.close(), text: 'Edit' }) : null, h('button', { class: 'btn', type: 'button', onclick: () => remake({}) }, 'Make again'), d.playable ? h('button', { class: 'btn', type: 'button', onclick: () => videoDialog(r) }, 'Make a video (MP4)') : null),
         d.warnings.length ? h('details', {}, h('summary', { text: `Layout notes (${d.warnings.length})` }), h('ul', { class: 'small' }, d.warnings.slice(0, 30).map((w) => h('li', { text: w })))) : null,
         h('h3', { text: 'Look' }), h('div', { class: 'ts-fields' }, field('Style', style), field('Tutor', who)), h('div', { class: 'row' }, h('button', { class: 'btn', type: 'button', onclick: change }, 'Preview this look')),
         d.approve ? [h('h3', { text: 'Approval' }), h('p', { class: 'small', text: 'After you have watched the whole lesson, and listened to it, a person records the approval in a terminal:' }), h('pre', { class: 'ts-code', tabindex: '0', text: d.approve })] : null];
-    }
-    function edit() {
-      if (!d.fields.length) return h('p', { text: 'There is no source to edit yet.' });
-      const now = new Map(), groups = new Map(); for (const x of d.fields) groups.set(x.group, [...(groups.get(x.group) ?? []), x]);
-      const box = (x) => { const long = x.value.length > 60, el = x.number ? h('input', { type: 'number', min: 1, max: x.max, value: x.value }) : long ? h('textarea', { rows: Math.min(6, Math.ceil(x.value.length / 60) + 1), maxlength: x.max }, x.value) : h('input', { type: 'text', value: x.value, maxlength: x.max }); el.addEventListener('input', () => { if (el.value === String(x.value)) now.delete(x.path); else now.set(x.path, el.value); left.textContent = now.size ? plural(now.size, 'change') : 'No changes'; }); return field(x.label, el); };
-      const left = h('span', { class: 'ts-count', text: 'No changes' }), send = (keep) => studio('edit', { job: r.job, lesson: r.lessonId, changes: Object.fromEntries(now), keep });
-      const words = d.mode === 'reply' ? 'The lesson is timed again after a change, so the board and the tutor stay together.' : 'The tutor’s words cannot be changed here, because this lesson has no matching reply to time them from.';
-      return [h('p', { class: 'small', text: `${words} Vession checks the structure, not the mathematics: check numbers and the right option yourself.` }), h('div', { class: 'ts-act' }, h('button', { class: 'btn', type: 'button', onclick: () => attempt(async () => { const x = await send(false); if (!x.ok) { tell(`This cannot be used. ${x.errors.join(' ')}`); return; } tell(`Preview only, ${lengthText(x.seconds)}. Nothing is saved yet.`); await preview(`${nameOf(r)}, changed`, async () => bytesOf(x.ves)); }) }, 'Preview'),
-        h('button', { class: 'btn primary', type: 'button', onclick: () => attempt(async () => outcome(await send(true), 'Your changes were kept.')) }, 'Save as a new revision'), h('button', { class: 'btn', type: 'button', onclick: () => { show('edit'); tell('Changes discarded.'); } }, 'Discard'), left),
-      [...groups].map(([g, list], i) => h('details', { class: 'ts-card', open: i < 2 }, h('summary', { text: g }), list.map(box)))];
-    }
-    function layout() {
-      if (!d.fields.length) return h('p', { text: 'There is no source to change yet.' });
-      return layoutPanel({ job: r.job, lesson: r.lessonId, name: nameOf(r), assetUrl: (sha) => fileUrl(r, `assets/${sha}`), tell, saved: (x) => outcome(x, 'The layout was changed.') });
     }
     function sound() {
       const s = d.sound; if (!s) return h('p', { text: 'There is no source to narrate yet.' }); if (!s.cues.length) return h('p', { text: 'This lesson has no spoken lines.' });
@@ -92,12 +78,12 @@ export async function viewLibrary(say, { status: first = 'all', why }) {
     show(tab); return dlg;
   }
   function openOther(r) {
-    const msg = h('p', { class: 'ts-why', role: 'status' }), file = h('input', { type: 'file', accept: '.json', onchange: async () => { try { await studio('attach-source', { id: r.import, text: await file.files[0].text() }); dlg.close(); await again('Source added. Press “Copy to a collection” to edit it or add a voice.'); } catch (e) { msg.textContent = e.message; } } });
+    const msg = h('p', { class: 'ts-why', role: 'status' }), file = h('input', { type: 'file', accept: '.json', onchange: async () => { try { await studio('attach-source', { id: r.import, text: await file.files[0].text() }); dlg.close(); await again('Source added. You can edit it now.'); } catch (e) { msg.textContent = e.message; } } });
     const facts = [['Status', stateText(r)], ['Lesson id', r.itemId], ['Class', r.classLevel], ['Subject', r.subject], ['Length', lengthText(r.seconds)], ['Voice', audioText(r)], ['Source', r.source]];
-    const dlg = dialog(r.title, h('div', { class: 'ts-form' }, h('dl', { class: 'ts-facts' }, facts.map(([k, v]) => [h('dt', { text: k }), h('dd', { text: v })])), h('div', { class: 'row' }, h('button', { class: 'btn primary', type: 'button', onclick: () => play(r) }, 'Play'), r.kind === 'saved' || r.sourced ? h('button', { class: 'btn', type: 'button', onclick: () => { dlg.close(); copyTo([r]); } }, 'Copy to a collection') : null),
-      r.kind === 'saved' ? section('Edit it or add a voice', 'This lesson belongs to Curriculum and is not changed here. Press “Copy to a collection” and work on the copy.')
-        : r.sourced ? section('Edit it or add a voice', 'Its source is added. Press “Copy to a collection” and work on the copy.')
-          : section('Edit it or add a voice', 'This is a finished lesson (.ves), so it can only be played. To change it, add the .json file it was made from. The two must match exactly.', field('Lesson source (.json)', file)), msg), () => {}, 'ts-drawer'); return dlg;
+    const dlg = dialog(r.title, h('div', { class: 'ts-form' }, h('dl', { class: 'ts-facts' }, facts.map(([k, v]) => [h('dt', { text: k }), h('dd', { text: v })])), h('div', { class: 'row' }, h('button', { class: 'btn primary', type: 'button', onclick: () => play(r) }, 'Play'), r.kind === 'saved' || r.sourced ? h('a', { class: 'btn', href: editHref(r), onclick: () => dlg.close(), text: 'Edit' }) : null, r.kind === 'saved' || r.sourced ? h('button', { class: 'btn', type: 'button', onclick: () => { dlg.close(); copyTo([r]); } }, 'Copy to a collection') : null),
+      r.kind === 'saved' ? section('What Edit does', 'This lesson belongs to Curriculum and is not changed. Edit opens a copy of it.')
+        : r.sourced ? section('What Edit does', 'Every save is a new version. Your file stays as it is.')
+          : section('This file can only be played', 'Vession could not read its source back out of it. To change it, add the .json file it was made from. The two must match exactly.', field('Lesson source (.json)', file)), msg), () => {}, 'ts-drawer'); return dlg;
   }
 
   // ---- many lessons ------------------------------------------------------------------------------------------------------------------------------
@@ -148,20 +134,20 @@ export async function viewLibrary(say, { status: first = 'all', why }) {
     const pack = async (list) => Promise.all(list.map(async (x) => ({ path: x.webkitRelativePath || x.name, data: await base64(x) })));
     /** A chosen folder may hold many lesson folders; each lesson.ves with its own manifest and assets is one import. */
     const groups = (all) => { const at = (x) => (x.webkitRelativePath || x.name).split('/').slice(0, -1).join('/'), heads = all.filter((x) => x.name.endsWith('.ves')); return heads.map((v) => ({ name: at(v) || v.name, files: all.filter((x) => x === v || (at(x) === at(v) && x.name === 'manifest.json') || at(x) === `${at(v)}/assets`) })); };
-    const go = async (list) => { if (!list.length) return; dlg.close(); const r = await bulkRun('Importing', list, (x) => x.name, async (x) => studio('import-ves', { name: x.name, files: await pack(x.files) })); f.archived = false; f.drawing = f.section = ''; await again(report(r.ok, r.bad, 'imported for preview')); };
+    const go = async (list) => { if (!list.length) return; dlg.close(); const r = await bulkRun('Importing', list, (x) => x.name, async (x) => studio('import-ves', { name: x.name, files: await pack(x.files) })); f.archived = false; f.drawing = f.section = ''; await again(report(r.ok, r.bad, 'imported')); };
     const msg = h('p', { class: 'ts-why', role: 'status' }), button = (text, cls, onclick) => h('div', { class: 'row' }, h('button', { class: cls, type: 'button', onclick }, text));
     const dlg = dialog('Import lessons', h('div', { class: 'ts-form' }, h('p', { text: 'Bring in lessons that were made somewhere else. Choose by the kind of file you have.' }), msg,
       section('Lesson source (.json)', 'You can play it, edit it, add a voice and export it. Each file becomes a new draft in a collection you choose.', field('Choose .json files', src),
-        button('Import to edit', 'btn primary', async () => { const texts = await Promise.all([...src.files].map(async (x) => ({ name: x.name, text: await x.text() }))); if (!texts.length) { msg.textContent = 'Choose one or more .json files first.'; return; } dlg.close(); copyTo([], texts); })),
-      section('Finished lesson (.ves)', 'You can only play it. To edit it or add a voice, you also need the .json file it was made from.', field('Choose .ves files', one), field('Or choose a folder', dir, 'Use this when the lesson has sound or pictures, so that they come with it.'),
-        button('Import to play', 'btn', () => { const all = [...[...one.files].map((x) => ({ name: x.name, files: [x] })), ...groups([...dir.files])]; if (!all.length) { msg.textContent = dir.files.length ? 'That folder has no .ves file.' : 'Choose a .ves file or a folder first.'; return; } void go(all); })),
+        button('Import the source', 'btn primary', async () => { const texts = await Promise.all([...src.files].map(async (x) => ({ name: x.name, text: await x.text() }))); if (!texts.length) { msg.textContent = 'Choose one or more .json files first.'; return; } dlg.close(); copyTo([], texts); })),
+      section('Finished lesson (.ves)', 'You can play it and edit it. To open only one, the Edit page is quicker.', field('Choose .ves files', one), field('Or choose a folder', dir, 'Use this when the lesson has sound or pictures, so that they come with it.'),
+        button('Import', 'btn', () => { const all = [...[...one.files].map((x) => ({ name: x.name, files: [x] })), ...groups([...dir.files])]; if (!all.length) { msg.textContent = dir.files.length ? 'That folder has no .ves file.' : 'Choose a .ves file or a folder first.'; return; } void go(all); })),
       section('Answer from an AI', 'This is a third kind of file. For one lesson, paste it in Quick Teacher. For a batch, press “Import replies” in Teacher Studio, Create.')));
   }
 
   const run = async (id) => {
     const list = chosen(), [r] = list;
     try {
-      if (id === 'preview') await play(r); else if (id === 'edit' || id === 'layout') await open(r, id); else if (id === 'video') videoDialog(r); else if (id === 'audio') { if (list.length === 1) await open(r, 'sound'); else await voices(list); }
+      if (id === 'preview') await play(r); else if (id === 'edit') { window.history.pushState({}, '', editHref(r)); window.dispatchEvent(new window.PopStateEvent('popstate')); } else if (id === 'video') videoDialog(r); else if (id === 'audio') { if (list.length === 1) await open(r, 'sound'); else await voices(list); }
       else if (id === 'export') exportDialog({ lessons: itemsOf(list) }, plural(list.length, 'selected lesson'), say); else if (id === 'variants') variants(list); else if (id === 'look') look(list); else if (id === 'remake') await remakeAll(list, {}); else if (id === 'copy') copyTo(list); else if (id === 'move') moveTo(list);
       else if (id === 'archive') { const on = !list.every((x) => x.archived), n = (await studio('archive', { items: itemsOf(list), on })).changed; picked.clear(); await again(on ? `${plural(n, 'lesson')} archived. Nothing was deleted; Filters can show them.` : `${plural(n, 'lesson')} restored.`); }
       else if (id === 'quick') { say('Opening the lesson…'); const d = await api('/api/curriculum/draft', { manifestId: r.manifestId, itemId: r.itemId }); sessionStorage.setItem(DRAFT_KEY, JSON.stringify({ ...d, flowVersion: 1, updatedAt: Date.now() })); window.location.href = '/create/explanation?teacher=4'; }

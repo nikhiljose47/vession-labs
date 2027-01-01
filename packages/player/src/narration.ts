@@ -1,5 +1,6 @@
 import type { IrLesson } from '@vession/protocol';
 import { PlayerStatus, type PlaybackFrame } from '@vession/runtime';
+import { localVoice } from './local-voice.js';
 
 export type VoiceMode = 'none' | 'recorded' | 'tts';
 export type AudioResolver = (assetId: number) => Promise<Uint8Array | null>;
@@ -54,7 +55,7 @@ export class Narration {
   setMuted(muted: boolean): void {
     this.muted = muted;
     this.audio.muted = muted;
-    if (this.speech) this.stop();
+    if (this.speech || this.mode === 'tts') this.stop(); // after unmuting, the caption on screen is spoken again
   }
   stop(): void {
     this.generation++;
@@ -178,8 +179,7 @@ export class Narration {
   private speak(textId: number, rate: number, resumed: boolean): void {
     const win = this.doc.defaultView;
     const engine = win?.speechSynthesis;
-    const voice = engine?.getVoices().find(item => item.localService &&
-      item.lang.toLowerCase().split('-')[0] === this.lesson.metadata.locale.toLowerCase().split('-')[0]);
+    const voice = localVoice(engine, this.lesson.metadata.locale);
     if (!win || !engine || !voice) { this.report('A local voice is unavailable. Choose text mode.'); return; }
     if (this.muted || this.volume === 0) return;
     const Utterance = (win as Window & { SpeechSynthesisUtterance: typeof SpeechSynthesisUtterance }).SpeechSynthesisUtterance;

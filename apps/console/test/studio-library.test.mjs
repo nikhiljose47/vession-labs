@@ -96,10 +96,10 @@ describe('drawing modes', () => {
 });
 
 describe('compiled lessons from elsewhere', () => {
-  it('stay read-only, take only a source that compiles to the same bytes, and are kept once', async () => {
+  it('can be edited at once because their source is read back, take only a source that compiles to the same bytes, and are kept once', async () => {
     const { c, job, ids: [id] } = await made(), ves = studio.file(job, id, 'lesson.ves'), files = [{ path: 'x/lesson.ves', data: Buffer.from(ves).toString('base64') }];
-    const a = studio.importBundle({ files, name: 'x' }); expect(studio.importBundle({ files })).toMatchObject({ id: a.id, same: true }); expect(studio.imports()[0]).toMatchObject({ lessonId: id, source: null }); expect(studio.importedFile(a.id, 'lesson.ves')).toEqual(ves);
-    await expect(studio.copyIn({ collection: c, from: [{ import: a.id }] })).rejects.toThrow(/Attach the matching source/); const source = readFileSync(path(job, 'sources', `${id}.json`), 'utf8');
+    const a = studio.importBundle({ files, name: 'x' }); expect(studio.importBundle({ files })).toMatchObject({ id: a.id, same: true }); expect(studio.imports()[0]).toMatchObject({ lessonId: id, source: { from: 'file', vesSha256: expect.any(String) } }); expect(studio.importedFile(a.id, 'lesson.ves')).toEqual(ves);
+    const source = readFileSync(path(job, 'sources', `${id}.json`), 'utf8');
     expect(() => studio.attachSource(a.id, JSON.stringify({ ...JSON.parse(source), metadata: { ...JSON.parse(source).metadata, title: 'Other' } }))).toThrow(/different lesson/); expect(studio.attachSource(a.id, source).ok).toBe(true); expect((await studio.copyIn({ collection: c, from: [{ import: a.id }] })).results[0].ok).toBe(true);
     expect(() => studio.importBundle({ files: [{ path: 'a.ves', data: 'AAAA' }] })).toThrow(/not a lesson/); expect(studio.importedFile(a.id, '../x')).toBeNull();
   });

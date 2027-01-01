@@ -5,11 +5,12 @@
 //   jobs/<id>/replies/<lesson>.json, .r<n>.json   what the working source, and each earlier one, was made from
 //   jobs/<id>/voice/<lesson>.json                 the person's sound choices: spoken words, voice, and which recording belongs to which line
 //   recordings/<sha256>                           the person's own recordings; never copied into a package as they are
-//   imports/<id>{/,.json,.source.json}            compiled lessons from elsewhere: read-only until a matching source is attached
+//   imports/<id>{/,.json,.source.json}            compiled lessons from elsewhere and the source read back out of each (only when it compiles to the same file)
+//   imports/<id>.v<n>{/,.source.json}            later versions made on the Edit page; the uploaded file is never changed
 //   exports/<id>{/,.json,.zip}                    packages, and the private record of what each one held
 import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
-import { compile } from '../../packages/authoring/dist/index.js';
+import { compile, liftBytes } from '../../packages/authoring/dist/index.js';
 import { decodeLessonStrict } from '../../packages/codec/dist/index.js';
 import { Op, classLevelOf, audienceLabel } from '../../packages/protocol/dist/index.js';
 import { verifyBundle } from '../../tools/build/dist/factory/bundle.js';
@@ -17,9 +18,11 @@ import { PLAN_FILE, addSpend, allRevisions, currentRevision } from '../../tools/
 import { packageLessons, reviseLesson } from '../../tools/build/dist/factory/package.js';
 import { declareProvenance, distributionGate } from '../../tools/build/dist/factory/provenance.js';
 import { probeDuration } from '../../tools/build/dist/narration/media.js';
-import { estimate as voiceEstimate, runPipeline } from '../../tools/build/dist/narration/pipeline.js';
+import { estimate as voiceEstimate, exportBundle, runPipeline } from '../../tools/build/dist/narration/pipeline.js';
 import { checkSpeakable, makePlan, parseSource } from '../../tools/build/dist/narration/script.js';
+import { writeManifestFor } from '../../tools/build/dist/delivery.js';
 import { TEACHER_VOICES } from '../../tools/build/dist/narration/voices.js';
+import { applyEdits, describe } from './lesson-edit.mjs';
 import { layoutOf, moveObjects } from './studio-layout.mjs';
 import { reviewInteractions } from '../../tools/caretaker/dist/ofi-check.js';
 import { audienceOf, cleanChoices } from '../site/bulk.mjs';
@@ -43,8 +46,9 @@ export function fieldsOf(lesson, mode) {
     const group = `Scene ${++n}: ${s.title || s.id}`; add(`scenes.${i}.title`, group, 'Heading', 80);
     s.events.forEach((e, k) => {
       if (String(e.id ?? '').startsWith('vc-')) return;
-      if (e.op === 'ADD' && ['diagramText', 'reflowText', 'formula'].includes(e.kind) && String(at(e, 'geom.2') ?? '').trim()) add(`scenes.${i}.events.${k}.geom.2`, group, 'Board text');
+      if (e.op === 'ADD' && ['diagramText', 'reflowText', 'formula'].includes(e.kind) && String(at(e, 'geom.2') ?? '').trim()) add(`scenes.${i}.events.${k}.geom.2`, group, e.kind === 'formula' ? 'Formula (LaTeX)' : 'Board text');
       if (e.op === 'SET_TEXT' || e.op === 'EXPLAIN') add(`scenes.${i}.events.${k}.text`, group, 'Board text');
+      if (e.op === 'SPATIAL_LABEL') add(`scenes.${i}.events.${k}.text`, group, '3D label', 120);
       if (e.op === 'INTERACT') for (const f of ['prompt', 'success', 'retry']) add(`scenes.${i}.events.${k}.${f}`, group, { prompt: 'Activity', success: 'When right', retry: 'When wrong' }[f]);
     });
     if (mode === 'reply') (lesson.narration ?? []).forEach((n, k) => { if (n.scene === s.id) add(`narration.${k}.text`, group, 'Tutor says', 600); });
@@ -221,6 +225,60 @@ export function libraryOps(ctx) {
   const importFile = (id, ext = '.json') => (/^i[a-z0-9]{10}$/.test(id ?? '') ? join(home, 'imports', `${id}${ext}`) : no('Unknown import.'));
   const imports = () => (existsSync(join(home, 'imports')) ? readdirSync(join(home, 'imports')) : []).filter((f) => /^i[a-z0-9]{10}\.json$/.test(f)).map((f) => json(join(home, 'imports', f))).filter(Boolean);
 
+  /** Read the source back out of a compiled lesson. It is kept only when it compiles to exactly the same file, so nothing is guessed (ADR 0160). */
+  function readBack(id, bytes, lesson) { const r = liftBytes(new Uint8Array(bytes), lesson), m = json(importFile(id)); if (!r.ok) { save(importFile(id), { ...m, closed: r.reason.slice(0, 200) }); return; } const body = JSON.stringify(r.source); save(importFile(id, '.source.json'), body); save(importFile(id), { ...m, source: { sha256: sha256(body), vesSha256: m.sha256, from: 'file', attachedAt: new Date().toISOString() } }); }
+
+  // ---- the Edit page (lesson-edit.mjs holds the rules) ------------------------------------------------------------------------------------------
+  const versionFile = (id, n, ext = '') => importFile(id, n === 1 ? ext : `.v${n}${ext}`);
+  const versionsOf = (m) => [{ n: 1, note: 'The file you uploaded', savedAt: m.importedAt, seconds: m.firstSeconds ?? m.seconds, audio: m.firstAudio ?? m.audio, voice: {} }, ...(m.versions ?? [])];
+  /** What an edit starts from: a version of an uploaded lesson, or a revision of a lesson made here. `save` keeps a checked lesson as the next one. */
+  function opened(b, o = null) {
+    if (b.import) {
+      const m = json(importFile(b.import)) ?? no('Unknown lesson.'), list = versionsOf(m), last = list.at(-1).n, n = Number(b.version) || last, v = list.find((x) => x.n === n) ?? no('That version is not here.'); if (!m.source) no(`This file can be played, but not edited: ${m.closed ?? 'its source could not be read'}.`);
+      return { source: json(versionFile(m.id, n, '.source.json')), voice: v.voice, version: n, last, revision: m.revision + last, approved: false, meta: m, versions: list.map((x) => ({ n: x.n, note: x.note, savedAt: x.savedAt, seconds: x.seconds, audio: x.audio, editable: true })) };
+    }
+    const f = origin(o, b.lesson), s = o.job.lessons[b.lesson], last = currentRevision(s), n = Number(b.version) || last, old = join(o.dir, 'sources', 'archive', `${b.lesson}.r${n}.json`), v = voiceOf(o, b.lesson); if (!f.source) no('This lesson has not been made yet, so there is nothing to edit.');
+    return { source: n === last ? f.source : json(old) ?? no('The source of that version is not here.'), voice: v.on && n === last ? v.files : {}, paid: v.on && v.source === 'voice', version: n, last, revision: nextRevision(o, b.lesson), versions: allRevisions(f.lesson, s).filter((x) => x.outputDir).map((x) => ({ n: x.revision, note: x.note ?? '', savedAt: x.finishedAt ?? null, seconds: x.durationTicks ? x.durationTicks / 10 : null, audio: (x.audioBytes ?? 0) > 0, approved: x.status === 'approved', editable: x.revision === last || existsSync(join(o.dir, 'sources', 'archive', `${b.lesson}.r${x.revision}.json`)) })) };
+  }
+  const withTarget = (b, fn) => (b.import ? fn(null) : withJob(b.job, fn));
+  /** Recordings by line: those the version had, with the person's changes (null takes one away). A recording stays only with the words it was made for. */
+  function voiceFor(base, changes, lesson) {
+    const cues = new Map(cuesOf(lesson).map((n) => [n.id, n.text])), out = { ...base }, lost = [];
+    for (const [cue, x] of Object.entries(changes ?? {})) { if (x === null) { delete out[cue]; continue; } if (!/^[0-9a-f]{64}$/.test(x?.sha ?? '') || !existsSync(recording(x.sha))) no('That recording is not here. Add it again.'); out[cue] = { sha: x.sha, name: text(x.name, 120), seconds: Number(x.seconds) || 0, board: String(x.board ?? '') }; }
+    for (const [cue, x] of Object.entries(out)) if (cues.get(cue) !== x.board) { delete out[cue]; lost.push(cue); }
+    return { files: out, lost };
+  }
+  /** Check and compile an edit without keeping it. */
+  function tryEdit(b, o) {
+    const at_ = opened(b, o), { lesson, warnings } = applyEdits(at_.source, b.edits, no); lesson.metadata.revision = at_.revision; const voice = voiceFor(b.edits?.silent === true ? {} : at_.voice, b.edits?.voice, lesson), body = JSON.stringify(lesson), t = trial({ errors: [], body });
+    if (voice.lost.length) warnings.push(`${voice.lost.length} recording(s) no longer match the words and were left out. Record those lines again.`);
+    const was = new Set(reviewInteractions(at_.source).map((f) => f.message)); return { at: at_, lesson, body, voice: voice.files, ...t, warnings: [...warnings, ...(t.ok ? reviewInteractions(lesson).map((f) => f.message).filter((x) => !was.has(x)) : [])] };
+  }
+  const changed = (edits) => Object.values(edits ?? {}).some((v) => v === true || (v && Object.keys(v).length > 0));
+  const savedFile = (b, o, at_) => { const f = b.import ? join(versionFile(at_.meta.id, at_.version), 'lesson.ves') : join(resolve(allRevisions(find(o, b.lesson), o.job.lessons[b.lesson]).find((x) => x.revision === at_.version)?.outputDir ?? '-'), 'lesson.ves'); return existsSync(f) ? readFileSync(f) : null; };
+  const page = (t) => ({ ok: t.ok, errors: t.errors, warnings: t.warnings, ves: t.ves, ...(t.ok ? { view: describe(t.at.source, t.lesson), voice: t.voice } : {}) });
+  /** Make the files of a new version of an uploaded lesson beside the earlier ones. With recordings, the ordinary narration pipeline times and packs it; nothing is paid, because every line it gets is a file. */
+  async function saveVersion(t, note) {
+    const m = t.at.meta, n = t.at.last + 1, dir = versionFile(m.id, n), before = versionFile(m.id, t.at.version), lines = Object.keys(t.voice); rmSync(dir, { recursive: true, force: true }); mkdirSync(join(dir, 'assets'), { recursive: true });
+    try {
+      let bytes = Buffer.from(t.ves, 'base64');
+      if (lines.length) {
+        if (t.lesson.narration.some((c) => c.audio !== null)) no('This file already has a recorded voice. Press “Remove the recorded voice” first, then add yours.');
+        const work = join(home, 'imports', 'work', m.id), at_ = join(work, 'source.json'), plan = makePlan(new TextEncoder().encode(t.body), parseSource(t.body), t.lesson.metadata.locale, 'friendly'); rmSync(work, { recursive: true, force: true }); save(at_, t.body);
+        for (const s of plan.scenes) s.cues = s.cues.filter((c) => t.voice[c.id]); save(join(work, 'plan.json'), `${JSON.stringify(plan, null, 2)}\n`); save(join(work, 'config.json'), { version: 1, cues: Object.fromEntries(lines.map((id) => [id, { source: 'import', file: recording(t.voice[id].sha) }])) });
+        const options = { mode: 'generate', planPath: join(work, 'plan.json'), configPath: join(work, 'config.json'), lessonPath: at_, out: join(work, 'out'), cacheRoot, force: false, budgetCap: MAX_BUDGET_INR, allowPaid: false }; if (voiceEstimate(options).requests) no('A line would need the paid voice. Nothing was sent.');
+        const r = await runPipeline({ ...options, allowPaid: true }), made_ = exportBundle({ candidatePath: join(work, 'out', 'candidate.json'), out: join(work, 'bundle'), folder: 'lesson', assetsDir: join(before, 'assets') }); void r; // no request is open (checked above), so nothing can be paid
+        for (const name of filesUnder(made_.dir)) copyFileSync(join(made_.dir, name), join(dir, name)); bytes = readFileSync(join(dir, 'lesson.ves')); rmSync(work, { recursive: true, force: true });
+      } else {
+        writeFileSync(join(dir, 'lesson.ves'), bytes); const done = decodeLessonStrict(new Uint8Array(bytes)); for (const a of done.assets) { const sha = Buffer.from(a.sha256).toString('hex'); copyFileSync(join(before, 'assets', sha), join(dir, 'assets', sha)); }
+        writeManifestFor(done, new Uint8Array(bytes), join(dir, 'manifest.json'), { json: false, optimize: false });
+      }
+      verifyBundle(dir); const done = decodeLessonStrict(new Uint8Array(bytes)), seconds = done.metadata.durationTicks / 10, audio = done.assets.some((a) => a.kind === 2);
+      save(versionFile(m.id, n, '.source.json'), t.body); save(importFile(m.id), { ...m, title: done.metadata.title, seconds, audio, firstSeconds: m.firstSeconds ?? m.seconds, firstAudio: m.firstAudio ?? m.audio, now: n, versions: [...(m.versions ?? []), { n, note, savedAt: new Date().toISOString(), seconds, audio, voice: t.voice }] });
+      return { ok: true, errors: [], version: n, seconds, audio, notes: t.warnings };
+    } catch (e) { rmSync(dir, { recursive: true, force: true }); throw e; }
+  }
+
   /** Put existing sources into a course as new lessons with their own permanent ids. The lesson each one came from is never touched. */
   async function copyIn(b) {
     const c = loadCollection(b.collection), items = [];
@@ -230,7 +288,7 @@ export function libraryOps(ctx) {
       let body, title, chapter = '', curriculum = null, record = null, origin_ = null;
       if (x.job) { const o = openLive(x.job), f = origin(o, x.lesson); body = f.body ?? no('That lesson has no source.'); title = f.lesson.title; chapter = f.lesson.chapterTitle; record = f; origin_ = { lessonId: x.lesson }; }
       else if (x.itemId) { const s = saved.find((y) => y.manifestId === x.manifestId && y.itemId === x.itemId); if (!s?.found) no('No editable source gives that saved lesson, so it stays read-only.'); body = read(join(root, s.found.path)); title = s.title; chapter = s.chapter; curriculum = { manifestId: s.manifestId, itemId: s.itemId }; origin_ = { lessonId: s.lessonId }; }
-      else if (x.import) { const m = json(importFile(x.import)) ?? no('Unknown import.'); if (!m.source) no('Attach the matching source first.'); body = read(importFile(x.import, '.source.json')); title = m.title; origin_ = { lessonId: m.lessonId, sha256: m.sha256 }; }
+      else if (x.import) { const m = json(importFile(x.import)) ?? no('Unknown import.'); if (!m.source) no('Attach the matching source first.'); body = read(versionFile(m.id, m.now ?? 1, '.source.json')); title = m.title; origin_ = { lessonId: m.lessonId, sha256: m.sha256 }; }
       else { body = String(x.text ?? ''); origin_ = { file: text(x.name, 120) }; }
       let source; try { source = parseSource(body); } catch (e) { no(`This is not a lesson source: ${e.message}`); }
       if ((source.assets ?? []).length) no('This source uses pictures, sound or models as files. Copying those is not built, so it stays read-only.');
@@ -297,6 +355,27 @@ export function libraryOps(ctx) {
     archive: async (items, on) => { let n = 0; for (const x of items ?? []) { if (x.import) { const m = json(importFile(x.import)) ?? no('Unknown import.'); save(importFile(x.import), { ...m, archived: on === true }); n++; } else await withJob(x.job, (o) => { find(o, x.lesson); const set = new Set(o.meta.archived ?? []); if (on === true) set.add(x.lesson); else set.delete(x.lesson); o.meta.archived = [...set]; o.saveMeta(); n++; }); } return { ok: true, changed: n }; },
     copyIn,
 
+    // ---- the Edit page ----------------------------------------------------------------------------------------------------------------------------
+    /** Open a lesson for editing, or try changes: nothing is kept. `b`: { import } or { job, lesson }, with an optional earlier `version` and `edits`. */
+    editView: async (b) => withTarget(b, (o) => {
+      const t = tryEdit(b, o), kept = t.ok && !changed(b.edits) ? savedFile(b, o, t.at) : null; // with nothing changed, play the saved file itself: it also has the recordings and their timing
+      if (kept) { const ir = decodeLessonStrict(new Uint8Array(kept)); t.ves = kept.toString('base64'); t.lesson.scenes.forEach((s, i) => { s.durationTicks = ir.scenes[i].durationTicks; }); }
+      return { ...page(t), version: t.at.version, last: t.at.last, versions: t.at.versions, paid: !!t.at.paid }; }),
+    /** Keep the changes as the next version. The one before it stays as it is. */
+    editSave: async (b) => withTarget(b, async (o) => {
+      const note = text(b.note, 80) || 'Edited'; if (!changed(b.edits) && !(Number(b.version) && Number(b.version) !== opened(b, o).last)) no('Nothing was changed.');
+      const t = tryEdit(b, o); if (!t.ok) return { ok: false, errors: t.errors }; if (b.import) return saveVersion(t, note);
+      const v = voiceOf(o, b.lesson), lines = Object.keys(t.voice).length > 0, voice = t.at.paid && !lines && b.edits?.silent !== true ? null : { ...v, source: 'files', files: t.voice, on: lines }, r = await commit(o, b.lesson, { errors: [], body: t.body, titleChanged: Object.hasOwn(b.edits?.words ?? {}, 'metadata.title'), warnings: t.warnings }, { via: 'edit', note: `${note} on the Edit page`, ...(voice && (lines || v.on) ? { voice } : {}) });
+      return { ...r, version: r.revision, notes: [...t.warnings, ...(r.notes ?? [])] };
+    }),
+    /** Keep a recording on this computer and say how long it is. It is tied to a line when the edit is saved. */
+    editRecording(name, data) {
+      const bytes = Buffer.from(String(data ?? ''), 'base64'); if (!bytes.length) no('The recording is empty.'); const sha = sha256(bytes), file = recording(sha), fresh = !existsSync(file); if (fresh) { mkdirSync(join(home, 'recordings'), { recursive: true }); writeFileSync(file, bytes); }
+      try { return { ok: true, sha, name: text(name, 120), seconds: probeDuration(file) }; } catch (e) { if (fresh) rmSync(file); return no(`This is not a recording Vession can read. ${e.message.split(file).join('')}`); }
+    },
+    /** One uploaded lesson as a ZIP for an app: the lesson, its manifest and its files. */
+    importZip(id, version) { const dir = versionFile(id, Number(version) || (json(importFile(id)) ?? no('Unknown lesson.')).now || 1); if (!existsSync(join(dir, 'manifest.json'))) return null; return makeZip(filesUnder(dir).map((name) => ({ name: `lesson/${name}`, bytes: readFileSync(join(dir, name)) }))); },
+
     // ---- sound -------------------------------------------------------------------------------------------------------------------------------
     /** Keep one of the person's recordings and tie it to a line. The words on the board are remembered with it, so a later edit cannot leave the wrong recording in place. */
     recording: (job, id, cue, name, data) => withJob(job, (o) => {
@@ -336,18 +415,19 @@ export function libraryOps(ctx) {
     importBundle({ files, name }) {
       const list = (files ?? []).map((f) => ({ path: String(f.path ?? '').replace(/\\/g, '/'), bytes: Buffer.from(String(f.data ?? ''), 'base64') })), ves = list.filter((f) => f.path.endsWith('.ves')); if (ves.length !== 1) no('Choose one .ves file, or the folder of one lesson.');
       let lesson; try { lesson = decodeLessonStrict(ves[0].bytes); } catch (e) { no(`This is not a lesson Vession can read: ${e.message}`); }
-      const sum = sha256(ves[0].bytes), have = imports().find((m) => m.sha256 === sum); if (have) return { id: have.id, same: true, title: have.title };
+      const sum = sha256(ves[0].bytes), have = imports().find((m) => m.sha256 === sum); if (have) { if (!have.source) readBack(have.id, ves[0].bytes, lesson); return { id: have.id, same: true, title: have.title }; }
       const manifest = list.find((f) => /(^|\/)manifest\.json$/.test(f.path)), id = newId('i'), dir = importFile(id, ''); mkdirSync(join(dir, 'assets'), { recursive: true });
       try {
         writeFileSync(join(dir, 'lesson.ves'), ves[0].bytes); for (const f of list) { const m = /(?:^|\/)assets\/([0-9a-f]{64})$/.exec(f.path); if (m) writeFileSync(join(dir, 'assets', m[1]), f.bytes); }
-        if (manifest) { writeFileSync(join(dir, 'manifest.json'), manifest.bytes); verifyBundle(dir); } else if (lesson.assets.length) no('This lesson uses files (sound or pictures). Import its whole folder, with manifest.json and assets.');
+        if (manifest) { writeFileSync(join(dir, 'manifest.json'), manifest.bytes); verifyBundle(dir); } else if (lesson.assets.length) no('This lesson uses files (sound or pictures). Choose its whole folder, with manifest.json and assets.');
       } catch (e) { rmSync(dir, { recursive: true, force: true }); throw e; }
       const m = lesson.metadata, ticks = lesson.scenes.reduce((n, s) => n + (s.durationTicks ?? 0), 0);
       save(importFile(id), { version: 1, id, sha256: sum, fileName: text(name, 120), lessonId: m.lessonId, revision: m.revision, title: m.title, subject: m.subject ?? '', chapter: m.chapter ?? '', classLevel: m.classLevel ?? null, seconds: ticks ? ticks / 10 : null, audio: lesson.assets.some((a) => a.kind === 2), verified: !!manifest, source: null, archived: false, importedAt: new Date().toISOString() });
-      return { id, same: false, title: m.title };
+      readBack(id, ves[0].bytes, lesson); return { id, same: false, title: m.title };
     },
-    importedFile(id, name) { if (!/^(?:lesson\.ves|manifest\.json|assets\/[0-9a-f]{64})$/.test(name ?? '')) return null; const f = join(importFile(id, ''), name); return existsSync(f) ? readFileSync(f) : null; },
-    /** Attach a source only when it compiles to exactly the imported bytes. A compiled lesson is never turned back into a source. */
+    /** A file of the newest version, or of the version asked for. */
+    importedFile(id, name, version = null) { if (!/^(?:lesson\.ves|manifest\.json|assets\/[0-9a-f]{64})$/.test(name ?? '')) return null; const f = join(versionFile(id, version ? Number(version) : json(importFile(id))?.now ?? 1), name); return existsSync(f) ? readFileSync(f) : null; },
+    /** Attach a source only when it compiles to exactly the imported bytes. Needed only when the source could not be read back out of the file itself. */
     attachSource(id, body) {
       const m = json(importFile(id)) ?? no('Unknown import.'); let r; try { r = compile(String(body ?? '')); } catch (e) { no(`This is not a lesson source: ${e.message}`); }
       if (!r.bytes) no(`This source does not compile: ${problems(r)[0]}`); const sum = sha256(r.bytes); if (sum !== m.sha256) no('This source compiles to a different lesson, so it was not attached. You can still add it as a new lesson of its own.');

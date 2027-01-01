@@ -5,7 +5,7 @@
 /** Reasons for actions that a row cannot do, each said to the person. */
 export const WHY = Object.freeze({
   none: 'Select a lesson first.', one: 'Select just one lesson for this.', failed: 'This lesson failed, so there is no file. Try it again in Create.',
-  saved: 'This lesson belongs to Curriculum. Use More, Copy to a collection, and work on the copy.', imported: 'This is a compiled lesson without its source, so it is read-only. Open it to attach the source.',
+  saved: 'This lesson belongs to Curriculum. Press Edit to change a copy, or use More, Copy to a collection.', imported: 'This lesson came from a file. Press Edit to change it or to download it, or use More, Copy to a collection.', closed: 'This file can only be played. Open it to add the source it was made from.',
   waiting: 'A new revision of this lesson is waiting to be made. Finish or cancel it in Create.', copy: 'This lesson was copied from a source, so there is no request to repeat.',
 });
 
@@ -17,12 +17,12 @@ export function libraryRows(data, batch = [], imports = []) {
   })));
   const own = batch.map((l) => ({ key: `${l.job}/${l.lessonId}`, kind: 'batch', job: l.job, lessonId: l.lessonId, itemId: l.lessonId, topicId: l.topicId, title: l.title, variant: l.variant, collection: l.collectionId, collectionName: l.collection, chapter: l.chapter, classLevel: l.audience, subject: l.subject, source: 'Editable', drawing: l.drawing ?? '', locale: 'en-IN', copy: l.copy === true,
     stale: false, reviewed: false, approved: l.state === 'approved', failed: l.state === 'failed' && !l.playable, waiting: !['review', 'approved'].includes(l.state), archived: l.archived === true, error: l.error, revision: l.playable ?? l.revision ?? 1, approvedRevision: l.approvedRevision ?? null, audio: l.audio, seconds: l.seconds }));
-  const outside = imports.map((m) => ({ key: `import/${m.id}`, kind: 'import', import: m.id, itemId: m.lessonId, title: m.title, variant: '', collection: 'imports', collectionName: 'Imported', chapter: m.chapter, classLevel: m.classLevel ? `Level ${m.classLevel}` : 'Not given', subject: m.subject || 'Not given', source: m.source ? 'Source attached' : 'Read-only', drawing: '', locale: '',
-    stale: false, reviewed: false, approved: false, failed: false, archived: m.archived === true, sourced: !!m.source, revision: m.revision, audio: m.audio, seconds: m.seconds }));
+  const outside = imports.map((m) => ({ key: `import/${m.id}`, kind: 'import', import: m.id, itemId: m.lessonId, title: m.title, variant: '', collection: 'imports', collectionName: 'Imported', chapter: m.chapter, classLevel: m.classLevel ? `Level ${m.classLevel}` : 'Not given', subject: m.subject || 'Not given', source: m.source ? 'Editable' : 'Play only', drawing: '', locale: '',
+    stale: false, reviewed: false, approved: false, failed: false, archived: m.archived === true, sourced: !!m.source, revision: m.now ?? 1, audio: m.audio, seconds: m.seconds }));
   return [...own, ...outside, ...saved];
 }
 const enc = encodeURIComponent;
-export const fileUrl = (r, name, revision = null) => (r.job ? `/api/studio/file?job=${enc(r.job)}&lesson=${enc(r.lessonId)}${revision ? `&revision=${revision}` : ''}&name=${name}` : r.import ? `/api/studio/file?import=${enc(r.import)}&name=${name}` : `/api/curriculum/file?manifestId=${enc(r.manifestId)}&itemId=${enc(r.itemId)}&name=${name}`);
+export const fileUrl = (r, name, revision = null) => (r.job ? `/api/studio/file?job=${enc(r.job)}&lesson=${enc(r.lessonId)}${revision ? `&revision=${revision}` : ''}&name=${name}` : r.import ? `/api/studio/file?import=${enc(r.import)}${revision ? `&revision=${revision}` : ''}&name=${name}` : `/api/curriculum/file?manifestId=${enc(r.manifestId)}&itemId=${enc(r.itemId)}&name=${name}`);
 export const nameOf = (r) => (r.variant && r.variant !== 'v1' ? `${r.title} (${r.variant})` : r.title);
 export const stateText = (r) => (r.failed ? 'Failed' : r.approved ? 'Approved' : r.kind === 'import' ? 'Imported' : r.approvedRevision ? `Draft, r${r.approvedRevision} approved` : r.stale ? 'Draft, out of date' : r.reviewed ? 'Draft, reviewed' : 'Draft');
 export const audioText = (r) => (r.failed ? '—' : r.audio === null ? 'Unknown' : r.audio ? 'Recorded' : 'None');
@@ -52,9 +52,9 @@ export function actionsFor(rows) {
   const file = bad((r) => r.failed, WHY.failed), own = some ?? bad((r) => r.kind === 'saved', WHY.saved) ?? bad((r) => r.kind === 'import', WHY.imported) ?? file, ready = own ?? bad((r) => r.waiting, WHY.waiting), again = ready ?? bad((r) => r.copy, WHY.copy);
   const archived = rows.length > 0 && rows.every((r) => r.archived);
   return {
-    bar: [{ id: 'preview', label: 'Play', reason: one ?? file }, { id: 'edit', label: 'Edit', reason: one ?? ready }, { id: 'layout', label: 'Move and align', reason: one ?? ready }, { id: 'audio', label: 'Add voice', reason: ready }, { id: 'export', label: 'Export', reason: own }],
+    bar: [{ id: 'preview', label: 'Play', reason: one ?? file }, { id: 'edit', label: 'Edit', reason: one ?? file ?? bad((r) => r.waiting, WHY.waiting) ?? bad((r) => r.kind === 'import' && !r.sourced, WHY.closed) }, { id: 'audio', label: 'Add voice', reason: ready }, { id: 'export', label: 'Export', reason: own }],
     more: [{ id: 'variants', label: 'Make variants', reason: own ?? bad((r) => r.copy, WHY.copy) }, { id: 'look', label: 'Change look', reason: ready }, { id: 'remake', label: 'Make again', reason: again },
-      { id: 'copy', label: 'Copy to a collection', reason: some ?? file ?? bad((r) => r.kind === 'import' && !r.sourced, WHY.imported) }, { id: 'move', label: 'Move to a collection', reason: own },
+      { id: 'copy', label: 'Copy to a collection', reason: some ?? file ?? bad((r) => r.kind === 'import' && !r.sourced, WHY.closed) }, { id: 'move', label: 'Move to a collection', reason: own },
       { id: 'archive', label: archived ? 'Restore from archive' : 'Archive', reason: some ?? bad((r) => r.kind === 'saved', 'Curriculum lessons are managed in Curriculum.') },
       { id: 'quick', label: 'Open in Quick Teacher', reason: one ?? bad((r) => r.kind !== 'saved', 'Only for Curriculum lessons. Use Edit here.') }, { id: 'video', label: 'Make a video (MP4)', reason: one ?? own }, { id: 'saveVes', label: 'Save lesson.ves', reason: one ?? file }, { id: 'saveManifest', label: 'Save manifest.json', reason: one ?? file }],
   };

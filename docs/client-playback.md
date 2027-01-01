@@ -1,4 +1,4 @@
-# Vession independent playback client 0.12
+# Vession independent playback client 0.13
 
 This folder is a portable ES module package with TypeScript declarations. It contains the existing
 Vession decoder, validator, renderer, player and lazy narration/model adapters. No repository clone,
@@ -9,7 +9,7 @@ Browser JavaScript is inspectable. This is a local candidate, not a production-a
 
 In the private Vession repository: `npm run pack:player`. Copy the **entire** `shared/vession-player/` folder,
 including its `chunks/`, to the consuming repository, for example `vendor/vession-client/`.
-Install locally with `npm install ./vendor/vession-client`. This installs `@vession/client` 0.12.0;
+Install locally with `npm install ./vendor/vession-client`. This installs `@vession/client` 0.13.1;
 pin it in the host lockfile. Alternatively, serve the entire folder and import `vession-player.js`
 as a browser ES module. Relative chunk paths must stay together. No import map is needed.
 `npm pack ./shared/vession-player` can produce a local tarball. It publishes nothing.
@@ -27,7 +27,10 @@ Use **this client export** when a physically decode-only distribution is require
 
 ```js
 import { createPlayer } from '@vession/client';
-const player = createPlayer(document.querySelector('#lesson'), { approvedOrigins: [] });
+const player = createPlayer(document.querySelector('#lesson'), {
+  approvedOrigins: [], showAdvancedControls: false, // the clean student player
+  voiceMode: 'auto', // the lesson speaks when the student presses Play
+});
 const bytes = new Uint8Array(await (await fetch('/my-lessons/lesson.ves')).arrayBuffer()); // or a File, or a database blob
 await player.load({ bytes });
 player.play();            // from a real click; pause(), seek(seconds), restart(), destroy() as listed below
@@ -63,9 +66,22 @@ player.setAdvancedControls(true); // switch in place: no reload, time, answers a
 | omitted | The earlier single layout, unchanged (existing hosts keep working). |
 
 No empty tabs or fake buttons: a lesson without caption text gets no CC control; one without recorded audio gets
-no sound control; fullscreen appears only where the browser supports it. Captions are not controlled by the Boolean.
+no sound control (with `voiceMode: 'auto'`, a lesson the device can speak gets one too); fullscreen appears only where the browser supports it. Captions are not controlled by the Boolean.
 Keyboard shortcuts (Space, arrows) work only while focus is inside the player. While loading the host sees "Loading lesson…"
 and, for unreadable bytes, a plain-language message with an `error` event and no player mounted.
+
+## Sound when the student presses Play
+
+Pass `voiceMode: 'auto'` (client 0.13 and later). It works the same with simple and advanced controls. The default stays silent.
+
+1. The lesson has recordings and the player can reach them (`load({ manifestUrl })`, or your `resolveAsset`): the recorded voice plays. It is the same on every device.
+2. Otherwise a voice of the device reads the tutor's lines, in the language of the lesson: a woman's voice if there is one, the same accent first. Nothing is sent to a server by the player.
+   The voice differs between devices, and some devices have none for a language.
+3. With neither, the lesson plays as text with captions.
+
+Sound starts only after a real tap or click: use the player's own Play button, or call `play()` directly inside your click handler (not after an `await`).
+Browsers do not state the gender of a voice, so known names are used; on Android the voice follows the phone's own speech settings. A native app must allow speech in its web view; some Android web views have no speech engine. Recordings are the dependable choice for an app.
+NOT RUN: iPhone, iPad, Android and web views.
 
 ## Plain JavaScript
 
@@ -74,7 +90,7 @@ import { createPlayer, CLIENT_VERSION, CLIENT_PROTOCOL } from '@vession/client';
 
 const player = createPlayer(document.querySelector('#lesson'), {
   approvedOrigins: [location.origin, 'https://content.example.edu'],
-  voiceMode: 'recorded', // default is 'none'; no autoplay
+  voiceMode: 'auto', // sound with Play; 'recorded' uses recordings only; default 'none'
 });
 const unsubscribe = player.subscribe(event => {
   if (event.type === 'error' || event.type === 'asseterror') console.error(event.detail);
@@ -111,7 +127,7 @@ explicit `http://127.0.0.1:PORT` origin and `allowLocalHttp: true`. Bind develop
 | `restart()` | Promise; reset at zero, ready and stopped |
 | `setRate(rate)` | Existing rate set: 0.5, 0.75, 1, 1.25, 1.5, 2 |
 | `setMuted(boolean)` | Change narration mute and native button together |
-| `setVoiceMode('none' or 'recorded')` | Recorded narration or text-only; UI also retains local browser voice |
+| `setVoiceMode('none' or 'recorded')` | Recorded narration or text-only; UI also retains local browser voice. For sound that starts with Play, pass `voiceMode: 'auto'` to `createPlayer` |
 | `setAdvancedControls(boolean)` | Show or hide the optional tools in place (see above); applies to later loads too |
 | `getState()` | Frozen snapshot: status, currentSeconds, durationSeconds, sceneId, rate, muted, voiceMode |
 | `getProgress()` | The learner's position and answers as plain JSON, or null before a lesson is loaded |
@@ -138,7 +154,7 @@ Everything here is optional, and none of it needs a server. Types are in `learni
 import { createPlayer, createLocalProgressStore } from '@vession/client';
 
 const player = createPlayer(host, {
-  approvedOrigins: [location.origin], voiceMode: 'recorded', showAdvancedControls: false,
+  approvedOrigins: [location.origin], voiceMode: 'auto', showAdvancedControls: false,
   progress: createLocalProgressStore(learnerKey),      // or 'local', or your own { load(key), save(key, progress) }
   theme: { accent: '#0b5fff', fontFamily: 'Inter, sans-serif', logo: { src: '/logo.png', alt: 'Your school' } },
   autoContinue: true,                                  // or seconds (3-60), or false
@@ -223,7 +239,7 @@ export class VessionComponent implements AfterViewInit, OnDestroy {
         const {createPlayer} = await import('@vession/client');
         if (this.disposed) return;
         this.player = createPlayer(this.board.nativeElement, {
-          approvedOrigins: [location.origin], voiceMode: 'recorded', showAdvancedControls: this.advanced,
+          approvedOrigins: [location.origin], voiceMode: 'auto', showAdvancedControls: this.advanced,
         });
         this.player.subscribe(event => {
           if (event.type === 'complete') this.zone.run(() => this.message = 'Completed');

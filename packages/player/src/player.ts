@@ -7,6 +7,7 @@ import { AnnotationLayer } from './annotate.js';
 import { createGeometryPreview } from './geometry-preview.js';
 import type { AudioResolver, VoiceMode } from './narration.js';
 import { LazyNarration } from './lazy-narration.js';
+import { localVoice } from './local-voice.js';
 import { LazyThreeControls } from './lazy-three-controls.js';
 import { LazySpatialControls } from './lazy-spatial-controls.js';
 import type * as Regions from '@vession/runtime/regions';
@@ -159,6 +160,11 @@ export interface PlayerOptions extends LearningOptions {
    * single layout, unchanged, for existing hosts. Lesson interactions and questions are always present.
    */
   showAdvancedControls?: boolean;
+  /**
+   * Start the sound when the learner presses Play: the recorded voice when the lesson has one, else a voice of this device in the lesson's language. With
+   * neither, the lesson plays as text with no message. A choice by the learner always wins. Omitted: no sound until it is chosen, as before.
+   */
+  autoVoice?: boolean;
   /**
    * Deprecated and ignored: questions are always shown as a white rounded popup over the player (about 90% on every side, board dimmed),
    * and there is no question panel under the board. A non-blocking question has a close button and Escape (closing never answers it);
@@ -322,6 +328,11 @@ export class VessionPlayer {
   private readonly muteButton: HTMLButtonElement;
   private muted = false;
   private voiceMode: VoiceMode = 'none';
+  /** Sound may still start by itself (`autoVoice`); false as soon as anyone chooses. */
+  private autoVoice = false;
+  private speaks = false;
+  private canRecord = false;
+  private unlocked = false;
   private stateSignature = '';
   readonly controller: PlaybackController;
   private readonly window: Window;
@@ -746,6 +757,10 @@ export class VessionPlayer {
     this.parts.logo = createLogo(host.ownerDocument, options.theme?.logo);
     if (this.parts.logo) this.parts.main.append(this.parts.logo);
     if (options.reducedMotion === true) this.root.classList.add('vp-reduced-motion');
+    this.autoVoice = options.autoVoice === true;
+    this.canRecord = this.parts.hasAudio && Boolean(options.resolveAudioAsset);
+    this.speaks = this.autoVoice && this.parts.hasCaptions && Boolean(this.speechEngine());
+    if (this.speaks) { this.speechEngine()!.getVoices(); this.speechEngine()!.addEventListener?.('voiceschanged', this.onVoices); } // browsers list their voices late
     if (typeof options.showAdvancedControls === 'boolean') this.applyChrome(options.showAdvancedControls ? 'advanced' : 'simple');
     this.rateSelect.addEventListener('change', this.onRateChange);
     this.seekBar.addEventListener('pointerdown', this.onSeekStart);
@@ -891,6 +906,7 @@ export class VessionPlayer {
     if (this.controller.status === PlayerStatus.ENDED) this.resetPlayback();
     if (this.noticeKind === 'resume') this.hideNotice();
     this.log.start();
+    this.startVoice();
     this.controller.play(this.nowMs());
     if (this.preparing) this.controller.setBuffering(true, this.nowMs());
     this.updateControls();
@@ -936,9 +952,30 @@ export class VessionPlayer {
     this.updateControls();
   }
 
+  private speechEngine(): SpeechSynthesis | undefined { return (this.window as unknown as { speechSynthesis?: SpeechSynthesis }).speechSynthesis; }
+  private readonly onVoices = (): void => {
+    if (!this.destroyed && (this.controller.status === PlayerStatus.PLAYING || this.controller.status === PlayerStatus.BRANCH_PLAYING)) this.startVoice();
+  };
+  /** Phones allow speech only if the first words are asked for inside the tap itself; the tutor's first line may come seconds later. */
+  private unlockSpeech(): void {
+    const Utterance = (this.window as unknown as { SpeechSynthesisUtterance?: typeof SpeechSynthesisUtterance }).SpeechSynthesisUtterance;
+    if (this.unlocked || !this.speaks || !Utterance) return;
+    this.unlocked = true;
+    const silent = new Utterance(' ');
+    silent.volume = 0;
+    this.speechEngine()!.speak(silent);
+  }
+  private startVoice(): void {
+    if (!this.autoVoice || this.voiceMode !== 'none') return;
+    if (!this.canRecord) this.unlockSpeech();
+    const mode = this.canRecord ? 'recorded' : this.speaks && localVoice(this.speechEngine(), this.lesson.metadata.locale) ? 'tts' : null;
+    if (mode) this.setVoiceMode(mode);
+  }
+
   setVoiceMode(mode: VoiceMode): void {
     this.ensureAlive();
     if (!['none', 'recorded', 'tts'].includes(mode)) throw new RangeError('Unknown voice mode');
+    this.autoVoice = false;
     this.voiceMode = mode;
     this.voiceSelect.value = mode;
     this.narration.setMode(mode);
@@ -983,6 +1020,7 @@ export class VessionPlayer {
     this.models.clear();
     this.spatialModels.clear();
     this.motionPreference?.removeEventListener('change', this.onMotionPreferenceChange);
+    if (this.speaks) this.speechEngine()?.removeEventListener?.('voiceschanged', this.onVoices);
     this.narration.destroy();
     this.interaction.destroy();
     this.cancelFrame();
@@ -2618,12 +2656,12 @@ export class VessionPlayer {
     this.syncChildren(p.timeline, [p.track]);
     this.syncChildren(p.main, [
       this.playButton, p.restart, ...(advanced && scenes ? [this.previousButton, this.nextButton] : []), this.timeLabel, p.spacer, ...(p.logo ? [p.logo] : []),
-      ...(p.hasAudio ? [p.sound] : []), ...(p.hasCaptions ? [p.cc] : []),
+      ...(p.hasAudio || this.speaks ? [p.sound] : []), ...(p.hasCaptions ? [p.cc] : []),
       ...(advanced ? [p.settings] : []),
       ...(fullscreenOk ? [p.fullscreen] : []),
     ]);
     const settingsItems: Node[] = advanced ? [
-      p.rateLabel, ...(p.voiceSelect.options.length > 1 ? [p.voiceLabel] : []), ...(p.hasAudio ? [p.volumeLabel] : []),
+      p.rateLabel, ...(p.voiceSelect.options.length > 1 ? [p.voiceLabel] : []), ...(p.hasAudio || this.speaks ? [p.volumeLabel] : []),
       p.zoomOut, p.zoomIn, ...(p.has3d ? [p.resetCamera] : []), ...(this.annotation?.controls ?? []),
       ...(this.log.questions.length > 0 ? [this.autoContinueLabel] : []),
     ] : [];
@@ -2640,7 +2678,7 @@ export class VessionPlayer {
     const on = this.voiceMode !== 'none' && !this.muted;
     if (on) { this.setMuted(true); return; }
     // An explicit click is the learner's own request for sound; nothing is switched on at load.
-    if (this.voiceMode === 'none') this.setVoiceMode('recorded');
+    if (this.voiceMode === 'none') this.setVoiceMode(this.canRecord || !this.speaks ? 'recorded' : 'tts');
     this.setMuted(false);
   };
 

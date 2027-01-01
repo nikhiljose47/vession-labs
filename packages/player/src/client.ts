@@ -10,7 +10,7 @@ export type * from './client-api.js';
 /** Progress in this browser's localStorage; give each learner on a shared device their own key. */
 export const createLocalProgressStore: (learner?: string) => ProgressStore = localProgressStore;
 
-export const CLIENT_VERSION = '0.12.0';
+export const CLIENT_VERSION = '0.13.1';
 /** Protocol metadata comes from the existing registry; it is not a browser/device certification. */
 export const CLIENT_PROTOCOL = Object.freeze({
   major: PROTOCOL_SUPPORT.major, maxMinor: PROTOCOL_SUPPORT.maxMinor,
@@ -63,7 +63,7 @@ export function createPlayer(host: HTMLElement, options: ClientOptions): ClientH
   // ADR 0145: one broker per player handle; pending host requests are cancelled on every lesson change and on destroy.
   const commands = createCommandBroker(options.commands);
   const getState = (): Readonly<ClientState> => Object.freeze({
-    ...(player?.getState() ?? { status: 'idle', currentSeconds: 0, durationSeconds: 0, sceneId: null, rate: 1, muted, voiceMode }),
+    ...(player?.getState() ?? { status: 'idle', currentSeconds: 0, durationSeconds: 0, sceneId: null, rate: 1, muted, voiceMode: voiceMode === 'auto' ? 'none' : voiceMode }),
     ...(loading ? { status: 'loading' } : {}), ...(failed ? { status: 'error' } : {}),
     ...(destroyed ? { status: 'destroyed' } : {}),
   });
@@ -115,14 +115,15 @@ export function createPlayer(host: HTMLElement, options: ClientOptions): ClientH
           reducedMotion: options.reducedMotion,
           annotation: options.annotation,
           showAdvancedControls: advancedControls,
+          autoVoice: voiceMode === 'auto',
           questionPopup: options.questionPopup,
           autoContinue: options.autoContinue, sounds: options.sounds, theme: options.theme, progress: options.progress, nextLesson: options.nextLesson,
           ...(options.tutorHelp ? { tutorHelp: { broker: commands } } : {}),
-          resolveImageAsset: resolve, resolveAudioAsset: resolve, resolveModelAsset: resolve,
+          resolveImageAsset: resolve, resolveAudioAsset: loaded || options.resolveAsset ? resolve : undefined, resolveModelAsset: resolve,
         });
         mount.addEventListener('ready', forward);
         player.setMuted(muted);
-        player.setVoiceMode(voiceMode);
+        if (voiceMode !== 'auto') player.setVoiceMode(voiceMode);
         loading = false;
         clearNote();
         emit('ready', { lessonId: lesson.metadata.lessonId, revision: lesson.metadata.revision });

@@ -18,6 +18,8 @@ A new lesson starts as School with the class and subject of the last lesson (`ve
 **Reply as a file** (`deliverAsFile`, teacher-config.mjs): the copied instructions ask for one downloadable `vession-<request id>.json`, or one code block when the AI cannot make files. Teacher Studio's local AI tool still prints plain JSON. A change that alters the request id asks before it starts again, but only when instructions were copied or a reply was pasted (`guard`).
 Old addresses `?step=style|interactive|character|extras|review` open the material page.
 
+**Edit** (`/create/bulk/edit`, `edit-lesson.js` and `apps/console/lesson-edit.mjs`, ADR 0160): one page that plays a finished lesson and changes what is pressed. It opens an uploaded `.ves`, a Teacher Studio lesson or a copy of a Curriculum lesson. Each save is a new version.
+
 **Download names** (`apps/site/file-name.mjs`): title, then class-subject-language, shape, length, part and a six-character code, for example `Radius-and-chord-of-a-circle_C10-MAT-EN_16x9_4m12s_MAIN_7f3a9c.ves`. `MAIN` is the teaching video, `FULL` also has the related problems. In the lesson workspace the code is the start of the file's SHA-256; elsewhere it only tells files apart. Unknown details are left out. Server-side files keep their names.
 
 **Kind of picture** is not asked here. It follows the workspace: Native and 2.5D at the top of the sidebar, 3D at the top right of the header (it opens the 3D home page).

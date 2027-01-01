@@ -1,6 +1,7 @@
-// Teacher Studio (experimental) at /create/bulk: the frame of its three sections, Create (studio-create.js), Library (studio-library.js) and Export (here).
+// Teacher Studio (experimental) at /create/bulk: the frame of its sections, Create (studio-create.js), Library (studio-library.js), Edit (edit-lesson.js) and Export (here).
 import { downloadName } from './file-name.mjs';
 import { api } from './generation.js';
+import { viewEdit } from './edit-lesson.js';
 import { viewCreate } from './studio-create.js';
 import { viewLibrary } from './studio-library.js';
 import { empty, exportDialog, guide, put, saveBytes, saveZip, table, th } from './studio-ui.js';
@@ -10,7 +11,7 @@ import { STUDIO_SECTIONS, studioPath } from './workspace.mjs';
 
 const GUIDE = {
   create: ['How to make lessons', [['1. Make a collection', 'One course, subject or class. It keeps your topics and every lesson made from them.'], ['2. Add topics', 'Paste a list, or import a CSV or JSON file. Give each topic the text or question to teach.'], ['3. Choose the look', 'Style, tutor, length and lesson type. “Preview plan” shows what will be made before anything runs.'], ['4. Get the lessons', 'Export the prompts, give them to your AI and import its replies. Or start the AI tool on this computer.']]],
-  library: ['What you can do here', [['Play and edit', 'Press a lesson’s name to play it, change its words, change its look or go back to an earlier version.'], ['Import a file', 'Press “Import a file”. A lesson source (.json) can be edited. A finished lesson (.ves) can only be played.'], ['Add or change the voice', 'Tick one or more lessons, then press Add voice. Use your own recordings or the paid voice.'], ['Share', 'Tick lessons, then press Export. You get a folder and a ZIP. Drafts and approved lessons are always kept apart.']]],
+  library: ['What you can do here', [['Play and edit', 'Press a lesson’s name to play it. Press Edit to change its words, theme, voice or places.'], ['Import a file', 'Press “Import a file”. You can play and edit a finished lesson (.ves) or a lesson source (.json).'], ['Add or change the voice', 'Tick one or more lessons, then press Add voice. Use your own recordings or the paid voice.'], ['Share', 'Tick lessons, then press Export. You get a folder and a ZIP. Drafts and approved lessons are always kept apart.']]],
   export: ['What an export contains', [['Files', 'Each lesson with its sound and pictures, and one list of everything in the package.'], ['Drafts or approved', 'Drafts are for checking on your own computer. Give students only lessons that a person has approved.'], ['Export changes', 'Makes a smaller package with only what is new since an earlier export. It deletes nothing.']]],
 };
 const link = (href, text) => h('a', { href, text });
@@ -19,12 +20,12 @@ const link = (href, text) => h('a', { href, text });
 export async function viewStudio({ section, from, announce }) {
   const [, label] = STUDIO_SECTIONS.find(([id]) => id === section), why = h('p', { class: 'ts-why', role: 'status' }), say = (t) => { why.textContent = t; };
   announce(`Teacher Studio: ${label}`);
-  let body; try { body = await { create: () => viewCreate(say), library: () => viewLibrary(say, { status: from === 'audio' ? 'no-audio' : 'all', why }), export: exportView }[section](); } catch (e) { body = empty('The Teacher Studio could not be read.', `${e.message} This page needs the Vession Console running on this computer.`); }
-  const lead = { create: 'Turn a list of topics into lessons you can play.', library: 'All your lessons in one place. Play, edit, add a voice, import or export.', export: 'Pack finished lessons into files you can share.' }[section];
+  let body; try { body = await { create: () => viewCreate(say), library: () => viewLibrary(say, { status: from === 'audio' ? 'no-audio' : 'all', why }), edit: () => viewEdit(say), export: exportView }[section](); } catch (e) { body = empty('The Teacher Studio could not be read.', `${e.message} This page needs the Vession Console running on this computer.`); }
+  const lead = { create: 'Turn a list of topics into lessons you can play.', library: 'All your lessons in one place. Play, edit, add a voice, import or export.', edit: 'Open a finished lesson, press what you want to change, and save a new version.', export: 'Pack finished lessons into files you can share.' }[section];
   return h('div', { class: 'page' }, h('div', { class: 'wrap' },
     h('div', { class: 'ts-head' }, h('div', {}, h('h1', { text: section === 'create' ? 'Teacher Studio' : label }), h('p', { text: lead })), section === 'create' ? h('a', { class: 'btn', href: '/create/explanation/teacher', text: 'One lesson: Quick Teacher' }) : null),
     h('nav', { 'aria-label': 'Teacher Studio sections' }, h('ul', { class: 'ts-tabs' }, STUDIO_SECTIONS.map(([id, t]) => h('li', {}, h('a', { href: studioPath(id), 'aria-current': id === section ? 'page' : false, text: t }))))),
-    guide(...GUIDE[section]), section === 'library' ? null : why, body));
+    section === 'edit' ? null : guide(...GUIDE[section]), section === 'library' ? null : why, body));
 
 
   async function exportView() {

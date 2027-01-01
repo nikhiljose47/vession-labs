@@ -17,7 +17,11 @@ export interface ClientOptions extends LearningOptions {
   fetch?: typeof fetch;
   cache?: ClientCache;
   reducedMotion?: boolean;
-  voiceMode?: 'none' | 'recorded';
+  /**
+   * `'auto'`: sound starts when the learner presses Play. The recorded voice when the lesson has one and its files can be reached, else a voice of the device,
+   * else text only. `'recorded'`: recordings only. Omitted or `'none'`: silent until the learner chooses, as before.
+   */
+  voiceMode?: 'none' | 'recorded' | 'auto';
   /** Offer temporary freehand notes over the board. Off by default. */
   annotation?: boolean;
   /**

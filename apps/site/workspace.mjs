@@ -5,9 +5,9 @@
 const STAFF = ['owner', 'contributor', 'reviewer', 'publisher', 'evaluator'];
 export const hasTeamRole = (roles) => Array.isArray(roles) && roles.some((r) => STAFF.includes(r));
 
-/** The three sections of the Teacher Studio, in order. The first one is the landing page. Older addresses open the section that took them over. */
+/** The sections of the Teacher Studio, in order. The first one is the landing page. Older addresses open the section that took them over. */
 export const STUDIO_ROUTE = '/create/bulk';
-export const STUDIO_SECTIONS = Object.freeze([['create', 'Create'], ['library', 'Library'], ['export', 'Export']]);
+export const STUDIO_SECTIONS = Object.freeze([['create', 'Create'], ['library', 'Library'], ['edit', 'Edit'], ['export', 'Export']]);
 export const STUDIO_ALIASES = Object.freeze({ collections: 'create', batches: 'create', audio: 'library', exports: 'export' });
 export const studioPath = (id) => (id === 'create' ? STUDIO_ROUTE : `${STUDIO_ROUTE}/${id}`);
 

@@ -180,7 +180,7 @@ export function libraryOps(ctx) {
     const tutor = c.character && c.character !== cur.character, style = c.style && c.style !== cur.style, meaning = f.reply.coachContractVersion === 3; if (!tutor && !style) return { reason: 'It already looks like that.' };
     if (style && !meaning) return { remake: true, reason: 'The colours on the board were drawn by the AI for the other style.' };
     if (tutor && !meaning && !(COACH_ART[c.character] && COACH_ART[cur.character])) return { remake: true, reason: 'The board was drawn for a different amount of space.' };
-    return { settings: { ...cur, ...(tutor ? { character: c.character } : {}), ...(style ? { style: c.style } : {}) } };
+    return { settings: { ...cur, ...(tutor ? { character: c.character } : {}), ...(style ? { style: c.style, theme: null } : {}) } };
   }
 
   // ---- packages --------------------------------------------------------------------------------------------------------------------------

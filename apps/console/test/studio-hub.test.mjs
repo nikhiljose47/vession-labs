@@ -61,7 +61,7 @@ describe('intake and identity', () => {
     const c = collection({ subject: 'Pottery' }); add(c, 'Glaze'); expect(studio.collection(c).profile).toBeNull(); expect(() => studio.planBatch({ collection: c })).toThrow(/Pottery/);
     studio.putCollection({ id: c, profile: 'chemistry' }); expect(studio.planBatch({ collection: c }).left[0].reason).toMatch(/Add teaching material/);
     studio.putTopic({ collection: c, id: studio.collection(c).rows[0].id, patch: { material: material('Glaze melting') } });
-    expect(studio.planBatch({ collection: c }).lessons[0]).toMatchObject({ method: 'chemistry', style: 'whiteboard', tutor: 'teacher', card: 'concept' });
+    expect(studio.planBatch({ collection: c }).lessons[0]).toMatchObject({ method: 'chemistry', style: 'coloured', tutor: 'teacher', card: 'concept' });
   });
   it('archives without deleting', () => {
     const c = collection(); add(c, list('Aa topic')); studio.putCollection({ id: c, archived: true });

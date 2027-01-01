@@ -17,6 +17,8 @@
 //   sources: { mode: 'supplied-only' | 'authorised-reference', refs: SourceRecord[] },
 //   preferences: {               // all optional; absent = recommended by policy
 //     style: 'whiteboard' | 'coloured',
+//     theme: 'auto' | a theme id,  // colours of a coloured lesson (scene-looks.mjs); a theme without a style means coloured
+//     layout: a layout id,         // the scene layout the teacher prefers; absent = chosen for each scene
 //     interactive: boolean,
 //     character: string,          // a roster id from teacher.mjs characterChoices(), or 'none'
 //     extras: boolean,            // optional examples / extra practice (second reply)
@@ -38,6 +40,7 @@
 // Owner policy (2026-12-18): references verify facts; explanations, diagrams and examples are original; restricted wording or figures are
 // never copied; rights-verified excerpts are allowed; PD / CC0 / CC BY preferred.
 import { checkAudience, audienceOfClassLevel, checkTeachingIds } from '@vession/protocol';
+import { LAYOUT_IDS, THEME_CHOICES } from './scene-looks.mjs';
 
 export const TEACHING_REQUEST_VERSION = 1;
 export const CARDS = Object.freeze(['concept', 'problem', 'chapter', 'practice']);
@@ -56,6 +59,7 @@ const PREF_KEYS = Object.freeze({
   extras: (v) => typeof v === 'boolean', extraKinds: (v) => Array.isArray(v) && v.length <= 4 && v.every((k) => typeof k === 'string' && /^[a-z-]{1,40}$/.test(k)),
   aspect: (v) => v === 'wide' || v === 'portrait', pace: (v) => ['slow', 'normal', 'fast'].includes(v), detail: (v) => ['less', 'standard', 'more'].includes(v),
   difficulty: (v) => ['easier', 'standard', 'harder'].includes(v), subtitles: (v) => typeof v === 'boolean',
+  theme: (v) => THEME_CHOICES.includes(v), layout: (v) => LAYOUT_IDS.includes(v),
   approach: (v) => APPROACH_IDS.includes(v), visual: (v) => VISUAL_IDS.includes(v),
   examGuidance: (v) => typeof v === 'string' && v.trim().length > 0 && v.length <= LIMITS.examGuidance,
 });

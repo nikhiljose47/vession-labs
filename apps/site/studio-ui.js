@@ -6,6 +6,7 @@ import { api } from './generation.js';
 import { playBytes, stopPlayer } from './player.js';
 import { nativeOnly } from './nav.js';
 import { characterChoices } from './teacher.mjs';
+import { SCENE_LAYOUTS, THEMES } from './scene-looks.mjs';
 import { h } from './ui.js';
 
 /** Replace the children of an element; empty entries and nested lists are allowed, as in h(). */
@@ -51,7 +52,7 @@ export function field(label, control, help) { control.id ||= `ts-f-${++seq}`; co
 /** options: [value, text, disabled?] */
 export const select = (options, value, onchange, label) => h('select', { 'aria-label': label, onchange: (e) => onchange?.(e.target.value) }, options.map(([v, t, off]) => h('option', { value: v, selected: String(v) === String(value ?? ''), disabled: !!off, text: t })));
 /** Style, tutor and drawing for new lessons. Writes into `choices`; an empty choice is left out, so the policy decides. */
-export const choicePicker = (choices) => { const set = (k) => (v) => { if (v) choices[k] = v; else delete choices[k]; }; return [field('Style', select([['', 'Vession decides'], ['whiteboard', 'Whiteboard'], ['coloured', 'Coloured']], choices.style, set('style'))), field('Tutor', select([['', 'Vession decides'], ...ROSTER.map((r) => [r, r === 'none' ? 'No tutor' : characterChoices().find((c) => c.id === r)?.label ?? r])], choices.character, set('character'))), ...(nativeOnly() ? [] : [field('Drawing', select(Object.entries(VISUAL_LABEL), choices.visual, set('visual')))])]; };
+export const choicePicker = (choices) => { const set = (k) => (v) => { if (v) choices[k] = v; else delete choices[k]; }; return [field('Style', select([['', 'Vession decides'], ['whiteboard', 'Whiteboard'], ['coloured', 'Coloured']], choices.style, set('style'))), field('Colour theme', select([['', 'Vession decides'], ['auto', 'From the subject'], ...THEMES.map((t) => [t.id, t.label])], choices.theme, set('theme'))), field('Scene layout', select([['', 'Best for each scene'], ...SCENE_LAYOUTS.map((l) => [l.id, `Mostly ${l.label.toLowerCase()}`])], choices.layout, set('layout'))), field('Tutor', select([['', 'Vession decides'], ...ROSTER.map((r) => [r, r === 'none' ? 'No tutor' : characterChoices().find((c) => c.id === r)?.label ?? r])], choices.character, set('character'))), ...(nativeOnly() ? [] : [field('Drawing', select(Object.entries(VISUAL_LABEL), choices.visual, set('visual')))])]; };
 /** Do one thing for each item, one at a time, and show how far it is. A failure is listed and the rest go on. */
 export async function bulkRun(title, items, name, work) {
   const bar = h('progress', { max: items.length || 1, value: 0, 'aria-label': title }), line = h('p', { role: 'status' }), bad = h('ul', { class: 'small' }), stop = { now: false }; let ok = 0, failed = 0;

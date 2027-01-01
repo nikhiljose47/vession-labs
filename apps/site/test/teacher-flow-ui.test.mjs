@@ -74,13 +74,13 @@ describe('settings pop-ups', () => {
   it('ask before a change that makes copied instructions or a reply useless, and only then', () => {
     complete(); const id = lessonId(stored()); expect(id).toMatch(/^rq-/);
     localStorage.setItem(WORK, JSON.stringify({ v4Id: id, copied: true }));
-    change('style', 'whiteboard'); submit(); // what the policy had chosen already: the instructions are the same
+    change('style', 'coloured'); submit(); // what the policy had chosen already: the instructions are the same
     expect(document.querySelectorAll('dialog')).toHaveLength(0); expect(localStorage.getItem(WORK)).not.toBeNull();
-    change('style', 'coloured'); submit();
-    expect(pop().getAttribute('aria-label')).toBe('Start this lesson again?'); expect(stored().style).toBe('whiteboard');
-    click(inPop('Keep my lesson')); expect(stored().style).toBe('whiteboard'); expect(localStorage.getItem(WORK)).not.toBeNull();
-    change('style', 'coloured'); submit(); click(inPop('Change and start again'));
-    expect(stored().style).toBe('coloured'); expect(localStorage.getItem(WORK)).toBeNull();
+    change('style', 'whiteboard'); submit();
+    expect(pop().getAttribute('aria-label')).toBe('Start this lesson again?'); expect(stored().style).toBe('coloured');
+    click(inPop('Keep my lesson')); expect(stored().style).toBe('coloured'); expect(localStorage.getItem(WORK)).not.toBeNull();
+    change('style', 'whiteboard'); submit(); click(inPop('Change and start again'));
+    expect(stored().style).toBe('whiteboard'); expect(localStorage.getItem(WORK)).toBeNull();
   });
   it('ask in the same way when the material was changed, and Keep puts the old material back', () => {
     complete(); localStorage.setItem(WORK, JSON.stringify({ v4Id: lessonId(stored()), reply: '{}' }));

@@ -7,12 +7,13 @@ import { COACH_ART } from './coach-art.mjs';
 import { audienceOfDraft, emptyDraft, toRequest } from './teacher-flow.mjs';
 import { hash64 } from './teacher-config.mjs';
 import { APPROACH_IDS, CARDS, LIMITS, STYLES, VISUAL_IDS, VISUAL_LABEL } from './teaching-request.mjs';
+import { LAYOUT_IDS, THEME_CHOICES } from './scene-looks.mjs';
 import { STAGE_PROFILES, SUBJECT_METHODS, resolveTeaching } from './teaching-policy.mjs';
 import { teacherBrief } from './teacher.mjs';
 
 export const INTAKE_LIMITS = Object.freeze({ rows: 2000, bytes: 8_000_000, objectives: 12, objective: 300, chapter: 120, key: 64 });
 export const MAX_VARIANTS = 4;
-export const MIX_VERSION = 'mix/1';
+export const MIX_VERSION = 'mix/2'; // 2: the usual lesson is coloured, so the extra ones differ from that
 const str = (v) => (typeof v === 'string' ? v : typeof v === 'number' ? String(v) : '').trim();
 export const titleKey = (t) => str(t).toLowerCase().replace(/\s+/g, ' ');
 const KEY = /^[A-Za-z0-9][A-Za-z0-9._:-]{0,63}$/;
@@ -147,7 +148,7 @@ export function materialState(t) {
 }
 
 export const ROSTER = Object.freeze([...Object.keys(COACH_ART), 'none']);
-const CHOICE = Object.freeze({ card: (v) => CARDS.includes(v), approach: (v) => APPROACH_IDS.includes(v), visual: (v) => VISUAL_IDS.includes(v), style: (v) => STYLES.includes(v), character: (v) => ROSTER.includes(v), interactive: (v) => typeof v === 'boolean',
+const CHOICE = Object.freeze({ card: (v) => CARDS.includes(v), approach: (v) => APPROACH_IDS.includes(v), visual: (v) => VISUAL_IDS.includes(v), style: (v) => STYLES.includes(v), theme: (v) => THEME_CHOICES.includes(v), layout: (v) => LAYOUT_IDS.includes(v), character: (v) => ROSTER.includes(v), interactive: (v) => typeof v === 'boolean',
   pace: (v) => ['slow', 'normal', 'fast'].includes(v), detail: (v) => ['less', 'standard', 'more'].includes(v), difficulty: (v) => ['easier', 'standard', 'harder'].includes(v),
   minutes: (v) => typeof v === 'number' && v >= 1 && v <= MAX_MINUTES });
 /** Keep only known, valid choices. An absent choice means "Vession decides", exactly as in Quick Teacher. */
@@ -173,8 +174,8 @@ export function choicesFor(topic, audience, settings, nth) {
   const own = cleanChoices(topic.choices), base = own.card && !own.approach ? { ...settings.choices, approach: undefined } : settings.choices; // a type is one choice: a row's type replaces the batch's whole
   const fixed = cleanChoices({ ...base, ...own }), stage = STAGE_PROFILES.find((s) => s.match(audience)).character, plain = settings.mode === 'recommended';
   if (plain && nth === 1) return { choices: fixed, mixed: null, combinations: 1 };
-  const tutors = fixed.character ? [fixed.character] : stage === 'none' ? ['none', 'teacher', 'teacher-female'] : ROSTER, styles = fixed.style ? [fixed.style] : STYLES;
-  const all = styles.flatMap((style) => tutors.map((character) => ({ style, character }))), usual = (c) => c.style === (fixed.style ?? 'whiteboard') && c.character === (fixed.character ?? stage);
+  const tutors = fixed.character ? [fixed.character] : stage === 'none' ? ['none', 'teacher', 'teacher-female'] : ROSTER, styles = fixed.style ? [fixed.style] : fixed.theme ? ['coloured'] : STYLES;
+  const all = styles.flatMap((style) => tutors.map((character) => ({ style, character }))), usual = (c) => c.style === (fixed.style ?? 'coloured') && c.character === (fixed.character ?? stage);
   const order = shuffled(plain ? all.filter((c) => !usual(c)) : all, `${MIX_VERSION}|${settings.seed}|${topic.id}`), combinations = order.length + (plain ? 1 : 0);
   if (!order.length) return { choices: fixed, mixed: null, combinations };
   const mixed = order[(nth - 1 - (plain ? 1 : 0)) % order.length];
@@ -185,7 +186,7 @@ export function choicesFor(topic, audience, settings, nth) {
 /** The same draft a person fills in Quick Teacher. `base` is the Curriculum draft when the topic came from Curriculum (it keeps its knowledge context). */
 export function draftFor(topic, collection, choices, base = null) {
   const d = base ? { ...emptyDraft(), ...base } : { ...emptyDraft(), card: 'concept', aud: { ...emptyDraft().aud, ...collection.audience }, subject: subjectFor(collection.subject, collection.profile), topic: topic.title, content: contentOf(topic), locale: collection.locale };
-  return { ...d, path: 'quick', card: choices.card ?? d.card, style: choices.style ?? null, character: choices.character ?? null, interactive: choices.interactive ?? null, extras: false, visual: null,
+  return { ...d, path: 'quick', card: choices.card ?? d.card, style: choices.style ?? null, theme: choices.theme ?? null, layout: choices.layout ?? null, character: choices.character ?? null, interactive: choices.interactive ?? null, extras: false, visual: null,
     advanced: { ...emptyDraft().advanced, pace: choices.pace ?? '', detail: choices.detail ?? '', difficulty: choices.difficulty ?? '' } };
 }
 /** Request, resolved policy and prompt brief for one planned lesson, by the shared Teacher path. `planned` is { lessonId, revision } from the Factory plan. */

@@ -8,6 +8,7 @@
 //   draft  - this lesson: type, audience, topic, the exact question or material. Cleared by "Start again". Never reused for another lesson.
 //   prefs  - presentation choices the teacher chose to remember: style, interactions, character, extras. Source content is never in here.
 import { ENGINEERING_DISCIPLINES, audienceLabel, checkAudience } from '@vession/protocol';
+import { LAYOUT_IDS, THEME_CHOICES, findTheme } from './scene-looks.mjs';
 import { APPROACH_IDS, CARDS, LIMITS, STYLES, VISUAL_IDS, VISUAL_LABEL, checkTeachingRequest } from './teaching-request.mjs';
 
 export const DRAFT_KEY = 'vession.teacher.v4.draft';
@@ -38,8 +39,8 @@ export const DRAWINGS = Object.freeze([['native', VISUAL_LABEL['']], ...VISUAL_I
 export const drawingOf = (d) => (d.curriculum ? 'native' : d.visual ?? 'native');
 
 export const emptyDraft = () => ({ flowVersion: FLOW_VERSION, card: null, path: null, aud: { kind: null, class: 10, year: '', discipline: '', other: 'postgraduate', proficiency: 'beginner' },
-  subject: '', chapter: '', division: '', topic: '', content: '', locale: 'en-IN', style: null, interactive: null, character: null, extras: null, visual: null, approach: null, advanced: { pace: '', detail: '', difficulty: '', examGuidance: '' }, curriculum: null, updatedAt: 0 });
-export const emptyPrefs = () => ({ style: null, interactive: null, character: null, extras: null });
+  subject: '', chapter: '', division: '', topic: '', content: '', locale: 'en-IN', style: null, theme: null, layout: null, interactive: null, character: null, extras: null, visual: null, approach: null, advanced: { pace: '', detail: '', difficulty: '', examGuidance: '' }, curriculum: null, updatedAt: 0 });
+export const emptyPrefs = () => ({ style: null, theme: null, layout: null, interactive: null, character: null, extras: null });
 
 const isObj = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
 const str = (v, max) => (typeof v === 'string' ? v.slice(0, max) : '');
@@ -65,7 +66,7 @@ export function sanitizeDraft(x) {
   }
   d.subject = str(x.subject, LIMITS.subject); d.chapter = str(x.chapter, PART_MAX); d.division = str(x.division, PART_MAX); d.topic = str(x.topic, LIMITS.topic); d.content = str(x.content, LIMITS.content);
   d.locale = /^[A-Za-z]{2,3}(-[A-Za-z0-9]{2,8})*$/.test(x.locale ?? '') ? x.locale : 'en-IN';
-  d.style = oneOf(x.style, STYLES); d.interactive = typeof x.interactive === 'boolean' ? x.interactive : null;
+  d.style = oneOf(x.style, STYLES); d.theme = oneOf(x.theme, THEME_CHOICES); d.layout = oneOf(x.layout, LAYOUT_IDS); d.interactive = typeof x.interactive === 'boolean' ? x.interactive : null;
   d.character = typeof x.character === 'string' && /^[a-z][a-z0-9-]{0,30}$/.test(x.character) ? x.character : null;
   d.extras = typeof x.extras === 'boolean' ? x.extras : null; d.visual = oneOf(x.visual, DRAWINGS.map(([id]) => id)); d.approach = oneOf(x.approach, APPROACH_IDS);
   if (isObj(x.advanced)) {
@@ -79,7 +80,7 @@ export function sanitizeDraft(x) {
 export function sanitizePrefs(x) {
   const p = emptyPrefs();
   if (!isObj(x)) return p;
-  p.style = oneOf(x.style, STYLES); p.interactive = typeof x.interactive === 'boolean' ? x.interactive : null; p.extras = typeof x.extras === 'boolean' ? x.extras : null;
+  p.style = oneOf(x.style, STYLES); p.theme = oneOf(x.theme, THEME_CHOICES); p.layout = oneOf(x.layout, LAYOUT_IDS); p.interactive = typeof x.interactive === 'boolean' ? x.interactive : null; p.extras = typeof x.extras === 'boolean' ? x.extras : null;
   p.character = typeof x.character === 'string' && /^[a-z][a-z0-9-]{0,30}$/.test(x.character) && x.character !== 'photo' ? x.character : null;
   return p;
 }
@@ -108,11 +109,11 @@ export function createFlowStore(draftStorage, prefsStorage = draftStorage) {
 }
 
 /** Presentation choices worth remembering, taken from a draft. Source content, topic and audience are never included. */
-export const prefsOfDraft = (d) => sanitizePrefs({ style: d.style, interactive: d.interactive, character: d.character, extras: d.extras });
+export const prefsOfDraft = (d) => sanitizePrefs({ style: d.style, theme: d.theme, layout: d.layout, interactive: d.interactive, character: d.character, extras: d.extras });
 /** Fill choices the teacher has not made from remembered preferences. A choice already made in this draft always wins. */
 export function applyPrefs(d, prefs) {
   const p = sanitizePrefs(prefs), out = { ...d };
-  for (const k of ['style', 'interactive', 'character', 'extras']) if (out[k] === null && p[k] !== null) out[k] = p[k];
+  for (const k of ['style', 'theme', 'layout', 'interactive', 'character', 'extras']) if (out[k] === null && p[k] !== null) out[k] = p[k];
   return out;
 }
 
@@ -227,6 +228,9 @@ export function lengthText(content) {
 export function toRequest(d) {
   const preferences = {};
   if (d.style) preferences.style = d.style;
+  // A new lesson has colours, and its theme follows the subject unless the teacher chose one. Whiteboard has no theme.
+  if (d.style !== 'whiteboard') preferences.theme = d.theme ?? 'auto';
+  if (d.layout) preferences.layout = d.layout;
   if (d.interactive !== null) preferences.interactive = d.interactive;
   if (d.character) preferences.character = d.character;
   if (d.extras !== null) preferences.extras = d.extras;
@@ -253,7 +257,7 @@ export function settingsRows(d, { characters = [], presentation = null } = {}) {
   return [
     { key: 'card', label: 'Lesson', value: d.card ? CARD_TEXT[d.card].title : 'Not chosen' },
     { key: 'aud', label: 'Learners', value: d.aud.kind === 'school' ? 'School' : audienceText(d) || 'Not chosen' },
-    { key: 'style', label: 'Style', value: STYLE_LABEL[d.style ?? pr?.style ?? 'whiteboard'] },
+    { key: 'style', label: 'Style', value: (d.style !== 'whiteboard' && findTheme(d.theme)?.label) || STYLE_LABEL[d.style ?? pr?.style ?? 'coloured'] },
     { key: 'interactive', label: 'Activities', value: d.interactive ?? pr?.interactive ?? true ? 'On' : 'Off' },
     { key: 'character', label: 'Visual tutor', value: ch === 'none' ? 'No tutor' : characters.find((c) => c.id === ch)?.label ?? ch },
     { key: 'extras', label: 'Related problems', value: d.extras ?? pr?.extras ?? true ? 'On' : 'Off' },

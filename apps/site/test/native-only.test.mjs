@@ -21,7 +21,7 @@ describe('Native 2D only', () => {
     expect(nativeOnly()).toBe(true); expect(currentKind()).toBe('native');
     expect(document.querySelector('.vs-nav .vs-kinds')).toBeNull();
     expect(document.querySelector('.vs-nav').textContent).not.toContain('Shot editor');
-    expect(choicePicker({})).toHaveLength(2); expect(drawing()).toBe('Native 2D');
+    expect(choicePicker({})).toHaveLength(4); expect(drawing()).toBe('Native 2D');
     expect(document.querySelector('.vs-solid')).toBeNull();
   });
   it('in the ordinary app has Native and 2.5D at the top left and 3D at the top right', () => {
@@ -29,6 +29,6 @@ describe('Native 2D only', () => {
     expect(nativeOnly()).toBe(false); expect(currentKind()).toBe('solid');
     expect(document.querySelectorAll('.vs-nav .vs-kinds button')).toHaveLength(2);
     expect(document.querySelector('.vs-head > .vs-solid:last-child').getAttribute('aria-current')).toBe('true');
-    expect(choicePicker({})).toHaveLength(3); expect(drawing()).toMatch(/3D/);
+    expect(choicePicker({})).toHaveLength(5); expect(drawing()).toMatch(/3D/);
   });
 });

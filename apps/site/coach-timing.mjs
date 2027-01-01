@@ -60,7 +60,8 @@ export const cuesOf = (lesson, sceneId) => (Array.isArray(lesson.narration) ? le
  * Validate the reply envelope against the request and the lesson. Returns { errors, lesson, teaching } where `lesson` is the plain native
  * lesson (a copy, with the envelope removed). Every error names the scene, beat and field, what was expected, what was found and a suggestion.
  */
-export function parseEnvelope(reply, { requestId, fixed = null } = {}) {
+/** `layouts`: this request let the AI name a layout for each scene (scene-looks.mjs); otherwise the key is refused, as it always was. */
+export function parseEnvelope(reply, { requestId, fixed = null, layouts = false } = {}) {
   const errors = [];
   const E = (where, expected, found, fix) => errors.push(`${where}: expected ${expected}; found ${found}. ${fix}`);
   if (!isObj(reply) || reply.coachContractVersion !== 2) return { errors: ['The reply is not a Visual Coach V2 envelope: expected {"coachContractVersion": 2, "requestId", "lesson", "teaching"}. Ask the AI to reply with exactly that shape, as in the example in the instructions (an older Teacher reply cannot be used as it is).'] };
@@ -76,7 +77,7 @@ export function parseEnvelope(reply, { requestId, fixed = null } = {}) {
     if (fixed && !(Array.isArray(scene.view) && scene.view[0] === fixed[0] && scene.view[1] === fixed[1])) E(sw, `"view": [${fixed[0]}, ${fixed[1]}]`, JSON.stringify(scene.view ?? null), 'Use the exact scene size given in the instructions.');
     if (scene.events.some((e) => isObj(e) && typeof e.id === 'string' && e.id.startsWith('vc-'))) E(sw, 'no id starting with vc-', 'one', 'Vession adds the teacher; rename your objects.');
     if (!isObj(entry) || entry.sceneIndex !== si || !Array.isArray(entry.beats) || !entry.beats.length || entry.beats.length > 40) { E(`teaching[${si}]`, `{sceneIndex: ${si}, beats: [1 to 40]}`, 'something else', 'Fix the entry.'); return; }
-    for (const k of Object.keys(entry)) if (k !== 'sceneIndex' && k !== 'beats') E(`teaching[${si}]`, 'only sceneIndex and beats', `the key "${String(k).slice(0, 40)}"`, 'Remove it.');
+    for (const k of Object.keys(entry)) if (k !== 'sceneIndex' && k !== 'beats' && !(layouts && k === 'layout')) E(`teaching[${si}]`, 'only sceneIndex and beats', `the key "${String(k).slice(0, 40)}"`, 'Remove it.');
     const adds = sceneAdds(scene), cues = cuesOf(lesson, scene.id), used = new Set();
     let at = 0;
     entry.beats.forEach((b, bi) => {
@@ -193,7 +194,7 @@ export function planTiming(lesson, teaching, { pace = 'normal', duration = { mod
       let hold = 0, cue = null;
       if (b.mode === 'coach') {
         const c = cues[b.cueIndex]; let chunks;
-        try { chunks = chunkCue(String(c.text)); } catch (e) { errors.push(`${where}: ${e.message}`); chunks = []; }
+        try { chunks = chunkCue(String(c.text), si); } catch (e) { errors.push(`${where}: ${e.message}`); chunks = []; }
         cue = { id: c.id, text: String(c.text), chunks: chunks.map((t) => ({ text: t, ticks: readTicks(wordsOf(t), pace, 'text') })) };
         hold = cue.chunks.reduce((n, k) => n + k.ticks, 0);
       } else if (b.mode === 'board') {
@@ -286,7 +287,8 @@ export function applyAttention(scene, ps) {
  * Returns { errors, warnings, review }. Errors are confirmed violations (they block compilation); warnings use estimated bounds and are labelled as such;
  * review lists what only a person can judge.
  */
-export function lintCoach(lesson, plan, { chunkFits, boundsOf, regions }) {
+/** `captions`: subtitles are on, so the player shows the words and no speech bubble is drawn. */
+export function lintCoach(lesson, plan, { chunkFits, boundsOf, regions, captions = false }) {
   const errors = [], warnings = [], review = new Set();
   lesson.scenes.forEach((scene, si) => {
     const ps = plan.scenes[si], adds = sceneAdds(scene), isVc = (id) => typeof id === 'string' && id.startsWith('vc-');
@@ -305,19 +307,19 @@ export function lintCoach(lesson, plan, { chunkFits, boundsOf, regions }) {
       }
       const allowed = new Set(b.mode === 'coach' ? [...b.contextIds, ...b.focusIds] : [...b.readingIds, ...b.contextIds, ...b.focusIds, ...(b.mode === 'answer' ? b.newIds : [])]);
       for (const id of visible) if (!allowed.has(id) && !(b.mode === 'board' && b.newIds.includes(id))) errors.push(`${w}: "${id}" is visible during the hold but is not in this beat's reading, context or focus ids: two readable groups would compete. Add it to this beat’s contextIds (or readingIds in a board beat) to keep it, or ADD it in a later board beat.`);
-      if (b.mode === 'coach' && !bubble.on) errors.push(`${w}: the speech bubble is not visible during a coach beat.`);
+      if (b.mode === 'coach' && !bubble.on && !captions) errors.push(`${w}: the speech bubble is not visible during a coach beat.`);
       if (b.mode !== 'coach' && bubble.on) errors.push(`${w}: the speech bubble is visible while the learner should read the board.`);
       const need = b.hold; if (to - from < need) errors.push(`${w}: hold ${to - from} ticks is shorter than the ${need} needed to read it.`);
       if (b.extra === 0 && b.mode !== 'answer' && to - from > Math.max(need * 3, 200)) warnings.push(`${w}: a long empty hold (${fmt(to - from)}).`);
     }
     // the bubble's complete text, chunk by chunk
-    for (const b of ps.beats) for (const k of b.cue?.chunks ?? []) if (!chunkFits(k.text)) errors.push(`scene ${si}, beat "${b.id}": a speech chunk does not fit the bubble ("${k.text.slice(0, 40)}").`);
+    for (const b of ps.beats) for (const k of b.cue?.chunks ?? []) if (!chunkFits(k.text, si)) errors.push(`scene ${si}, beat "${b.id}": a speech chunk does not fit the bubble ("${k.text.slice(0, 40)}").`);
     // spatial: shapes of the AI's drawing against the coach regions (shapes are measured exactly; text bounds are estimates)
     for (const [id, add] of adds) {
       if (isVc(id)) continue;
       const bb = boundsOf(add); if (!bb) continue;
       if (bb[2] * bb[3] > 0.5 * scene.view[0] * scene.view[1]) continue;
-      const hit = regions.find(([, r]) => bb[0] < r.x + r.w && bb[0] + bb[2] > r.x && bb[1] < r.y + r.h && bb[1] + bb[3] > r.y);
+      const hit = regions(si).find(([, r]) => bb[0] < r.x + r.w && bb[0] + bb[2] > r.x && bb[1] < r.y + r.h && bb[1] + bb[3] > r.y);
       const text = isTextKind(add.kind);
       if (hit) (text ? warnings : errors).push(`scene ${si} (${scene.id}): "${id}" ${text ? 'probably ' : ''}overlaps the ${hit[0]} area${text ? ' (estimated text width)' : ''}. Move it into the teaching canvas.`);
       else if (bb[0] < -2 || bb[1] < -2 || bb[0] + bb[2] > scene.view[0] + 2 || bb[1] + bb[3] > scene.view[1] + 2) (text ? warnings : errors).push(`scene ${si} (${scene.id}): "${id}" ${text ? 'probably ' : ''}leaves the picture${text ? ' (estimated)' : ''}.`);

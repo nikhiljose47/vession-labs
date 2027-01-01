@@ -51,20 +51,20 @@ describe('checks', () => {
 describe('request', () => {
   it('builds a valid TeachingRequest and leaves unchosen preferences absent', () => {
     const r = toRequest(eye());
-    expect(r.preferences).toEqual({});
+    expect(r.preferences).toEqual({ theme: 'auto' }); expect(toRequest(eye({ style: 'whiteboard', theme: 'warm' })).preferences).toEqual({ style: 'whiteboard' });
     expect(r.sources).toEqual({ mode: 'supplied-only', refs: [] });
     // the drawing: native sends nothing, 2.5D and 3D reach the shared policy, junk is dropped, and a Curriculum lesson stays native
-    expect(toRequest(eye({ visual: 'native' })).preferences).toEqual({});
-    for (const visual of ['layered', 'solid']) { const q = toRequest(sanitizeDraft(eye({ visual }))); expect(q.preferences).toEqual({ visual }); expect(checkTeachingRequest(q).ok).toBe(true); }
+    expect(toRequest(eye({ visual: 'native' })).preferences).toEqual({ theme: 'auto' });
+    for (const visual of ['layered', 'solid']) { const q = toRequest(sanitizeDraft(eye({ visual }))); expect(q.preferences).toEqual({ theme: 'auto', visual }); expect(checkTeachingRequest(q).ok).toBe(true); }
     expect(sanitizeDraft(eye({ visual: 'hologram' })).visual).toBeNull();
-    expect(toRequest(eye({ visual: 'layered', curriculum: { topicId: 't', source: null } })).preferences).toEqual({});
+    expect(toRequest(eye({ visual: 'layered', curriculum: { topicId: 't', source: null } })).preferences).toEqual({ theme: 'auto' });
     expect(checkTeachingRequest(r)).toEqual({ ok: true, errors: [] });
     expect(r.content).toBe(eye().content);
   });
   it('carries only what the teacher chose, including advanced overrides, and the resolver honours it', () => {
     const d = eye({ style: 'coloured', interactive: false, character: 'none', extras: false, advanced: { pace: 'slow', detail: 'more', difficulty: 'harder', examGuidance: ' show formula first ' } });
     const r = toRequest(d);
-    expect(r.preferences).toEqual({ style: 'coloured', interactive: false, character: 'none', extras: false, pace: 'slow', detail: 'more', difficulty: 'harder', examGuidance: 'show formula first' });
+    expect(r.preferences).toEqual({ style: 'coloured', theme: 'auto', interactive: false, character: 'none', extras: false, pace: 'slow', detail: 'more', difficulty: 'harder', examGuidance: 'show formula first' });
     const { ok, resolved } = resolveTeaching(r);
     expect(ok).toBe(true);
     expect(resolved.presentation).toMatchObject({ style: 'coloured', interactive: false, character: 'none', extras: false, pace: 'slow' });
@@ -86,7 +86,7 @@ describe('settings bar', () => {
   const rows = (d, extra) => Object.fromEntries(settingsRows(d, extra).map((r) => [r.key, r.value]));
   it('shows real resolved values before and after the teacher chooses', () => {
     const d = eye(), { presentation } = resolveTeaching(toRequest(d)).resolved;
-    expect(rows(d, { presentation })).toMatchObject({ card: 'Solve a problem', aud: 'School', more: 'Automatic', style: 'Whiteboard', interactive: 'On', extras: 'On' });
+    expect(rows(d, { presentation })).toMatchObject({ card: 'Solve a problem', aud: 'School', more: 'Automatic', style: 'Coloured', interactive: 'On', extras: 'On' });
     expect(rows(d, { presentation, characters: [{ id: presentation.character, label: 'Teacher 1' }] }).character).toBe(presentation.character === 'none' ? 'No tutor' : 'Teacher 1');
     expect(rows({ ...d, style: 'coloured', interactive: false, character: 'none', extras: false }, { presentation })).toMatchObject({ style: 'Coloured', interactive: 'Off', character: 'No tutor', extras: 'Off' });
   });
@@ -152,14 +152,14 @@ describe('storage', () => {
     expect(s.loadDraft()).toMatchObject({ card: 'problem', style: 'coloured', path: 'custom', content: eye().content });
     expect(prefs.m.size).toBe(0);
     s.savePrefs(prefsOfDraft(eye({ style: 'coloured', interactive: false, character: 'none', extras: true })));
-    expect(JSON.parse(prefs.m.get('vession.teacher.v4.prefs'))).toEqual({ style: 'coloured', interactive: false, character: 'none', extras: true });
+    expect(JSON.parse(prefs.m.get('vession.teacher.v4.prefs'))).toEqual({ style: 'coloured', theme: null, layout: null, interactive: false, character: 'none', extras: true });
     expect(prefs.m.get('vession.teacher.v4.prefs')).not.toMatch(/near point/);
     expect(s.hasPrefs()).toBe(true);
     s.clearPrefs(); expect(s.hasPrefs()).toBe(false);
     s.clearDraft(); expect(s.loadDraft().card).toBeNull();
     const bad = sanitizeDraft({ card: '<script>', path: 'x', style: 'neon', character: 'A B', aud: { kind: 'hack', class: 99 }, content: 5, extra: 1 });
     expect(bad).toMatchObject({ card: null, path: null, style: null, character: null, content: '' }); expect(bad.aud.class).toBe(10); expect(bad.extra).toBeUndefined();
-    expect(sanitizePrefs({ character: 'photo', style: 'coloured' })).toEqual({ style: 'coloured', interactive: null, character: null, extras: null });
+    expect(sanitizePrefs({ character: 'photo', style: 'coloured' })).toEqual({ style: 'coloured', theme: null, layout: null, interactive: null, character: null, extras: null });
   });
   it('works with no storage at all', () => {
     const s = createFlowStore(null, null);

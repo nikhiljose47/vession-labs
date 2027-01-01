@@ -129,7 +129,7 @@ export function headingCard(title, layout, P, { index, total, until }) {
 /** The end of a scene: the drawing gives way to white under the tutor, and the banner names what comes next. */
 export function handover(next, layout, P, tick) {
   const c = layout.content, t = layout.title, words = `Next: ${next}`; let size = Math.min(t.size, 32); while (size > 20 && textWidth(words, size, true) > t.w - 40) size -= 2;
-  return [{ tick, op: 'ADD', id: 'vc-veil', kind: 'rect', layer: 99, geom: [L(c.x - 8), L(c.y - 4), L(c.w + 16), L(c.h + 12), 0], style: { fill: '#FFFFFF', color: '#FFFFFF', width: 1 } }, fade(tick, 'vc-veil', 8),
+  return [{ tick, op: 'ADD', id: 'vc-veil', kind: 'rect', layer: 99, geom: [L(c.x - 8), L(c.y - 4), L(c.w + 16), L(c.h + 12), 0], style: { fill: P.board ?? '#FFFFFF', color: P.board ?? '#FFFFFF', width: 1 } }, fade(tick, 'vc-veil', 8),
     { tick, op: 'SET_VISIBLE', id: 'vc-banner-text', visible: false }, ...rise(text(tick, 'vc-next', P.plain ? t.x : t.x + t.w / 2, t.y + t.h * (P.plain ? 0.6 : 0.68), oneLine(words, size, t.w - 40), size, P.bannerText, { anchor: P.plain ? 0 : 1, bold: true, layer: 206 }), 8, 5)];
 }
 

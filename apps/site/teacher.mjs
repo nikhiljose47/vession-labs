@@ -7,6 +7,7 @@ import { COACH_ART, COACH_FRAME } from './coach-art.mjs';
 import { PACES, TICKS_PER_SECOND, applyAttention, fmt, lintCoach, parseEnvelope, planTiming, remapLesson, textOf, textWidth, wordsOf, wrapLines } from './coach-timing.mjs';
 import { buildExample } from './teacher-examples.mjs';
 import { FLOW_RULES, HANDS_ON_CHECK, HANDS_ON_RULES, SEMANTIC_FLOW_RULES, STYLE_TOKENS } from './teaching-policy.mjs';
+import { SCENE_LAYOUTS, findLayout, findTheme, themeRule } from './scene-looks.mjs';
 import { FLOW_VERSION, TAIL_TICKS, addEntrances, cardTicks, cards, handover, headingCard, holdBoard, rise, stillScenes, tidyInteractions } from './coach-flow.mjs';
 import { SEMANTIC_VERSION, dependencyDigestOf, lowerOffers, lowerSemantic, semanticExample, semanticRules } from './semantic.mjs';
 import { ENHANCEMENT_NOTES, audienceGuidance, defaultPresentation, findObjective, findPresentation, hash64, objectiveOfVariant } from './teacher-config.mjs';
@@ -104,15 +105,18 @@ export const COACH_CHROME = Object.freeze({
  * The look of what Vession adds. `look/1`: a plain heading at the left with a short line under it, and a smaller tutor near the corner. Without a look the
  * lesson has the title banner and the large tutor it always had, so an older request still gives the same lesson. The teaching canvas is the same in both.
  */
-export const LOOK_VERSION = 'look/1';
+export const LOOK_VERSION = 'look/2';
+/** `look/2` adds a colour theme for the lesson and a layout for each scene (scene-looks.mjs). A scene with no layout is drawn exactly as `look/1` draws it. */
+const PLAIN = new Set(['look/1', LOOK_VERSION]);
 const PLAIN_WORDS = 'a plain heading at the top left showing the scene "title",';
-const chromeOf = (style, look = null) => { const P = COACH_CHROME[style] ?? COACH_CHROME.coloured; return look === LOOK_VERSION ? { ...P, plain: true, bannerText: P.text, words: `${PLAIN_WORDS} ${P.words.split(', ').pop()}` } : P; };
+const themed = (P, t) => ({ ...P, board: t.board, text: t.ink, banner: { fill: t.accent, color: t.accent, width: 1 }, bubble: { ...P.bubble, color: t.ink }, note: { ...P.note, ...(t.board === '#FFFFFF' ? {} : { fill: '#FFFFFF' }), color: t.accent }, line: { fill: t.accent, color: t.accent, width: 1 } });
+const chromeOf = (style, look = null, theme = null) => { const base = COACH_CHROME[style] ?? COACH_CHROME.coloured, t = look === LOOK_VERSION && style !== 'whiteboard' ? findTheme(theme) : null, P = t ? themed(base, t) : base; return PLAIN.has(look) ? { ...P, plain: true, bannerText: P.text, words: `${PLAIN_WORDS} ${P.words.split(', ').pop()}` } : P; };
 const L = (v) => Math.round(v);
 const bubbleH = (size, lines) => 28 + lines * Math.round(size * 1.28);
 const [FW, FH] = COACH_FRAME;
 
 export function coachLayout(w, h, character = 'teacher', look = null) {
-  if (look === LOOK_VERSION) {
+  if (PLAIN.has(look)) {
     const l = coachLayout(w, h, character), title = { ...l.title, size: l.portrait ? 38 : 40 };
     if (l.portrait) return { ...l, title };
     Object.assign(title, { x: L(w * 0.03), w: L(w * 0.94) });
@@ -143,6 +147,18 @@ export function coachLayout(w, h, character = 'teacher', look = null) {
     title: { x: L(w * 0.285), y: L(h * 0.04), w: L(w * 0.685), h: L(h * 0.1), size: 34 },
     bubble: { x: L(w * 0.02), y: L(h * 0.06), w: L(w * 0.25), h: bubbleH(size, lines), size, lines },
     content: { x: L(w * 0.285), y: L(h * 0.18), w: L(w * 0.685), h: L(h * 0.78) } };
+}
+/**
+ * The regions of one scene with a layout (look/2). A layout without the tutor is the same board that "No tutor" gives: the words sit in a note under the
+ * heading and the drawing has the full width. With subtitles on there is no bubble or note, so the drawing takes that space too.
+ */
+export function sceneRegions(w, h, character, id, subtitles = false) {
+  const pick = findLayout(id); if (!pick) return coachLayout(w, h, character, LOOK_VERSION);
+  const l = coachLayout(w, h, pick.tutor ? character : 'none', LOOK_VERSION); l.title = coachLayout(w, h, character, LOOK_VERSION).title; // the heading never moves between scenes
+  if (!l.char) l.bubble = { ...l.bubble, least: 1 }; // a note of one line is one line tall
+  if (!subtitles || (l.portrait && l.char)) return l;
+  const c = l.content, right = c.x + c.w, bottom = c.y + c.h, x = l.char ? l.char.x + l.char.w + 24 : c.x, y = l.char ? c.y : l.title.y + l.title.h + 20;
+  return { ...l, content: { x, y, w: right - x, h: bottom - y } };
 }
 /** The region the character occupies, for the checker. */
 const charRect = (l) => (l.char ? { x: l.char.x, y: l.char.base - l.char.h, w: l.char.w, h: l.char.h } : null);
@@ -253,7 +269,7 @@ export const markGeom = (b) => { const pad = 8; return [L(b[0] - pad), L(b[1] - 
 
 // ---- the coach layer ---------------------------------------------------------------------------------------------------
 const isObj = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
-const regionsOf = (layout) => [['title', layout.title], ['speech bubble', layout.bubble], ...(charRect(layout) ? [['character', charRect(layout)]] : [])];
+const regionsOf = (layout, bubble = true) => [['title', layout.title], ...(bubble ? [['speech bubble', layout.bubble]] : []), ...(charRect(layout) ? [['character', charRect(layout)]] : [])];
 
 /** Pose for a beat: the AI's request, except that pointing is used only when it can point at the content (wide board, a focus target). */
 function poseFor(b, layout) {
@@ -262,7 +278,7 @@ function poseFor(b, layout) {
 
 /** The bubble for one scene: as tall as its longest speech chunk needs (at least two lines), inside the reserved area. Wide: it grows upward from just above the head. */
 function fitBubble(layout, ps) {
-  const b = layout.bubble; let need = 2;
+  const b = layout.bubble; let need = b.least ?? 2;
   for (const beat of ps.beats) for (const k of beat.cue?.chunks ?? []) need = Math.max(need, wrapLines(k.text, b.size, b.w - 36, b.lines).lines.length);
   const h = bubbleH(b.size, Math.min(need, b.lines));
   if (layout.char && !layout.portrait) { const tipY = layout.char.base - layout.char.h + Math.round(24 * layout.s); return { ...b, h, y: Math.max(b.y, tipY - 44 - h) }; }
@@ -277,7 +293,7 @@ function photoAdd(layout, photo, tick) {
 
 /** Add title, character, bubble, markers and NARRATE to a retimed scene. `ps` is the scene's timing plan. */
 function coachScene(scene, ps, layout, character, opts = {}) {
-  const P = chromeOf(opts.style, opts.look), baked = !opts.subtitles; // subtitles On: the player's captions carry the words, so no speech bubble text is drawn on the board
+  const P = chromeOf(opts.style, opts.look, opts.theme), baked = !opts.subtitles; // subtitles On: the player's captions carry the words, so no speech bubble text is drawn on the board
   const front = [], extra = [], flow = opts.flow ?? null; // flow: { index, total, next, until } of this scene (coach-flow.mjs)
   const t = layout.title, title = String(scene.title ?? '').trim();
   if (title) {
@@ -330,7 +346,7 @@ function coachScene(scene, ps, layout, character, opts = {}) {
  * Returns { ok, errors, warnings, notes, lesson, mainTicks, requiredTicks, requestedTicks }. Nothing is returned for compile unless `ok`.
  */
 export function prepareCoachLesson(reply, settings) {
-  const { aspect = 'wide', character = 'teacher', pace = 'normal', duration = { mode: 'auto' }, requestId, subtitles = false, photo = null, audience = null, style = null, teachingIds = null, semantic: context = null, dependencyDigest = null, interactive = true, identity = null, visual = null, flow = null, look = null } = settings;
+  const { aspect = 'wide', character = 'teacher', pace = 'normal', duration = { mode: 'auto' }, requestId, subtitles = false, photo = null, audience = null, style = null, teachingIds = null, semantic: context = null, dependencyDigest = null, interactive = true, identity = null, visual = null, flow = null, look = null, theme = null } = settings;
   // A planned lesson (Content Factory job) has its id before the reply exists. A semantic reply takes it here; a lesson the model wrote must already carry it.
   const semantic = identity && context ? { ...context, lesson: { ...context.lesson, lessonId: identity.lessonId } } : context;
   const fail = (errors, extra = {}) => ({ ok: false, errors, warnings: [], notes: [], lesson: null, ...extra });
@@ -343,8 +359,11 @@ export function prepareCoachLesson(reply, settings) {
     if (lowered.errors.length) return fail(lowered.errors);
     src = lowered.envelope;
   }
-  const env = parseEnvelope(src, { requestId, fixed });
+  const layouts = look === LOOK_VERSION, env = parseEnvelope(src, { requestId, fixed, layouts });
   if (env.errors.length) return fail(env.errors);
+  // look/2: each scene has its own regions. A name Vession does not know is not an error: the scene gets the usual board.
+  const named = src.teaching.map((t) => (layouts ? t.layout ?? null : null)), regionsAt = named.map((id) => (findLayout(id) ? sceneRegions(fixed[0], fixed[1], who ?? 'none', id, subtitles) : layout));
+  named.forEach((id, i) => { if (id !== null && !findLayout(id)) notes.push(`Scene ${i + 1}: there is no layout called "${String(id).slice(0, 30)}", so the usual board was used.`); });
   if (identity) { const wrong = identityErrors(env.lesson.metadata, identity); if (wrong.length) return fail(wrong); }
   if (visual) { const wrong = visualErrors(env.lesson, visual); if (wrong.length) return fail(wrong); }
   // Film flow (coach-flow.mjs): only for a request that asked for it, so earlier replies give the lesson they always gave.
@@ -352,7 +371,7 @@ export function prepareCoachLesson(reply, settings) {
   const film = flow === FLOW_VERSION, beats = film ? globalThis.structuredClone(env.teaching) : env.teaching, still = film ? stillScenes(env.lesson) : [];
   let opening = [], ends = null;
   if (film) { for (const s of env.lesson.scenes) delete s.transition; /* Vession makes the change between scenes */ opening = holdBoard(env.lesson, beats); addEntrances(env.lesson); ends = cardTicks(env.lesson, pace); }
-  let plan; try { plan = planTiming(env.lesson, beats, { pace, duration, ...(film ? { reserve: ends.opening + ends.closing, tail: TAIL_TICKS } : {}) }, (text) => chunkCue(text, layout.bubble)); } catch (e) { return fail([e.message]); }
+  let plan; try { plan = planTiming(env.lesson, beats, { pace, duration, ...(film ? { reserve: ends.opening + ends.closing, tail: TAIL_TICKS } : {}) }, (text, si) => chunkCue(text, regionsAt[si].bubble)); } catch (e) { return fail([e.message]); }
   if (plan.errors.length) return fail(plan.errors, { requiredTicks: plan.requiredTicks, requestedTicks: plan.requestedTicks });
   const timed = remapLesson(env.lesson, plan);
   if (timed.errors.length) return fail(timed.errors);
@@ -362,7 +381,7 @@ export function prepareCoachLesson(reply, settings) {
     lesson.scenes.forEach((scene, si) => {
       const ps = plan.scenes[si];
       scene.events = applyAttention(scene, ps);
-      const coach = coachScene(scene, ps, layout, who, { subtitles, photo, style, look, flow: film ? flowOf(scene, ps, si) : null });
+      const at = regionsAt[si], coach = coachScene(scene, ps, at, at.char ? who : null, { subtitles, photo, style, look, theme, flow: film ? flowOf(scene, ps, si) : null });
       // focus markers: translucent amber behind each focus target; one marker moves between consecutive targets
       const adds = new Map(scene.events.filter((e) => e.op === 'ADD').map((e) => [e.id, e]));
       const layerOf = (v) => (Number.isInteger(v) ? v : 0), marker = [], dropped = new Set();
@@ -389,9 +408,10 @@ export function prepareCoachLesson(reply, settings) {
       // ADR 0145 (amended): everything Vession adds here (id starts with vc-; the model may not use that prefix) is the tutor layer. Marking it is explicit and
       // compiled to source references, so Working-only mode can hide exactly this and never guess.
       for (const ev of scene.events) if (ev.op === 'ADD' && typeof ev.id === 'string' && ev.id.startsWith('vc-')) ev.chrome = 'coach';
+      paintBoard(scene, { style, look, theme }); // after the marking: the board colour is not the tutor's, so Working-only keeps it
     });
   } catch (e) { return fail([e.message]); }
-  const lint = lintCoach(lesson, plan, { chunkFits: (t) => fitsBubble(t, layout.bubble), boundsOf: visual ? solidBounds : boundsOf, regions: regionsOf(layout) });
+  const lint = lintCoach(lesson, plan, { chunkFits: (t, si) => fitsBubble(t, regionsAt[si].bubble), boundsOf: visual ? solidBounds : boundsOf, captions: subtitles, regions: (si) => regionsOf(regionsAt[si], !(subtitles && named[si] && findLayout(named[si]))) });
   // Presentation (Teacher V3): the portrait is declared like any other lesson asset; subtitles Off is the ordinary source reference `vession:captions=off`, read by the player.
   if (who === 'photo') lesson.assets = [...(lesson.assets ?? []), { id: PHOTO_SLUG, kind: 1, sha256: photo.sha256, sizeBytes: photo.sizeBytes, mime: photo.mime, width: photo.width, height: photo.height, durationTicks: 0, alt: 'Teacher portrait (supplied by the teacher)' }];
   const refs = Array.isArray(lesson.metadata?.sourceRefs) ? lesson.metadata.sourceRefs.filter((r) => r !== 'vession:captions=off') : [];
@@ -408,7 +428,7 @@ export function prepareCoachLesson(reply, settings) {
   const beatText = (scene, b) => { const adds = new Map(scene.events.filter((e) => e.op === 'ADD').map((e) => [e.id, e])); return (b.cue ? b.cue.chunks.map((k) => k.text).join(' ') : b.readingIds.map((id) => textOf(adds.get(id))).filter(Boolean).join(' | ')).slice(0, 240); };
   const timeline = plan.scenes.map((p, si) => ({ id: p.id, main: p.main, ticks: p.newDur, beats: p.beats.map((b) => ({ id: b.id, mode: b.mode, from: b.newFrom, transition: b.trans, hold: b.hold + b.extra, length: b.newLen, text: beatText(lesson.scenes[si], b) })) }));
   if (film && !lint.errors.length) { // last, so the checks above see exactly the scenes the AI wrote; the cards have no beats, so no example can be anchored to them
-    const made = cardScenes(lesson, layout, who, { style, photo, look }, ends), card = (s) => ({ id: s.id, main: true, ticks: s.durationTicks, beats: [] });
+    const made = cardScenes(lesson, layout, who, { style, photo, look, theme }, ends), card = (s) => ({ id: s.id, main: true, ticks: s.durationTicks, beats: [] });
     lesson.scenes.unshift(made.opening); lesson.main.unshift(made.opening.id); timeline.unshift(card(made.opening));
     if (made.closing) { const at = lesson.scenes.indexOf(route.at(-1)) + 1; lesson.scenes.splice(at, 0, made.closing); lesson.main.push(made.closing.id); timeline.splice(at, 0, card(made.closing)); }
   }
@@ -417,12 +437,20 @@ export function prepareCoachLesson(reply, settings) {
   return { ok: true, errors: [], lesson, ...base };
 }
 
-const cardScenes = (lesson, layout, who, { style, photo, look }, ticks) => cards(lesson, layout, chromeOf(style, look), ticks, (tick, pose) => (who === 'photo' ? [photoAdd(layout, photo, tick)] : who ? poseEvents(layout, who, pose, tick).events : []).map((e) => ({ ...e, chrome: 'coach' })));
+/** The theme's board colour, behind everything and past the edges, so a player wider than the picture has no white strips. White needs nothing. */
+function paintBoard(scene, { style, look, theme }) {
+  const fill = chromeOf(style, look, theme).board; if (!fill || fill === '#FFFFFF') return;
+  scene.events.unshift({ tick: 0, op: 'ADD', id: 'vc-board', kind: 'rect', layer: -1000, geom: [-scene.view[0], -scene.view[1], 3 * scene.view[0], 3 * scene.view[1], 0], style: { fill, color: fill, width: 1 } });
+}
+const cardScenes = (lesson, layout, who, { style, photo, look, theme }, ticks) => {
+  const made = cardsOf(lesson, layout, who, { style, photo, look, theme }, ticks); for (const s of [made.opening, made.closing]) if (s) paintBoard(s, { style, look, theme }); return made;
+};
+const cardsOf = (lesson, layout, who, { style, photo, look, theme }, ticks) => cards(lesson, layout, chromeOf(style, look, theme), ticks, (tick, pose) => (who === 'photo' ? [photoAdd(layout, photo, tick)] : who ? poseEvents(layout, who, pose, tick).events : []).map((e) => ({ ...e, chrome: 'coach' })));
 /** Write the opening and closing cards of a finished lesson again after its title or headings were edited. Their length stays the same, so no timing moves. */
-export function refreshCards(lesson, { aspect = 'wide', character = 'teacher', style = null, photo = null, look = null }) {
+export function refreshCards(lesson, { aspect = 'wide', character = 'teacher', style = null, photo = null, look = null, theme = null }) {
   const at = (id) => lesson.scenes.findIndex((s) => s.id === id), a = at('vc-opening'), z = at('vc-closing'); if (a < 0) return lesson;
   const [w, h] = ASPECTS[aspect] ?? ASPECTS.wide, who = character === 'none' ? null : character === 'photo' && photo ? 'photo' : (COACH_ART[character] ? character : 'teacher');
-  const made = cardScenes(lesson, coachLayout(w, h, who ?? 'none', look), who, { style, photo, look }, { opening: lesson.scenes[a].durationTicks, closing: z < 0 ? 0 : lesson.scenes[z].durationTicks });
+  const made = cardScenes(lesson, coachLayout(w, h, who ?? 'none', look), who, { style, photo, look, theme }, { opening: lesson.scenes[a].durationTicks, closing: z < 0 ? 0 : lesson.scenes[z].durationTicks });
   lesson.scenes[a] = made.opening; if (z >= 0 && made.closing) lesson.scenes[z] = made.closing; return lesson;
 }
 
@@ -477,19 +505,32 @@ export function requestIdOf(s) {
 // ---- guidance for the one shared prompt --------------------------------------------------------------------------------------
 const zone = (r) => `x ${r.x} to ${r.x + r.w}, y ${r.y} to ${r.y + r.h}`;
 
-export function visualCoachRules({ aspect, character = 'teacher', pace = 'normal', duration = { mode: 'auto' }, requestId, subtitles = false, scenario = null, styleRule = null, style = null, look = null }) {
+/** The layouts of look/2 with the exact canvas of each, so the AI can place its drawing. Layouts with the same canvas are written together. */
+function layoutRules({ w, h, character, subtitles, layout }) {
+  const groups = new Map(); for (const s of SCENE_LAYOUTS) { const r = sceneRegions(w, h, character, s.id, subtitles), key = zone(r.content); groups.set(key, { tutor: !!r.char, list: [...(groups.get(key)?.list ?? []), s] }); }
+  return [
+    'SCENE LAYOUTS: choose ONE layout for every scene by what that scene teaches, and name it as "layout" in the scene\'s teaching entry. Keep the drawing inside that layout\'s canvas and use its full width.',
+    ...[...groups].map(([canvas, g]) => `Canvas ${canvas}${character === 'none' ? '' : g.tutor ? ' (the tutor stands outside it)' : ' (no tutor in the scene)'}:\n${g.list.map((s) => `- "${s.id}": ${s.rule}`).join('\n')}`),
+    'Do not build every scene the same way: a lesson of four or more scenes normally uses at least three layouts. Scenes that continue one working keep the same layout. Never choose a layout for decoration, and never use one whose content the topic does not have.',
+    layout ? `The teacher prefers the layout "${layout}": use it for every scene where it can carry the idea.` : '',
+  ].filter(Boolean).join('\n');
+}
+export function visualCoachRules({ aspect, character = 'teacher', pace = 'normal', duration = { mode: 'auto' }, requestId, subtitles = false, scenario = null, styleRule = null, style = null, look = null, theme = null, layout = null }) {
   const [w, h] = ASPECTS[aspect] ?? ASPECTS.wide, l = coachLayout(w, h, character, look), p = PACES[pace] ?? PACES.normal;
+  const perScene = look === LOOK_VERSION, t = perScene && style !== 'whiteboard' ? findTheme(theme) : null;
   const reserved = l.char ? `title ${zone(l.title)}; speech bubble ${zone(l.bubble)}; character ${zone(charRect(l))}` : `title ${zone(l.title)}; teaching note ${zone(l.bubble)}`;
   return [
     `VISUAL COACH V2 (fixed; every format uses it). Every scene has "view": [${w}, ${h}] (${l.portrait ? 'portrait, for phones' : 'wide'}). Selected: character ${(character === 'photo' ? 'the teacher\'s own photo (a static portrait)' : CHARACTERS[character]) ?? 'Teacher'}, pace ${p.label}, length ${duration.mode === 'custom' ? `custom ${fmt(Math.round(duration.seconds * TICKS_PER_SECOND))}` : 'automatic (Vession computes it)'}.`,
-    `Vession adds, after you reply: ${l.char ? `${character === 'photo' ? 'the teacher\'s portrait' : `the ${(CHARACTERS[character] ?? 'teacher').toLowerCase()} character`}, ${subtitles ? 'captions for the narration (no speech bubble on the board),' : 'a speech bubble,'}` : subtitles ? 'captions for the narration,' : 'a teaching note panel,'} ${chromeOf(style, look).words}, every NARRATE event and the final timing. DO NOT draw a character, bubble, note, scene title or transcript yourself, and keep your drawing out of: ${reserved}.`,
-    `Draw everything else inside the teaching canvas: ${zone(l.content)}. One visual focus at a time; if it will not fit at a readable size, split it into a second scene instead of shrinking text or overlapping.`,
+    `Vession adds, after you reply: ${l.char ? `${character === 'photo' ? 'the teacher\'s portrait' : `the ${(CHARACTERS[character] ?? 'teacher').toLowerCase()} character`}, ${subtitles ? 'captions for the narration (no speech bubble on the board),' : 'a speech bubble,'}` : subtitles ? 'captions for the narration,' : 'a teaching note panel,'} ${chromeOf(style, look).words}, every NARRATE event and the final timing. DO NOT draw a character, bubble, note, scene title or transcript yourself${perScene ? '' : `, and keep your drawing out of: ${reserved}`}.`,
+    ...(perScene ? [layoutRules({ w, h, character, subtitles, layout })] : []),
+    `Draw everything else inside the teaching canvas${perScene ? ' of the scene\'s layout' : `: ${zone(l.content)}`}. One visual focus at a time; if it will not fit at a readable size, split it into a second scene instead of shrinking text or overlapping.`,
     `Text sizes (view units): working equations ${l.portrait ? '44 to 60' : '40 to 56'}, labels at least ${l.portrait ? 30 : 24}. Use diagramText with fontSize [1, size]; text layers must be higher than the shapes under them (shapes layer 1 to 10, text 20 or more).`,
+    ...(t ? [themeRule(t)] : []),
     styleRule ?? 'Colours: white board, ink #17283B for text and lines, navy #114C80 and blue #175B9C for key terms and concepts, amber #F5C65A only for the active focus, green #176447 on #DDF7E7 only for a verified answer, red #A62C32 only for an error. One colour per role; never colour alone.',
     scenario
       ? `YOU WRITE: for each optional scenario one complete one-scene lesson (its teaching objects and its own top-level "narration" array) and its "teaching" beat map (one entry, sceneIndex 0). Reply with ONE JSON object {"coachScenarioVersion": 1, "requestId": "${requestId}", "baseRequestId": "${scenario.baseRequestId}", "baseDigest": "${scenario.baseDigest}", "scenarios": [{"id", "anchor": {"sceneIndex", "beatId"}, "kind", "reason", "lesson", "teaching"}], "unavailable": [{"anchor": {"sceneIndex", "beatId"}, "reason"}]}. No other keys. Use a short lowercase id (letters, digits and hyphens, at most 20 characters) for each scenario; each scenario scene has its own "title" and "view", and its "main" lists its one scene.`
       : 'YOU WRITE: the teaching objects, the top-level "narration" array and the "teaching" beat map. Reply with ONE JSON object {"coachContractVersion": 2, "requestId": "' + requestId + '", "lesson": {…the schemaVersion 1 lesson…}, "teaching": […one entry per scene…]}. No other keys.',
-    'BEATS: "teaching" has one entry {"sceneIndex": n, "beats": [...]} per scene. Beats are consecutive and non-empty: the first starts at tick 0, each starts where the last ended, the last ends at the scene durationTicks. Each beat is {id, fromTick, toTick, mode, cueIndex, newIds, readingIds, contextIds, focusIds, pose}. Ticks are 100 ms; use plain source ticks (for example 100 per beat). Vession replaces them with reading-aware timing, so do not try to set the final length.',
+    `BEATS: "teaching" has one entry {"sceneIndex": n, ${perScene ? '"layout": "<one layout id>", ' : ''}"beats": [...]} per scene.` + ' Beats are consecutive and non-empty: the first starts at tick 0, each starts where the last ended, the last ends at the scene durationTicks. Each beat is {id, fromTick, toTick, mode, cueIndex, newIds, readingIds, contextIds, focusIds, pose}. Ticks are 100 ms; use plain source ticks (for example 100 per beat). Vession replaces them with reading-aware timing, so do not try to set the final length.',
     'MODES: "coach" = the learner reads the speech bubble (cueIndex is the index of one of this scene\'s narration cues; no readingIds; add no new board text). "board" = the learner reads one coherent group of board text or maths (readingIds lists its objects). "observe" = the learner watches a diagram or an action (no readingIds). "answer" = a real question (QUESTION_SHOW of a question in "questions") inside the beat; an INTERACT goes in an observe beat. Use exactly one mode per beat; never ask the learner to read a new formula and a different explanation at the same time.',
     'IDS: each list holds at most 64 ids, so draw repeated marks (axis ticks, grid lines) as one path rather than many objects, and never redraw axes that an earlier scene or beat already shows. newIds = every object ADDed inside this beat (all of them). readingIds = the board text to read now. contextIds = existing text that must stay visible for the maths (for example axis labels; use sparingly). focusIds = existing objects to mark with the amber marker now. VISIBLE TEXT RULE: every text object on screen during a beat must be named in that beat. Text ADDed in a board beat goes in readingIds; text that stays from earlier beats (axis labels, tick numbers, origin, legends, tags, corner labels) must be listed again in contextIds of EVERY later beat where it should stay visible, otherwise it is hidden. An observe beat adds no text: put diagram labels in their own board beat first (or, if they belong to the drawing, list them in that observe beat’s contextIds). Every other text of earlier beats is hidden by Vession. ADD each object at the tick it should appear; never add it early and reveal later. pose is one of explaining, pointing (only toward a focus object on a wide board), thinking, questioning, celebrating.',
     'NARRATION: each "narration" entry is {id, scene, startTick, durationTicks, text, audio null, offsetTicks 0}: one cue per coach beat, 8 to 28 words, complete sentences that say the action and the reason. Every cue must be mapped by exactly one coach beat. Vession splits long cues into readable parts; it never cuts words. Write maths as words. Vession sets startTick and durationTicks, so any plausible values will do.',
@@ -541,8 +582,10 @@ function teacherBriefV4(resolved, { duration, minutes, photo, planned = null }) 
   const requestId = requestIdOfResolved(r, { duration, photo, planned }), dependencyDigest = r.semantic ? dependencyDigestOf(requestId, r.semantic) : null;
   // `planned` { lessonId, revision }: the permanent identity of a lesson in a job. Quick Teacher has none, and its prompt is unchanged.
   const identity = planned ? { lessonId: planned.lessonId, revision: planned.revision ?? 1, locale: r.locale, sourceIds: r.sources.refs.map((x) => x.id) } : null;
+  const look = { look: LOOK_VERSION, theme: pr.theme ?? null };
   const example = r.semantic ? semanticExample({ requestId, dependencyDigest, interactive: pr.interactive }) : teacherExample(r.example ?? f.id, { aspect: pr.aspect, character: pr.character === 'photo' ? 'teacher' : pr.character, requestId, interactive: pr.interactive });
   if (identity && !r.semantic) Object.assign(example.lesson.metadata, { lessonId: identity.lessonId, revision: identity.revision, locale: identity.locale, sourceRefs: ['teacher-material'] });
+  if (!r.semantic) example.teaching = example.teaching.map(({ sceneIndex, beats }, i) => ({ sceneIndex, layout: i ? 'split-board' : 'big-picture', beats })); // both have the canvas the examples are drawn for
   const plan = [
     `TEACHING TASK: ${f.title}. Teach the request below for this audience.`,
     ...(r.semantic ? r.plan.map((x) => x.replace(FLOW_RULES, () => SEMANTIC_FLOW_RULES)) : r.plan),
@@ -553,7 +596,7 @@ function teacherBriefV4(resolved, { duration, minutes, photo, planned = null }) 
     `METADATA: set "locale" to "${r.locale}", "subject" to ${JSON.stringify(r.subject.slice(0, 60))} and "audience" to exactly ${JSON.stringify(r.audience)}; omit "classLevel". List the ids of the sources you relied on in "sourceRefs"${r.sources.refs.length ? ` (only: ${r.sources.refs.map((x) => x.id).join(', ')}, or "teacher-material")` : ' ("teacher-material")'}.`,
     identity && !r.semantic ? `IDENTITY: set metadata.lessonId to exactly "${identity.lessonId}" and metadata.revision to ${identity.revision}. A reply with another id is refused.` : '',
     r.semantic ? semanticRules({ requestId, dependencyDigest, interactive: pr.interactive, aspect: pr.aspect, example: semanticExample({ requestId, dependencyDigest, interactive: pr.interactive }), sourceIds: r.semantic.sourceIds })
-      : visualCoachRules({ aspect: pr.aspect, character: pr.character === 'photo' ? 'teacher' : pr.character, pace: pr.pace, duration, requestId, subtitles: pr.subtitles, styleRule: STYLE_RULE_OF(pr.style), style: pr.style, look: LOOK_VERSION }),
+      : visualCoachRules({ aspect: pr.aspect, character: pr.character === 'photo' ? 'teacher' : pr.character, pace: pr.pace, duration, requestId, subtitles: pr.subtitles, styleRule: STYLE_RULE_OF(pr.style), style: pr.style, ...look, layout: pr.layout ?? null }),
   ].filter(Boolean).join('\n\n');
   return {
     title: r.topic.slice(0, 120), grade: r.audienceLabel, locale: r.locale, minutes: Number(minutes) || 4,
@@ -566,6 +609,6 @@ function teacherBriefV4(resolved, { duration, minutes, photo, planned = null }) 
       ...(pr.interactive && !r.semantic ? [HANDS_ON_CHECK] : []),
     ].join('\n'),
     /** Settings for prepareCoachLesson: the same values the prompt promised. */
-    settings: { aspect: pr.aspect, character: pr.character, pace: pr.pace, duration, requestId, subtitles: pr.subtitles, photo, audience: r.audience, interactive: pr.interactive, style: pr.style, flow: FLOW_VERSION, look: LOOK_VERSION, teachingIds: r.teachingIds ?? null, ...(pr.visual ? { visual: pr.visual } : {}), ...(identity ? { identity } : {}), ...(r.semantic ? { semantic: r.semantic, dependencyDigest } : {}) },
+    settings: { aspect: pr.aspect, character: pr.character, pace: pr.pace, duration, requestId, subtitles: pr.subtitles, photo, audience: r.audience, interactive: pr.interactive, style: pr.style, flow: FLOW_VERSION, ...look, teachingIds: r.teachingIds ?? null, ...(pr.visual ? { visual: pr.visual } : {}), ...(identity ? { identity } : {}), ...(r.semantic ? { semantic: r.semantic, dependencyDigest } : {}) },
   };
 }

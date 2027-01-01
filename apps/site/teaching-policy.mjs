@@ -13,6 +13,7 @@
 // Research basis (guidance, not measured product claims): Mayer's multimedia principles (coherence, signalling, contiguity, segmenting,
 // pre-training); Kalyuga et al. 2003 expertise reversal (adapt guidance to prior knowledge); Brame 2016 (manage load, keep it active).
 // Reading-rate and density values elsewhere are tunable product defaults, not scientific age thresholds.
+import { themeFor } from './scene-looks.mjs';
 import { audienceLabel, classLevelOf, isEngineering } from '@vession/protocol';
 import { checkTeachingRequest } from './teaching-request.mjs';
 
@@ -206,8 +207,10 @@ export function resolveTeaching(request, capabilities = { interactive: true, cha
   const stage = use(STAGE_PROFILES.find((s) => s.match(a)), audienceLabel(a));
   const proficiency = a.proficiency ?? 'unknown';
   // 5. preferences (teacher overrides win when valid)
-  const style = p.style ?? 'whiteboard';
+  const style = p.style ?? (p.theme ? 'coloured' : 'whiteboard');
   use(STYLE_TOKENS[style], p.style ? 'teacher choice' : 'default');
+  const theme = style === 'coloured' && p.theme ? (p.theme === 'auto' ? themeFor({ audience: a, subject: r.subject, approach: p.approach ?? null }) : p.theme) : null;
+  if (theme) rationale.push(`theme "${theme}" (${p.theme === 'auto' ? 'from the subject and the learners' : 'teacher choice'})`);
   let character = p.character ?? stage.character;
   if (!SAFE_CHARACTER.test(character)) character = 'none';
   // 6. capabilities
@@ -228,7 +231,7 @@ export function resolveTeaching(request, capabilities = { interactive: true, cha
     legacyClassLevel: classLevelOf(a),
     subject: r.subject, topic: r.topic, content: r.content,
     sources: { mode: r.sources.mode, refs: r.sources.refs.map((s) => ({ ...s })) },
-    presentation: { style, interactive, character, extras, extraKinds: p.extraKinds ?? [], aspect: p.aspect ?? 'wide', pace: p.pace ?? stage.pace, subtitles: p.subtitles ?? false, ...(visual ? { visual: p.visual } : {}) },
+    presentation: { style, ...(theme ? { theme } : {}), ...(p.layout ? { layout: p.layout } : {}), interactive, character, extras, extraKinds: p.extraKinds ?? [], aspect: p.aspect ?? 'wide', pace: p.pace ?? stage.pace, subtitles: p.subtitles ?? false, ...(visual ? { visual: p.visual } : {}) },
     depth: { detail: p.detail ?? 'standard', difficulty: p.difficulty ?? 'standard', proficiency },
     ...(capabilities.curriculum?.sem ? { semantic: capabilities.curriculum.sem } : {}),
     plan: [

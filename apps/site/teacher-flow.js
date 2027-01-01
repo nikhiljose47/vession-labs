@@ -10,6 +10,7 @@ import { characterChoices, requestIdOfResolved } from './teacher.mjs';
 import { COACH_ART } from './coach-art.mjs';
 import { resolveTeaching } from './teaching-policy.mjs';
 import { LIMITS } from './teaching-request.mjs';
+import { SCENE_LAYOUTS, THEMES } from './scene-looks.mjs';
 import {
   AUDIENCE_KINDS, CARD_TEXT, ENGINEERING_CHOICES, OTHER_STAGES, PROFICIENCIES, applyLegacyParams, applyPrefs, audienceOfDraft, checkDraft, checkStep, createFlowStore, drawingLabel, prefsOfDraft,
   NOTE_LENGTHS, PART_MAX, lengthPlan, lengthText, notesPrompt, teacherLine, readRoute, settingsRows, toRequest, topicOf,
@@ -95,7 +96,11 @@ function settingBody(key, c, step) {
   if (key === 'more') return moreBody(c);
   const now = c[key] ?? presentationOf(c)?.[key], onOff = (legend, yes, no) => radioCards({ name: `set-${key}`, legend, value: now === false ? 'no' : 'yes', onPick: (v) => { c[key] = v === 'yes'; }, options: [{ value: 'yes', title: 'On', line: yes }, { value: 'no', title: 'Off', line: no }] });
   if (key === 'card') return radioCards({ name: 'set-card', legend: 'Lesson', value: c.card, onPick: (v) => { c.card = v; }, options: cardOptions() });
-  if (key === 'style') return radioCards({ name: 'set-style', legend: 'Style', value: now, onPick: (v) => { c.style = v; }, options: [{ value: 'whiteboard', title: 'Whiteboard', line: 'Black and white' }, { value: 'coloured', title: 'Coloured', line: 'Colour diagrams' }] });
+  if (key === 'style') {
+    const theme = fieldRow('set-theme', 'Colour theme', select('set-theme', [['auto', 'Automatic, from the subject'], ...THEMES.map((t) => [t.id, t.label])], c.theme ?? 'auto', (v) => { c.theme = v; })), show = () => { theme.hidden = (c.style ?? now) === 'whiteboard'; }; show();
+    return h('div', {}, radioCards({ name: 'set-style', legend: 'Style', value: now, onPick: (v) => { c.style = v; show(); }, options: [{ value: 'coloured', title: 'Coloured', line: 'Colour diagrams' }, { value: 'whiteboard', title: 'Whiteboard', line: 'Black and white' }] }), theme,
+      c.curriculum ? null : fieldRow('set-layout', 'Scene layout', select('set-layout', [['', 'Automatic, the best for each scene'], ...SCENE_LAYOUTS.map((l) => [l.id, `Mostly ${l.label.toLowerCase()}`])], c.layout ?? '', (v) => { c.layout = v || null; })));
+  }
   if (key === 'interactive') return onOff('Activities', 'Questions, and steps where the student moves the drawing. A student may skip any of them.', 'Watch without questions. The answers are still taught on the board.');
   if (key === 'extras') return onOff('Related problems', 'After the teaching video you can add related and real-world problems. The student opens one during the video and comes back. You can skip that step.', 'The main lesson only. It is always complete by itself.');
   if (key === 'character') return radioCards({ name: 'set-character', legend: 'Visual tutor', value: now, onPick: (v) => { c.character = v; }, options: [...roster().filter((x) => x.id !== 'none').map((x) => ({ value: x.id, title: x.label, lead: COACH_ART[x.id] ? characterPreview(x.id, x.label) : null })), { value: 'none', title: 'No tutor', line: 'The board teaches on its own' }] });
